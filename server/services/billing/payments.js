@@ -24,6 +24,7 @@ import {
   DRAWER_MODE,
   openShiftIdFor,
   PAYMENT_MODES,
+  NEW_TAKE_MODES,
   TAKE_MODES,
 } from "./cashShifts.js";
 import { cleanUpiApp } from "./upiApp.js";
@@ -81,7 +82,7 @@ const TAKING = {
   amount: "The amount taken",
   positive: "The amount taken must be more than zero",
   mode: "A payment must be taken as one of",
-  modes: [...TAKE_MODES, DEPOSIT_MODE, PREPAID_MODE],
+  modes: [...NEW_TAKE_MODES, DEPOSIT_MODE, PREPAID_MODE],
   upiApp: true,
   referenceOptional: true,
   reference: (mode) => `A ${MODE_LABEL[mode]} payment needs its reference number`,
@@ -94,6 +95,7 @@ const PAYING_BACK = {
   positive: "The amount paid back must be more than zero",
   mode: "Money can only go back as one of",
   modes: PAY_OUT_MODES,
+  referenceOptional: true,
   reference: (mode) => `A ${MODE_LABEL[mode]} refund needs the reversal's reference number`,
   none: "Enter the money being paid back",
   many: `At most ${PAYMENTS_AT_ONCE} refunds can be paid out at once`,
@@ -606,20 +608,32 @@ export async function takePayments(billId, input, ctx, db = pool) {
   return collectOnBill(billId, version, () => wanted, ctx, db);
 }
 
+const healthrayRow = (amount, paid) => ({
+  mode: HEALTHRAY_MODE,
+  amount,
+  reference: paid?.reference ?? null,
+  upi_app: paid?.upi_app ?? null,
+  paid_via: paid?.mode ?? null,
+});
+
 export async function clearInHealthray(billId, input, ctx, db = pool) {
   const version = billVersion(input);
+  const splits = input?.splits;
   return collectOnBill(
     billId,
     version,
-    (outstanding) => [
-      {
-        mode: HEALTHRAY_MODE,
-        amount: outstanding,
-        reference: input?.paid?.reference ?? null,
-        upi_app: input?.paid?.upi_app ?? null,
-        paid_via: input?.paid?.mode ?? null,
-      },
-    ],
+    (outstanding) => {
+      if (!splits?.length) return [healthrayRow(outstanding, input?.paid)];
+      const asked = splits.reduce((sum, split) => sum + split.amount, 0);
+      if (asked !== outstanding) {
+        throw httpError(
+          409,
+          `The split adds up to ₹${rupees(asked)}, but ₹${rupees(outstanding)} is due — make the amounts match`,
+          { due: outstanding },
+        );
+      }
+      return splits.map((split) => healthrayRow(split.amount, split));
+    },
     ctx,
     db,
   );
