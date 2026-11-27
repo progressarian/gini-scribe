@@ -8,7 +8,7 @@ import { CATEGORIES as TEST_CATEGORIES } from "../services/giniflow/testCatalog.
 import { MACHINE_SAMPLE_FLOW } from "../../shared/machineStages.js";
 import { TEST_CANCEL_REASON_VALUES } from "../../shared/testCancelReasons.js";
 import { HOME_NOTE_MAX } from "../../shared/homeCollectors.js";
-import { NEFT_MODE, UPI_APPS } from "../../shared/billingVocab.js";
+import { UPI_APPS } from "../../shared/billingVocab.js";
 import { RX_FOLLOWUP_ACTIONS, RX_FOLLOWUP_RESOLVES } from "../../shared/rxFollowups.js";
 import { HOLD_DECISIONS, HOLD_NOTE_MAX, HOLD_NOTE_MIN } from "../../shared/coordinatorHold.js";
 import { TESTS_DUE_KEYS } from "../../shared/testsDue.js";
@@ -26,6 +26,7 @@ import {
 } from "../../shared/newPatientWorkup.js";
 import { ALLERGY_STATES } from "../../shared/giniflowAllergy.js";
 import {
+  CALL_FILTER_VALUES,
   CLOSE_OUTCOMES,
   FOLLOWUP_KIND_GROUPS,
   FOLLOWUP_STATUSES,
@@ -1007,13 +1008,13 @@ export const giniflowArrivalBillSchema = z.strictObject({
     )
     .max(50)
     .default([]),
-  mode: z.enum(["cash", "card", "upi", NEFT_MODE]).nullish(),
+  mode: z.enum(["cash", "card", "upi"]).nullish(),
   reference: z.string().trim().max(60).nullish(),
   upiApp: z.enum(UPI_APPS).nullish(),
   split: z
     .array(
       z.strictObject({
-        mode: z.enum(["cash", "card", "upi", NEFT_MODE]),
+        mode: z.enum(["cash", "card", "upi"]),
         amount: z.number().int().positive(),
         reference: z.string().trim().max(60).nullish(),
         upiApp: z.enum(UPI_APPS).nullish(),
@@ -1084,6 +1085,7 @@ const followupReason = z
 
 export const careFollowupListSchema = z.object({
   status: z.enum([...FOLLOWUP_STATUSES.map((s) => s.value), "all"]).optional(),
+  call: z.enum(CALL_FILTER_VALUES).optional(),
   kind: z.enum(Object.keys(FOLLOWUP_KIND_GROUPS)).optional(),
   availability: z.enum(["in_house", "outsourced", "not_available", "unknown"]).optional(),
   specialty: z.string().trim().max(60).optional(),
@@ -1556,6 +1558,44 @@ export const giniflowRxPauseSchema = z.object({
 // see; it carries its reason for the same reason a block does (GF-18).
 export const giniflowRxStopSchema = z.object({
   reason: z.string().trim().min(1, "Stopping a medicine needs a reason").max(300),
+});
+
+export const giniflowRxMoveSchema = z.object({
+  direction: z.enum(["up", "down"], { message: "Choose up or down" }),
+});
+
+const rxOrderKeywords = z.array(z.string().trim().max(60)).max(200);
+
+export const rxOrderRulesSchema = z.object({
+  categories: z
+    .array(
+      z.object({
+        id: z.string().trim().max(60).nullish(),
+        label: z.string().trim().min(1, "Give every category a name").max(80),
+        keywords: rxOrderKeywords,
+      }),
+    )
+    .min(1, "Add at least one category")
+    .max(40),
+  classes: z
+    .array(
+      z.object({
+        id: z.string().trim().max(60).nullish(),
+        category: z.string().trim().min(1).max(60),
+        label: z.string().trim().min(1, "Give every drug class a name").max(80),
+        keywords: rxOrderKeywords,
+      }),
+    )
+    .max(120),
+  pins: z
+    .array(
+      z.object({
+        medicine: z.string().trim().min(1, "Choose a medicine to pin").max(120),
+        category: z.string().trim().min(1, "Choose a category for the pinned medicine").max(60),
+        position: z.number().int().min(1).max(999),
+      }),
+    )
+    .max(500),
 });
 
 export const giniflowRxFollowupSchema = z.object({

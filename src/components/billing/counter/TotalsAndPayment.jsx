@@ -10,14 +10,13 @@ import {
   useRereadBill,
   useTakePayments,
 } from "../../../queries/hooks/useBilling";
-import { DEPOSIT_MODE, HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
+import { DEFAULT_UPI_APP, DEPOSIT_MODE, HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { HEALTHRAY_LABEL, needsUpiApp, TAKE_MODE_LABEL, takenModeText } from "./lineText";
 import { balanceOf, finaliseBlockers, payLaterAllowed } from "./finaliseChecks";
 import { emptyPaymentRow } from "./counterForm";
 import { shiftReminder } from "./shiftReminder";
 import PaymentsReceived from "./PaymentsReceived";
-import UpiAppField from "./UpiAppField";
 import { announcePaid } from "./paidSignal";
 import { useMakeFinal } from "./useMakeFinal";
 import { SavedOpenShiftForm } from "./OpenShiftForm";
@@ -40,8 +39,31 @@ const NO_PAID_MODE = { mode: "", upiApp: "", reference: "" };
 const REFERENCE_HINT = {
   card: "e.g. last 4 digits or slip no.",
   upi: "e.g. UPI transaction ID",
-  neft: "e.g. UTR or cheque no.",
 };
+
+const hrPart = (amount = "") => ({ ...NO_PAID_MODE, amount });
+
+const hrPartProblem = (parts, balance) => {
+  if (parts.length === 1) return paidModeProblem(parts[0]);
+  for (const [index, part] of parts.entries()) {
+    if (paiseOf(part.amount) <= 0) return `Enter the amount for part ${index + 1}.`;
+    const problem = paidModeProblem(part);
+    if (problem) return `Part ${index + 1}: ${problem}`;
+  }
+  const entered = parts.reduce((sum, part) => sum + paiseOf(part.amount), 0);
+  return entered === balance
+    ? null
+    : `The parts add up to ${fromPaise(entered)} — they must add up to ${fromPaise(balance)}.`;
+};
+
+const hrPaidText = (parts) =>
+  parts.length === 1
+    ? `by ${takenModeText(parts[0].mode, parts[0].upiApp)}`
+    : `— ${parts
+        .map(
+          (part) => `${fromPaise(paiseOf(part.amount))} ${takenModeText(part.mode, part.upiApp)}`,
+        )
+        .join(" + ")}`;
 
 const healthrayPaidOf = (payments) =>
   (payments || [])
@@ -74,8 +96,7 @@ export default function TotalsAndPayment({
   const final = useMakeFinal({ onBill, onPricesChanged, form });
   const [confirming, setConfirming] = useState(false);
   const [clearError, setClearError] = useState(null);
-  const [hrPaid, setHrPaid] = useState(NO_PAID_MODE);
-  const hrProblem = paidModeProblem(hrPaid);
+  const [hrParts, setHrParts] = useState([hrPart()]);
   const rows = form.value.rows;
   const setRows = (next) => form.set("rows", next);
   const [error, setError] = useState(null);
@@ -83,6 +104,10 @@ export default function TotalsAndPayment({
   const [capped, setCapped] = useState(null);
 
   const balance = balanceOf(bill);
+  const hrProblem = hrPartProblem(hrParts, balance);
+  const hrEntered = hrParts.reduce((sum, part) => sum + paiseOf(part.amount), 0);
+  const changeHrPart = (index, next) =>
+    setHrParts(hrParts.map((part, at) => (at === index ? next : part)));
   const entered = rows.reduce((sum, row) => sum + paiseOf(row.amount), 0);
   const remaining = balance - entered;
   const allowsLater = payLaterAllowed(bill, schemes, settings);
@@ -93,9 +118,6 @@ export default function TotalsAndPayment({
     (laterChosen || (entered > 0 && entered === balance));
   const busy = take.isPending || final.isPending;
   const missingMode = rows.some((row) => paiseOf(row.amount) > 0 && !row.mode);
-  const missingUpiApp = rows.some(
-    (row) => paiseOf(row.amount) > 0 && needsUpiApp(row.mode) && !row.upiApp,
-  );
   const depositLeftFor = (index) =>
     depositAvailable -
     rows.reduce(
@@ -114,11 +136,10 @@ export default function TotalsAndPayment({
     opening && "The bill is still loading.",
     entered <= 0 && !finishes && "Enter the amount received.",
     entered > balance && `That is ${fromPaise(entered - balance)} more than is due.`,
-    missingMode && "Choose how the patient paid — cash, card, UPI or NEFT / cheque.",
+    missingMode && "Choose how the patient paid — cash, card or UPI.",
     shiftClosed &&
       typedRows.some((row) => row.mode === "cash" || !row.mode) &&
       "Cash needs an open shift — open one above.",
-    missingUpiApp && "Choose the UPI app for each UPI payment.",
     depositOver && `The deposit holds ${fromPaise(depositAvailable)} — lower the deposit payment.`,
   ].filter(Boolean);
 
@@ -154,7 +175,7 @@ export default function TotalsAndPayment({
       setCapped(paiseOf(typed) > most ? { index, most, deposit: true } : null);
       return;
     }
-    change(index, needsUpiApp(mode) ? { mode } : { mode, upiApp: "" });
+    change(index, { mode, upiApp: needsUpiApp(mode) ? DEFAULT_UPI_APP : "" });
   };
 
   const finishWithoutPayment = async () => {
@@ -176,7 +197,7 @@ export default function TotalsAndPayment({
           mode: row.mode,
           amount: row.amount.trim(),
           ...(row.reference.trim() ? { reference: row.reference.trim() } : {}),
-          ...(needsUpiApp(row.mode) ? { upi_app: row.upiApp } : {}),
+          ...(needsUpiApp(row.mode) ? { upi_app: DEFAULT_UPI_APP } : {}),
         }));
       if (finishes) {
         const made = await final.makeFinal(bill, { payLater: laterChosen, payments });
@@ -230,17 +251,24 @@ export default function TotalsAndPayment({
         billId: bill.id,
         visitId: bill.visit_id,
         version: bill.version,
-        ...paidModeBody(hrPaid),
+        ...(hrParts.length === 1
+          ? paidModeBody(hrParts[0])
+          : {
+              splits: hrParts.map((part) => ({
+                ...paidModeBody(part),
+                amount: part.amount.trim(),
+              })),
+            }),
       });
       onBill(cleared);
       form.drop("rows", "payLater");
       setCapped(null);
       setConfirming(false);
-      const paidBy = takenModeText(hrPaid.mode, hrPaid.upiApp);
+      const paidBy = hrPaidText(hrParts);
       setNote(
         cleared.status === "final" && bill.status === "draft"
-          ? `Marked ${fromPaise(balance)} as paid in HealthRay by ${paidBy}. Bill ${cleared.bill_no} made final.`
-          : `Marked ${fromPaise(balance)} as paid in HealthRay by ${paidBy}.`,
+          ? `Marked ${fromPaise(balance)} as paid in HealthRay ${paidBy}. Bill ${cleared.bill_no} made final.`
+          : `Marked ${fromPaise(balance)} as paid in HealthRay ${paidBy}.`,
       );
       announcePaid(bill.id);
     } catch (e) {
@@ -423,13 +451,6 @@ export default function TotalsAndPayment({
                           : `Only ${fromPaise(capped.most)} is still due, so this payment was capped at that.`}
                       </p>
                     )}
-                    {needsUpiApp(row.mode) && (
-                      <UpiAppField
-                        className="bc-field bc-pay__ref"
-                        value={row.upiApp}
-                        onChange={(upiApp) => change(index, { upiApp })}
-                      />
-                    )}
                     {row.mode && !NO_REFERENCE.includes(row.mode) && (
                       <label className="bc-field bc-pay__ref">
                         <span className="bc-field__lbl">Reference (optional)</span>
@@ -488,11 +509,9 @@ export default function TotalsAndPayment({
 
           {missingMode && (
             <div className="bc-hint" role="alert">
-              Choose how the patient paid — cash, card, UPI or NEFT / cheque.
+              Choose how the patient paid — cash, card or UPI.
             </div>
           )}
-
-          {missingUpiApp && <div className="bc-hint">Choose the UPI app for each UPI payment.</div>}
 
           {depositOver && (
             <div className="bc-hint" role="alert">
@@ -515,7 +534,6 @@ export default function TotalsAndPayment({
                 (entered <= 0 && !finishes) ||
                 entered > balance ||
                 missingMode ||
-                missingUpiApp ||
                 depositOver ||
                 cashWithoutShift ||
                 opening ||
@@ -556,7 +574,7 @@ export default function TotalsAndPayment({
               disabled={busy || clear.isPending || opening}
               onClick={shiftCheck.guard(() => {
                 setClearError(null);
-                setHrPaid(NO_PAID_MODE);
+                setHrParts([hrPart()]);
                 setConfirming(true);
               })}
             >
@@ -618,20 +636,77 @@ export default function TotalsAndPayment({
                 <dd>{fromPaise(balance)}</dd>
               </div>
             </dl>
-            <div className="bc-hr-confirm__mode">
-              <PaidModeFields
-                label="How did the patient pay in HealthRay?"
-                placeholder="Choose mode"
-                value={hrPaid}
-                onChange={setHrPaid}
-              />
-            </div>
+            {hrParts.map((part, index) => (
+              <div className="bc-hr-confirm__part" key={index}>
+                {hrParts.length > 1 && (
+                  <div className="bc-hr-confirm__parthead">
+                    <span>Part {index + 1}</span>
+                    <button
+                      type="button"
+                      className="bc-hr-confirm__remove"
+                      aria-label={`Remove part ${index + 1}`}
+                      title="Remove"
+                      disabled={clear.isPending}
+                      onClick={() => {
+                        const left = hrParts.filter((_, at) => at !== index);
+                        setHrParts(left.length === 1 ? [{ ...left[0], amount: "" }] : left);
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+                <div className="bc-hr-confirm__mode">
+                  <PaidModeFields
+                    label={hrParts.length > 1 ? "Mode" : "How did the patient pay in HealthRay?"}
+                    placeholder="Choose mode"
+                    value={part}
+                    onChange={(next) => changeHrPart(index, next)}
+                  />
+                  {hrParts.length > 1 && (
+                    <label className="bc-field">
+                      <span className="bc-field__lbl">Amount</span>
+                      <input
+                        className="bc-field__in"
+                        inputMode="decimal"
+                        placeholder="₹"
+                        value={part.amount}
+                        aria-invalid={paiseOf(part.amount) <= 0 ? true : undefined}
+                        onChange={(e) =>
+                          changeHrPart(index, { ...part, amount: moneyTyped(e.target.value) })
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="bc-hr-confirm__split"
+              disabled={clear.isPending || hrParts.length >= 10}
+              onClick={() =>
+                setHrParts(
+                  hrParts.length === 1
+                    ? [{ ...hrParts[0], amount: "" }, hrPart()]
+                    : [...hrParts, hrPart(toRupees(balance - hrEntered))],
+                )
+              }
+            >
+              <Plus size={14} aria-hidden="true" />
+              Split payment
+            </button>
+            {hrParts.length > 1 && (
+              <p className="bc-hr-confirm__sum" role="status">
+                Entered {fromPaise(hrEntered)} · Left {fromPaise(balance - hrEntered)}
+              </p>
+            )}
             {hrProblem ? (
               <p className="bc-hr-confirm__need" role="status">
                 {hrProblem}
               </p>
             ) : null}
-            <p>
+            <p className="bc-hr-confirm__note">
               This clears the bill in Scribe. No money is taken here and it is not added to the cash
               drawer.{bill.status === "draft" ? " The bill is also made final." : ""}
             </p>

@@ -135,6 +135,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/patient-block-status", CAP.PATIENT_READ],
   ["/api/rx-feedback", CAP.CLINICAL_WRITE],
   ["/api/ai", CAP.AI_TOOLS],
+  ["/api/ai/complete", [CAP.AI_TOOLS, CAP.FLOW_RECEPTION]],
   ["/api/genie-chats", CAP.AI_TOOLS],
   ["/api/genie-patients", CAP.AI_TOOLS],
   ["/api/app-patients", CAP.AI_TOOLS],
@@ -254,6 +255,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/flow/demo", CAP.ADMIN],
   // One-off backfill/repair endpoints. Was a PUBLIC_PREFIX (unauthenticated).
   ["/api/admin", CAP.ADMIN],
+  ["/api/settings/rx-order", CAP.RX_ORDER_SETTINGS],
 ];
 
 export const capabilityForPath = (path) => {
