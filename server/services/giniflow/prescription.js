@@ -110,7 +110,7 @@ export async function getDraft(visitId, db = pool) {
     db.query(
       `SELECT id, name, composition, dose, frequency, timing, timing_category,
               time_of_day::text AS time_of_day, external_doctor, clinical_note,
-              started_date::text AS since_date, notes
+              started_date::text AS since_date, notes, instructions
          FROM medications
         WHERE patient_id = $1 AND is_active = true AND external_doctor IS NOT NULL
         ORDER BY name`,
@@ -588,9 +588,9 @@ export async function addExternal(patientId, med, db = pool) {
        (patient_id, name, pharmacy_match, composition, dose, frequency, timing,
         timing_category, when_to_take, time_of_day, form, external_doctor, med_group,
         interaction_flag, started_date, is_active, is_new, external_specialty,
-        external_hospital, external_condition)
+        external_hospital, external_condition, instructions)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$17::when_to_take_pill[],$9::time,$10,$11,'external',
-             $12,$13,true,false,$14,$15,$16)
+             $12,$13,true,false,$14,$15,$16,$18)
      ON CONFLICT (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active = true
      DO UPDATE SET dose = EXCLUDED.dose, frequency = EXCLUDED.frequency,
                    timing = EXCLUDED.timing, timing_category = EXCLUDED.timing_category,
@@ -601,6 +601,7 @@ export async function addExternal(patientId, med, db = pool) {
                    external_specialty = EXCLUDED.external_specialty,
                    external_hospital = EXCLUDED.external_hospital,
                    external_condition = EXCLUDED.external_condition,
+                   instructions = COALESCE(EXCLUDED.instructions, medications.instructions),
                    interaction_flag = EXCLUDED.interaction_flag, updated_at = NOW()
      RETURNING id, name, dose, external_doctor`,
     [
@@ -623,6 +624,7 @@ export async function addExternal(patientId, med, db = pool) {
       med.prescriberHospital ?? null,
       med.condition ?? null,
       whenToTake.length ? whenToTake : null,
+      med.instructions || null,
     ],
   );
   return rows[0];

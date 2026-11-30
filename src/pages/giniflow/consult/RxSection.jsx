@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   usePrescription,
   useAddItem,
@@ -19,6 +19,7 @@ import {
 import { VoiceBar, VoiceButton } from "../../../components/giniflow/VoiceInput";
 import InteractionPanel from "./InteractionPanel";
 import RemarksField from "../../../components/giniflow/RemarksField";
+import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
@@ -130,18 +131,24 @@ const CHANGE_CHIP = {
 
 const PAUSE_OPTIONS = [1, 2, 4, 6, 8, 12];
 
+function MedicineTypeSelect({ value, onChange, placeholder, ...props }) {
+  return (
+    <select {...props} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{placeholder}</option>
+      {MEDICINE_TYPES.map((type) => (
+        <option key={type} value={type}>
+          {type}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function MedicineTypeField({ value, onChange }) {
   return (
     <label>
       Medicine type
-      <select className="cp-inp" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option>
-        {MEDICINE_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {type}
-          </option>
-        ))}
-      </select>
+      <MedicineTypeSelect className="cp-inp" value={value} onChange={onChange} placeholder="—" />
     </label>
   );
 }
@@ -297,6 +304,11 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
   const { data, isFetching } = useMedicineSearch(debounced);
   const request = useRequestMedicine();
   const typeOf = (name, saved) => (typePicked ? form.form : medicineTypeFor({ form: saved, name }));
+  const [resultsOpen, setResultsOpen] = useState(true);
+  const comboRef = useRef(null);
+  const showResults = resultsOpen && !picked && debounced.length >= 2;
+  const closeResults = useCallback(() => setResultsOpen(false), []);
+  useDismissOnOutside(comboRef, closeResults, showResults);
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(query), 250);
@@ -307,39 +319,119 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
     <div className="rx-add">
       <div className="cn-head">Add a medicine</div>
       <div className="rx-search-row">
-        <select
+        <MedicineTypeSelect
           className="cp-inp rx-type-select"
           aria-label="Medicine type"
+          placeholder="Type"
           value={form.form}
-          onChange={(e) => {
-            const type = e.target.value;
+          onChange={(type) => {
             setForm((p) => ({ ...p, form: type }));
             setTypePicked(!!type);
           }}
-        >
-          <option value="">Type</option>
-          {MEDICINE_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <input
-          className="cp-inp"
-          autoFocus
-          placeholder="Search — brand or molecule"
-          value={picked ? picked.name : query}
-          onChange={(e) => {
-            setPicked(null);
-            setQuery(e.target.value);
-          }}
         />
+        <div
+          className="rx-combo"
+          ref={comboRef}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || !showResults) return;
+            e.stopPropagation();
+            closeResults();
+          }}
+          onBlur={(e) => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeResults();
+          }}
+        >
+          <input
+            className="cp-inp"
+            autoFocus
+            autoComplete="off"
+            placeholder="Search — brand or molecule"
+            value={picked ? picked.name : query}
+            onFocus={() => setResultsOpen(true)}
+            onClick={() => setResultsOpen(true)}
+            onChange={(e) => {
+              setPicked(null);
+              setQuery(e.target.value);
+              setResultsOpen(true);
+            }}
+          />
+          {showResults && (
+            <div className="rx-results">
+              {isFetching && <div className="cn-empty">Searching…</div>}
+              {(data?.results || []).map((r) => {
+                const type = medicineTypeFor({ form: r.form, name: r.name });
+                return (
+                  <button
+                    type="button"
+                    key={r.name}
+                    className="rx-result"
+                    onClick={() => {
+                      setPicked(r);
+                      const dose = extractDose(r.name) || extractDose(query);
+                      setForm((p) => ({
+                        ...p,
+                        dose: p.dose || dose || "",
+                        form: typeOf(r.name, r.form),
+                      }));
+                    }}
+                  >
+                    <span className="rx-result__name">
+                      {type && <span className="rx-type">{type}</span>}
+                      <strong>{r.name}</strong>
+                    </span>
+                    <em>
+                      {r.composition || r.drugClass || "—"}
+                      {r.timesPrescribed ? ` · prescribed ${r.timesPrescribed}×` : ""}
+                    </em>
+                    {r.stock ? (
+                      <span className={`rx-result__stock ${r.stock.out ? "rx-out" : "rx-ok"}`}>
+                        {r.stock.out ? "✗ out" : `✓ ${r.stock.qty}`}
+                      </span>
+                    ) : (
+                      <span className="rx-result__stock rx-unknown">stock —</span>
+                    )}
+                  </button>
+                );
+              })}
+              {!isFetching && (data?.results || []).length === 0 && (
+                <div className="cn-empty">Nothing matched.</div>
+              )}
+              {!isFetching &&
+                !(data?.results || []).some(
+                  (r) => r.name.toLowerCase() === debounced.trim().toLowerCase(),
+                ) && (
+                  <button
+                    type="button"
+                    className="rx-result rx-result--add"
+                    onClick={() => {
+                      const name = debounced.trim();
+                      request.mutate({ medicineName: name, visitId: visitId || null });
+                      setPicked({ name, composition: null, drugClass: null, stock: null });
+                      const dose = extractDose(name);
+                      setForm((p) => ({
+                        ...p,
+                        dose: p.dose || dose || "",
+                        form: typeOf(name),
+                      }));
+                    }}
+                  >
+                    <span className="rx-result__name">
+                      <strong>+ Add “{debounced.trim()}”</strong>
+                    </span>
+                    <em>not in our list — the pharmacy will be told it is needed</em>
+                    <span className="rx-result__stock rx-unknown">stock —</span>
+                  </button>
+                )}
+            </div>
+          )}
+        </div>
         {/* The prototype's icon-only mic: "Say the medicine name and dose". */}
         <VoiceButton
           title="Say the medicine name and dose"
           onText={(text) => {
             setPicked(null);
             setQuery(text);
+            setResultsOpen(true);
           }}
         />
         {!picked && (
@@ -348,71 +440,6 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
           </button>
         )}
       </div>
-      {!picked && debounced.length >= 2 && (
-        <div className="rx-results">
-          {isFetching && <div className="cn-empty">Searching…</div>}
-          {(data?.results || []).map((r) => (
-            <button
-              type="button"
-              key={r.name}
-              className="rx-result"
-              onClick={() => {
-                setPicked(r);
-                const dose = extractDose(r.name) || extractDose(query);
-                setForm((p) => ({
-                  ...p,
-                  dose: p.dose || dose || "",
-                  form: typeOf(r.name, r.form),
-                }));
-              }}
-            >
-              {medicineTypeFor({ form: r.form, name: r.name }) && (
-                <span className="rx-type">{medicineTypeFor({ form: r.form, name: r.name })}</span>
-              )}
-              <strong>{r.name}</strong>
-              <em>
-                {r.composition || r.drugClass || "—"}
-                {r.timesPrescribed ? ` · prescribed ${r.timesPrescribed}×` : ""}
-              </em>
-              {r.stock ? (
-                <span className={r.stock.out ? "rx-out" : "rx-ok"}>
-                  {r.stock.out ? "✗ out" : `✓ ${r.stock.qty}`}
-                </span>
-              ) : (
-                <span className="rx-unknown">stock —</span>
-              )}
-            </button>
-          ))}
-          {!isFetching && (data?.results || []).length === 0 && (
-            <div className="cn-empty">Nothing matched.</div>
-          )}
-          {!isFetching &&
-            !(data?.results || []).some(
-              (r) => r.name.toLowerCase() === debounced.trim().toLowerCase(),
-            ) && (
-              <button
-                type="button"
-                className="rx-result"
-                onClick={() => {
-                  const name = debounced.trim();
-                  request.mutate({ medicineName: name, visitId: visitId || null });
-                  setPicked({ name, composition: null, drugClass: null, stock: null });
-                  const dose = extractDose(name);
-                  setForm((p) => ({
-                    ...p,
-                    dose: p.dose || dose || "",
-                    form: typeOf(name),
-                  }));
-                }}
-              >
-                <strong>+ Add “{debounced.trim()}”</strong>
-                <em>not in our list — the pharmacy will be told it is needed</em>
-                <span className="rx-unknown">stock —</span>
-              </button>
-            )}
-        </div>
-      )}
-
       {(picked || typePicked) && (
         <>
           {picked && (request.isPending || request.isSuccess || request.isError) ? (
@@ -507,33 +534,39 @@ function ExternalMedicineForm({ onAdd, onClose }) {
     prescriberName: "",
     prescriberHospital: "",
     form: "",
+    instructions: "",
   });
   const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
   const ready = f.medicineName.trim() && f.prescriberName.trim();
 
   return (
-    <div className="rx-ext-form">
+    <div className="rx-add">
       <div className="cn-head">Type a medicine</div>
-      <div className="rx-grid">
-        <label>
-          Medicine
-          <input
-            className="cp-inp"
-            value={f.medicineName}
-            onChange={(e) => {
-              const medicineName = e.target.value;
-              setF((prev) => ({
-                ...prev,
-                medicineName,
-                form: prev.formPicked ? prev.form : medicineTypeFor({ name: medicineName }),
-              }));
-            }}
-          />
-        </label>
-        <MedicineTypeField
+      <div className="rx-search-row">
+        <MedicineTypeSelect
+          className="cp-inp rx-type-select"
+          aria-label="Medicine type"
+          placeholder="Type"
           value={f.form}
           onChange={(type) => setF((prev) => ({ ...prev, form: type, formPicked: true }))}
         />
+        <input
+          className="cp-inp"
+          autoFocus
+          aria-label="Medicine"
+          placeholder="Medicine name"
+          value={f.medicineName}
+          onChange={(e) => {
+            const medicineName = e.target.value;
+            setF((prev) => ({
+              ...prev,
+              medicineName,
+              form: prev.formPicked ? prev.form : medicineTypeFor({ name: medicineName }),
+            }));
+          }}
+        />
+      </div>
+      <div className="rx-grid">
         <label>
           Dose
           <input className="cp-inp" value={f.dose} onChange={set("dose")} />
@@ -568,6 +601,10 @@ function ExternalMedicineForm({ onAdd, onClose }) {
         value={f.timingCategories}
         frequency={f.frequency}
         onChange={(timingCategories) => setF((prev) => ({ ...prev, timingCategories }))}
+      />
+      <RemarksField
+        value={f.instructions}
+        onChange={(instructions) => setF((prev) => ({ ...prev, instructions }))}
       />
       <div className="rx-acts">
         <button
@@ -1298,6 +1335,7 @@ export default function RxSection({
               {m.external_doctor}
               {m.since_date ? ` · since ${m.since_date}` : ""}
             </div>
+            {m.instructions && <div className="rx-sub">{m.instructions}</div>}
           </div>
           {/* An unchecked interaction must look unchecked. Rendering "no
               interaction" for a pair nobody has checked would be the most
