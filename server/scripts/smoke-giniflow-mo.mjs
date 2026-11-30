@@ -62,7 +62,6 @@ check(
 );
 check("counters are returned", typeof q.counters?.waitingForMe === "number");
 check("a row carries its reports line", !!all[0].reports?.label, all[0].reports?.label);
-check("a row knows whether it can be closed", typeof all[0].canClose === "boolean");
 check(
   "a row carries the budget its wait is judged against",
   all.every((c) => "waitMinutes" in c && "waitBudget" in c && "waitColour" in c),
@@ -265,15 +264,7 @@ check(
   started.current_status,
 );
 
-// ── Hand-off requires a plan ───────────────────────────────────────────────
-// The demo day seeds a plan for the doctor station to read, so this clears it
-// first: the rule under test is "no plan, no hand-over", not "the seeder
-// happens to leave one".
 await pool.query(`DELETE FROM giniflow_sd_notes WHERE visit_id = $1`, [target.visitId]);
-const noPlan = await readyForDoctor(target.visitId)
-  .then(() => false)
-  .catch((e) => e.status === 409);
-check("handing over with no plan is refused", noPlan);
 
 await savePlan(target.visitId, { plan: "TG tripled — start statin, review in 4 weeks." });
 const withPlan = await getMoPatient(target.visitId);

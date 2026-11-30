@@ -345,7 +345,7 @@ another screen. Verified, not assumed.
 | MO opens them again                     | → `with_sd`            | typed lab values shown on the order card          |
 | MO records the review                   | attestation stored     | `normal` / `needs_consultant`                     |
 | **normal** → Close                      | → `rx_pending`         | finalize writes the medicines; consultant skipped |
-| **needs consultant** → Ready for doctor | → `ready_for_doctor`   | one-status move, plan required                    |
+| **needs consultant** → Ready for doctor | → `ready_for_doctor`   | one-status move, plan optional                    |
 | consultant finalizes                    | → `rx_pending`         | unchanged                                         |
 | Rx explain → pharmacy                   | unchanged              | same desks for both paths                         |
 

@@ -3564,11 +3564,14 @@
   text-decoration-color: var(--red);
 }
 .gf .rx-num {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 20px;
+  flex-shrink: 0;
   font-family: var(--fm);
   font-size: 11px;
   color: var(--ink4);
-  width: 18px;
-  flex-shrink: 0;
 }
 .gf .rx-move {
   display: flex;
@@ -3662,8 +3665,9 @@
 }
 .gf .rx-rowacts {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .gf .rx-edit,
@@ -6046,7 +6050,7 @@
 .gf .rx-thead,
 .gf .rx-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 92px 108px 112px 108px;
+  grid-template-columns: 20px minmax(0, 1fr) 128px 100px 90px 172px;
   gap: 10px;
   align-items: start;
 }
@@ -6252,11 +6256,7 @@
   color: var(--ink2);
 }
 .gf .rx-col-dose {
-  width: 92px;
   font-family: var(--fm);
-}
-.gf .rx-col-timing {
-  width: 108px;
 }
 .gf .rx-col-timing em {
   display: block;
@@ -6265,11 +6265,11 @@
   color: var(--ink4);
   font-style: normal;
 }
-.gf .rx-col-for {
-  width: 112px;
-}
-.gf .rx-col-acts {
-  width: 108px;
+.gf .rx-thead > span {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
 }
 .gf .rx-for {
   display: inline-block;
@@ -6346,17 +6346,12 @@
 /* Below the width the six columns need, the row goes back to stacked — a
    consultant on a tablet reads one medicine at a time rather than a table
    scrolled sideways. */
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .gf .rx-thead {
     display: none;
   }
   .gf .rx-row {
     flex-wrap: wrap;
-  }
-  .gf .rx-col-dose,
-  .gf .rx-col-timing,
-  .gf .rx-col-for {
-    width: auto;
   }
   .gf .rx-col-dose::before {
     content: "Dose: ";
@@ -6364,6 +6359,10 @@
   }
   .gf .rx-col-timing::before {
     content: "Timing: ";
+    color: var(--ink4);
+  }
+  .gf .rx-col-for::before {
+    content: "For: ";
     color: var(--ink4);
   }
 }
@@ -6429,16 +6428,16 @@
 }
 
 /* ── Responsive: below the width six columns need, the row stacks ────────── */
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .gf .rx-row {
     display: grid;
     grid-template-columns: 22px 1fr;
     grid-template-areas:
       "num  main"
-      ".    dose"
-      ".    timing"
-      ".    for"
-      ".    acts";
+      "num  dose"
+      "num  timing"
+      "num  for"
+      "num  acts";
     gap: 3px 8px;
   }
   .gf .rx-row .rx-num {
@@ -6464,6 +6463,9 @@
     display: inline;
     margin-left: 4px;
   }
+}
+
+@media (max-width: 980px) {
   .gf .cs-head-r {
     margin-left: 0;
     width: 100%;
@@ -6483,6 +6485,7 @@
   border: 1px solid;
   background: var(--white);
   font-family: var(--fb);
+  white-space: nowrap;
   transition: all 0.12s;
 }
 .gf .ra-edit {

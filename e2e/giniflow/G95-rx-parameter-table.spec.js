@@ -315,7 +315,7 @@ test.describe.serial("G95 the prescription parameter table", () => {
     }
   });
 
-  test("6. the print shows Today only once today's visit is completed", async () => {
+  test("6. the print shows today's readings before the visit is completed", async () => {
     const before = await query(
       `SELECT id, status FROM appointments WHERE patient_id = $1 AND appointment_date = $2::date`,
       [made.patient, ids.day],
@@ -323,33 +323,35 @@ test.describe.serial("G95 the prescription parameter table", () => {
     await query(`UPDATE appointments SET status = 'scheduled' WHERE id = ANY($1::int[])`, [
       before.rows.map((r) => r.id),
     ]);
-    try {
-      const open = await buildRxParameterTable(db, {
+    const print = () =>
+      buildRxParameterTable(db, {
         patientId: made.patient,
         visitDate: ids.day,
-        todayOnlyWhenCompleted: true,
+        todayOnlyWithReadings: true,
       });
-      expect(open.columns.map((c) => c.date)).toEqual(
-        [-150, -123, -90, -60, -2].map((o) => addDays(ids.day, o)),
-      );
-      expect(open.columns.some((c) => c.today)).toBe(false);
-      expect(rowOf(open, "weight").values.at(-1)).toBeNull();
+    const pastDates = [-150, -123, -90, -60, -2].map((o) => addDays(ids.day, o));
+    try {
+      const open = await print();
+      expect(open.columns.map((c) => c.date)).toEqual([...pastDates.slice(-5), ids.day]);
+      expect(open.columns.at(-1).today).toBe(true);
+      expect(rowOf(open, "weight").values.at(-1)).toBe("87.5");
+      expect(rowOf(open, "weight").measuredToday).toBe("88");
       const openHtml = buildPrescriptionHtml({ patient: { name: "X" }, rxParameters: open });
-      expect(openHtml).not.toContain("Today (");
-      expect(openHtml).not.toContain("Last visit (");
+      expect(openHtml).toContain("<dd>87.5</dd>");
+
+      await query(`DELETE FROM rx_parameter_overrides WHERE patient_id = $1`, [made.patient]);
+      const measured = await print();
+      expect(rowOf(measured, "weight").values.at(-1)).toBe("88");
 
       await query(
-        `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date, status, visit_type, doctor_name)
-         SELECT id, name, file_no, $2::date, 'completed', 'Follow-Up', 'Dr. G92' FROM patients WHERE id = $1`,
+        `DELETE FROM vitals WHERE patient_id = $1
+            AND (recorded_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date`,
         [made.patient, ids.day],
       );
-      const done = await buildRxParameterTable(db, {
-        patientId: made.patient,
-        visitDate: ids.day,
-        todayOnlyWhenCompleted: true,
-      });
-      expect(done.columns.at(-1)).toEqual({ date: ids.day, visit: true, today: true });
-      expect(done.columns).toHaveLength(6);
+      const nothing = await print();
+      expect(nothing.columns.map((c) => c.date)).toEqual(pastDates);
+      expect(nothing.columns.some((c) => c.today)).toBe(false);
+      expect(rowOf(nothing, "weight").values.at(-1)).toBeNull();
     } finally {
       for (const r of before.rows) {
         await query(`UPDATE appointments SET status = $2 WHERE id = $1`, [r.id, r.status]);

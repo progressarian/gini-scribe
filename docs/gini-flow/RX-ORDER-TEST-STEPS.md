@@ -96,8 +96,8 @@ Log in as Dr Supreet / Dr JasChandrika / Dr Harshit (Rx MO for Dr Anil Bhansali)
 | # | Step | Expected |
 |---|------|----------|
 | 7.1 | Open a Bhansali patient assigned to you → Chief Endocrinologist station | Footer shows only **✓ Finalize prescription** — no “Ready for the doctor”. |
-| 7.2 | No plan written | Finalize disabled, note “Write a plan before finalizing”. |
-| 7.3 | Write plan, no next visit | Finalize disabled, note “Set the next visit before finalizing”. |
+| 7.2 | No plan written, next visit set | Finalize enabled — the plan is optional. |
+| 7.3 | No next visit | Finalize disabled, note “Set the next visit before finalizing”. |
 | 7.4 | Set next visit → Finalize | Confirm shows patient + file no. + “under Dr. Anil Bhansali”. Confirm → toast “prescription finalized”; patient moves to Rx Explain desk. |
 | 7.5 | Rx Explain desk → print | Doctor on the print is **Dr. Anil Bhansali** only (no MO name). |
 | 7.6 | Triage board: assign a patient of another consultant (e.g. Dr Rahul) to this MO | MO station queue shows section **Other consultants' patients** with “for Dr Rahul”. Station tile count includes them. |

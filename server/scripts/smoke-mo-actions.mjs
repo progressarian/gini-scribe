@@ -9,34 +9,27 @@ const check = (label, got, want) => {
   );
 };
 
-console.log("Plan written");
-check("closeable patient -> both offered, enabled", moActions({ canClose: true, plan: "Plan" }), {
+console.log("MO desk");
+check("hand over and close offered without a plan", moActions(), {
   showHandOver: true,
-  handOverDisabled: false,
-  showClose: true,
   closeDisabled: false,
   note: null,
 });
-check("not closeable -> hand over only", moActions({ canClose: false, plan: "Plan" }), {
-  showHandOver: true,
-  showClose: false,
-});
-
-console.log("\nNo plan");
-check("hand over and close disabled", moActions({ canClose: true, plan: "" }), {
-  handOverDisabled: true,
-  closeDisabled: true,
-});
-check("whitespace-only plan counts as no plan", moActions({ canClose: true, plan: "   \n  " }), {
-  handOverDisabled: true,
-  closeDisabled: true,
+check("own-prescription desk -> finalize only", moActions({ finalizeHere: true }), {
+  showHandOver: false,
+  closeDisabled: false,
+  note: null,
 });
 
 console.log("\nNext visit");
+check("no next visit -> close disabled, told why", moActions({ hasNextVisit: false }), {
+  closeDisabled: true,
+  note: "Set the next visit before closing this patient",
+});
 check(
-  "no next visit -> close disabled, told why",
-  moActions({ canClose: true, plan: "Plan", hasNextVisit: false }),
-  { showClose: true, closeDisabled: true, note: "Set the next visit before closing this patient" },
+  "no next visit at own-prescription desk -> finalize wording",
+  moActions({ finalizeHere: true, hasNextVisit: false }),
+  { closeDisabled: true, note: "Set the next visit before finalizing" },
 );
 
 console.log(failed ? `\n${failed} FAILED` : "\nAll passed");
