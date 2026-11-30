@@ -128,15 +128,18 @@ const timingShown = (timing, instructions) => {
   return words.every((w) => said.has(w)) ? "" : timing;
 };
 
-const escape = (s) => {
-  if (s == null) return "";
-  if (String(s).trim() === "null") return "";
-  return stripHealthrayId(String(s))
+const encodeHtml = (text) =>
+  text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+
+const escape = (s) => {
+  if (s == null) return "";
+  if (String(s).trim() === "null") return "";
+  return encodeHtml(stripHealthrayId(String(s)));
 };
 
 const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -462,6 +465,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-dx-bio b{color:var(--ink);font-weight:700}
 .rx-dx-bio .arrow-up{color:#dc2626;font-weight:700}
 .rx-dx-bio .arrow-down{color:#16a34a;font-weight:700}
+.rx-dx-text{font-size:var(--fs-name);font-weight:600;color:var(--ink);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .rx-dx-bio .arrow-flat{color:#6b7280;font-weight:700}
 .rx-dx-bio .meta{color:var(--ink3)}
 
@@ -589,6 +593,7 @@ function buildPrescriptionHtml(data = {}) {
     appt_plan = null,
     workup = null,
     hideHistory = false,
+    diagnosisText = null,
   } = data;
 
   const activeDx = uniqueDiagnoses(sortDiagnoses(activeDxInput) || []);
@@ -848,6 +853,14 @@ function buildPrescriptionHtml(data = {}) {
     })
     .join("");
 
+  const writtenDx = String(diagnosisText || "").trim() ? String(diagnosisText).trimEnd() : null;
+  const dxBody = writtenDx
+    ? `<div class="rx-dx-text">${encodeHtml(writtenDx)}</div>`
+    : activeDx.length > 0
+      ? `<div class="rx-dx-list">${dxHtml}</div>`
+      : "";
+  const diagnosisSection = dxBody ? `<div class="rx-section-title">Diagnosis</div>${dxBody}` : "";
+
   // ── Goals HTML
   const goalsHtml = goals
     .map((g) => {
@@ -1090,7 +1103,7 @@ function buildPrescriptionHtml(data = {}) {
     }
 
 
-    ${activeDx.length > 0 ? `<div class="rx-section-title">Diagnosis</div><div class="rx-dx-list">${dxHtml}</div>` : ""}
+    ${diagnosisSection}
 
     ${vitalsListHtml(data.rxParameters, escape)}
 

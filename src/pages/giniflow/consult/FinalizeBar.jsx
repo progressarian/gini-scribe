@@ -14,6 +14,7 @@ export default function FinalizeBar({
   requestRef,
   nextVisitDate,
   onOpen,
+  onBeforeFinalize,
 }) {
   const [printAfter, setPrintAfter] = useState(false);
   const [open, setOpenState] = useState(false);
@@ -36,8 +37,14 @@ export default function FinalizeBar({
   const unexplained = preview?.interactions?.blocking?.length ?? 0;
   const blocked = (preview?.undecidedProposals ?? 0) > 0 || unexplained > 0 || noNextVisit;
 
-  const run = (print = false) => {
+  const run = async (print = false) => {
     setPrintAfter(print);
+    try {
+      await onBeforeFinalize?.();
+    } catch (e) {
+      onToast(e.message);
+      return;
+    }
     finalize.mutate(undefined, {
       onSuccess: (r) => {
         setOpen(false);

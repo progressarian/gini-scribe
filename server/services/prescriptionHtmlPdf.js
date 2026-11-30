@@ -7,6 +7,7 @@ import { getPrescriptionFooter } from "./prescriptionFooter.js";
 import { getPrescriptionLogo } from "./prescriptionLogo.js";
 import { healthrayNoteSections } from "./healthray/noteSections.js";
 import { rxHidesHistory } from "./rxHistorySetting.js";
+import { writtenDiagnosisText } from "./patients/diagnosisText.js";
 import { buildMedicalCertificateHtml } from "../templates/medicalCertificateTemplate.js";
 
 const require = createRequire(import.meta.url);
@@ -90,15 +91,17 @@ export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footer
 }
 
 export async function buildPrescriptionRenderHtml(data) {
-  const [rx_footer, logo, rxParameters, note, hideHistory] = await Promise.all([
+  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText] = await Promise.all([
     data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
     data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
     resolveRxParameters(data),
     resolveNoteSections(data),
     rxHidesHistory(data?.doctor?.name),
+    resolveDiagnosisText(data),
   ]);
   return buildPrescriptionHtml({
     ...data,
+    diagnosisText,
     history: data?.history || note.history,
     referrals: data?.referrals ?? note.referrals,
     rx_footer,
@@ -110,6 +113,18 @@ export async function buildPrescriptionRenderHtml(data) {
 
 export async function generatePrescriptionPdf(data) {
   return renderHtmlToPdf(await buildPrescriptionRenderHtml(data));
+}
+
+async function resolveDiagnosisText(data) {
+  if (data?.diagnosisText !== undefined) return data.diagnosisText;
+  const patientId = data?.patient?.id;
+  if (!patientId) return null;
+  try {
+    return await writtenDiagnosisText(patientId);
+  } catch (e) {
+    console.error("Rx diagnosis text skipped:", e.message);
+    return null;
+  }
 }
 
 async function resolveNoteSections(data) {

@@ -40,6 +40,7 @@ import VisitMedications from "../components/visit/VisitMedications";
 import VisitPlan from "../components/visit/VisitPlan";
 import VisitLabsPanel from "../components/visit/VisitLabsPanel";
 import VisitHistoryPanel from "../components/visit/VisitHistoryPanel";
+import PatientHistorySection from "../components/patientHistory/PatientHistorySection";
 import VisitDocsPanel from "../components/visit/VisitDocsPanel";
 import VisitMedCard from "../components/visit/VisitMedCard";
 import VisitLoggedData from "../components/visit/VisitLoggedData";
@@ -2064,12 +2065,18 @@ export default function VisitPage() {
             </div>
           </div>
           <div className={`panel ${tab === "history" ? "on" : ""}`}>
-            <VisitNewPatientWorkup
-              patientId={dbPatientId}
-              appointmentId={effectiveApptId}
-              mode="earlier"
-            />
-            <VisitHistoryPanel consultations={consultations} />
+            <VisitHistoryPanel consultations={consultations}>
+              <PatientHistorySection
+                key={dbPatientId}
+                patientId={dbPatientId}
+                enabled={tab === "history"}
+              />
+              <VisitNewPatientWorkup
+                patientId={dbPatientId}
+                appointmentId={effectiveApptId}
+                mode="earlier"
+              />
+            </VisitHistoryPanel>
           </div>
           <div className={`panel ${tab === "messages" ? "on" : ""}`}>
             <div className="panel-body">

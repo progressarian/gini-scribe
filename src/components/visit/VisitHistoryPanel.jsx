@@ -203,7 +203,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
   );
 }
 
-const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations }) {
+const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations, children }) {
   const [expanded, setExpanded] = useState({});
   const [activeTab, setActiveTab] = useState("visits");
 
@@ -248,6 +248,7 @@ const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations }) {
 
   return (
     <div className="panel-body">
+      {children}
       <div className="sc">
         <div className="sch">
           <div className="sct">

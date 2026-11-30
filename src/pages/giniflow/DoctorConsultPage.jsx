@@ -12,6 +12,7 @@ import OverviewSection from "./consult/OverviewSection";
 import ComplaintsSection from "./consult/ComplaintsSection";
 import AdviceSection from "./consult/AdviceSection";
 import LabsSection from "./consult/LabsSection";
+import PastPrescriptionsSection from "./consult/PastPrescriptionsSection";
 import CarePlanSection from "./consult/CarePlanSection";
 import { usePrescription, visitWriteKey } from "../../queries/hooks/useGiniflowPrescription";
 import FastPathBar from "./consult/FastPathBar";
@@ -30,6 +31,10 @@ import TrendModal from "./consult/TrendModal";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
 import VisitNewPatientWorkup from "../../components/visit/VisitNewPatientWorkup";
+import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
+import useAuthStore from "../../stores/authStore";
+import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import "../../styles/giniflow-station.css";
 import "./consult/finalizedBar.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
@@ -59,8 +64,10 @@ const CATEGORY_BADGE = {
 const NAV = [
   { id: "s-proposals", label: "🩺 Chief Endo proposed" },
   { id: "s-overview", label: "📋 Overview" },
+  { id: "s-patient-history", label: "Patient history" },
   { id: "s-complaints", label: "🗣 Symptoms / History" },
   { id: "s-labs", label: "📊 Labs & graphs" },
+  { id: "s-past-rx", label: "🗂 Previous Rx" },
   { id: "s-rx", label: "💊 Prescription" },
   { id: "s-tests", label: "🔬 Tests" },
   { id: "s-procedures", label: "🩹 Procedures" },
@@ -88,6 +95,7 @@ const UNSAVED_LABEL = {
   history: "the history note is still saving",
   advice: "the advice is still saving",
   certificate: "a medical certificate is typed but not printed",
+  diagnoses: "the diagnoses are not saved",
 };
 
 const clock = (iso) =>
@@ -121,6 +129,9 @@ export default function DoctorConsultPage() {
   const scrollRef = useRef(null);
   const navRef = useRef(null);
   const [activeNav, setActiveNav] = useState(NAV[0].id);
+  const me = useAuthStore((st) => st.currentDoctor);
+  const readsHistory = hasCapability(me, CAPABILITIES.PATIENT_CHART);
+  const navItems = NAV.filter((n) => n.id !== "s-patient-history" || readsHistory);
   const [restored, setRestored] = useState(null);
   const [restorePrompt, setRestorePrompt] = useState(null);
   const [printState, setPrintState] = useState(null);
@@ -135,6 +146,10 @@ export default function DoctorConsultPage() {
     (key, on) => setUnsaved((u) => (!!u[key] === !!on ? u : { ...u, [key]: !!on })),
     [],
   );
+  const dx = useDiagnosisTextEditor(consult?.patientId);
+  useEffect(() => {
+    markUnsaved("diagnoses", dx.dirty);
+  }, [dx.dirty, markUnsaved]);
   const pendingWork = useMemo(
     () => Object.keys(unsaved).filter((k) => unsaved[k] && UNSAVED_LABEL[k]),
     [unsaved],
@@ -217,6 +232,7 @@ export default function DoctorConsultPage() {
   const showFinalized = () => scrollRef.current?.scrollTo({ top: 0 });
 
   const saveAll = () => {
+    dx.save().catch((e) => showToast(e.message));
     flushCarePlan.current?.();
     flushHistory.current?.();
     flushAdvice.current?.();
@@ -232,15 +248,17 @@ export default function DoctorConsultPage() {
   };
 
   useEffect(() => {
-    if (!saveRequested || writing > 0) return;
+    if (!saveRequested || writing > 0 || dx.saving) return;
     setSaveRequested(false);
-    const left = pendingWork.filter((k) => k !== "history" && k !== "advice");
+    const left = pendingWork.filter(
+      (k) => k !== "history" && k !== "advice" && (k !== "diagnoses" || dx.dirty),
+    );
     showToast(
       left.length
         ? `✓ Saved · still open: ${left.map((k) => UNSAVED_LABEL[k]).join(" · ")}`
         : "✓ All changes saved",
     );
-  }, [saveRequested, writing, pendingWork]);
+  }, [saveRequested, writing, pendingWork, dx.saving, dx.dirty]);
 
   const closePrint = () => setPrintState(null);
 
@@ -418,6 +436,7 @@ export default function DoctorConsultPage() {
       {!otherConsultant && editing && (
         <div className="fin-top-edit">
           <ConsultEditBar
+            onBeforeSave={dx.save}
             visitId={visitId}
             consult={consult}
             onToast={showToast}
@@ -507,7 +526,7 @@ export default function DoctorConsultPage() {
         </div>
 
         <nav className="cnav" ref={navRef} aria-label="Consult sections">
-          {NAV.map((n) => (
+          {navItems.map((n) => (
             <button
               type="button"
               key={n.id}
@@ -584,13 +603,24 @@ export default function DoctorConsultPage() {
             deciding={decideSuggestion.isPending}
             onDecide={onDecideSuggestion}
           />
-          <OverviewSection consult={consult} onTile={setTrendMarker} />
+          <OverviewSection
+            consult={consult}
+            onTile={setTrendMarker}
+            diagnosisEditor={dx}
+            readOnly={readOnly}
+            onToast={showToast}
+          />
           <VisitSummarySection visitId={visitId} onToast={showToast} />
           <VisitNewPatientWorkup
             patientId={consult.patientId}
             appointmentId={consult.appointmentId}
             mode="auto"
             variant="station"
+          />
+          <PatientHistorySection
+            key={`history-${consult.patientId}`}
+            patientId={consult.patientId}
+            variant="consult"
           />
           <ComplaintsSection
             historyOnRx={consult.historyOnRx}
@@ -606,6 +636,12 @@ export default function DoctorConsultPage() {
             onTrend={(l) =>
               setTrendMarker({ key: l.test, label: l.test_name || l.test, unit: l.unit })
             }
+          />
+          <PastPrescriptionsSection
+            key={`past-rx-${visitId}`}
+            visitId={visitId}
+            patientName={consult.name}
+            onToast={showToast}
           />
           <RxParameterSection
             visitId={visitId}
@@ -677,6 +713,7 @@ export default function DoctorConsultPage() {
               visitId={visitId}
               nextVisitDate={nextVisitDate}
               onOpen={() => flushCarePlan.current?.()}
+              onBeforeFinalize={dx.save}
               onToast={showToast}
               onDone={(r, { print } = {}) => {
                 showToast(

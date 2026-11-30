@@ -33,6 +33,18 @@ export function usePastPrescriptions(q, enabled = true) {
   });
 }
 
+export function usePreviousPrescriptions(visitId) {
+  return useQuery({
+    queryKey: ["giniflow", "doctor", "previous-prescriptions", visitId],
+    queryFn: async () =>
+      (await api.get(`/api/giniflow/stations/doctor/${visitId}/prescriptions`)).data,
+    enabled: !!visitId,
+  });
+}
+
+export const fetchDocumentFile = async (documentId) =>
+  (await api.get(`/api/documents/${documentId}/stream`, { responseType: "blob" })).data;
+
 export function useConsult(visitId) {
   return useQuery({
     queryKey: ["giniflow", "doctor", "consult", visitId],

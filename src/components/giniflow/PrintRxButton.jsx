@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { printPdf } from "../visit/PdfViewerModal";
+import { useState } from "react";
+import usePrintBlob from "../../hooks/usePrintBlob";
 import { fetchPrintableRx } from "../../queries/hooks/useGiniflowRx";
 import useAuthStore from "../../stores/authStore";
 import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
@@ -13,16 +13,7 @@ export default function PrintRxButton({
 }) {
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const [printing, setPrinting] = useState(false);
-  const frame = useRef(null);
-  const objectUrl = useRef(null);
-
-  useEffect(
-    () => () => {
-      frame.current?.remove();
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    },
-    [],
-  );
+  const printBlob = usePrintBlob();
 
   if (!visitId || !hasCapability(role, CAPABILITIES.GINIFLOW_PRINT_RX)) return null;
 
@@ -31,13 +22,7 @@ export default function PrintRxButton({
     setPrinting(true);
     try {
       const blob = await fetchPrintableRx(visitId);
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-      objectUrl.current = URL.createObjectURL(blob);
-      frame.current = printPdf(
-        objectUrl.current,
-        `Prescription — ${patientName || "patient"}`,
-        frame.current,
-      );
+      printBlob(blob, `Prescription — ${patientName || "patient"}`);
     } catch (e) {
       onToast?.(e?.message || "The prescription could not be opened");
     } finally {

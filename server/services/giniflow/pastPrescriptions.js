@@ -2,6 +2,8 @@ import pool from "../../config/db.js";
 import { IST_TODAY } from "./statusEngine.js";
 
 const PAST_PRESCRIPTION_LIMIT = 20;
+const VISIT_PRESCRIPTION_LIMIT = 100;
+const ISSUED_RX_SOURCES = ["visit", "scribe", "healthray"];
 
 const PAST_PRESCRIPTIONS_SQL = `
   SELECT latest.*
@@ -40,6 +42,44 @@ export async function findPastPrescriptions(q, { doctorId, isAdmin = false }, db
     fileNo: r.file_no,
     age: r.age,
     sex: r.sex,
+    doctorName: r.doctor_name,
+  }));
+}
+
+const RX_DAY = `COALESCE(d.doc_date, (d.created_at AT TIME ZONE 'Asia/Kolkata')::date)`;
+
+const VISIT_PRESCRIPTIONS_SQL = `
+  SELECT d.id, ${RX_DAY}::text AS rx_date, d.source, d.title,
+         COALESCE(
+           NULLIF(btrim(d.extracted_data->'doctor'->>'name'), ''),
+           NULLIF(btrim(c.con_name), ''),
+           appt.doctor_name
+         ) AS doctor_name
+    FROM giniflow_visits v
+    JOIN documents d ON d.patient_id = v.patient_id
+    LEFT JOIN consultations c ON c.id = d.consultation_id AND c.patient_id = v.patient_id
+    LEFT JOIN LATERAL (
+      SELECT min(btrim(a.doctor_name)) AS doctor_name
+        FROM appointments a
+       WHERE a.patient_id = v.patient_id AND a.appointment_date = d.doc_date
+         AND NULLIF(btrim(a.doctor_name), '') IS NOT NULL
+      HAVING count(DISTINCT btrim(a.doctor_name)) = 1
+    ) appt ON TRUE
+   WHERE v.id = $1
+     AND d.doc_type = 'prescription'
+     AND d.source = ANY($2)
+     AND (d.file_url IS NOT NULL OR d.storage_path IS NOT NULL)
+     AND ${RX_DAY} < v.visit_date
+   ORDER BY ${RX_DAY} DESC, d.id DESC
+   LIMIT ${VISIT_PRESCRIPTION_LIMIT}`;
+
+export async function listPreviousPrescriptions(visitId, db = pool) {
+  const { rows } = await db.query(VISIT_PRESCRIPTIONS_SQL, [visitId, ISSUED_RX_SOURCES]);
+  return rows.map((r) => ({
+    id: r.id,
+    date: r.rx_date,
+    source: r.source,
+    title: r.title,
     doctorName: r.doctor_name,
   }));
 }

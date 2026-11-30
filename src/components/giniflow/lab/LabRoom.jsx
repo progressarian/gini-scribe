@@ -36,12 +36,14 @@ import useAuthStore from "../../../stores/authStore";
 import UrgentCancelControl, { CancelHeldBadge } from "../UrgentCancelControl";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions.js";
 import { refundOnTestCancel } from "../../../../shared/labPayment.js";
+import { CANCEL_STAGE } from "../../../../shared/testCancelStages.js";
 import ReleaseRequestPanel from "./ReleaseRequestPanel";
 import ReportReleasesPage from "../../../pages/billing/ReportReleasesPage";
 import { useReleaseRequests } from "../../../queries/hooks/useReportReleases";
 import { testCancelReasonLabel } from "../../../../shared/testCancelReasons.js";
 import { OutsourcedTag, TestNames } from "../OutsourcedTests.jsx";
 import {
+  LAB_ROOMS,
   LAB_RUNGS,
   visibleRungs,
   BUCKET_TO_STAGE,
@@ -499,6 +501,9 @@ function PatientIdentity({ name, age, sex, fileNo }) {
   );
 }
 
+const offersUrgentCancel = (room, held, stage) =>
+  held || (room !== LAB_ROOMS.PROCESSING && stage === CANCEL_STAGE.request);
+
 function LabDetailPane({
   order,
   group,
@@ -624,7 +629,7 @@ function LabDetailPane({
                   )}
                   {canCancelTest &&
                     t.id &&
-                    (order.cancelHeld || order.cancelStage === "request") && (
+                    offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
                       <UrgentCancelControl
                         stage={order.cancelStage}
                         held={order.cancelHeld}
@@ -653,7 +658,7 @@ function LabDetailPane({
                       onCancel={(body, done) => onCancelAll(order, body, done)}
                     />
                   )}
-                  {(order.cancelHeld || order.cancelStage === "request") && (
+                  {offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
                     <UrgentCancelControl
                       full
                       label={`Request to cancel all ${order.tests.length} tests`}
@@ -1267,7 +1272,7 @@ function HealthrayCasePane({
                           c.tests.length > 1 &&
                           row.patientId &&
                           date &&
-                          (c.cancelHeld || c.cancelStage === "request") && (
+                          offersUrgentCancel(room, c.cancelHeld, c.cancelStage) && (
                             <UrgentCancelControl
                               stage={c.cancelStage}
                               held={c.cancelHeld}
@@ -1315,7 +1320,7 @@ function HealthrayCasePane({
                     {canCancelTest &&
                       row.patientId &&
                       date &&
-                      (c.cancelHeld || c.cancelStage === "request") && (
+                      offersUrgentCancel(room, c.cancelHeld, c.cancelStage) && (
                         <UrgentCancelControl
                           full
                           stage={c.cancelStage}
@@ -1787,12 +1792,14 @@ export default function LabRoom({ room = null }) {
       },
     );
 
+  const cancelFrom = inRoom === LAB_ROOMS.PROCESSING ? { room: inRoom } : {};
+
   const cancelFailed = (e) =>
     showToast(e?.response?.data?.error || "Could not cancel — nothing was changed");
 
   const onCancelTest = (order, test, body, done) =>
     cancelLabTest.mutate(
-      { orderId: order.orderId, testId: test.id, ...body },
+      { orderId: order.orderId, testId: test.id, ...body, ...cancelFrom },
       {
         onSuccess: (r) => {
           done();
@@ -1808,7 +1815,7 @@ export default function LabRoom({ room = null }) {
 
   const onCancelAll = (order, body, done) =>
     cancelLabTest.mutate(
-      { orderId: order.orderId, ...body },
+      { orderId: order.orderId, ...body, ...cancelFrom },
       {
         onSuccess: (r) => {
           done();
@@ -1824,12 +1831,15 @@ export default function LabRoom({ room = null }) {
 
   const onCancelCase = (row, c, body, done) =>
     cancelLabCase.mutate(
-      { ...body, caseNos: [c.caseNo], patientId: row.patientId, date: data?.date },
+      { ...body, ...cancelFrom, caseNos: [c.caseNo], patientId: row.patientId, date: data?.date },
       {
-        onSuccess: () => {
+        onSuccess: (r) => {
           done();
           if ((row.caseList || []).length <= 1) closeCasePane();
-          showToast(`✕ Case ${c.caseNo} cancelled for ${row.name}`);
+          showToast(
+            cancelledText(`✕ Case ${c.caseNo} cancelled for ${row.name}`, r),
+            cancelledToastMs(r),
+          );
         },
         onError: cancelFailed,
       },
@@ -1837,15 +1847,25 @@ export default function LabRoom({ room = null }) {
 
   const onCancelCaseTest = (row, c, testName, body, done) =>
     cancelLabCase.mutate(
-      { ...body, caseNos: [c.caseNo], patientId: row.patientId, date: data?.date, testName },
+      {
+        ...body,
+        ...cancelFrom,
+        caseNos: [c.caseNo],
+        patientId: row.patientId,
+        date: data?.date,
+        testName,
+      },
       {
         onSuccess: (r) => {
           done();
           showToast(
-            r.wholeCase
-              ? `✕ Case ${c.caseNo} cancelled for ${row.name} — ${testName} was its last test`
-              : `✕ ${testName} cancelled from case ${c.caseNo} for ${row.name} — also remove it from the case in HealthRay`,
-            TOAST_MS * 2,
+            cancelledText(
+              r.wholeCase
+                ? `✕ Case ${c.caseNo} cancelled for ${row.name} — ${testName} was its last test`
+                : `✕ ${testName} cancelled from case ${c.caseNo} for ${row.name} — also remove it from the case in HealthRay`,
+              r,
+            ),
+            Math.max(TOAST_MS * 2, cancelledToastMs(r)),
           );
         },
         onError: cancelFailed,
