@@ -14,6 +14,7 @@ const LAB_COLLECTED = [
   "sample_received",
   "processing",
 ];
+export const BENCH_CANCELLABLE_ORDER_STATUSES = [...LAB_DIRECT, ...LAB_COLLECTED];
 const MACHINE_DIRECT = ["ordered", "payment_pending", "paid"];
 const MACHINE_STARTED = ["in_progress", "done"];
 

@@ -57,6 +57,7 @@ export default function ConsultEditBar({
   consult,
   onToast,
   onSaved,
+  onBeforeSave,
   station = "doctor",
   needsNextVisit = false,
 }) {
@@ -65,7 +66,13 @@ export default function ConsultEditBar({
   const cancel = useCancelConsultEdit(visitId, station);
   const save = useSaveConsultEdit(visitId, station);
 
-  const run = () =>
+  const run = async () => {
+    try {
+      await onBeforeSave?.();
+    } catch (e) {
+      onToast(e.message);
+      return;
+    }
     save.mutate(reason.trim() ? { reason: reason.trim() } : {}, {
       onSuccess: (r) => {
         setConfirming(false);
@@ -80,6 +87,7 @@ export default function ConsultEditBar({
       },
       onError: (e) => onToast(e?.response?.data?.error || "The changes were not saved"),
     });
+  };
 
   return (
     <>

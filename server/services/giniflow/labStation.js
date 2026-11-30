@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import {
+  CASE_BENCH_CANCELLABLE_SQL,
   CASE_CANCELLABLE_SQL,
   LIVE_LAB_CASE_SQL,
   NOT_OUTSIDE_REMOVED_SQL,
@@ -94,7 +95,10 @@ import {
   HELD_CASE_SQL,
   HELD_ORDER_SQL,
 } from "./cancelHold.js";
-import { orderCancelStage } from "../../../shared/testCancelStages.js";
+import {
+  BENCH_CANCELLABLE_ORDER_STATUSES,
+  orderCancelStage,
+} from "../../../shared/testCancelStages.js";
 
 const COLUMN_NAME = Object.fromEntries(BOARD_COLUMNS.map((c) => [c.key, c.name]));
 
@@ -302,6 +306,8 @@ export async function getLabQueue(
   { group = "all", room = null } = {},
 ) {
   const search = q && String(q).trim().length >= 2 ? String(q).trim() : null;
+  const bench = room === LAB_ROOMS.PROCESSING;
+  const orderStatuses = bench ? BENCH_CANCELLABLE_ORDER_STATUSES : undefined;
   const healthray = labShowsHealthrayCases()
     ? await getHealthrayCases(visitDate, search, db, room)
     : [];
@@ -322,7 +328,7 @@ export async function getLabQueue(
             -- new browser tab.
             (SELECT doc.id FROM documents doc WHERE doc.giniflow_lab_order_id = o.id)
               AS report_doc_id,
-            ${ORDER_CANCELLABLE_SQL("o")} AS can_cancel,
+            ${ORDER_CANCELLABLE_SQL("o", orderStatuses)} AS can_cancel,
             ${ORDER_OUTPUT_SQL("o")} AS has_output,
             ${HELD_ORDER_SQL("o")} AS cancel_held,
             ${HOME_COLLECTION_SQL("v")} AS home_collection,
@@ -336,7 +342,7 @@ export async function getLabQueue(
                          AND (lc.patient_id = v.patient_id
                               OR (lc.patient_id IS NULL
                                   AND lc.raw_list_json->'patient'->>'healthray_uid' = p.file_no))
-                         AND ${CASE_CANCELLABLE_SQL("lc")}
+                         AND ${caseCancellableSql("lc", bench)}
                          AND NOT EXISTS (SELECT 1 FROM giniflow_lab_orders o2
                                           WHERE o2.visit_id = o.visit_id AND o2.id <> o.id
                                             AND o2.urgency = 'today' AND o2.kind = 'lab')),
@@ -490,7 +496,7 @@ export async function getLabQueue(
           : null,
       heldElsewhere: startHeld,
       canCancelStart: r.sample_status === "drawing" && (!room || room === LAB_ROOMS.COLLECTION),
-      canCancel: !!r.can_cancel,
+      canCancel: !!r.can_cancel && !r.cancel_held,
       cancelStage: orderCancelStage({
         kind: "lab",
         sampleStatus: r.sample_status,
@@ -629,6 +635,11 @@ const labSteps = (stage) => {
   }));
 };
 
+const caseCancellableSql = (lc, bench) =>
+  bench
+    ? `(${CASE_BENCH_CANCELLABLE_SQL(lc)} AND NOT ${HELD_CASE_SQL(lc)})`
+    : CASE_CANCELLABLE_SQL(lc);
+
 async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
   const hideLabOnly = await hideLabOnlyPatients(db);
   const { rows } = await db.query(
@@ -743,7 +754,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
                 'caseNo', c.case_no,
                 'caseSource', c.case_source,
                 'tests', COALESCE(c.test_names, ARRAY[]::text[]),
-                'canCancel', ${CASE_CANCELLABLE_SQL("c")},
+                'canCancel', ${caseCancellableSql("c", room === LAB_ROOMS.PROCESSING)},
                 'cancelStage', ${CASE_CANCEL_STAGE_SQL("c")},
                 'cancelHeld', ${HELD_CASE_SQL("c")},
                 'cancelledTests', COALESCE((

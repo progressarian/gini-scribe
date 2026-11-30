@@ -7,13 +7,7 @@ import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
 import { unsentEntries } from "../../lib/finalizeChecklist.js";
 import RxPreviewButton from "../../components/giniflow/RxPreviewButton";
-import {
-  DEFAULT_URGENCY,
-  EMPTY_DIAGNOSIS,
-  EMPTY_PROPOSAL,
-  readDraft,
-  sameDraft,
-} from "../../lib/moDraft.js";
+import { DEFAULT_URGENCY, EMPTY_PROPOSAL, readDraft, sameDraft } from "../../lib/moDraft.js";
 import {
   useMoQueue,
   useMoPatient,
@@ -32,10 +26,7 @@ import {
   useAddProposal,
   useWithdrawProposal,
   useMoSuggestions,
-  useAddDiagnosis,
-  useRemoveDiagnosis,
 } from "../../queries/hooks/useGiniflowMo";
-import { DX_LIST, DX_STATUS_OPTS } from "../../components/visit/helpers";
 import { VoiceButton } from "../../components/giniflow/VoiceInput";
 import OrderedTests from "../../components/giniflow/OrderedTests";
 import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
@@ -64,6 +55,10 @@ import ReportsList from "../../components/giniflow/ReportsList";
 import "../../styles/giniflow-station.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import TokenChip from "../../components/giniflow/TokenChip";
+import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
+import { isUnsavedHistory } from "../../lib/moHistoryDraft.js";
+import DiagnosisTextBox from "../../components/diagnosis/DiagnosisTextBox";
+import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
 import StationNotice from "../../components/giniflow/StationNotice";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 
@@ -429,6 +424,14 @@ function QueueRow({ card, active, onOpen, readOnly, viewOnly, now }) {
   );
 }
 
+const HISTORY_NOT_SAVED =
+  "The patient history you typed is not saved — press Save history first to keep it.";
+
+const withNotes = (dialog, notes) => ({
+  ...dialog,
+  body: [dialog.body, ...notes].filter(Boolean).join(" "),
+});
+
 // Escape closes, click outside closes, focus returns — the same contract the
 // board's modal and the lab pane follow. A station tablet has no business
 // showing a browser confirm().
@@ -535,13 +538,17 @@ export default function MoStationPage() {
   const [toast, setToast] = useState("");
   const [openMarker, setOpenMarker] = useState(null);
   const [draft, setDraft] = useState(EMPTY_PROPOSAL);
-  const [dxDraft, setDxDraft] = useState(EMPTY_DIAGNOSIS);
-  const [dxAsText, setDxAsText] = useState(false);
   // What the last read of the plan found, shown until the MO acts on it or
   // edits the plan again. Held here rather than applied silently: the point of
   // this feature is that the MO sees what was understood.
   const [extracted, setExtracted] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [historyDrafts, setHistoryDrafts] = useState({});
+  const setHistoryDraft = useCallback(
+    (patientId, next) => setHistoryDrafts((prev) => ({ ...prev, [patientId]: next })),
+    [],
+  );
+  const anyHistoryUnsaved = Object.values(historyDrafts).some(isUnsavedHistory);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
@@ -570,6 +577,17 @@ export default function MoStationPage() {
   const activeId = selected;
   const viewOnly = (queue?.withOtherSd || []).find((c) => c.visitId === activeId) || null;
   const { data: patient } = useMoPatient(activeId);
+  const dx = useDiagnosisTextEditor(patient?.patientId);
+  const leavingLosesText = anyHistoryUnsaved || dx.anyUnsaved;
+  useEffect(() => {
+    if (!leavingLosesText) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [leavingLosesText]);
   const { data: catalogue } = useTestPanels(activeId);
 
   // `paused` is the same guard the textarea already uses: a live refetch must
@@ -613,8 +631,6 @@ export default function MoStationPage() {
   });
   const addProposal = useAddProposal();
   const withdrawProposal = useWithdrawProposal();
-  const addDiagnosis = useAddDiagnosis();
-  const removeDiagnosis = useRemoveDiagnosis();
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
@@ -676,8 +692,6 @@ export default function MoStationPage() {
     setUrgency(saved.urgency);
     setOpenMarker(null);
     setDraft(saved.proposal);
-    setDxDraft(saved.diagnosis);
-    setDxAsText(saved.diagnosis.name.includes("\n"));
     setExtracted(null);
   }, [patient?.visitId]);
 
@@ -762,11 +776,13 @@ export default function MoStationPage() {
     urgency,
     teamNote,
     proposal: draft,
-    diagnosis: dxDraft,
+    diagnosis: readDraft(patient?.draft).diagnosis,
   };
+  const historyUnsaved = !!patient && isUnsavedHistory(historyDrafts[patient.patientId]);
   const planUnsaved = !!patient && plan !== (patient.plan || "");
   const unsaved =
-    !!patient && (planUnsaved || !!pendingParams || !sameDraft(workupDraft, patient.draft));
+    !!patient &&
+    (planUnsaved || !!pendingParams || dx.dirty || !sameDraft(workupDraft, patient.draft));
 
   const flushPlanNow = async () => {
     const source = pendingSave.current?.source || "typed";
@@ -775,12 +791,18 @@ export default function MoStationPage() {
     if (planUnsaved) await savePlan.mutateAsync({ visitId: activeId, plan, source });
   };
 
+  const prepareRxPreview = async () => {
+    await flushPlanNow();
+    await dx.save();
+  };
+
   const saveWorkup = async () => {
     const source = pendingSave.current?.source || "typed";
     clearTimeout(saveTimer.current);
     pendingSave.current = null;
     setSaving(true);
     try {
+      await dx.save();
       await Promise.all([
         planUnsaved && savePlan.mutateAsync({ visitId: activeId, plan, source }),
         saveDraft.mutateAsync({ visitId: activeId, draft: workupDraft }),
@@ -788,7 +810,7 @@ export default function MoStationPage() {
       ]);
       showToast("✓ Saved — you can continue this workup later");
     } catch (e) {
-      showToast(e?.response?.data?.error || "Could not save. Please try again.");
+      showToast(e?.response?.data?.error || e?.message || "Could not save. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -878,7 +900,13 @@ export default function MoStationPage() {
     );
   };
 
-  const sendToDoctor = () => {
+  const sendToDoctor = async () => {
+    try {
+      await dx.save();
+    } catch (e) {
+      showToast(e.message);
+      return;
+    }
     ready.mutate(activeId, {
       onSuccess: () => {
         showToast(`✓ ${patient.name} is ready for the doctor`);
@@ -895,11 +923,16 @@ export default function MoStationPage() {
     // click through the box without reading it.
     const named =
       picked.length || patient?.orders?.length ? [] : mentionsUnordered(plan, catalogue);
-    if (!named.length) return sendToDoctor();
+    if (!named.length && !historyUnsaved) return sendToDoctor();
+    const testsWarning =
+      named.length &&
+      `Your plan mentions ${named.slice(0, 4).join(", ")}${named.length > 4 ? " and others" : ""}, but no tests are selected. The doctor will read the plan; reception and the lab will see nothing to do.`;
     setConfirm({
-      key: "unordered-tests",
-      title: "Hand over without ordering those tests?",
-      body: `Your plan mentions ${named.slice(0, 4).join(", ")}${named.length > 4 ? " and others" : ""}, but no tests are selected. The doctor will read the plan; reception and the lab will see nothing to do.`,
+      key: named.length ? "unordered-tests" : "unsaved-history",
+      title: named.length
+        ? "Hand over without ordering those tests?"
+        : "Hand over without saving the history?",
+      body: [testsWarning, historyUnsaved && HISTORY_NOT_SAVED].filter(Boolean).join(" "),
       confirmLabel: "Hand over anyway",
       tone: "tl",
       onConfirm: () => {
@@ -931,7 +964,14 @@ export default function MoStationPage() {
       onError: (e) => showToast(e?.response?.data?.error || "Could not put this patient back"),
     });
 
-  const closePatient = () => {
+  const closePatient = async () => {
+    setConfirm(null);
+    try {
+      await dx.save();
+    } catch (e) {
+      showToast(e.message);
+      return;
+    }
     close.mutate(activeId, {
       onSuccess: () => {
         showToast(
@@ -966,54 +1006,9 @@ export default function MoStationPage() {
     );
   };
 
-  const dxHasLines = dxDraft.name.includes("\n");
-  const dxNameField = {
-    className: "prop-reason",
-    "aria-label": "New diagnosis",
-    maxLength: 500,
-    value: dxDraft.name,
-    onChange: (e) => setDxDraft((d) => ({ ...d, name: e.target.value })),
-  };
-
-  const submitDiagnosis = (e) => {
-    e.preventDefault();
-    const name = dxDraft.name.trim();
-    if (!name || !dxDraft.status) return;
-    addDiagnosis.mutate(
-      { patientId: patient.patientId, name, status: dxDraft.status },
-      {
-        onSuccess: () => {
-          setDxDraft(EMPTY_DIAGNOSIS);
-          clearFromSavedDraft(activeId, { diagnosis: EMPTY_DIAGNOSIS });
-          showToast(`✓ Diagnosis added for ${patient.name}`);
-        },
-        onError: (e) => showToast(e?.response?.data?.error || "Could not add that diagnosis"),
-      },
-    );
-  };
-
-  const askRemoveDiagnosis = (diagnosis) =>
-    setConfirm({
-      key: "remove-diagnosis",
-      title: `Remove ${diagnosis.label}?`,
-      body: `It will be taken off the diagnosis list of ${patient.name}${patient.fileNo ? ` (${patient.fileNo})` : ""}. The record is kept in their history.`,
-      confirmLabel: "Remove diagnosis",
-      tone: "red",
-      onConfirm: () => {
-        setConfirm(null);
-        removeDiagnosis.mutate(
-          { patientId: patient.patientId, diagnosisId: diagnosis.id },
-          {
-            onSuccess: () => showToast(`✓ Diagnosis removed for ${patient.name}`),
-            onError: (e) =>
-              showToast(e?.response?.data?.error || "Could not remove that diagnosis"),
-          },
-        );
-      },
-    });
-
   const cat = CATEGORY[patient?.category];
   const busy =
+    dx.saving ||
     ready.isPending ||
     close.isPending ||
     orderTests.isPending ||
@@ -1497,93 +1492,18 @@ export default function MoStationPage() {
 
                   <div className="dp-sec">
                     <div className="dp-sec-title">Diagnoses</div>
-                    {patient.diagnoses?.length > 0 ? (
-                      <div className="mo-dx">
-                        {patient.diagnoses.map((d) => (
-                          <span
-                            key={d.id || d.label}
-                            className={`dx-chip${/uncontrolled/i.test(d.status || "") ? " bad" : ""}`}
-                          >
-                            <span className="dx-label">{d.label}</span>
-                            {d.status ? ` · ${d.status}` : ""}
-                            {!viewOnly && d.id ? (
-                              <button
-                                type="button"
-                                className="dx-chip-x"
-                                aria-label={`Remove ${d.label}`}
-                                title="Remove diagnosis"
-                                disabled={removeDiagnosis.isPending}
-                                onClick={() => askRemoveDiagnosis(d)}
-                              >
-                                ×
-                              </button>
-                            ) : null}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="cn-empty">No diagnoses recorded.</div>
-                    )}
-                    {!viewOnly && (
-                      <form className="mo-prop-form mo-dx-form" onSubmit={submitDiagnosis}>
-                        {dxAsText ? (
-                          <textarea
-                            {...dxNameField}
-                            rows={3}
-                            placeholder="Write the diagnosis the way you want it to read"
-                          />
-                        ) : (
-                          <input
-                            {...dxNameField}
-                            list="mo-dx-names"
-                            placeholder="Add a diagnosis, e.g. Essential Hypertension"
-                          />
-                        )}
-                        <datalist id="mo-dx-names">
-                          {DX_LIST.map((label) => (
-                            <option key={label} value={label} />
-                          ))}
-                        </datalist>
-                        <select
-                          aria-label="Diagnosis status"
-                          value={dxDraft.status}
-                          onChange={(e) => setDxDraft((d) => ({ ...d, status: e.target.value }))}
-                        >
-                          <option value="" disabled>
-                            Select status
-                          </option>
-                          {DX_STATUS_OPTS.map((status) => (
-                            <option key={status} value={status}>
-                              {status}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="st-btn st-btn-g"
-                          aria-pressed={dxAsText}
-                          disabled={dxHasLines}
-                          title={
-                            dxHasLines
-                              ? "Remove the line breaks to go back to the suggestion list"
-                              : undefined
-                          }
-                          onClick={() => setDxAsText((on) => !on)}
-                        >
-                          {dxAsText ? "Pick from list" : "Text area"}
-                        </button>
-                        <button
-                          type="submit"
-                          className="st-btn st-btn-tl"
-                          disabled={
-                            addDiagnosis.isPending || !dxDraft.name.trim() || !dxDraft.status
-                          }
-                        >
-                          {addDiagnosis.isPending ? "Adding…" : "Add"}
-                        </button>
-                      </form>
-                    )}
+                    <DiagnosisTextBox editor={dx} editable={!viewOnly} onToast={showToast} />
                   </div>
+
+                  <PatientHistorySection
+                    key={patient.patientId}
+                    patientId={patient.patientId}
+                    variant="mo"
+                    editable
+                    draft={historyDrafts[patient.patientId] ?? null}
+                    onDraftChange={setHistoryDraft}
+                    onSaved={() => showToast(`✓ History saved for ${patient.name}`)}
+                  />
 
                   {activeMeds.length > 0 && (
                     <div className="dp-sec">
@@ -2058,6 +1978,7 @@ export default function MoStationPage() {
                 <ConsultEditBar
                   visitId={activeId}
                   station="mo"
+                  onBeforeSave={dx.save}
                   onToast={showToast}
                   needsNextVisit={!patient.edit.nextVisit?.date}
                   consult={{
@@ -2105,23 +2026,31 @@ export default function MoStationPage() {
                     title={acts.closeDisabled ? "Write a plan first" : undefined}
                     onClick={() =>
                       setConfirm(
-                        chiefName
-                          ? {
-                              key: "close",
-                              title: `Finalize ${patient.name}'s prescription?`,
-                              body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
-                              confirmLabel: "Finalize",
-                              tone: "grn",
-                              onConfirm: closePatient,
-                            }
-                          : {
-                              key: "close",
-                              title: `Close ${patient.name} without the doctor?`,
-                              body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
-                              confirmLabel: "Close — no doctor needed",
-                              tone: "grn",
-                              onConfirm: closePatient,
-                            },
+                        withNotes(
+                          chiefName
+                            ? {
+                                key: "close",
+                                title: `Finalize ${patient.name}'s prescription?`,
+                                body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
+                                confirmLabel: "Finalize",
+                                tone: "grn",
+                                onConfirm: closePatient,
+                              }
+                            : {
+                                key: "close",
+                                title: `Close ${patient.name} without the doctor?`,
+                                body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
+                                confirmLabel: "Close — no doctor needed",
+                                tone: "grn",
+                                onConfirm: closePatient,
+                              },
+                          [
+                            dx.dirty && "Your diagnosis changes are saved first.",
+                            dx.removing.length > 0 &&
+                              `Removed from the diagnosis list: ${dx.removing.join(", ")}.`,
+                            historyUnsaved && HISTORY_NOT_SAVED,
+                          ],
+                        ),
                       )
                     }
                   >
@@ -2137,10 +2066,11 @@ export default function MoStationPage() {
                     unsent={unsentEntries({
                       picked,
                       proposal: draft,
-                      diagnosis: dxDraft,
                       tableUnsaved: !!pendingParams,
+                      historyUnsaved,
+                      unwrittenDiagnoses: dx.missing,
                     })}
-                    onBeforeOpen={flushPlanNow}
+                    onBeforeOpen={prepareRxPreview}
                     className="st-btn st-btn-g"
                     disabled={saving || busy}
                     onToast={showToast}

@@ -776,7 +776,13 @@ async function detachFinalLines(client, billed, ctx) {
   }));
 }
 
-export async function releaseCaseTestLines(client, visitId, testName, ctx = null) {
+export async function releaseCaseTestLines(
+  client,
+  visitId,
+  testName,
+  ctx = null,
+  { skipCredited = false, excludeLineIds = [] } = {},
+) {
   const { rows } = await client.query(
     `WITH m AS (${TEST_MATCHES_SQL("ARRAY[$2::text]")})
      SELECT l.id, l.bill_id, l.bill_name, l.is_live, l.source, b.status, b.bill_no
@@ -785,9 +791,12 @@ export async function releaseCaseTestLines(client, visitId, testName, ctx = null
        JOIN service_items i ON i.id = l.service_item_id AND i.kind = 'test'
       WHERE l.visit_id = $1 AND l.is_live AND l.lab_order_id IS NULL
         AND i.test_catalog_id IN (SELECT m.catalog_id FROM m WHERE m.catalog_id IS NOT NULL)
+        AND l.id <> ALL($4::uuid[])
+        AND NOT ($3::boolean
+                 AND EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id))
       ORDER BY l.line_no
       FOR UPDATE OF l`,
-    [visitId, testName],
+    [visitId, testName, skipCredited, excludeLineIds],
   );
   const finals = rows.filter((row) => row.status === "final");
   const onFinal = finals.length ? await detachFinalLines(client, finals, ctx) : [];

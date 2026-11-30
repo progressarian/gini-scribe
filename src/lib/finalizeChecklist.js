@@ -7,7 +7,13 @@ const SUGGESTION_LABEL = {
   goals: "goals",
 };
 
-export function unsentEntries({ picked = [], proposal, diagnosis, tableUnsaved = false }) {
+export function unsentEntries({
+  picked = [],
+  proposal,
+  tableUnsaved = false,
+  historyUnsaved = false,
+  unwrittenDiagnoses = [],
+}) {
   const entries = [];
   if (picked.length)
     entries.push(`${plural(picked.length, "test")} selected but not ordered — press Confirm`);
@@ -15,10 +21,14 @@ export function unsentEntries({ picked = [], proposal, diagnosis, tableUnsaved =
     entries.push(
       `Medicine suggestion for ${proposal.medicineName.trim()} typed but not sent — press Suggest`,
     );
-  if (diagnosis?.name?.trim())
-    entries.push(`Diagnosis ${diagnosis.name.trim()} typed but not added — press Add`);
   if (tableUnsaved)
     entries.push("Vitals & biomarkers table has unsaved edits — press Save to include them");
+  if (historyUnsaved)
+    entries.push("Patient history typed but not saved — press Save history to keep it");
+  if (unwrittenDiagnoses.length)
+    entries.push(
+      `On the record but not in the diagnosis text, so not printed: ${unwrittenDiagnoses.join(", ")}`,
+    );
   return entries;
 }
 

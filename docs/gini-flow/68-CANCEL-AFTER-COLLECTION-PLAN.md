@@ -2,6 +2,17 @@
 
 Status: **built 15 Oct 2026** (not committed). See §15 for where the build differs from the plan.
 
+**Change, 30 Nov 2026 — Lab Processing cancels directly.** The urgent-request rule below no longer
+applies to the **Lab Processing room**. From that room (`room: "processing"`, which needs
+`GINIFLOW_STATION_LAB_PROCESS`), a collected, sent, received or processing Scribe order, or a
+HealthRay case in those stages, is cancelled at once with the same reason form as Collection. No
+collection charge is kept: the paid bill lines go into a full refund request, an admin approves it
+and reception pays it from the Refunds tab. A paid draft bill is finalised first. It is still
+refused once a result or report exists, while a sample is being drawn, and while an urgent request
+is waiting. Processing no longer offers "Request urgent cancellation"; a request already waiting
+keeps its badge and Withdraw button. Collection, Machine Room and Reception are unchanged. Covered
+by `e2e/giniflow/G144-lab-processing-cancel.spec.js`.
+
 ---
 
 ## 1. The rule (agreed with the team)

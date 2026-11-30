@@ -154,12 +154,34 @@ export const CASE_STARTED_SQL = (lc) => `COALESCE((
   OR COALESCE(${lc}.results_synced, FALSE)
   OR EXISTS (SELECT 1 FROM lab_results r WHERE r.lab_case_no = ${lc}.case_no)), FALSE)`;
 
-export const ORDER_CANCELLABLE_SQL = (o) =>
-  `(${o}.sample_status = ANY(ARRAY[${CANCELLABLE_ORDER_STATUSES.map((s) => `'${s}'`).join(", ")}])
+export const ORDER_CANCELLABLE_SQL = (o, statuses = CANCELLABLE_ORDER_STATUSES) =>
+  `(${o}.sample_status = ANY(ARRAY[${statuses.map((s) => `'${s}'`).join(", ")}])
     AND NOT ${ORDER_OUTPUT_SQL(o)})`;
 
 export const CASE_CANCELLABLE_SQL = (lc) =>
   `(${LIVE_LAB_CASE_SQL(lc)} AND NOT ${CASE_STARTED_SQL(lc)})`;
+
+export const CASE_HAS_RESULT_SQL = (lc) => `COALESCE((
+  COALESCE(${lc}.raw_detail_json, ${lc}.raw_list_json)->>'reported_on' IS NOT NULL
+  OR COALESCE(${lc}.raw_detail_json, ${lc}.raw_list_json)->>'result_saved_on' IS NOT NULL
+  OR COALESCE(${lc}.results_synced, FALSE)
+  OR ${lc}.pdf_storage_path IS NOT NULL
+  OR EXISTS (SELECT 1 FROM lab_results r WHERE r.lab_case_no = ${lc}.case_no)
+  OR EXISTS (SELECT 1 FROM giniflow_lab_case_actions a
+              WHERE a.case_no = ${lc}.case_no
+                AND a.action IN ('results_ready', 'report_uploaded'))), FALSE)`;
+
+const CASE_SAMPLE_TAKEN_SQL = (lc) => `COALESCE((
+  EXISTS (SELECT 1 FROM giniflow_lab_case_actions a
+           WHERE a.case_no = ${lc}.case_no
+             AND a.action IN ('sample_taken', 'sample_sent', 'sample_received', 'processing'))
+  OR ${lc}.raw_list_json->>'phlebotomy_status' = 'Completed'
+  OR COALESCE(${lc}.raw_detail_json, ${lc}.raw_list_json)->>'collected_on' IS NOT NULL
+  OR COALESCE(${lc}.raw_detail_json, ${lc}.raw_list_json)->>'received_on' IS NOT NULL), FALSE)`;
+
+export const CASE_BENCH_CANCELLABLE_SQL = (lc) =>
+  `(${LIVE_LAB_CASE_SQL(lc)} AND NOT ${CASE_HAS_RESULT_SQL(lc)}
+    AND (NOT ${CASE_STARTED_SQL(lc)} OR ${CASE_SAMPLE_TAKEN_SQL(lc)}))`;
 
 const caseMatches = (v, p) =>
   `lc.case_date = ${v}.visit_date

@@ -3,6 +3,9 @@ import { releaseCaseTestLines, releaseOrderLines } from "../billing/visitLines.j
 import { refundCancelledTest } from "../billing/billingRequests.js";
 import { TAKEN_ABOVE_BILL, finaliseBill, resettleTestOrders } from "../billing/bills.js";
 import { releaseTestOrders } from "../billing/payments.js";
+import { catalogTestsFor } from "../billing/testMatch.js";
+import { isSameLabTest } from "../billing/testNames.js";
+import { BENCH_CANCELLABLE_ORDER_STATUSES } from "../../../shared/testCancelStages.js";
 import { derivePaymentStatus, opensLabGate } from "../../../shared/labPayment.js";
 import { machineForTest, machinesOnBillLine } from "../../../shared/machineStages.js";
 import {
@@ -19,14 +22,17 @@ import {
 import { getMachines } from "./machineCatalog.js";
 import { assertNotHeld } from "./cancelHold.js";
 import {
+  CASE_BENCH_CANCELLABLE_SQL,
   CASE_CANCELLABLE_SQL,
+  CASE_HAS_RESULT_SQL,
   CASE_STARTED_SQL,
   LIVE_LAB_CASE_SQL,
   ORDER_CANCELLABLE_SQL,
   ORDER_OUTPUT_SQL,
   caseFromEarlierLabOnlyVisit,
+  getTestsHold,
 } from "./testsHold.js";
-import { placeTestsBeforeDoctors, syncLabStepsFromLab } from "./journey.js";
+import { healthrayCaseTestNames, placeTestsBeforeDoctors, syncLabStepsFromLab } from "./journey.js";
 import { billLineRef, isLiveBillItem } from "./patientBill.js";
 import { isNurseRapidTest } from "../../../shared/nurseTests.js";
 
@@ -84,12 +90,18 @@ const sameTest = (a, b) =>
 
 export async function billSuppressor(db, visitId) {
   const { rows } = await db.query(
-    `SELECT kind, test_name, machine_id, bill_line
+    `SELECT kind, test_name, machine_id, bill_line, snapshot
        FROM giniflow_test_cancellations
       WHERE visit_id = $1 AND reason <> $2 AND restored_at IS NULL`,
     [visitId, NOT_ON_BILL_REASON],
   );
+  const benchCaseTests = rows
+    .filter((c) => c.kind === "healthray_case" && c.snapshot?.fromProcessingRoom)
+    .flatMap((c) =>
+      c.snapshot.cancelledTest ? [c.snapshot.cancelledTest] : (c.snapshot.tests ?? []),
+    );
   return ({ kind, testName, machineId, line }) =>
+    (kind === "lab" && benchCaseTests.some((name) => isSameLabTest(name, testName))) ||
     rows.some(
       (c) =>
         !c.bill_line?.notOnBill &&
@@ -261,16 +273,29 @@ export async function tidyLabSteps(client, visitId) {
   );
 }
 
-async function afterJourneyChange(client, visitId) {
+async function settleResultsAfterCancel(client, visitId) {
+  const hold = await getTestsHold(visitId, client);
+  if (hold.pending || !hold.readyAt) return;
+  await client.query(
+    `UPDATE giniflow_visits SET results_status = 'ready', updated_at = NOW()
+      WHERE id = $1 AND results_status = 'partial'`,
+    [visitId],
+  );
+}
+
+async function afterJourneyChange(client, visitId, input = {}) {
   if (!visitId) return;
   await syncLabStepsFromLab(client, visitId);
   await placeTestsBeforeDoctors(client, visitId);
+  if (input.fromProcessingRoom) await settleResultsAfterCancel(client, visitId);
 }
 
 async function patientCases(client, { patientId, date, caseNos }) {
   const { rows } = await client.query(
     `SELECT lc.case_no, lc.test_names, lc.patient_id,
-            ${LIVE_LAB_CASE_SQL("lc")} AS live, ${CASE_STARTED_SQL("lc")} AS started
+            ${LIVE_LAB_CASE_SQL("lc")} AS live, ${CASE_STARTED_SQL("lc")} AS started,
+            ${CASE_HAS_RESULT_SQL("lc")} AS has_result,
+            ${CASE_BENCH_CANCELLABLE_SQL("lc")} AS bench_ok
        FROM lab_cases lc
        LEFT JOIN patients p ON p.id = $1
       WHERE lc.case_no = ANY($3::text[])
@@ -284,19 +309,58 @@ async function patientCases(client, { patientId, date, caseNos }) {
   return rows;
 }
 
-async function cancelCasesIn(client, { visit, patientId, date, caseNos, input }) {
+const benchRefusal = (c) =>
+  c.has_result
+    ? `Case ${c.case_no} already has results — it cannot be cancelled`
+    : `The sample on case ${c.case_no} is being drawn — cancel the start first`;
+
+async function releaseBenchCaseLines(client, visitId, testNames, input, excludeLineIds = []) {
+  const stillOn = await healthrayCaseTestNames(client, visitId);
+  const catalogOf = await catalogTestsFor(client, [...testNames, ...stillOn]);
+  const kept = new Set(stillOn.map((name) => catalogOf.get(name)).filter(Boolean));
+  const onFinal = [];
+  for (const name of new Set(testNames)) {
+    if (kept.has(catalogOf.get(name))) continue;
+    const released = await releaseCaseTestLines(
+      client,
+      visitId,
+      name,
+      { actorId: input.actorId ?? null },
+      {
+        skipCredited: true,
+        excludeLineIds: [...excludeLineIds, ...onFinal.map((line) => line.line_id)],
+      },
+    );
+    onFinal.push(...released.onFinal);
+  }
+  return onFinal;
+}
+
+const inRoomSavepoint = (client, input, cancel) =>
+  input.fromProcessingRoom ? cancelPaidOnDraft(client, input, cancel) : cancel();
+
+async function cancelCasesIn(
+  client,
+  { visit, patientId, date, caseNos, input, excludeLineIds = [] },
+) {
   const cases = await patientCases(client, { patientId, date, caseNos });
   if (cases.length !== new Set(caseNos).size) {
     throw bad("That HealthRay case is not this patient's, or not today's", 404);
   }
-  const started = cases.filter((c) => c.live && c.started);
-  if (started.length && !input.allowCollected) {
-    throw bad(
-      `Case ${started.map((c) => c.case_no).join(", ")} is already under way at the lab — it cannot be cancelled`,
-      409,
-    );
-  }
   const todo = cases.filter((c) => c.live);
+  if (input.fromProcessingRoom) {
+    const refused = todo.find((c) => !c.bench_ok);
+    if (refused) throw bad(benchRefusal(refused), 409);
+    for (const c of todo) await assertNotHeld(client, { caseNo: c.case_no });
+  } else {
+    const started = todo.filter((c) => c.started);
+    if (started.length && !input.allowCollected) {
+      throw bad(
+        `Case ${started.map((c) => c.case_no).join(", ")} is already under way at the lab — it cannot be cancelled`,
+        409,
+      );
+    }
+  }
   for (const c of todo) {
     await client.query(
       `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role, actor_id, note)
@@ -317,10 +381,24 @@ async function cancelCasesIn(client, { visit, patientId, date, caseNos, input })
       source: input.source,
       actorId: input.actorId,
       actorRole: input.actorRole,
-      snapshot: { caseNo: c.case_no, tests: c.test_names },
+      snapshot: {
+        caseNo: c.case_no,
+        tests: c.test_names,
+        fromProcessingRoom: !!input.fromProcessingRoom,
+      },
     });
   }
-  return todo.map((c) => c.case_no);
+  const onFinal =
+    input.fromProcessingRoom && visit
+      ? await releaseBenchCaseLines(
+          client,
+          visit.id,
+          todo.flatMap((c) => c.test_names || []),
+          input,
+          excludeLineIds,
+        )
+      : [];
+  return { cases: todo.map((c) => c.case_no), onFinal };
 }
 
 async function cancelCaseTestIn(client, { visit, patientId, date, caseNo, testName, input }) {
@@ -332,13 +410,18 @@ async function cancelCaseTestIn(client, { visit, patientId, date, caseNo, testNa
     throw bad(`${testName} is no longer on case ${caseNo} — it may already be cancelled`, 404);
   }
   if (names.length === 1) {
-    return {
-      whole: true,
-      cases: await cancelCasesIn(client, { visit, patientId, date, caseNos: [caseNo], input }),
-      onFinal: [],
-    };
+    const done = await cancelCasesIn(client, {
+      visit,
+      patientId,
+      date,
+      caseNos: [caseNo],
+      input,
+    });
+    return { whole: true, ...done };
   }
-  if (found.started && !input.allowCollected) {
+  if (input.fromProcessingRoom) {
+    if (!found.bench_ok) throw bad(benchRefusal(found), 409);
+  } else if (found.started && !input.allowCollected) {
     throw bad(
       `Case ${caseNo} is already under way at the lab — use Request cancellation for ${testName}`,
       409,
@@ -351,9 +434,14 @@ async function cancelCaseTestIn(client, { visit, patientId, date, caseNo, testNa
     `UPDATE lab_cases SET test_names = array_remove(test_names, $2) WHERE case_no = $1`,
     [caseNo, testName],
   );
-  const lines = visit
-    ? await releaseCaseTestLines(client, visit.id, testName, { actorId: input.actorId ?? null })
-    : { onFinal: [] };
+  let onFinal = [];
+  if (visit && input.fromProcessingRoom) {
+    onFinal = await releaseBenchCaseLines(client, visit.id, [testName], input);
+  } else if (visit) {
+    ({ onFinal } = await releaseCaseTestLines(client, visit.id, testName, {
+      actorId: input.actorId ?? null,
+    }));
+  }
   await recordCancellation(client, {
     visitId: visit?.id,
     patientId,
@@ -367,9 +455,15 @@ async function cancelCaseTestIn(client, { visit, patientId, date, caseNo, testNa
     source: input.source,
     actorId: input.actorId,
     actorRole: input.actorRole,
-    snapshot: { caseNo, tests: names, cancelledTest: testName, requestId: input.requestId ?? null },
+    snapshot: {
+      caseNo,
+      tests: names,
+      cancelledTest: testName,
+      requestId: input.requestId ?? null,
+      fromProcessingRoom: !!input.fromProcessingRoom,
+    },
   });
-  return { whole: false, cases: [], onFinal: lines.onFinal };
+  return { whole: false, cases: [], onFinal };
 }
 
 const paidShare = (order, tests, test) => {
@@ -520,6 +614,17 @@ async function cancelOrderIn(client, visit, order, input, machines) {
   return { tests: going.map((t) => t.name), machineId, wholeOrder: !partial, onFinal };
 }
 
+const refundMarker = (refunds) =>
+  refunds.length
+    ? {
+        refunds: refunds.map((r) => ({
+          status: r.status,
+          request_id: r.request_id,
+          bill_no: r.bill_no,
+        })),
+      }
+    : {};
+
 async function refundNoteFor(client, input, kind) {
   const { rows } = input.actorId
     ? await client.query(`SELECT name FROM doctors WHERE id = $1`, [input.actorId])
@@ -659,7 +764,9 @@ export async function cancelTestIn(client, input) {
     if (!input.allowCollected && input.source !== "healthray") {
       await assertNotHeld(client, { orderId: order.id });
     }
-    if (!input.allowCollected && !CANCELLABLE_ORDER_STATUSES.includes(order.sample_status)) {
+    const fromBench = !!input.fromProcessingRoom && order.kind === "lab";
+    const cancellable = fromBench ? BENCH_CANCELLABLE_ORDER_STATUSES : CANCELLABLE_ORDER_STATUSES;
+    if (!input.allowCollected && !cancellable.includes(order.sample_status)) {
       throw bad(
         order.kind === "machine"
           ? order.sample_status === "in_progress"
@@ -667,7 +774,9 @@ export async function cancelTestIn(client, input) {
             : "The test is already done — it cannot be cancelled"
           : order.sample_status === "drawing"
             ? "The sample is being drawn — cancel the start first"
-            : "The sample is already taken — it cannot be cancelled",
+            : fromBench
+              ? "The results are already out — it cannot be cancelled"
+              : "The sample is already taken — it cannot be cancelled",
         409,
       );
     }
@@ -683,25 +792,30 @@ export async function cancelTestIn(client, input) {
         machines,
       ),
     );
-    const refunds = input.skipRefund
-      ? []
-      : await refundFinalLines(client, input, order.kind, done.onFinal);
-    let casesCancelled = [];
+    let cancelledCases = { cases: [], onFinal: [] };
     if (order.kind === "lab" && target.caseNos?.length) {
       const { rows: left } = await client.query(
         `SELECT 1 FROM giniflow_lab_orders WHERE visit_id = $1 AND urgency = 'today' AND kind = 'lab'`,
         [visit.id],
       );
       if (!left.length) {
-        casesCancelled = await cancelCasesIn(client, {
-          visit,
-          patientId: visit.patient_id,
-          date: visit.visit_date,
-          caseNos: target.caseNos,
-          input,
-        });
+        cancelledCases = await inRoomSavepoint(client, input, () =>
+          cancelCasesIn(client, {
+            visit,
+            patientId: visit.patient_id,
+            date: visit.visit_date,
+            caseNos: target.caseNos,
+            input,
+            excludeLineIds: done.onFinal.map((line) => line.line_id),
+          }),
+        );
       }
     }
+    const casesCancelled = cancelledCases.cases;
+    const billedLines = [...done.onFinal, ...cancelledCases.onFinal];
+    const refunds = input.skipRefund
+      ? []
+      : await refundFinalLines(client, input, order.kind, billedLines);
     await writeMarker(
       client,
       visit.id,
@@ -712,15 +826,7 @@ export async function cancelTestIn(client, input) {
         reason: input.reason,
         note: input.note || null,
         source: input.source,
-        ...(refunds.length
-          ? {
-              refunds: refunds.map((r) => ({
-                status: r.status,
-                request_id: r.request_id,
-                bill_no: r.bill_no,
-              })),
-            }
-          : {}),
+        ...refundMarker(refunds),
       },
       input.actorRole,
       input.actorId,
@@ -730,7 +836,7 @@ export async function cancelTestIn(client, input) {
     } else if (order.kind === "lab") {
       await tidyLabSteps(client, visit.id);
     }
-    await afterJourneyChange(client, visit.id);
+    await afterJourneyChange(client, visit.id, input);
     return {
       visitId: visit.id,
       kind: order.kind,
@@ -738,7 +844,7 @@ export async function cancelTestIn(client, input) {
       cases: casesCancelled,
       wholeOrder: done.wholeOrder,
       refunds,
-      billedLines: done.onFinal,
+      billedLines,
     };
   }
 
@@ -754,14 +860,16 @@ export async function cancelTestIn(client, input) {
     const visit = vrows.length ? await lockVisit(client, vrows[0].id) : null;
     if (target.testName) {
       if (target.caseNos.length !== 1) throw bad("Cancel one test from one case at a time");
-      const done = await cancelCaseTestIn(client, {
-        visit,
-        patientId,
-        date,
-        caseNo: target.caseNos[0],
-        testName: target.testName,
-        input,
-      });
+      const done = await inRoomSavepoint(client, input, () =>
+        cancelCaseTestIn(client, {
+          visit,
+          patientId,
+          date,
+          caseNo: target.caseNos[0],
+          testName: target.testName,
+          input,
+        }),
+      );
       const refunds = input.skipRefund
         ? []
         : await refundFinalLines(client, input, "lab", done.onFinal);
@@ -776,13 +884,14 @@ export async function cancelTestIn(client, input) {
           reason: input.reason,
           note: input.note || null,
           source: input.source,
+          ...(input.fromProcessingRoom ? refundMarker(refunds) : {}),
         },
         input.actorRole,
         input.actorId,
       );
       if (visit) {
         await tidyLabSteps(client, visit.id);
-        await afterJourneyChange(client, visit.id);
+        await afterJourneyChange(client, visit.id, input);
       }
       return {
         visitId: visit?.id ?? null,
@@ -794,15 +903,18 @@ export async function cancelTestIn(client, input) {
         billedLines: done.onFinal,
       };
     }
-    const cases = await cancelCasesIn(client, {
-      visit,
-      patientId,
-      date,
-      caseNos: target.caseNos,
-      input,
-    });
+    const { cases, onFinal } = await inRoomSavepoint(client, input, () =>
+      cancelCasesIn(client, {
+        visit,
+        patientId,
+        date,
+        caseNos: target.caseNos,
+        input,
+      }),
+    );
     if (!cases.length)
       return { visitId: visit?.id ?? null, kind: "healthray_case", cases, unchanged: true };
+    const refunds = input.skipRefund ? [] : await refundFinalLines(client, input, "lab", onFinal);
     await writeMarker(
       client,
       visit?.id,
@@ -812,15 +924,22 @@ export async function cancelTestIn(client, input) {
         reason: input.reason,
         note: input.note || null,
         source: input.source,
+        ...refundMarker(refunds),
       },
       input.actorRole,
       input.actorId,
     );
     if (visit) {
       await tidyLabSteps(client, visit.id);
-      await afterJourneyChange(client, visit.id);
+      await afterJourneyChange(client, visit.id, input);
     }
-    return { visitId: visit?.id ?? null, kind: "healthray_case", cases };
+    return {
+      visitId: visit?.id ?? null,
+      kind: "healthray_case",
+      cases,
+      refunds,
+      billedLines: onFinal,
+    };
   }
 
   if (target.chargeId) {

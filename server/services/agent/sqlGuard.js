@@ -55,6 +55,8 @@ export const FORBIDDEN_COLUMNS = [
   "mo_transcript",
   "con_transcript",
   "file_data",
+  "patient_mo_history_versions",
+  "patient_diagnosis_text_versions",
   "pin",
   "bcrypt",
   // NOTE: `con_data`, `mo_data`, `exam_data` are intentionally NOT

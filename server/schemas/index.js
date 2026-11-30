@@ -18,6 +18,8 @@ import { RX_FOLLOWUP_ACTIONS, RX_FOLLOWUP_RESOLVES } from "../../shared/rxFollow
 import { HOLD_DECISIONS, HOLD_NOTE_MAX, HOLD_NOTE_MIN } from "../../shared/coordinatorHold.js";
 import { TESTS_DUE_KEYS } from "../../shared/testsDue.js";
 import { CERTIFICATE_BODY_MAX } from "../../shared/medicalCertificate.js";
+import { MO_HISTORY_MAX } from "../../shared/moHistory.js";
+import { DIAGNOSIS_TEXT_MAX } from "../../shared/diagnosisText.js";
 import {
   ACANTHOSIS_GRADES,
   EXAM_FINDING_STATES,
@@ -767,6 +769,16 @@ export const giniflowCaseCancelSchema = giniflowTestCancelSchema.extend({
   patientId: z.coerce.number().int().positive(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD"),
   testName: z.string().trim().min(1).max(200).optional(),
+});
+
+const labCancelRoom = z.enum(["collection", "processing"]).nullish();
+
+export const giniflowLabTestCancelSchema = giniflowTestCancelSchema.extend({
+  room: labCancelRoom,
+});
+
+export const giniflowLabCaseCancelSchema = giniflowCaseCancelSchema.extend({
+  room: labCancelRoom,
 });
 
 export const giniflowTestRestoreSchema = z.strictObject({});
@@ -2138,4 +2150,29 @@ export const medicalCertificateIssueSchema = z.strictObject({
 
 export const giniflowPastPrescriptionsQuerySchema = z.object({
   q: z.string().trim().min(2, "Type at least 2 characters").max(60),
+});
+
+export const moHistorySaveSchema = z.strictObject({
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write the history before saving")
+    .max(MO_HISTORY_MAX, `Keep the history under ${MO_HISTORY_MAX} characters`),
+  baseVersionId: z.number().int().min(0),
+});
+
+const diagnosisText = z
+  .string()
+  .max(DIAGNOSIS_TEXT_MAX, `Keep the diagnoses under ${DIAGNOSIS_TEXT_MAX} characters`)
+  .transform((text) =>
+    text
+      .replace(/\r\n?/g, "\n")
+      .replace(/^\s*\n/, "")
+      .trimEnd(),
+  );
+
+export const diagnosisTextSaveSchema = z.strictObject({
+  body: diagnosisText,
+  baseText: diagnosisText,
+  baseVersionId: z.number().int().min(0),
 });

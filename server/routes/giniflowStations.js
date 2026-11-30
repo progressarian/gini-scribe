@@ -128,6 +128,8 @@ import {
   giniflowTestRestoreSchema,
   giniflowTestCancelSchema,
   giniflowCaseCancelSchema,
+  giniflowLabTestCancelSchema,
+  giniflowLabCaseCancelSchema,
   giniflowStationReleaseSchema,
   giniflowVitalsSkipSchema,
 } from "../schemas/index.js";
@@ -285,7 +287,10 @@ import {
   editDayState,
   saveEditNextVisit,
 } from "../services/giniflow/consultEdit.js";
-import { findPastPrescriptions } from "../services/giniflow/pastPrescriptions.js";
+import {
+  findPastPrescriptions,
+  listPreviousPrescriptions,
+} from "../services/giniflow/pastPrescriptions.js";
 import {
   getPharmacyQueue,
   getPharmacyPatient,
@@ -325,6 +330,7 @@ import {
   setFollowUpLimits,
 } from "../services/giniflow/followUpLoad.js";
 import { machinesForStation } from "../../shared/machineStages.js";
+import { LAB_ROOMS } from "../../shared/labStages.js";
 import {
   getHealthrayStatus,
   requestHealthrayRefresh,
@@ -776,6 +782,14 @@ router.get("/giniflow/stations/doctor/:visitId", doctorGate, async (req, res) =>
     });
   } catch (e) {
     doctorError(res, e, "Gini Flow consult");
+  }
+});
+
+router.get("/giniflow/stations/doctor/:visitId/prescriptions", doctorGate, async (req, res) => {
+  try {
+    res.json({ prescriptions: await listPreviousPrescriptions(req.params.visitId) });
+  } catch (e) {
+    doctorError(res, e, "Gini Flow previous prescriptions");
   }
 });
 
@@ -1553,6 +1567,7 @@ const cancelRoute =
   async (req, res) => {
     try {
       if (before) await before(req);
+      const fromProcessingRoom = req.labRoom === LAB_ROOMS.PROCESSING;
       const result = await cancelTest({
         target: targetOf(req),
         reason: req.body.reason,
@@ -1560,7 +1575,10 @@ const cancelRoute =
         refundAmount: req.body.refundAmount ?? null,
         source,
         expectKind,
-        stationLabel: stationLabel ?? (source === "reception" ? "reception" : null),
+        stationLabel:
+          stationLabel ??
+          (source === "reception" ? "reception" : fromProcessingRoom ? "lab processing" : null),
+        fromProcessingRoom,
         actorId: req.doctor?.doctor_id ?? null,
         actorRole: req.doctor?.role || null,
       });
@@ -2347,7 +2365,8 @@ router.post(
   "/giniflow/stations/lab/case/cancel-test",
   labGate,
   cancelGate,
-  validate(giniflowCaseCancelSchema),
+  validate(giniflowLabCaseCancelSchema),
+  labBodyRoom,
   cancelRoute("Gini Flow cancel HealthRay lab case", (req) => ({
     caseNos: req.body.caseNos,
     patientId: req.body.patientId,
@@ -2360,7 +2379,8 @@ router.post(
   "/giniflow/stations/lab/:orderId/cancel-test",
   labGate,
   cancelGate,
-  validate(giniflowTestCancelSchema),
+  validate(giniflowLabTestCancelSchema),
+  labBodyRoom,
   cancelRoute(
     "Gini Flow cancel lab test",
     (req) => ({ orderId: req.params.orderId, testId: req.body.testId, caseNos: req.body.caseNos }),

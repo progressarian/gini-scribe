@@ -1,3 +1,5 @@
+import DiagnosisTextBox from "../../../components/diagnosis/DiagnosisTextBox";
+
 // Overview — gini-doctor-final.html `s-overview`.
 //
 // Three sources of concern, never merged (plan §6.1): a number from a machine, a
@@ -24,10 +26,14 @@ function ConcernBlock({ title, rows, empty }) {
   );
 }
 
-export default function OverviewSection({ consult, onTile }) {
+export default function OverviewSection({
+  consult,
+  onTile,
+  diagnosisEditor,
+  readOnly = false,
+  onToast,
+}) {
   const { concerns, tiles, diagnoses, moPlan } = consult;
-  const primary = diagnoses.filter((d) => d.category === "primary");
-  const others = diagnoses.filter((d) => d.category !== "primary");
 
   return (
     <section className="csec" id="s-overview">
@@ -100,33 +106,7 @@ export default function OverviewSection({ consult, onTile }) {
         <h3>Diagnoses</h3>
         <span className="cs-sub">{diagnoses.length} active</span>
       </div>
-      {diagnoses.length === 0 && <div className="cn-empty">No diagnoses recorded.</div>}
-      {primary.length > 0 && (
-        <>
-          <div className="dx-group">Primary</div>
-          <div className="dx-row">
-            {primary.map((d) => (
-              <span className="dx" key={d.diagnosis_id}>
-                <span className="dx-label">{d.label}</span>
-                {d.key_value && <em>{d.key_value}</em>}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-      {others.length > 0 && (
-        <>
-          <div className="dx-group">Complications &amp; comorbidities</div>
-          <div className="dx-row">
-            {others.map((d) => (
-              <span className="dx" key={d.diagnosis_id}>
-                <span className="dx-label">{d.label}</span>
-                {d.key_value && <em>{d.key_value}</em>}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
+      <DiagnosisTextBox editor={diagnosisEditor} editable={!readOnly} onToast={onToast} />
     </section>
   );
 }

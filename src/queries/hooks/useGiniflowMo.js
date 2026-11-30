@@ -102,18 +102,6 @@ export const useReadyForDoctor = () =>
 export const useCloseWithoutDoctor = () =>
   useMoAction(async (visitId) => (await api.post(`${base}/${visitId}/close`)).data);
 
-export const useAddDiagnosis = () =>
-  useMoAction(
-    async ({ patientId, ...diagnosis }) =>
-      (await api.post(`/api/visit/${patientId}/diagnosis`, diagnosis)).data,
-  );
-
-export const useRemoveDiagnosis = () =>
-  useMoAction(
-    async ({ patientId, diagnosisId }) =>
-      (await api.delete(`/api/visit/${patientId}/diagnosis/${diagnosisId}`)).data,
-  );
-
 export const useAddProposal = () =>
   useMoAction(
     async ({ visitId, ...proposal }) =>

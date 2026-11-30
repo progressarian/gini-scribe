@@ -1,0 +1,107 @@
+.pat-history h2 {
+  margin-top: 0;
+}
+
+.pat-history__meta {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--t3, var(--ink3, #6b7280));
+}
+
+.pat-history__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pat-history__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t3, var(--ink3, #6b7280));
+}
+.pat-history__note.pat-history__note--bad {
+  color: var(--red, #dc2626);
+}
+.pat-history__note.pat-history__note--warn {
+  color: #92400e;
+}
+
+.pat-history__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pat-history__text + .pat-history__form {
+  margin-top: 12px;
+}
+
+.pat-history__label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pat-history .pat-history__input {
+  width: 100%;
+  background: var(--card, var(--white, #fff));
+  min-height: 120px;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.pat-history__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pat-history__text + .pat-history__actions {
+  margin-top: 8px;
+}
+
+.pat-history__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px dashed var(--border, var(--bd, #e4e9f2));
+  border-radius: 8px;
+  background: var(--card, var(--white, #fff));
+}
+.pat-history__empty-title {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pat-history__earlier {
+  margin-top: 12px;
+}
+.pat-history__earlier summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pat-history__earlier summary:focus-visible {
+  outline: 2px solid var(--primary, var(--blu, #4466f5));
+  outline-offset: 2px;
+}
+
+.pat-history__list {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pat-history__list li {
+  padding: 8px 12px;
+  background: var(--card, var(--white, #fff));
+  border: 1px solid var(--border, var(--bd, #e4e9f2));
+  border-radius: 8px;
+}

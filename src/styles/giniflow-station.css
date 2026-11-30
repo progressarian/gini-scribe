@@ -2421,53 +2421,6 @@
   color: var(--ink4);
 }
 
-.gf .mo-dx {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 6px;
-}
-.gf .dx-chip {
-  font-size: 11px;
-  padding: 4px 9px;
-  border-radius: 14px;
-  border: 1px solid var(--bd);
-  background: var(--white);
-  color: var(--ink2);
-  max-width: 100%;
-}
-.gf .dx-label {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.gf .dx-chip.bad {
-  border-color: var(--red-b);
-  background: var(--red-l);
-  color: var(--red);
-}
-.gf .dx-chip-x {
-  margin-left: 6px;
-  padding: 0 3px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-}
-.gf .dx-chip-x:hover {
-  background: var(--red-l);
-  color: var(--red);
-}
-.gf .dx-chip-x:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
-}
-.gf .dx-chip-x:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .gf .mo-meds {
   list-style: none;
   margin: 0 0 6px;
@@ -2556,14 +2509,6 @@
   font-family: var(--fb);
   font-size: 12px;
   background: var(--white);
-}
-.gf .mo-dx-form {
-  margin-top: 8px;
-}
-.gf .mo-dx-form textarea.prop-reason {
-  flex-basis: 100%;
-  line-height: 1.45;
-  resize: vertical;
 }
 
 /* Already ordered and not yet collected: the server refuses a repeat, so the
@@ -3267,33 +3212,6 @@
   color: var(--ink4);
 }
 
-.gf .dx-group {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--ink4);
-  margin: 8px 0 4px;
-}
-.gf .dx-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.gf .dx {
-  font-size: 11px;
-  background: var(--bg2, #eef1f5);
-  border-radius: var(--r);
-  padding: 4px 8px;
-}
-.gf .dx em {
-  font-family: var(--fm);
-  font-style: normal;
-  font-size: 9px;
-  color: var(--ink4);
-  margin-left: 5px;
-}
-
 /* ── Labs ── */
 .gf .ltabs {
   display: flex;
@@ -3346,6 +3264,13 @@
 .gf .lt-ref {
   color: var(--ink4);
   font-size: 10px;
+}
+.gf .ltable .prx-acts {
+  white-space: nowrap;
+  text-align: right;
+}
+.gf .prx-acts .btn-sm + .btn-sm {
+  margin-left: 4px;
 }
 .gf .lab-hi {
   color: var(--red);
