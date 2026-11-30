@@ -14,7 +14,7 @@ const syncMedicationsToGenie = noop;
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { n, safeJson } from "../utils/helpers.js";
 import { handleError } from "../utils/errorHandler.js";
-import { getCanonical } from "../utils/labCanonical.js";
+import { getLabCanonical } from "../utils/labCanonical.js";
 import { parseLabDateChecked, isFutureISO, todayISO } from "../utils/labDate.js";
 import { NOTE_LAB_SOURCES } from "../services/lab/labSources.js";
 import { validate } from "../middleware/validate.js";
@@ -34,6 +34,7 @@ import {
   extractFromFile,
 } from "../services/healthray/prescriptionExtractor.js";
 import { extractWithRetry, detectMediaType } from "../services/extraction.js";
+import { asViewableUpload } from "../services/officeToPdf.js";
 import {
   stripFormPrefix,
   canonicalMedKey,
@@ -368,9 +369,17 @@ export { sanitizeForStorageKey };
 // Upload file to Supabase Storage
 router.post("/documents/:id/upload-file", validate(fileUploadSchema), async (req, res) => {
   try {
-    const { base64, mediaType, fileName } = req.body;
     if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY)
       return res.status(400).json({ error: "Storage not configured" });
+    const {
+      buffer: fileBuffer,
+      fileName,
+      mediaType,
+    } = await asViewableUpload({
+      buffer: Buffer.from(req.body.base64, "base64"),
+      fileName: req.body.fileName,
+      mediaType: req.body.mediaType,
+    });
 
     const docId = req.params.id;
     const UUID_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -400,7 +409,6 @@ router.post("/documents/:id/upload-file", validate(fileUploadSchema), async (req
     const safeName = sanitizeForStorageKey(fileName);
     const storagePath = `patients/${patientId}/${docType}/${ts}_${safeName}`;
 
-    const fileBuffer = Buffer.from(base64, "base64");
     const uploadResp = await fetch(
       `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`,
       {
@@ -890,7 +898,7 @@ router.patch("/documents/:id", async (req, res) => {
         for (const test of panel.tests || []) {
           if (test.result == null && !test.result_text) continue;
           const numResult = typeof test.result === "number" ? test.result : parseFloat(test.result);
-          const canonical = getCanonical(test.test_name) || test.test_name;
+          const canonical = getLabCanonical(test.test_name, test.unit) || test.test_name;
           const { date: testDate, futureDropped } = parseLabDateChecked(
             test.date || test.test_date,
             fallbackDate,
@@ -1334,7 +1342,7 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
             if (test.result == null && !test.result_text) continue;
             const numResult =
               typeof test.result === "number" ? test.result : parseFloat(test.result);
-            const canonical = getCanonical(test.test_name) || test.test_name;
+            const canonical = getLabCanonical(test.test_name, test.unit) || test.test_name;
             const { date: testDate, futureDropped } = parseLabDateChecked(
               test.date || test.test_date,
               fallbackDate,
