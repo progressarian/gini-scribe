@@ -146,7 +146,7 @@ async function resolveRxParameters(data) {
     return await buildRxParameterTable(undefined, {
       patientId,
       visitDate: data.rxDate || istToday(),
-      todayOnlyWhenCompleted: true,
+      todayOnlyWhenCompleted: !data.provisional,
       extraRows: PRINT_ONLY_RX_PARAMETERS,
     });
   } catch (e) {
