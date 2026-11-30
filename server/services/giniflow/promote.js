@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { t as clipText } from "../../utils/helpers.js";
+import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
 export async function promoteVitals(giniflowVitalsId, db = pool) {
   const { rows } = await db.query(
     `SELECT gv.id, gv.patient_id, gv.weight, gv.height, gv.bmi, gv.bp_sys, gv.bp_dia,
@@ -73,7 +74,7 @@ export async function promoteVitals(giniflowVitalsId, db = pool) {
 export async function promoteLabReport(orderId, db = pool, { extract = true } = {}) {
   const { rows } = await db.query(
     `SELECT o.id, o.report_file_url, o.uploaded_at, v.patient_id,
-            v.visit_date::text AS visit_date,
+            ${ORDER_RESULT_DATE_SQL("o", "v")} AS visit_date,
             (SELECT string_agg(t.test_name, ', ' ORDER BY t.test_name)
                FROM giniflow_lab_order_tests t WHERE t.lab_order_id = o.id) AS tests
        FROM giniflow_lab_orders o

@@ -21,6 +21,18 @@ export const TEST_CANCEL_REASON_VALUES = TEST_CANCEL_REASONS.map((r) => r.value)
 
 export const NOTE_REQUIRED_CANCEL_REASON = "other";
 
+export const ORDERING_CANCEL_REASON_VALUES = [
+  "billed_by_mistake",
+  "doctor_cancelled",
+  "patient_declined",
+  "duplicate",
+  "other",
+];
+
+export const ORDERING_CANCEL_REASONS = ORDERING_CANCEL_REASON_VALUES.map((value) =>
+  TEST_CANCEL_REASONS.find((r) => r.value === value),
+);
+
 export const REFUND_REASON = "refunded";
 
 export const REFUND_REASON_FOR_CANCEL = {

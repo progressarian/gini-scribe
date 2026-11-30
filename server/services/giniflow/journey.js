@@ -52,6 +52,8 @@ import {
   caseFromEarlierLabOnlyVisit,
   caseSampledBeforeVisit,
   CASE_REPORTED_IN_SCRIBE_SQL,
+  getTestsHold,
+  mayLeaveWithTestsOpen,
 } from "./testsHold.js";
 import { billSuppressor } from "./testCancel.js";
 import {
@@ -1149,11 +1151,18 @@ export async function syncFromStatus(client, visitId, toStatus, meta = null) {
     [visitId, toStatus],
   );
   if (toStatus === "exited") {
+    const keepTestSteps =
+      (await mayLeaveWithTestsOpen(client, visitId)) &&
+      (await getTestsHold(visitId, client)).pending;
     await client.query(
-      `UPDATE giniflow_visit_steps
+      `UPDATE giniflow_visit_steps s
           SET status = 'skipped'
-        WHERE visit_id = $1 AND status IN ('pending', 'in_progress')`,
-      [visitId],
+        WHERE s.visit_id = $1 AND s.status IN ('pending', 'in_progress')
+          AND NOT ($2::boolean
+                   AND (s.step_catalog_id = ANY($3::text[])
+                        OR EXISTS (SELECT 1 FROM flow_step_catalog c
+                                    WHERE c.id = s.step_catalog_id AND c.machine)))`,
+      [visitId, keepTestSteps, ["lab_billing", ...AFTER_LAB_BILLING]],
     );
   }
 }

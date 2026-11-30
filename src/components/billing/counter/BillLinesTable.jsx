@@ -15,6 +15,7 @@ import { errorOf, fromPaise, moneyTyped } from "../format";
 import { ORDER_STATE_NOTE, orderStateText, paymentRuleText } from "./lineText";
 import { ITEM_SEARCH_ID } from "./AddItems";
 import { discountNote } from "./ManualDiscountFields";
+import TeamNote from "../../giniflow/TeamNote";
 
 function QuantityCell({ bill, line, locked, onBill, onError }) {
   const change = useChangeLineQuantity();
@@ -566,6 +567,11 @@ export default function BillLinesTable({ bill, onBill, form }) {
                             </span>
                           )}
                           {!entry.pkg && <PriceNote line={line} />}
+                          {lines
+                            .filter((part) => part.team_note)
+                            .map((part) => (
+                              <TeamNote note={part.team_note} key={part.id} />
+                            ))}
                           {line.manual_discount && (
                             <div className="bc-hint bc-line-price">
                               Discount {discountNote(line.manual_discount)}

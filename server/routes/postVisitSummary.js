@@ -570,7 +570,8 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
       pool.query("SELECT * FROM patients WHERE id=$1", [pid]),
       pool.query(
         `SELECT DISTINCT ON (diagnosis_id) * FROM diagnoses
-           WHERE patient_id=$1 ORDER BY diagnosis_id, is_active DESC, updated_at DESC`,
+           WHERE patient_id=$1 AND removed_at IS NULL
+           ORDER BY diagnosis_id, is_active DESC, updated_at DESC`,
         [pid],
       ),
       pool.query(

@@ -244,7 +244,7 @@ router.get("/visit/:patientId", async (req, res) => {
       // 3. Diagnoses (deduplicated — one per diagnosis_id, active rows preferred, then latest)
       pool.query(
         `SELECT DISTINCT ON (diagnosis_id) * FROM diagnoses
-         WHERE patient_id=$1
+         WHERE patient_id=$1 AND removed_at IS NULL
          ORDER BY diagnosis_id, is_active DESC, updated_at DESC`,
         [pid],
       ),
@@ -1246,7 +1246,8 @@ router.post("/visit/:patientId/diagnosis", async (req, res) => {
          external_doctor = COALESCE(EXCLUDED.external_doctor, diagnoses.external_doctor),
          key_value = COALESCE(EXCLUDED.key_value, diagnoses.key_value),
          trend = COALESCE(EXCLUDED.trend, diagnoses.trend),
-         notes = COALESCE(EXCLUDED.notes, diagnoses.notes), updated_at = NOW()
+         notes = COALESCE(EXCLUDED.notes, diagnoses.notes),
+         is_active = TRUE, removed_at = NULL, removed_by = NULL, updated_at = NOW()
        RETURNING *`,
       [
         pid,
@@ -1291,6 +1292,25 @@ router.patch("/visit/:patientId/diagnosis/:id", async (req, res) => {
     res.json(r.rows[0]);
   } catch (e) {
     handleError(res, e, "Update diagnosis");
+  }
+});
+
+router.delete("/visit/:patientId/diagnosis/:id", async (req, res) => {
+  const pid = Number(req.params.patientId);
+  const did = Number(req.params.id);
+  if (!pid || !did) return res.status(400).json({ error: "Invalid IDs" });
+  try {
+    const r = await pool.query(
+      `UPDATE diagnoses
+          SET is_active = FALSE, removed_at = NOW(), removed_by = $1, updated_at = NOW()
+        WHERE id = $2 AND patient_id = $3 AND removed_at IS NULL
+        RETURNING id`,
+      [req.doctor?.doctor_id ?? null, did, pid],
+    );
+    if (!r.rows[0]) return res.status(404).json({ error: "Diagnosis not found" });
+    res.json(r.rows[0]);
+  } catch (e) {
+    handleError(res, e, "Remove diagnosis");
   }
 });
 

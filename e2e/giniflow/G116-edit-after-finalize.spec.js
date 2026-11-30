@@ -229,11 +229,11 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
     }
   });
 
-  test("6. on screen: Edit prescription opens the editing bar, Cancel edit closes it", async ({
+  test("6. on screen: Edit medicines opens the editing bar, Cancel edit closes it", async ({
     page,
   }) => {
     await loginAs(page, "banshali");
-    const edit = page.getByRole("button", { name: "✎ Edit prescription" });
+    const edit = page.getByRole("button", { name: "✎ Edit medicines" });
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () => edit);
     await expect(page.getByText("Prescription last updated at")).toBeVisible();
     await edit.click();

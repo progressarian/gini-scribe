@@ -30,6 +30,7 @@ import PdfViewerModal from "../../visit/PdfViewerModal";
 import ConfirmModal from "../../ui/ConfirmModal";
 import StationNotice from "../StationNotice";
 import CancelTestControl from "../CancelTestControl";
+import TeamNote from "../TeamNote";
 import { cancelledText, cancelledToastMs, TOAST_MS } from "../../../lib/testCancelText.js";
 import useAuthStore from "../../../stores/authStore";
 import UrgentCancelControl, { CancelHeldBadge } from "../UrgentCancelControl";
@@ -369,6 +370,7 @@ function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, bus
           {order.age}
           {(order.sex || "")[0] || ""}
           {order.orderedBy ? ` · Ordered by ${order.orderedBy}` : ""} · {clock(order.orderedAt)}
+          {order.fromDate ? ` · From ${shortDate(order.fromDate)}` : ""}
         </div>
         <div className="pc-tests">
           🔬{" "}
@@ -382,6 +384,7 @@ function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, bus
             {order.tests.length} test{order.tests.length === 1 ? "" : "s"}
           </strong>
         </div>
+        <TeamNote note={order.teamNote} />
         <div className="steps">
           {order.steps.map((s, i) => (
             <span key={s.name}>
@@ -597,6 +600,7 @@ function LabDetailPane({
             ) : null}
             <div className="dp-sec">
               <div className="dp-sec-title">Tests ordered</div>
+              <TeamNote note={order.teamNote} />
               {order.tests.map((t) => (
                 <div className="test-row" key={t.name}>
                   <div className="tr-name">
@@ -1071,6 +1075,7 @@ function HealthrayCard({ row, onOpen, readOnly = false }) {
             "No tests listed"
           )}
         </div>
+        <TeamNote note={row.teamNote} />
         {blocked && (
           <div className={`lab-blocked${row.busyAt ? " is-held" : ""}`}>
             {row.busyAt ? "🔒" : "⏸"} {blocked}

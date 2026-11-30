@@ -1,0 +1,59 @@
+.gf .mc-types {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+}
+.gf .mc-types label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.gf .mc-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.gf .mc-dates label {
+  flex: 1 1 180px;
+  max-width: 240px;
+}
+.gf .mc-dates input {
+  display: block;
+  margin-top: 4px;
+}
+.gf .mc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.gf .mc-actions .cs-sub {
+  margin-right: auto;
+}
+.gf .mc-issued-head {
+  margin-top: 16px;
+}
+.gf .mc-issued {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gf .mc-issued li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bd);
+  font-size: 12px;
+}
+.gf .mc-issued .cs-sub {
+  display: block;
+}

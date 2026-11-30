@@ -22,6 +22,17 @@ export function useDoctorQueue({ date, scope = "mine", q = "" } = {}) {
   });
 }
 
+export function usePastPrescriptions(q, enabled = true) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: ["giniflow", "doctor", "past-prescriptions", term],
+    queryFn: async () =>
+      (await api.get("/api/giniflow/stations/doctor/past-prescriptions", { params: { q: term } }))
+        .data,
+    enabled: enabled && term.length >= 2,
+  });
+}
+
 export function useConsult(visitId) {
   return useQuery({
     queryKey: ["giniflow", "doctor", "consult", visitId],

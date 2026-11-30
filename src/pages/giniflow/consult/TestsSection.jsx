@@ -3,8 +3,11 @@ import {
   useTestPanels,
   useOrderTests,
   useRemoveOrderedTest,
+  useSaveOrderNote,
 } from "../../../queries/hooks/useGiniflowPrescription";
 import { VoiceButton } from "../../../components/giniflow/VoiceInput";
+import OrderedTests from "../../../components/giniflow/OrderedTests";
+import TeamNoteInput from "../../../components/giniflow/TeamNoteInput";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import {
   buildTestIndex,
@@ -23,8 +26,6 @@ import {
 
 const URGENCY = TEST_URGENCY;
 
-const REMOVABLE_SAMPLE = ["ordered", "payment_pending"];
-
 const monthLabel = (ymd) => {
   const [y, m] = (ymd || "").split("-").map(Number);
   if (!y) return "";
@@ -35,7 +36,8 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
   const { data } = useTestPanels(visitId);
   const orderTests = useOrderTests(visitId);
   const removeTest = useRemoveOrderedTest(visitId);
-  const [confirmRemove, setConfirmRemove] = useState(null);
+  const saveNote = useSaveOrderNote(visitId);
+  const [note, setNote] = useState("");
   // Tests typed in for THIS patient. They ride on the order and are never added
   // to the clinic list — the next patient's picker is unchanged by them.
   const [custom, setCustom] = useState([]);
@@ -54,16 +56,17 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
     setCustom(draft.custom || []);
     setSelected(new Set(draft.selected || []));
     if (draft.urgency) setUrgency(draft.urgency);
+    setNote(draft.note || "");
   }, [restored, readOnly]);
 
   useEffect(() => {
     if (!appliedRestore.current) return;
     if (selected.size) {
-      writeDraftField(visitId, "tests", { selected: [...selected], custom, urgency });
+      writeDraftField(visitId, "tests", { selected: [...selected], custom, urgency, note });
     } else {
       clearDraftField(visitId, "tests");
     }
-  }, [selected, custom, urgency, visitId]);
+  }, [selected, custom, urgency, note, visitId]);
 
   // A selection is not an order — it lives here until Confirm, so leaving with
   // one is work the page has to ask about.
@@ -116,12 +119,14 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
         urgency,
         tests: [...selected].filter((n) => !customNames.has(n)),
         customTests: custom.filter((t) => selected.has(t.name)),
+        note: note.trim() || undefined,
       },
       {
         onSuccess: (r) => {
           setCustom([]);
           setSelected(new Set());
-          onToast(`✓ ${r.tests ?? selected.size} tests ordered`);
+          setNote("");
+          onToast(`✓ ${r.tests?.length ?? selected.size} tests ordered`);
         },
         onError: (e) => onToast(e?.response?.data?.error || "Tests were not ordered"),
       },
@@ -149,90 +154,19 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
         )}
       </div>
 
-      {(consult.orders || []).some((o) => o.tests.length) && (
-        <div className="tst-existing">
-          {consult.orders
-            .filter((o) => o.tests.length)
-            .map((o) => {
-              const removable =
-                !readOnly &&
-                o.payment_status === "pending" &&
-                REMOVABLE_SAMPLE.includes(o.sample_status);
-              return (
-                <div key={o.id} className="tst-ordered">
-                  <div>
-                    <strong>{o.tests.length} already ordered</strong> ·{" "}
-                    {o.urgency.replace("_", " ")} · {o.payment_status}
-                    {!readOnly && !removable && (
-                      <em className="tst-ordered-note">
-                        {" "}
-                        · {o.payment_status === "pending" ? "sample taken" : "paid"} — reception
-                        cancels these
-                      </em>
-                    )}
-                  </div>
-                  <div className="tst-customlist">
-                    {(o.items || o.tests.map((name) => ({ id: name, name }))).map((t) =>
-                      confirmRemove === t.id ? (
-                        <span key={t.id} className="tst-custom tst-confirm">
-                          Remove {t.name}?
-                          <button
-                            type="button"
-                            className="btn-sm on"
-                            disabled={removeTest.isPending}
-                            onClick={() =>
-                              removeTest.mutate(
-                                { orderId: o.id, testId: t.id },
-                                {
-                                  onSuccess: () => {
-                                    setConfirmRemove(null);
-                                    onToast(`✓ ${t.name} removed from the order`);
-                                  },
-                                  onError: (e) =>
-                                    onToast(
-                                      e?.response?.data?.error || `${t.name} was not removed`,
-                                    ),
-                                },
-                              )
-                            }
-                          >
-                            {removeTest.isPending ? "Removing…" : "Yes, remove"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-sm"
-                            onClick={() => setConfirmRemove(null)}
-                          >
-                            Keep
-                          </button>
-                        </span>
-                      ) : (
-                        <span key={t.id} className="tst-custom">
-                          {t.name}
-                          {removable && o.items && (
-                            <button
-                              type="button"
-                              aria-label={`Remove ${t.name} from the order`}
-                              onClick={() => setConfirmRemove(t.id)}
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-        </div>
-      )}
+      <OrderedTests
+        orders={consult.orders}
+        readOnly={readOnly}
+        removeTest={removeTest}
+        saveNote={saveNote}
+        onToast={onToast}
+      />
 
       {!readOnly && (
         <>
           <div className="cn-head">When are these needed?</div>
           <div className="cp-chips">
-            {URGENCY.map((u) => (
+            {URGENCY.filter((u) => consult.isToday !== false || u.key !== "today").map((u) => (
               <button
                 type="button"
                 key={u.key}
@@ -395,6 +329,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
               </div>
             </div>
           )}
+          {selected.size > 0 && <TeamNoteInput value={note} onChange={setNote} />}
           {selected.size > 0 && (
             <div className="tst-bar">
               <span>

@@ -49,7 +49,7 @@ test.describe
     const tsh = before.find((t) => t.test_name === "TSH");
     const res = await doctor.post(
       `/api/giniflow/stations/doctor/${made.visit}/tests/${tsh.order_id}/remove`,
-      { data: { testId: tsh.id } },
+      { data: { testId: tsh.id, reason: "billed_by_mistake" } },
     );
     expect(res.status(), await res.text()).toBe(200);
     expect((await testsOnOrder()).map((t) => t.test_name)).toEqual(["HbA1c", "LFT"]);
@@ -60,7 +60,7 @@ test.describe
     const lft = (await testsOnOrder()).find((t) => t.test_name === "LFT");
     const paid = await doctor.post(
       `/api/giniflow/stations/doctor/${made.visit}/tests/${lft.order_id}/remove`,
-      { data: { testId: lft.id } },
+      { data: { testId: lft.id, reason: "doctor_cancelled" } },
     );
     expect(paid.status()).toBe(409);
     expect((await paid.json()).error).toMatch(/reception/);
@@ -69,18 +69,20 @@ test.describe
     ]);
   });
 
-  test("2. on screen: ✕ asks first, then removes; a picked test is listed and can be un-picked", async ({
+  test("2. on screen: cancel asks why, then removes; a picked test is listed and can be un-picked", async ({
     page,
   }) => {
     await loginAs(page, "banshali");
     const tests = page.locator("#s-tests");
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () =>
-      tests.getByRole("button", { name: "Remove LFT from the order" }),
+      tests.getByRole("button", { name: "✕ Cancel LFT" }),
     );
-    await tests.getByRole("button", { name: "Remove LFT from the order" }).click();
-    await expect(tests.getByText("Remove LFT?")).toBeVisible();
-    await tests.getByRole("button", { name: "Yes, remove" }).click();
-    await expect(tests.getByRole("button", { name: "Remove LFT from the order" })).toHaveCount(0);
+    await tests.getByRole("button", { name: "✕ Cancel LFT" }).click();
+    const form = tests.getByRole("form", { name: "Cancel LFT" });
+    await expect(form.getByRole("button", { name: "Cancel LFT" })).toBeDisabled();
+    await form.getByRole("combobox", { name: "Reason" }).selectOption("billed_by_mistake");
+    await form.getByRole("button", { name: "Cancel LFT" }).click();
+    await expect(tests.getByRole("button", { name: "✕ Cancel LFT" })).toHaveCount(0);
     await expect
       .poll(async () => (await testsOnOrder()).map((t) => t.test_name))
       .toEqual(["HbA1c"]);

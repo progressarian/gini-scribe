@@ -603,8 +603,8 @@ export async function cancelTest(input, db = pool) {
   }
 }
 
-export async function removeTestByDoctor(
-  { visitId, orderId, testId, actorId = null, actorRole = null },
+export async function removeUnpaidTest(
+  { visitId, orderId, testId, reason, note, stationLabel, actorId = null, actorRole = null },
   db = pool,
 ) {
   const { rows } = await db.query(
@@ -620,9 +620,10 @@ export async function removeTestByDoctor(
   return cancelTest(
     {
       target: { orderId, testId },
-      reason: "doctor_cancelled",
+      reason,
+      note,
       source: "station",
-      stationLabel: "doctor",
+      stationLabel,
       actorId,
       actorRole,
     },

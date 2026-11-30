@@ -139,7 +139,7 @@ test.describe.serial("G60 Dr Katyal's own patients skip the Chief Endocrinologis
       (await board.getDayBoard(ids.day, sla, undefined, db)).cards.find(
         (c) => c.id === katyal.visit || c.visitId === katyal.visit,
       );
-    expect((await card()).subtitle).toMatch(/^Waiting for reports · then back to /);
+    expect((await card()).subtitle).toMatch(/^Tests pending · .* can call them in$/);
     await query(`UPDATE giniflow_lab_orders SET sample_status = 'uploaded' WHERE visit_id = $1`, [
       katyal.visit,
     ]);

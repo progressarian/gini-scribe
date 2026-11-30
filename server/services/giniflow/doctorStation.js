@@ -16,6 +16,11 @@ import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipSunday } from "../../../shared/followUp.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
+import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, getTestsHold, testsOptional } from "./testsHold.js";
+import { busyElsewhere, busyStations } from "./stationLock.js";
+import { TEAM_NOTE_SQL } from "./orderNotes.js";
+import { directConsultSql } from "../../../shared/directConsult.js";
+import { rxHidesHistory } from "../rxHistorySetting.js";
 
 const QUEUE_STATUSES = [
   "checked_in",
@@ -70,19 +75,22 @@ const railFor = (status, reachedKeys) =>
 const minutesSince = (from, now) =>
   from ? Math.max(0, Math.round((now.getTime() - new Date(from).getTime()) / 60000)) : null;
 const waitingOnLab = (row) =>
-  row.results_status === "partial" ||
-  (row.results_status !== "ready" && row.open_orders + row.open_cases > 0);
+  !row.tests_optional &&
+  (row.results_status === "partial" ||
+    (row.results_status !== "ready" && row.open_orders + row.open_cases > 0));
 
 const groupOf = (row, isMine) => {
   if (row.current_status === "with_doctor") return isMine ? "withMe" : "withOtherDoctor";
   if (DONE_STATUSES.includes(row.current_status)) return "done";
-  if (row.current_status === "ready_for_doctor" && !waitingOnLab(row)) {
+  if (row.current_status === "ready_for_doctor" && !waitingOnLab(row) && !row.busy_at) {
     return isMine ? "resultsReady" : "pipeline";
   }
   return "pipeline";
 };
 
 const resultsLine = (row) => {
+  if (row.busy_at) return { status: "pending", label: `At ${row.busy_at}` };
+  if (row.tests_pending > 0) return { status: "pending", label: "Tests pending" };
   if (row.results_status === "ready") {
     return { status: "ready", label: row.lab_name ? `✓ ${row.lab_name}` : "✓ Ready" };
   }
@@ -123,7 +131,9 @@ const QUEUE_SQL = `
          ) AS vitals_at,
          ($3::text IS NULL
           OR p.name ILIKE '%' || $3 || '%'
-          OR p.file_no ILIKE '%' || $3 || '%') AS matches
+          OR p.file_no ILIKE '%' || $3 || '%') AS matches,
+         ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
+         optional_hold.tests_pending
     FROM giniflow_visits v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
@@ -143,6 +153,10 @@ const QUEUE_SQL = `
        WHERE e.visit_id = v.id AND ${WAIT_SINCE_SQL("e", "v")}
        ORDER BY occurred_at DESC, id DESC LIMIT 1
     ) last_ev ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT h.tests_pending FROM (${TESTS_HOLD_SQL("v", "p")}) h
+       WHERE ${TESTS_OPTIONAL_SQL("v")}
+    ) optional_hold ON TRUE
    WHERE v.visit_date = $1::date
      AND v.current_status = ANY($2)
      AND ${CHECKED_IN_SQL("v")}
@@ -153,6 +167,77 @@ const QUEUE_SQL = `
      -- who came only to give bloods in front of the doctor.
      AND NOT ${labOnlyPredicate("v", "$4")}
    ORDER BY v.appointment_time NULLS LAST, first_ev.occurred_at NULLS LAST`;
+
+const EARLIER_SQL = `
+  SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.current_status, v.category,
+         v.priority, v.priority_reason, v.assigned_doctor_id,
+         (to_jsonb(v)->>'editing_by')::int AS editing_by,
+         p.name, p.file_no, p.age, p.sex,
+         COALESCE(doc.short_name, doc.name) AS doctor_name,
+         tests.pending, tests.new_reports
+    FROM giniflow_visits v
+    JOIN patients p ON p.id = v.patient_id
+    LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
+    CROSS JOIN LATERAL (
+      SELECT max(fe.occurred_at) AS at FROM giniflow_visit_events fe
+       WHERE fe.visit_id = v.id AND fe.meta->>'source' = 'consult_finalize'
+         AND fe.meta ? 'consultation_id'
+    ) finalized
+    CROSS JOIN LATERAL (
+      SELECT count(*) FILTER (
+               WHERE o.sample_status NOT IN ('uploaded', 'reported', 'sent_outside', 'cancelled')
+             )::int AS pending,
+             count(*) FILTER (
+               WHERE o.sample_status IN ('uploaded', 'reported')
+                 AND o.updated_at > GREATEST(finalized.at,
+                       (to_jsonb(v)->>'amended_at')::timestamptz)
+             )::int AS new_reports
+        FROM giniflow_lab_orders o
+       WHERE o.visit_id = v.id AND o.urgency = 'today'
+    ) tests
+   WHERE v.visit_date < $1::date
+     AND $1::date = ${IST_TODAY}
+     AND v.current_status = ANY($2::text[])
+     AND ($3::int IS NULL OR v.assigned_doctor_id = $3)
+     AND (v.assigned_doctor_id IS NULL
+          OR v.assigned_doctor_id IN (SELECT fd.id FROM doctors fd
+                                       WHERE ${directConsultSql("fd.name")}))
+     AND finalized.at IS NOT NULL
+     AND NOT COALESCE(p.is_blocked, FALSE)
+     AND ${TESTS_OPTIONAL_SQL("v")}
+     AND ($4::text IS NULL
+          OR p.name ILIKE '%' || $4 || '%'
+          OR p.file_no ILIKE '%' || $4 || '%')
+     AND (tests.pending > 0 OR tests.new_reports > 0 OR $4::text IS NOT NULL
+          OR (to_jsonb(v)->>'editing_by') IS NOT NULL)
+   ORDER BY v.visit_date DESC, p.name
+   LIMIT 100`;
+
+const earlierResultsLine = (row) => {
+  if (row.new_reports > 0) return { status: "ready", label: "✓ New reports in" };
+  if (row.pending > 0) return { status: "pending", label: "Tests pending" };
+  return { status: "previous", label: row.editing_by ? "Open for editing" : "Earlier visit" };
+};
+
+const earlierCard = (row) => ({
+  visitId: row.id,
+  patientId: row.patient_id,
+  visitDay: row.visit_date,
+  name: row.name,
+  fileNo: row.file_no,
+  age: row.age,
+  sex: row.sex,
+  category: row.category,
+  priority: row.priority || "normal",
+  priorityReason: row.priority_reason,
+  status: row.current_status,
+  statusLabel: STATUS_LABEL[row.current_status] || row.current_status,
+  doctorName: row.doctor_name,
+  journey: [],
+  keyNumbers: [],
+  results: earlierResultsLine(row),
+  testsOptional: true,
+});
 
 const RAIL_STATUS_TO_KEY = new Map(RAIL.flatMap((step) => step.statuses.map((s) => [s, step.key])));
 
@@ -216,27 +301,28 @@ export async function getDoctorQueue(
   const raw = typeof q === "string" && q.trim() ? q.trim() : null;
   const term = raw ? raw.replace(/[%_\\]/g, "\\$&") : null;
 
-  const [{ rows }, sla, { rows: durations }, { rows: secondRows }] = await Promise.all([
-    db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR]).then(async (res) => {
-      if (!rxMoId) return res;
-      const { rows: assigned } = await db.query(
-        `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
-        [visitDate, rxMoId],
-      );
-      const ids = new Set(assigned.map((r) => r.id));
-      return {
-        ...res,
-        rows: res.rows.filter(
-          (r) =>
-            ids.has(r.id) &&
-            (!excludeConsultantId ||
-              (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
-        ),
-      };
-    }),
-    getSlaConfig(db),
-    db.query(
-      `SELECT v.assigned_doctor_id,
+  const [{ rows }, sla, { rows: durations }, { rows: secondRows }, { rows: earlierRows }] =
+    await Promise.all([
+      db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR]).then(async (res) => {
+        if (!rxMoId) return res;
+        const { rows: assigned } = await db.query(
+          `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
+          [visitDate, rxMoId],
+        );
+        const ids = new Set(assigned.map((r) => r.id));
+        return {
+          ...res,
+          rows: res.rows.filter(
+            (r) =>
+              ids.has(r.id) &&
+              (!excludeConsultantId ||
+                (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
+          ),
+        };
+      }),
+      getSlaConfig(db),
+      db.query(
+        `SELECT v.assigned_doctor_id,
               EXTRACT(EPOCH FROM (next_ev.occurred_at - e.occurred_at)) / 60 AS minutes
          FROM giniflow_visit_events e
          JOIN giniflow_visits v ON v.id = e.visit_id
@@ -247,12 +333,20 @@ export async function getDoctorQueue(
             ORDER BY n.occurred_at, n.id LIMIT 1
          ) next_ev ON TRUE
         WHERE v.visit_date = $1::date AND e.status = 'with_doctor'`,
-      [visitDate],
-    ),
-    doctorId && scope !== "all"
-      ? db.query(SECOND_CONSULT_SQL, [visitDate, doctorId])
-      : Promise.resolve({ rows: [] }),
-  ]);
+        [visitDate],
+      ),
+      doctorId && scope !== "all"
+        ? db.query(SECOND_CONSULT_SQL, [visitDate, doctorId])
+        : Promise.resolve({ rows: [] }),
+      rxMoId
+        ? Promise.resolve({ rows: [] })
+        : db.query(EARLIER_SQL, [
+            visitDate,
+            [...DONE_STATUSES, "abandoned", "back_for_tests"],
+            scope === "all" ? null : doctorId,
+            term,
+          ]),
+    ]);
   const budgetFor = budgetLookup(sla);
   const budgets = budgetMap(sla);
   const mine = (r) => !r.assigned_doctor_id || !doctorId || r.assigned_doctor_id === doctorId;
@@ -275,7 +369,15 @@ export async function getDoctorQueue(
     .map((d) => Math.max(0, Math.round(Number(d.minutes))))
     .filter((m) => Number.isFinite(m));
 
+  const busy = await busyStations(
+    db,
+    rows
+      .filter((r) => r.tests_optional && r.current_status === "ready_for_doctor")
+      .map((r) => r.id),
+  );
+
   for (const row of rows) {
+    row.busy_at = busyElsewhere(busy, row.id, "doctor")?.label ?? null;
     const isMine = mine(row);
     const group = groupOf(row, isMine);
     const belongsToOther = scope !== "all" && !isMine && group === "pipeline";
@@ -322,6 +424,7 @@ export async function getDoctorQueue(
       waitColour: budgetColour(waited ?? 0, budget),
       journey: railFor(row.current_status, reachedKeysFor(row.reached)),
       results: resultsLine(row),
+      testsOptional: !!row.tests_optional,
       keyNumbers: keyNumbersFor(row.biomarkers),
       hasVitals: !!row.vitals_at,
     };
@@ -379,6 +482,8 @@ export async function getDoctorQueue(
     ? Math.round(completedDurations.reduce((a, b) => a + b, 0) / completedDurations.length)
     : null;
 
+  groups.earlier = earlierRows.map(earlierCard);
+
   return {
     groups,
     pipelineOthers,
@@ -423,6 +528,7 @@ export async function getConsult(visitId, db = pool) {
             sd.short_name  AS sd_name,
             seq.visit_number,
             a.biomarkers, a.compliance, a.pre_visit_compliance,
+            a.doctor_name AS appointment_doctor_name,
             first_ev.occurred_at AS checked_in_at,
             last_ev.occurred_at  AS status_since
        FROM giniflow_visits v
@@ -495,8 +601,9 @@ export async function getConsult(visitId, db = pool) {
                        FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS tests,
               COALESCE(json_agg(json_build_object('id', t.id, 'name', t.test_name)
                                 ORDER BY t.test_name)
-                       FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS items
-         FROM giniflow_lab_orders o
+                       FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS items,
+                ${TEAM_NOTE_SQL("o")} AS team_note
+           FROM giniflow_lab_orders o
          LEFT JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
         WHERE o.visit_id = $1
         GROUP BY o.id ORDER BY o.created_at`,
@@ -553,8 +660,12 @@ export async function getConsult(visitId, db = pool) {
   }
   const previous = history[0]?.biomarkers || null;
   const brief = buildBrief(current, previous);
+  const optional = await testsOptional(db, visitId);
+  const testsPending = optional ? (await getTestsHold(visitId, db)).count : 0;
+  const hidesHistory = await rxHidesHistory(v.appointment_doctor_name, db);
 
   return {
+    historyOnRx: !hidesHistory,
     visitId: v.id,
     patientId: v.patient_id,
     appointmentId: v.appointment_id,
@@ -571,6 +682,8 @@ export async function getConsult(visitId, db = pool) {
     status: v.current_status,
     statusLabel: STATUS_LABEL[v.current_status] || v.current_status,
     resultsStatus: v.results_status,
+    testsOptional: optional,
+    testsPending,
     blockedReason: v.blocked_reason,
     sdName: v.sd_name,
     doctorName: v.doctor_name,
@@ -578,7 +691,9 @@ export async function getConsult(visitId, db = pool) {
     checkedInAt: v.checked_in_at ? new Date(v.checked_in_at).toISOString() : null,
     statusSince: v.status_since ? new Date(v.status_since).toISOString() : null,
     // A finalized visit is read-only; the only writable path is an addendum.
-    finalized: DONE_STATUSES.includes(v.current_status),
+    finalized:
+      DONE_STATUSES.includes(v.current_status) ||
+      (optional && !!v.scribe_rx && ["abandoned", "back_for_tests"].includes(v.current_status)),
     isToday: !!v.is_today,
     finalizedBy: v.finalized_by ?? null,
     scribeRx: !!v.scribe_rx,

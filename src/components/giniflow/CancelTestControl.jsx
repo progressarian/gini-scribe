@@ -18,6 +18,7 @@ export default function CancelTestControl({
   refund = 0,
   label = null,
   detail = null,
+  reasons = TEST_CANCEL_REASONS,
 }) {
   const [form, setForm] = useState(null);
   const noteRef = useRef(null);
@@ -84,7 +85,7 @@ export default function CancelTestControl({
         aria-label="Reason"
       >
         <option value="">Why cancel {what}?</option>
-        {TEST_CANCEL_REASONS.map((r) => (
+        {reasons.map((r) => (
           <option key={r.value} value={r.value}>
             {r.label}
           </option>

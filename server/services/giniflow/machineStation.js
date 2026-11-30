@@ -2,7 +2,7 @@ import { CANCELLABLE_ORDER_STATUSES } from "../../../shared/testCancelReasons.js
 import pool from "../../config/db.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { testPriceForVisit } from "../pricing.js";
-import { LIVE_LAB_CASE_SQL } from "./testsHold.js";
+import { CARRIED_ORDER_SQL, LIVE_LAB_CASE_SQL, openTestVisitIds } from "./testsHold.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import { opensLabGate, outstandingOf } from "../../../shared/labPayment.js";
 import {
@@ -33,8 +33,9 @@ import {
   machinesForStation,
 } from "../../../shared/machineStages.js";
 import { getMachines } from "./machineCatalog.js";
+import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import { VITALS_TAKEN_SQL } from "./visitVitals.js";
-import { resumeVisitTx, reopenResultsForNewOrder } from "./statusEngine.js";
+import { IST_TODAY, resumeVisitTx, reopenResultsForNewOrder } from "./statusEngine.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import {
   machineShowsHealthrayReports,
@@ -169,7 +170,8 @@ async function assertMachineFree(db, machineId, visitDate, exceptOrderId = null)
        ) t ON TRUE
       WHERE o.kind = 'machine'
         AND o.sample_status = 'in_progress'
-        AND v.visit_date = $1::date
+        AND (v.visit_date = $1::date
+             OR (o.updated_at AT TIME ZONE 'Asia/Kolkata')::date = ${IST_TODAY})
         AND ($2::uuid IS NULL OR o.id <> $2::uuid)`,
     [visitDate, exceptOrderId],
   );
@@ -247,16 +249,22 @@ async function assertReadyToStart(db, visitId, catalogue, machineId) {
   }
 }
 
+const shortDay = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
 async function loadDayMachineOrders(visitDate, search, db) {
   const catalogue = await getMachines(db);
+  const carried = await openTestVisitIds(db, visitDate);
   const { rows } = await db.query(
-    `SELECT o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
+    `SELECT v.visit_date::text AS visit_date,
+            o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
             d.short_name AS ordered_by,
+            ${TEAM_NOTE_SQL("o")} AS team_note,
             COALESCE(t.tests, '[]'::json) AS tests,
             last_ev.occurred_at AS since,
             (SELECT doc.id FROM documents doc WHERE doc.giniflow_lab_order_id = o.id)
@@ -292,7 +300,8 @@ async function loadDayMachineOrders(visitDate, search, db) {
           WHERE e.lab_order_id = o.id AND e.track = 'sample'
           ORDER BY occurred_at DESC LIMIT 1
        ) last_ev ON TRUE
-      WHERE v.visit_date = $1::date
+      WHERE (v.visit_date = $1::date
+             OR (v.id = ANY($5::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")}))
         AND o.kind = 'machine'
         AND NOT COALESCE(p.is_blocked, FALSE)
         AND o.urgency = 'today'
@@ -309,7 +318,7 @@ async function loadDayMachineOrders(visitDate, search, db) {
           )
         )
       ORDER BY o.created_at`,
-    [visitDate, search, LAB_ONLY_DOCTOR, labStepsAreManual()],
+    [visitDate, search, LAB_ONLY_DOCTOR, labStepsAreManual(), carried],
   );
 
   const busy = await busyStations(
@@ -360,6 +369,7 @@ async function loadDayMachineOrders(visitDate, search, db) {
       age: r.age,
       sex: r.sex,
       orderedBy: r.ordered_by,
+      teamNote: r.team_note,
       machine: machineId,
       tests: (r.tests || []).map((t) => t.name),
       amountTotal: Number(r.amount_total) || 0,
@@ -396,7 +406,9 @@ async function loadDayMachineOrders(visitDate, search, db) {
       finished,
       inARoom,
       collectable: free,
-      station: whereTheyAre(r.current_status),
+      station: carried.includes(r.visit_id)
+        ? `From ${shortDay(r.visit_date)}`
+        : whereTheyAre(r.current_status),
     };
   });
 

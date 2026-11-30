@@ -6,6 +6,8 @@ import { buildReferralLetterHtml } from "../templates/referralLetterTemplate.js"
 import { getPrescriptionFooter } from "./prescriptionFooter.js";
 import { getPrescriptionLogo } from "./prescriptionLogo.js";
 import { healthrayNoteSections } from "./healthray/noteSections.js";
+import { rxHidesHistory } from "./rxHistorySetting.js";
+import { buildMedicalCertificateHtml } from "../templates/medicalCertificateTemplate.js";
 
 const require = createRequire(import.meta.url);
 
@@ -87,23 +89,27 @@ export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footer
   }
 }
 
-export async function generatePrescriptionPdf(data) {
-  const [rx_footer, logo, rxParameters, note] = await Promise.all([
+export async function buildPrescriptionRenderHtml(data) {
+  const [rx_footer, logo, rxParameters, note, hideHistory] = await Promise.all([
     data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
     data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
     resolveRxParameters(data),
     resolveNoteSections(data),
+    rxHidesHistory(data?.doctor?.name),
   ]);
-  return renderHtmlToPdf(
-    buildPrescriptionHtml({
-      ...data,
-      history: data?.history || note.history,
-      referrals: data?.referrals ?? note.referrals,
-      rx_footer,
-      rx_logo: logo.dataUri,
-      rxParameters,
-    }),
-  );
+  return buildPrescriptionHtml({
+    ...data,
+    history: data?.history || note.history,
+    referrals: data?.referrals ?? note.referrals,
+    rx_footer,
+    rx_logo: logo.dataUri,
+    rxParameters,
+    hideHistory,
+  });
+}
+
+export async function generatePrescriptionPdf(data) {
+  return renderHtmlToPdf(await buildPrescriptionRenderHtml(data));
 }
 
 async function resolveNoteSections(data) {
@@ -135,6 +141,13 @@ async function resolveRxParameters(data) {
 }
 
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+
+export async function generateMedicalCertificatePdf(data) {
+  const [rx_footer, logo] = await Promise.all([getPrescriptionFooter(), getPrescriptionLogo()]);
+  return renderHtmlToPdf(
+    buildMedicalCertificateHtml({ ...data, rx_footer, rx_logo: logo.dataUri }),
+  );
+}
 
 export async function generateReferralLetterPdf(data) {
   const [rx_footer, logo] = await Promise.all([

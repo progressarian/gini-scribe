@@ -6,6 +6,9 @@ import {
   ORDER_CANCELLABLE_SQL,
   ORDER_OUTPUT_SQL,
   caseFromEarlierLabOnlyVisit,
+  CARRIED_ORDER_SQL,
+  TESTS_OPTIONAL_SQL,
+  openTestVisitIds,
 } from "./testsHold.js";
 import {
   LAB_STATION,
@@ -23,8 +26,15 @@ import { outsourcedTestNames } from "../billing/testMatch.js";
 import { t as clipText } from "../../utils/helpers.js";
 import { promoteLabReport, promoteQuietly } from "./promote.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
-import { advanceStatus, cancelPauseTx, pauseVisitTx, resumeVisitTx } from "./statusEngine.js";
+import {
+  advanceStatus,
+  cancelPauseTx,
+  pauseVisitTx,
+  resumeVisitTx,
+  visitIsOpen,
+} from "./statusEngine.js";
 import { advanceMachineTest } from "./machineStation.js";
+import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import {
   HOME_RELEASE_STEP,
   opensLabGate,
@@ -155,6 +165,7 @@ const unifiedFromOrder = (o) => ({
   caseCount: 1,
   since: o.since,
   orderedBy: o.orderedBy,
+  teamNote: o.teamNote,
   nextAction: o.nextAction,
   blockedReason: o.blockedReason,
   reportUrl: o.reportUrl,
@@ -296,8 +307,10 @@ export async function getLabQueue(
     : [];
   const awaiting =
     !room || room === LAB_ROOMS.COLLECTION ? await awaitingRegistration(visitDate, search, db) : [];
+  const carried = await openTestVisitIds(db, visitDate);
   const { rows: queued } = await db.query(
-    `SELECT o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
+    `SELECT v.visit_date::text AS visit_date, ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
+            o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url, o.is_outsourced,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
@@ -314,6 +327,7 @@ export async function getLabQueue(
             ${HELD_ORDER_SQL("o")} AS cancel_held,
             ${HOME_COLLECTION_SQL("v")} AS home_collection,
             ${ORDER_COLLECTED_SQL("o")} AS collected_info,
+            ${TEAM_NOTE_SQL("o")} AS team_note,
             ${RELEASE_STATE_SQL("o.visit_id")} AS release_request,
             COALESCE((SELECT json_agg(json_build_object('caseNo', lc.case_no, 'tests', lc.test_names)
                                       ORDER BY lc.case_no)
@@ -345,7 +359,8 @@ export async function getLabQueue(
           WHERE e.lab_order_id = o.id AND e.track = 'sample'
           ORDER BY occurred_at DESC LIMIT 1
        ) last_ev ON TRUE
-      WHERE v.visit_date = $1::date
+      WHERE (v.visit_date = $1::date
+             OR (v.id = ANY($3::uuid[]) AND ${CARRIED_ORDER_SQL("o", "$1")}))
         AND NOT COALESCE(p.is_blocked, FALSE)
         -- The lab's own work only. A machine test is an order like any other —
         -- it is priced, paid for and waited on — but nothing is drawn for it, so
@@ -371,7 +386,7 @@ export async function getLabQueue(
           )
         )
       ORDER BY o.created_at`,
-    [visitDate, search],
+    [visitDate, search, carried],
   );
   const rows = queued.filter(
     (r) => r.sample_status !== SENT_OUTSIDE && !(room === LAB_ROOMS.PROCESSING && r.is_outsourced),
@@ -430,7 +445,11 @@ export async function getLabQueue(
       (!room || room === LAB_ROOMS.COLLECTION) &&
       !r.cancel_held;
     const startHeld = next?.to === "drawing" && !!elsewhere;
+    const fromDate = carried.includes(r.visit_id) ? r.visit_date : null;
+    const stillDue = r.tests_optional && !NEVER_CAME.includes(r.current_status);
+    const finished = !stillDue && FINISHED.includes(r.current_status);
     return {
+      fromDate,
       orderId: r.id,
       visitId: r.visit_id,
       patientId: r.patient_id,
@@ -439,6 +458,7 @@ export async function getLabQueue(
       age: r.age,
       sex: r.sex,
       orderedBy: r.ordered_by,
+      teamNote: r.team_note,
       urgency: r.urgency,
       outsourced: !!r.is_outsourced,
       tests: (r.tests || []).map((t) => ({ ...t, outsourced: outsourced.has(t.name) })),
@@ -487,7 +507,7 @@ export async function getLabQueue(
       uploadedAt: r.uploaded_at ? new Date(r.uploaded_at).toISOString() : null,
       reportUrl: r.report_file_url || null,
       reportDocId: r.report_doc_id || null,
-      finished: FINISHED.includes(r.current_status),
+      finished,
       station: FINISHED.includes(r.current_status)
         ? STATUS_LABEL[r.current_status] || r.current_status
         : COLUMN_NAME[columnForStatus(r.current_status)] ||
@@ -1215,7 +1235,7 @@ export async function advanceSample(
     if (visitId) await syncLabStepsFromLab(client, visitId);
 
     const onBreak =
-      thenBreak && to === "sample_collected" && visitId
+      thenBreak && to === "sample_collected" && visitId && (await visitIsOpen(client, visitId))
         ? await pauseVisitTx(client, visitId, {
             actorId,
             actorRole: "lab",
@@ -1873,12 +1893,14 @@ export async function markLabCaseAction(
       : breakAfter
         ? await withVisitLock(db, async (client) => {
             const recorded = await recordAction(client);
-            await pauseVisitTx(client, resolvedVisitId, {
-              actorId,
-              actorRole: "lab",
-              reason: SAMPLE_BREAK_REASON,
-              meta: { case_no: caseNo },
-            });
+            if (await visitIsOpen(client, resolvedVisitId)) {
+              await pauseVisitTx(client, resolvedVisitId, {
+                actorId,
+                actorRole: "lab",
+                reason: SAMPLE_BREAK_REASON,
+                meta: { case_no: caseNo },
+              });
+            }
             return recorded;
           })
         : await recordAction(db);

@@ -13,6 +13,8 @@ import {
   useExtractPlan,
   useSavePlan,
   useOrderTests,
+  useRemoveOrderedTest,
+  useSaveOrderNote,
   useReadyForDoctor,
   useReleaseWorkup,
   useTakeOver,
@@ -21,9 +23,12 @@ import {
   useWithdrawProposal,
   useMoSuggestions,
   useAddDiagnosis,
+  useRemoveDiagnosis,
 } from "../../queries/hooks/useGiniflowMo";
 import { DX_LIST, DX_STATUS_OPTS } from "../../components/visit/helpers";
 import { VoiceButton } from "../../components/giniflow/VoiceInput";
+import OrderedTests from "../../components/giniflow/OrderedTests";
+import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
 import RxSection from "./consult/RxSection";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
@@ -566,6 +571,9 @@ export default function MoStationPage() {
   const start = useStartWorkup();
   const savePlan = useSavePlan();
   const orderTests = useOrderTests();
+  const removeTest = useRemoveOrderedTest(activeId);
+  const saveNote = useSaveOrderNote(activeId);
+  const [teamNote, setTeamNote] = useState("");
   // Typed in for THIS patient: the line goes on their order, never into the
   // clinic list every other patient is offered.
   const [custom, setCustom] = useState([]);
@@ -595,6 +603,7 @@ export default function MoStationPage() {
   const addProposal = useAddProposal();
   const withdrawProposal = useWithdrawProposal();
   const addDiagnosis = useAddDiagnosis();
+  const removeDiagnosis = useRemoveDiagnosis();
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
@@ -644,6 +653,9 @@ export default function MoStationPage() {
     if (!patient) return;
     setPlan(patient.plan || "");
     setPicked([]);
+    setCustom([]);
+    setTestFilter("");
+    setTeamNote("");
     setUrgency("today");
     setOpenMarker(null);
     setDraft(EMPTY_PROPOSAL);
@@ -778,11 +790,13 @@ export default function MoStationPage() {
         urgency,
         tests: picked.filter((n) => !customNames.has(n)),
         customTests: custom.filter((t) => picked.includes(t.name)),
+        note: teamNote.trim() || undefined,
       },
       {
         onSuccess: (r) => {
           setPicked([]);
           setCustom([]);
+          setTeamNote("");
           showToast(
             r.reachesReceptionToday
               ? `✓ ${r.tests.length} tests ordered — sent to reception`
@@ -896,6 +910,26 @@ export default function MoStationPage() {
       },
     );
   };
+
+  const askRemoveDiagnosis = (diagnosis) =>
+    setConfirm({
+      key: "remove-diagnosis",
+      title: `Remove ${diagnosis.label}?`,
+      body: `It will be taken off the diagnosis list of ${patient.name}${patient.fileNo ? ` (${patient.fileNo})` : ""}. The record is kept in their history.`,
+      confirmLabel: "Remove diagnosis",
+      tone: "red",
+      onConfirm: () => {
+        setConfirm(null);
+        removeDiagnosis.mutate(
+          { patientId: patient.patientId, diagnosisId: diagnosis.id },
+          {
+            onSuccess: () => showToast(`✓ Diagnosis removed for ${patient.name}`),
+            onError: (e) =>
+              showToast(e?.response?.data?.error || "Could not remove that diagnosis"),
+          },
+        );
+      },
+    });
 
   const cat = CATEGORY[patient?.category];
   const busy =
@@ -1391,6 +1425,18 @@ export default function MoStationPage() {
                           >
                             {d.label}
                             {d.status ? ` · ${d.status}` : ""}
+                            {!viewOnly && d.id ? (
+                              <button
+                                type="button"
+                                className="dx-chip-x"
+                                aria-label={`Remove ${d.label}`}
+                                title="Remove diagnosis"
+                                disabled={removeDiagnosis.isPending}
+                                onClick={() => askRemoveDiagnosis(d)}
+                              >
+                                ×
+                              </button>
+                            ) : null}
                           </span>
                         ))}
                       </div>
@@ -1862,6 +1908,7 @@ export default function MoStationPage() {
                         <div className="cn-empty">No test matches “{testFilter.trim()}”.</div>
                       )}
                     </div>
+                    {picked.length > 0 && <TeamNoteInput value={teamNote} onChange={setTeamNote} />}
                     {picked.length > 0 && (
                       <div className="tst-bar">
                         <span>
@@ -1880,17 +1927,13 @@ export default function MoStationPage() {
                         </button>
                       </div>
                     )}
-                    {patient.orders.length > 0 && (
-                      <div className="dp-hint">
-                        Already ordered:{" "}
-                        {patient.orders
-                          .map(
-                            (o) =>
-                              `${o.tests.length} tests (${o.sample_status.replace(/_/g, " ")})`,
-                          )
-                          .join(" · ")}
-                      </div>
-                    )}
+                    <OrderedTests
+                      orders={patient.orders}
+                      readOnly={!!viewOnly}
+                      removeTest={removeTest}
+                      saveNote={saveNote}
+                      onToast={showToast}
+                    />
                   </div>
 
                   <div className="dp-sec">
@@ -1941,7 +1984,7 @@ export default function MoStationPage() {
                           ? {
                               key: "close",
                               title: `Finalize ${patient.name}'s prescription?`,
-                              body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit prescription.`,
+                              body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
                               confirmLabel: "Finalize",
                               tone: "grn",
                               onConfirm: closePatient,

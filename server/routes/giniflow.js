@@ -49,7 +49,7 @@ import { seedDemoDay, cleanDemoDay, demoAllowed } from "../services/giniflow/dem
 import { addClient, removeClient, hubStatus } from "../services/giniflow/eventHub.js";
 import { trackByToken } from "../services/giniflow/journey.js";
 import { getMachineTrack } from "../services/giniflow/machineStation.js";
-import { getTestsHold } from "../services/giniflow/testsHold.js";
+import { getTestsHold, testsNoLongerHold, testsOptional } from "../services/giniflow/testsHold.js";
 import { REST_SKIPPED_SQL } from "../services/giniflow/vitalsRest.js";
 import { getFlowReport } from "../services/giniflow/reports.js";
 
@@ -359,7 +359,13 @@ router.get("/giniflow/visits/:id/timeline", async (req, res) => {
         });
 
     const machineTrack = await getMachineTrack(pool, req.params.id, now);
-    const reportsPending = !labOnly && testsHold.pending;
+    const reportsPending =
+      !labOnly &&
+      testsHold.pending &&
+      !testsNoLongerHold({
+        tests_optional: await testsOptional(pool, req.params.id),
+        current_status: visit.rows[0].current_status,
+      });
     const arrivedAt = visit.rows[0].appointment_arrived_at;
     const sinceArrival = (m) => !arrivedAt || new Date(m.enteredAt) >= new Date(arrivedAt);
     const readyAt = !labOnly && !testsHold.pending ? testsHold.readyAt : null;

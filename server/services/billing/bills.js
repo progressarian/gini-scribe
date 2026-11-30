@@ -14,6 +14,7 @@ import {
 } from "./billingRequests.js";
 import { normalizeGender, resolveCategoryFor } from "./categoryResolver.js";
 import { testsAfterConsult } from "./afterConsult.js";
+import { teamNotesOnBill } from "../giniflow/orderNotes.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
@@ -215,6 +216,7 @@ function shapeLine(row) {
     adjustment: paise(row.adjustment_amount),
     order_state: row.order_state ?? null,
     after_consult: row.after_consult ?? null,
+    team_note: row.team_note ?? null,
     removed_doctor: row.removed_doctor ?? null,
     price_per_patient: row.price_per_patient ?? false,
     is_outsourced: row.is_outsourced ?? false,
@@ -407,15 +409,17 @@ export async function liveLines(client, billId, { all = false } = {}) {
 }
 
 async function shownLines(client, billId, options) {
-  const [lines, states, later] = await Promise.all([
+  const [lines, states, later, notes] = await Promise.all([
     liveLines(client, billId, options),
     orderStatesOn(client, billId),
     testsAfterConsult(client, billId),
+    teamNotesOnBill(client, billId),
   ]);
   return lines.map((line) => ({
     ...line,
     order_state: states.get(line.id) ?? null,
     after_consult: later.get(line.id) ?? null,
+    team_note: notes.get(line.id) ?? null,
   }));
 }
 

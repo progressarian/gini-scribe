@@ -783,6 +783,25 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
   );
 }
 
+function ChartMedicines({ list }) {
+  if (!list.length) {
+    return <p className="cn-empty">This patient has no active medicines.</p>;
+  }
+  return (
+    <div className="rx-seed">
+      <div className="cn-head">Medicines on the patient&apos;s chart</div>
+      <ul className="fin-list">
+        {list.map((m) => (
+          <li key={m.id}>
+            <strong>{m.medicine_name}</strong>
+            {[m.dose, m.frequency, m.timing].filter(Boolean).map((part) => ` · ${part}`)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function RxSection({
   visitId,
   readOnly,
@@ -999,7 +1018,7 @@ export default function RxSection({
 
       <InteractionPanel visitId={visitId} readOnly={readOnly} onToast={onToast} station={station} />
 
-      {items.length === 0 && (
+      {items.length === 0 && !readOnly && (
         <div className="rx-seed">
           <p className="cn-empty">
             {data?.activeMedications?.length
@@ -1008,6 +1027,7 @@ export default function RxSection({
           </p>
         </div>
       )}
+      {items.length === 0 && readOnly && <ChartMedicines list={data?.activeMedications || []} />}
 
       {items.length > 0 && (
         <div className="rx-thead">

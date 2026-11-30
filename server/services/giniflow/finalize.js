@@ -10,6 +10,8 @@ import { orderTests } from "./moStation.js";
 import { checkVisit } from "./interactions.js";
 import { whenToTakeFor } from "../../../shared/giniflowMedTiming.js";
 import { DISPENSABLE } from "./draftRxMeds.js";
+import { getTestsHold, testsOptional } from "./testsHold.js";
+import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 
 export async function pendingProposalCount(visitId, db = pool) {
   const { rows } = await db.query(
@@ -24,7 +26,29 @@ export async function pendingProposalCount(visitId, db = pool) {
   return Number(rows[0].n);
 }
 
-export async function writeMedicines(client, { patientId, consultationId, visitDate, items }) {
+const CHART_VALUES_AN_EDIT_REPLACES = [
+  "dose",
+  "previous_dose",
+  "frequency",
+  "timing",
+  "timing_category",
+  "time_of_day",
+  "clinical_note",
+  "instructions",
+];
+
+const UNSLOTTED_WHEN_TO_TAKE = `NULLIF(
+  ARRAY(SELECT w FROM unnest(medications.when_to_take) w WHERE w::text = 'With milk'), '{}')`;
+
+const conflictValue = (column, replace) =>
+  replace && CHART_VALUES_AN_EDIT_REPLACES.includes(column)
+    ? `${column} = EXCLUDED.${column}`
+    : `${column} = COALESCE(EXCLUDED.${column}, medications.${column})`;
+
+export async function writeMedicines(
+  client,
+  { patientId, consultationId, visitDate, items, replace = false },
+) {
   // ── 2. Medicines ─────────────────────────────────────────────────────────
   const stopped = items.filter((i) => i.change_type === "stopped");
   const active = items.filter((i) => DISPENSABLE.includes(i.change_type));
@@ -99,19 +123,21 @@ export async function writeMedicines(client, { patientId, consultationId, visitD
                    drug_class, change_type, when_to_take)
        ON CONFLICT (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active = true
        DO UPDATE SET consultation_id = EXCLUDED.consultation_id,
-         composition = COALESCE(EXCLUDED.composition, medications.composition),
-         dose = COALESCE(EXCLUDED.dose, medications.dose),
-         previous_dose = COALESCE(EXCLUDED.previous_dose, medications.previous_dose),
-         frequency = COALESCE(EXCLUDED.frequency, medications.frequency),
-         timing = COALESCE(EXCLUDED.timing, medications.timing),
-         timing_category = COALESCE(EXCLUDED.timing_category, medications.timing_category),
-         when_to_take = COALESCE(EXCLUDED.when_to_take, medications.when_to_take),
-         time_of_day = COALESCE(EXCLUDED.time_of_day, medications.time_of_day),
-         route = COALESCE(EXCLUDED.route, medications.route),
-         form = COALESCE(EXCLUDED.form, medications.form),
-         clinical_note = COALESCE(EXCLUDED.clinical_note, medications.clinical_note),
-         instructions = COALESCE(EXCLUDED.instructions, medications.instructions),
-         drug_class = COALESCE(EXCLUDED.drug_class, medications.drug_class),
+         ${conflictValue("composition", replace)},
+         ${conflictValue("dose", replace)},
+         ${conflictValue("previous_dose", replace)},
+         ${conflictValue("frequency", replace)},
+         ${conflictValue("timing", replace)},
+         ${conflictValue("timing_category", replace)},
+         when_to_take = COALESCE(
+           EXCLUDED.when_to_take,
+           ${replace ? UNSLOTTED_WHEN_TO_TAKE : "medications.when_to_take"}),
+         ${conflictValue("time_of_day", replace)},
+         ${conflictValue("route", replace)},
+         ${conflictValue("form", replace)},
+         ${conflictValue("clinical_note", replace)},
+         ${conflictValue("instructions", replace)},
+         ${conflictValue("drug_class", replace)},
          change_type = EXCLUDED.change_type,
          last_prescribed_date = EXCLUDED.last_prescribed_date,
          stopped_date = NULL,
@@ -365,8 +391,12 @@ export async function fastPathFinalize(visitId, actorId = null, db = pool, { con
   const { rows: repeatable } = await db.query(
     `SELECT DISTINCT t.test_name FROM giniflow_lab_orders o
        JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-      WHERE o.visit_id = $1`,
-    [visitId],
+      WHERE o.visit_id = $1
+        AND NOT EXISTS (SELECT 1 FROM giniflow_lab_order_tests ut
+                          JOIN giniflow_lab_orders uo ON uo.id = ut.lab_order_id
+                         WHERE uo.visit_id = $1 AND ut.test_name = t.test_name
+                           AND uo.sample_status = ANY($2))`,
+    [visitId, UNDRAWN_SAMPLE_STATUSES],
   );
   const tests = repeatable.map((r) => r.test_name);
   if (tests.length) {
@@ -405,7 +435,12 @@ export async function finalizePreview(visitId, db = pool) {
     [visitId],
   );
 
+  const pendingTests = (await testsOptional(db, visitId))
+    ? (await getTestsHold(visitId, db)).count
+    : 0;
+
   return {
+    pendingTests,
     nextVisitDate: plan[0]?.next_visit_date || null,
     medicines: items.filter((i) => DISPENSABLE.includes(i.change_type)).length,
     stopped: items.filter((i) => i.change_type === "stopped").length,
