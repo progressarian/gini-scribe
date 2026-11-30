@@ -92,8 +92,7 @@ function RegistrationSetting({ doctor }) {
       <div className="docmgmt-setting-text">
         <label htmlFor="docmgmt-registration">Medical registration number</label>
         <p className="docmgmt-hint">
-          Printed on medical certificates and prescriptions. A certificate cannot be issued without
-          it.
+          Printed on medical certificates and prescriptions. Leave blank to omit it.
         </p>
       </div>
       <div className="docmgmt-setting-control">

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
+import { rxErrorOf } from "./useGiniflowRx";
 import { pollInterval } from "./giniflowPolling";
 
 const base = "/api/giniflow/stations/mo";
@@ -20,9 +21,17 @@ export function useMoQueue(date, q) {
   });
 }
 
+const patientKey = (visitId) => ["giniflow", "mo", "patient", visitId];
+
+const usePatchMoPatient = () => {
+  const queryClient = useQueryClient();
+  return (visitId, patch) =>
+    queryClient.setQueryData(patientKey(visitId), (old) => old && { ...old, ...patch });
+};
+
 export function useMoPatient(visitId) {
   return useQuery({
-    queryKey: ["giniflow", "mo", "patient", visitId],
+    queryKey: patientKey(visitId),
     queryFn: async () => (await api.get(`${base}/${visitId}`)).data,
     enabled: !!visitId,
   });
@@ -116,10 +125,34 @@ export const useWithdrawProposal = () =>
 
 // The plan autosaves, so it must not invalidate the queue on every keystroke.
 export function useSavePlan() {
+  const patchPatient = usePatchMoPatient();
   return useMutation({
     mutationFn: async ({ visitId, plan, source }) =>
       (await api.put(`${base}/${visitId}/plan`, { plan, source })).data,
+    onSuccess: (_, { visitId, plan }) => patchPatient(visitId, { plan }),
   });
+}
+
+export function useSaveWorkupDraft() {
+  const patchPatient = usePatchMoPatient();
+  return useMutation({
+    mutationFn: async ({ visitId, draft }) =>
+      (await api.put(`${base}/${visitId}/draft`, draft)).data,
+    onSuccess: (saved, { visitId }) => patchPatient(visitId, saved),
+  });
+}
+
+export async function fetchRxPreview(visitId) {
+  try {
+    const [preview, check] = await Promise.all([
+      api.get(`${base}/${visitId}/prescription-preview.pdf`, { responseType: "blob" }),
+      api.get(`${base}/${visitId}/finalize-check`),
+    ]);
+    return { pdf: preview.data, check: check.data };
+  } catch (error) {
+    const body = await rxErrorOf(error);
+    throw new Error(body.error || "The preview could not be opened. Please try again.");
+  }
 }
 
 const suggestionsKey = (visitId) => ["giniflow", "mo", "suggestions", visitId];

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useRxParameters, useSaveRxParameters } from "../../../queries/hooks/useRxParameters";
 import "./rxParameters.css";
 
@@ -46,6 +46,7 @@ export default function RxParameterSection({
   readOnly,
   onToast,
   onUnsaved,
+  onPendingSave,
   station = "doctor",
 }) {
   const { data, isLoading, isError, refetch } = useRxParameters(visitId, station);
@@ -69,6 +70,18 @@ export default function RxParameterSection({
     setRows(fromServer(data));
     setRemoved((data.removed || []).map((r) => r.key));
   }, [data, dirty]);
+
+  const { mutateAsync } = save;
+  const saveNow = useCallback(async () => {
+    await mutateAsync(toOverrides(rows, removed));
+    setDirty(false);
+  }, [mutateAsync, rows, removed]);
+
+  useEffect(() => {
+    if (!onPendingSave) return undefined;
+    onPendingSave(dirty && !locked ? { run: saveNow } : null);
+    return () => onPendingSave(null);
+  }, [onPendingSave, dirty, locked, saveNow]);
 
   const touch = (next) => {
     setRows(next);

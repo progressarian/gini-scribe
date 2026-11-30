@@ -18,6 +18,7 @@ import {
 } from "../../../queries/hooks/useGiniflowPrescription";
 import { VoiceBar, VoiceButton } from "../../../components/giniflow/VoiceInput";
 import InteractionPanel from "./InteractionPanel";
+import RemarksField from "../../../components/giniflow/RemarksField";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
@@ -203,10 +204,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
         frequency={form.frequency}
         onChange={(timingCategories) => setForm((p) => ({ ...p, timingCategories }))}
       />
-      <label className="rx-wide">
-        Remarks
-        <input className="cp-inp" value={form.reason} onChange={set("reason")} />
-      </label>
+      <RemarksField value={form.reason} onChange={(reason) => setForm((p) => ({ ...p, reason }))} />
       <label className="rx-wide">
         Patient instruction
         <input
@@ -460,14 +458,10 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             frequency={form.frequency}
             onChange={(timingCategories) => setForm((p) => ({ ...p, timingCategories }))}
           />
-          <label className="rx-wide">
-            Remarks
-            <input
-              className="cp-inp"
-              value={form.reason}
-              onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))}
-            />
-          </label>
+          <RemarksField
+            value={form.reason}
+            onChange={(reason) => setForm((p) => ({ ...p, reason }))}
+          />
           <div className="rx-acts">
             <button
               type="button"

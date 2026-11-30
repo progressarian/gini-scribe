@@ -107,7 +107,7 @@ export default function OverviewSection({ consult, onTile }) {
           <div className="dx-row">
             {primary.map((d) => (
               <span className="dx" key={d.diagnosis_id}>
-                {d.label}
+                <span className="dx-label">{d.label}</span>
                 {d.key_value && <em>{d.key_value}</em>}
               </span>
             ))}
@@ -120,7 +120,7 @@ export default function OverviewSection({ consult, onTile }) {
           <div className="dx-row">
             {others.map((d) => (
               <span className="dx" key={d.diagnosis_id}>
-                {d.label}
+                <span className="dx-label">{d.label}</span>
                 {d.key_value && <em>{d.key_value}</em>}
               </span>
             ))}

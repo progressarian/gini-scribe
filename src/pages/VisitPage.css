@@ -988,6 +988,10 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+.dx-label {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .dxi-ttl {
   font-size: 13px;
   font-weight: 600;

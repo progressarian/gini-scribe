@@ -95,7 +95,6 @@ export const DX_STATUS_OPTS = [
   "Uncontrolled",
   "Improving",
   "Controlled",
-  "Newly Diagnosed",
   "Worsening",
   "Stable",
   "In Remission",

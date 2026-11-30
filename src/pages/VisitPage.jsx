@@ -2493,7 +2493,7 @@ export default function VisitPage() {
                   symptoms: picked.symptoms,
                   diagnoses: picked.diagnoses.map((d) => ({
                     name: d.name,
-                    status: d.status === "Absent" ? "Resolved" : "Newly Diagnosed",
+                    status: d.status === "Absent" ? "Resolved" : "Active",
                     category: "primary",
                     notes: [d.details, d.since ? `Since ${d.since}` : null]
                       .filter(Boolean)

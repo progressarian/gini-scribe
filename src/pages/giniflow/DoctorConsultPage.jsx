@@ -87,7 +87,7 @@ const UNSAVED_LABEL = {
   tests: "tests are selected but not ordered",
   history: "the history note is still saving",
   advice: "the advice is still saving",
-  certificate: "a medical certificate is written but not issued",
+  certificate: "a medical certificate is typed but not printed",
 };
 
 const clock = (iso) =>

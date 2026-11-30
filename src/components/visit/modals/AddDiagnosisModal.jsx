@@ -5,7 +5,7 @@ const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit })
   const [form, setForm] = useState({
     name: "",
     icd_code: "",
-    status: "Newly Diagnosed",
+    status: "",
     category: "primary",
     complication_type: "",
     external_doctor: "",
@@ -23,7 +23,7 @@ const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit })
   const showTrend = form.status === "Worsening";
 
   const handleSubmit = () => {
-    if (!form.name) return;
+    if (!form.name || !form.status) return;
     // Build the submission object
     const submitData = {
       ...form,
@@ -122,12 +122,15 @@ const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit })
 
           {/* Status */}
           <div className="mf">
-            <label className="ml">Status</label>
+            <label className="ml">Status *</label>
             <select
               className="ms"
               value={form.status}
               onChange={(e) => set("status", e.target.value)}
             >
+              <option value="" disabled>
+                Select status
+              </option>
               {DX_STATUS_OPTS.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -181,7 +184,7 @@ const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit })
           </button>
           <button
             className="btn-p"
-            disabled={!form.name || (showExternalDoctor && !form.external_doctor)}
+            disabled={!form.name || !form.status || (showExternalDoctor && !form.external_doctor)}
             onClick={handleSubmit}
           >
             Add Diagnosis

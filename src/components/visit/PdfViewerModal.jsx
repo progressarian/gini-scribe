@@ -219,7 +219,13 @@ export function printPdf(target, name, previousFrame = null) {
   return frame;
 }
 
-const PdfViewerModal = memo(function PdfViewerModal({ doc, src, onClose, printable = false }) {
+const PdfViewerModal = memo(function PdfViewerModal({
+  doc,
+  src,
+  onClose,
+  printable = false,
+  notice = null,
+}) {
   const [url, setUrl] = useState(null);
   const [loading, setLoading] = useState(!src);
   const [error, setError] = useState(null);
@@ -616,6 +622,8 @@ const PdfViewerModal = memo(function PdfViewerModal({ doc, src, onClose, printab
             </button>
           </div>
         </div>
+
+        {notice}
 
         <div
           className={`pdf-modal-content ${isPannable ? "pannable" : ""} ${isPanning ? "panning" : ""}`}

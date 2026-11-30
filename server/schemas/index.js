@@ -17,12 +17,7 @@ import { UPI_APPS } from "../../shared/billingVocab.js";
 import { RX_FOLLOWUP_ACTIONS, RX_FOLLOWUP_RESOLVES } from "../../shared/rxFollowups.js";
 import { HOLD_DECISIONS, HOLD_NOTE_MAX, HOLD_NOTE_MIN } from "../../shared/coordinatorHold.js";
 import { TESTS_DUE_KEYS } from "../../shared/testsDue.js";
-import {
-  CERTIFICATE_BODY_MAX,
-  CERTIFICATE_DIAGNOSIS_MAX,
-  CERTIFICATE_TITLE_MAX,
-  CERTIFICATE_TYPE_VALUES,
-} from "../../shared/medicalCertificate.js";
+import { CERTIFICATE_BODY_MAX } from "../../shared/medicalCertificate.js";
 import {
   ACANTHOSIS_GRADES,
   EXAM_FINDING_STATES,
@@ -1321,6 +1316,23 @@ export const giniflowOrderTestsSchema = z
     message: "No tests selected",
   });
 
+export const giniflowWorkupDraftSchema = z.object({
+  picked: z.array(z.string().min(1).max(120)).max(200),
+  custom: z.array(giniflowCustomTestSchema).max(40),
+  urgency: z.enum(["today", "tomorrow", "next_visit"]),
+  teamNote: z.string().max(TEAM_NOTE_MAX),
+  proposal: z.object({
+    medicineName: z.string().max(200),
+    fromDose: z.string().max(100),
+    toDose: z.string().max(100),
+    reason: z.string().max(500),
+  }),
+  diagnosis: z.object({
+    name: z.string().max(500),
+    status: z.string().max(60),
+  }),
+});
+
 export const giniflowOrderNoteSchema = z.object({
   note: z.string().trim().max(TEAM_NOTE_MAX),
 });
@@ -2111,51 +2123,18 @@ export const labRangesSchema = z.object({
     .max(20, "Keep it to 20 ranges or fewer"),
 });
 
-const certificateDate = z.string().date("Enter a valid date").nullish();
-
 export const medicalCertificateQuerySchema = z.object({
   visitId: z.string().uuid("Open the certificate from the patient's visit"),
 });
 
-export const medicalCertificateIssueSchema = z
-  .strictObject({
-    visitId: z.string().uuid("Open the certificate from the patient's visit"),
-    type: z.enum(CERTIFICATE_TYPE_VALUES, { message: "Choose the certificate type" }),
-    title: z
-      .string()
-      .trim()
-      .min(1, "Enter the certificate title")
-      .max(CERTIFICATE_TITLE_MAX, `Keep the title under ${CERTIFICATE_TITLE_MAX} characters`),
-    body: z
-      .string()
-      .trim()
-      .min(1, "Write the certificate text")
-      .max(CERTIFICATE_BODY_MAX, `Keep the text under ${CERTIFICATE_BODY_MAX} characters`),
-    diagnosis: z
-      .string()
-      .trim()
-      .max(
-        CERTIFICATE_DIAGNOSIS_MAX,
-        `Keep the diagnosis under ${CERTIFICATE_DIAGNOSIS_MAX} characters`,
-      )
-      .nullish(),
-    fromDate: certificateDate,
-    toDate: certificateDate,
-    resumeDate: certificateDate,
-  })
-  .superRefine((value, ctx) => {
-    const need = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
-    if (value.type === "sick_leave") {
-      if (!value.fromDate) need("fromDate", "Enter the first day of leave");
-      if (!value.toDate) need("toDate", "Enter the last day of leave");
-      else if (value.fromDate && value.toDate < value.fromDate) {
-        need("toDate", "The last day of leave can't be before the first");
-      }
-    }
-    if (value.type === "fitness" && !value.resumeDate) {
-      need("resumeDate", "Enter the date the patient can resume");
-    }
-  });
+export const medicalCertificateIssueSchema = z.strictObject({
+  visitId: z.string().uuid("Open the certificate from the patient's visit"),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write the certificate text")
+    .max(CERTIFICATE_BODY_MAX, `Keep the text under ${CERTIFICATE_BODY_MAX} characters`),
+});
 
 export const giniflowPastPrescriptionsQuerySchema = z.object({
   q: z.string().trim().min(2, "Type at least 2 characters").max(60),

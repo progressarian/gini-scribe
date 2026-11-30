@@ -99,6 +99,12 @@ async function buildDraftRxFile(r, db) {
   };
 }
 
+export async function previewRxFile(visitId, db = pool) {
+  const { rows } = await db.query(RX_FOR_VISIT_SQL, [visitId]);
+  if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  return buildDraftRxFile(rows[0], db);
+}
+
 export async function fetchRxFile(visitId, db = pool) {
   const r = await getPrintableRx(visitId, db);
   if (r.draft) return buildDraftRxFile(r, db);
