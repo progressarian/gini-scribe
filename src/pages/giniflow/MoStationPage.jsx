@@ -623,12 +623,7 @@ export default function MoStationPage() {
     patient?.edit?.nextVisit?.date
   );
   const chiefName = patient?.finalizeUnder || null;
-  const acts = moActions({
-    plan,
-    canClose: patient?.canClose,
-    hasNextVisit,
-    finalizeHere: !!chiefName,
-  });
+  const acts = moActions({ hasNextVisit, finalizeHere: !!chiefName });
   const addProposal = useAddProposal();
   const withdrawProposal = useWithdrawProposal();
 
@@ -1530,7 +1525,7 @@ export default function MoStationPage() {
 
                   <div className="dp-sec">
                     <div className="dp-sec-title">
-                      Plan {savePlan.isPending ? "· saving…" : plan ? "· saved" : ""}
+                      Plan (optional) {savePlan.isPending ? "· saving…" : plan ? "· saved" : ""}
                     </div>
                     <textarea
                       className="mo-plan"
@@ -1625,9 +1620,7 @@ export default function MoStationPage() {
                       </div>
                     )}
 
-                    <div className="dp-hint">
-                      Autosaves as you type. The doctor cannot take this patient without a plan.
-                    </div>
+                    <div className="dp-hint">Optional. Autosaves as you type.</div>
                   </div>
 
                   {/* The MO edits the actual prescription; their rows reach the
@@ -2010,59 +2003,53 @@ export default function MoStationPage() {
                   </>
                 )}
                 {acts.showHandOver && (
-                  <button
-                    className="st-btn st-btn-tl"
-                    disabled={busy || acts.handOverDisabled}
-                    onClick={handOver}
-                    title={acts.handOverDisabled ? "Write a plan first" : undefined}
-                  >
+                  <button className="st-btn st-btn-tl" disabled={busy} onClick={handOver}>
                     Ready for the doctor →
                   </button>
                 )}
-                {acts.showClose && (
-                  <button
-                    className="st-btn st-btn-grn"
-                    disabled={busy || acts.closeDisabled}
-                    title={acts.closeDisabled ? "Write a plan first" : undefined}
-                    onClick={() =>
-                      setConfirm(
-                        withNotes(
-                          chiefName
-                            ? {
-                                key: "close",
-                                title: `Finalize ${patient.name}'s prescription?`,
-                                body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
-                                confirmLabel: "Finalize",
-                                tone: "grn",
-                                onConfirm: closePatient,
-                              }
-                            : {
-                                key: "close",
-                                title: `Close ${patient.name} without the doctor?`,
-                                body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
-                                confirmLabel: "Close — no doctor needed",
-                                tone: "grn",
-                                onConfirm: closePatient,
-                              },
-                          [
-                            dx.dirty && "Your diagnosis changes are saved first.",
-                            dx.removing.length > 0 &&
-                              `Removed from the diagnosis list: ${dx.removing.join(", ")}.`,
-                            historyUnsaved && HISTORY_NOT_SAVED,
-                          ],
-                        ),
-                      )
-                    }
-                  >
-                    {chiefName ? "✓ Finalize prescription" : "✓ Close — no doctor needed"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="st-btn st-btn-grn"
+                  disabled={busy || acts.closeDisabled}
+                  title={acts.closeDisabled ? acts.note : undefined}
+                  onClick={() =>
+                    setConfirm(
+                      withNotes(
+                        chiefName
+                          ? {
+                              key: "close",
+                              title: `Finalize ${patient.name}'s prescription?`,
+                              body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
+                              confirmLabel: "Finalize",
+                              tone: "grn",
+                              onConfirm: closePatient,
+                            }
+                          : {
+                              key: "close",
+                              title: `Close ${patient.name} without the doctor?`,
+                              body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
+                              confirmLabel: "Close — no doctor needed",
+                              tone: "grn",
+                              onConfirm: closePatient,
+                            },
+                        [
+                          dx.dirty && "Your diagnosis changes are saved first.",
+                          dx.removing.length > 0 &&
+                            `Removed from the diagnosis list: ${dx.removing.join(", ")}.`,
+                          historyUnsaved && HISTORY_NOT_SAVED,
+                        ],
+                      ),
+                    )
+                  }
+                >
+                  {chiefName ? "✓ Finalize prescription" : "✓ Close — no doctor needed"}
+                </button>
                 {patient.status === "with_sd" && (
                   <RxPreviewButton
                     key={activeId}
                     visitId={activeId}
                     patient={patient}
-                    canFinalize={acts.showClose}
+                    canFinalize
                     unsent={unsentEntries({
                       picked,
                       proposal: draft,

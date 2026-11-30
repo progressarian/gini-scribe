@@ -338,8 +338,7 @@ Validation in `server/schemas/index.js`; every write through `advanceStatus` so 
 ## 6. Rules the service enforces, not the screen
 
 1. **Close is green-only.** The button is hidden for other categories _and_ the endpoint returns 409. This one sends a patient home without a doctor seeing them; a hidden button is not a rule.
-2. **A plan is required before hand-off.** Passing a patient to the doctor with an empty plan
-   wastes the consultation the board is trying to protect.
+2. **The plan is optional.** An MO may hand over or close with an empty plan.
 3. **One MO per patient.** Claiming sets `with_sd`; a second MO opening the same patient sees who
    holds them, mirroring the lab's no-op rather than erroring.
 4. **Tests inherit urgency.** `today` reaches reception now; `tomorrow` and `next_visit` do not

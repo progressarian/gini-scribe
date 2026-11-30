@@ -344,7 +344,7 @@ only by something the browser can set.
 
 `/giniflow/station/mo` gains the inline row editor from `RxSection` — the same component, not a
 second one. The MO's edits write `giniflow_rx_items` with `proposed_by = <them>` and
-`approval_status = 'pending'`. **"Ready for the doctor" continues to require a plan**: the plan
+`approval_status = 'pending'`. **"Ready for the doctor" does not require a plan**: the optional plan
 textarea stays for reasoning that is not a medicine change.
 
 ### 4.4b Built — 2026-09-03

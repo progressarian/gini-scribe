@@ -41,8 +41,6 @@ import {
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
-const closeableNow = ({ hasPlan }) => !!hasPlan;
-
 const GATING_ORDER_SQL = `o.urgency = 'today'`;
 
 // Lab-track statuses that mean the sample has not been taken yet.
@@ -124,8 +122,6 @@ const QUEUE_SQL = `
              ARRAY[${LAB_STAGE_ORDER_SQL}],
              o.sample_status) LIMIT 1) AS lab_stage,
          ${OPEN_LAB_CASES_SQL} AS open_cases,
-         (SELECT plan IS NOT NULL AND length(trim(plan)) > 0
-            FROM giniflow_sd_notes n WHERE n.visit_id = v.id) AS has_plan,
          (SELECT reports_outcome FROM giniflow_sd_notes n WHERE n.visit_id = v.id)
            AS reports_outcome,
          -- Search runs here, not in the browser, for two reasons: the queue the
@@ -264,8 +260,6 @@ export async function getMoQueue(
       compliancePct,
       openOrders: r.open_orders + r.open_cases,
       labStage: r.lab_stage || null,
-      hasPlan: !!r.has_plan,
-      canClose: closeableNow({ hasPlan: r.has_plan }),
       reportsOutcome: r.reports_outcome || null,
     };
     const group = groupOf(r, sdId);
@@ -418,7 +412,6 @@ export async function getMoPatient(visitId, db = pool) {
     resultsStatus: v.results_status,
     assignedSdId: v.assigned_sd_id,
     checkedInAt: v.checked_in_at ? new Date(v.checked_in_at).toISOString() : null,
-    canClose: closeableNow({ hasPlan: !!notes[0]?.plan?.trim() }),
     finalizeUnder: (await visitChief(v.id, db))?.name || null,
     reportsOutcome: notes[0]?.reports_outcome || null,
     reportsReviewNote: notes[0]?.reports_review_note || null,
@@ -964,18 +957,6 @@ export async function readyForDoctor(visitId, actorId = null, db = pool) {
   try {
     await client.query("BEGIN");
     await assertOwner(client, visitId, actorId);
-    const { rows } = await client.query(
-      `SELECT (SELECT plan FROM giniflow_sd_notes n WHERE n.visit_id = v.id) AS plan
-         FROM giniflow_visits v WHERE v.id = $1`,
-      [visitId],
-    );
-    if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-    if (!rows[0].plan || !rows[0].plan.trim()) {
-      throw Object.assign(new Error("Write a plan before handing this patient to the doctor"), {
-        status: 409,
-      });
-    }
-
     await advanceStatus(client, {
       visitId,
       toStatus: "ready_for_doctor",
@@ -997,18 +978,11 @@ export async function closeWithoutDoctor(visitId, actorId = null, db = pool) {
   try {
     await client.query("BEGIN");
     await assertOwner(client, visitId, actorId);
-    const { rows } = await client.query(
-      `SELECT (SELECT plan FROM giniflow_sd_notes n WHERE n.visit_id = v.id) AS plan
-         FROM giniflow_visits v
-        WHERE v.id = $1 FOR UPDATE`,
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
       [visitId],
     );
-    if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-    const { plan } = rows[0];
-
-    if (!plan || !plan.trim()) {
-      throw Object.assign(new Error("Write a plan before closing this patient"), { status: 409 });
-    }
+    if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
     await applyChiefNextVisit(client, visitId, actorId);
     await client.query("COMMIT");
   } catch (e) {

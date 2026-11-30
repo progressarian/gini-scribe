@@ -37,7 +37,6 @@ export function finalizeChecklist(check, { canFinalize = false, unsent = [] } = 
   const warnings = [...unsent];
   const gate = canFinalize ? blockers : warnings;
 
-  if (!check.hasPlan) gate.push("Write the plan");
   if (!check.nextVisitDate) gate.push("Set the next visit");
   if (check.pending.rxProposals)
     gate.push(

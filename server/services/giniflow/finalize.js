@@ -466,8 +466,6 @@ export async function finalizeCheck(visitId, db = pool) {
     finalizePreview(visitId, db),
     db.query(
       `SELECT
-         (SELECT btrim(COALESCE(plan, '')) <> '' FROM giniflow_sd_notes
-           WHERE visit_id = $1) AS has_plan,
          (SELECT count(*)::int FROM giniflow_rx_proposals
            WHERE visit_id = $1 AND status = 'proposed') AS rx_proposals,
          (SELECT count(*)::int FROM giniflow_rx_items
@@ -483,7 +481,6 @@ export async function finalizeCheck(visitId, db = pool) {
   ]);
   const state = rows[0];
   return {
-    hasPlan: !!state.has_plan,
     medicines: preview.medicines,
     tests: preview.tests,
     pendingTests: preview.pendingTests,
