@@ -1563,6 +1563,7 @@ export const GINIFLOW_RX_LABELS = {
   timingCategory: "Timing",
   timeOfDay: "Time of day",
   reason: "Remarks",
+  instructions: "Remarks",
   patientInstruction: "Patient instruction",
   prescriberName: "Prescribing doctor",
   sinceDate: "Since date",
@@ -1711,6 +1712,7 @@ export const giniflowExternalMedSchema = z.object({
   // What the outside prescriber is treating with it, in the patient's words.
   condition: z.string().max(200).nullish(),
   interactionFlag: z.string().max(300).nullish(),
+  instructions: z.string().trim().max(300).nullish(),
 });
 
 // ── Pharmacy station (docs/gini-flow/16-PHARMACY-STATION-PLAN.md §8) ────────
