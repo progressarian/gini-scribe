@@ -2424,15 +2424,21 @@
 .gf .mo-dx {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
 }
 .gf .dx-chip {
   font-size: 11px;
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: 14px;
   border: 1px solid var(--bd);
   background: var(--white);
   color: var(--ink2);
+  max-width: 100%;
+}
+.gf .dx-label {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .gf .dx-chip.bad {
   border-color: var(--red-b);
@@ -2522,7 +2528,8 @@
   flex-wrap: wrap;
   align-items: center;
 }
-.gf .mo-prop-form input {
+.gf .mo-prop-form input,
+.gf .mo-prop-form textarea {
   border: 1px solid var(--bd);
   border-radius: var(--r);
   padding: 7px 9px;
@@ -2537,6 +2544,7 @@
   width: auto;
 }
 .gf .mo-prop-form input:focus,
+.gf .mo-prop-form textarea:focus,
 .gf .mo-prop-form select:focus {
   outline: none;
   border-color: var(--blu);
@@ -2551,6 +2559,11 @@
 }
 .gf .mo-dx-form {
   margin-top: 8px;
+}
+.gf .mo-dx-form textarea.prop-reason {
+  flex-basis: 100%;
+  line-height: 1.45;
+  resize: vertical;
 }
 
 /* Already ordered and not yet collected: the server refuses a repeat, so the
@@ -10242,13 +10255,24 @@
   }
 }
 .gf .mo-viewonly {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
+.gf .mo-viewonly > * {
+  min-width: 0;
+  margin: 0;
+}
+.gf .mo-detail .mo-viewonly > .dp-sec:not(.mo-rx),
+.gf .mo-detail .mo-viewonly > .dp-sec.mo-rx > .csec {
+  padding: 16px 20px;
+}
 .gf .mo-viewonly-note {
-  margin: 0 0 12px;
+  margin: 0;
   padding: 8px 12px;
   font-size: 12px;
   color: var(--ink2);

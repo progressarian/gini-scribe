@@ -15,7 +15,7 @@ import {
   addRxFollowupMany,
   getRxNotTaken,
 } from "../services/giniflow/rxFollowups.js";
-import { fetchRxFile, regenerateRx } from "../services/giniflow/printRx.js";
+import { fetchRxFile, previewRxFile, regenerateRx } from "../services/giniflow/printRx.js";
 import { decideTestsDue, getTestsDue } from "../services/giniflow/testsDue.js";
 import {
   addOrderedService,
@@ -103,6 +103,7 @@ import {
   giniflowPlanSchema,
   giniflowPlanExtractSchema,
   giniflowProposalSchema,
+  giniflowWorkupDraftSchema,
   giniflowSampleSchema,
   giniflowVitalsSchema,
   giniflowDispenseSchema,
@@ -204,6 +205,7 @@ import {
   getMoPatient,
   startWorkup,
   savePlan,
+  saveWorkupDraft,
   addProposal,
   withdrawProposal,
   getTestPanels,
@@ -271,6 +273,7 @@ import {
   finalizeConsult,
   finalizePreview,
   fastPathFinalize,
+  finalizeCheck,
 } from "../services/giniflow/finalize.js";
 import {
   openEdit,
@@ -2962,6 +2965,26 @@ router.get("/giniflow/stations/mo/:visitId/prescription", moGate, async (req, re
   }
 });
 
+router.get("/giniflow/stations/mo/:visitId/finalize-check", moGate, async (req, res) => {
+  try {
+    res.json(await finalizeCheck(req.params.visitId));
+  } catch (e) {
+    handleError(res, e, "Gini Flow MO finalize check");
+  }
+});
+
+router.get("/giniflow/stations/mo/:visitId/prescription-preview.pdf", moGate, async (req, res) => {
+  try {
+    const file = await previewRxFile(req.params.visitId);
+    res.set("Content-Type", file.contentType);
+    res.set("Content-Disposition", `inline; filename="${encodeURIComponent(file.fileName)}"`);
+    res.set("Cache-Control", "no-store");
+    res.send(file.bytes);
+  } catch (e) {
+    handleError(res, e, "Gini Flow MO prescription preview");
+  }
+});
+
 // The MO reads the same check — they are the one assembling the list, so they
 // are the one who can still fix it before the consultant sees it. Only the
 // consultant may override, which is why there is no MO ack route.
@@ -3277,6 +3300,24 @@ router.put(
       );
     } catch (e) {
       handleError(res, e, "Gini Flow MO plan");
+    }
+  },
+);
+
+router.put(
+  "/giniflow/stations/mo/:visitId/draft",
+  moGate,
+  validate(giniflowWorkupDraftSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await saveWorkupDraft(req.params.visitId, {
+          draft: req.body,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow MO draft");
     }
   },
 );

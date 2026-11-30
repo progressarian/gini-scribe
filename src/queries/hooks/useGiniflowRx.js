@@ -132,7 +132,7 @@ export function useEndVisit(station) {
 const RX_READY_TRIES = 12;
 const RX_READY_WAIT_MS = 2000;
 
-async function rxErrorOf(error) {
+export async function rxErrorOf(error) {
   const data = error?.response?.data;
   if (data instanceof Blob) {
     try {

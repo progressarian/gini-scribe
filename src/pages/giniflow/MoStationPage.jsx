@@ -5,6 +5,15 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { CHAIN, STATUS_LABEL } from "../../../shared/giniflowStatus";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
+import { unsentEntries } from "../../lib/finalizeChecklist.js";
+import RxPreviewButton from "../../components/giniflow/RxPreviewButton";
+import {
+  DEFAULT_URGENCY,
+  EMPTY_DIAGNOSIS,
+  EMPTY_PROPOSAL,
+  readDraft,
+  sameDraft,
+} from "../../lib/moDraft.js";
 import {
   useMoQueue,
   useMoPatient,
@@ -12,6 +21,7 @@ import {
   useStartWorkup,
   useExtractPlan,
   useSavePlan,
+  useSaveWorkupDraft,
   useOrderTests,
   useRemoveOrderedTest,
   useSaveOrderNote,
@@ -457,9 +467,6 @@ function ConfirmDialog({ open, title, body, confirmLabel, tone = "grn", onConfir
   );
 }
 
-const EMPTY_PROPOSAL = { medicineName: "", fromDose: "", toDose: "", reason: "" };
-const EMPTY_DIAGNOSIS = { name: "", status: "Newly Diagnosed" };
-
 // Does the plan ask for a test the MO never actually ordered?
 //
 // An MO can write "order HbA1c and TSH today", never tap the chips, and hand
@@ -519,7 +526,7 @@ export default function MoStationPage() {
     [setParams],
   );
   const [plan, setPlan] = useState("");
-  const [urgency, setUrgency] = useState("today");
+  const [urgency, setUrgency] = useState(DEFAULT_URGENCY);
   const [picked, setPicked] = useState([]);
   const [pinned, setPinned] = useState(false);
   // Reports open on request. Twelve of them standing open pushed the actions off
@@ -529,6 +536,7 @@ export default function MoStationPage() {
   const [openMarker, setOpenMarker] = useState(null);
   const [draft, setDraft] = useState(EMPTY_PROPOSAL);
   const [dxDraft, setDxDraft] = useState(EMPTY_DIAGNOSIS);
+  const [dxAsText, setDxAsText] = useState(false);
   // What the last read of the plan found, shown until the MO acts on it or
   // edits the plan again. Held here rather than applied silently: the point of
   // this feature is that the MO sees what was understood.
@@ -570,6 +578,9 @@ export default function MoStationPage() {
 
   const start = useStartWorkup();
   const savePlan = useSavePlan();
+  const saveDraft = useSaveWorkupDraft();
+  const [pendingParams, setPendingParams] = useState(null);
+  const [saving, setSaving] = useState(false);
   const orderTests = useOrderTests();
   const removeTest = useRemoveOrderedTest(activeId);
   const saveNote = useSaveOrderNote(activeId);
@@ -651,15 +662,22 @@ export default function MoStationPage() {
   // onto another's record.
   useEffect(() => {
     if (!patient) return;
+    const saved = readDraft(patient.draft);
+    const ordered = new Set(
+      (patient.orders || [])
+        .filter((o) => UNCOLLECTED.has(o.sample_status))
+        .flatMap((o) => o.tests),
+    );
     setPlan(patient.plan || "");
-    setPicked([]);
-    setCustom([]);
+    setPicked(saved.picked.filter((name) => !ordered.has(name)));
+    setCustom(saved.custom.filter((t) => !ordered.has(t.name)));
     setTestFilter("");
-    setTeamNote("");
-    setUrgency("today");
+    setTeamNote(saved.teamNote);
+    setUrgency(saved.urgency);
     setOpenMarker(null);
-    setDraft(EMPTY_PROPOSAL);
-    setDxDraft(EMPTY_DIAGNOSIS);
+    setDraft(saved.proposal);
+    setDxDraft(saved.diagnosis);
+    setDxAsText(saved.diagnosis.name.includes("\n"));
     setExtracted(null);
   }, [patient?.visitId]);
 
@@ -738,6 +756,52 @@ export default function MoStationPage() {
       return next;
     });
 
+  const workupDraft = {
+    picked,
+    custom,
+    urgency,
+    teamNote,
+    proposal: draft,
+    diagnosis: dxDraft,
+  };
+  const planUnsaved = !!patient && plan !== (patient.plan || "");
+  const unsaved =
+    !!patient && (planUnsaved || !!pendingParams || !sameDraft(workupDraft, patient.draft));
+
+  const flushPlanNow = async () => {
+    const source = pendingSave.current?.source || "typed";
+    clearTimeout(saveTimer.current);
+    pendingSave.current = null;
+    if (planUnsaved) await savePlan.mutateAsync({ visitId: activeId, plan, source });
+  };
+
+  const saveWorkup = async () => {
+    const source = pendingSave.current?.source || "typed";
+    clearTimeout(saveTimer.current);
+    pendingSave.current = null;
+    setSaving(true);
+    try {
+      await Promise.all([
+        planUnsaved && savePlan.mutateAsync({ visitId: activeId, plan, source }),
+        saveDraft.mutateAsync({ visitId: activeId, draft: workupDraft }),
+        pendingParams?.run(),
+      ]);
+      showToast("✓ Saved — you can continue this workup later");
+    } catch (e) {
+      showToast(e?.response?.data?.error || "Could not save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const clearFromSavedDraft = (visitId, patch) => {
+    if (!patient?.draft) return;
+    saveDraft.mutate(
+      { visitId, draft: { ...readDraft(patient.draft), ...patch } },
+      { onError: () => showToast("Could not update the saved draft. Press Save again.") },
+    );
+  };
+
   // Never lose the last thing typed — flush on the way out of the screen.
   useEffect(() => () => flushPlan(), []);
 
@@ -797,6 +861,12 @@ export default function MoStationPage() {
           setPicked([]);
           setCustom([]);
           setTeamNote("");
+          clearFromSavedDraft(activeId, {
+            picked: [],
+            custom: [],
+            teamNote: "",
+            urgency: DEFAULT_URGENCY,
+          });
           showToast(
             r.reachesReceptionToday
               ? `✓ ${r.tests.length} tests ordered — sent to reception`
@@ -888,6 +958,7 @@ export default function MoStationPage() {
       {
         onSuccess: () => {
           setDraft(EMPTY_PROPOSAL);
+          clearFromSavedDraft(activeId, { proposal: EMPTY_PROPOSAL });
           showToast("✓ Suggested to the doctor");
         },
         onError: (e) => showToast(e?.response?.data?.error || "Could not save that suggestion"),
@@ -895,15 +966,25 @@ export default function MoStationPage() {
     );
   };
 
+  const dxHasLines = dxDraft.name.includes("\n");
+  const dxNameField = {
+    className: "prop-reason",
+    "aria-label": "New diagnosis",
+    maxLength: 500,
+    value: dxDraft.name,
+    onChange: (e) => setDxDraft((d) => ({ ...d, name: e.target.value })),
+  };
+
   const submitDiagnosis = (e) => {
     e.preventDefault();
     const name = dxDraft.name.trim();
-    if (!name) return;
+    if (!name || !dxDraft.status) return;
     addDiagnosis.mutate(
       { patientId: patient.patientId, name, status: dxDraft.status },
       {
         onSuccess: () => {
           setDxDraft(EMPTY_DIAGNOSIS);
+          clearFromSavedDraft(activeId, { diagnosis: EMPTY_DIAGNOSIS });
           showToast(`✓ Diagnosis added for ${patient.name}`);
         },
         onError: (e) => showToast(e?.response?.data?.error || "Could not add that diagnosis"),
@@ -1423,7 +1504,7 @@ export default function MoStationPage() {
                             key={d.id || d.label}
                             className={`dx-chip${/uncontrolled/i.test(d.status || "") ? " bad" : ""}`}
                           >
-                            {d.label}
+                            <span className="dx-label">{d.label}</span>
                             {d.status ? ` · ${d.status}` : ""}
                             {!viewOnly && d.id ? (
                               <button
@@ -1445,15 +1526,19 @@ export default function MoStationPage() {
                     )}
                     {!viewOnly && (
                       <form className="mo-prop-form mo-dx-form" onSubmit={submitDiagnosis}>
-                        <input
-                          className="prop-reason"
-                          list="mo-dx-names"
-                          aria-label="New diagnosis"
-                          placeholder="Add a diagnosis, e.g. Essential Hypertension"
-                          maxLength={500}
-                          value={dxDraft.name}
-                          onChange={(e) => setDxDraft((d) => ({ ...d, name: e.target.value }))}
-                        />
+                        {dxAsText ? (
+                          <textarea
+                            {...dxNameField}
+                            rows={3}
+                            placeholder="Write the diagnosis the way you want it to read"
+                          />
+                        ) : (
+                          <input
+                            {...dxNameField}
+                            list="mo-dx-names"
+                            placeholder="Add a diagnosis, e.g. Essential Hypertension"
+                          />
+                        )}
                         <datalist id="mo-dx-names">
                           {DX_LIST.map((label) => (
                             <option key={label} value={label} />
@@ -1464,6 +1549,9 @@ export default function MoStationPage() {
                           value={dxDraft.status}
                           onChange={(e) => setDxDraft((d) => ({ ...d, status: e.target.value }))}
                         >
+                          <option value="" disabled>
+                            Select status
+                          </option>
                           {DX_STATUS_OPTS.map((status) => (
                             <option key={status} value={status}>
                               {status}
@@ -1471,9 +1559,25 @@ export default function MoStationPage() {
                           ))}
                         </select>
                         <button
+                          type="button"
+                          className="st-btn st-btn-g"
+                          aria-pressed={dxAsText}
+                          disabled={dxHasLines}
+                          title={
+                            dxHasLines
+                              ? "Remove the line breaks to go back to the suggestion list"
+                              : undefined
+                          }
+                          onClick={() => setDxAsText((on) => !on)}
+                        >
+                          {dxAsText ? "Pick from list" : "Text area"}
+                        </button>
+                        <button
                           type="submit"
                           className="st-btn st-btn-tl"
-                          disabled={addDiagnosis.isPending || !dxDraft.name.trim()}
+                          disabled={
+                            addDiagnosis.isPending || !dxDraft.name.trim() || !dxDraft.status
+                          }
                         >
                           {addDiagnosis.isPending ? "Adding…" : "Add"}
                         </button>
@@ -1630,7 +1734,9 @@ export default function MoStationPage() {
 
                   <div className="dp-sec mo-rx">
                     <RxParameterSection
+                      key={activeId}
                       visitId={activeId}
+                      onPendingSave={setPendingParams}
                       station="mo"
                       readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
                       onToast={showToast}
@@ -1963,6 +2069,25 @@ export default function MoStationPage() {
               )}
 
               <div className="mo-actions" hidden={!!viewOnly}>
+                {(patient.status === "with_sd" || patient.edit?.editingMine) && (
+                  <>
+                    <button
+                      type="button"
+                      className="st-btn st-btn-g"
+                      disabled={saving || busy}
+                      onClick={saveWorkup}
+                    >
+                      {saving ? "Saving…" : "💾 Save"}
+                    </button>
+                    <span className="mo-close-note" role="status">
+                      {unsaved
+                        ? "Unsaved changes"
+                        : patient.draftSavedAt
+                          ? `Saved ${clock(patient.draftSavedAt)}`
+                          : ""}
+                    </span>
+                  </>
+                )}
                 {acts.showHandOver && (
                   <button
                     className="st-btn st-btn-tl"
@@ -2002,6 +2127,24 @@ export default function MoStationPage() {
                   >
                     {chiefName ? "✓ Finalize prescription" : "✓ Close — no doctor needed"}
                   </button>
+                )}
+                {patient.status === "with_sd" && (
+                  <RxPreviewButton
+                    key={activeId}
+                    visitId={activeId}
+                    patient={patient}
+                    canFinalize={acts.showClose}
+                    unsent={unsentEntries({
+                      picked,
+                      proposal: draft,
+                      diagnosis: dxDraft,
+                      tableUnsaved: !!pendingParams,
+                    })}
+                    onBeforeOpen={flushPlanNow}
+                    className="st-btn st-btn-g"
+                    disabled={saving || busy}
+                    onToast={showToast}
+                  />
                 )}
                 <PrintRxButton
                   visitId={activeId}

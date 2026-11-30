@@ -11,7 +11,6 @@ import { sortDiagnoses, detectDiagnosisCategory } from "../../server-utils/diagn
 import ChangesPopover from "./ChangesPopover";
 
 const DX_STATUS_OPTS = [
-  "Newly Diagnosed",
   "Active",
   "Controlled",
   "Improving",
@@ -494,7 +493,7 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                     </div>
                     <div style={{ flex: 1 }}>
                       <div className="dxi-ttl">
-                        {dx.label || dx.diagnosis_id}
+                        <span className="dx-label">{dx.label || dx.diagnosis_id}</span>
                         {dx.key_value && (
                           <span style={{ fontWeight: 400, color: "var(--t2)", marginLeft: 6 }}>
                             — {dx.key_value}
@@ -601,6 +600,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                       onChange={(e) => onUpdateDiagnosis?.(dx.id, { status: e.target.value })}
                       title={isAutoSet ? "Auto-set based on biomarkers. Change to override." : ""}
                     >
+                      {effectiveStatus && !DX_STATUS_OPTS.includes(effectiveStatus) && (
+                        <option hidden>{effectiveStatus}</option>
+                      )}
                       {DX_STATUS_OPTS.map((o) => (
                         <option key={o}>{o}</option>
                       ))}

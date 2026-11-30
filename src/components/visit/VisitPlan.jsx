@@ -257,7 +257,8 @@ const VisitPlan = memo(function VisitPlan({
     lines.push(`Patient: ${patient.name}, ${patient.age || ""}${patient.sex?.[0] || ""}`);
     lines.push(`Doctor: ${doctor?.name || "Doctor"} · Visit #${summary.totalVisits}`);
     if (activeDx.length > 0) {
-      lines.push(`\nDiagnoses: ${activeDx.map((d) => d.label || d.diagnosis_id).join(", ")}`);
+      const names = activeDx.map((d) => (d.label || d.diagnosis_id).replace(/\s+/g, " "));
+      lines.push(`\nDiagnoses: ${names.join(", ")}`);
     }
     if (activeMeds.length > 0) {
       lines.push(`\nMedications:`);

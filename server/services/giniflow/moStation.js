@@ -349,8 +349,10 @@ export async function getMoPatient(visitId, db = pool) {
       [v.patient_id, visitId],
     ),
     db.query(
-      `SELECT plan, source, updated_at, reports_outcome, reports_reviewed_at, reports_review_note
-         FROM giniflow_sd_notes WHERE visit_id = $1`,
+      `SELECT plan, source, updated_at, reports_outcome, reports_reviewed_at, reports_review_note,
+              to_jsonb(n) -> 'workup_draft' AS workup_draft,
+              to_jsonb(n) ->> 'workup_draft_at' AS workup_draft_at
+         FROM giniflow_sd_notes n WHERE visit_id = $1`,
       [visitId],
     ),
     db.query(
@@ -444,6 +446,8 @@ export async function getMoPatient(visitId, db = pool) {
     reports,
     plan: notes[0]?.plan ?? "",
     planUpdatedAt: notes[0]?.updated_at ?? null,
+    draft: notes[0]?.workup_draft ?? null,
+    draftSavedAt: notes[0]?.workup_draft_at ?? null,
     proposals,
     orders: orders.map((o) => ({ ...o, tests: o.tests || [], values: o.values || [] })),
   };
@@ -583,6 +587,21 @@ export async function savePlan(visitId, { plan, source = "typed", actorId = null
     [visitId, plan ?? "", source, actorId],
   );
   return { savedAt: rows[0].updated_at };
+}
+
+export async function saveWorkupDraft(visitId, { draft, actorId = null }, db = pool) {
+  await assertOwner(db, visitId, actorId);
+  const { rows } = await db.query(
+    `INSERT INTO giniflow_sd_notes (visit_id, workup_draft, workup_draft_at, workup_draft_by)
+     VALUES ($1, $2, NOW(), $3)
+     ON CONFLICT (visit_id) DO UPDATE
+       SET workup_draft = EXCLUDED.workup_draft,
+           workup_draft_at = EXCLUDED.workup_draft_at,
+           workup_draft_by = EXCLUDED.workup_draft_by
+     RETURNING workup_draft_at`,
+    [visitId, draft, actorId],
+  );
+  return { draft, draftSavedAt: rows[0].workup_draft_at };
 }
 
 export async function addProposal(visitId, proposal, db = pool) {

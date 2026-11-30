@@ -1,0 +1,57 @@
+.rxcheck {
+  flex-shrink: 0;
+  max-height: 32%;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  color: #1e293b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rxcheck-summary,
+.rxcheck-clear {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.rxcheck-clear {
+  color: #166534;
+  font-weight: 600;
+}
+
+.rxcheck-group {
+  flex: 1 1 280px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.rxcheck-group h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rxcheck-group ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.rxcheck-block {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.rxcheck-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}

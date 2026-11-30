@@ -458,3 +458,44 @@ export async function finalizePreview(visitId, db = pool) {
     })),
   };
 }
+
+export async function finalizeCheck(visitId, db = pool) {
+  const { rows: visit } = await db.query(`SELECT 1 FROM giniflow_visits WHERE id = $1`, [visitId]);
+  if (!visit.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  const [preview, { rows }] = await Promise.all([
+    finalizePreview(visitId, db),
+    db.query(
+      `SELECT
+         (SELECT btrim(COALESCE(plan, '')) <> '' FROM giniflow_sd_notes
+           WHERE visit_id = $1) AS has_plan,
+         (SELECT count(*)::int FROM giniflow_rx_proposals
+           WHERE visit_id = $1 AND status = 'proposed') AS rx_proposals,
+         (SELECT count(*)::int FROM giniflow_rx_items
+           WHERE visit_id = $1 AND approval_status = 'pending') AS rx_rows,
+         ARRAY(SELECT field FROM giniflow_plan_suggestions
+                WHERE visit_id = $1 AND status = 'proposed' AND field <> 'next_visit'
+                ORDER BY field) AS suggestions,
+         (SELECT value ->> 'date' FROM giniflow_plan_suggestions
+           WHERE visit_id = $1 AND status = 'proposed' AND field = 'next_visit'
+           ORDER BY created_at DESC LIMIT 1) AS suggested_next_visit`,
+      [visitId],
+    ),
+  ]);
+  const state = rows[0];
+  return {
+    hasPlan: !!state.has_plan,
+    medicines: preview.medicines,
+    tests: preview.tests,
+    pendingTests: preview.pendingTests,
+    nextVisitDate: state.suggested_next_visit || preview.nextVisitDate,
+    nextVisitSuggested: !!state.suggested_next_visit,
+    pending: {
+      rxProposals: state.rx_proposals,
+      rxRows: state.rx_rows,
+      suggestions: state.suggestions,
+    },
+    blockingInteractions: preview.interactions.blocking,
+    uncheckedInteractions: preview.interactions.unchecked || [],
+    outOfStock: preview.outOfStock,
+  };
+}

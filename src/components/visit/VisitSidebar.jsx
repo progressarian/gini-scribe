@@ -486,7 +486,7 @@ const VisitSidebar = memo(function VisitSidebar({
                     }}
                   />
                   <div style={{ flex: 1 }}>
-                    <div className="sdx-nm">
+                    <div className="sdx-nm dx-label">
                       {dx.label?.replace(/\s*\(.*\)/, "") || dx.diagnosis_id}
                     </div>
                     <div className="sdx-sub">
