@@ -28,6 +28,7 @@ import {
   useSkipVitals,
 } from "../../queries/hooks/useGiniflowVitals";
 import { useVoiceVitals } from "../../hooks/useVoiceVitals";
+import useFieldNavigation from "../../hooks/useFieldNavigation";
 import { SPOKEN_EXAMPLE, flagLargeChanges } from "../../../shared/giniflowVitalsSpeech";
 import { pauseReasonLabel, isResting, VITALS_REST_MINUTES } from "../../../shared/giniflowStatus";
 import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
@@ -53,6 +54,14 @@ const CATEGORY_BADGE = {
 };
 
 const ALLERGY_ICON = { not_known: TriangleAlert, none_known: Check, known: Ban };
+
+const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+const KEYBOARD_STOPS = {
+  stops: ".allergy-opt, #allergy-note, .vitals-grid input, .rc-btn, .db-btn",
+  end: ".db-btn",
+  invalid: ".vitals-grid input.bad",
+};
 
 // Physiological bounds, matching the server's Zod schema. A typo here becomes a
 // number a doctor may act on, so the field says so before the save is allowed.
@@ -321,6 +330,10 @@ export default function VitalsStationPage() {
   const [filter, setFilter] = useState("all");
   const [mobileView, setMobileView] = useState("list");
   const toastTimer = useRef(null);
+  const detailRef = useRef(null);
+  const focusedStage = useRef(null);
+  const keys = useFieldNavigation(detailRef, KEYBOARD_STOPS);
+  const { focusFirst } = keys;
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
@@ -476,6 +489,40 @@ export default function VitalsStationPage() {
     !correcting && queue.some((q) => q.visitId === activeVisitId && q.status !== "with_vitals");
   const canSave =
     !notCalled && anyEntered && invalid.length === 0 && !needsRecheck && !saveVitals.isPending;
+
+  useEffect(() => {
+    if (!patient || restingNow || naOpen) return;
+    const stage = `${patient.visitId}:${notCalled}`;
+    if (focusedStage.current === stage || document.activeElement?.type === "search") return;
+    const allergyUnasked = (patient.allergyStatus || "not_known") === "not_known";
+    const target = notCalled
+      ? ".db-btn"
+      : allergyUnasked
+        ? ".allergy-opt:first-child"
+        : ".vitals-grid input";
+    if (focusFirst(target)) focusedStage.current = stage;
+  }, [patient?.visitId, patient?.allergyStatus, restingNow, naOpen, notCalled, focusFirst]);
+
+  const onAllergyKey = (e, index) => {
+    const step = ARROW_STEP[e.key];
+    if (step) {
+      e.preventDefault();
+      const next = (index + step + ALLERGY_OPTIONS.length) % ALLERGY_OPTIONS.length;
+      setAllergy((a) => ({ ...a, status: ALLERGY_OPTIONS[next].value }));
+      e.currentTarget.parentElement.children[next].focus();
+      return;
+    }
+    if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.repeat) return;
+    e.preventDefault();
+    const button = e.currentTarget;
+    setAllergy((a) => ({ ...a, status: ALLERGY_OPTIONS[index].value }));
+    requestAnimationFrame(() => keys.move(button));
+  };
+
+  const toggleRechecked = () => {
+    setRechecked((r) => !r);
+    if (!rechecked) requestAnimationFrame(() => focusFirst(".db-btn:not(:disabled)"));
+  };
 
   // Claiming the station only makes sense for someone still in the queue.
   // Tapping a patient in the done list opens their reading for correction — it
@@ -832,7 +879,12 @@ export default function VitalsStationPage() {
                 </div>
               </div>
 
-              <div className="sd-body">
+              <div
+                className="sd-body"
+                ref={detailRef}
+                onKeyDown={keys.onKeyDown}
+                onWheel={keys.onWheel}
+              >
                 {!correcting && naOpen && (
                   <div className="vna" id="vna-panel">
                     <label className="vna-title" htmlFor="vna-reason">
@@ -986,13 +1038,15 @@ export default function VitalsStationPage() {
                 <div className="vf-allergy">
                   <div className="vf-lbl">Allergies</div>
                   <div className="allergy-choices" role="group" aria-label="Allergy status">
-                    {ALLERGY_OPTIONS.map((o) => {
+                    {ALLERGY_OPTIONS.map((o, index) => {
                       const on = allergy.status === o.value;
                       return (
                         <button
                           type="button"
                           key={o.value}
                           aria-pressed={on}
+                          tabIndex={on ? 0 : -1}
+                          onKeyDown={(e) => onAllergyKey(e, index)}
                           className={`allergy-opt ao-${o.tone}${on ? " on" : ""}`}
                           onClick={() => setAllergy((a) => ({ ...a, status: o.value }))}
                         >
@@ -1029,7 +1083,8 @@ export default function VitalsStationPage() {
                           value={allergy.draft}
                           onChange={(e) => setAllergy((a) => ({ ...a, draft: e.target.value }))}
                           onKeyDown={(e) => {
-                            if (e.key !== "Enter") return;
+                            if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                            if (!allergy.draft.trim()) return;
                             e.preventDefault();
                             addAllergy();
                           }}
@@ -1068,6 +1123,12 @@ export default function VitalsStationPage() {
                   )}
                 </div>
 
+                <p className="vf-keys">
+                  <kbd>Enter</kbd> or <kbd>Tab</kbd> next field · <kbd>Shift</kbd> + either to go
+                  back · <kbd>←</kbd> <kbd>→</kbd> choose allergy status · <kbd>Ctrl</kbd> +{" "}
+                  <kbd>Enter</kbd> jump to Done
+                </p>
+
                 <div className="vitals-grid">
                   <div className="vf">
                     <div className="vf-lbl">Weight (kg)</div>
@@ -1090,7 +1151,19 @@ export default function VitalsStationPage() {
                       value={form.height}
                       onChange={set("height")}
                     />
-                    <div className="vf-unit">{bmi ? `BMI auto: ${bmi}` : "cm"}</div>
+                    <div className="vf-unit">cm</div>
+                  </div>
+                  <div className="vf">
+                    <label className="vf-lbl" htmlFor="vitals-bmi">
+                      BMI
+                    </label>
+                    <output id="vitals-bmi" className="vf-inp vf-calc">
+                      {bmi ?? "—"}
+                    </output>
+                    <div className="vf-unit">
+                      {bmi ? "kg/m² · calculated" : "Enter weight and height"}
+                      {last?.bmi ? ` · Last: ${Number(last.bmi).toFixed(1)}` : ""}
+                    </div>
                   </div>
                   <div className="vf">
                     <div className="vf-lbl">BP sitting</div>
@@ -1244,8 +1317,9 @@ export default function VitalsStationPage() {
                       </div>
                     </div>
                     <button
+                      type="button"
                       className="rc-btn"
-                      onClick={() => setRechecked((r) => !r)}
+                      onClick={toggleRechecked}
                       aria-pressed={rechecked}
                     >
                       {rechecked ? (

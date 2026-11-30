@@ -62,7 +62,7 @@ ALTER TABLE patients ADD COLUMN IF NOT EXISTS id_pending BOOLEAN NOT NULL DEFAUL
 
 New file `shared/patientIdentity.js`, imported by both the client forms and the server:
 
-- `cleanAadhaar(v)`: digits only, exactly 12, Verhoeff checksum → "Enter the 12-digit Aadhaar number." on failure.
+- `cleanAadhaar(v)`: digits only, exactly 12 → "Enter the 12-digit Aadhaar number." on failure.
 - `GOVT_ID_TYPES`: the existing four, moved out of `OPD.jsx`/`NewPatientModal` so there's one list.
 - `identityProblems({ scheme_code, scheme_ref, aadhaar, govt_id_type, govt_id }, schemeRow)` returns field-level messages:
   - General (`""`): Aadhaar **or** (govt_id_type + govt_id) required.

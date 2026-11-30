@@ -153,10 +153,11 @@ function QueueRow({ row, active, onPick }) {
         <span className={`si-tmr ${toneClass(row.colour)}`}>⏱ {row.minutes ?? 0}m</span>
         <span className="si-since">{row.statusLabel}</span>
       </div>
-      {(row.coordinator?.waiting || row.amendedAt) && (
+      {(row.coordinator?.waiting || row.amendedAt || row.testsPending > 0) && (
         <div className="rxq-row__tags">
           {row.coordinator?.waiting && <CoordinatorBadge hold={row.coordinator} />}
           <RxUpdatedBadge amendedAt={row.amendedAt} afterExplained={row.amendedAfterExplained} />
+          {row.testsPending > 0 && <span className="badge b-amb">⏳ Tests pending</span>}
         </div>
       )}
       {!row.canPrint && (

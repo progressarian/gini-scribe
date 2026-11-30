@@ -529,7 +529,19 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 const labelledLines = (lines) =>
   lines.map(({ label, value }) => `<div><b>${escape(label)}:</b> ${escape(value)}</div>`).join("");
 
-function workupHtml(workup) {
+function workupHistoryHtml(workup, hideHistory) {
+  const lines = summariseHistory(workup.history || {}, workup.allergy);
+  if (!hideHistory) {
+    return `<div class="rx-section-title">History</div>
+    <div class="rx-complaints rx-history">${labelledLines(lines)}</div>`;
+  }
+  const allergies = lines.filter((line) => line.label === "Allergies");
+  if (!allergies.length) return "";
+  return `<div class="rx-section-title">Allergies</div>
+    <div class="rx-complaints rx-history">${allergies.map((line) => `<div>${escape(line.value)}</div>`).join("")}</div>`;
+}
+
+function workupHtml(workup, hideHistory) {
   const exam = summariseExam(workup.exam || {});
   const examLines = exam.lines.map(({ region, findings }) => ({
     label: region,
@@ -540,8 +552,7 @@ function workupHtml(workup) {
       label: exam.lines.length ? "Rest of the examination" : "Examination",
       value: "NAD",
     });
-  return `<div class="rx-section-title">History</div>
-    <div class="rx-complaints rx-history">${labelledLines(summariseHistory(workup.history || {}, workup.allergy))}</div>
+  return `${workupHistoryHtml(workup, hideHistory)}
     ${
       examLines.length
         ? `<div class="rx-section-title">Examination</div>
@@ -577,11 +588,12 @@ function buildPrescriptionHtml(data = {}) {
     goals: goalsInput = [],
     appt_plan = null,
     workup = null,
+    hideHistory = false,
   } = data;
 
   const activeDx = uniqueDiagnoses(sortDiagnoses(activeDxInput) || []);
   const goals = uniqueGoals(goalsInput || []);
-  const history = writtenHistory || recordedHistory(patient, activeDx);
+  const history = hideHistory ? null : writtenHistory || recordedHistory(patient, activeDx);
 
   const today = data.rxDate || new Date().toISOString().split("T")[0];
   const latestCon = consultations?.[0]?.con_data || {};
@@ -1062,7 +1074,7 @@ function buildPrescriptionHtml(data = {}) {
 
     ${
       workup
-        ? workupHtml(workup)
+        ? workupHtml(workup, hideHistory)
         : history
           ? `<div class="rx-section-title">Clinical history</div>
            <div class="rx-complaints rx-history">${String(history)

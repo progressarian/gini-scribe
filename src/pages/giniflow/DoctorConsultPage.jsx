@@ -22,13 +22,16 @@ import TestsSection from "./consult/TestsSection";
 import TestsDueDialog from "../../components/giniflow/TestsDueDialog";
 import ProceduresSection from "./consult/ProceduresSection";
 import MedCardSection from "./consult/MedCardSection";
+import CertificateSection from "./consult/CertificateSection";
 import FinalizeBar from "./consult/FinalizeBar";
-import ConsultEditBar, { AmendedNote, EditPrescriptionButton } from "./consult/ConsultEditBar";
+import ConsultEditBar from "./consult/ConsultEditBar";
+import FinalizedBar from "./consult/FinalizedBar";
 import TrendModal from "./consult/TrendModal";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
 import VisitNewPatientWorkup from "../../components/visit/VisitNewPatientWorkup";
 import "../../styles/giniflow-station.css";
+import "./consult/finalizedBar.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import { clearDraftFields, readDraft, writeDraftNav } from "../../lib/consultDraft";
 import { fetchPrintableRx, printRxHref } from "../../queries/hooks/useGiniflowRx";
@@ -64,6 +67,7 @@ const NAV = [
   { id: "s-medcard", label: "🗒 Medicine card" },
   { id: "s-advice", label: "💬 Advice" },
   { id: "s-plan", label: "📝 Care plan" },
+  { id: "s-certificate", label: "📄 Medical certificate" },
 ];
 
 // What a section can still be holding that no request has taken yet. The draft
@@ -83,6 +87,7 @@ const UNSAVED_LABEL = {
   tests: "tests are selected but not ordered",
   history: "the history note is still saving",
   advice: "the advice is still saving",
+  certificate: "a medical certificate is written but not issued",
 };
 
 const clock = (iso) =>
@@ -198,17 +203,18 @@ export default function DoctorConsultPage() {
     }
   };
 
-  const openPrint = async ({ leaveAfter = false } = {}) => {
-    setPrintState({ phase: "preparing", leaveAfter });
+  const openPrint = async () => {
+    setPrintState({ phase: "preparing" });
     try {
       await fetchPrintableRx(visitId);
-      setPrintState({ phase: "ready", leaveAfter, url: printRxHref(visitId) });
+      setPrintState({ phase: "ready", url: printRxHref(visitId) });
     } catch (e) {
       setPrintState(null);
       showToast(e.message || "The prescription could not be opened");
-      if (leaveAfter) navigate("/giniflow/station/doctor");
     }
   };
+
+  const showFinalized = () => scrollRef.current?.scrollTo({ top: 0 });
 
   const saveAll = () => {
     flushCarePlan.current?.();
@@ -236,11 +242,7 @@ export default function DoctorConsultPage() {
     );
   }, [saveRequested, writing, pendingWork]);
 
-  const closePrint = () => {
-    const leaveAfter = printState?.leaveAfter;
-    setPrintState(null);
-    if (leaveAfter) navigate("/giniflow/station/doctor");
-  };
+  const closePrint = () => setPrintState(null);
 
   const jumpLock = useRef(0);
   const scrollToSection = (id, smooth) => {
@@ -413,6 +415,29 @@ export default function DoctorConsultPage() {
         </div>
       </div>
 
+      {!otherConsultant && editing && (
+        <div className="fin-top-edit">
+          <ConsultEditBar
+            visitId={visitId}
+            consult={consult}
+            onToast={showToast}
+            needsNextVisit={!nextVisitDate}
+            onSaved={openPrint}
+          />
+        </div>
+      )}
+      {!otherConsultant && !editing && consult.finalized && (
+        <FinalizedBar
+          visitId={visitId}
+          consult={consult}
+          onToast={showToast}
+          onEditOpened={() => jump("s-rx")}
+          onPrint={openPrint}
+          onBack={() => leave(() => navigate("/giniflow/station/doctor"))}
+          printing={printState?.phase === "preparing"}
+        />
+      )}
+
       {/* One scroll region, as the prototype's #bodyScroll is: the top rail
           stays put and everything below it scrolls together. `.gf` is
           height:100vh/overflow:hidden, so a station screen that declares no
@@ -447,7 +472,11 @@ export default function DoctorConsultPage() {
               <div className="cht">
                 <span>Reports</span>
                 <strong>
-                  {consult.resultsStatus === "ready" ? "✓ ready" : consult.resultsStatus}
+                  {consult.testsPending > 0
+                    ? "Tests pending"
+                    : consult.resultsStatus === "ready"
+                      ? "✓ ready"
+                      : consult.resultsStatus}
                 </strong>
               </div>
               <div className="cht">
@@ -538,7 +567,7 @@ export default function DoctorConsultPage() {
                       : ""
                   }`,
                 );
-                navigate("/giniflow/station/doctor");
+                showFinalized();
               }}
               onToast={showToast}
             />
@@ -564,6 +593,7 @@ export default function DoctorConsultPage() {
             variant="station"
           />
           <ComplaintsSection
+            historyOnRx={consult.historyOnRx}
             restored={restored}
             flushRef={flushHistory}
             visitId={visitId}
@@ -627,6 +657,13 @@ export default function DoctorConsultPage() {
             readOnly={readOnly}
             onNextVisit={setNextVisitDate}
           />
+          <CertificateSection
+            key={visitId}
+            visitId={visitId}
+            patientId={consult.patientId}
+            onToast={showToast}
+            onUnsaved={markUnsaved}
+          />
 
           {otherConsultant ? (
             <div className="fin-done">
@@ -634,40 +671,7 @@ export default function DoctorConsultPage() {
               assigned to this patient. You are seeing their consult so the floor can be read whole;
               only the assigned consultant can write to it.
             </div>
-          ) : editing ? (
-            <ConsultEditBar
-              visitId={visitId}
-              consult={consult}
-              onToast={showToast}
-              needsNextVisit={!nextVisitDate}
-            />
-          ) : readOnly ? (
-            <div className="fin-done fin-done-edit">
-              <div>
-                <strong>✓ Finalized</strong>
-                {consult.editing ? (
-                  <span className="fin-gap">
-                    {consult.editing.name || "Another doctor"} is editing this prescription now.
-                  </span>
-                ) : consult.canEdit ? (
-                  <span className="fin-gap">
-                    Missed something? Edit the prescription — the patient stays where they are, and
-                    the new prescription replaces this one when you save.
-                  </span>
-                ) : (
-                  <span className="fin-gap">
-                    {!consult.scribeRx
-                      ? "This prescription was not written in Scribe — change it in HealthRay."
-                      : consult.isToday
-                        ? "Only the consultant or Chief who saw this patient can edit it."
-                        : "Only today's consultations can be edited — correct older ones on the patient's chart."}
-                  </span>
-                )}
-                <AmendedNote amendedAt={consult.amendedAt} />
-              </div>
-              {consult.canEdit && <EditPrescriptionButton visitId={visitId} onToast={showToast} />}
-            </div>
-          ) : (
+          ) : readOnly || editing ? null : (
             <FinalizeBar
               requestRef={requestFinalize}
               visitId={visitId}
@@ -678,8 +682,8 @@ export default function DoctorConsultPage() {
                 showToast(
                   `✓ Finalized — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy`,
                 );
-                if (print) openPrint({ leaveAfter: true });
-                else navigate("/giniflow/station/doctor");
+                showFinalized();
+                if (print) openPrint();
               }}
             />
           )}

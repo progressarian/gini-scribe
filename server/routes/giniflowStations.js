@@ -62,8 +62,10 @@ import {
   giniflowFinalizeSchema,
   giniflowConsultEditSaveSchema,
   giniflowEditNextVisitSchema,
-  giniflowDoctorRemoveTestSchema,
+  giniflowRemoveOrderedTestSchema,
+  giniflowOrderNoteSchema,
   giniflowDoctorQueueQuerySchema,
+  giniflowPastPrescriptionsQuerySchema,
   giniflowCarePlanSchema,
   GINIFLOW_RX_LABELS,
   giniflowComplaintSchema,
@@ -206,6 +208,7 @@ import {
   withdrawProposal,
   getTestPanels,
   orderTests,
+  assertOwner as assertMoOwner,
   readyForDoctor,
   releaseWorkup,
   takeOver,
@@ -276,8 +279,10 @@ import {
   editingVisitOf,
   editingRowOf,
   editState,
+  editDayState,
   saveEditNextVisit,
 } from "../services/giniflow/consultEdit.js";
+import { findPastPrescriptions } from "../services/giniflow/pastPrescriptions.js";
 import {
   getPharmacyQueue,
   getPharmacyPatient,
@@ -305,7 +310,8 @@ import {
 } from "../services/giniflow/journey.js";
 import { sendFlowCheckin } from "../services/msg91.js";
 import { syncBillingForVisitId, healthrayBillSteps } from "../services/giniflow/machineSync.js";
-import { cancelTest, removeTestByDoctor } from "../services/giniflow/testCancel.js";
+import { cancelTest, removeUnpaidTest } from "../services/giniflow/testCancel.js";
+import { setOrderTeamNote } from "../services/giniflow/orderNotes.js";
 import { listCancelled, restoreTest } from "../services/giniflow/testRestore.js";
 import { announceRequest } from "../services/billing/billingRequests.js";
 import { getMachines } from "../services/giniflow/machineCatalog.js";
@@ -552,6 +558,23 @@ router.get(
   },
 );
 
+router.get(
+  "/giniflow/stations/doctor/past-prescriptions",
+  doctorGate,
+  validateQuery(giniflowPastPrescriptionsQuerySchema),
+  async (req, res) => {
+    try {
+      const patients = await findPastPrescriptions(req.query.q, {
+        doctorId: roomDoctorId(req),
+        isAdmin: overridesOwnership(req),
+      });
+      res.json({ patients });
+    } catch (e) {
+      doctorError(res, e, "Gini Flow past prescriptions");
+    }
+  },
+);
+
 // The same panels and catalog the MO station orders from — one source, so the
 // two stations cannot offer different tests. Gated on the consultant's own
 // capability rather than borrowing the MO's.
@@ -738,10 +761,11 @@ router.get("/giniflow/stations/doctor/:visitId", doctorGate, async (req, res) =>
       admin || [consult.assignedDoctorId, consult.assignedSdId, consult.finalizedBy].some(isMine);
     const editingMine = !!consult.editing && (admin || isMine(consult.editing.by));
     const readOnly = owned.readOnly && !admin && !editingMine;
+    const day = await editDayState(req.params.visitId);
     res.json({
       ...consult,
-      canEdit:
-        consult.finalized && consult.scribeRx && consult.isToday && editor && !consult.editing,
+      newerPrescription: day.newerPrescription,
+      canEdit: consult.finalized && consult.scribeRx && day.allowed && editor && !consult.editing,
       editingMine,
       readOnly,
       readOnlyOwner: readOnly ? owned.ownerName : null,
@@ -1168,6 +1192,7 @@ router.post(
           urgency: req.body.urgency,
           tests: req.body.tests,
           customTests: req.body.customTests,
+          note: req.body.note,
           actorId: req.doctor?.doctor_id ?? null,
         }),
       );
@@ -1279,24 +1304,50 @@ router.post(
   },
 );
 
+const removeOrderedTest = (req, stationLabel) =>
+  removeUnpaidTest({
+    visitId: req.params.visitId,
+    orderId: req.params.orderId,
+    testId: req.body.testId,
+    reason: req.body.reason,
+    note: req.body.note,
+    stationLabel,
+    actorId: req.doctor?.doctor_id ?? null,
+    actorRole: req.doctor?.role || null,
+  });
+
+const saveOrderNote = (req) =>
+  setOrderTeamNote({
+    visitId: req.params.visitId,
+    orderId: req.params.orderId,
+    note: req.body.note,
+    actorId: req.doctor?.doctor_id ?? null,
+  });
+
 router.post(
   "/giniflow/stations/doctor/:visitId/tests/:orderId/remove",
   doctorGate,
   requireOwnVisit,
-  validate(giniflowDoctorRemoveTestSchema),
+  validate(giniflowRemoveOrderedTestSchema),
   async (req, res) => {
     try {
-      res.json(
-        await removeTestByDoctor({
-          visitId: req.params.visitId,
-          orderId: req.params.orderId,
-          testId: req.body.testId,
-          actorId: req.doctor?.doctor_id ?? null,
-          actorRole: req.doctor?.role || null,
-        }),
-      );
+      res.json(await removeOrderedTest(req, "doctor"));
     } catch (e) {
       doctorError(res, e, "Gini Flow doctor remove test");
+    }
+  },
+);
+
+router.put(
+  "/giniflow/stations/doctor/:visitId/tests/:orderId/note",
+  doctorGate,
+  requireOwnVisit,
+  validate(giniflowOrderNoteSchema),
+  async (req, res) => {
+    try {
+      res.json(await saveOrderNote(req));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow doctor test note");
     }
   },
 );
@@ -2965,7 +3016,7 @@ const requireMoEditingRow = async (req, res, next) => {
     const me = req.doctor?.doctor_id ?? null;
     if (overridesOwnership(req) || (editingBy != null && editingBy === me)) return next();
     return res.status(403).json({
-      error: "Press Edit prescription first — rows can be changed here only while you edit",
+      error: "Press Edit medicines first — rows can be changed here only while you edit",
     });
   } catch (e) {
     handleError(res, e, "Gini Flow MO edit row");
@@ -3068,7 +3119,7 @@ const requireMoEditingVisit = async (req, res, next) => {
     )
       return next();
     return res.status(403).json({
-      error: "Press Edit prescription first — the order can be changed here only while you edit",
+      error: "Press Edit medicines first — the order can be changed here only while you edit",
     });
   } catch (e) {
     handleError(res, e, "Gini Flow MO edit order");
@@ -3308,11 +3359,40 @@ router.post(
           urgency: req.body.urgency,
           tests: req.body.tests,
           customTests: req.body.customTests,
+          note: req.body.note,
           actorId: req.doctor?.doctor_id ?? null,
         }),
       );
     } catch (e) {
       handleError(res, e, "Gini Flow order tests");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/mo/:visitId/tests/:orderId/remove",
+  moGate,
+  validate(giniflowRemoveOrderedTestSchema),
+  async (req, res) => {
+    try {
+      await assertMoOwner(pool, req.params.visitId, req.doctor?.doctor_id ?? null);
+      res.json(await removeOrderedTest(req, "MO"));
+    } catch (e) {
+      handleError(res, e, "Gini Flow MO remove test");
+    }
+  },
+);
+
+router.put(
+  "/giniflow/stations/mo/:visitId/tests/:orderId/note",
+  moGate,
+  validate(giniflowOrderNoteSchema),
+  async (req, res) => {
+    try {
+      await assertMoOwner(pool, req.params.visitId, req.doctor?.doctor_id ?? null);
+      res.json(await saveOrderNote(req));
+    } catch (e) {
+      handleError(res, e, "Gini Flow MO test note");
     }
   },
 );

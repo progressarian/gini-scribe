@@ -178,14 +178,14 @@ test.describe.serial("G118 the Chief edits a visit they closed, from the Chief s
     await query(`DELETE FROM giniflow_rx_items WHERE visit_id = $1`, [made.visit]);
   });
 
-  test("5. on screen: the Chief opens the closed patient, presses Edit prescription, and cancels", async ({
+  test("5. on screen: the Chief opens the closed patient, presses Edit medicines, and cancels", async ({
     page,
   }) => {
     await loginAs(page, "rahul");
     const name = page.getByText(`P4 ChiefAmend ${tag}`).first();
     await gotoReady(page, "/giniflow/station/mo", () => name);
     await name.click();
-    const edit = page.getByRole("button", { name: "✎ Edit prescription" });
+    const edit = page.getByRole("button", { name: "✎ Edit medicines" });
     await expect(edit).toBeVisible();
     await expect(page.getByText("Prescription last updated at")).toBeVisible();
     await query(

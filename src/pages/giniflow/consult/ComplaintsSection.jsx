@@ -23,6 +23,7 @@ export default function ComplaintsSection({
   onUnsaved,
   restored,
   flushRef,
+  historyOnRx = true,
 }) {
   const { data, isLoading, isError } = useVisitComplaints(visitId);
   const add = useAddComplaint(visitId);
@@ -128,7 +129,12 @@ export default function ComplaintsSection({
       {!isLoading && !isError && (
         <>
           <label className="cp-lab" htmlFor={`cp-history-${visitId}`}>
-            History<em> — printed on the prescription under the complaints</em>
+            History
+            <em>
+              {historyOnRx
+                ? " — printed on the prescription under the complaints"
+                : " — not printed on the prescription"}
+            </em>
           </label>
           <textarea
             id={`cp-history-${visitId}`}

@@ -123,9 +123,7 @@ export default function RegistrationIdentityFields({
     requiresCard: cardNeeded,
     useOtherId: general && value.use_other_id,
   });
-  const aadhaarComplete = aadhaarDigits(value.aadhaar).length === 12;
-  const shown = (key) =>
-    errors[key] || ((touched[key] || (key === "aadhaar" && aadhaarComplete)) && live[key]) || null;
+  const shown = (key) => errors[key] || (touched[key] && live[key]) || null;
   const touch = (key) => () => setTouched((t) => ({ ...t, [key]: true }));
   const inputProps = (key) => {
     const id = `${uid}-${key}`;

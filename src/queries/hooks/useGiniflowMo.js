@@ -66,8 +66,19 @@ export const useExtractPlan = () =>
 
 export const useOrderTests = () =>
   useMoAction(
-    async ({ visitId, urgency, tests }) =>
-      (await api.post(`${base}/${visitId}/tests`, { urgency, tests })).data,
+    async ({ visitId, ...order }) => (await api.post(`${base}/${visitId}/tests`, order)).data,
+  );
+
+export const useRemoveOrderedTest = (visitId) =>
+  useMoAction(
+    async ({ orderId, ...body }) =>
+      (await api.post(`${base}/${visitId}/tests/${orderId}/remove`, body)).data,
+  );
+
+export const useSaveOrderNote = (visitId) =>
+  useMoAction(
+    async ({ orderId, note }) =>
+      (await api.put(`${base}/${visitId}/tests/${orderId}/note`, { note })).data,
   );
 
 export const useTakeOver = () =>
@@ -86,6 +97,12 @@ export const useAddDiagnosis = () =>
   useMoAction(
     async ({ patientId, ...diagnosis }) =>
       (await api.post(`/api/visit/${patientId}/diagnosis`, diagnosis)).data,
+  );
+
+export const useRemoveDiagnosis = () =>
+  useMoAction(
+    async ({ patientId, diagnosisId }) =>
+      (await api.delete(`/api/visit/${patientId}/diagnosis/${diagnosisId}`)).data,
   );
 
 export const useAddProposal = () =>

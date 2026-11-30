@@ -1,0 +1,28 @@
+.gf .fin-top.fin-done {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--bd);
+}
+.gf .fin-top-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gf .fin-top-edit {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--bd);
+}
+.gf .fin-top-edit .fin-bar {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}

@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { chiefDeskOwner, visitChief } from "../assistedDoctor.js";
+import { TEAM_NOTE_SQL, cleanTeamNote, writeTeamNote } from "./orderNotes.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { outsourcedTestNames } from "../billing/testMatch.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
@@ -361,6 +362,10 @@ export async function getMoPatient(visitId, db = pool) {
       `SELECT o.id, o.urgency, o.payment_status, o.sample_status,
                 COALESCE(json_agg(t.test_name ORDER BY t.test_name)
                          FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS tests,
+                COALESCE(json_agg(json_build_object('id', t.id, 'name', t.test_name)
+                                  ORDER BY t.test_name)
+                         FILTER (WHERE t.id IS NOT NULL), '[]'::json) AS items,
+                ${TEAM_NOTE_SQL("o")} AS team_note,
                 -- Values the lab typed in rather than scanned. They are in
                 -- lab_results like any other, so the chart and the trends have
                 -- them already — this puts the numbers on the card where the MO
@@ -388,8 +393,8 @@ export async function getMoPatient(visitId, db = pool) {
       [v.patient_id],
     ),
     db.query(
-      `SELECT id, diagnosis_id, label, status, category
-         FROM diagnoses WHERE patient_id = $1 AND is_active
+      `SELECT id, diagnosis_id, label, status, category, removed_at
+         FROM diagnoses WHERE patient_id = $1 AND (is_active OR removed_at IS NOT NULL)
         ORDER BY CASE category WHEN 'primary' THEN 0 ELSE 1 END, sort_order, id`,
       [v.patient_id],
     ),
@@ -432,7 +437,9 @@ export async function getMoPatient(visitId, db = pool) {
     nextVisitDate: v.biomarkers?.followup || null,
     compliance: v.compliance || null,
     compliancePct: v.pre_visit_compliance?.pct ?? null,
-    diagnoses: chartDiagnoses.length ? chartDiagnoses : v.opd_diagnoses || [],
+    diagnoses: chartDiagnoses.length
+      ? chartDiagnoses.filter((d) => !d.removed_at)
+      : v.opd_diagnoses || [],
     medications: v.opd_medications || null,
     reports,
     plan: notes[0]?.plan ?? "",
@@ -442,7 +449,7 @@ export async function getMoPatient(visitId, db = pool) {
   };
 }
 
-async function assertOwner(db, visitId, actorId) {
+export async function assertOwner(db, visitId, actorId) {
   const { rows } = await db.query(
     `SELECT v.assigned_sd_id, d.short_name
        FROM giniflow_visits v
@@ -670,7 +677,7 @@ export async function getTestPanels(db = pool, visitId = null) {
 
 export async function orderTests(
   visitId,
-  { urgency, tests = [], customTests = [], actorId = null, byReception = false },
+  { urgency, tests = [], customTests = [], note = null, actorId = null, byReception = false },
   db = pool,
 ) {
   const custom = (Array.isArray(customTests) ? customTests : [])
@@ -697,6 +704,7 @@ export async function orderTests(
 
     const { rows: visitRows } = await client.query(
       `SELECT v.current_status,
+              v.visit_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_past,
               (SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id) AS booked_doctor,
               (${directConsultSql("(SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id)")}
                OR EXISTS (SELECT 1 FROM doctors d
@@ -706,6 +714,12 @@ export async function orderTests(
     );
     if (!visitRows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
     const current = visitRows[0].current_status;
+    if (!byReception && visitRows[0].is_past && urgency === "today") {
+      throw Object.assign(
+        new Error("This visit is from an earlier day — order the test for the next visit"),
+        { status: 409 },
+      );
+    }
     if (byReception && !isTerminalStatus(current) && current !== BACK_FOR_TESTS) {
       throw Object.assign(
         new Error(
@@ -782,6 +796,10 @@ export async function orderTests(
       );
       await linesForOrder(visitId, { labOrderId: id, testNames: kindTests }, { actorId }, client);
       orders.push({ id, kind, outside, tests: kindTests, total: kindTotal });
+    }
+
+    if (cleanTeamNote(note)) {
+      await writeTeamNote(client, { visitId, orderIds: orders.map((o) => o.id), note, actorId });
     }
 
     const labOrder =

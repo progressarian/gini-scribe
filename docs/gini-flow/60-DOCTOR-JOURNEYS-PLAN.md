@@ -26,7 +26,15 @@ if tests: **Reception (test payment)** → Lab / machine → reports uploaded �
 | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The route has the Chief step unless reception picks "Consultant Only" by hand                                         | A visit whose only consult appointment is Dr Katyal's gets a plan without `mo_assessment`; vitals then goes straight to `ready_for_doctor` (existing `planSkips` path).                                                                  |
 | When a consultant orders tests the patient stays `with_doctor`, so the lab refuses the draw; only lab steps are added | The consultant's `orderTests` releases the patient the way the MO path does (back to waiting for the doctor, tests pending) and inserts machine steps as well as lab steps. Reception's Payments tab and the payment gate are unchanged. |
-| "Back to Dr Katyal after reports" is implicit                                                                         | The board card and the patient tracker say "Back to Dr Katyal — reports in" once the ordered tests are reported; the existing "doctors wait for tests" hold keeps him from being called earlier.                                         |
+| "Back to Dr Katyal after reports" is implicit                                                                         | The board card and the patient tracker say "Back to Dr Katyal — reports in" once the ordered tests are reported. Superseded: tests no longer hold his patients (see "Tests are optional" below).                                         |
+
+### Tests are optional for a consultant who runs their own floor
+
+- A visit is test-optional when its assigned consultant (or, if unassigned, the booked one) has "Runs own floor" on. Reassigning to another consultant restores the hold.
+- The consultant can call the patient in with tests pending, unless the patient is at a lab or machine station at that moment.
+- After finalize the patient can go to Rx explain, pharmacy and exit; unfinished tests stay pending.
+- Pending tests stay on the lab and machine queues on later days. Late results are dated by the day they were collected or run.
+- The prescription can be edited on a later day until a newer prescription exists.
 
 ## Flow B — echo referral
 

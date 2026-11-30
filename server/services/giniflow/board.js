@@ -35,6 +35,8 @@ import {
   caseReportedBeforeVisit,
   caseFromEarlierLabOnlyVisit,
   chiefWaitClock,
+  TESTS_OPTIONAL_SQL,
+  testsNoLongerHold,
 } from "./testsHold.js";
 import { getMachines } from "./machineCatalog.js";
 import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL, FIRST_CHECK_IN_SQL } from "./stepSql.js";
@@ -248,6 +250,7 @@ const BOARD_SQL = `
          ${REST_SKIPPED_SQL("v")}                  AS rest_skipped,
          hold.tests_pending,
          hold.tests_ready_at,
+         ${TESTS_OPTIONAL_SQL("v")}                AS tests_optional,
          machine.orders                            AS machine_orders,
          machine.open_tests                        AS machine_open_tests,
          machine.steps                             AS machine_steps,
@@ -416,6 +419,9 @@ const subtitleFor = (row) => {
   if (["checked_in", "vitals_pending"].includes(row.current_status)) {
     const at = istClock(row.journey_started_at);
     return at ? `${at} check-in` : "Checked in";
+  }
+  if (row.current_status === "ready_for_doctor" && row.tests_optional && row.tests_pending > 0) {
+    return `Tests pending · ${row.doctor_name || "the doctor"} can call them in`;
   }
   if (row.current_status === "with_sd" && row.sd_name) return `${row.sd_name} · workup`;
   if (row.current_status === "with_doctor" && row.doctor_name)
@@ -610,9 +616,18 @@ export function machineCardFor(
 
 export const placementFor = (
   card,
-  { roomSource = null, vitalsAt = null, labUndrawn = 0, labOpen = 0 } = {},
+  {
+    roomSource = null,
+    vitalsAt = null,
+    labUndrawn = 0,
+    labDrawing = 0,
+    labOpen = 0,
+    testsOptional = false,
+  } = {},
 ) => {
   if (card.finished) return "chain";
+  const free = testsNoLongerHold({ tests_optional: testsOptional, current_status: card.status });
+  if (free && !card.machine?.running && !labDrawing) return "chain";
   if (card.status === BACK_FOR_TESTS) return card.machine && !labUndrawn ? "machine" : "lab";
   if ((!vitalsAt && !card.labOnly) || NOT_YET_FOR_MACHINES.includes(card.status)) return "chain";
   if (MACHINE_BLOCKING_ROOMS.includes(card.status) && roomSource !== "healthray") return "chain";
@@ -695,6 +710,7 @@ const placeCard = (card, row, machines, now) => {
     labOpen: row.lab_open ?? 0,
     labOrderedAt: row.lab_ordered_at,
     labDrawnAt: row.lab_drawn_at,
+    testsOptional: !!row.tests_optional,
   };
   const machine = machineCardFor(
     {
@@ -730,6 +746,7 @@ export async function getTestsPlacements(visitIds, now = new Date(), db = pool) 
     db.query(
       `SELECT v.id, v.current_status, v.paused_at,
               ${labOnlyPredicate("v", "$2")} AS lab_only,
+              ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
               m.orders AS machine_orders, m.open_tests AS machine_open_tests,
               m.steps AS machine_steps,
               m.vitals_at AS machine_vitals_at, m.room_source,
@@ -1251,6 +1268,7 @@ export async function getDayBoard(visitDate, slaConfig, now = boardClock(visitDa
           }
         : null,
       awaitingReports:
+        !row.tests_optional &&
         row.reports_outstanding - (row.unpaid_orders ?? 0) > 0 &&
         isChainStatus(row.current_status) &&
         chainIndex(row.current_status) < chainIndex("sd_pending")

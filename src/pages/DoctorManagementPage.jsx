@@ -41,6 +41,78 @@ const hasSettings = (doctor) =>
   doctor.role === "rx_mo" ||
   isScheduled(doctor);
 
+function RegistrationSetting({ doctor }) {
+  const [value, setValue] = useState("");
+  const [saved, setSaved] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setValue("");
+    setSaved(null);
+    api
+      .get(`/api/doctors/${doctor.id}/letterhead`)
+      .then(({ data }) => {
+        if (!current) return;
+        setValue(data.license_no || "");
+        setSaved(data.license_no || "");
+      })
+      .catch((err) => {
+        if (!current) return;
+        toast(err?.response?.data?.error || "Could not load the registration number", "error");
+      });
+    return () => {
+      current = false;
+    };
+  }, [doctor.id]);
+
+  const dirty = saved !== null && value.trim() !== saved;
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.patch(`/api/doctors/${doctor.id}`, { license_no: value.trim() });
+      setSaved(value.trim());
+      toast("Registration number saved", "success");
+    } catch (err) {
+      toast(err?.response?.data?.error || "Could not save the registration number", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      className="docmgmt-setting"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (dirty) save();
+      }}
+    >
+      <div className="docmgmt-setting-text">
+        <label htmlFor="docmgmt-registration">Medical registration number</label>
+        <p className="docmgmt-hint">
+          Printed on medical certificates and prescriptions. A certificate cannot be issued without
+          it.
+        </p>
+      </div>
+      <div className="docmgmt-setting-control">
+        <input
+          id="docmgmt-registration"
+          value={value}
+          maxLength={50}
+          disabled={saved === null}
+          placeholder="e.g. PMC 12345"
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <button className="docmgmt-primary" type="submit" disabled={!dirty || saving}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function LetterheadSection({ doctor, onSaved }) {
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -240,7 +312,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="direct_consult"
               checked={doctor.direct_consult === true}
               label="Runs own floor"
-              hint="HealthRay only marks this consultant's patients no-show or cancelled — the floor moves them. Never sends them to the Chief Endocrinologist. A same-day booking with another consultant is an echo referral, and tests ordered during the consult bring the patient back to this consultant."
+              hint="HealthRay only marks this consultant's patients no-show or cancelled — the floor moves them. Never sends them to the Chief Endocrinologist. A same-day booking with another consultant is an echo referral, and tests ordered during the consult bring the patient back to this consultant. Pending tests never hold these patients: they can be called in, prescribed for and sent home, and the prescription can be updated on a later day."
               successText={(on) => `${name} ${on ? "now runs" : "no longer runs"} their own floor`}
               onSaved={onSaved}
             />
@@ -267,6 +339,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
       {isScheduled(doctor) && (
         <SettingsGroup title="Prescriptions">
           <LetterheadSection doctor={doctor} onSaved={onSaved} />
+          {consultant && <RegistrationSetting doctor={doctor} />}
           {consultant && (
             <ToggleSetting
               doctor={doctor}
@@ -276,6 +349,19 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               hint="A new patient's visit page asks for the general history and the examination checklist, and both print on the prescription."
               successText={(on) =>
                 `${name}'s new patients ${on ? "now get" : "no longer get"} the History & Examination form`
+              }
+              onSaved={onSaved}
+            />
+          )}
+          {consultant && (
+            <ToggleSetting
+              doctor={doctor}
+              field="rx_hide_history"
+              checked={doctor.rx_hide_history === true}
+              label="Leave clinical history off the prescription"
+              hint="The printed prescription has no history section. Allergies, examination, complaints and diagnosis still print. History is still recorded on screen."
+              successText={(on) =>
+                `Clinical history ${on ? "no longer prints" : "now prints"} on ${name}'s prescriptions`
               }
               onSaved={onSaved}
             />

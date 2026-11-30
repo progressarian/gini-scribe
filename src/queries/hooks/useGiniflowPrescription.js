@@ -120,11 +120,6 @@ export const useUpdateItem = (visitId, station = "doctor") =>
 
 // Approve or Reject a proposed row. Adjust is not here: editing the row through
 // `useUpdateItem` IS the adjust decision (addendum v1.1 §3).
-// The 30-second visit. Invalidates the same keys a normal finalize does — it is
-// a finalize, with three steps taken for the doctor.
-export const useFastFinalize = (visitId) =>
-  useDraftMutation(visitId, async () => (await api.post(`${base(visitId)}/fast-finalize`)).data);
-
 export const useDecideItem = (visitId) =>
   useDraftMutation(
     visitId,
@@ -232,16 +227,27 @@ export function useOrderTests(visitId) {
 
 // Finalize moves the patient to the pharmacy and writes the prescription into
 // the chart, so it invalidates everything that could still be showing the draft.
-export function useFinalize(visitId) {
+function useFinalizeMutation(options) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => (await api.post(`${base(visitId)}/finalize`, { confirm: true })).data,
+    ...options,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
     },
   });
 }
+
+export const useFinalize = (visitId) =>
+  useFinalizeMutation({
+    mutationFn: async () => (await api.post(`${base(visitId)}/finalize`, { confirm: true })).data,
+  });
+
+export const useFastFinalize = (visitId) =>
+  useFinalizeMutation({
+    mutationKey: visitWriteKey(visitId),
+    mutationFn: async () => (await api.post(`${base(visitId)}/fast-finalize`)).data,
+  });
 
 export function useRequestMedicine() {
   const queryClient = useQueryClient();
@@ -274,14 +280,27 @@ export const useCancelConsultEdit = (visitId, station = "doctor") =>
 export const useSaveConsultEdit = (visitId, station = "doctor") =>
   useConsultEditMutation(visitId, "edit/save", station);
 
-export function useRemoveOrderedTest(visitId) {
+function useOrderedTestMutation(visitId, mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ orderId, testId }) =>
-      (await api.post(`${base(visitId)}/tests/${orderId}/remove`, { testId })).data,
+    mutationFn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor", "consult", visitId] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
     },
   });
 }
+
+export const useRemoveOrderedTest = (visitId) =>
+  useOrderedTestMutation(
+    visitId,
+    async ({ orderId, ...body }) =>
+      (await api.post(`${base(visitId)}/tests/${orderId}/remove`, body)).data,
+  );
+
+export const useSaveOrderNote = (visitId) =>
+  useOrderedTestMutation(
+    visitId,
+    async ({ orderId, note }) =>
+      (await api.put(`${base(visitId)}/tests/${orderId}/note`, { note })).data,
+  );

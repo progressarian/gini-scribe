@@ -16,7 +16,16 @@ const hhmm = (iso) =>
 
 const listed = (names) => (names?.length ? names.join(", ") : "");
 
-export function EditPrescriptionButton({ visitId, onToast, station = "doctor" }) {
+const shortDay = (iso) =>
+  iso
+    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+
+export function EditPrescriptionButton({ visitId, onToast, onOpened, station = "doctor" }) {
   const open = useOpenConsultEdit(visitId, station);
   return (
     <button
@@ -25,12 +34,15 @@ export function EditPrescriptionButton({ visitId, onToast, station = "doctor" })
       disabled={open.isPending}
       onClick={() =>
         open.mutate(undefined, {
-          onSuccess: () => onToast("✎ Editing — the patient stays where they are until you save"),
+          onSuccess: () => {
+            onToast("✎ Editing — the patient stays where they are until you save");
+            onOpened?.();
+          },
           onError: (e) => onToast(e?.response?.data?.error || "Could not open this for editing"),
         })
       }
     >
-      {open.isPending ? "Opening…" : "✎ Edit prescription"}
+      {open.isPending ? "Opening…" : "✎ Edit medicines"}
     </button>
   );
 }
@@ -75,6 +87,7 @@ export default function ConsultEditBar({
         <div>
           <strong>✎ Editing after finalize</strong>
           <span>
+            {consult.isToday === false ? `Visit of ${shortDay(consult.visitDate)}. ` : ""}
             {consult.statusLabel ? `The patient stays at ${consult.statusLabel}. ` : ""}
             Changes go out only when you save — the prescription PDF is then replaced.
           </span>

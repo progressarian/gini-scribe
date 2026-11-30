@@ -79,7 +79,7 @@ export default function FinalizeBar({
             <div className="tb-hd">
               <div>
                 <div className="tb-name">Finalize and send?</div>
-                <div className="tb-meta">This cannot be undone from here</div>
+                <div className="tb-meta">You can still edit the medicines after finalizing</div>
               </div>
               <button className="tb-cls" onClick={() => setOpen(false)} aria-label="Close">
                 ✕
@@ -115,6 +115,12 @@ export default function FinalizeBar({
                       ↗ {r.label} — letter {r.hasLetter ? "already generated" : "generated now"}
                     </li>
                   ))}
+                  {preview.pendingTests > 0 && (
+                    <li className="fin-warn">
+                      ⏳ {preview.pendingTests} test{preview.pendingTests === 1 ? "" : "s"} still
+                      pending — you can finalize now and update the prescription later
+                    </li>
+                  )}
                   {preview.outOfStock.length > 0 && (
                     <li className="fin-warn">
                       ⚠ Out of stock: {preview.outOfStock.join(", ")} — the pharmacy will be warned

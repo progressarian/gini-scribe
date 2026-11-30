@@ -8,6 +8,7 @@ import FullscreenButton from "../../components/giniflow/FullscreenButton";
 import useFullscreen from "../../hooks/useFullscreen";
 import useAuthStore from "../../stores/authStore";
 import { normalizeRole, ROLES } from "../../../shared/permissions";
+import EarlierPrescriptions from "./EarlierPrescriptions";
 
 // The consultant's day list — gini-doctor-v3.html.
 //
@@ -43,7 +44,13 @@ const GROUPS = [
   { key: "resultsReady", icon: "⏳", title: "Results ready", sub: "waiting for me" },
   { key: "pipeline", icon: "🔵", title: "In pipeline", sub: "not ready yet" },
   { key: "done", icon: "✅", title: "Done today", sub: "" },
+  { key: "earlier", icon: "🗓️", title: "Earlier days", sub: "tests pending or new reports" },
 ];
+
+const HIDDEN_WHEN_EMPTY = ["done", "earlier"];
+
+const shortDay = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 const useTick = (intervalMs = 1000) => {
   const [now, setNow] = useState(() => Date.now());
@@ -146,9 +153,10 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
     0;
   const tone =
     group === "done" || card.pausedAt ? "neutral" : budgetColour(waited, card.waitBudget);
+  const earlier = !!card.visitDay;
   const chip = PRIORITY_CHIP[card.priority];
   const badge = CATEGORY_BADGE[card.category];
-  const missing = card.results.status === "missing";
+  const missing = card.results.status === "missing" && !card.testsOptional;
 
   // An anchor, not a button, because this navigates to a URL.
   //
@@ -172,7 +180,9 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
         onOpen(card);
       }}
     >
-      <div className="dc-time">{card.appointmentTime || "—"}</div>
+      <div className="dc-time">
+        {earlier ? shortDay(card.visitDay) : card.appointmentTime || "—"}
+      </div>
       <div className="dc-av">{initials(card.name)}</div>
       <div className="dc-main">
         <div className="dc-name">
@@ -180,7 +190,7 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
           {chip && <span className={`si-pri ${chip.cls}`}>{chip.label}</span>}
           {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
           <StabilityChip stability={card.stability} />
-          <span className="dc-visit">Visit {card.visitNumber ?? "—"}</span>
+          {!earlier && <span className="dc-visit">Visit {card.visitNumber ?? "—"}</span>}
         </div>
         <div className="dc-meta">
           {card.age}
@@ -213,13 +223,15 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
         </div>
       </div>
       <div className="dc-right">
-        <span className={`si-tmr si-tmr-${tone}`}>
-          {card.pausedAt ? "⏸ on break" : `⏱ ${waited}m`}
-        </span>
+        {!earlier && (
+          <span className={`si-tmr si-tmr-${tone}`}>
+            {card.pausedAt ? "⏸ on break" : `⏱ ${waited}m`}
+          </span>
+        )}
         <span className="dc-state">
           {group === "withMe"
             ? "in room"
-            : group === "done"
+            : group === "done" || earlier
               ? card.statusLabel
               : missing
                 ? "blocked"
@@ -361,7 +373,7 @@ export default function DoctorStationPage() {
         {isLoading && !data && <div className="sq-foot">Loading the day…</div>}
         {GROUPS.map((g) => {
           const list = groups[g.key] || [];
-          if (!list.length && g.key === "done") return null;
+          if (!list.length && HIDDEN_WHEN_EMPTY.includes(g.key)) return null;
           // Only ever populated on the All scope, so an empty heading on "My
           // patients" would be a permanent piece of furniture saying nothing.
           if (!list.length && g.key === "withOtherDoctor") return null;
@@ -434,6 +446,7 @@ export default function DoctorStationPage() {
             </section>
           );
         })}
+        {!rxMo && <EarlierPrescriptions search={debounced} initials={initials} />}
         {secondConsults.length > 0 && (
           <section className="dgroup">
             <GroupHead

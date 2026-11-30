@@ -24,7 +24,8 @@ import {
   urgentCancelReasonLabel,
 } from "../../../shared/testCancelReasons.js";
 
-import { TESTS_HOLD_SQL } from "./testsHold.js";
+import { TESTS_HOLD_SQL, mayLeaveWithTestsOpen, testsOptional } from "./testsHold.js";
+import { assertStationFree } from "./stationLock.js";
 
 import { skipsChiefStop, syncFromStatus } from "./journey.js";
 import { assertCoordinatorDone, syncHoldIn } from "./coordinatorHold.js";
@@ -72,6 +73,7 @@ export const NO_CHIEF_STEP_REASON = "plan_has_no_chief_step";
 const CHIEF_STATUSES = ["sd_pending", "with_sd"];
 
 const DOCTOR_STATUSES = ["sd_pending", "with_sd", "ready_for_doctor", "with_doctor"];
+const CONSULTANT_STATUSES = ["ready_for_doctor", "with_doctor"];
 const REPORTED_SAMPLE_STATUSES = [
   ...new Set([
     ...FLOOR_DONE_LAB_STATUSES,
@@ -84,6 +86,12 @@ const QUEUED_WITHOUT_CHIEF_SQL = `COALESCE(meta->>'reason', '') <> '${NO_CHIEF_S
 async function assertReportsAreIn(client, visitId, toStatus, meta) {
   if (!DOCTOR_STATUSES.includes(toStatus)) return;
   if (toStatus === "ready_for_doctor" && meta?.reason === NO_CHIEF_STEP_REASON) return;
+  if (CONSULTANT_STATUSES.includes(toStatus) && (await testsOptional(client, visitId))) {
+    if (toStatus === "with_doctor") {
+      await assertStationFree(client, visitId, "doctor", "call them in");
+    }
+    return;
+  }
   const { rows: been } = await client.query(
     `SELECT 1 FROM giniflow_visit_events
       WHERE visit_id = $1 AND status = ANY($2::text[]) AND ${QUEUED_WITHOUT_CHIEF_SQL} LIMIT 1`,
@@ -130,7 +138,7 @@ const openTestCount = async (client, visitId) => {
 async function assertNoExitWithTestsOpen(client, visitId, toStatus, actorRole) {
   if (!TERMINAL_STATUSES.includes(toStatus) || actorRole === "system") return;
   const pending = await openTestCount(client, visitId);
-  if (pending > 0) {
+  if (pending > 0 && !(await mayLeaveWithTestsOpen(client, visitId))) {
     throw Object.assign(
       new Error(
         `${pending} test${pending === 1 ? "" : "s"} still open — finish or remove ${pending === 1 ? "it" : "them"} before the patient leaves`,
@@ -908,6 +916,13 @@ export async function getStationTimes(
     .map(({ rank, ...entry }) => entry);
 
   return withMarkers;
+}
+
+export async function visitIsOpen(db, visitId) {
+  const { rows } = await db.query(`SELECT current_status FROM giniflow_visits WHERE id = $1`, [
+    visitId,
+  ]);
+  return rows.length > 0 && !isTerminalStatus(rows[0].current_status);
 }
 
 export async function pauseVisitTx(

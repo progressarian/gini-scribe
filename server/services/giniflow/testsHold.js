@@ -4,6 +4,80 @@ import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { labOnlyPredicate } from "./labOnlyVisits.js";
 import { NURSE_RAPID_TESTS } from "../../../shared/nurseTests.js";
 import { CASE_ACTION_VERBS } from "../../../shared/labStages.js";
+import { directConsultSql } from "../../../shared/directConsult.js";
+
+const SEEN_BY_DOCTOR_STATUSES = [
+  "doctor_done",
+  "rx_pending",
+  "with_rx",
+  "pharmacy_pending",
+  "dispensed",
+];
+
+export const TESTS_OPTIONAL_SQL = (v = "v") =>
+  directConsultSql(
+    `COALESCE((SELECT od.name FROM doctors od WHERE od.id = ${v}.assigned_doctor_id),
+              (SELECT oa.doctor_name FROM appointments oa WHERE oa.id = ${v}.appointment_id))`,
+  );
+
+export async function testsOptional(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT ${TESTS_OPTIONAL_SQL("v")} AS tests_optional
+       FROM giniflow_visits v WHERE v.id = $1`,
+    [visitId],
+  );
+  return !!rows[0]?.tests_optional;
+}
+
+export const testsNoLongerHold = (row) =>
+  !!row.tests_optional && SEEN_BY_DOCTOR_STATUSES.includes(row.current_status);
+
+const NEVER_CLOCKED_ON_TESTS = ["ready_for_doctor", "with_doctor", ...SEEN_BY_DOCTOR_STATUSES];
+
+const SCRIBE_FINALIZED_SQL = (v) =>
+  `EXISTS (SELECT 1 FROM giniflow_visit_events fe
+            WHERE fe.visit_id = ${v}.id AND fe.meta->>'source' = 'consult_finalize'
+              AND fe.meta ? 'consultation_id')`;
+
+export const CARRIED_ORDER_SQL = (o, day) =>
+  `(${o}.sample_status NOT IN ('uploaded', 'reported', 'sent_outside', 'cancelled')
+    OR (${o}.updated_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}::date)`;
+
+export const ORDER_RESULT_DATE_SQL = (o, v) =>
+  `(CASE WHEN ${TESTS_OPTIONAL_SQL(v)}
+         THEN COALESCE(
+                (SELECT (min(se.occurred_at) AT TIME ZONE 'Asia/Kolkata')::date
+                   FROM giniflow_lab_order_events se
+                  WHERE se.lab_order_id = ${o}.id AND se.track = 'sample'
+                    AND se.status IN ('sample_collected', 'in_progress', 'uploaded', 'reported')),
+                GREATEST(${v}.visit_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date))
+         ELSE ${v}.visit_date END)::text`;
+
+export async function openTestVisitIds(db, day) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT v.id
+       FROM giniflow_lab_orders o
+       JOIN giniflow_visits v ON v.id = o.visit_id
+      WHERE o.urgency = 'today'
+        AND ${CARRIED_ORDER_SQL("o", "$1")}
+        AND $1::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        AND v.visit_date < $1::date
+        AND v.current_status NOT IN ('no_show', 'cancelled')
+        AND ${SCRIBE_FINALIZED_SQL("v")}
+        AND ${TESTS_OPTIONAL_SQL("v")}`,
+    [day],
+  );
+  return rows.map((row) => row.id);
+}
+
+export async function mayLeaveWithTestsOpen(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT ${TESTS_OPTIONAL_SQL("v")} AND ${SCRIBE_FINALIZED_SQL("v")} AS may_leave
+       FROM giniflow_visits v WHERE v.id = $1`,
+    [visitId],
+  );
+  return !!rows[0]?.may_leave;
+}
 
 export const DOCTOR_LEG_STATUSES = [
   "vitals_done",
@@ -163,7 +237,10 @@ export const TESTS_HOLD_SQL = (v = "v", p = "p") => `
 const WAITS_FOR_TESTS_STATUSES = [...DOCTOR_LEG_STATUSES, "rx_pending"];
 
 export const chiefWaitClock = (row) => {
-  if (!WAITS_FOR_TESTS_STATUSES.includes(row.current_status)) {
+  if (
+    !WAITS_FOR_TESTS_STATUSES.includes(row.current_status) ||
+    (row.tests_optional && NEVER_CLOCKED_ON_TESTS.includes(row.current_status))
+  ) {
     return { heldForTests: false, since: row.status_since };
   }
   const heldForTests = row.tests_pending > 0;

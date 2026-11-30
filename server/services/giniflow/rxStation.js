@@ -17,7 +17,7 @@ import {
   AMENDED_AFTER_EXPLAINED_SQL,
 } from "./rxFollowups.js";
 import { holdsForVisits } from "./coordinatorHold.js";
-import { TESTS_HOLD_SQL, chiefWaitClock } from "./testsHold.js";
+import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, chiefWaitClock } from "./testsHold.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
 
 const QUEUE_STATUSES = ["doctor_done", "rx_pending", "with_rx"];
@@ -30,6 +30,7 @@ const QUEUE_SQL = `
          last_ev.occurred_at AS status_since,
          hold.tests_pending,
          hold.tests_ready_at,
+         ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
          cons.id AS consultation_id,
          rx.source AS rx_source,
          (rx.id IS NOT NULL AND (rx.source <> 'visit' OR rxchg.last_change IS NULL OR rxchg.last_change <= rx.created_at))
@@ -120,6 +121,7 @@ const toRow = (row, budgetFor, now) => {
     amendedAt: r.amended_at ? new Date(r.amended_at).toISOString() : null,
     amendedAfterExplained: !!r.amended_after_explained,
     online: !!r.online,
+    testsPending: r.tests_optional ? (r.tests_pending ?? 0) : 0,
     since: r.since ? new Date(r.since).toISOString() : null,
     minutes,
     budget,

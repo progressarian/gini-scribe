@@ -19,6 +19,7 @@ import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import StationNotice from "../../components/giniflow/StationNotice";
 import CancelTestControl from "../../components/giniflow/CancelTestControl";
+import TeamNote from "../../components/giniflow/TeamNote";
 import UrgentCancelControl, {
   CancelHeldBadge,
 } from "../../components/giniflow/UrgentCancelControl";
@@ -116,6 +117,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
               .filter(Boolean)
               .join(" · ")}
           </span>
+          <TeamNote note={order.teamNote} />
           {order.blockedReason && (
             <span className="mc-blocked">
               {order.heldElsewhere ? "🔒" : "⏸"} {order.blockedReason}
@@ -252,6 +254,7 @@ function TestPane({
 
             <div className="dp-sec">
               <div className="dp-sec-title">Update status</div>
+              <TeamNote note={order.teamNote} />
               {order.cancelHeld ? (
                 <CancelHeldBadge />
               ) : order.blockedReason ? (

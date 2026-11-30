@@ -69,7 +69,7 @@ router.post("/convert-heic", async (req, res) => {
 router.get("/doctors", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, name, short_name, specialty, qualification, role, is_chief, vitals_rest, chief_step, direct_consult, COALESCE((to_jsonb(doctors)->>'can_assign_calls')::boolean, FALSE) AS can_assign_calls, COALESCE((to_jsonb(doctors)->>'can_assign_slots')::boolean, FALSE) AS can_assign_slots, COALESCE((to_jsonb(doctors)->>'slot_booking')::boolean, FALSE) AS slot_booking, COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue, COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup, (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id FROM doctors WHERE is_active=true ORDER BY role, name",
+      "SELECT id, name, short_name, specialty, qualification, role, is_chief, vitals_rest, chief_step, direct_consult, COALESCE((to_jsonb(doctors)->>'can_assign_calls')::boolean, FALSE) AS can_assign_calls, COALESCE((to_jsonb(doctors)->>'can_assign_slots')::boolean, FALSE) AS can_assign_slots, COALESCE((to_jsonb(doctors)->>'slot_booking')::boolean, FALSE) AS slot_booking, COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue, COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup, COALESCE((to_jsonb(doctors)->>'rx_hide_history')::boolean, FALSE) AS rx_hide_history, (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id FROM doctors WHERE is_active=true ORDER BY role, name",
     );
     res.json(result.rows);
   } catch (e) {
@@ -323,8 +323,22 @@ const slotBookingReady = columnReady("doctors", "slot_booking");
 const assistsReady = columnReady("doctors", "assists_doctor_id");
 const slotAccessReady = columnReady("doctors", "can_assign_slots");
 const tokenQueueReady = columnReady("doctors", "token_queue");
+const hideHistoryReady = columnReady("doctors", "rx_hide_history");
 const WORKUP_MIGRATION =
   "The History & Examination settings need a database update first. Ask an administrator to run the new-patient workup migration.";
+
+router.get("/doctors/:id/letterhead", requireCapability(CAPABILITIES.ADMIN), async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT qualification, license_no FROM doctors WHERE id = $1`,
+      [Number(req.params.id) || 0],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Doctor not found" });
+    res.json(rows[0]);
+  } catch (e) {
+    handleError(res, e, "Doctor letterhead");
+  }
+});
 
 router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, res) => {
   try {
@@ -339,7 +353,9 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
       can_assign_slots,
       slot_booking,
       new_patient_workup,
+      rx_hide_history,
       assists_doctor_id,
+      license_no,
     } = req.body || {};
     const sets = [];
     const params = [req.params.id];
@@ -437,6 +453,19 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
       sets.push(`new_patient_workup=$${params.length}`);
     }
 
+    if (rx_hide_history !== undefined) {
+      if (typeof rx_hide_history !== "boolean") {
+        return res.status(400).json({ error: "rx_hide_history must be a boolean" });
+      }
+      if (!(await hideHistoryReady()))
+        return res.status(409).json({
+          error:
+            "Leaving history off the prescription needs a database update first. Ask an administrator to run the prescription history migration.",
+        });
+      params.push(rx_hide_history);
+      sets.push(`rx_hide_history=$${params.length}`);
+    }
+
     if (assists_doctor_id !== undefined) {
       const { rows } = await pool.query(`SELECT role FROM doctors WHERE id = $1`, [req.params.id]);
       if (normalizeRole(rows[0]?.role) !== ROLES.RX_MO)
@@ -460,6 +489,18 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
       sets.push(`qualification=$${params.length}`);
     }
 
+    if (license_no !== undefined) {
+      if (license_no !== null && typeof license_no !== "string") {
+        return res.status(400).json({ error: "license_no must be a string" });
+      }
+      const registration = String(license_no ?? "").trim();
+      if (registration.length > 50) {
+        return res.status(400).json({ error: "Keep the registration number under 50 characters" });
+      }
+      params.push(registration || null);
+      sets.push(`license_no=$${params.length}`);
+    }
+
     if (!sets.length) return res.status(400).json({ error: "Nothing to update" });
 
     const r = await pool.query(
@@ -468,6 +509,7 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
                   COALESCE((to_jsonb(doctors)->>'can_assign_slots')::boolean, FALSE) AS can_assign_slots,
                   COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue,
                   COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup,
+                  COALESCE((to_jsonb(doctors)->>'rx_hide_history')::boolean, FALSE) AS rx_hide_history,
                   (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id`,
       params,
     );

@@ -5,37 +5,6 @@ export const REGISTRATION_FILE_KINDS = {
   scheme_card: { docType: "scheme_card", title: "Category card", column: "scheme_card_doc_id" },
 };
 
-const D = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
-  [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
-  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
-  [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
-  [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
-  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
-  [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
-  [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
-  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
-];
-const P = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
-  [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
-  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-  [9, 4, 5, 3, 1, 2, 7, 6, 8, 0],
-  [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
-  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
-  [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
-];
-
-const verhoeffValid = (digits) => {
-  let c = 0;
-  [...digits].reverse().forEach((ch, i) => {
-    c = D[c][P[i % 8][Number(ch)]];
-  });
-  return c === 0;
-};
-
 export const aadhaarDigits = (v) => String(v ?? "").replace(/\D/g, "");
 
 export const formatAadhaar = (v) =>
@@ -43,23 +12,17 @@ export const formatAadhaar = (v) =>
     .slice(0, 12)
     .replace(/(\d{4})(?=\d)/g, "$1 ");
 
-export const isValidAadhaar = (v) => {
-  const d = aadhaarDigits(v);
-  return d.length === 12 && /^[2-9]/.test(d) && verhoeffValid(d);
-};
+export const isValidAadhaar = (v) => aadhaarDigits(v).length === 12;
 
 const filled = (v) => String(v ?? "").trim() !== "";
 
 export const AADHAAR_HINT = "Enter the 12-digit Aadhaar number.";
-export const AADHAAR_CHECK_HINT = "This Aadhaar number isn't valid. Check the digits.";
 
 const CARD_ALWAYS = ["cghs"];
 
 export const schemeNeedsCard = (code, parentCode, requiresRef) =>
   Boolean(code) &&
   (Boolean(requiresRef) || CARD_ALWAYS.includes(code) || CARD_ALWAYS.includes(parentCode));
-
-const aadhaarProblem = (v) => (aadhaarDigits(v).length === 12 ? AADHAAR_CHECK_HINT : AADHAAR_HINT);
 
 const compact = (v) =>
   String(v ?? "")
@@ -103,8 +66,7 @@ export function identityProblems(p, { requiresCard = false, useOtherId = false }
   if (filled(p.scheme_code)) {
     if (requiresCard && !filled(p.scheme_ref)) problems.scheme_ref = "Enter the card number.";
     else if (requiresCard && !isValidCardNumber(p.scheme_ref)) problems.scheme_ref = CARD_HINT;
-    if (filled(p.aadhaar) && !isValidAadhaar(p.aadhaar))
-      problems.aadhaar = aadhaarProblem(p.aadhaar);
+    if (filled(p.aadhaar) && !isValidAadhaar(p.aadhaar)) problems.aadhaar = AADHAAR_HINT;
     return problems;
   }
   if (useOtherId || (!filled(p.aadhaar) && filled(p.govt_id))) {
@@ -114,7 +76,7 @@ export function identityProblems(p, { requiresCard = false, useOtherId = false }
       problems.govt_id = govtIdHint(p.govt_id_type);
     return problems;
   }
-  if (filled(p.aadhaar) && !isValidAadhaar(p.aadhaar)) problems.aadhaar = aadhaarProblem(p.aadhaar);
+  if (filled(p.aadhaar) && !isValidAadhaar(p.aadhaar)) problems.aadhaar = AADHAAR_HINT;
   return problems;
 }
 

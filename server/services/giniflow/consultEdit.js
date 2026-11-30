@@ -9,6 +9,8 @@ import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
 import { referralsForVisit, generateLetter } from "./referralsStation.js";
 import { applyStandardOrder } from "../medication/rxOrder.js";
+import { TESTS_OPTIONAL_SQL, testsOptional } from "./testsHold.js";
+import { BACK_FOR_TESTS } from "../../../shared/giniflowStatus.js";
 
 const FINALIZED = [
   "doctor_done",
@@ -18,7 +20,10 @@ const FINALIZED = [
   "dispensed",
   "exited",
 ];
+const REOPENABLE_WHEN_TESTS_OPTIONAL = ["abandoned", BACK_FOR_TESTS];
 const REMOVED_REASON = "Removed when the visit was edited";
+const NEWER_PRESCRIPTION =
+  "A newer prescription exists for this patient — make the change in the latest visit";
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const keyOf = (name, match) => String(match || name || "").toUpperCase();
 
@@ -28,6 +33,7 @@ async function lockVisit(client, visitId) {
             v.appointment_id, v.assigned_doctor_id, v.assigned_sd_id,
             (to_jsonb(v)->>'rx_mo_id')::int AS rx_mo_id,
             v.editing_by, v.visit_date = ${IST_TODAY} AS is_today,
+            ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
             (SELECT e.actor_id FROM giniflow_visit_events e
               WHERE e.visit_id = v.id AND e.meta->>'source' = 'consult_finalize'
               ORDER BY e.occurred_at DESC LIMIT 1) AS finalized_by,
@@ -49,11 +55,37 @@ export function mayEdit(visit, actorId, isAdmin) {
   );
 }
 
-function assertEditable(visit, actorId, isAdmin) {
-  if (!FINALIZED.includes(visit.current_status)) {
+export const isFinalizedFor = (status, optional) =>
+  FINALIZED.includes(status) || (!!optional && REOPENABLE_WHEN_TESTS_OPTIONAL.includes(status));
+
+const NEWER_PRESCRIPTION_SQL = `
+  SELECT EXISTS (SELECT 1 FROM consultations c
+                  WHERE c.patient_id = $1 AND c.id > $2 AND c.visit_date >= $3::date)
+      OR EXISTS (SELECT 1 FROM medications m
+                  WHERE m.patient_id = $1 AND m.consultation_id IS DISTINCT FROM $2
+                    AND m.external_doctor IS NULL
+                    AND GREATEST(m.started_date, m.last_prescribed_date, m.stopped_date)
+                        > $3::date)
+      OR EXISTS (SELECT 1 FROM giniflow_visits lv
+                  WHERE lv.patient_id = $1 AND lv.visit_date > $3::date
+                    AND (lv.current_status IN ('with_sd', 'with_doctor')
+                         OR EXISTS (SELECT 1 FROM giniflow_rx_items li WHERE li.visit_id = lv.id)))
+      AS newer`;
+
+async function hasNewerPrescription(db, visit) {
+  const { rows } = await db.query(NEWER_PRESCRIPTION_SQL, [
+    visit.patient_id,
+    visit.consultation_id,
+    visit.visit_date,
+  ]);
+  return !!rows[0]?.newer;
+}
+
+async function assertEditable(db, visit, actorId, isAdmin) {
+  if (!isFinalizedFor(visit.current_status, visit.tests_optional)) {
     throw fail(409, "This consultation is not finalized yet — finish it the normal way");
   }
-  if (!visit.is_today) {
+  if (!visit.is_today && !visit.tests_optional) {
     throw fail(409, "Only today's consultations can be edited — correct older ones on the chart");
   }
   if (!visit.consultation_id) {
@@ -61,6 +93,9 @@ function assertEditable(visit, actorId, isAdmin) {
   }
   if (!mayEdit(visit, actorId, isAdmin)) {
     throw fail(403, "Only the consultant or Chief who saw this patient can edit it");
+  }
+  if (!visit.is_today && (await hasNewerPrescription(db, visit))) {
+    throw fail(409, NEWER_PRESCRIPTION);
   }
 }
 
@@ -82,7 +117,7 @@ async function inTransaction(db, work) {
 export async function openEdit(visitId, { actorId = null, isAdmin = false } = {}, db = pool) {
   return inTransaction(db, async (client) => {
     const visit = await lockVisit(client, visitId);
-    assertEditable(visit, actorId, isAdmin);
+    await assertEditable(client, visit, actorId, isAdmin);
     if (visit.editing_by != null) {
       if (Number(visit.editing_by) === Number(actorId) || isAdmin) return { editing: true };
       throw fail(409, "Someone else is already editing this consultation");
@@ -174,9 +209,22 @@ export async function saveEdit(
   await inTransaction(db, async (client) => {
     visit = await lockVisit(client, visitId);
     if (visit.editing_by == null) {
-      throw fail(409, "This consultation is not open for editing — press Edit prescription first");
+      throw fail(409, "This consultation is not open for editing — press Edit medicines first");
     }
-    assertEditable(visit, actorId, isAdmin);
+    await assertEditable(client, visit, actorId, isAdmin);
+    const { rows: clock } = await client.query(`SELECT ${IST_TODAY}::text AS today`);
+    const editDate = clock[0].today;
+
+    if (!visit.is_today) {
+      const { rows: plan } = await client.query(
+        `SELECT 1 FROM giniflow_care_plans
+          WHERE visit_id = $1 AND next_visit_date >= $2::date`,
+        [visitId, editDate],
+      );
+      if (!plan.length) {
+        throw fail(409, "Set a next visit date of today or later before saving the changes");
+      }
+    }
 
     if (requireNextVisit) {
       const { rows: plan } = await client.query(
@@ -218,8 +266,9 @@ export async function saveEdit(
     await writeMedicines(client, {
       patientId: visit.patient_id,
       consultationId: visit.consultation_id,
-      visitDate: visit.visit_date,
+      visitDate: editDate,
       items,
+      replace: true,
     });
 
     const kept = items
@@ -242,7 +291,7 @@ export async function saveEdit(
             SET is_active = false, stopped_date = $2::date, stop_reason = $3,
                 change_type = 'stopped', updated_at = NOW()
           WHERE id = ANY($1::int[]) AND is_active = true`,
-        [dropped, visit.visit_date, REMOVED_REASON],
+        [dropped, editDate, REMOVED_REASON],
       );
     }
 
@@ -301,7 +350,7 @@ export async function saveEditNextVisit(
     if (visit.editing_by == null || (!isAdmin && Number(visit.editing_by) !== Number(actorId))) {
       throw fail(
         403,
-        "Press Edit prescription first — the next visit can be changed only while you edit",
+        "Press Edit medicines first — the next visit can be changed only while you edit",
       );
     }
     const date = skipSunday(nextVisitDate) || null;
@@ -337,6 +386,26 @@ export async function editingRowOf(itemId, db = pool) {
   return rows.length ? (rows[0].editing_by ?? null) : undefined;
 }
 
+export async function editDayState(visitId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT v.patient_id, v.visit_date::text AS visit_date,
+            v.visit_date = ${IST_TODAY} AS is_today,
+            (SELECT (e.meta->>'consultation_id')::int FROM giniflow_visit_events e
+              WHERE e.visit_id = v.id AND e.meta ? 'consultation_id'
+              ORDER BY e.occurred_at DESC LIMIT 1) AS consultation_id
+       FROM giniflow_visits v WHERE v.id = $1`,
+    [visitId],
+  );
+  const visit = rows[0];
+  if (!visit) return { allowed: false, newerPrescription: false };
+  if (visit.is_today) return { allowed: true, newerPrescription: false };
+  if (!visit.consultation_id || !(await testsOptional(db, visitId))) {
+    return { allowed: false, newerPrescription: false };
+  }
+  const newer = await hasNewerPrescription(db, visit);
+  return { allowed: !newer, newerPrescription: newer };
+}
+
 export async function editState(visitId, { actorId = null, isAdmin = false } = {}, db = pool) {
   const { rows } = await db.query(
     `SELECT v.current_status, v.assigned_doctor_id, v.assigned_sd_id,
@@ -365,18 +434,16 @@ export async function editState(visitId, { actorId = null, isAdmin = false } = {
   const editing = v.editing_by
     ? { by: v.editing_by, name: v.editing_name, since: v.editing_since }
     : null;
+  const finalized = isFinalizedFor(v.current_status, await testsOptional(db, visitId));
+  const day = await editDayState(visitId, db);
   return {
-    finalized: FINALIZED.includes(v.current_status),
+    finalized,
     scribeRx: !!v.scribe_rx,
     isToday: !!v.is_today,
     editing,
     editingMine: !!editing && (isAdmin || Number(editing.by) === Number(actorId)),
-    canEdit:
-      FINALIZED.includes(v.current_status) &&
-      !!v.scribe_rx &&
-      !!v.is_today &&
-      !editing &&
-      mayEdit(v, actorId, isAdmin),
+    newerPrescription: day.newerPrescription,
+    canEdit: finalized && !!v.scribe_rx && day.allowed && !editing && mayEdit(v, actorId, isAdmin),
     amendedAt: v.amended_at || null,
     nextVisit: { date: v.next_visit_date || "", interval: v.next_visit_interval || "" },
   };

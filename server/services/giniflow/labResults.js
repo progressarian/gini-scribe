@@ -21,6 +21,7 @@ import {
   notANumber,
 } from "../../../shared/labFormula.js";
 import { assertNotHeld } from "./cancelHold.js";
+import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
 import { NOTE_LAB_SOURCES } from "../lab/labSources.js";
 
 const SOURCE = "manual";
@@ -35,7 +36,7 @@ const orderContext = async (orderId, db) => {
     `SELECT o.id, o.kind, o.sample_status, o.report_file_url, o.payment_status,
             ${ORDER_HOME_COLLECTED_SQL("o")} AS home_collected,
             ${RELEASE_APPROVED_SQL("o.visit_id")} AS released,
-            v.id AS visit_id, v.visit_date::text AS visit_date,
+            v.id AS visit_id, ${ORDER_RESULT_DATE_SQL("o", "v")} AS visit_date,
             v.patient_id, v.appointment_id,
             COALESCE(json_agg(t.test_name ORDER BY t.test_name)
                      FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS tests
