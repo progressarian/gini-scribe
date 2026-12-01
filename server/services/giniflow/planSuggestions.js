@@ -232,16 +232,18 @@ export async function decideSuggestion(suggestionId, decision, actorId = null, d
   });
 }
 
-export async function applyChiefNextVisit(client, visitId, actorId = null) {
+export async function applyChiefSuggestions(client, visitId, actorId = null) {
   const { rows } = await client.query(
     `UPDATE giniflow_plan_suggestions
         SET status = 'accepted', decided_by = $2, decided_at = NOW(), updated_at = NOW()
-      WHERE visit_id = $1 AND field = 'next_visit' AND status = 'proposed'
-      RETURNING value`,
+      WHERE visit_id = $1 AND status = 'proposed'
+      RETURNING field, value`,
     [visitId, actorId],
   );
-  if (rows[0]?.value?.date) {
-    await applyToCarePlan(client, visitId, "next_visit", rows[0].value, actorId);
+  for (const { field, value } of rows) {
+    if (value === null) continue;
+    if (field === "next_visit" && !value?.date) continue;
+    await applyToCarePlan(client, visitId, field, value, actorId);
   }
   const { rows: plan } = await client.query(
     `SELECT next_visit_date FROM giniflow_care_plans WHERE visit_id = $1`,
