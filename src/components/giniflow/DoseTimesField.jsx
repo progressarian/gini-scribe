@@ -14,6 +14,8 @@ export const timesOfItem = (item) =>
       ? [item.time_of_day.slice(0, 5)]
       : [];
 
+export const clockOrTiming = (item) => timesOfItem(item).map(timeText).join(", ") || item.timing;
+
 const pad = (n) => String(n).padStart(2, "0");
 
 export const parseTypedTime = (text) => {
