@@ -57,7 +57,7 @@ export async function addExtraReport(
      RETURNING id`,
     [
       order.patient_id,
-      clipText(order.tests ? `Lab report — ${order.tests}` : "Lab report", 200),
+      clipText(order.tests || "Lab report", 200),
       clipText(safeName, 200),
       storagePath,
       MIME_BY_EXT[ext] || mediaType || "application/octet-stream",

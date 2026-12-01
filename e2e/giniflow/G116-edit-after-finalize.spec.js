@@ -213,7 +213,10 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
     expect(patient.amendedAfterExplained).toBe(false);
   });
 
-  test("5. an older visit cannot be edited", async () => {
+  test("5. with 'Prescribe before lab results' off, an older visit cannot be edited", async () => {
+    await query(`UPDATE doctors SET tests_optional = FALSE WHERE id = $1`, [
+      CONSULTANTS.banshali.id,
+    ]);
     await query(`UPDATE giniflow_visits SET visit_date = visit_date - 1 WHERE id = $1`, [
       made.visit,
     ]);
@@ -222,6 +225,24 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
       const res = await doctor.post(`${base()}/edit`);
       expect(res.status()).toBe(409);
       expect((await res.json()).error).toMatch(/today/);
+    } finally {
+      await query(`UPDATE giniflow_visits SET visit_date = visit_date + 1 WHERE id = $1`, [
+        made.visit,
+      ]);
+      await query(`UPDATE doctors SET tests_optional = TRUE WHERE id = $1`, [
+        CONSULTANTS.banshali.id,
+      ]);
+    }
+  });
+
+  test("5b. by default an older visit can be reopened to update it after late results", async () => {
+    await query(`UPDATE giniflow_visits SET visit_date = visit_date - 1 WHERE id = $1`, [
+      made.visit,
+    ]);
+    try {
+      const doctor = await apiAs("banshali");
+      expect((await doctor.post(`${base()}/edit`)).status()).toBe(200);
+      expect((await doctor.post(`${base()}/edit/cancel`)).status()).toBeLessThan(500);
     } finally {
       await query(`UPDATE giniflow_visits SET visit_date = visit_date + 1 WHERE id = $1`, [
         made.visit,
