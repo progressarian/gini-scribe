@@ -2,6 +2,8 @@ import { memo, useState } from "react";
 import { getWarning } from "../../../utils/drugWarnings";
 import { MED_GROUPS, DIABETES_CLASSES, findDrug } from "../../../config/drugDatabase";
 import { WHEN_TO_TAKE_PILLS } from "../../../config/medicationTimings";
+import DoseTimesField, { cleanTimes, fitTimes } from "../../giniflow/DoseTimesField";
+import { slotsForPills } from "../../../../shared/giniflowMedTiming.js";
 
 const DRUG_LIST = [
   "Metformin 500mg",
@@ -131,6 +133,7 @@ const AddMedicationModal = memo(function AddMedicationModal({
   const isSubMed = !!form.parent_medication_id;
   const [timings, setTimings] = useState([]);
   const [timingNote, setTimingNote] = useState("");
+  const [times, setTimes] = useState([]);
   const [weekdays, setWeekdays] = useState([]); // only used when frequency = "Once weekly"
   const [warning, setWarning] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -228,6 +231,7 @@ const AddMedicationModal = memo(function AddMedicationModal({
       timing: timingNote.trim() || null,
       // Canonical patient-facing pills — array for the text[] enum column.
       when_to_take: timings,
+      times_of_day: cleanTimes(times),
       days_of_week: daysOfWeek,
       // Only include relevant fields
       drug_class: showDrugClass ? form.drug_class : null,
@@ -380,7 +384,10 @@ const AddMedicationModal = memo(function AddMedicationModal({
             <select
               className="ms"
               value={form.frequency}
-              onChange={(e) => set("frequency", e.target.value)}
+              onChange={(e) => {
+                set("frequency", e.target.value);
+                setTimes((ts) => fitTimes(ts, e.target.value));
+              }}
             >
               <option value="OD">Once daily (OD)</option>
               <option value="BD">Twice daily (BD)</option>
@@ -429,6 +436,17 @@ const AddMedicationModal = memo(function AddMedicationModal({
             ))}
           </div>
         </div>
+
+        <DoseTimesField
+          value={times}
+          frequency={form.frequency}
+          timingCategories={slotsForPills(timings)}
+          onChange={setTimes}
+          className="mf"
+          headClassName="ml"
+          inputClassName="mi"
+          buttonClassName="btn"
+        />
 
         <div className="mf">
           <label className="ml">

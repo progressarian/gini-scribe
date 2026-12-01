@@ -48,6 +48,7 @@ export default function BillActions({
   const reason = form.value.cancelReason ?? "";
   const setReason = (next) => form.set("cancelReason", next);
 
+  const empty = !bill.lines.length;
   const blockers = finaliseBlockers(bill, { schemes, needsCategory });
   const paidInFull =
     bill.status === "draft" &&
@@ -228,7 +229,7 @@ export default function BillActions({
           </button>
         )}
 
-        {bill.status === "draft" && balanceOf(bill) === 0 && (
+        {bill.status === "draft" && !empty && balanceOf(bill) === 0 && (
           <button
             type="button"
             className="st-btn st-btn-grn"
@@ -280,7 +281,7 @@ export default function BillActions({
         )}
       </div>
 
-      {!!blockers.length && bill.status === "draft" && (
+      {!!blockers.length && bill.status === "draft" && !empty && (
         <ul
           id={`bc-blockers-${bill.id}`}
           className="bc-list"

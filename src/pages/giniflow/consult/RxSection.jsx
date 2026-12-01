@@ -3,7 +3,7 @@ import {
   usePrescription,
   useAddItem,
   useUpdateItem,
-  useRemoveItem,
+  useDeleteItemPermanently,
   usePauseItem,
   useResumeItem,
   useStopItem,
@@ -19,6 +19,13 @@ import {
 import { VoiceBar, VoiceButton } from "../../../components/giniflow/VoiceInput";
 import InteractionPanel from "./InteractionPanel";
 import RemarksField from "../../../components/giniflow/RemarksField";
+import DoseTimesField, {
+  cleanTimes,
+  fitTimes,
+  timesOfItem,
+} from "../../../components/giniflow/DoseTimesField";
+import ConfirmModal from "../../../components/ui/ConfirmModal";
+import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
@@ -158,6 +165,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
     dose: item.dose || "",
     frequency: item.frequency || "",
     timingCategories: timingsOf(item),
+    timesOfDay: timesOfItem(item),
     duration: item.duration || "",
     reason: item.reason || "",
     patientInstruction: item.patient_instruction || "",
@@ -185,7 +193,12 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
           <select
             className="cp-inp"
             value={form.frequency}
-            onChange={(e) => setForm((p) => withDefaultTimings(p, e.target.value))}
+            onChange={(e) =>
+              setForm((p) => ({
+                ...withDefaultTimings(p, e.target.value),
+                timesOfDay: fitTimes(p.timesOfDay, e.target.value),
+              }))
+            }
           >
             <option value="">—</option>
             {FREQUENCIES.map((f) => (
@@ -210,6 +223,12 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
         value={form.timingCategories}
         frequency={form.frequency}
         onChange={(timingCategories) => setForm((p) => ({ ...p, timingCategories }))}
+      />
+      <DoseTimesField
+        value={form.timesOfDay}
+        frequency={form.frequency}
+        timingCategories={form.timingCategories}
+        onChange={(timesOfDay) => setForm((p) => ({ ...p, timesOfDay }))}
       />
       <RemarksField value={form.reason} onChange={(reason) => setForm((p) => ({ ...p, reason }))} />
       <label className="rx-wide">
@@ -253,6 +272,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
               onSave({
                 ...form,
                 timingCategories: form.timingCategories,
+                timesOfDay: cleanTimes(form.timesOfDay),
               })
             }
           >
@@ -297,6 +317,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
     dose: "",
     frequency: "OD",
     timingCategories: DEFAULT_TIMINGS.OD,
+    timesOfDay: [],
     reason: "",
     form: "",
   });
@@ -471,6 +492,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                     ...p,
                     frequency: e.target.value,
                     timingCategories: DEFAULT_TIMINGS[e.target.value] || [],
+                    timesOfDay: fitTimes(p.timesOfDay, e.target.value),
                   }))
                 }
               >
@@ -484,6 +506,12 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             value={form.timingCategories}
             frequency={form.frequency}
             onChange={(timingCategories) => setForm((p) => ({ ...p, timingCategories }))}
+          />
+          <DoseTimesField
+            value={form.timesOfDay}
+            frequency={form.frequency}
+            timingCategories={form.timingCategories}
+            onChange={(timesOfDay) => setForm((p) => ({ ...p, timesOfDay }))}
           />
           <RemarksField
             value={form.reason}
@@ -503,6 +531,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                   changeType: "new",
                   ...form,
                   timingCategories: form.timingCategories,
+                  timesOfDay: cleanTimes(form.timesOfDay),
                 })
               }
             >
@@ -531,6 +560,7 @@ function ExternalMedicineForm({ onAdd, onClose }) {
     dose: "",
     frequency: "",
     timingCategories: [],
+    timesOfDay: [],
     prescriberName: "",
     prescriberHospital: "",
     form: "",
@@ -576,7 +606,12 @@ function ExternalMedicineForm({ onAdd, onClose }) {
           <select
             className="cp-inp"
             value={f.frequency}
-            onChange={(e) => setF((prev) => withDefaultTimings(prev, e.target.value))}
+            onChange={(e) =>
+              setF((prev) => ({
+                ...withDefaultTimings(prev, e.target.value),
+                timesOfDay: fitTimes(prev.timesOfDay, e.target.value),
+              }))
+            }
           >
             <option value="">—</option>
             {FREQUENCIES.map((x) => (
@@ -602,6 +637,12 @@ function ExternalMedicineForm({ onAdd, onClose }) {
         frequency={f.frequency}
         onChange={(timingCategories) => setF((prev) => ({ ...prev, timingCategories }))}
       />
+      <DoseTimesField
+        value={f.timesOfDay}
+        frequency={f.frequency}
+        timingCategories={f.timingCategories}
+        onChange={(timesOfDay) => setF((prev) => ({ ...prev, timesOfDay }))}
+      />
       <RemarksField
         value={f.instructions}
         onChange={(instructions) => setF((prev) => ({ ...prev, instructions }))}
@@ -614,7 +655,7 @@ function ExternalMedicineForm({ onAdd, onClose }) {
           title={ready ? undefined : "The medicine and who prescribed it are both needed"}
           onClick={() => {
             const { formPicked, ...med } = f;
-            onAdd({ ...med, form: med.form || null });
+            onAdd({ ...med, form: med.form || null, timesOfDay: cleanTimes(med.timesOfDay) });
           }}
         >
           Add
@@ -846,7 +887,8 @@ export default function RxSection({
   const { data, isLoading } = usePrescription(visitId, station);
   const add = useAddItem(visitId, station);
   const update = useUpdateItem(visitId, rowStation);
-  const remove = useRemoveItem(visitId, rowStation);
+  const deleteForever = useDeleteItemPermanently(visitId, rowStation);
+  const [deleting, setDeleting] = useState(null);
   const decide = useDecideItem(visitId);
   const addExternal = useAddExternal(visitId);
   const removeExternal = useRemoveExternal(visitId);
@@ -1159,7 +1201,9 @@ export default function RxSection({
                 {timingsOf(item)
                   .map((k) => TIMING_LABEL[k] || k)
                   .join(" · ") || "not set"}
-                {item.time_of_day && <em>{item.time_of_day.slice(0, 5)}</em>}
+                {timesOfItem(item).length > 0 && (
+                  <em>{timesOfItem(item).map(timeText).join(" · ")}</em>
+                )}
               </div>
               <div className="rx-col-for">
                 {item.reason ? <span className="rx-for">{item.reason}</span> : "—"}
@@ -1207,15 +1251,7 @@ export default function RxSection({
                     >
                       Reject
                     </button>
-                  ) : item.change_type === "new" ? (
-                    <button
-                      type="button"
-                      className="ra-btn ra-stop"
-                      onClick={() => remove.mutate(item.id, { onError: fail })}
-                    >
-                      Remove
-                    </button>
-                  ) : (
+                  ) : item.change_type === "new" ? null : (
                     <>
                       {(item.change_type === "paused" || item.change_type === "stopped") && (
                         <button
@@ -1248,6 +1284,20 @@ export default function RxSection({
                         </button>
                       )}
                     </>
+                  )}
+                  {!(item.approval_status === "pending" && !proposing) && (
+                    <button
+                      type="button"
+                      className="ra-btn ra-stop"
+                      aria-label={`Delete ${item.medicine_name} permanently`}
+                      title="Delete permanently — asks before deleting"
+                      onClick={() => {
+                        deleteForever.reset();
+                        setDeleting(item);
+                      }}
+                    >
+                      Delete
+                    </button>
                   )}
                 </div>
               )}
@@ -1331,8 +1381,10 @@ export default function RxSection({
           <div className="rx-main">
             <div className="rx-name">{m.name}</div>
             <div className="rx-meta">
-              {[m.dose, m.frequency, m.timing].filter(Boolean).join(" · ") || "—"} ·{" "}
-              {m.external_doctor}
+              {[m.dose, m.frequency, m.timing, timesOfItem(m).map(timeText).join(", ")]
+                .filter(Boolean)
+                .join(" · ") || "—"}{" "}
+              · {m.external_doctor}
               {m.since_date ? ` · since ${m.since_date}` : ""}
             </div>
             {m.instructions && <div className="rx-sub">{m.instructions}</div>}
@@ -1363,6 +1415,45 @@ export default function RxSection({
           )}
         </div>
       ))}
+
+      <ConfirmModal
+        open={!!deleting}
+        title={deleting ? `Delete ${deleting.medicine_name} permanently?` : ""}
+        message={
+          deleting && (
+            <>
+              <strong>
+                {deleting.medicine_name}
+                {[deleting.dose, deleting.frequency].filter(Boolean).length
+                  ? ` · ${[deleting.dose, deleting.frequency].filter(Boolean).join(" ")}`
+                  : ""}
+              </strong>
+              <br />
+              {deleting.source_medication_id
+                ? "This removes the medicine from this prescription and from the patient's medicine chart. It will not appear in their history and this cannot be undone. If the patient was taking it, use Stop instead so a record is kept."
+                : "This removes the medicine from this prescription. This cannot be undone."}
+            </>
+          )
+        }
+        confirmLabel="Delete permanently"
+        busy={deleteForever.isPending}
+        error={
+          deleteForever.isError
+            ? deleteForever.error?.response?.data?.error ||
+              "The medicine was not deleted. Try again."
+            : null
+        }
+        onCancel={() => setDeleting(null)}
+        onConfirm={() =>
+          deleteForever.mutate(deleting.id, {
+            onSuccess: () => {
+              onToast(`${deleting.medicine_name} deleted permanently`);
+              if (editing === deleting.id) setEditing(null);
+              setDeleting(null);
+            },
+          })
+        }
+      />
     </section>
   );
 }

@@ -1,6 +1,11 @@
 import pool from "../../config/db.js";
 import { stripFormPrefix, canonicalMedKey } from "../medication/normalize.js";
-import { SLOT_ORDER, whenToTakeFor } from "../../../shared/giniflowMedTiming.js";
+import {
+  SLOT_ORDER,
+  whenToTakeFor,
+  defaultTimeFor,
+  cleanClockTimes,
+} from "../../../shared/giniflowMedTiming.js";
 import { applyStandardOrder } from "../medication/rxOrder.js";
 
 export const TIMING_CATEGORIES = [
@@ -22,26 +27,11 @@ export const TIMING_CATEGORIES = [
 ];
 
 export const CHANGE_TYPES = ["continued", "changed", "new", "stopped", "paused"];
-const DEFAULT_TIME = {
-  before_breakfast: "07:30",
-  with_breakfast: "08:00",
-  after_breakfast: "08:30",
-  before_lunch: "13:00",
-  with_lunch: "13:30",
-  after_lunch: "14:00",
-  evening: "17:00",
-  before_dinner: "19:30",
-  with_dinner: "20:00",
-  after_dinner: "21:00",
-  bedtime: "22:00",
-  with_meals: "08:00",
-};
-
-export const defaultTimeFor = (category) => DEFAULT_TIME[category] || null;
+export { defaultTimeFor };
 
 const ITEM_COLUMNS = `id, visit_id, source_medication_id, medicine_name, pharmacy_match,
   composition, dose, previous_dose, frequency, timing, timing_category, timing_categories,
-  time_of_day::text AS time_of_day, route, form, duration, reason,
+  time_of_day::text AS time_of_day, times_of_day, route, form, duration, reason,
   patient_instruction, change_type, stop_reason, resume_on::text AS resume_on,
   drug_class, sort_order,
   proposed_by, approval_status, decided_by, decided_at, decision_note,
@@ -109,7 +99,7 @@ export async function getDraft(visitId, db = pool) {
     // Other doctors' prescriptions. Shown, interaction-flagged, never dispensable.
     db.query(
       `SELECT id, name, composition, dose, frequency, timing, timing_category,
-              time_of_day::text AS time_of_day, external_doctor, clinical_note,
+              time_of_day::text AS time_of_day, times_of_day, external_doctor, clinical_note,
               started_date::text AS since_date, notes, instructions
          FROM medications
         WHERE patient_id = $1 AND is_active = true AND external_doctor IS NOT NULL
@@ -174,11 +164,11 @@ export async function seedDraftOn(client, visitId) {
   const { rows } = await client.query(
     `INSERT INTO giniflow_rx_items
          (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
-          frequency, timing, timing_category, timing_categories, time_of_day, route, form,
-          drug_class, reason, change_type, sort_order)
+          frequency, timing, timing_category, timing_categories, time_of_day, times_of_day,
+          route, form, drug_class, reason, change_type, sort_order)
        SELECT $1, m.id, m.name, m.pharmacy_match, m.composition, m.dose,
               m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
-              m.time_of_day, m.route, m.form,
+              m.time_of_day, m.times_of_day, m.route, m.form,
               m.drug_class, m.clinical_note, 'continued',
               row_number() OVER (ORDER BY m.med_group NULLS LAST, m.name)
          FROM medications m
@@ -207,6 +197,8 @@ export async function seedDraftFromRegimen(visitId, db = pool) {
   }
 }
 
+export const orderTimes = cleanClockTimes;
+
 export const orderSlots = (slots) =>
   [...new Set((slots || []).filter((s) => SLOT_ORDER.has(s)))].sort(
     (a, b) => SLOT_ORDER.get(a) - SLOT_ORDER.get(b),
@@ -219,13 +211,15 @@ const normaliseItem = (item) => {
     item.timingCategories?.length ? item.timingCategories : [item.timingCategory],
   );
   const primary = slots[0] ?? item.timingCategory ?? null;
+  const times = orderTimes(item.timesOfDay);
   return {
     name,
     pharmacyMatch: item.pharmacyMatch || canonicalMedKey(name) || null,
     form: item.form || detectedForm || null,
     timingCategory: primary,
     timingCategories: slots.length ? slots : null,
-    timeOfDay: item.timeOfDay || null,
+    timeOfDay: times[0] || item.timeOfDay || null,
+    timesOfDay: times.length ? times : null,
   };
 };
 
@@ -290,8 +284,9 @@ export async function addItem(visitId, item, db = pool) {
        (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
         previous_dose, frequency, timing, timing_category, timing_categories, time_of_day,
         route, form, duration, reason, patient_instruction, change_type, drug_class,
-        proposed_by, approval_status, sort_order)
+        proposed_by, approval_status, times_of_day, sort_order)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$21::text[],$11::time,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+             $22::text[],
              COALESCE((SELECT MAX(sort_order) + 1 FROM giniflow_rx_items WHERE visit_id = $1), 1))
      RETURNING ${ITEM_COLUMNS}`,
     [
@@ -316,6 +311,7 @@ export async function addItem(visitId, item, db = pool) {
       proposedBy,
       approvalStatus,
       n.timingCategories,
+      n.timesOfDay,
     ],
   );
   await applyStandardOrder(db, visitId);
@@ -326,6 +322,8 @@ export async function updateItem(itemId, patch, db = pool) {
   const slots = orderSlots(
     patch.timingCategories?.length ? patch.timingCategories : [patch.timingCategory],
   );
+  const timesGiven = Array.isArray(patch.timesOfDay);
+  const times = orderTimes(patch.timesOfDay);
   const { rows } = await db.query(
     `UPDATE giniflow_rx_items
         SET dose = COALESCE($2, dose),
@@ -338,7 +336,9 @@ export async function updateItem(itemId, patch, db = pool) {
             frequency = COALESCE($3, frequency),
             timing_category = COALESCE($4, timing_category),
             timing_categories = COALESCE($12::text[], timing_categories),
-            time_of_day = COALESCE($5::time, time_of_day),
+            time_of_day = CASE WHEN $14 THEN ($15::text[])[1]::time
+                               ELSE COALESCE($5::time, time_of_day) END,
+            times_of_day = CASE WHEN $14 THEN $15::text[] ELSE times_of_day END,
             duration = COALESCE($6, duration),
             reason = COALESCE($7, reason),
             patient_instruction = COALESCE($8, patient_instruction),
@@ -371,6 +371,8 @@ export async function updateItem(itemId, patch, db = pool) {
       patch.actorId ?? null,
       slots.length ? slots : null,
       patch.form || null,
+      timesGiven,
+      times.length ? times : null,
     ],
   );
   if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
@@ -384,6 +386,52 @@ export async function removeItem(itemId, db = pool) {
   );
   if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
   return { removed: rows[0].id };
+}
+
+export async function deleteItemPermanently(itemId, db = pool) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT i.id, i.medicine_name, m.id AS medication_id
+         FROM giniflow_rx_items i
+         JOIN giniflow_visits v ON v.id = i.visit_id
+         LEFT JOIN medications m
+           ON m.id = i.source_medication_id AND m.patient_id = v.patient_id
+        WHERE i.id = $1
+        FOR UPDATE OF i`,
+      [itemId],
+    );
+    if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
+    const { medication_id: medicationId, medicine_name: name } = rows[0];
+
+    if (medicationId) {
+      const { rows: history } = await client.query(
+        `SELECT EXISTS (SELECT 1 FROM medicine_collections WHERE medication_id = $1)
+             OR EXISTS (SELECT 1 FROM pharmacy_bill_med_outcomes WHERE medication_id = $1)
+             AS dispensed`,
+        [medicationId],
+      );
+      if (history[0].dispensed) {
+        throw Object.assign(
+          new Error(
+            `${name} has pharmacy history and cannot be deleted permanently — stop it instead`,
+          ),
+          { status: 409 },
+        );
+      }
+    }
+
+    await client.query(`DELETE FROM giniflow_rx_items WHERE id = $1`, [itemId]);
+    if (medicationId) await client.query(`DELETE FROM medications WHERE id = $1`, [medicationId]);
+    await client.query("COMMIT");
+    return { removed: itemId, chartRemoved: !!medicationId };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 export async function pauseItem(itemId, weeks, db = pool) {
@@ -583,19 +631,21 @@ export async function addExternal(patientId, med, db = pool) {
     med.timingCategories?.length ? med.timingCategories : [med.timingCategory],
   );
   const whenToTake = whenToTakeFor(slots);
+  const times = cleanClockTimes(med.timesOfDay);
   const { rows } = await db.query(
     `INSERT INTO medications
        (patient_id, name, pharmacy_match, composition, dose, frequency, timing,
         timing_category, when_to_take, time_of_day, form, external_doctor, med_group,
         interaction_flag, started_date, is_active, is_new, external_specialty,
-        external_hospital, external_condition, instructions)
+        external_hospital, external_condition, instructions, times_of_day)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$17::when_to_take_pill[],$9::time,$10,$11,'external',
-             $12,$13,true,false,$14,$15,$16,$18)
+             $12,$13,true,false,$14,$15,$16,$18,$19::text[])
      ON CONFLICT (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active = true
      DO UPDATE SET dose = EXCLUDED.dose, frequency = EXCLUDED.frequency,
                    timing = EXCLUDED.timing, timing_category = EXCLUDED.timing_category,
                    when_to_take = COALESCE(EXCLUDED.when_to_take, medications.when_to_take),
                    time_of_day = EXCLUDED.time_of_day,
+                   times_of_day = EXCLUDED.times_of_day,
                    form = COALESCE(EXCLUDED.form, medications.form),
                    external_doctor = EXCLUDED.external_doctor,
                    external_specialty = EXCLUDED.external_specialty,
@@ -613,7 +663,7 @@ export async function addExternal(patientId, med, db = pool) {
       med.frequency ?? null,
       med.timing ?? null,
       slots[0] ?? med.timingCategory ?? null,
-      med.timeOfDay || null,
+      times[0] || med.timeOfDay || null,
       form,
       med.prescriberName,
 
@@ -625,6 +675,7 @@ export async function addExternal(patientId, med, db = pool) {
       med.condition ?? null,
       whenToTake.length ? whenToTake : null,
       med.instructions || null,
+      times.length ? times : null,
     ],
   );
   return rows[0];

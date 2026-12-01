@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import { MED_GROUPS, DIABETES_CLASSES } from "../../../config/drugDatabase";
 import { WHEN_TO_TAKE_PILLS, toWhenToTakeArray } from "../../../config/medicationTimings";
+import DoseTimesField, { cleanTimes, fitTimes, timesOfItem } from "../../giniflow/DoseTimesField";
+import { slotsForPills } from "../../../../shared/giniflowMedTiming.js";
 
 const TIMINGS = WHEN_TO_TAKE_PILLS;
 
@@ -122,6 +124,8 @@ const EditMedicationModal = memo(function EditMedicationModal({
   const [sideEffects, setSideEffects] = useState(initialSideEffects);
   const [instructions, setInstructions] = useState(initialInstructions);
   const [timingNote, setTimingNote] = useState(initialTimingNote);
+  const initialTimes = timesOfItem(medication);
+  const [times, setTimes] = useState(initialTimes);
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -174,6 +178,8 @@ const EditMedicationModal = memo(function EditMedicationModal({
         nextWhenToTakeArr.every((v, i) => v === initialWhenToTakeArr[i]);
       if (!sameArr) payload.when_to_take = nextWhenToTakeArr;
       if (nextTimingNote !== initialTimingNote) payload.timing = nextTimingNote;
+      const nextTimes = cleanTimes(times);
+      if (nextTimes.join(",") !== initialTimes.join(",")) payload.times_of_day = nextTimes;
 
       // Mirror the weekday selection into the structured `days_of_week`
       // column so the patient app can filter "Things to do today" without
@@ -362,7 +368,10 @@ const EditMedicationModal = memo(function EditMedicationModal({
             <select
               className="ms"
               value={frequency}
-              onChange={(e) => setFrequency(e.target.value)}
+              onChange={(e) => {
+                setFrequency(e.target.value);
+                setTimes((ts) => fitTimes(ts, e.target.value));
+              }}
               disabled={loading}
             >
               <option value="OD">Once daily (OD)</option>
@@ -426,6 +435,17 @@ const EditMedicationModal = memo(function EditMedicationModal({
             ))}
           </div>
         </div>
+
+        <DoseTimesField
+          value={times}
+          frequency={frequency}
+          timingCategories={slotsForPills([...timings, ...extraTimings])}
+          onChange={setTimes}
+          className="mf"
+          headClassName="ml"
+          inputClassName="mi"
+          buttonClassName="btn"
+        />
 
         <div className="mf">
           <label className="ml">

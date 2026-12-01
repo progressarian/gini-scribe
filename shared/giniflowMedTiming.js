@@ -99,3 +99,33 @@ export const SLOT_TO_WHEN_TO_TAKE = new Map([
 export const whenToTakeFor = (slots) => [
   ...new Set((slots || []).map((s) => SLOT_TO_WHEN_TO_TAKE.get(s)).filter(Boolean)),
 ];
+
+export const DEFAULT_SLOT_TIME = {
+  before_breakfast: "07:30",
+  with_breakfast: "08:00",
+  after_breakfast: "08:30",
+  before_lunch: "13:00",
+  with_lunch: "13:30",
+  after_lunch: "14:00",
+  evening: "17:00",
+  before_dinner: "19:30",
+  with_dinner: "20:00",
+  after_dinner: "21:00",
+  bedtime: "22:00",
+  with_meals: "08:00",
+};
+
+export const defaultTimeFor = (category) => DEFAULT_SLOT_TIME[category] || null;
+
+export const suggestedTimes = (slots) =>
+  [...new Set((slots || []).map(defaultTimeFor).filter(Boolean))].sort();
+
+export const CLOCK_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const cleanClockTimes = (times) =>
+  Array.isArray(times)
+    ? [...new Set(times.filter((t) => typeof t === "string" && CLOCK_TIME_PATTERN.test(t)))].sort()
+    : [];
+
+export const slotsForPills = (pills) =>
+  (pills || []).map((p) => WHEN_TO_TAKE_SLOT.get(String(p).toLowerCase())).filter(Boolean);

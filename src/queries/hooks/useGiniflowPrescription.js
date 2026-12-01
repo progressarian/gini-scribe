@@ -139,6 +139,14 @@ export const useRemoveItem = (visitId, station = "doctor") =>
       (await api.delete(`/api/giniflow/stations/${station}/prescription/items/${itemId}`)).data,
   );
 
+export const useDeleteItemPermanently = (visitId, station = "doctor") =>
+  useDraftMutation(
+    visitId,
+    async (itemId) =>
+      (await api.delete(`/api/giniflow/stations/${station}/prescription/items/${itemId}/permanent`))
+        .data,
+  );
+
 export const useResumeItem = (visitId, station = "doctor") =>
   useDraftMutation(
     visitId,

@@ -33,6 +33,7 @@ const CHART_VALUES_AN_EDIT_REPLACES = [
   "timing",
   "timing_category",
   "time_of_day",
+  "times_of_day",
   "clinical_note",
   "instructions",
 ];
@@ -105,22 +106,24 @@ export async function writeMedicines(
     await client.query(
       `INSERT INTO medications
          (patient_id, consultation_id, name, pharmacy_match, composition, dose, previous_dose,
-          frequency, timing, timing_category, when_to_take, time_of_day, route, form,
-          clinical_note, instructions, drug_class, change_type, is_new, is_active,
+          frequency, timing, timing_category, when_to_take, time_of_day, times_of_day, route,
+          form, clinical_note, instructions, drug_class, change_type, is_new, is_active,
           started_date, last_prescribed_date)
        SELECT $1, $2, t.name, t.pharm, t.composition, t.dose, t.previous_dose,
               t.frequency, t.timing, t.timing_category,
               NULLIF(string_to_array(t.when_to_take, '|'), '{}')::when_to_take_pill[],
-              t.time_of_day::time, t.route, t.form,
+              t.time_of_day::time, NULLIF(string_to_array(t.times_of_day, '|'), '{}'),
+              t.route, t.form,
               t.reason, t.patient_instruction, t.drug_class, t.change_type,
               t.change_type = 'new', true,
               CASE WHEN t.change_type = 'new' THEN $3::date ELSE NULL END, $3::date
          FROM UNNEST($4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[],
                      $10::text[], $11::text[], $12::text[], $13::text[], $14::text[],
-                     $15::text[], $16::text[], $17::text[], $18::text[], $19::text[])
+                     $15::text[], $16::text[], $17::text[], $18::text[], $19::text[],
+                     $20::text[])
               AS t(name, pharm, composition, dose, previous_dose, frequency, timing,
                    timing_category, time_of_day, route, form, reason, patient_instruction,
-                   drug_class, change_type, when_to_take)
+                   drug_class, change_type, when_to_take, times_of_day)
        ON CONFLICT (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active = true
        DO UPDATE SET consultation_id = EXCLUDED.consultation_id,
          ${conflictValue("composition", replace)},
@@ -133,6 +136,7 @@ export async function writeMedicines(
            EXCLUDED.when_to_take,
            ${replace ? UNSLOTTED_WHEN_TO_TAKE : "medications.when_to_take"}),
          ${conflictValue("time_of_day", replace)},
+         ${conflictValue("times_of_day", replace)},
          ${conflictValue("route", replace)},
          ${conflictValue("form", replace)},
          ${conflictValue("clinical_note", replace)},
@@ -163,6 +167,7 @@ export async function writeMedicines(
         active.map((i) => i.drug_class),
         active.map((i) => i.change_type),
         active.map((i) => whenToTakeFor(i.timing_categories).join("|") || null),
+        active.map((i) => (i.times_of_day?.length ? i.times_of_day.join("|") : null)),
       ],
     );
   }
