@@ -523,8 +523,9 @@ function PatientCard({
           <div className="pc-av" style={{ background: avatarColour(card.patientId) }}>
             {initials(card.name)}
           </div>
-          <div className="pc-name">{card.name}</div>
-          <TokenChip token={card.token} />
+          <div className="pc-name" title={card.name}>
+            {card.name}
+          </div>
           {card.priority && card.priority !== "normal" && (
             <span
               className={`pc-pri pri-${card.priority}`}
@@ -566,8 +567,11 @@ function PatientCard({
           </div>
         </div>
         <div className="pc-id">
-          {card.age}
-          {(card.sex || "")[0] || ""} · {card.fileNo || "—"} · Visit {card.visitNumber ?? "—"}
+          <TokenChip token={card.token} className="pc-tok" />
+          <span className="pc-id-t">
+            {card.age}
+            {(card.sex || "")[0] || ""} · {card.fileNo || "—"} · Visit {card.visitNumber ?? "—"}
+          </span>
         </div>
         {!card.labOnly && card.stability && (
           <div className="pc-stab">

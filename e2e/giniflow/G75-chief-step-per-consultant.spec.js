@@ -53,6 +53,7 @@ test.describe.serial("G75 the Chief Endocrinologist step follows the consultant'
   });
 
   test.afterAll(async () => {
+    await query(`UPDATE doctors SET tests_optional = TRUE`);
     await expect
       .poll(async () => {
         await query(`DELETE FROM vitals WHERE patient_id = ANY($1)`, [made]);
@@ -131,7 +132,23 @@ test.describe.serial("G75 the Chief Endocrinologist step follows the consultant'
     expect((await chiefSteps(visit)).every((status) => status !== "pending")).toBe(true);
   });
 
-  test("6. with reports still out, Dr Beant's patient waits in his queue and is called once they land", async () => {
+  test("6. by default Dr Beant can call his patient in with reports still out", async () => {
+    const visit = await arrived("ReportsOptional", CONSULTANTS.beant);
+    await query(
+      `INSERT INTO giniflow_lab_orders (visit_id, urgency, payment_status, amount_total,
+                                        sample_status, kind)
+       VALUES ($1, 'today', 'paid', 650, 'paid', 'lab')`,
+      [visit],
+    );
+    await vitalsTaken(visit);
+    expect(await statusOf(visit)).toBe("ready_for_doctor");
+    await doctor.startConsult(visit, CONSULTANTS.beant.id, db);
+    expect(await statusOf(visit)).toBe("with_doctor");
+    await query(`UPDATE giniflow_visits SET current_status = 'doctor_done' WHERE id = $1`, [visit]);
+  });
+
+  test("6b. with 'Prescribe before lab results' off, Dr Beant's patient waits until reports land", async () => {
+    await query(`UPDATE doctors SET tests_optional = FALSE WHERE id = $1`, [CONSULTANTS.beant.id]);
     const visit = await arrived("ReportsOut", CONSULTANTS.beant);
     const order = (
       await one(
@@ -150,6 +167,7 @@ test.describe.serial("G75 the Chief Endocrinologist step follows the consultant'
     await query(`UPDATE giniflow_lab_orders SET sample_status = 'reported' WHERE id = $1`, [order]);
     await doctor.startConsult(visit, CONSULTANTS.beant.id, db);
     expect(await statusOf(visit)).toBe("with_doctor");
+    await query(`UPDATE doctors SET tests_optional = TRUE WHERE id = $1`, [CONSULTANTS.beant.id]);
   });
 
   test("7. vitals seen in HealthRay never leave Dr Beant's patient in the Chief's column", async () => {

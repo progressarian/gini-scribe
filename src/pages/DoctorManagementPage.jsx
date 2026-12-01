@@ -311,8 +311,21 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="direct_consult"
               checked={doctor.direct_consult === true}
               label="Runs own floor"
-              hint="HealthRay only marks this consultant's patients no-show or cancelled — the floor moves them. Never sends them to the Chief Endocrinologist. A same-day booking with another consultant is an echo referral, and tests ordered during the consult bring the patient back to this consultant. Pending tests never hold these patients: they can be called in, prescribed for and sent home, and the prescription can be updated on a later day."
+              hint="HealthRay only marks this consultant's patients no-show or cancelled — the floor moves them. Never sends them to the Chief Endocrinologist. A same-day booking with another consultant is an echo referral, and tests ordered during the consult bring the patient back to this consultant."
               successText={(on) => `${name} ${on ? "now runs" : "no longer runs"} their own floor`}
+              onSaved={onSaved}
+            />
+          )}
+          {doctor.role === "consultant" && (
+            <ToggleSetting
+              doctor={doctor}
+              field="tests_optional"
+              checked={doctor.tests_optional !== false}
+              label="Prescribe before lab results"
+              hint="Pending tests never hold this consultant's patients: the MO and the consultant can call them in, prescribe and send them home with labs marked pending. When the results come in, the MO and doctor on the visit get a notification and can update the prescription."
+              successText={(on) =>
+                `${name}'s patients ${on ? "no longer wait" : "now wait"} for lab results before the consult`
+              }
               onSaved={onSaved}
             />
           )}

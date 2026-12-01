@@ -1,6 +1,7 @@
 import { createLogger } from "../logger.js";
 import { fetchWithTimeout, createRateLimiter } from "../cron/lowPriority.js";
 import pool from "../../config/db.js";
+import { assertWithinSyncHours } from "./syncHours.js";
 const { log } = createLogger("HealthRay Sync");
 
 const HEALTHRAY_TIMEOUT_MS = 20000;
@@ -230,6 +231,7 @@ async function gatedFetch(
   { slotWaitMs = BILL_MIN_GAP_MS, slotTaken = false } = {},
 ) {
   const billRead = isBillRead(url);
+  assertWithinSyncHours();
   await assertNotBlocked();
   if (billRead) {
     await assertBillReadsAllowed();
@@ -311,6 +313,7 @@ export function getLoginCooldownMs() {
 }
 
 async function healthrayLogin() {
+  assertWithinSyncHours();
   if (loginPromise) return loginPromise;
   loginPromise = doLogin().finally(() => {
     loginPromise = null;
