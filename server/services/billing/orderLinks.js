@@ -41,8 +41,10 @@ export const HELD_AT_RECEPTION = (money) =>
 
 const OPEN_ORDERS_SQL = `
   WITH ordered AS MATERIALIZED (
-    SELECT o.id AS order_id, o.created_at, ${SETTLED_AT_RECEPTION} AS settled, t.test_name
+    SELECT o.id AS order_id, o.created_at,
+           ${SETTLED_AT_RECEPTION} AND ${HELD_AT_RECEPTION("rm")} AS settled, t.test_name
       FROM giniflow_lab_orders o
+      CROSS JOIN LATERAL ${RECEPTION_MONEY_SQL("o")} rm
       JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
      WHERE o.visit_id = $1 AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'),
   matched AS (${TEST_MATCHES_SQL("ARRAY(SELECT test_name FROM ordered)")})
