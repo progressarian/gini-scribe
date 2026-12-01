@@ -697,10 +697,26 @@
 
 /* The prototype's identity line under the patient name (26M · P_51200 · Visit 19). */
 .gf .pc-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 9px;
   color: var(--ink4);
   margin-bottom: 3px;
   font-family: var(--fm);
+}
+.gf .pc-id-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gf .pc-id .pc-tok {
+  flex-shrink: 0;
+  padding: 0 5px;
+  font-size: 9.5px;
+  line-height: 14px;
 }
 .gf .pc-stab {
   display: flex;

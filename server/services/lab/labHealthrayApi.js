@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { createLogger } from "../logger.js";
 import { fetchWithTimeout, createRateLimiter } from "../cron/lowPriority.js";
+import { assertWithinSyncHours } from "../healthray/syncHours.js";
 const { log } = createLogger("Lab Auth");
 
 const LAB_API_BASE = "https://labapi.healthray.com/api/v1";
@@ -12,6 +13,7 @@ const labLimiter = createRateLimiter({
   maxConcurrent: Number(process.env.LAB_HEALTHRAY_MAX_CONCURRENT) || 1,
 });
 async function gatedFetch(url, options, timeoutMs) {
+  assertWithinSyncHours();
   const release = await labLimiter.acquire();
   try {
     return await fetchWithTimeout(url, options, timeoutMs);
@@ -150,6 +152,7 @@ const LAB_HEADERS = () => ({
   "x-healthray-access-token": accessToken,
 });
 export async function labLogin() {
+  assertWithinSyncHours();
   if (loginInFlight) return loginInFlight;
   loginInFlight = doLogin().finally(() => {
     loginInFlight = null;
@@ -239,6 +242,7 @@ async function ensureFreshTokens() {
 
 // ── Core fetch with auto-retry on 401 ───────────────────────────────────────
 async function labFetch(path, isRetry = false) {
+  assertWithinSyncHours();
   await loadPersistedCooldown();
   if (isBackingOff()) {
     throw new Error(
@@ -343,6 +347,7 @@ async function getBrowser() {
 }
 
 export async function fetchLabReportPdf(caseUid, caseId) {
+  assertWithinSyncHours();
   await acquirePuppeteerSlot();
   const reportUrl = `https://lab.healthray.com/download-report/pt/1/${caseUid}/${caseId}`;
 

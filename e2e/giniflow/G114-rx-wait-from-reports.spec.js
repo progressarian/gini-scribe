@@ -50,9 +50,11 @@ const rxRowOf = async (visit) =>
 test.describe.serial("G114 the Rx desk wait starts when the reports arrive", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
+    await query(`UPDATE doctors SET tests_optional = FALSE WHERE NOT direct_consult`);
   });
 
   test.afterAll(async () => {
+    await query(`UPDATE doctors SET tests_optional = TRUE`);
     await tearDown(ids);
   });
 

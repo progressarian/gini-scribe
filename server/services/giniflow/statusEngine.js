@@ -73,7 +73,7 @@ export const NO_CHIEF_STEP_REASON = "plan_has_no_chief_step";
 const CHIEF_STATUSES = ["sd_pending", "with_sd"];
 
 const DOCTOR_STATUSES = ["sd_pending", "with_sd", "ready_for_doctor", "with_doctor"];
-const CONSULTANT_STATUSES = ["ready_for_doctor", "with_doctor"];
+const CALLED_IN_STATUSES = ["with_sd", "with_doctor"];
 const REPORTED_SAMPLE_STATUSES = [
   ...new Set([
     ...FLOOR_DONE_LAB_STATUSES,
@@ -86,8 +86,8 @@ const QUEUED_WITHOUT_CHIEF_SQL = `COALESCE(meta->>'reason', '') <> '${NO_CHIEF_S
 async function assertReportsAreIn(client, visitId, toStatus, meta) {
   if (!DOCTOR_STATUSES.includes(toStatus)) return;
   if (toStatus === "ready_for_doctor" && meta?.reason === NO_CHIEF_STEP_REASON) return;
-  if (CONSULTANT_STATUSES.includes(toStatus) && (await testsOptional(client, visitId))) {
-    if (toStatus === "with_doctor") {
+  if (await testsOptional(client, visitId)) {
+    if (CALLED_IN_STATUSES.includes(toStatus)) {
       await assertStationFree(client, visitId, "doctor", "call them in");
     }
     return;

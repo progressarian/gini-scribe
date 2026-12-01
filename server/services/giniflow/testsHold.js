@@ -4,7 +4,9 @@ import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { labOnlyPredicate } from "./labOnlyVisits.js";
 import { NURSE_RAPID_TESTS } from "../../../shared/nurseTests.js";
 import { CASE_ACTION_VERBS } from "../../../shared/labStages.js";
-import { directConsultSql } from "../../../shared/directConsult.js";
+import { directConsultSql, sqlKey } from "../../../shared/directConsult.js";
+
+export const LAB_RESULT_FOLLOW_UP_DAYS = 30;
 
 const SEEN_BY_DOCTOR_STATUSES = [
   "doctor_done",
@@ -14,11 +16,15 @@ const SEEN_BY_DOCTOR_STATUSES = [
   "dispensed",
 ];
 
+const VISIT_DOCTOR_NAME_SQL = (v) =>
+  `COALESCE((SELECT od.name FROM doctors od WHERE od.id = ${v}.assigned_doctor_id),
+            (SELECT oa.doctor_name FROM appointments oa WHERE oa.id = ${v}.appointment_id))`;
+
 export const TESTS_OPTIONAL_SQL = (v = "v") =>
-  directConsultSql(
-    `COALESCE((SELECT od.name FROM doctors od WHERE od.id = ${v}.assigned_doctor_id),
-              (SELECT oa.doctor_name FROM appointments oa WHERE oa.id = ${v}.appointment_id))`,
-  );
+  `(${directConsultSql(VISIT_DOCTOR_NAME_SQL(v))}
+    OR NOT EXISTS (SELECT 1 FROM doctors tod
+                    WHERE NOT COALESCE((to_jsonb(tod)->>'tests_optional')::boolean, TRUE)
+                      AND ${sqlKey("tod.name")} = ${sqlKey(VISIT_DOCTOR_NAME_SQL(v))}))`;
 
 export async function testsOptional(db, visitId) {
   const { rows } = await db.query(
@@ -31,8 +37,6 @@ export async function testsOptional(db, visitId) {
 
 export const testsNoLongerHold = (row) =>
   !!row.tests_optional && SEEN_BY_DOCTOR_STATUSES.includes(row.current_status);
-
-const NEVER_CLOCKED_ON_TESTS = ["ready_for_doctor", "with_doctor", ...SEEN_BY_DOCTOR_STATUSES];
 
 const SCRIBE_FINALIZED_SQL = (v) =>
   `EXISTS (SELECT 1 FROM giniflow_visit_events fe
@@ -259,10 +263,7 @@ export const TESTS_HOLD_SQL = (v = "v", p = "p") => `
 const WAITS_FOR_TESTS_STATUSES = [...DOCTOR_LEG_STATUSES, "rx_pending"];
 
 export const chiefWaitClock = (row) => {
-  if (
-    !WAITS_FOR_TESTS_STATUSES.includes(row.current_status) ||
-    (row.tests_optional && NEVER_CLOCKED_ON_TESTS.includes(row.current_status))
-  ) {
+  if (!WAITS_FOR_TESTS_STATUSES.includes(row.current_status) || row.tests_optional) {
     return { heldForTests: false, since: row.status_since };
   }
   const heldForTests = row.tests_pending > 0;

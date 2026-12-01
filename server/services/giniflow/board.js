@@ -423,6 +423,13 @@ const subtitleFor = (row) => {
   if (row.current_status === "ready_for_doctor" && row.tests_optional && row.tests_pending > 0) {
     return `Tests pending · ${row.doctor_name || "the doctor"} can call them in`;
   }
+  if (
+    ["vitals_done", "sd_pending"].includes(row.current_status) &&
+    row.tests_optional &&
+    row.tests_pending > 0
+  ) {
+    return `Tests pending · ${row.sd_name || "the MO"} can call them in`;
+  }
   if (row.current_status === "with_sd" && row.sd_name) return `${row.sd_name} · workup`;
   if (row.current_status === "with_doctor" && row.doctor_name)
     return `${row.doctor_name} · consult`;

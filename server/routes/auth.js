@@ -69,7 +69,7 @@ router.post("/convert-heic", async (req, res) => {
 router.get("/doctors", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT id, name, short_name, specialty, qualification, role, is_chief, vitals_rest, chief_step, direct_consult, COALESCE((to_jsonb(doctors)->>'can_assign_calls')::boolean, FALSE) AS can_assign_calls, COALESCE((to_jsonb(doctors)->>'can_assign_slots')::boolean, FALSE) AS can_assign_slots, COALESCE((to_jsonb(doctors)->>'slot_booking')::boolean, FALSE) AS slot_booking, COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue, COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup, COALESCE((to_jsonb(doctors)->>'rx_hide_history')::boolean, FALSE) AS rx_hide_history, (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id FROM doctors WHERE is_active=true ORDER BY role, name",
+      "SELECT id, name, short_name, specialty, qualification, role, is_chief, vitals_rest, chief_step, direct_consult, COALESCE((to_jsonb(doctors)->>'can_assign_calls')::boolean, FALSE) AS can_assign_calls, COALESCE((to_jsonb(doctors)->>'can_assign_slots')::boolean, FALSE) AS can_assign_slots, COALESCE((to_jsonb(doctors)->>'slot_booking')::boolean, FALSE) AS slot_booking, COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue, COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup, COALESCE((to_jsonb(doctors)->>'rx_hide_history')::boolean, FALSE) AS rx_hide_history, COALESCE((to_jsonb(doctors)->>'tests_optional')::boolean, TRUE) AS tests_optional, (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id FROM doctors WHERE is_active=true ORDER BY role, name",
     );
     res.json(result.rows);
   } catch (e) {
@@ -349,6 +349,7 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
       chief_step,
       token_queue,
       direct_consult,
+      tests_optional,
       can_assign_calls,
       can_assign_slots,
       slot_booking,
@@ -403,6 +404,14 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
       }
       params.push(direct_consult);
       sets.push(`direct_consult=$${params.length}`);
+    }
+
+    if (tests_optional !== undefined) {
+      if (typeof tests_optional !== "boolean") {
+        return res.status(400).json({ error: "tests_optional must be a boolean" });
+      }
+      params.push(tests_optional);
+      sets.push(`tests_optional=$${params.length}`);
     }
 
     if (can_assign_calls !== undefined) {
@@ -510,6 +519,7 @@ router.patch("/doctors/:id", requireCapability(CAPABILITIES.ADMIN), async (req, 
                   COALESCE((to_jsonb(doctors)->>'token_queue')::boolean, FALSE) AS token_queue,
                   COALESCE((to_jsonb(doctors)->>'new_patient_workup')::boolean, FALSE) AS new_patient_workup,
                   COALESCE((to_jsonb(doctors)->>'rx_hide_history')::boolean, FALSE) AS rx_hide_history,
+                  COALESCE((to_jsonb(doctors)->>'tests_optional')::boolean, TRUE) AS tests_optional,
                   (to_jsonb(doctors)->>'assists_doctor_id')::int AS assists_doctor_id`,
       params,
     );

@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { AUTO_LAB_BILLING_SQL, JOURNEY_STEPS_SQL } from "./stepSql.js";
 import { draftAtCheckIn, linesForOrder } from "../billing/visitLines.js";
-import { outsourcedTestNames } from "../billing/testMatch.js";
+import { outsourcedTestNames, TEST_MATCHES_SQL } from "../billing/testMatch.js";
 import {
   CHAIN,
   STATUS_LABEL,
@@ -421,6 +421,25 @@ const insertSteps = async (client, visitId, steps) => {
 };
 const UNCOLLECTED = UNDRAWN_SAMPLE_STATUSES;
 
+const ALREADY_ON_ORDER_SQL = `
+  WITH asked AS (SELECT DISTINCT unnest($2::text[]) AS test_name),
+  waiting AS (
+    SELECT t.test_name
+      FROM giniflow_lab_orders o
+      JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
+     WHERE o.visit_id = $1 AND o.sample_status = ANY($3) AND t.status <> 'cancelled'),
+  matched AS (
+    SELECT * FROM (${TEST_MATCHES_SQL(
+      "ARRAY(SELECT test_name FROM asked UNION SELECT test_name FROM waiting)",
+    )}) m)
+  SELECT a.test_name
+    FROM asked a
+   WHERE EXISTS (SELECT 1 FROM waiting w WHERE w.test_name = a.test_name)
+      OR EXISTS (SELECT 1 FROM matched am
+                   JOIN matched wm ON wm.catalog_id = am.catalog_id
+                   JOIN waiting w ON w.test_name = wm.test_name
+                  WHERE am.test_name = a.test_name)`;
+
 export const labTestsOf = (steps) => [
   ...new Set(
     steps
@@ -518,13 +537,11 @@ export async function raiseOrdersFromSteps(client, visitId, steps, actorId = nul
       });
     }
 
-    const { rows: already } = await client.query(
-      `SELECT DISTINCT t.test_name
-         FROM giniflow_lab_orders o
-         JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-        WHERE o.visit_id = $1 AND t.test_name = ANY($2) AND o.sample_status = ANY($3)`,
-      [visitId, wantedTests, UNCOLLECTED],
-    );
+    const { rows: already } = await client.query(ALREADY_ON_ORDER_SQL, [
+      visitId,
+      wantedTests,
+      UNCOLLECTED,
+    ]);
     const tests = wantedTests.filter((n) => !already.some((r) => r.test_name === n));
 
     const outsourced = await outsourcedTestNames(client, tests);

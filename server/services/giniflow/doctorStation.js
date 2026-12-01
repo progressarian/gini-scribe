@@ -16,10 +16,15 @@ import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipSunday } from "../../../shared/followUp.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
-import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, getTestsHold, testsOptional } from "./testsHold.js";
+import {
+  LAB_RESULT_FOLLOW_UP_DAYS,
+  TESTS_HOLD_SQL,
+  TESTS_OPTIONAL_SQL,
+  getTestsHold,
+  testsOptional,
+} from "./testsHold.js";
 import { busyElsewhere, busyStations } from "./stationLock.js";
 import { TEAM_NOTE_SQL } from "./orderNotes.js";
-import { directConsultSql } from "../../../shared/directConsult.js";
 import { rxHidesHistory } from "../rxHistorySetting.js";
 
 const QUEUE_STATUSES = [
@@ -196,12 +201,10 @@ const EARLIER_SQL = `
        WHERE o.visit_id = v.id AND o.urgency = 'today'
     ) tests
    WHERE v.visit_date < $1::date
+     AND v.visit_date >= $1::date - ${LAB_RESULT_FOLLOW_UP_DAYS}
      AND $1::date = ${IST_TODAY}
      AND v.current_status = ANY($2::text[])
      AND ($3::int IS NULL OR v.assigned_doctor_id = $3)
-     AND (v.assigned_doctor_id IS NULL
-          OR v.assigned_doctor_id IN (SELECT fd.id FROM doctors fd
-                                       WHERE ${directConsultSql("fd.name")}))
      AND finalized.at IS NOT NULL
      AND NOT COALESCE(p.is_blocked, FALSE)
      AND ${TESTS_OPTIONAL_SQL("v")}

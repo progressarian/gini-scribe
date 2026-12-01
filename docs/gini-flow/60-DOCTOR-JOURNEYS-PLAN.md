@@ -28,9 +28,29 @@ if tests: **Reception (test payment)** → Lab / machine → reports uploaded �
 | When a consultant orders tests the patient stays `with_doctor`, so the lab refuses the draw; only lab steps are added | The consultant's `orderTests` releases the patient the way the MO path does (back to waiting for the doctor, tests pending) and inserts machine steps as well as lab steps. Reception's Payments tab and the payment gate are unchanged. |
 | "Back to Dr Katyal after reports" is implicit                                                                         | The board card and the patient tracker say "Back to Dr Katyal — reports in" once the ordered tests are reported. Superseded: tests no longer hold his patients (see "Tests are optional" below).                                         |
 
-### Tests are optional for a consultant who runs their own floor
+### Tests are optional for every consultant (2026-12-01)
 
-- A visit is test-optional when its assigned consultant (or, if unassigned, the booked one) has "Runs own floor" on. Reassigning to another consultant restores the hold.
+Originally only Dr Katyal ("Runs own floor"). Extended to every doctor and MO: the hospital
+wants all of them able to prescribe without waiting for labs.
+
+- A separate per-consultant setting, "Prescribe before lab results" (`doctors.tests_optional`,
+  migration `2026-12-01_doctor_tests_optional.sql`, default on). "Runs own floor" still implies it.
+- A visit is test-optional unless its assigned consultant (or, if unassigned, the booked one) has
+  the setting off. Reassigning to such a consultant restores the hold.
+- The MO side follows the same rule: the MO can call the patient in (`with_sd`) with tests
+  pending; the MO queue shows them under "Waiting for me" with "Lab pending · N tests" instead of
+  "Awaiting results".
+- When a result arrives after the prescription (order uploaded/reported, or a `lab_results` row
+  for the visit's order or same-day HealthRay case), the worker (`labResultAlerts.js`, every 2 min)
+  raises a bell notification to the visit's consultant, MO (`assigned_sd_id`) and whoever
+  finalized. It is critical when a result is flagged critical, and resolves once the prescription
+  is amended after the result, or after 30 days.
+- The doctor station's "Earlier visits" list (new reports on a past prescription) now covers every
+  consultant, limited to the last 30 days.
+
+Original rules, unchanged:
+
+- The visit's doctor is its assigned consultant, or the booked one if nobody is assigned.
 - The consultant can call the patient in with tests pending, unless the patient is at a lab or machine station at that moment.
 - After finalize the patient can go to Rx explain, pharmacy and exit; unfinished tests stay pending.
 - Pending tests stay on the lab and machine queues on later days. Late results are dated by the day they were collected or run.

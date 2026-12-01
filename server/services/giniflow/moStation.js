@@ -31,7 +31,7 @@ import { getMachines } from "./machineCatalog.js";
 import { machineForTest } from "../../../shared/machineStages.js";
 import { ALLERGY_NOT_ASKED } from "../../../shared/giniflowAllergy.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
-import { TESTS_HOLD_SQL, chiefWaitClock } from "./testsHold.js";
+import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, chiefWaitClock } from "./testsHold.js";
 import {
   CHECKED_IN_SQL,
   PATIENT_SEARCH_SQL,
@@ -88,7 +88,13 @@ const bioChips = (biomarkers) => {
 };
 
 // The line v2 and v3 put on every row: whether there is anything to work from.
-const reportsLine = (resultsStatus, hasBiomarkers) => {
+const reportsLine = (resultsStatus, hasBiomarkers, labPending = 0) => {
+  if (labPending > 0) {
+    return {
+      label: `🧪 Lab pending · ${labPending} test${labPending === 1 ? "" : "s"}`,
+      tone: "a",
+    };
+  }
   if (resultsStatus === "ready") return { label: "✓ Reports complete", tone: "g" };
   if (resultsStatus === "partial") return { label: "Partial results", tone: "a" };
   if (hasBiomarkers) return { label: "✓ Previous reports on file", tone: "g" };
@@ -109,6 +115,7 @@ const QUEUE_SQL = `
          ${QUEUE_TOKEN_SQL("v", "doc")} AS queue_token,
          hold.tests_pending,
          hold.tests_ready_at,
+         ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
          (SELECT count(*)::int FROM giniflow_lab_orders o
            WHERE o.visit_id = v.id AND o.sample_status NOT IN ('uploaded', 'sent_outside')
              AND ${GATING_ORDER_SQL}) AS open_orders,
@@ -188,7 +195,9 @@ const groupOf = (row, sdId) => {
   if (["vitals_done", "sd_pending"].includes(row.current_status)) {
     if (!mine) return "withOtherSd";
     const openLab = row.open_orders + row.open_cases;
-    if (row.results_status !== "ready" && openLab > 0) return "awaitingResults";
+    if (row.results_status !== "ready" && openLab > 0) {
+      return row.tests_optional ? "waitingForMe" : "awaitingResults";
+    }
     if (row.results_status !== "ready" && !row.biomarkers) return "missingReports";
     return "waitingForMe";
   }
@@ -256,7 +265,11 @@ export async function getMoQueue(
       waitBudget: waitBudgetFor(r, budgetFor),
       waitColour: budgetColour(waitMinutes(r, now) ?? 0, waitBudgetFor(r, budgetFor)),
       bios: bioChips(r.biomarkers),
-      reports: reportsLine(r.results_status, !!r.biomarkers),
+      reports: reportsLine(
+        r.results_status,
+        !!r.biomarkers,
+        r.tests_optional ? (r.tests_pending ?? 0) : 0,
+      ),
       compliancePct,
       openOrders: r.open_orders + r.open_cases,
       labStage: r.lab_stage || null,

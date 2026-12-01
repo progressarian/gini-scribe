@@ -659,8 +659,11 @@ export default function MoStationPage() {
   }, [queue]);
 
   const claimed = useRef(new Set());
+  const watching = useRef(new Set());
   useEffect(() => {
     if (!selected || claimed.current.has(selected) || start.isPending) return;
+    if (viewOnly) watching.current.add(selected);
+    if (watching.current.has(selected)) return;
     if (!(queue?.waitingForMe || []).some((r) => r.visitId === selected)) return;
     claimed.current.add(selected);
     start.mutate(selected, {
@@ -849,6 +852,9 @@ export default function MoStationPage() {
   const viewClosed = (visitId) => {
     flushPlan();
     setPinned(false);
+    if ((queue?.withOtherSd || []).some((c) => c.visitId === visitId)) {
+      watching.current.add(visitId);
+    }
     setSelected(visitId);
   };
 

@@ -26,6 +26,7 @@ import { runImportSessionSweep } from "./importSessionSweep.js";
 import { runDocumentRecovery } from "./documentRecovery.js";
 import { runDocumentClassification } from "./documentClassification.js";
 import { getLoginCooldownMs } from "../healthray/client.js";
+import { msUntilSyncHours, describeSyncHours } from "../healthray/syncHours.js";
 import { BATCH_ENABLED, processBatchQueue } from "../batch/batchQueue.js";
 import { BATCH_HANDLERS } from "../batch/handlers.js";
 import { syncAppointmentsToFlow } from "../giniflow/appointmentSync.js";
@@ -33,6 +34,7 @@ import { sweepOutsideStage } from "../giniflow/outsideStage.js";
 import { runMachineSync } from "../giniflow/machineSync.js";
 import { runRequestedHealthrayRefresh } from "../giniflow/healthrayRefresh.js";
 import { autoCategoriseDay } from "../giniflow/triage.js";
+import { raiseLabResultAlerts } from "../giniflow/labResultAlerts.js";
 
 // ── Sync intervals ─────────────────────────────────────────────────────────
 const RECOVERY_INTERVAL_MS = 15 * 60 * 1000;
@@ -142,6 +144,24 @@ function withWatchdog(promise, ms, label) {
   return Promise.race([promise, watchdog]).finally(() => clearTimeout(timer));
 }
 
+const syncHoursPausedLogged = new Set();
+
+function pausedForSyncHours(label, reschedule) {
+  const waitMs = msUntilSyncHours();
+  if (!waitMs) {
+    syncHoursPausedLogged.delete(label);
+    return false;
+  }
+  if (!syncHoursPausedLogged.has(label)) {
+    syncHoursPausedLogged.add(label);
+    console.log(
+      `[Cron] ${label} paused outside ${describeSyncHours()} — resumes in ~${Math.round(waitMs / 60000)}min`,
+    );
+  }
+  reschedule(waitMs);
+  return true;
+}
+
 function todayISTDate() {
   const now = new Date();
   const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
@@ -153,6 +173,7 @@ function scheduleNextStatusSync(delayMs) {
   statusLoopTimeoutId = setTimeout(async () => {
     statusLoopTimeoutId = null;
     if (!statusLoopRunning) return;
+    if (pausedForSyncHours("Status sync", scheduleNextStatusSync)) return;
     const startedAt = Date.now();
     try {
       await withWatchdog(
@@ -184,6 +205,7 @@ function scheduleNextHealthraySync(delayMs) {
   healthrayLoopTimeoutId = setTimeout(async () => {
     healthrayLoopTimeoutId = null;
     if (!healthrayLoopRunning) return;
+    if (pausedForSyncHours("HealthRay sync", scheduleNextHealthraySync)) return;
     const startedAt = Date.now();
     try {
       await withWatchdog(syncTodayWalkingAppointments(), HEALTHRAY_WATCHDOG_MS, "HealthRay sync");
@@ -209,6 +231,7 @@ function scheduleNextPartialRetry(delayMs) {
   partialLoopTimeoutId = setTimeout(async () => {
     partialLoopTimeoutId = null;
     if (!partialLoopRunning) return;
+    if (pausedForSyncHours("Lab partial retry", scheduleNextPartialRetry)) return;
     const startedAt = Date.now();
     try {
       await withWatchdog(retryPartialLabCases(), PARTIAL_WATCHDOG_MS, "Lab partial retry");
@@ -231,6 +254,7 @@ function scheduleNextLabSync(delayMs) {
   labLoopTimeoutId = setTimeout(async () => {
     labLoopTimeoutId = null;
     if (!labLoopRunning) return;
+    if (pausedForSyncHours("Lab sync", scheduleNextLabSync)) return;
     const startedAt = Date.now();
     try {
       await withWatchdog(
@@ -383,6 +407,33 @@ function scheduleNextOutsideSweep(delayMs) {
   }, delayMs);
 }
 
+const LAB_ALERT_BREAK_MS = Number(process.env.GINIFLOW_LAB_ALERT_BREAK_MS) || 2 * 60 * 1000;
+let labAlertRunning = false;
+let labAlertTimeoutId = null;
+
+function scheduleNextLabAlertSweep(delayMs) {
+  if (!labAlertRunning) return;
+  labAlertTimeoutId = setTimeout(async () => {
+    labAlertTimeoutId = null;
+    if (!labAlertRunning) return;
+    try {
+      const r = await withWatchdog(
+        raiseLabResultAlerts(),
+        GINIFLOW_WATCHDOG_MS,
+        "Lab result alerts",
+      );
+      if (r.raised || r.resolved) {
+        console.log(
+          `[Cron] Lab result alerts: ${r.visits} visit(s), ${r.raised} open, ${r.resolved} resolved`,
+        );
+      }
+    } catch (e) {
+      console.error("[Cron] Lab result alerts failed:", e.message);
+    }
+    scheduleNextLabAlertSweep(LAB_ALERT_BREAK_MS);
+  }, delayMs);
+}
+
 let recoveryIntervalId = null;
 let dailyBackfillIntervalId = null;
 let stuckStatusIntervalId = null;
@@ -410,7 +461,7 @@ export function startCronJobs() {
     // Run initial full sync on startup, then enter the continuous today-sync loop
     (async () => {
       try {
-        await syncWalkingAppointments();
+        if (!msUntilSyncHours()) await syncWalkingAppointments();
       } catch (e) {
         console.error("[Cron] Initial sync failed:", e.message);
       }
@@ -487,6 +538,8 @@ export function startCronJobs() {
     scheduleNextTriagePrep(20_000);
     outsideSweepRunning = true;
     scheduleNextOutsideSweep(OUTSIDE_SWEEP_BREAK_MS);
+    labAlertRunning = true;
+    scheduleNextLabAlertSweep(45_000);
     console.log(
       `[Cron] Gini Flow triage prep (tomorrow + categorisation) every ${Math.round(TRIAGE_LOOP_BREAK_MS / 60000)}m`,
     );
@@ -740,6 +793,11 @@ export function stopCronJobs() {
   if (outsideSweepTimeoutId) {
     clearTimeout(outsideSweepTimeoutId);
     outsideSweepTimeoutId = null;
+  }
+  labAlertRunning = false;
+  if (labAlertTimeoutId) {
+    clearTimeout(labAlertTimeoutId);
+    labAlertTimeoutId = null;
   }
   if (healthrayLoopRunning || healthrayLoopTimeoutId) {
     healthrayLoopRunning = false;
