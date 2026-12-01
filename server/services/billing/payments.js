@@ -397,7 +397,8 @@ async function settleOrder(client, bill, orderId, claimShare, ctx) {
     amount_claimed: after.amountClaimed,
     claim_state: after.claimState,
   };
-  if (sameMoney(order, written)) return null;
+  const status = derivePaymentStatus(after);
+  if (sameMoney(order, written) && order.payment_status === status) return null;
   const meta = {
     bill_id: bill.id,
     bill_no: bill.bill_no,
@@ -405,7 +406,7 @@ async function settleOrder(client, bill, orderId, claimShare, ctx) {
     after: written,
     bill_claim: rupeesFromPaise(claim),
   };
-  return writeOrderMoney(client, order, after, derivePaymentStatus(after), ctx, meta);
+  return writeOrderMoney(client, order, after, status, ctx, meta);
 }
 
 async function settledLines(client, bill) {
