@@ -21,6 +21,7 @@ import InteractionPanel from "./InteractionPanel";
 import RemarksField from "../../../components/giniflow/RemarksField";
 import DoseTimesField, {
   cleanTimes,
+  clockOrTiming,
   fitTimes,
   timesOfItem,
 } from "../../../components/giniflow/DoseTimesField";
@@ -869,8 +870,8 @@ function ChartMedicines({ list }) {
             {[
               m.dose,
               m.frequency,
-              m.clinical_note || m.timing,
-              timesOfItem(m).map(timeText).join(", "),
+              m.clinical_note,
+              m.clinical_note && !timesOfItem(m).length ? null : clockOrTiming(m),
             ]
               .filter(Boolean)
               .map((part) => ` · ${part}`)}
@@ -1388,10 +1389,8 @@ export default function RxSection({
           <div className="rx-main">
             <div className="rx-name">{m.name}</div>
             <div className="rx-meta">
-              {[m.dose, m.frequency, m.timing, timesOfItem(m).map(timeText).join(", ")]
-                .filter(Boolean)
-                .join(" · ") || "—"}{" "}
-              · {m.external_doctor}
+              {[m.dose, m.frequency, clockOrTiming(m)].filter(Boolean).join(" · ") || "—"} ·{" "}
+              {m.external_doctor}
               {m.since_date ? ` · since ${m.since_date}` : ""}
             </div>
             {m.instructions && <div className="rx-sub">{m.instructions}</div>}
