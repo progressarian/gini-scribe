@@ -40,10 +40,12 @@ export function finalizeChecklist(check, { canFinalize = false, unsent = [] } = 
   if (!check.nextVisitDate) gate.push("Set the next visit");
   if (check.pending.rxProposals)
     gate.push(
-      `${plural(check.pending.rxProposals, "medicine suggestion")} still waiting for a decision`,
+      `${plural(check.pending.rxProposals, "suggestion")} to the doctor still open — withdraw it, or add the medicine to the prescription`,
     );
   if (check.pending.rxRows)
-    gate.push(`${plural(check.pending.rxRows, "medicine change")} still waiting for approval`);
+    warnings.push(
+      `${plural(check.pending.rxRows, "medicine change")} awaiting approval — approved when you finalize`,
+    );
   if (check.pending.suggestions.length)
     gate.push(
       `Suggestions still waiting for a decision: ${check.pending.suggestions

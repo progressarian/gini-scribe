@@ -7,7 +7,7 @@ import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { LAB_SAMPLE_FLOW, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { finalizeConsult } from "./finalize.js";
 import { applyChiefSuggestions } from "./planSuggestions.js";
-import { seedDraftOn } from "./prescription.js";
+import { seedDraftOn, approvePendingItems } from "./prescription.js";
 import { advanceStatus, budgetColour, reopenResultsForNewOrder } from "./statusEngine.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
 import {
@@ -997,6 +997,21 @@ export async function closeWithoutDoctor(visitId, actorId = null, db = pool) {
     );
     if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
     await applyChiefSuggestions(client, visitId, actorId);
+    await approvePendingItems(client, visitId, actorId);
+    const { rows: openSuggestions } = await client.query(
+      `SELECT medicine_name FROM giniflow_rx_proposals
+        WHERE visit_id = $1 AND status = 'proposed' ORDER BY created_at`,
+      [visitId],
+    );
+    if (openSuggestions.length) {
+      const names = openSuggestions.map((r) => r.medicine_name).join(", ");
+      throw Object.assign(
+        new Error(
+          `Your suggestion to the doctor for ${names} is still open and no doctor will see it — withdraw it, or add the medicine to the prescription`,
+        ),
+        { status: 409, pendingProposals: openSuggestions.length },
+      );
+    }
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
