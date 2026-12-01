@@ -48,7 +48,10 @@ try {
         console.log(`  ${billNo}  ${line.name} → order ${orderId.slice(0, 8)}`);
       }
     }
-    if (linked) await settleTestOrders(client, bill, ctx);
+    for (const settled of await settleTestOrders(client, bill, ctx)) {
+      touched.add(settled.lab_order_id);
+    }
+    if (!linked && !touched.size) console.log(`  ${billNo}  nothing to link or settle`);
   }
 
   const { rows: after } = await client.query(ORDER_STATE_SQL, [[...touched]]);
