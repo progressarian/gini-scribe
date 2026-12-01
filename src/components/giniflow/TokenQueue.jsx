@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import SearchBox from "../ui/SearchBox";
-import Dropdown from "../ui/Dropdown";
 import TimePicker from "../ui/TimePicker";
 import DatePicker from "../DatePicker";
 import Shimmer from "../Shimmer";
@@ -12,7 +11,7 @@ import { istClock } from "../../../shared/homeCollection.js";
 import { parseToken } from "../../../shared/giniflowTokens.js";
 import "./tokenQueue.css";
 
-const EMPTY_FILTERS = { doctorId: "", from: "", to: "", q: "" };
+const EMPTY_FILTERS = { from: "", to: "", q: "" };
 
 function TokenInput({ row }) {
   const errorId = useId();
@@ -177,7 +176,6 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
   const date = fixedDate ?? pickedDate;
   const { data, isLoading, isError, refetch, isFetching } = useTokenQueue({
     date,
-    doctorId: filters.doctorId,
     from: filters.from,
     to: filters.to,
     q,
@@ -188,29 +186,12 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const tokened = rows.filter((r) => r.token != null).length;
 
-  const consultantOptions = [
-    { value: "", label: "All consultants" },
-    ...(data?.consultants ?? []).map((d) => ({ value: String(d.id), label: d.shortName })),
-  ];
-
   return (
     <section
       className={compact ? "tq tq--compact" : "tq"}
       aria-label="Chief Endocrinologist tokens"
     >
       <div className="tq-filters" role="search">
-        <SearchBox
-          value={filters.q}
-          onChange={set("q")}
-          placeholder="Search by patient name, UHID or phone"
-          label="Search patients"
-        />
-        <Dropdown
-          value={filters.doctorId}
-          options={consultantOptions}
-          onChange={set("doctorId")}
-          ariaLabel="Consultant"
-        />
         <TimePicker
           value={filters.from}
           onChange={set("from")}
@@ -240,6 +221,15 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
             Clear filters
           </button>
         )}
+        <div className="tq-filters__search">
+          <SearchBox
+            value={filters.q}
+            onChange={set("q")}
+            placeholder="Search by patient name, UHID or phone"
+            label="Search patients"
+            alwaysOpen
+          />
+        </div>
       </div>
 
       <p className="tq-summary" aria-live="polite">

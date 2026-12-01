@@ -157,12 +157,15 @@ function useDismissable(open, onClose, ref = null) {
     if (!open) return undefined;
     opener.current = document.activeElement;
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      if (document.querySelector("[data-popover-layer]")) return;
+      onClose();
     };
     const onPointerDown = (e) => {
       if (!ref?.current) return;
       if (ref.current.contains(e.target)) return;
-      if (e.target instanceof Element && e.target.closest("[data-gf-toggle]")) return;
+      if (e.target instanceof Element && e.target.closest("[data-gf-toggle], [data-popover-layer]"))
+        return;
       onClose();
     };
     document.addEventListener("keydown", onKey);

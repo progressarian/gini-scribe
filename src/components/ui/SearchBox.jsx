@@ -2,13 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import "./SearchBox.css";
 
-export default function SearchBox({ value, onChange, placeholder, label = "Search" }) {
-  const [open, setOpen] = useState(false);
+export default function SearchBox({
+  value,
+  onChange,
+  placeholder,
+  label = "Search",
+  alwaysOpen = false,
+}) {
+  const [toggled, setOpen] = useState(false);
+  const open = alwaysOpen || toggled;
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (toggled) inputRef.current?.focus();
+  }, [toggled]);
 
   if (!open && !value) {
     return (
@@ -38,6 +45,7 @@ export default function SearchBox({ value, onChange, placeholder, label = "Searc
           setOpen(false);
         }}
         placeholder={placeholder}
+        aria-label={label}
         className="sbox__input"
       />
       {value && (
