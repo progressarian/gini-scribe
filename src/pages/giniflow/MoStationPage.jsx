@@ -623,6 +623,7 @@ export default function MoStationPage() {
     patient?.edit?.nextVisit?.date
   );
   const chiefName = patient?.finalizeUnder || null;
+  const rxLocked = !!patient?.edit?.finalized && !patient?.edit?.editingMine;
   const acts = moActions({ hasNextVisit, finalizeHere: !!chiefName });
   const addProposal = useAddProposal();
   const withdrawProposal = useWithdrawProposal();
@@ -1269,6 +1270,9 @@ export default function MoStationPage() {
                         </span>
                       )}
                       <AmendedNote amendedAt={patient.edit.amendedAt} />
+                      {patient.edit.canEdit && !viewOnly && (
+                        <span className="fin-gap">Press ✎ Edit medicines to make changes.</span>
+                      )}
                       {!patient.edit.scribeRx && (
                         <span className="fin-gap">
                           This prescription was not written in Scribe — change it in HealthRay.
@@ -1491,485 +1495,499 @@ export default function MoStationPage() {
                     </div>
                   </div>
 
-                  <div className="dp-sec">
-                    <div className="dp-sec-title">Diagnoses</div>
-                    <DiagnosisTextBox editor={dx} editable={!viewOnly} onToast={showToast} />
-                  </div>
-
-                  <PatientHistorySection
-                    key={patient.patientId}
-                    patientId={patient.patientId}
-                    variant="mo"
-                    editable
-                    draft={historyDrafts[patient.patientId] ?? null}
-                    onDraftChange={setHistoryDraft}
-                    onSaved={() => showToast(`✓ History saved for ${patient.name}`)}
-                  />
-
-                  {activeMeds.length > 0 && (
+                  <fieldset className="mo-viewonly" disabled={rxLocked}>
                     <div className="dp-sec">
-                      <div className="dp-sec-title">Current medicines</div>
-                      <ul className="mo-meds">
-                        {activeMeds.map((m, i) => (
-                          <li key={`${m.name}-${i}`}>
-                            <strong>{m.name}</strong>
-                            {m.dose ? ` · ${m.dose}` : ""}
-                            {m.frequency ? ` · ${m.frequency}` : ""}
-                            {m.timing ? ` · ${m.timing}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                      {/* Plan §2.4 item 7: a dose proposal made without sight of
-                        what another hospital prescribed is unsafe, and no
-                        external_medicines table exists yet (brief §3, Phase 3). */}
-                      <div className="dp-hint">
-                        This is what Gini prescribed. Medicines from another hospital are not
-                        recorded anywhere — ask before suggesting a change.
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="dp-sec">
-                    <div className="dp-sec-title">
-                      Plan (optional) {savePlan.isPending ? "· saving…" : plan ? "· saved" : ""}
-                    </div>
-                    <textarea
-                      className="mo-plan"
-                      rows={5}
-                      placeholder="What did you find, and what should the doctor know?"
-                      value={plan}
-                      onChange={(e) => onPlanChange(e.target.value)}
-                    />
-                    <div className="mo-dictate">
-                      <VoiceButton
-                        label="🎤 Dictate the plan"
-                        title="Speak the plan — you can edit it before it is added"
-                        onText={appendSpoken}
+                      <div className="dp-sec-title">Diagnoses</div>
+                      <DiagnosisTextBox
+                        editor={dx}
+                        editable={!viewOnly && !rxLocked}
+                        onToast={showToast}
                       />
                     </div>
 
-                    {/* Reads back what the MO wrote and points at the two panels
-                      below — it never adds a test the plan did not name. The
-                      result is shown, not applied: the MO sees what was
-                      understood and can drop any of it. */}
-                    <div className="mo-extract">
-                      <button
-                        type="button"
-                        className="st-btn st-btn-g"
-                        onClick={readPlan}
-                        disabled={!plan.trim() || extractPlan.isPending}
-                      >
-                        {extractPlan.isPending
-                          ? "Reading…"
-                          : "✨ Pull tests & suggestions from my plan"}
-                      </button>
-                    </div>
+                    <PatientHistorySection
+                      key={patient.patientId}
+                      patientId={patient.patientId}
+                      variant="mo"
+                      editable
+                      draft={historyDrafts[patient.patientId] ?? null}
+                      onDraftChange={setHistoryDraft}
+                      onSaved={() => showToast(`✓ History saved for ${patient.name}`)}
+                    />
 
-                    {extracted && (
-                      <div className="mo-xtr">
-                        <div className="mo-xtr-head">From your plan — nothing is saved yet</div>
-                        {extracted.tests?.length > 0 && (
-                          <div className="mo-xtr-row">
-                            <span className="mo-xtr-lbl">Tests</span>
-                            <span className="mo-xtr-vals">{extracted.tests.join(" · ")}</span>
-                          </div>
-                        )}
-                        {extracted.urgency && (
-                          <div className="mo-xtr-row">
-                            <span className="mo-xtr-lbl">When</span>
-                            <span className="mo-xtr-vals">
-                              {(() => {
-                                const u = URGENCY.find((x) => x.key === extracted.urgency);
-                                return u ? `${u.label} — ${u.sub}` : extracted.urgency;
-                              })()}
-                            </span>
-                          </div>
-                        )}
-                        {extracted.proposals?.map((pr, i) => (
-                          <div className="mo-xtr-row" key={`${pr.medicineName}-${i}`}>
-                            <span className="mo-xtr-lbl">{i === 0 ? "Suggest" : ""}</span>
-                            <span className="mo-xtr-vals">
-                              {pr.medicineName}
-                              {pr.fromDose || pr.toDose
-                                ? ` — ${pr.fromDose || "?"} → ${pr.toDose || "?"}`
-                                : ""}
-                              {pr.reason ? ` · ${pr.reason}` : ""}
-                              {i > 0 && <em className="mo-xtr-note"> (add this one by hand)</em>}
-                            </span>
-                          </div>
-                        ))}
-                        {/* Named, not silently dropped: a test the catalogue does
-                          not stock is something the MO has to do something
-                          about, and hiding it would look like it was ordered. */}
-                        {extracted.unmatched?.length > 0 && (
-                          <div className="mo-xtr-row mo-xtr-warn">
-                            <span className="mo-xtr-lbl">Not in the catalogue</span>
-                            <span className="mo-xtr-vals">{extracted.unmatched.join(" · ")}</span>
-                          </div>
-                        )}
-                        <div className="mo-xtr-acts">
-                          <button
-                            type="button"
-                            className="st-btn st-btn-tl"
-                            onClick={applyExtracted}
-                          >
-                            Fill these in
-                          </button>
-                          <button
-                            type="button"
-                            className="st-btn st-btn-g"
-                            onClick={() => setExtracted(null)}
-                          >
-                            Discard
-                          </button>
+                    {activeMeds.length > 0 && (
+                      <div className="dp-sec">
+                        <div className="dp-sec-title">Current medicines</div>
+                        <ul className="mo-meds">
+                          {activeMeds.map((m, i) => (
+                            <li key={`${m.name}-${i}`}>
+                              <strong>{m.name}</strong>
+                              {m.dose ? ` · ${m.dose}` : ""}
+                              {m.frequency ? ` · ${m.frequency}` : ""}
+                              {m.timing ? ` · ${m.timing}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                        {/* Plan §2.4 item 7: a dose proposal made without sight of
+                        what another hospital prescribed is unsafe, and no
+                        external_medicines table exists yet (brief §3, Phase 3). */}
+                        <div className="dp-hint">
+                          This is what Gini prescribed. Medicines from another hospital are not
+                          recorded anywhere — ask before suggesting a change.
                         </div>
                       </div>
                     )}
 
-                    <div className="dp-hint">Optional. Autosaves as you type.</div>
-                  </div>
+                    <div className="dp-sec">
+                      <div className="dp-sec-title">
+                        Plan (optional) {savePlan.isPending ? "· saving…" : plan ? "· saved" : ""}
+                      </div>
+                      <textarea
+                        className="mo-plan"
+                        rows={5}
+                        placeholder="What did you find, and what should the doctor know?"
+                        value={plan}
+                        onChange={(e) => onPlanChange(e.target.value)}
+                      />
+                      <div className="mo-dictate">
+                        <VoiceButton
+                          label="🎤 Dictate the plan"
+                          title="Speak the plan — you can edit it before it is added"
+                          onText={appendSpoken}
+                        />
+                      </div>
 
-                  {/* The MO edits the actual prescription; their rows reach the
+                      {/* Reads back what the MO wrote and points at the two panels
+                      below — it never adds a test the plan did not name. The
+                      result is shown, not applied: the MO sees what was
+                      understood and can drop any of it. */}
+                      <div className="mo-extract">
+                        <button
+                          type="button"
+                          className="st-btn st-btn-g"
+                          onClick={readPlan}
+                          disabled={!plan.trim() || extractPlan.isPending}
+                        >
+                          {extractPlan.isPending
+                            ? "Reading…"
+                            : "✨ Pull tests & suggestions from my plan"}
+                        </button>
+                      </div>
+
+                      {extracted && (
+                        <div className="mo-xtr">
+                          <div className="mo-xtr-head">From your plan — nothing is saved yet</div>
+                          {extracted.tests?.length > 0 && (
+                            <div className="mo-xtr-row">
+                              <span className="mo-xtr-lbl">Tests</span>
+                              <span className="mo-xtr-vals">{extracted.tests.join(" · ")}</span>
+                            </div>
+                          )}
+                          {extracted.urgency && (
+                            <div className="mo-xtr-row">
+                              <span className="mo-xtr-lbl">When</span>
+                              <span className="mo-xtr-vals">
+                                {(() => {
+                                  const u = URGENCY.find((x) => x.key === extracted.urgency);
+                                  return u ? `${u.label} — ${u.sub}` : extracted.urgency;
+                                })()}
+                              </span>
+                            </div>
+                          )}
+                          {extracted.proposals?.map((pr, i) => (
+                            <div className="mo-xtr-row" key={`${pr.medicineName}-${i}`}>
+                              <span className="mo-xtr-lbl">{i === 0 ? "Suggest" : ""}</span>
+                              <span className="mo-xtr-vals">
+                                {pr.medicineName}
+                                {pr.fromDose || pr.toDose
+                                  ? ` — ${pr.fromDose || "?"} → ${pr.toDose || "?"}`
+                                  : ""}
+                                {pr.reason ? ` · ${pr.reason}` : ""}
+                                {i > 0 && <em className="mo-xtr-note"> (add this one by hand)</em>}
+                              </span>
+                            </div>
+                          ))}
+                          {/* Named, not silently dropped: a test the catalogue does
+                          not stock is something the MO has to do something
+                          about, and hiding it would look like it was ordered. */}
+                          {extracted.unmatched?.length > 0 && (
+                            <div className="mo-xtr-row mo-xtr-warn">
+                              <span className="mo-xtr-lbl">Not in the catalogue</span>
+                              <span className="mo-xtr-vals">{extracted.unmatched.join(" · ")}</span>
+                            </div>
+                          )}
+                          <div className="mo-xtr-acts">
+                            <button
+                              type="button"
+                              className="st-btn st-btn-tl"
+                              onClick={applyExtracted}
+                            >
+                              Fill these in
+                            </button>
+                            <button
+                              type="button"
+                              className="st-btn st-btn-g"
+                              onClick={() => setExtracted(null)}
+                            >
+                              Discard
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="dp-hint">Optional. Autosaves as you type.</div>
+                    </div>
+
+                    {/* The MO edits the actual prescription; their rows reach the
                     doctor as proposals to approve, adjust or reject (addendum
                     v1.1 §3). The same section the consultant uses — one inline
                     editor, not a second one that could drift from it. */}
-                  <div className="dp-sec mo-rx">
-                    <VisitSummarySection
-                      visitId={activeId}
-                      station="mo"
-                      readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
-                      onToast={showToast}
-                    />
-                  </div>
-
-                  <div className="dp-sec mo-rx">
-                    <VisitNewPatientWorkup
-                      patientId={patient.patientId}
-                      appointmentId={patient.appointmentId}
-                      mode="auto"
-                      variant="station"
-                    />
-                  </div>
-
-                  <div className="dp-sec mo-rx">
-                    <RxParameterSection
-                      key={activeId}
-                      visitId={activeId}
-                      onPendingSave={setPendingParams}
-                      station="mo"
-                      readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
-                      onToast={showToast}
-                    />
-                  </div>
-
-                  <div className="dp-sec mo-rx">
-                    <RxSection
-                      visitId={activeId}
-                      station="mo"
-                      amending={!!patient.edit?.editingMine}
-                      readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
-                      onToast={showToast}
-                    />
-                  </div>
-
-                  <div className="dp-sec">
-                    <div className="dp-sec-title">💊 Suggest to the doctor</div>
-                    {patient.proposals.length > 0 && (
-                      <ul className="mo-proposals">
-                        {patient.proposals.map((p) => (
-                          <li key={p.id}>
-                            <span>
-                              <strong>{p.medicine_name}</strong>
-                              {p.from_dose ? ` ${p.from_dose} →` : " →"} {p.to_dose}
-                              {p.reason ? ` · ${p.reason}` : ""}
-                            </span>
-                            <button
-                              type="button"
-                              className="prop-x"
-                              aria-label={`Withdraw ${p.medicine_name}`}
-                              onClick={() => withdrawProposal.mutate(p.id)}
-                            >
-                              ✕
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <form className="mo-prop-form" onSubmit={submitProposal}>
-                      <input
-                        list="mo-med-names"
-                        placeholder="Medicine"
-                        value={draft.medicineName}
-                        onChange={(e) => {
-                          const medicineName = e.target.value;
-                          const known = activeMeds.find(
-                            (m) => m.name.toLowerCase() === medicineName.toLowerCase(),
-                          );
-                          setDraft((d) => ({
-                            ...d,
-                            medicineName,
-                            fromDose: known?.dose ?? d.fromDose,
-                          }));
-                        }}
-                      />
-                      <datalist id="mo-med-names">
-                        {activeMeds.map((m, i) => (
-                          <option key={`${m.name}-${i}`} value={m.name} />
-                        ))}
-                      </datalist>
-                      <input
-                        placeholder="From"
-                        value={draft.fromDose}
-                        onChange={(e) => setDraft((d) => ({ ...d, fromDose: e.target.value }))}
-                      />
-                      <input
-                        placeholder="To"
-                        value={draft.toDose}
-                        onChange={(e) => setDraft((d) => ({ ...d, toDose: e.target.value }))}
-                      />
-                      <input
-                        className="prop-reason"
-                        placeholder="Why"
-                        value={draft.reason}
-                        onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}
-                      />
-                      <button
-                        className="st-btn st-btn-tl"
-                        disabled={
-                          addProposal.isPending ||
-                          !draft.medicineName.trim() ||
-                          !draft.toDose.trim()
-                        }
-                      >
-                        Suggest
-                      </button>
-                    </form>
-                    <div className="dp-hint">
-                      A suggestion, not a prescription — the doctor decides. Withdraw it any time
-                      before you hand over.
-                    </div>
-                  </div>
-
-                  {patient.edit?.editingMine ? (
-                    <EditNextVisit
-                      key={activeId}
-                      visitId={activeId}
-                      fromDate={patient.visitDate}
-                      saved={patient.edit.nextVisit}
-                      onToast={showToast}
-                    />
-                  ) : (
-                    <div className="dp-sec mo-suggest">
-                      <div className="dp-sec-title">📝 Suggest advice &amp; care plan</div>
-                      <ChiefSuggestions
+                    <div className="dp-sec mo-rx">
+                      <VisitSummarySection
                         visitId={activeId}
-                        readOnly={patient.status !== "with_sd"}
-                        nextVisitRequired={!!acts.showClose}
+                        station="mo"
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
                         onToast={showToast}
                       />
                     </div>
-                  )}
 
-                  <div className="dp-sec">
-                    <div className="cs-head">
-                      <h2>🔬 Tests to order</h2>
-                      <span className="cs-sub">
-                        panels or individual tests · set when they are needed
-                      </span>
-                      <div className="cs-head-r">
-                        <VoiceButton
-                          small
-                          label="🎤 Voice"
-                          title={'Say: "Order diabetes panel for next visit" or "Add TSH today"'}
-                          onText={(text) => {
-                            setTestFilter(text);
-                            testFilterRef.current?.focus();
+                    <div className="dp-sec mo-rx">
+                      <VisitNewPatientWorkup
+                        patientId={patient.patientId}
+                        appointmentId={patient.appointmentId}
+                        mode="auto"
+                        variant="station"
+                      />
+                    </div>
+
+                    <div className="dp-sec mo-rx">
+                      <RxParameterSection
+                        key={activeId}
+                        visitId={activeId}
+                        onPendingSave={setPendingParams}
+                        station="mo"
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        onToast={showToast}
+                      />
+                    </div>
+
+                    <div className="dp-sec mo-rx">
+                      <RxSection
+                        visitId={activeId}
+                        station="mo"
+                        amending={!!patient.edit?.editingMine}
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        onToast={showToast}
+                      />
+                    </div>
+
+                    <div className="dp-sec">
+                      <div className="dp-sec-title">💊 Suggest to the doctor</div>
+                      {patient.proposals.length > 0 && (
+                        <ul className="mo-proposals">
+                          {patient.proposals.map((p) => (
+                            <li key={p.id}>
+                              <span>
+                                <strong>{p.medicine_name}</strong>
+                                {p.from_dose ? ` ${p.from_dose} →` : " →"} {p.to_dose}
+                                {p.reason ? ` · ${p.reason}` : ""}
+                              </span>
+                              <button
+                                type="button"
+                                className="prop-x"
+                                aria-label={`Withdraw ${p.medicine_name}`}
+                                onClick={() => withdrawProposal.mutate(p.id)}
+                              >
+                                ✕
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <form className="mo-prop-form" onSubmit={submitProposal}>
+                        <input
+                          list="mo-med-names"
+                          placeholder="Medicine"
+                          value={draft.medicineName}
+                          onChange={(e) => {
+                            const medicineName = e.target.value;
+                            const known = activeMeds.find(
+                              (m) => m.name.toLowerCase() === medicineName.toLowerCase(),
+                            );
+                            setDraft((d) => ({
+                              ...d,
+                              medicineName,
+                              fromDose: known?.dose ?? d.fromDose,
+                            }));
                           }}
                         />
+                        <datalist id="mo-med-names">
+                          {activeMeds.map((m, i) => (
+                            <option key={`${m.name}-${i}`} value={m.name} />
+                          ))}
+                        </datalist>
+                        <input
+                          placeholder="From"
+                          value={draft.fromDose}
+                          onChange={(e) => setDraft((d) => ({ ...d, fromDose: e.target.value }))}
+                        />
+                        <input
+                          placeholder="To"
+                          value={draft.toDose}
+                          onChange={(e) => setDraft((d) => ({ ...d, toDose: e.target.value }))}
+                        />
+                        <input
+                          className="prop-reason"
+                          placeholder="Why"
+                          value={draft.reason}
+                          onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}
+                        />
+                        <button
+                          className="st-btn st-btn-tl"
+                          disabled={
+                            addProposal.isPending ||
+                            !draft.medicineName.trim() ||
+                            !draft.toDose.trim()
+                          }
+                        >
+                          Suggest
+                        </button>
+                      </form>
+                      <div className="dp-hint">
+                        A suggestion, not a prescription — the doctor decides. Withdraw it any time
+                        before you hand over.
                       </div>
                     </div>
-                    <div className="cn-head">When are these needed?</div>
-                    <div className="cp-chips">
-                      {URGENCY.map((u) => (
-                        <button
-                          key={u.key}
-                          type="button"
-                          className={urgency === u.key ? "on" : ""}
-                          onClick={() => setUrgency(u.key)}
-                        >
-                          {u.label}
-                          {u.key === "next_visit" && patient.nextVisitDate
-                            ? ` · ${monthLabel(patient.nextVisitDate)}`
-                            : ""}{" "}
-                          <em>— {u.sub}</em>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="cn-head">Quick panels</div>
-                    <div className="tst-panels">
-                      {(catalogue?.panels || []).map((p) => (
-                        <button
-                          key={p.key}
-                          type="button"
-                          className={`tst-panel${p.tests.every((t) => picked.includes(t)) ? " on" : ""}`}
-                          onClick={() => togglePanel(p)}
-                        >
-                          <strong>
-                            {p.icon} {p.label}
-                          </strong>
-                          <em>{p.tests.join(" · ")}</em>
-                          <span>{p.tests.length} tests</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="cn-head tst-head">
-                      {searchingTests
-                        ? "Matching tests"
-                        : showAllTests
-                          ? "All tests"
-                          : "Most used tests"}
-                      {!searchingTests && (
-                        <button
-                          type="button"
-                          className="btn-sm"
-                          onClick={() => setShowAllTests((v) => !v)}
-                        >
-                          {showAllTests ? "Show most used only" : `Show all ${testCatalog.length}`}
-                        </button>
-                      )}
-                    </div>
-                    <div className="tst-heard">
-                      <input
-                        ref={testFilterRef}
-                        type="search"
-                        className="cp-inp tst-filter"
-                        value={testFilter}
-                        placeholder="Search tests by name or purpose — e.g. TSH, kidney, lipid"
-                        aria-label="Search tests"
-                        onChange={(e) => setTestFilter(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") setTestFilter("");
-                        }}
+
+                    {patient.edit?.editingMine ? (
+                      <EditNextVisit
+                        key={activeId}
+                        visitId={activeId}
+                        fromDate={patient.visitDate}
+                        saved={patient.edit.nextVisit}
+                        onToast={showToast}
                       />
-                      {testFilter && (
-                        <span className="tst-count" aria-live="polite">
-                          {searchingTests
-                            ? `${visibleTests.length} of ${testCatalog.length} tests`
-                            : `Type at least ${MIN_SEARCH_LENGTH} characters to search`}
+                    ) : (
+                      <div className="dp-sec mo-suggest">
+                        <div className="dp-sec-title">📝 Suggest advice &amp; care plan</div>
+                        <ChiefSuggestions
+                          visitId={activeId}
+                          readOnly={patient.status !== "with_sd"}
+                          nextVisitRequired={!!acts.showClose}
+                          onToast={showToast}
+                        />
+                      </div>
+                    )}
+
+                    <div className="dp-sec">
+                      <div className="cs-head">
+                        <h2>🔬 Tests to order</h2>
+                        <span className="cs-sub">
+                          panels or individual tests · set when they are needed
                         </span>
+                        <div className="cs-head-r">
+                          <VoiceButton
+                            small
+                            label="🎤 Voice"
+                            title={'Say: "Order diabetes panel for next visit" or "Add TSH today"'}
+                            onText={(text) => {
+                              setTestFilter(text);
+                              testFilterRef.current?.focus();
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="cn-head">When are these needed?</div>
+                      <div className="cp-chips">
+                        {URGENCY.map((u) => (
+                          <button
+                            key={u.key}
+                            type="button"
+                            className={urgency === u.key ? "on" : ""}
+                            onClick={() => setUrgency(u.key)}
+                          >
+                            {u.label}
+                            {u.key === "next_visit" && patient.nextVisitDate
+                              ? ` · ${monthLabel(patient.nextVisitDate)}`
+                              : ""}{" "}
+                            <em>— {u.sub}</em>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="cn-head">Quick panels</div>
+                      <div className="tst-panels">
+                        {(catalogue?.panels || []).map((p) => (
+                          <button
+                            key={p.key}
+                            type="button"
+                            className={`tst-panel${p.tests.every((t) => picked.includes(t)) ? " on" : ""}`}
+                            onClick={() => togglePanel(p)}
+                          >
+                            <strong>
+                              {p.icon} {p.label}
+                            </strong>
+                            <em>{p.tests.join(" · ")}</em>
+                            <span>{p.tests.length} tests</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="cn-head tst-head">
+                        {searchingTests
+                          ? "Matching tests"
+                          : showAllTests
+                            ? "All tests"
+                            : "Most used tests"}
+                        {!searchingTests && (
+                          <button
+                            type="button"
+                            className="btn-sm"
+                            onClick={() => setShowAllTests((v) => !v)}
+                          >
+                            {showAllTests
+                              ? "Show most used only"
+                              : `Show all ${testCatalog.length}`}
+                          </button>
+                        )}
+                      </div>
+                      <div className="tst-heard">
+                        <input
+                          ref={testFilterRef}
+                          type="search"
+                          className="cp-inp tst-filter"
+                          value={testFilter}
+                          placeholder="Search tests by name or purpose — e.g. TSH, kidney, lipid"
+                          aria-label="Search tests"
+                          onChange={(e) => setTestFilter(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setTestFilter("");
+                          }}
+                        />
+                        {testFilter && (
+                          <span className="tst-count" aria-live="polite">
+                            {searchingTests
+                              ? `${visibleTests.length} of ${testCatalog.length} tests`
+                              : `Type at least ${MIN_SEARCH_LENGTH} characters to search`}
+                          </span>
+                        )}
+                        {testFilter && (
+                          <button
+                            type="button"
+                            className="btn-sm"
+                            onClick={() => setTestFilter("")}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      {(() => {
+                        const typed = testFilter.trim();
+                        const known = [...testCatalog, ...custom].some(
+                          (t) => t.name.toLowerCase() === typed.toLowerCase(),
+                        );
+                        if (typed.length < 2 || known) return null;
+                        return (
+                          <div className="tst-new">
+                            <span>
+                              “{typed}” is not in the list — order it for this patient only?
+                            </span>
+                            <button
+                              type="button"
+                              className="btn-sm on"
+                              onClick={() => {
+                                setCustom((prev) => [...prev, { name: typed, price: 0 }]);
+                                setPicked((prev) => [...new Set([...prev, typed])]);
+                                setTestFilter("");
+                              }}
+                            >
+                              + Add for this patient
+                            </button>
+                          </div>
+                        );
+                      })()}
+                      {custom.length > 0 && (
+                        <div className="tst-customlist">
+                          {custom.map((t) => (
+                            <span key={t.name} className="tst-custom">
+                              {t.name}
+                              <button
+                                type="button"
+                                aria-label={`Remove ${t.name}`}
+                                onClick={() => {
+                                  setCustom((prev) => prev.filter((c) => c.name !== t.name));
+                                  setPicked((prev) => prev.filter((n) => n !== t.name));
+                                }}
+                              >
+                                ✕
+                              </button>
+                            </span>
+                          ))}
+                        </div>
                       )}
-                      {testFilter && (
-                        <button type="button" className="btn-sm" onClick={() => setTestFilter("")}>
-                          Clear
-                        </button>
+                      <div className="tst-list">
+                        {visibleTests.map((t) => {
+                          const dup = alreadyOrdered.has(t.name);
+                          return (
+                            <button
+                              key={t.name}
+                              type="button"
+                              disabled={dup}
+                              title={dup ? "Already ordered and not yet collected" : undefined}
+                              className={`tst-chip${picked.includes(t.name) ? " on" : ""}${dup ? " done" : ""}`}
+                              onClick={() => toggleTest(t.name)}
+                            >
+                              <span className="tst-name">
+                                {t.name}
+                                {dup && " ✓"}
+                              </span>
+                              {t.gloss && <span className="tst-gloss">{t.gloss}</span>}
+                              {dup && <span className="tst-price">ordered</span>}
+                            </button>
+                          );
+                        })}
+                        {searchingTests && visibleTests.length === 0 && (
+                          <div className="cn-empty">No test matches “{testFilter.trim()}”.</div>
+                        )}
+                      </div>
+                      {picked.length > 0 && (
+                        <TeamNoteInput value={teamNote} onChange={setTeamNote} />
                       )}
-                    </div>
-                    {(() => {
-                      const typed = testFilter.trim();
-                      const known = [...testCatalog, ...custom].some(
-                        (t) => t.name.toLowerCase() === typed.toLowerCase(),
-                      );
-                      if (typed.length < 2 || known) return null;
-                      return (
-                        <div className="tst-new">
+                      {picked.length > 0 && (
+                        <div className="tst-bar">
                           <span>
-                            “{typed}” is not in the list — order it for this patient only?
+                            <strong>{picked.length} tests</strong> ·{" "}
+                            {urgency === "today"
+                              ? "goes to reception now"
+                              : `saved for ${urgency.replace("_", " ")}`}
                           </span>
                           <button
                             type="button"
                             className="btn-sm on"
-                            onClick={() => {
-                              setCustom((prev) => [...prev, { name: typed, price: 0 }]);
-                              setPicked((prev) => [...new Set([...prev, typed])]);
-                              setTestFilter("");
-                            }}
+                            disabled={busy}
+                            onClick={confirmTests}
                           >
-                            + Add for this patient
+                            {orderTests.isPending ? "Ordering…" : "Confirm →"}
                           </button>
                         </div>
-                      );
-                    })()}
-                    {custom.length > 0 && (
-                      <div className="tst-customlist">
-                        {custom.map((t) => (
-                          <span key={t.name} className="tst-custom">
-                            {t.name}
-                            <button
-                              type="button"
-                              aria-label={`Remove ${t.name}`}
-                              onClick={() => {
-                                setCustom((prev) => prev.filter((c) => c.name !== t.name));
-                                setPicked((prev) => prev.filter((n) => n !== t.name));
-                              }}
-                            >
-                              ✕
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="tst-list">
-                      {visibleTests.map((t) => {
-                        const dup = alreadyOrdered.has(t.name);
-                        return (
-                          <button
-                            key={t.name}
-                            type="button"
-                            disabled={dup}
-                            title={dup ? "Already ordered and not yet collected" : undefined}
-                            className={`tst-chip${picked.includes(t.name) ? " on" : ""}${dup ? " done" : ""}`}
-                            onClick={() => toggleTest(t.name)}
-                          >
-                            <span className="tst-name">
-                              {t.name}
-                              {dup && " ✓"}
-                            </span>
-                            {t.gloss && <span className="tst-gloss">{t.gloss}</span>}
-                            {dup && <span className="tst-price">ordered</span>}
-                          </button>
-                        );
-                      })}
-                      {searchingTests && visibleTests.length === 0 && (
-                        <div className="cn-empty">No test matches “{testFilter.trim()}”.</div>
                       )}
+                      <OrderedTests
+                        orders={patient.orders}
+                        readOnly={!!viewOnly}
+                        removeTest={removeTest}
+                        saveNote={saveNote}
+                        onToast={showToast}
+                      />
                     </div>
-                    {picked.length > 0 && <TeamNoteInput value={teamNote} onChange={setTeamNote} />}
-                    {picked.length > 0 && (
-                      <div className="tst-bar">
-                        <span>
-                          <strong>{picked.length} tests</strong> ·{" "}
-                          {urgency === "today"
-                            ? "goes to reception now"
-                            : `saved for ${urgency.replace("_", " ")}`}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn-sm on"
-                          disabled={busy}
-                          onClick={confirmTests}
-                        >
-                          {orderTests.isPending ? "Ordering…" : "Confirm →"}
-                        </button>
-                      </div>
-                    )}
-                    <OrderedTests
-                      orders={patient.orders}
-                      readOnly={!!viewOnly}
-                      removeTest={removeTest}
-                      saveNote={saveNote}
-                      onToast={showToast}
-                    />
-                  </div>
 
-                  <div className="dp-sec">
-                    <div className="dp-sec-title">🩹 Procedures</div>
-                    <OrderedServicesPanel
-                      station="mo"
-                      visitId={activeId}
-                      hidePrices
-                      onToast={showToast}
-                    />
-                  </div>
+                    <div className="dp-sec">
+                      <div className="dp-sec-title">🩹 Procedures</div>
+                      <OrderedServicesPanel
+                        station="mo"
+                        visitId={activeId}
+                        hidePrices
+                        onToast={showToast}
+                      />
+                    </div>
+                  </fieldset>
                 </fieldset>
               </div>
 

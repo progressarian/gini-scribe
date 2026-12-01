@@ -49,9 +49,20 @@ export const DEFAULT_RX_PARAMETERS = [
   { key: "creatinine", label: "Creatinine", unit: "mg/dL", source: { labs: ["Creatinine"] } },
   { key: "egfr", label: "eGFR", unit: "mL/min", source: { labs: ["eGFR"] } },
   { key: "uacr", label: "uACR", unit: "mg/g", source: { labs: ["UACR"] } },
+  {
+    key: "total_cholesterol",
+    label: "Total Cholesterol",
+    unit: "mg/dL",
+    source: { labs: ["Total Cholesterol"] },
+  },
+  { key: "hdl", label: "HDL-C", unit: "mg/dL", source: { labs: ["HDL"] } },
   { key: "ldl", label: "LDL-C", unit: "mg/dL", source: { labs: ["LDL"] } },
   { key: "tg", label: "Triglycerides", unit: "mg/dL", source: { labs: ["Triglycerides"] } },
   { key: "non_hdl", label: "Non-HDL", unit: "mg/dL", source: { labs: ["Non-HDL"] } },
+  { key: "tsh", label: "TSH", unit: "µIU/mL", source: { labs: ["TSH"] } },
+  { key: "t3", label: "T3", unit: "", source: { labs: ["T3", "Free T3"] } },
+  { key: "t4", label: "T4", unit: "", source: { labs: ["T4"] } },
+  { key: "hb", label: "Hb", unit: "g/dL", source: { labs: ["Haemoglobin"] } },
 ];
 
 const VITAL_FIELDS = ["height", "weight", "bmi", "waist", "body_fat", "bp"];

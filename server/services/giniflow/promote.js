@@ -109,7 +109,7 @@ export async function promoteLabReport(orderId, db = pool, { extract = true } = 
      RETURNING id`,
     [
       r.patient_id,
-      clipText(r.tests ? `Lab report — ${r.tests}` : "Lab report", 200),
+      clipText(r.tests || "Lab report", 200),
       clipText(fileName, 200),
       storagePath,
       mime,
