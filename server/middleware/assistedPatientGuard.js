@@ -33,6 +33,7 @@ const CHIEF_STATION = "/api/giniflow/stations/mo";
 const RX_STATION = "/api/giniflow/stations/rx/";
 const RX_PRINT_ACTIONS = new Set(["print", "medicine-card.pdf", "reissue"]);
 const MEDICINE_SEARCH = `${DOCTOR_STATION}/medicines`;
+const MEDICINE_REQUEST = `${DOCTOR_STATION}/medicine-requests`;
 
 const RULES = [
   { prefix: "/api/auth", open: true },
@@ -55,6 +56,9 @@ const RULES = [
   { prefix: `${DOCTOR_STATION}/queue`, open: true, readOnly: true, exact: true },
   { prefix: `${DOCTOR_STATION}/test-panels`, open: true, readOnly: true, exact: true },
   { prefix: "/api/settings/rx-order", open: true, exact: true },
+  { prefix: "/api/admin/rx-parameters", open: true, readOnly: true, exact: true },
+  { prefix: "/api/giniflow/events", open: true, readOnly: true },
+  { prefix: MEDICINE_REQUEST, exact: true, bodyVisit: true },
   { prefix: MEDICINE_SEARCH, open: true, readOnly: true, exact: true },
   { prefix: `${DOCTOR_STATION}/medicines/alternatives`, open: true, readOnly: true, exact: true },
   { prefix: `${DOCTOR_STATION}/prescription/items/`, visit: visitOfRow("giniflow_rx_items") },
@@ -133,6 +137,11 @@ export async function assistedPatientGuard(req, res, next) {
       if (!READS.has(req.method) || !ids.length) return deny(res);
       const checks = await Promise.all(ids.map((id) => isAssignedPatient(id, moId)));
       return checks.every(Boolean) ? next() : deny(res);
+    }
+    if (rule.bodyVisit) {
+      const visitId = uuid(req.body?.visitId);
+      if (!visitId) return req.body?.visitId ? deny(res) : next();
+      return (await isAssignedVisit(visitId, moId, { today: true })) ? next() : deny(res);
     }
     if (rule.list) {
       if (!READS.has(req.method)) return deny(res);

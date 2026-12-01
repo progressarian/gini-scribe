@@ -86,6 +86,9 @@ test.describe.serial("V05 the Rx MO of a Chief works the Chief Endocrinologist s
     await query(`DELETE FROM giniflow_visit_steps WHERE visit_id IN ${visits}`, [patients]);
     await query(`DELETE FROM giniflow_rx_items WHERE visit_id IN ${visits}`, [patients]);
     await query(`DELETE FROM giniflow_sd_notes WHERE visit_id IN ${visits}`, [patients]);
+    await query(`DELETE FROM giniflow_plan_suggestions WHERE visit_id IN ${visits}`, [patients]);
+    await query(`DELETE FROM pharmacy_medicine_requests WHERE medicine_name LIKE 'Zz Guard %'`);
+    await query(`DELETE FROM pharmacy_needed_orders WHERE medicine_name LIKE 'Zz Guard %'`);
     await query(`DELETE FROM giniflow_visits WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM appointments WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM patients WHERE id = ANY($1)`, [patients]);
@@ -147,6 +150,31 @@ test.describe.serial("V05 the Rx MO of a Chief works the Chief Endocrinologist s
     expect((await mo.post(`${STATION}/${v.visit}/start`)).status()).toBe(200);
     const queue = await (await mo.get(`${STATION}/queue`)).json();
     expect((queue.withMe || []).map((c) => c.visitId)).toContain(v.visit);
+  });
+
+  test("4a. the MO sets the next visit on a patient held at the Chief's desk", async () => {
+    const v = await chiefVisit();
+    expect((await mo.post(`${STATION}/${v.visit}/start`)).status()).toBe(200);
+    const res = await mo.put(`${STATION}/${v.visit}/suggestions/next_visit`, {
+      data: { value: { date: "2027-03-01", interval: "3 months" } },
+    });
+    expect(res.status()).toBe(200);
+  });
+
+  test("4c. the MO station's shared reads and medicine requests stay open to the MO", async () => {
+    const v = await chiefVisit();
+    const other = await chiefVisit({ rxMo: null });
+    expect((await mo.get("/api/giniflow/events/status")).status()).toBe(200);
+    expect((await mo.get("/api/admin/rx-parameters")).status()).toBe(200);
+    expect((await mo.put("/api/admin/rx-parameters", { data: { parameters: [] } })).status()).toBe(
+      403,
+    );
+    const request = (visitId) =>
+      mo.post("/api/giniflow/stations/doctor/medicine-requests", {
+        data: { medicineName: `Zz Guard ${v.visit.slice(0, 6)}`, visitId },
+      });
+    expect((await request(v.visit)).status()).not.toBe(403);
+    expect((await request(other.visit)).status()).toBe(403);
   });
 
   test("4b. a patient who has gone on to the pharmacy stays under passed on", async () => {

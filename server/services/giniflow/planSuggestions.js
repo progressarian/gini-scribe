@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { chiefDeskOwner } from "../assistedDoctor.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { skipSunday } from "../../../shared/followUp.js";
 
@@ -113,7 +114,11 @@ export async function saveSuggestion(
     if (visits[0].current_status !== CHIEF_DESK) {
       throw fail(409, "The patient is no longer at the Chief Endocrinologist's desk");
     }
-    if (!anyChief && visits[0].assigned_sd_id && visits[0].assigned_sd_id !== actorId) {
+    if (
+      !anyChief &&
+      visits[0].assigned_sd_id &&
+      visits[0].assigned_sd_id !== (await chiefDeskOwner(actorId, client))
+    ) {
       throw fail(403, "Another Chief Endocrinologist has this patient");
     }
     const { rows: decided } = await client.query(

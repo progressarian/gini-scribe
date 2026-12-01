@@ -54,9 +54,9 @@ test.describe.serial("G149 viewing another SD's patient never claims them", () =
         WHERE id = $1`,
       [made.visit],
     );
-    await page.waitForResponse((r) => r.url().includes("/stations/mo/queue") && r.ok(), {
-      timeout: 60_000,
-    });
+    const refreshed = page.waitForResponse((r) => r.url().includes("/stations/mo/queue") && r.ok());
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await refreshed;
     await expect(page.locator(".mo-viewonly-note")).toHaveCount(0);
     await page.waitForTimeout(1500);
 
