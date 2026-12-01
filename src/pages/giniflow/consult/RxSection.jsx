@@ -866,7 +866,14 @@ function ChartMedicines({ list }) {
         {list.map((m) => (
           <li key={m.id}>
             <strong>{m.medicine_name}</strong>
-            {[m.dose, m.frequency, m.timing].filter(Boolean).map((part) => ` · ${part}`)}
+            {[
+              m.dose,
+              m.frequency,
+              m.clinical_note || m.timing,
+              timesOfItem(m).map(timeText).join(", "),
+            ]
+              .filter(Boolean)
+              .map((part) => ` · ${part}`)}
           </li>
         ))}
       </ul>

@@ -8,6 +8,7 @@ import { MED_CATEGORIES, detectMedCategory } from "../config/medicationCategorie
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { followUpDueDate, pickNextVisit, skipSunday } from "../../shared/followUp.js";
 import { toLocal10 } from "../../shared/phone.js";
+import { formatTime } from "../../shared/slotTemplates.js";
 import { summariseExam, summariseHistory } from "../../shared/newPatientWorkup.js";
 import { DEFAULT_HOSPITAL, normalizeHospital } from "../services/prescriptionFooter.js";
 
@@ -120,6 +121,28 @@ const timingWords = (text) =>
     .replace(/\b(hours|hour|hrs)\b/g, "hr")
     .split(/[^a-z0-9/]+/)
     .filter(Boolean);
+
+const remarkOf = (m) => val(m.clinical_note) || val(m.timing);
+
+const clockMinutes = (value) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || "").trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+const doseTimesOf = (m) => {
+  const times =
+    Array.isArray(m.times_of_day) && m.times_of_day.length ? m.times_of_day : [m.time_of_day];
+  return times
+    .map(clockMinutes)
+    .filter((minutes) => minutes != null)
+    .map(formatTime)
+    .join(", ");
+};
+
+const doseTimesHtml = (m) => {
+  const times = doseTimesOf(m);
+  return times ? `<div class="rx-med-timing">${escape(times)}</div>` : "";
+};
 
 const timingShown = (timing, instructions) => {
   const words = timingWords(timing);
@@ -899,7 +922,8 @@ function buildPrescriptionHtml(data = {}) {
           </div>
           <div class="rx-med-right">
             <div class="rx-med-dose">${escape(val(child.dose) || val(child.dosage) || val(child.frequency) || "—")}</div>
-            <div class="rx-med-timing">${escape(timingShown(val(child.timing), val(child.instructions)))}</div>
+            <div class="rx-med-timing">${escape(timingShown(remarkOf(child), val(child.instructions)))}</div>
+            ${doseTimesHtml(child)}
           </div>
         </div>`;
   };
@@ -933,7 +957,8 @@ function buildPrescriptionHtml(data = {}) {
           </div>
           <div class="rx-med-right">
             <div class="rx-med-dose">${escape(val(m.dose) || val(m.dosage) || val(m.frequency) || "—")}</div>
-            <div class="rx-med-timing">${escape(timingShown(val(m.timing), val(m.instructions)))}</div>
+            <div class="rx-med-timing">${escape(timingShown(remarkOf(m), val(m.instructions)))}</div>
+            ${doseTimesHtml(m)}
           </div>
         </div>${childrenHtml}`;
   };
@@ -970,7 +995,8 @@ function buildPrescriptionHtml(data = {}) {
           </div>
           <div class="rx-med-right">
             <div class="rx-med-dose">${escape(val(m.dose) || val(m.dosage) || val(m.frequency) || "—")}</div>
-            <div class="rx-med-timing">${escape(val(m.timing) || "")}</div>
+            <div class="rx-med-timing">${escape(remarkOf(m) || "")}</div>
+            ${doseTimesHtml(m)}
             ${val(m.instructions) ? `<div class="rx-med-timing">${escape(m.instructions)}</div>` : ""}
           </div>
         </div>${childrenHtml}`;
