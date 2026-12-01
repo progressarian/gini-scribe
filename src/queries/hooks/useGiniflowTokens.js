@@ -4,7 +4,12 @@ import { pollInterval } from "./giniflowPolling";
 
 const TOKENS_KEY = ["giniflow", "tokens"];
 
-const AFFECTED_KEYS = [TOKENS_KEY, ["giniflow", "board"], ["giniflow", "mo"]];
+const AFFECTED_KEYS = [
+  TOKENS_KEY,
+  ["giniflow", "board"],
+  ["giniflow", "mo"],
+  ["giniflow", "reception", "arrivals"],
+];
 
 const paramsOf = ({ date, doctorId, from, to, q }) => ({
   ...(date ? { date } : {}),

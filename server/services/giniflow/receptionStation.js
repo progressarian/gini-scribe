@@ -11,7 +11,7 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { advanceStatus, IST_TODAY } from "./statusEngine.js";
 import { syncLabStepsFromLab, suggestVisitType } from "./journey.js";
-import { JOURNEY_STEPS_SQL } from "./stepSql.js";
+import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL } from "./stepSql.js";
 import { journeyProgress } from "../../../shared/journeyOrder.js";
 import { PHONE_DIGITS, toLocal10 } from "../../../shared/phone.js";
 import { searchDayVisits } from "./board.js";
@@ -893,6 +893,7 @@ export const ARRIVAL_SELECT = `
          last_ev.occurred_at    AS status_since,
          sugg.id AS suggested_visit_type_id,
          v.assigned_sd_id, v.assigned_doctor_id,
+         ${QUEUE_TOKEN_SQL("v", "adoc")} AS token_no,
          COALESCE(asd.short_name, asd.name) AS assigned_sd_name,
          COALESCE(adoc.short_name, adoc.name) AS assigned_doctor_name,
          (${directConsultSql("ap.doctor_name")} OR COALESCE(adoc.direct_consult, FALSE))
@@ -1036,6 +1037,7 @@ export const shapeArrival = (r, now) => ({
   assignedSdName: r.assigned_sd_name || null,
   assignedDoctorId: r.assigned_doctor_id || null,
   assignedDoctorName: r.assigned_doctor_name || null,
+  token: r.token_no ?? null,
   consultsDirect: r.direct_consult,
   samplesOnly: !!r.lab_only,
   awaitsAppointment: r.awaits_appointment

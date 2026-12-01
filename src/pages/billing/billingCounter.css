@@ -1170,20 +1170,49 @@ body.bc-resizing {
 .gf .bc-main .ltablewrap {
   overflow-x: auto;
 }
-.gf .bc-main .bc-paytable {
-  min-width: 0;
+.gf .bc-paylist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
 }
-.gf .bc-main .bc-paytable th,
-.gf .bc-main .bc-paytable td {
-  padding: 5px 6px;
-  white-space: normal;
+.gf .bc-paylist__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--bd);
 }
-.gf .bc-main .bc-paytable td {
+.gf .bc-paylist__item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.gf .bc-paylist__item:last-child {
+  padding-bottom: 0;
+}
+.gf .bc-paylist__mode {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
-.gf .bc-main .bc-paytable .bc-num {
+.gf .bc-paylist__amount {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
   white-space: nowrap;
-  overflow-wrap: normal;
+}
+.gf .bc-paylist__meta {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--ink3);
+  overflow-wrap: anywhere;
+}
+.gf .bc-paylist__action {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: 4px;
 }
 
 @container (max-width: 620px) {

@@ -114,57 +114,37 @@ export default function PaymentsReceived({ bill, payments }) {
   const [open, setOpen] = useState(null);
   const received = (payments || []).filter((payment) => payment.direction === "in");
   if (!received.length) return null;
-  const correctable = received.some((payment) => payment.can_correct);
 
   return (
     <section className="bc-card" aria-label="Payments received">
       <h3 className="bc-card__heading">Payments received</h3>
-      <div className="ltablewrap">
-        <table className="ltable bc-paytable" aria-label="Payments received">
-          <thead>
-            <tr>
-              <th scope="col">Receipt</th>
-              <th scope="col">Mode</th>
-              <th scope="col" className="bc-num">
-                Amount
-              </th>
-              <th scope="col">Time · by</th>
-              {correctable && (
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {received.map((payment) => (
-              <tr key={payment.id}>
-                <td>{payment.receipt_no || "—"}</td>
-                <td>{modeText(payment)}</td>
-                <td className="bc-num">{fromPaise(payment.amount)}</td>
-                <td>
-                  {timeOf(payment.received_at)}
-                  {payment.received_by_name ? ` · ${payment.received_by_name}` : ""}
-                </td>
-                {correctable && (
-                  <td>
-                    {payment.can_correct && open !== payment.id && (
-                      <button
-                        type="button"
-                        className="st-btn st-btn-g"
-                        onClick={() => setOpen(payment.id)}
-                        aria-label={`${isHealthray(payment) ? "Update mode of" : "Correct"} ${fromPaise(payment.amount)} ${paymentModeText(payment.mode)} payment`}
-                      >
-                        {isHealthray(payment) ? "Update mode" : "Correct mode"}
-                      </button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="bc-paylist" aria-label="Payments received">
+        {received.map((payment) => (
+          <li className="bc-paylist__item" key={payment.id}>
+            <span className="bc-paylist__mode">{modeText(payment)}</span>
+            <span className="bc-paylist__amount">{fromPaise(payment.amount)}</span>
+            <span className="bc-paylist__meta">
+              {[
+                payment.receipt_no && `Receipt ${payment.receipt_no}`,
+                timeOf(payment.received_at),
+                payment.received_by_name,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {payment.can_correct && open !== payment.id && (
+              <button
+                type="button"
+                className="st-btn st-btn-g bc-paylist__action"
+                onClick={() => setOpen(payment.id)}
+                aria-label={`${isHealthray(payment) ? "Update mode of" : "Correct"} ${fromPaise(payment.amount)} ${paymentModeText(payment.mode)} payment`}
+              >
+                {isHealthray(payment) ? "Update mode" : "Correct mode"}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       {received
         .filter((payment) => payment.id === open)
         .map((payment) => (

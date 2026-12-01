@@ -42,17 +42,15 @@ test.describe.serial("P4C-52 a paid bill fits a laptop screen", () => {
       );
       const fit = await page.evaluate(() => {
         const main = document.querySelector(".bc-main");
-        const wrap = document.querySelector(".bc-paytable").parentElement;
+        const list = document.querySelector(".bc-paylist");
         return {
           main: main.scrollWidth - main.clientWidth,
-          payments: wrap.scrollWidth - wrap.clientWidth,
+          payments: list.scrollWidth - list.clientWidth,
         };
       });
       expect(fit, `bill tab at ${width}px`).toEqual({ main: 0, payments: 0 });
       await expect(
-        page
-          .getByRole("table", { name: "Payments received" })
-          .getByRole("cell", { name: "₹1,950" }),
+        page.getByRole("list", { name: "Payments received" }).getByText("₹1,950", { exact: true }),
       ).toBeInViewport();
     }
   });

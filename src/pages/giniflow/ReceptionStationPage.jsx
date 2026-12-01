@@ -23,6 +23,10 @@ import {
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import BillingDesk, { DESK_TABS } from "../../components/billing/counter/BillingDesk";
 import TokenQueue from "../../components/giniflow/TokenQueue";
+import { errorOf } from "../../components/billing/format";
+import CheckInTokenField from "../../components/giniflow/CheckInTokenField";
+import { useSetToken } from "../../queries/hooks/useGiniflowTokens";
+import { parseToken } from "../../../shared/giniflowTokens.js";
 import { BillBadge } from "../../components/billing/counter/PatientList";
 import { approvedRefundText, useRefundsToPay } from "../../components/billing/counter/RefundsBoard";
 import { receptionBillHref } from "../../components/billing/counter/billHref";
@@ -274,7 +278,18 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
     [forAppointment, arrival],
   );
   const checkInWalkIn = useCheckInWalkIn();
-  const saving = checkIn.isPending || checkInWalkIn.isPending || arriveForAppointment.isPending;
+  const setToken = useSetToken();
+  const saving =
+    checkIn.isPending ||
+    checkInWalkIn.isPending ||
+    arriveForAppointment.isPending ||
+    setToken.isPending;
+  const savedToken = arrival.token ?? null;
+  const [tokenDraft, setTokenDraft] = useState(savedToken === null ? "" : String(savedToken));
+  const canAssignToken = hasCapability(
+    useAuthStore((st) => st.currentDoctor?.role),
+    CAPS.GINIFLOW_TOKEN_ASSIGN,
+  );
   const canBill = useCanBill();
   const { data: deskSettings } = useDeskSettings({ enabled: canBill });
   const billHere = canBill && deskSettings?.bill_at_check_in === true;
@@ -435,6 +450,19 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
     !arrival.assignedDoctorId &&
     list.some((s) => s.chainStatus === "with_doctor") &&
     !list.some((s) => s.chainStatus === "with_doctor" && s.staffId);
+  const consultingDoctorId =
+    arrival.assignedDoctorId ||
+    Number(list.find((s) => s.chainStatus === "with_doctor" && s.staffId)?.staffId) ||
+    null;
+  const consultingDoctor = useAuthStore((st) =>
+    (st.doctorsList || []).find((d) => d.id === consultingDoctorId),
+  );
+  const asksToken =
+    canAssignToken &&
+    consultingDoctor?.token_queue === true &&
+    list.some((s) => CONSULT_CHAIN.includes(s.chainStatus));
+  const typedToken = parseToken(tokenDraft);
+  const tokenError = asksToken ? (typedToken.error ?? null) : null;
   const arrivalPreview = billHere ? arrivalBill.data : null;
   const billsAtArrival = Boolean(arrivalPreview?.outstanding);
   const arrivalBusy =
@@ -447,8 +475,15 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
     arrivalBusy ||
     !list.length ||
     consultantMissing ||
+    Boolean(tokenError) ||
     (billsAtArrival && !arrivalReady(arrivalPreview, arrivalChoices, shiftOpen));
-  const laterBlocked = saving || homeMissing || arrivalBusy || !list.length || consultantMissing;
+  const laterBlocked =
+    saving ||
+    homeMissing ||
+    arrivalBusy ||
+    !list.length ||
+    consultantMissing ||
+    Boolean(tokenError);
   const lockedBecause = ({ withBill = true } = {}) => {
     if (saving) return "Checking in…";
     if (saveHome.isPending) return "Saving the home sample…";
@@ -457,6 +492,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
     if (arrivalBusy || billPending) return "Working out the bill — wait a moment";
     if (!list.length) return "Add at least one step to the journey";
     if (consultantMissing) return "Choose the consultant on the consultation step";
+    if (tokenError) return tokenError;
     if (withBill && billsAtArrival)
       return arrivalBlocker(arrivalPreview, arrivalChoices, shiftOpen);
     return null;
@@ -499,13 +535,25 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
         steps: list,
         sendWhatsapp: forAppointment ? false : sendWhatsapp,
       });
+      const tokenFailure = await saveToken(visitId);
       const billed =
         withBill && billsAtArrival && arrival.visitId ? await collectAtArrival(visitId) : false;
       const stayOpen = billHere && Boolean(visitId) && !billed;
       if (stayOpen) setBillFor(visitId);
       onDone({ ...arrival, visitId }, r, sendWhatsapp, stayOpen);
+      if (tokenFailure) onNote(tokenFailure);
     } catch (e) {
       onFailed(e);
+    }
+  };
+
+  const saveToken = async (visitId) => {
+    if (!asksToken || typedToken.token === savedToken) return null;
+    try {
+      await setToken.mutateAsync({ visitId, token: typedToken.token });
+      return null;
+    } catch (e) {
+      return `${arrival.name} is checked in, but the token was not saved: ${errorOf(e, "try again")}. Set it on the Chief tokens tab.`;
     }
   };
 
@@ -653,6 +701,16 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
                   )
                 )}
               </div>
+            )}
+
+            {asksToken && !billFor && (
+              <CheckInTokenField
+                value={tokenDraft}
+                onChange={setTokenDraft}
+                error={tokenError}
+                doctorName={consultingDoctor.short_name || consultingDoctor.name}
+                disabled={saving}
+              />
             )}
 
             <JourneyBuilder
