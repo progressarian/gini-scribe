@@ -9,6 +9,8 @@ import {
   groupMedicationsByCategory as sharedGroupByCategory,
 } from "../../server-utils/medicationCategories";
 import ChangesPopover from "./ChangesPopover";
+import { timesOfItem } from "../giniflow/DoseTimesField";
+import { timeText } from "../ui/TimePicker";
 import { displayMedName, displayFormBadge } from "../../lib/medName";
 
 // Auto-detect med group from a medicine name. Delegates to the shared
@@ -960,6 +962,14 @@ const VisitMedications = memo(function VisitMedications({
                           <>
                             <br />
                             <span style={{ fontSize: 10, color: "var(--t3)" }}>{nv(m.timing)}</span>
+                          </>
+                        )}
+                        {timesOfItem(m).length > 0 && (
+                          <>
+                            <br />
+                            <span style={{ fontSize: 10, color: "var(--t3)" }}>
+                              {timesOfItem(m).map(timeText).join(", ")}
+                            </span>
                           </>
                         )}
                       </div>

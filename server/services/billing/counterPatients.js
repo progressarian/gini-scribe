@@ -144,8 +144,11 @@ const COUNTER_SELECT = `
                            JOIN bills fb ON fb.id = bl.bill_id
                                 AND (fb.status = 'final' OR ${PAID_DRAFT_SQL("fb")})
                            JOIN service_items si ON si.id = bl.service_item_id
-                          WHERE bl.lab_order_id = o.id AND bl.is_live
-                            AND si.test_catalog_id = dm.catalog_id) AS on_final
+                          WHERE (bl.lab_order_id = o.id OR bl.visit_id = a.id) AND bl.is_live
+                            AND si.test_catalog_id = dm.catalog_id)
+                 OR EXISTS (SELECT 1 FROM service_items ri
+                             WHERE ri.test_catalog_id = dm.catalog_id AND ri.is_active
+                               AND ${REMOVED_BY_DESK_SQL("a.id", "ri.id")}) AS on_final
             FROM giniflow_lab_order_tests ot
             LEFT JOIN day_tests dm ON dm.test_name = ot.test_name
            WHERE ot.lab_order_id = o.id

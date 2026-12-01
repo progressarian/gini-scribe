@@ -30,6 +30,8 @@ const visitOfRow = (table) => async (seg) =>
 
 const DOCTOR_STATION = "/api/giniflow/stations/doctor";
 const CHIEF_STATION = "/api/giniflow/stations/mo";
+const RX_STATION = "/api/giniflow/stations/rx/";
+const RX_PRINT_ACTIONS = new Set(["print", "medicine-card.pdf", "reissue"]);
 const MEDICINE_SEARCH = `${DOCTOR_STATION}/medicines`;
 
 const RULES = [
@@ -72,6 +74,10 @@ const RULES = [
     visit: visitOfRow("giniflow_rx_proposals"),
   },
   { prefix: `${CHIEF_STATION}/`, chief: true, visit: (seg) => uuid(seg[0]) },
+  {
+    prefix: RX_STATION,
+    visit: (seg) => seg.length === 2 && RX_PRINT_ACTIONS.has(seg[1]) && uuid(seg[0]),
+  },
   { prefix: "/api/giniflow/referrals/visit/", visit: (seg) => uuid(seg[0]) },
   {
     prefix: "/api/giniflow/referrals/",

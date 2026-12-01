@@ -260,6 +260,7 @@ import {
   updateItem,
   decideItem,
   removeItem,
+  deleteItemPermanently,
   pauseItem,
   stopItem,
   resumeItem,
@@ -1092,6 +1093,19 @@ router.delete(
       res.json(await removeItem(req.params.itemId));
     } catch (e) {
       doctorError(res, e, "Gini Flow remove medicine");
+    }
+  },
+);
+
+router.delete(
+  "/giniflow/stations/doctor/prescription/items/:itemId/permanent",
+  doctorGate,
+  requireOwnRxItem,
+  async (req, res) => {
+    try {
+      res.json(await deleteItemPermanently(req.params.itemId));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow delete medicine permanently");
     }
   },
 );
@@ -3094,6 +3108,19 @@ router.delete(
       res.json(await removeItem(req.params.itemId));
     } catch (e) {
       doctorError(res, e, "Gini Flow MO remove medicine");
+    }
+  },
+);
+
+router.delete(
+  "/giniflow/stations/mo/prescription/items/:itemId/permanent",
+  moGate,
+  requireMoEditingRow,
+  async (req, res) => {
+    try {
+      res.json(await deleteItemPermanently(req.params.itemId));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow MO delete medicine permanently");
     }
   },
 );

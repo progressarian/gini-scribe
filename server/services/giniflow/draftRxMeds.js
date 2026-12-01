@@ -15,6 +15,7 @@ const draftFields = (item) => ({
   timing: item.timing,
   timing_category: item.timing_category,
   time_of_day: item.time_of_day,
+  times_of_day: item.times_of_day,
   route: item.route,
   form: item.form,
   clinical_note: item.reason,

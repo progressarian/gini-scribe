@@ -127,11 +127,12 @@ export async function openEdit(visitId, { actorId = null, isAdmin = false } = {}
       `INSERT INTO giniflow_rx_items
            (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
             previous_dose, frequency, timing, timing_category, timing_categories, time_of_day,
-            route, form, drug_class, reason, patient_instruction, change_type, stop_reason,
+            times_of_day, route, form, drug_class, reason, patient_instruction, change_type, stop_reason,
             sort_order)
          SELECT $1, m.id, m.name, m.pharmacy_match, m.composition, m.dose,
                 m.previous_dose, m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
-                m.time_of_day, m.route, m.form, m.drug_class, m.clinical_note, m.instructions,
+                m.time_of_day, m.times_of_day, m.route, m.form, m.drug_class, m.clinical_note,
+                m.instructions,
                 CASE WHEN NOT m.is_active THEN 'stopped'
                      WHEN m.change_type IN ('new', 'changed', 'continued', 'paused')
                        THEN m.change_type

@@ -46,6 +46,7 @@ import { backfillCommonSideEffectsForMed } from "../services/medication/commonSi
 import { enrichMedWithDays } from "../services/medication/daysOfWeek.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { datedFollowUp } from "../../shared/followUp.js";
+import { cleanClockTimes } from "../../shared/giniflowMedTiming.js";
 import { syncReferralHold } from "../services/giniflow/coordinatorHold.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
 
@@ -1341,8 +1342,10 @@ router.post("/visit/:patientId/medication", async (req, res) => {
       support_condition,
       days_of_week,
       instructions,
+      times_of_day,
     } = req.body;
     if (!name) return res.status(400).json({ error: "name is required" });
+    const cleanTimes = cleanClockTimes(times_of_day);
 
     // Normalise days_of_week to a clean int[] (0=Sun … 6=Sat) or null.
     // Anything else (strings, out-of-range, dupes) is filtered out.
@@ -1409,8 +1412,8 @@ router.post("/visit/:patientId/medication", async (req, res) => {
     const visitAnchor = anchorRes.rows[0]?.anchor || null;
 
     const r = await pool.query(
-      `INSERT INTO medications (patient_id, name, pharmacy_match, composition, dose, frequency, timing, when_to_take, route, form, for_diagnosis, is_active, started_date, appointment_id, source, med_group, drug_class, external_doctor, clinical_note, notes, patient_notes, parent_medication_id, support_condition, last_prescribed_date, days_of_week, instructions, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$21::when_to_take_pill[],$8,$24,$9,true,COALESCE($10::date, CURRENT_DATE),$11,'visit',$12,$13,$14,$15,$16,$23,$17,$18,COALESCE($19::date, CURRENT_DATE),$20::int[],$22::text,NOW())
+      `INSERT INTO medications (patient_id, name, pharmacy_match, composition, dose, frequency, timing, when_to_take, route, form, for_diagnosis, is_active, started_date, appointment_id, source, med_group, drug_class, external_doctor, clinical_note, notes, patient_notes, parent_medication_id, support_condition, last_prescribed_date, days_of_week, instructions, times_of_day, time_of_day, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$21::when_to_take_pill[],$8,$24,$9,true,COALESCE($10::date, CURRENT_DATE),$11,'visit',$12,$13,$14,$15,$16,$23,$17,$18,COALESCE($19::date, CURRENT_DATE),$20::int[],$22::text,$25::text[],($25::text[])[1]::time,NOW())
        ON CONFLICT (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active = true
        DO UPDATE SET
          pharmacy_match = COALESCE(EXCLUDED.pharmacy_match, medications.pharmacy_match),
@@ -1434,6 +1437,8 @@ router.post("/visit/:patientId/medication", async (req, res) => {
          last_prescribed_date = GREATEST(medications.last_prescribed_date, EXCLUDED.last_prescribed_date),
          days_of_week = COALESCE(EXCLUDED.days_of_week, medications.days_of_week),
          instructions = COALESCE(EXCLUDED.instructions, medications.instructions),
+         times_of_day = COALESCE(EXCLUDED.times_of_day, medications.times_of_day),
+         time_of_day = COALESCE(EXCLUDED.time_of_day, medications.time_of_day),
          updated_at = NOW()
        RETURNING *`,
       [
@@ -1461,6 +1466,7 @@ router.post("/visit/:patientId/medication", async (req, res) => {
         typeof instructions === "string" && instructions.trim() ? instructions.trim() : null,
         t(patient_notes, 1000),
         storedForm,
+        cleanTimes.length ? cleanTimes : null,
       ],
     );
     await markMedicationVisitStatus(pid).catch((e) =>
@@ -1518,7 +1524,10 @@ router.patch("/visit/:patientId/medication/:id", async (req, res) => {
       side_effects,
       days_of_week,
       instructions,
+      times_of_day,
     } = req.body;
+    const setTimes = times_of_day !== undefined;
+    const nextTimes = setTimes ? cleanClockTimes(times_of_day) : [];
 
     // Load existing row so we can snapshot the pre-edit state into history
     const existing = await pool.query(
@@ -1662,6 +1671,8 @@ router.patch("/visit/:patientId/medication/:id", async (req, res) => {
          side_effects    = CASE WHEN $30::boolean THEN $31 ELSE side_effects END,
          days_of_week    = CASE WHEN $32::boolean THEN $33::int[] ELSE days_of_week END,
          instructions    = CASE WHEN $35::boolean THEN $36::text ELSE instructions END,
+         times_of_day    = CASE WHEN $41::boolean THEN $42::text[] ELSE times_of_day END,
+         time_of_day     = CASE WHEN $41::boolean THEN ($42::text[])[1]::time ELSE time_of_day END,
          updated_at = NOW()
        WHERE id = $6 AND patient_id = $7 AND is_active = true
          AND ($4::text IS NULL OR $4::text IS NOT NULL) RETURNING *`,
@@ -1706,6 +1717,8 @@ router.patch("/visit/:patientId/medication/:id", async (req, res) => {
         t(patient_notes, 1000),
         setForm,
         t(form, 50),
+        setTimes,
+        nextTimes.length ? nextTimes : null,
       ],
     );
     if (!r.rows[0]) return res.status(404).json({ error: "Medication not found" });
