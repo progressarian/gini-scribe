@@ -1,15 +1,5 @@
 import pool from "../../config/db.js";
-import {
-  splitClasses,
-  duplicationMatters,
-  ruleKey,
-  brandToken,
-} from "../../../shared/giniflowInteractions.js";
-
-const DEFAULT_DUPLICATION = {
-  severity: "moderate",
-  note: "Two drugs from the same class. Check this is deliberate — one is often a combination tablet containing the other.",
-};
+import { splitClasses, ruleKey, brandToken } from "../../../shared/giniflowInteractions.js";
 
 export async function resolveClasses(names, db = pool) {
   const wanted = [...new Set(names.map((n) => (n || "").trim()).filter(Boolean))];
@@ -112,13 +102,10 @@ export async function checkCombinedList(meds, db = pool) {
       const b = expanded[j];
       for (const ca of a.classes) {
         for (const cb of b.classes) {
+          if (ca === cb) continue;
           const key = ruleKey(ca, cb);
           const rule = rules.get(key);
-          if (rule) {
-            record(rule, key, a, b);
-          } else if (ca === cb && duplicationMatters(ca)) {
-            record(DEFAULT_DUPLICATION, key, a, b);
-          }
+          if (rule) record(rule, key, a, b);
         }
       }
     }
