@@ -89,7 +89,7 @@ export async function getDraft(visitId, db = pool) {
     ),
     db.query(
       `SELECT id, name, pharmacy_match, composition, dose, frequency, timing, timing_category,
-              time_of_day::text AS time_of_day, route, form, drug_class, clinical_note,
+              time_of_day::text AS time_of_day, times_of_day, route, form, drug_class, clinical_note,
               med_group, when_to_take
          FROM medications
         WHERE patient_id = $1 AND is_active = true AND external_doctor IS NULL
