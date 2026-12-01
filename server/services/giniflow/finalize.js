@@ -218,7 +218,7 @@ export async function finalizeConsult(
     if (pending) {
       throw Object.assign(
         new Error(
-          `${pending} Chief Endocrinologist proposal${pending === 1 ? "" : "s"} still to review — decide each one first`,
+          `${pending} proposal${pending === 1 ? "" : "s"} still to review — decide each one first`,
         ),
         { status: 409, pendingProposals: pending },
       );

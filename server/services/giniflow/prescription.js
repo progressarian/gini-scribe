@@ -258,6 +258,16 @@ export async function decideItem(itemId, { status, note = null }, actorId = null
   return updated[0];
 }
 
+export async function approvePendingItems(client, visitId, actorId = null) {
+  const { rowCount } = await client.query(
+    `UPDATE giniflow_rx_items
+        SET approval_status = 'approved', decided_by = $2, decided_at = NOW(), updated_at = NOW()
+      WHERE visit_id = $1 AND approval_status = 'pending'`,
+    [visitId, actorId],
+  );
+  return rowCount;
+}
+
 export async function addItem(visitId, item, db = pool) {
   const n = normaliseItem(item);
   const proposedBy = item.proposedBy ?? null;
