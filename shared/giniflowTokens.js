@@ -3,6 +3,16 @@ import { CHAIN, TERMINAL_STATUSES } from "./giniflowStatus.js";
 export const TOKEN_MIN = 1;
 export const TOKEN_MAX = 9999;
 
+export const parseToken = (text) => {
+  const trimmed = text.trim();
+  if (!trimmed) return { token: null };
+  if (!/^\d+$/.test(trimmed)) return { error: "Enter the token as a whole number." };
+  const token = Number(trimmed);
+  if (token < TOKEN_MIN || token > TOKEN_MAX)
+    return { error: `Enter a token from ${TOKEN_MIN} to ${TOKEN_MAX}.` };
+  return { token };
+};
+
 const after = (status) => CHAIN.slice(CHAIN.indexOf(status) + 1);
 
 export const TOKEN_STAGES = [

@@ -217,3 +217,102 @@
 .tq--compact .tq-table td {
   padding: 6px 8px;
 }
+
+.ci-token {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 8px 8px 12px;
+  background: var(--bg, #f4f6f9);
+  border: 1px solid var(--bd, #e2e8f0);
+  border-radius: 10px;
+}
+.ci-token__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--blu, #2563eb);
+  background: var(--white, #fff);
+  border: 1px solid var(--bd, #e2e8f0);
+  border-radius: 8px;
+}
+.ci-token__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #0f172a);
+}
+.ci-token__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  padding: 0;
+  color: var(--ink3, #5a6b7f);
+  cursor: help;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+.ci-token__info:hover {
+  color: var(--blu, #2563eb);
+}
+.ci-token__info:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 1px;
+}
+.ci-token__tip {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink2, #334155);
+  visibility: hidden;
+  background: var(--white, #fff);
+  border: 1px solid var(--bd2, #cbd5e1);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+.ci-token__tip strong {
+  color: var(--ink, #0f172a);
+}
+.ci-token__info:hover + .ci-token__tip,
+.ci-token__info:focus + .ci-token__tip {
+  visibility: visible;
+}
+.ci-token .ci-token__input {
+  width: 96px;
+  height: 36px;
+  margin-left: auto;
+  font-size: 16px;
+  text-align: center;
+  border-radius: 8px;
+}
+.ci-token .ci-token__input::placeholder {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink3, #5a6b7f);
+}
+.ci-token .ci-token__input[aria-invalid="true"] {
+  border-color: var(--red, #b91c1c);
+}
+.ci-token__error {
+  flex-basis: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  text-align: right;
+  color: var(--red, #b91c1c);
+}

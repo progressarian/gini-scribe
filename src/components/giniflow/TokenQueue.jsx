@@ -9,20 +9,10 @@ import { toast } from "../../stores/uiStore";
 import useDebounced from "../../hooks/useDebounced";
 import { useSetToken, useTokenQueue } from "../../queries/hooks/useGiniflowTokens";
 import { istClock } from "../../../shared/homeCollection.js";
-import { TOKEN_MAX, TOKEN_MIN } from "../../../shared/giniflowTokens.js";
+import { parseToken } from "../../../shared/giniflowTokens.js";
 import "./tokenQueue.css";
 
 const EMPTY_FILTERS = { doctorId: "", from: "", to: "", q: "" };
-
-const parseToken = (text) => {
-  const trimmed = text.trim();
-  if (!trimmed) return { token: null };
-  if (!/^\d+$/.test(trimmed)) return { error: "Enter the token as a whole number." };
-  const token = Number(trimmed);
-  if (token < TOKEN_MIN || token > TOKEN_MAX)
-    return { error: `Enter a token from ${TOKEN_MIN} to ${TOKEN_MAX}.` };
-  return { token };
-};
 
 function TokenInput({ row }) {
   const errorId = useId();

@@ -184,7 +184,7 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
       .getByRole("button", { name: /^Open bill / })
       .first()
       .click();
-    const received = page.getByRole("table", { name: "Payments received" });
+    const received = page.getByRole("list", { name: "Payments received" });
     await expect(received).toContainText("Cash");
     await page.getByRole("button", { name: /^Correct .* payment$/ }).click();
     const form = page.getByRole("form", { name: "Correct how it was paid" });
