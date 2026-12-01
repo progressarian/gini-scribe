@@ -23,6 +23,7 @@ const forLine = (m) => {
 const takeLine = (m) =>
   m.instruction ||
   (Array.isArray(m.whenToTake) ? m.whenToTake.join(", ") : m.whenToTake) ||
+  m.timeLabel ||
   m.timing;
 
 const doseLine = (m) =>

@@ -14,6 +14,7 @@ import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import CounsellingNote from "./pharmacy/CounsellingNote";
 import DispenseCard from "./pharmacy/DispenseCard";
+import { clockOrTiming } from "../../components/giniflow/DoseTimesField";
 import "../../styles/giniflow-station.css";
 import StationNotice from "../../components/giniflow/StationNotice";
 import useAuthStore from "../../stores/authStore";
@@ -174,7 +175,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
                         <div className="pc-body">
                           <div className="pc-name">{i.name}</div>
                           <div className="pc-meta">
-                            {[i.dose, i.frequency, i.timing, i.forDiagnosis]
+                            {[i.dose, i.frequency, clockOrTiming(i), i.forDiagnosis]
                               .filter(Boolean)
                               .join(" · ")}
                           </div>

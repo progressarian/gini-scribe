@@ -130,7 +130,11 @@ export async function writeMedicines(
          ${conflictValue("dose", replace)},
          ${conflictValue("previous_dose", replace)},
          ${conflictValue("frequency", replace)},
-         ${conflictValue("timing", replace)},
+         timing = CASE
+           WHEN EXCLUDED.timing IS NULL
+             AND (EXCLUDED.timing_category IS NOT NULL OR EXCLUDED.time_of_day IS NOT NULL)
+             THEN NULL
+           ELSE ${replace ? "EXCLUDED.timing" : "COALESCE(EXCLUDED.timing, medications.timing)"} END,
          ${conflictValue("timing_category", replace)},
          when_to_take = COALESCE(
            EXCLUDED.when_to_take,

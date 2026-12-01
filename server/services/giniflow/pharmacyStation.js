@@ -726,6 +726,7 @@ export async function sendCardToPatient(visitId, { force = false } = {}, db = po
 
 const HANDOVER_MEDS_SQL = `
   SELECT m.id, m.name, m.dose, m.frequency, m.timing, m.route, m.form,
+         m.time_of_day::text AS time_of_day, m.times_of_day,
          m.instructions, m.for_diagnosis, m.prescriber, m.created_at,
          c.status, c.reason, c.qty_note, c.marked_by, c.marked_at
     FROM medications m
@@ -754,6 +755,8 @@ export async function getHandoverPatient(patientId, visitDate, db = pool) {
     dose: m.dose,
     frequency: m.frequency,
     timing: m.timing,
+    time_of_day: m.time_of_day,
+    times_of_day: m.times_of_day,
     route: m.route,
     form: m.form,
     instructions: m.instructions,

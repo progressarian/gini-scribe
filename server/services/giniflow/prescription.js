@@ -344,6 +344,10 @@ export async function updateItem(itemId, patch, db = pool) {
               WHEN $2 IS NOT NULL AND $2 IS DISTINCT FROM dose AND change_type = 'continued'
                 THEN 'changed' ELSE COALESCE($9, change_type) END,
             frequency = COALESCE($3, frequency),
+            timing = CASE
+              WHEN ($12::text[] IS NOT NULL AND $12::text[] IS DISTINCT FROM timing_categories)
+                OR ($14 AND $15::text[] IS DISTINCT FROM times_of_day)
+                THEN NULL ELSE timing END,
             timing_category = COALESCE($4, timing_category),
             timing_categories = COALESCE($12::text[], timing_categories),
             time_of_day = CASE WHEN $14 THEN ($15::text[])[1]::time
