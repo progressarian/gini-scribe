@@ -123,6 +123,7 @@ import {
   giniflowReferralAppointmentSchema,
   giniflowReferralCompleteSchema,
   giniflowInteractionAckSchema,
+  giniflowMoCloseSchema,
   giniflowRxPasteSchema,
   giniflowStartCancelSchema,
   giniflowTestRestoreSchema,
@@ -3599,10 +3600,26 @@ router.post(
   "/giniflow/stations/mo/:visitId/close",
   moGate,
   closeOrFinalizeGate,
+  validate(giniflowMoCloseSchema),
   async (req, res) => {
     try {
-      res.json(await closeWithoutDoctor(req.params.visitId, req.doctor?.doctor_id ?? null));
+      res.json(
+        await closeWithoutDoctor(req.params.visitId, req.doctor?.doctor_id ?? null, undefined, {
+          interactionReason: req.body.interactionReason ?? null,
+        }),
+      );
     } catch (e) {
+      if (e?.blockingInteractions?.length)
+        return res.status(409).json({
+          error: e.message,
+          code: "interactions_unacknowledged",
+          interactions: e.blockingInteractions.map(({ key, severity, medicines, note }) => ({
+            key,
+            severity,
+            medicines,
+            note,
+          })),
+        });
       handleError(res, e, "Gini Flow MO close");
     }
   },

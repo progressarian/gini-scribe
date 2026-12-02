@@ -100,7 +100,11 @@ export const useReadyForDoctor = () =>
   useMoAction(async (visitId) => (await api.post(`${base}/${visitId}/ready`)).data);
 
 export const useCloseWithoutDoctor = () =>
-  useMoAction(async (visitId) => (await api.post(`${base}/${visitId}/close`)).data);
+  useMoAction(
+    async ({ visitId, interactionReason }) =>
+      (await api.post(`${base}/${visitId}/close`, interactionReason ? { interactionReason } : {}))
+        .data,
+  );
 
 export const useAddProposal = () =>
   useMoAction(
