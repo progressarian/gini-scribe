@@ -5,7 +5,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
@@ -343,7 +342,7 @@ export default function DoctorStationPage() {
             </div>
           )}
           <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} what="queue" />
-          <a className="tr-back" href={stationsHref(date)}>
+          <a className="tr-back" href="/giniflow/stations">
             ← Stations
           </a>
           {!rxMo && (

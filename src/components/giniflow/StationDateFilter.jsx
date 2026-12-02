@@ -71,6 +71,3 @@ export function StationPastDayBanner({ date, onToday }) {
 }
 
 export const onDay = (date) => (date ? `on ${longDay(date)}` : "today");
-
-export const stationsHref = (date) =>
-  date ? `/giniflow/stations?date=${date}` : "/giniflow/stations";

@@ -43,7 +43,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import StationNotice from "../../components/giniflow/StationNotice";
@@ -677,7 +676,7 @@ export default function VitalsStationPage() {
               it works without JS, and it keeps the station screen free of a
               router dependency. */}
           <LiveBadge live={live} className="tr-live" />
-          <a className="tr-back" href={stationsHref(date)}>
+          <a className="tr-back" href="/giniflow/stations">
             <Ico as={ArrowLeft} /> Stations
           </a>
         </div>

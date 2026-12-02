@@ -18,7 +18,7 @@ import {
 import { useGiniflowLive } from "../../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../LiveBadge";
 import "../../../styles/giniflow-station.css";
-import StationDateFilter, { StationPastDayBanner, onDay, stationsHref } from "../StationDateFilter";
+import StationDateFilter, { StationPastDayBanner, onDay } from "../StationDateFilter";
 import useStationDate from "../../../hooks/useStationDate";
 import { longDay } from "../../billing/counter/CounterDate";
 import "../../../pages/giniflow/MachineStationPage.css";
@@ -2152,7 +2152,7 @@ export default function LabRoom({ room = null }) {
           />
           <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
-          <a className="rbtn" href={stationsHref(date)}>
+          <a className="rbtn" href="/giniflow/stations">
             ← Stations
           </a>
         </div>

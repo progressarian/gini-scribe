@@ -37,7 +37,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import "./MachineStationPage.css";
@@ -825,7 +824,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             />
             <StationDateFilter date={date} today={today} onDate={setDate} inline />
             <LiveBadge live={live} className="tr-live" />
-            <a className="rbtn" href={stationsHref(date)}>
+            <a className="rbtn" href="/giniflow/stations">
               ← Stations
             </a>
           </div>
