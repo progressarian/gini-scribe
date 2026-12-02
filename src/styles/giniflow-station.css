@@ -2664,6 +2664,15 @@
   color: var(--amb);
   font-weight: 600;
 }
+/* `.tr-who` and `.tr-live` are tinted white for the navy `.rail`; `.top-rail`
+   is white, so on the MO and vitals stations they need the ink scale instead. */
+.gf .top-rail .tr-who {
+  color: var(--ink3);
+  border-left-color: var(--bd);
+}
+.gf .top-rail .tr-live:not(.is-stale) {
+  color: var(--ink3);
+}
 
 /* ══ CONSULTANT STATION ═══════════════════════════════════════════════════════
    docs/gini-flow/13-CONSULTANT-STATION-PLAN.md — the queue (gini-doctor-v3) and
