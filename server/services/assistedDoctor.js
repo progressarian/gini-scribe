@@ -69,7 +69,7 @@ export async function isAssignedVisit(visitId, moId, { today = false } = {}, db 
        SELECT 1 FROM giniflow_visits v
         WHERE v.id::text = $1
           AND v.rx_mo_id = $2
-          AND (NOT $3 OR v.visit_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
+          AND (NOT $3 OR v.visit_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
      ) AS ok`,
     [String(visitId), moId, today],
   );
