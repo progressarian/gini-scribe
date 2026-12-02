@@ -26,7 +26,7 @@ const FREQUENCY_SYNONYMS = new Map([
   ["qid", "QID"],
   ["four times a day", "QID"],
   ["sos", "SOS"],
-  ["prn", "SOS"],
+  ["prn", "PRN"],
   ["as needed", "SOS"],
   ["if needed", "SOS"],
   ["stat", "Immediate"],
@@ -224,7 +224,7 @@ Rules, all of them strict:
 - Extract ONLY what a line states. Never add a medicine, dose, frequency, timing or duration the line does not name, however clinically sensible it would be.
 - A field the line does not state must be "" — an empty string. NEVER guess a dose. An empty dose is correct and the consultant will fill it.
 - Copy the dose EXACTLY as written, including forms like "60+500 mg", "60,000 IU", "10/20 mg". Do not convert, round or tidy it.
-- "frequency" must be one of: OD, BD, TDS, QID, SOS, Immediate, Weekly, Fortnightly — or "" if the line does not say. "1-0-1" means BD, "1-0-0" means OD, "1-1-1" means TDS. "STAT" or "immediately" (a single dose given now, e.g. an injection during the visit) means Immediate.
+- "frequency" must be one of: OD, BD, TDS, QID, SOS, PRN, Immediate, Alternate day, Weekly, Fortnightly — or "" if the line does not say. "1-0-1" means BD, "1-0-0" means OD, "1-1-1" means TDS. "STAT" or "immediately" (a single dose given now, e.g. an injection during the visit) means Immediate.
 - "timing" is the line's own wording for when to take it ("after lunch", "8 PM", "empty stomach"), or "".
 - "reason" only when the line gives one ("for bp", "for sugar"). Never invent an indication from the drug name.
 - A line that is an instruction about an existing medicine (stop, continue, pause, hold) is NOT an item. Put it in "unreadable".

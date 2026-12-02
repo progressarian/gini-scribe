@@ -74,6 +74,7 @@ export const DEFAULT_TIMINGS = {
   TDS: ["after_breakfast", "after_lunch", "after_dinner"],
   QID: ["after_breakfast", "after_lunch", "evening", "after_dinner"],
   SOS: ["sos"],
+  PRN: ["sos"],
   Immediate: [],
   "Alternate day": ["after_breakfast"],
   Weekly: ["after_breakfast"],

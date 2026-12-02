@@ -65,6 +65,7 @@ const FREQUENCIES = [
   "TDS",
   "QID",
   "SOS",
+  "PRN",
   "Immediate",
   "Alternate day",
   "Weekly",
