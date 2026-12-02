@@ -21,6 +21,7 @@ import { ALLERGY_NOT_ASKED } from "../../../shared/giniflowAllergy.js";
 import { savePatientAllergy } from "../patientAllergy.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { REST_SKIPPED_SQL, wholeVitalsBudget } from "./vitalsRest.js";
+import { visitsOn } from "./leftAt.js";
 
 // The vitals station: who is waiting, what was recorded last time, and the save
 // that moves the patient on.
@@ -47,7 +48,7 @@ const bmiOf = (weight, height) => {
 const minutesSince = (from, now) =>
   from ? Math.max(0, Math.round((now - new Date(from)) / 60000)) : null;
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.category, v.stability, v.stability_reasons, v.appointment_time::text AS appointment_time,
          v.priority, v.priority_reason, v.blocked_reason,
          v.queue_position, v.queue_column, v.paused_at, v.paused_reason,
@@ -59,7 +60,7 @@ const QUEUE_SQL = `
          last_ev.occurred_at  AS status_since,
          seq.visit_number,
          bio.biomarkers
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN LATERAL (
       SELECT occurred_at FROM giniflow_visit_events e
@@ -132,7 +133,7 @@ const DONE_STATUSES = [
   "exited",
 ];
 
-const DONE_SQL = `
+const DONE_SQL = (visits) => `
   SELECT gv.id, gv.source,
          COALESCE(gv.recorded_at, hv.recorded_at, done_ev.occurred_at) AS recorded_at,
          COALESCE(gv.weight, hv.weight)   AS weight,
@@ -142,7 +143,7 @@ const DONE_SQL = `
          CASE WHEN gv.id IS NULL AND hv.recorded_at IS NULL THEN done_ev.not_taken_reason END AS not_taken_reason,
          v.id AS visit_id, v.current_status,
          p.name, p.file_no, p.age, p.sex
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN LATERAL (
       SELECT * FROM giniflow_vitals g
@@ -186,9 +187,9 @@ export async function getVitalsQueue(
   const search = q && String(q).trim().length >= 2 ? String(q).trim() : null;
 
   const [{ rows }, { rows: heldRows }, { rows: doneRows }] = await Promise.all([
-    db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, search, LAB_ONLY_DOCTOR]),
-    db.query(QUEUE_SQL, [visitDate, HELD_STATUSES, search, LAB_ONLY_DOCTOR]),
-    db.query(DONE_SQL, [visitDate, DONE_STATUSES, search, LAB_ONLY_DOCTOR]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, QUEUE_STATUSES, search, LAB_ONLY_DOCTOR]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, HELD_STATUSES, search, LAB_ONLY_DOCTOR]),
+    db.query(DONE_SQL(visitsOn(visitDate)), [visitDate, DONE_STATUSES, search, LAB_ONLY_DOCTOR]),
   ]);
 
   const waitFields = (r) => {

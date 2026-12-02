@@ -53,6 +53,12 @@ import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import ReportsList from "../../components/giniflow/ReportsList";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+  stationsHref,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
@@ -569,7 +575,8 @@ export default function MoStationPage() {
   const me = useAuthStore((st) => st.currentDoctor);
   const canViewOthers = hasCapability(me, CAPABILITIES.ADMIN);
   const now = useTick();
-  const { data: queue, isLoading } = useMoQueue(undefined, term);
+  const { date, setDate, today } = useStationDate();
+  const { data: queue, isLoading } = useMoQueue(date, term);
   const searching = !!queue?.query;
   // Auto-select the head of the queue so the screen is usable without a click —
   // but stop following it the moment the MO types, or a 15-second refetch would
@@ -1088,7 +1095,7 @@ export default function MoStationPage() {
           <span className="badge b-red">{queue?.counters?.missingReports ?? 0} no reports</span>
           <span className="badge b-ink">{queue?.counters?.closedByMe ?? 0} passed on</span>
           <LiveBadge live={live} className="tr-live" />
-          <a className="tr-back" href="/giniflow/stations">
+          <a className="tr-back" href={stationsHref(date)}>
             ← Stations
           </a>
         </div>
@@ -1105,7 +1112,7 @@ export default function MoStationPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, file no. or phone"
-                aria-label="Search today's patients"
+                aria-label={`Search patients ${onDay(date)}`}
               />
               {searching && (
                 <span className="sqs-count">
@@ -1113,7 +1120,9 @@ export default function MoStationPage() {
                 </span>
               )}
             </div>
+            <StationDateFilter date={date} today={today} onDate={setDate} />
           </div>
+          <StationPastDayBanner date={date} onToday={() => setDate("")} />
           {isLoading && <div className="sq-foot">Loading…</div>}
           {GROUPS.map((g) => {
             const rows = queue?.[g.key] || [];
@@ -1190,8 +1199,10 @@ export default function MoStationPage() {
             !(queue?.otherConsultants || []).length && (
               <div className="sq-foot">
                 {searching
-                  ? `Nobody on today's floor matches "${queue.query}".`
-                  : "Nobody is waiting for you right now."}
+                  ? `Nobody on the floor ${onDay(date)} matches "${queue.query}".`
+                  : date
+                    ? `Nobody was in your list ${onDay(date)}.`
+                    : "Nobody is waiting for you right now."}
               </div>
             )}
         </div>

@@ -19,11 +19,12 @@ import {
 import { holdsForVisits } from "./coordinatorHold.js";
 import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, chiefWaitClock } from "./testsHold.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
+import { visitsOn } from "./leftAt.js";
 
 const QUEUE_STATUSES = ["doctor_done", "rx_pending", "with_rx"];
 const DONE_STATUSES = ["pharmacy_pending", "dispensed", "exited"];
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id AS visit_id, v.patient_id, v.current_status, v.category, v.visit_date::text AS visit_date,
          p.name, p.file_no, p.age, p.sex,
          doc.short_name AS doctor_name,
@@ -42,7 +43,7 @@ const QUEUE_SQL = `
          ${AMENDED_AT_SQL("v")} AS amended_at,
          ${AMENDED_AFTER_EXPLAINED_SQL("v")} AS amended_after_explained,
          ${ONLINE_VISIT_SQL("v")} AS online
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
     LEFT JOIN LATERAL (
@@ -134,8 +135,8 @@ export async function getRxQueue(visitDate, q = null, now = new Date(), db = poo
 
   const [sla, { rows: queued }, { rows: done }, echoHandovers] = await Promise.all([
     getSlaConfig(db),
-    db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, LAB_ONLY_DOCTOR, search]),
-    db.query(QUEUE_SQL, [visitDate, DONE_STATUSES, LAB_ONLY_DOCTOR, search]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, QUEUE_STATUSES, LAB_ONLY_DOCTOR, search]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, DONE_STATUSES, LAB_ONLY_DOCTOR, search]),
     getEchoHandovers(visitDate, search, db),
   ]);
   const budgetFor = budgetLookup(sla);

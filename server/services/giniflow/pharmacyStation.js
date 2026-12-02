@@ -25,6 +25,7 @@ import {
 import { LAB_ONLY_DOCTOR, labOnlyHiddenPredicate } from "./labOnlyVisits.js";
 import { hideLabOnlyPatients } from "./floorSettings.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
+import { visitsOn } from "./leftAt.js";
 
 const COLUMN_NAME = Object.fromEntries(BOARD_COLUMNS.map((c) => [c.key, c.name]));
 
@@ -76,7 +77,7 @@ const SEARCH_MATCH_SQL = (param) => `(${param}::text IS NULL
 export const pharmacySearchTerm = (q) =>
   q && String(q).trim().length >= 2 ? String(q).trim() : null;
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.visit_date::text AS visit_date, v.card_sent_at, v.category,
          v.priority, v.priority_reason, v.queue_position, v.queue_column,
          v.appointment_time::text AS appointment_time,
@@ -89,7 +90,7 @@ const QUEUE_SQL = `
          med.names, med.gini, med.external, med.low_stock, med.out_of_stock,
          col.given, col.not_given, col.partial,
          ${SEARCH_MATCH_SQL("$5")} AS matches
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
     LEFT JOIN doctors sd  ON sd.id  = v.assigned_sd_id
@@ -166,8 +167,20 @@ export async function getPharmacyQueue(
   const hideLabOnly = await hideLabOnlyPatients(db);
 
   const [{ rows: waiting }, { rows: finished }] = await Promise.all([
-    db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, LAB_ONLY_DOCTOR, hideLabOnly, search]),
-    db.query(QUEUE_SQL, [visitDate, DONE_STATUSES, LAB_ONLY_DOCTOR, hideLabOnly, search]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [
+      visitDate,
+      QUEUE_STATUSES,
+      LAB_ONLY_DOCTOR,
+      hideLabOnly,
+      search,
+    ]),
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [
+      visitDate,
+      DONE_STATUSES,
+      LAB_ONLY_DOCTOR,
+      hideLabOnly,
+      search,
+    ]),
   ]);
 
   const card = (r) => {

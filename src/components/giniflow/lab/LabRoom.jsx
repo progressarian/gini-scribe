@@ -18,6 +18,9 @@ import {
 import { useGiniflowLive } from "../../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../LiveBadge";
 import "../../../styles/giniflow-station.css";
+import StationDateFilter, { StationPastDayBanner, onDay, stationsHref } from "../StationDateFilter";
+import useStationDate from "../../../hooks/useStationDate";
+import { longDay } from "../../billing/counter/CounterDate";
 import "../../../pages/giniflow/MachineStationPage.css";
 import CancelledTestsPanel from "../CancelledTestsPanel";
 import { useCancelledTests } from "../../../queries/hooks/useGiniflowCancelled";
@@ -1642,7 +1645,8 @@ export default function LabRoom({ room = null }) {
   // Must stay above useLabQueue: `filter` is a const, so it is in the temporal
   // dead zone until this line and the query below reads it on the first render.
   const [filter, setFilter] = useState("all");
-  const { data, isLoading } = useLabQueue(undefined, debounced, filter, room);
+  const { date, setDate, today } = useStationDate();
+  const { data, isLoading } = useLabQueue(date, debounced, filter, room);
 
   // The server has the last word on which room this is. A role that holds only
   // one bench is pinned to it whatever the page asked for (the route's own
@@ -2135,13 +2139,7 @@ export default function LabRoom({ room = null }) {
         <div className="rl">{rooming.station}</div>
         <div className="rsep" />
         <span className="rail-title">
-          {rooming.title} ·{" "}
-          {new Date().toLocaleDateString("en-IN", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}
+          {rooming.title} · {longDay(date || today)}
         </span>
         <div className="rr">
           <input
@@ -2149,16 +2147,18 @@ export default function LabRoom({ room = null }) {
             type="search"
             value={search}
             placeholder="Search name, file no, test…"
-            aria-label="Search today's lab patients"
+            aria-label={`Search lab patients ${onDay(date)}`}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
-          <a className="rbtn" href="/giniflow/stations">
+          <a className="rbtn" href={stationsHref(date)}>
             ← Stations
           </a>
         </div>
       </div>
 
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">
         <div className="inner">
           <div className="st-tabs lab-tabs" role="tablist" aria-label="Lab work">

@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const DAY_MS = 86400000;
-const shift = (day, days) =>
+export const shiftDay = (day, days) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 const LONG_DAY = new Intl.DateTimeFormat("en-IN", {
@@ -17,11 +17,13 @@ export const longDay = (day) => LONG_DAY.format(new Date(`${day}T00:00:00Z`));
 
 const IST_TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 
+export const istToday = () => IST_TODAY.format(new Date());
+
 export function validCounterDate(text) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text ?? "")) return "";
   const parsed = new Date(`${text}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== text) return "";
-  return text < IST_TODAY.format(new Date()) ? text : "";
+  return text < istToday() ? text : "";
 }
 
 export default function CounterDate({ date, today, firstDay, onDate }) {
@@ -36,7 +38,7 @@ export default function CounterDate({ date, today, firstDay, onDate }) {
         className="bc-date__step"
         aria-label="Previous day"
         disabled={Boolean(firstDay) && shown <= firstDay}
-        onClick={() => go(shift(shown, -1))}
+        onClick={() => go(shiftDay(shown, -1))}
       >
         <ChevronLeft size={14} aria-hidden="true" />
       </button>
@@ -60,7 +62,7 @@ export default function CounterDate({ date, today, firstDay, onDate }) {
         className="bc-date__step"
         aria-label="Next day"
         disabled={shown >= today}
-        onClick={() => go(shift(shown, 1))}
+        onClick={() => go(shiftDay(shown, 1))}
       >
         <ChevronRight size={14} aria-hidden="true" />
       </button>

@@ -14,6 +14,13 @@ import LiveBadge from "../../components/giniflow/LiveBadge";
 import ReferralForm from "./referrals/ReferralForm";
 import ReferralCard from "./referrals/ReferralCard";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+  stationsHref,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
+import { longDay } from "../../components/billing/counter/CounterDate";
 
 // The referrals station — gini-stations.html #s-referrals.
 //
@@ -66,7 +73,8 @@ export default function ReferralsStationPage() {
   // One character is not a search — it is an ILIKE over every referral of the
   // last month. Two is the floor every other Gini Flow search uses.
   const query = search.trim().length >= 2 ? search.trim() : "";
-  const { data, isLoading } = useReferrals(undefined, query);
+  const { date, setDate, today: istDay } = useStationDate();
+  const { data, isLoading } = useReferrals(date, query);
   const live = useGiniflowLive({ date: data?.date, paused: formOpen });
 
   const create = useCreateReferral();
@@ -178,7 +186,9 @@ export default function ReferralsStationPage() {
       <div className="rail">
         <div className="rl">Referrals</div>
         <div className="rsep" />
-        <span className="rail-title">Today&apos;s external referrals</span>
+        <span className="rail-title">
+          {date ? `External referrals · ${longDay(date)}` : "Today's external referrals"}
+        </span>
         <div className="rr">
           <input
             className="rail-search"
@@ -188,6 +198,7 @@ export default function ReferralsStationPage() {
             aria-label="Search referrals"
             onChange={(e) => setSearch(e.target.value)}
           />
+          <StationDateFilter date={date} today={istDay} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
           <button
             type="button"
@@ -196,12 +207,13 @@ export default function ReferralsStationPage() {
           >
             {formOpen ? "✕ Close" : "+ New referral"}
           </button>
-          <a className="rbtn" href="/giniflow/stations">
+          <a className="rbtn" href={stationsHref(date)}>
             ← Stations
           </a>
         </div>
       </div>
 
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">
         <div className="inner">
           <ReferralForm
@@ -219,7 +231,7 @@ export default function ReferralsStationPage() {
               <div className="ref-group">
                 <GroupHead
                   id="ref-today"
-                  title="Today's referrals"
+                  title={date ? `Referrals ${onDay(date)}` : "Today's referrals"}
                   count={today.length}
                   open={groups.today}
                   onToggle={() => setGroups((g) => ({ ...g, today: !g.today }))}
@@ -232,8 +244,10 @@ export default function ReferralsStationPage() {
                   ) : (
                     <div className="empty-note">
                       {query
-                        ? "No referral today matches that search."
-                        : "No referrals today. A consultant raises one from the Care plan's referral chips, or start one with “+ New referral”."}
+                        ? `No referral ${onDay(date)} matches that search.`
+                        : date
+                          ? `No referrals ${onDay(date)}.`
+                          : "No referrals today. A consultant raises one from the Care plan's referral chips, or start one with “+ New referral”."}
                     </div>
                   )}
                 </div>
