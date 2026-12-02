@@ -642,7 +642,7 @@ export async function getConsult(visitId, db = pool) {
     ),
     db.query(
       `SELECT treatment, lifestyle, internal_note, next_visit_date::text AS next_visit_date,
-              next_visit_interval, goals, updated_at
+              next_visit_interval, goals, smbg, updated_at
          FROM giniflow_care_plans WHERE visit_id = $1`,
       [visitId],
     ),
@@ -962,8 +962,8 @@ async function writeCarePlan(db, visitId, plan, actorId) {
   const { rows } = await db.query(
     `INSERT INTO giniflow_care_plans
        (visit_id, treatment, lifestyle, internal_note, next_visit_date,
-        next_visit_interval, goals, source, authored_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+        next_visit_interval, goals, source, authored_by, smbg)
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false))
      ON CONFLICT (visit_id) DO UPDATE
         SET treatment = EXCLUDED.treatment,
             lifestyle = EXCLUDED.lifestyle,
@@ -971,6 +971,7 @@ async function writeCarePlan(db, visitId, plan, actorId) {
             next_visit_date = EXCLUDED.next_visit_date,
             next_visit_interval = EXCLUDED.next_visit_interval,
             goals = EXCLUDED.goals,
+            smbg = COALESCE($10, giniflow_care_plans.smbg),
             source = EXCLUDED.source,
             authored_by = COALESCE(EXCLUDED.authored_by, giniflow_care_plans.authored_by),
             updated_at = NOW()
@@ -985,6 +986,7 @@ async function writeCarePlan(db, visitId, plan, actorId) {
       JSON.stringify(plan.goals ?? []),
       plan.source || "typed",
       actorId,
+      typeof plan.smbg === "boolean" ? plan.smbg : null,
     ],
   );
   return rows[0];

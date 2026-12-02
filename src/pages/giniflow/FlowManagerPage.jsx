@@ -529,46 +529,54 @@ function PatientCard({
           <div className="pc-name" title={card.name}>
             {card.name}
           </div>
-          {card.priority && card.priority !== "normal" && (
-            <span
-              className={`pc-pri pri-${card.priority}`}
-              title={`${PRIORITY_LABEL[card.priority]} priority${
-                card.priorityReason ? ` — ${card.priorityReason}` : ""
-              }`}
-            >
-              {PRIORITY_ICON[card.priority]} {PRIORITY_LABEL[card.priority]}
-            </span>
-          )}
-          {card.labOnly && (
-            <span className="pc-lo" title="Registered for samples only — no consultation booked">
-              LAB ONLY
-            </span>
-          )}
-          {card.homeCollection && (
-            <span
-              className="pc-lo"
-              title={`Booked for home collection — ${homeSampleText(card.homeSample)}`}
-            >
-              {homeSampleText(card.homeSample)}
-            </span>
-          )}
-          {card.online && (
-            <span className="pc-lo" title="Online consultation — not seen on the floor">
-              ONLINE
-            </span>
-          )}
-          {card.backForTests && (
-            <span
-              className="pc-lo"
-              title="Exited, then sent back for tests ordered after the visit"
-            >
-              BACK FOR TESTS
-            </span>
-          )}
           <div className="pc-cat" title={CATEGORY_DOT[card.category]?.label || "Uncategorised"}>
             {CATEGORY_DOT[card.category]?.icon || ""}
           </div>
         </div>
+        {((card.priority && card.priority !== "normal") ||
+          card.labOnly ||
+          card.homeCollection ||
+          card.online ||
+          card.backForTests) && (
+          <div className="pc-tags">
+            {card.priority && card.priority !== "normal" && (
+              <span
+                className={`pc-pri pri-${card.priority}`}
+                title={`${PRIORITY_LABEL[card.priority]} priority${
+                  card.priorityReason ? ` — ${card.priorityReason}` : ""
+                }`}
+              >
+                {PRIORITY_ICON[card.priority]} {PRIORITY_LABEL[card.priority]}
+              </span>
+            )}
+            {card.labOnly && (
+              <span className="pc-lo" title="Registered for samples only — no consultation booked">
+                LAB ONLY
+              </span>
+            )}
+            {card.homeCollection && (
+              <span
+                className="pc-lo"
+                title={`Booked for home collection — ${homeSampleText(card.homeSample)}`}
+              >
+                {homeSampleText(card.homeSample)}
+              </span>
+            )}
+            {card.online && (
+              <span className="pc-lo" title="Online consultation — not seen on the floor">
+                ONLINE
+              </span>
+            )}
+            {card.backForTests && (
+              <span
+                className="pc-lo"
+                title="Exited, then sent back for tests ordered after the visit"
+              >
+                BACK FOR TESTS
+              </span>
+            )}
+          </div>
+        )}
         <div className="pc-id">
           <TokenChip token={card.token} className="pc-tok" />
           <span className="pc-id-t">

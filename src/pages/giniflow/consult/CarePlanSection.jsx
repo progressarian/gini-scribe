@@ -37,6 +37,7 @@ export default function CarePlanSection({
     internalNote: saved.internal_note || saved.internalNote || "",
     nextVisitDate: saved.next_visit_date || "",
     nextVisitInterval: saved.next_visit_interval || "",
+    smbg: !!saved.smbg,
     goals: saved.goals?.length ? saved.goals : [emptyGoal()],
   }));
   const [savedAt, setSavedAt] = useState(null);
@@ -67,6 +68,7 @@ export default function CarePlanSection({
     unsent.current = true;
     setPlan({
       ...restored.carePlan,
+      smbg: !!restored.carePlan.smbg,
       goals: restored.carePlan.goals?.length ? restored.carePlan.goals : [emptyGoal()],
     });
   }, [restored, readOnly]);
@@ -113,6 +115,12 @@ export default function CarePlanSection({
     dirty.current = true;
     unsent.current = true;
     setPlan((p) => ({ ...p, nextVisitInterval: interval, nextVisitDate: date }));
+  };
+
+  const setSmbg = (smbg) => {
+    dirty.current = true;
+    unsent.current = true;
+    setPlan((p) => ({ ...p, smbg }));
   };
 
   const setGoal = (i, field) => (e) => {
@@ -189,6 +197,8 @@ export default function CarePlanSection({
         disabled={readOnly}
         onChange={setNextVisit}
         required={!readOnly}
+        smbg={plan.smbg}
+        onSmbgChange={setSmbg}
       />
 
       <span className="cp-lab">

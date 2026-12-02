@@ -9449,6 +9449,19 @@
   border-left: 4px solid var(--blu);
   border-radius: var(--r-lg);
 }
+.gf .cp-smbg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gf .cp-smbg em {
+  font-style: normal;
+  color: var(--ink3);
+  font-size: 12px;
+}
 .gf .cp-next-box.is-missing {
   background: var(--amb-l);
   border-color: var(--amb-b);

@@ -28,13 +28,14 @@ function initialValues(byField) {
     treatment: byField.treatment?.value ?? "",
     lifestyle: byField.lifestyle?.value ?? "",
     goals: byField.goals?.value?.length ? byField.goals.value : [emptyGoal()],
-    next_visit: byField.next_visit?.value ?? { date: "", interval: "" },
+    next_visit: byField.next_visit?.value ?? { date: "", interval: "", smbg: false },
   };
 }
 
 const toSend = (field, value) => {
   if (field === "goals") return value.filter((g) => g.test.trim());
-  if (field === "next_visit") return { date: value.date || null, interval: value.interval || null };
+  if (field === "next_visit")
+    return { date: value.date || null, interval: value.interval || null, smbg: !!value.smbg };
   return value;
 };
 
@@ -242,7 +243,9 @@ export default function ChiefSuggestions({
         date={values.next_visit.date || ""}
         disabled={locked("next_visit")}
         required={nextVisitRequired && !locked("next_visit")}
-        onChange={(next) => edit("next_visit", next)}
+        onChange={(next) => edit("next_visit", { ...values.next_visit, ...next })}
+        smbg={values.next_visit.smbg}
+        onSmbgChange={(smbg) => edit("next_visit", { ...values.next_visit, smbg })}
       />
       <Outcome suggestion={byField.next_visit} />
     </div>

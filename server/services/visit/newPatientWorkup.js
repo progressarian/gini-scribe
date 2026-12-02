@@ -30,7 +30,13 @@ const WORKUP_JOINS = `
 export async function workupContext(appointmentId, db = pool) {
   const { rows } = await db.query(
     `SELECT a.id, a.patient_id,
-            appointment_is_new_type(a.visit_type) AS is_new,
+            (appointment_is_new_type(a.visit_type)
+              OR NOT EXISTS (
+                SELECT 1 FROM appointments pa
+                 WHERE pa.patient_id = a.patient_id
+                   AND pa.appointment_date < a.appointment_date
+                   AND pa.status = 'completed'
+              )) AS is_new,
             a.appointment_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_today,
             ${flaggedDoctorSql("a")} AS doctor_flagged,
             EXISTS (

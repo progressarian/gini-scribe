@@ -12,7 +12,7 @@ import { datedFollowUp, followUpDueDate } from "../../shared/followUp.js";
 import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
-import { appointmentNextVisit } from "./giniflow/visitNextVisit.js";
+import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 
 const require = createRequire(import.meta.url);
@@ -426,11 +426,14 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
       ? fuCandidate
       : null;
   const fuBio = fuRow?.biomarkers || {};
-  const fuInvestigations = floorNextVisit?.tests.length
-    ? floorNextVisit.tests
-    : (fuRow?.healthray_investigations || []).map((t) =>
-        typeof t === "string" ? { name: t, urgency: "routine" } : t,
-      );
+  const fuInvestigations = withSmbg(
+    floorNextVisit?.tests.length
+      ? floorNextVisit.tests
+      : (fuRow?.healthray_investigations || []).map((t) =>
+          typeof t === "string" ? { name: t, urgency: "routine" } : t,
+        ),
+    floorNextVisit?.smbg,
+  );
   const visitDay = String(fuRow?.appointment_date || "").slice(0, 10);
   const afterVisit = (fu) => (fu && String(fu.date || "").slice(0, 10) > visitDay ? fu : null);
   const followUpDate =
