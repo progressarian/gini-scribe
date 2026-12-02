@@ -551,9 +551,7 @@ export default function MoStationPage() {
   const [urgency, setUrgency] = useState(DEFAULT_URGENCY);
   const [picked, setPicked] = useState([]);
   const [pinned, setPinned] = useState(false);
-  // Reports open on request. Twelve of them standing open pushed the actions off
-  // the foot of the screen.
-  const [showReports, setShowReports] = useState(false);
+  const [reportsToggle, setReportsToggle] = useState({ visitId: null, open: false });
   const [toast, setToast] = useState("");
   const [openMarker, setOpenMarker] = useState(null);
   const [draft, setDraft] = useState(EMPTY_PROPOSAL);
@@ -597,6 +595,10 @@ export default function MoStationPage() {
   const activeId = selected;
   const viewOnly = (queue?.withOtherSd || []).find((c) => c.visitId === activeId) || null;
   const { data: patient } = useMoPatient(activeId);
+  const readMode =
+    !!viewOnly || (!!patient && patient.status !== "with_sd" && !patient.edit?.editingMine);
+  const showReports = reportsToggle.visitId === activeId ? reportsToggle.open : readMode;
+  const toggleReports = () => setReportsToggle({ visitId: activeId, open: !showReports });
   const dx = useDiagnosisTextEditor(patient?.patientId);
   const leavingLosesText = anyHistoryUnsaved || dx.anyUnsaved;
   useEffect(() => {
@@ -1318,7 +1320,7 @@ export default function MoStationPage() {
                     patient. Nothing can be changed from here.
                   </p>
                 )}
-                <fieldset className="mo-viewonly" disabled={!!viewOnly}>
+                <div className="mo-viewonly">
                   {patient.edit?.finalized && !patient.edit.editingMine && (
                     <div className="fin-done">
                       <strong>✓ Finalized</strong>
@@ -1493,7 +1495,7 @@ export default function MoStationPage() {
                       className="sq-toggle"
                       aria-expanded={showReports}
                       aria-controls="mo-reports"
-                      onClick={() => setShowReports((v) => !v)}
+                      onClick={toggleReports}
                     >
                       <span className={`sq-chev${showReports ? " open" : ""}`} aria-hidden="true">
                         ▸
@@ -1554,7 +1556,7 @@ export default function MoStationPage() {
                     </div>
                   </div>
 
-                  <fieldset className="mo-viewonly" disabled={rxLocked}>
+                  <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <div className="dp-sec">
                       <div className="dp-sec-title">Diagnoses</div>
                       <DiagnosisTextBox
@@ -1725,7 +1727,11 @@ export default function MoStationPage() {
                         visitId={activeId}
                         onPendingSave={setPendingParams}
                         station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        readOnly={
+                          !!viewOnly ||
+                          rxLocked ||
+                          (patient.status !== "with_sd" && !patient.edit?.editingMine)
+                        }
                         onToast={showToast}
                       />
                     </div>
@@ -2047,7 +2053,7 @@ export default function MoStationPage() {
                       />
                     </div>
                   </fieldset>
-                </fieldset>
+                </div>
               </div>
 
               {!viewOnly && patient.edit?.editingMine && (

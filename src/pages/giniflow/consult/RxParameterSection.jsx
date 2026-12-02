@@ -340,16 +340,17 @@ export default function RxParameterSection({
           </div>
 
           {!canEdit && emptyCount > 0 && (
-            <button
-              type="button"
-              className="rxp-more"
-              aria-expanded={showAll}
-              onClick={() => setShowAll((v) => !v)}
+            <details
+              className="rxp-more-wrap"
+              open={showAll}
+              onToggle={(e) => setShowAll(e.currentTarget.open)}
             >
-              {showAll
-                ? `▴ Show only filled rows (${filledCount})`
-                : `▸ Show all ${rows.length} parameters (${emptyCount} empty)`}
-            </button>
+              <summary className="rxp-more">
+                {showAll
+                  ? `▴ Show only filled rows (${filledCount})`
+                  : `▸ Show all ${rows.length} parameters (${emptyCount} empty)`}
+              </summary>
+            </details>
           )}
 
           {canEdit && (
