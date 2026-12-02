@@ -21,6 +21,7 @@ import { catalogTestsFor, TEST_MATCHES_SQL } from "./testMatch.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { auditFields } from "./common.js";
 import { isLiveBillItem } from "../giniflow/patientBill.js";
+import { announceRequest, raiseOrderRepeat } from "./billingRequests.js";
 
 const ON_ANY_BILL = "bl.bill_id";
 
@@ -431,9 +432,11 @@ async function adoptPaidFinalLine(client, visitId, itemId, labOrderId, ctx) {
         AND l.service_item_id = $2 AND l.is_live AND l.lab_order_id IS NULL
         AND l.source IN ('lab_case', 'added')
         AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
+        AND b.finalised_at >= (SELECT o.created_at FROM giniflow_lab_orders o
+                                WHERE o.id::text = $3::text)
       ORDER BY b.finalised_at, l.line_no
       LIMIT 1 FOR UPDATE OF l, b`,
-    [visitId, itemId],
+    [visitId, itemId, labOrderId],
   );
   if (!found.length) return null;
   const [line] = found;
@@ -445,6 +448,31 @@ async function adoptPaidFinalLine(client, visitId, itemId, labOrderId, ctx) {
   };
   return (await linkLine(client, bill, line, labOrderId, ctx)) ? bill : null;
 }
+
+async function paidBeforeOrder(client, visitId, itemId, labOrderId) {
+  const { rows } = await client.query(
+    `SELECT b.id AS bill_id, b.bill_no, d.name AS ordered_by,
+            to_char(o.created_at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS ordered_at
+       FROM giniflow_lab_orders o
+       JOIN bill_lines l ON l.visit_id = $1 AND l.service_item_id = $2 AND l.is_live
+       JOIN bills b ON b.id = l.bill_id
+       LEFT JOIN doctors d ON d.id = o.ordered_by
+      WHERE o.id::text = $3::text AND b.bill_type = 'invoice' AND b.status = 'final'
+        AND b.finalised_at < o.created_at
+        AND l.lab_order_id IS DISTINCT FROM o.id
+        AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
+        AND NOT EXISTS (SELECT 1 FROM bill_lines own
+                         WHERE own.lab_order_id = o.id AND own.service_item_id = $2
+                           AND own.is_live)
+      ORDER BY b.finalised_at, l.line_no
+      LIMIT 1`,
+    [visitId, itemId, labOrderId],
+  );
+  return rows[0] ?? null;
+}
+
+const repeatReason = ({ ordered_by: by, ordered_at: at, bill_no: billNo }) =>
+  `Ordered again${by ? ` by ${by}` : ""} at ${at} — already billed today on ${billNo}`;
 
 async function orderIsForToday(client, labOrderId) {
   const { rows } = await client.query(
@@ -458,21 +486,51 @@ export async function linesForOrder(visitId, { labOrderId, testNames = [] } = {}
   try {
     const asked = Array.isArray(testNames) ? testNames : [];
     const wanted = [...new Set(asked.filter((name) => typeof name === "string" && name.trim()))];
-    if (!wanted.length) return { ok: true, bill_id: null, added: [], not_priced: [], skipped: [] };
-    return await inTransaction(async (outer) => {
+    if (!wanted.length) {
+      return { ok: true, bill_id: null, added: [], not_priced: [], skipped: [], repeats: [] };
+    }
+    const raised = [];
+    const result = await inTransaction(async (outer) => {
       if (labOrderId && !(await orderIsForToday(outer, labOrderId))) {
-        return { ok: true, bill_id: null, added: [], not_priced: [], skipped: [], later: true };
+        return {
+          ok: true,
+          bill_id: null,
+          added: [],
+          not_priced: [],
+          skipped: [],
+          repeats: [],
+          later: true,
+        };
       }
       const items = await itemsForTests(outer, wanted);
       const added = [];
       const notPriced = [];
       const skipped = [];
+      const repeats = [];
       let billId = null;
       const paidBills = new Map();
       for (const name of wanted) {
         const item = items.get(name);
         if (!item) {
           notPriced.push(name);
+          continue;
+        }
+        const earlier = labOrderId
+          ? await paidBeforeOrder(outer, visitId, item.id, labOrderId)
+          : null;
+        if (earlier) {
+          const request = await raiseOrderRepeat(
+            outer,
+            {
+              visitId,
+              serviceItemId: item.id,
+              billId: earlier.bill_id,
+              reason: repeatReason(earlier),
+            },
+            ctx,
+          );
+          if (request) raised.push(request.id);
+          repeats.push(name);
           continue;
         }
         try {
@@ -503,8 +561,10 @@ export async function linesForOrder(visitId, { labOrderId, testNames = [] } = {}
         const why = skipped.map((entry) => `${entry.test} (${entry.message})`).join("; ");
         console.warn(`[billing] ordered tests not billed on visit ${visitId}: ${why}`);
       }
-      return { ok: true, bill_id: billId, added, not_priced: notPriced, skipped };
+      return { ok: true, bill_id: billId, added, not_priced: notPriced, skipped, repeats };
     }, db);
+    for (const id of raised) await announceRequest("created", id, db);
+    return result;
   } catch (error) {
     if (error.code === "40P01") throw error;
     return report(`no bill lines for the tests ordered on visit ${visitId}`, error);
@@ -524,8 +584,9 @@ const PENDING_ORDER_TESTS_SQL = `
    ORDER BY o.id`;
 
 export async function settleOrdersOnPaidBills(visitId, ctx, db = pool) {
+  const raised = [];
   try {
-    return await inTransaction(async (client) => {
+    const result = await inTransaction(async (client) => {
       const id = cleanUuid(visitId, "visit");
       await lockVisitOrders(client, id);
       const { rows: orders } = await client.query(PENDING_ORDER_TESTS_SQL, [id]);
@@ -537,6 +598,21 @@ export async function settleOrdersOnPaidBills(visitId, ctx, db = pool) {
         for (const name of order.tests) {
           const item = items.get(name);
           if (!item) continue;
+          const earlier = await paidBeforeOrder(client, id, item.id, order.order_id);
+          if (earlier) {
+            const request = await raiseOrderRepeat(
+              client,
+              {
+                visitId: id,
+                serviceItemId: item.id,
+                billId: earlier.bill_id,
+                reason: repeatReason(earlier),
+              },
+              ctx,
+            );
+            if (request) raised.push(request.id);
+            continue;
+          }
           const paid = await adoptPaidFinalLine(client, id, item.id, order.order_id, ctx);
           if (!paid) continue;
           paidBills.set(paid.id, paid);
@@ -546,6 +622,8 @@ export async function settleOrdersOnPaidBills(visitId, ctx, db = pool) {
       for (const bill of paidBills.values()) await settleTestOrders(client, bill, ctx);
       return { ok: true, linked };
     }, db);
+    for (const requestId of raised) await announceRequest("created", requestId, db);
+    return result;
   } catch (error) {
     if (error.code === "40P01") throw error;
     return report(`no paid-bill check for the orders on visit ${visitId}`, error);
@@ -583,6 +661,30 @@ export async function orderedNotBilledForVisit(visitId, db = pool) {
     test: row.test_name,
     bill_no: row.bill_no ?? null,
     due: row.due === null || row.due === undefined ? null : Number(row.due),
+  }));
+}
+
+export async function orderedTestsForVisit(visitId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT o.id AS order_id, t.id AS test_id, t.test_name, o.payment_status, o.sample_status,
+            d.name AS ordered_by,
+            to_char(o.created_at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS ordered_at
+       FROM giniflow_lab_orders o
+       JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
+       LEFT JOIN doctors d ON d.id = o.ordered_by
+      WHERE o.visit_id = $1 AND o.urgency = 'today'
+        AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'
+      ORDER BY o.created_at, t.test_name`,
+    [cleanUuid(visitId, "visit")],
+  );
+  return rows.map((row) => ({
+    orderId: row.order_id,
+    testId: row.test_id,
+    name: row.test_name,
+    paymentStatus: row.payment_status,
+    sampleStatus: row.sample_status,
+    orderedBy: row.ordered_by ?? null,
+    orderedAt: row.ordered_at,
   }));
 }
 

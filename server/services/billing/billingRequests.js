@@ -10,6 +10,7 @@ import {
   readCreditNote,
 } from "./creditNotes.js";
 import { createItem } from "./serviceItems.js";
+import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { httpError, inTransaction } from "./transaction.js";
 import {
   auditFields,
@@ -449,6 +450,9 @@ export async function listPendingRequests(db = pool) {
   return listRequests({ status: "pending" }, db);
 }
 
+export const visitRepeatRequests = (visitId, db = pool) =>
+  listRequests({ visitId, kind: "repeat_item" }, db);
+
 export async function listMyRequests(filters = {}, ctx, db = pool) {
   return listRequests(
     { ...filters, requestedBy: actorOf(ctx, "see your requests"), newestFirst: true },
@@ -674,6 +678,66 @@ export async function createRepeatRequest(input, ctx, db = pool) {
   }, db);
   announce("created", request, db);
   return request;
+}
+
+const CANCELLED_REPEATS_SQL = `
+  WITH live AS (
+    SELECT t.test_name, o.created_at
+      FROM giniflow_lab_orders o
+      JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
+     WHERE o.visit_id = $1 AND o.urgency = 'today'
+       AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'),
+  matched AS (${TEST_MATCHES_SQL("ARRAY(SELECT test_name FROM live)")})
+  SELECT r.id
+    FROM billing_requests r
+    JOIN bills b ON b.id = r.bill_id
+    JOIN service_items si ON si.id = r.service_item_id
+   WHERE r.visit_id = $1 AND r.kind = 'repeat_item' AND r.status IN ('pending', 'approved')
+     AND NOT EXISTS (SELECT 1 FROM bill_lines l WHERE l.repeat_request_id = r.id)
+     AND NOT EXISTS (SELECT 1 FROM live v JOIN matched m ON m.test_name = v.test_name
+                      WHERE m.catalog_id = si.test_catalog_id AND v.created_at > b.finalised_at)
+   FOR UPDATE OF r`;
+
+export async function withdrawCancelledRepeats(client, visitId, ctx) {
+  const { rows } = await client.query(CANCELLED_REPEATS_SQL, [visitId]);
+  for (const { id } of rows) {
+    const before = await lockRow(client, SPEC, id);
+    const after = await decide(
+      client,
+      id,
+      { status: "withdrawn", note: "The test ordered again was cancelled" },
+      ctx,
+    );
+    await audit(client, { id, action: "cancel", before, after, ctx });
+  }
+  return rows.map((row) => row.id);
+}
+
+export async function raiseOrderRepeat(client, { visitId, serviceItemId, billId, reason }, ctx) {
+  const { rows: open } = await client.query(
+    `SELECT r.id FROM billing_requests r
+      WHERE r.kind = 'repeat_item' AND r.status IN ('pending', 'approved')
+        AND r.visit_id = $1 AND r.service_item_id = $2
+        AND NOT EXISTS (SELECT 1 FROM bill_lines l WHERE l.repeat_request_id = r.id)
+      LIMIT 1`,
+    [visitId, serviceItemId],
+  );
+  if (open.length) return null;
+  const visit = await readVisit(client, visitId);
+  const id = await insertRequest(
+    client,
+    {
+      kind: "repeat_item",
+      service_item_id: serviceItemId,
+      patient_id: visit.patient_id,
+      visit_id: visitId,
+      bill_id: billId,
+      reason,
+      requested_by: ctx?.actorId ?? null,
+    },
+    ctx,
+  );
+  return finishCreate(client, id, ctx);
 }
 
 async function refundWaiting(client, billId) {

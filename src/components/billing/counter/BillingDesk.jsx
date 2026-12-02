@@ -12,6 +12,8 @@ import {
   useVisitBills,
   useVisitNotBilled,
   useVisitNotPriced,
+  useVisitOrderedTests,
+  useVisitRepeatRequests,
 } from "../../../queries/hooks/useBilling";
 import PatientList, { counterRows } from "./PatientList";
 import PatientHeader, { BillOpening } from "./PatientHeader";
@@ -21,6 +23,7 @@ import BillLinesTable from "./BillLinesTable";
 import PaidAtReception from "./PaidAtReception";
 import NotPricedTests from "./NotPricedTests";
 import OrderedNotBilledTests from "./OrderedNotBilledTests";
+import RepeatOrderedTests from "./RepeatOrderedTests";
 import AddItems from "./AddItems";
 import ConsultationSuggestion from "./ConsultationSuggestion";
 import ConsultantChange from "./ConsultantChange";
@@ -326,6 +329,8 @@ export default function BillingDesk({
   const { data: visitBills } = useVisitBills(visitId);
   const { data: notPriced } = useVisitNotPriced(visitId);
   const { data: notBilled } = useVisitNotBilled(visitId);
+  const { data: repeats } = useVisitRepeatRequests(visitId);
+  const { data: orderedToday } = useVisitOrderedTests(pastDay ? null : visitId);
   const { data: schemes } = usePatientSchemeList();
 
   const rows = useMemo(() => counterRows(data), [data]);
@@ -662,7 +667,15 @@ export default function BillingDesk({
                             onBill={setBill}
                           />
                           <NotPricedTests tests={notPriced} />
-                          <OrderedNotBilledTests tests={notBilled} />
+                          <OrderedNotBilledTests
+                            tests={notBilled}
+                            ordered={orderedToday}
+                            patientName={
+                              (selected || duePatient || feePatient || sentPatient)?.name
+                            }
+                            onChanged={refreshBill}
+                          />
+                          <RepeatOrderedTests requests={repeats} bill={bill} onBill={setBill} />
                           <PaidAtReception bill={bill} onChanged={refreshBill} />
                         </>
                       )}

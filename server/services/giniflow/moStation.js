@@ -2,7 +2,7 @@ import pool from "../../config/db.js";
 import { chiefDeskOwner, visitChief } from "../assistedDoctor.js";
 import { TEAM_NOTE_SQL, cleanTeamNote, writeTeamNote } from "./orderNotes.js";
 import { linesForOrder } from "../billing/visitLines.js";
-import { outsourcedTestNames } from "../billing/testMatch.js";
+import { outsourcedTestNames, TEST_MATCHES_SQL } from "../billing/testMatch.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { LAB_SAMPLE_FLOW, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { finalizeConsult } from "./finalize.js";
@@ -644,6 +644,38 @@ export async function withdrawProposal(proposalId, db = pool) {
   return { withdrawn: true };
 }
 
+const TODAY_ON_VISIT_SQL = `
+  WITH ordered AS (
+    SELECT DISTINCT t.test_name
+      FROM giniflow_lab_order_tests t
+      JOIN giniflow_lab_orders o ON o.id = t.lab_order_id
+     WHERE o.visit_id = $1 AND o.urgency = 'today'
+       AND o.sample_status <> 'cancelled' AND t.status <> 'cancelled'),
+  matched AS (${TEST_MATCHES_SQL("ARRAY(SELECT test_name FROM ordered)")}),
+  billed AS (
+    SELECT DISTINCT ON (si.test_catalog_id) si.test_catalog_id AS catalog_id, b.bill_no
+      FROM bill_lines l
+      JOIN bills b ON b.id = l.bill_id
+      JOIN service_items si ON si.id = l.service_item_id
+     WHERE l.visit_id = $1 AND l.is_live AND si.test_catalog_id IS NOT NULL
+       AND b.bill_type = 'invoice' AND b.status = 'final'
+     ORDER BY si.test_catalog_id, b.finalised_at)
+  SELECT c.test_name,
+         EXISTS (SELECT 1 FROM matched m WHERE m.catalog_id = c.id) AS ordered,
+         bd.bill_no AS billed_on
+    FROM giniflow_test_catalog c
+    LEFT JOIN billed bd ON bd.catalog_id = c.id
+   WHERE c.is_active
+     AND (bd.catalog_id IS NOT NULL OR EXISTS (SELECT 1 FROM matched m WHERE m.catalog_id = c.id))`;
+
+async function todayOnVisit(visitId, db) {
+  if (!visitId) return new Map();
+  const { rows } = await db.query(TODAY_ON_VISIT_SQL, [visitId]);
+  return new Map(
+    rows.map((row) => [row.test_name, { ordered: row.ordered, billedOn: row.billed_on ?? null }]),
+  );
+}
+
 export async function getTestPanels(db = pool, visitId = null) {
   const { rows: panels } = await db.query(
     `SELECT panel_key, label, icon, test_names FROM giniflow_test_panels
@@ -679,6 +711,7 @@ export async function getTestPanels(db = pool, visitId = null) {
     }),
   );
   const homePrices = visitId ? await withHomeDiscount(visitId, listed, db) : listed;
+  const today = await todayOnVisit(visitId, db);
   return {
     panels: panels.map((p) => ({
       key: p.panel_key,
@@ -696,6 +729,7 @@ export async function getTestPanels(db = pool, visitId = null) {
         basePrice: Number(t.price),
         schemePriced: listed[t.test_name] !== Number(t.price),
         uses: usesByName.get(t.test_name) || 0,
+        today: today.get(t.test_name) ?? null,
       };
     }),
     schemeCode,

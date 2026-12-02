@@ -30,6 +30,7 @@ import {
 import { VoiceButton } from "../../components/giniflow/VoiceInput";
 import OrderedTests from "../../components/giniflow/OrderedTests";
 import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
+import RepeatOrderWarning, { TodayTag } from "../../components/giniflow/RepeatOrderWarning";
 import RxSection from "./consult/RxSection";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
@@ -2006,6 +2007,7 @@ export default function MoStationPage() {
                               </span>
                               {t.gloss && <span className="tst-gloss">{t.gloss}</span>}
                               {dup && <span className="tst-price">ordered</span>}
+                              {!dup && <TodayTag today={t.today} />}
                             </button>
                           );
                         })}
@@ -2016,6 +2018,7 @@ export default function MoStationPage() {
                       {picked.length > 0 && (
                         <TeamNoteInput value={teamNote} onChange={setTeamNote} />
                       )}
+                      <RepeatOrderWarning names={picked} catalog={testCatalog} urgency={urgency} />
                       {picked.length > 0 && (
                         <div className="tst-bar">
                           <span>

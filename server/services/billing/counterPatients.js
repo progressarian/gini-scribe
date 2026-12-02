@@ -61,6 +61,11 @@ const COUNTER_SELECT = `
          cs.seen, cs.consultation_billed, cs.healthray_consultation,
          EXISTS (SELECT 1 FROM consultant_changes cc
                   WHERE cc.visit_id = a.id AND cc.status = 'pending') AS consultant_changed,
+         (SELECT COUNT(*)::int FROM billing_requests rr
+           WHERE rr.visit_id = a.id AND rr.kind = 'repeat_item'
+             AND rr.status IN ('pending', 'approved')
+             AND NOT EXISTS (SELECT 1 FROM bill_lines rl WHERE rl.repeat_request_id = rr.id))
+           AS repeats_waiting,
          ts.tests_owed, ts.not_priced, ts.settled_orders, lcs.case_tests_owed,
          ts.new_tests_owed, nl.new_lines_owed
     FROM (${ARRIVAL_SELECT}) a
@@ -223,6 +228,7 @@ function billHints(r, arrived) {
     due: paise(r.due) + paise(r.draft_due),
     consultantChanged: Boolean(r.consultant_changed),
     newTests: (r.new_tests_owed || 0) + (r.new_lines_owed || 0),
+    repeats: r.repeats_waiting || 0,
   };
 }
 
@@ -234,6 +240,7 @@ function groupOf(r, hints, status) {
     hints.consultantChanged ||
     hints.tests > 0 ||
     hints.newTests > 0 ||
+    hints.repeats > 0 ||
     hints.due > 0 ||
     r.open_drafts > 0
   ) {

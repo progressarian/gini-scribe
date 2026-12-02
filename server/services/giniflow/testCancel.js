@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { releaseCaseTestLines, releaseOrderLines } from "../billing/visitLines.js";
-import { refundCancelledTest } from "../billing/billingRequests.js";
+import { refundCancelledTest, withdrawCancelledRepeats } from "../billing/billingRequests.js";
 import { TAKEN_ABOVE_BILL, finaliseBill, resettleTestOrders } from "../billing/bills.js";
 import { releaseTestOrders } from "../billing/payments.js";
 import { catalogTestsFor } from "../billing/testMatch.js";
@@ -837,6 +837,7 @@ export async function cancelTestIn(client, input) {
       await tidyLabSteps(client, visit.id);
     }
     await afterJourneyChange(client, visit.id, input);
+    await withdrawCancelledRepeats(client, visit.id, { actorId: input.actorId ?? null });
     return {
       visitId: visit.id,
       kind: order.kind,

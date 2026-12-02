@@ -8,6 +8,7 @@ import {
 import { VoiceButton } from "../../../components/giniflow/VoiceInput";
 import OrderedTests from "../../../components/giniflow/OrderedTests";
 import TeamNoteInput from "../../../components/giniflow/TeamNoteInput";
+import RepeatOrderWarning, { TodayTag } from "../../../components/giniflow/RepeatOrderWarning";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import {
   buildTestIndex,
@@ -300,6 +301,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                 {/* The reason a consultant picks this test, printed rather
                       than hidden in a tooltip no tablet can show. */}
                 {t.gloss && <span className="tst-gloss">{t.gloss}</span>}
+                <TodayTag today={t.today} />
               </button>
             ))}
             {searching && visibleTests.length === 0 && (
@@ -330,6 +332,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
             </div>
           )}
           {selected.size > 0 && <TeamNoteInput value={note} onChange={setNote} />}
+          <RepeatOrderWarning names={[...selected]} catalog={catalog} urgency={urgency} />
           {selected.size > 0 && (
             <div className="tst-bar">
               <span>
