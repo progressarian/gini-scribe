@@ -19,7 +19,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import { longDay } from "../../components/billing/counter/CounterDate";
@@ -795,7 +794,7 @@ export default function PharmacyStationPage() {
           <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
           {!stationsHidden && (
-            <a className="rbtn" href={stationsHref(date)}>
+            <a className="rbtn" href="/giniflow/stations">
               ← Stations
             </a>
           )}

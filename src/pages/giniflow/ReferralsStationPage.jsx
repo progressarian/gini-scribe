@@ -17,7 +17,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import { longDay } from "../../components/billing/counter/CounterDate";
@@ -207,7 +206,7 @@ export default function ReferralsStationPage() {
           >
             {formOpen ? "✕ Close" : "+ New referral"}
           </button>
-          <a className="rbtn" href={stationsHref(date)}>
+          <a className="rbtn" href="/giniflow/stations">
             ← Stations
           </a>
         </div>

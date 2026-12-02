@@ -56,7 +56,6 @@ import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
-  stationsHref,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
@@ -1095,7 +1094,7 @@ export default function MoStationPage() {
           <span className="badge b-red">{queue?.counters?.missingReports ?? 0} no reports</span>
           <span className="badge b-ink">{queue?.counters?.closedByMe ?? 0} passed on</span>
           <LiveBadge live={live} className="tr-live" />
-          <a className="tr-back" href={stationsHref(date)}>
+          <a className="tr-back" href="/giniflow/stations">
             ← Stations
           </a>
         </div>

@@ -7,11 +7,6 @@ import {
   normalizeRole,
   ROLES,
 } from "../../../shared/permissions.js";
-import StationDateFilter, {
-  StationPastDayBanner,
-} from "../../components/giniflow/StationDateFilter";
-import useStationDate from "../../hooks/useStationDate";
-import { longDay } from "../../components/billing/counter/CounterDate";
 import "../../styles/giniflow-station.css";
 
 // Every station a person can open, with what is waiting at each. The summary is
@@ -131,11 +126,9 @@ const TONE = {
 
 export default function StationsLauncherPage() {
   const doctor = useAuthStore((s) => s.currentDoctor);
-  const { date, setDate, today } = useStationDate();
   const { data, isPending, isError } = useQuery({
-    queryKey: ["giniflow", "stations", "summary", date || "today"],
-    queryFn: async () =>
-      (await api.get("/api/giniflow/stations/summary", { params: date ? { date } : {} })).data,
+    queryKey: ["giniflow", "stations", "summary"],
+    queryFn: async () => (await api.get("/api/giniflow/stations/summary")).data,
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
     placeholderData: (prev) => prev,
@@ -151,16 +144,19 @@ export default function StationsLauncherPage() {
       !(rxMo && s.key === "mo_sd" && !chiefName) &&
       !(rxMo && s.key === "doctor" && chiefName),
   );
-  const hrefFor = (href) => (date ? `${href}?date=${date}` : href);
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
   return (
     <div className="gf gf-land">
       <div className="land-logo">Gini Flow</div>
-      <div className="land-sub">Choose your station · {longDay(date || today)}</div>
-      <StationDateFilter date={date} today={today} onDate={setDate} />
-      <StationPastDayBanner date={date} onToday={() => setDate("")} />
+      <div className="land-sub">Choose your station · {today}</div>
 
-      {!date && data?.bottleneck && (
+      {data?.bottleneck && (
         <div className="land-alert">
           🚨 Bottleneck right now: <strong>{data.bottleneck.label}</strong>
         </div>
@@ -213,7 +209,7 @@ export default function StationsLauncherPage() {
               </>
             );
             return s.href ? (
-              <a className="role-card" key={s.key} href={hrefFor(s.href)}>
+              <a className="role-card" key={s.key} href={s.href}>
                 {body}
               </a>
             ) : (
