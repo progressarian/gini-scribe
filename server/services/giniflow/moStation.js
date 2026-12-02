@@ -6,6 +6,7 @@ import { outsourcedTestNames } from "../billing/testMatch.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { LAB_SAMPLE_FLOW, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { finalizeConsult } from "./finalize.js";
+import { checkVisit, acknowledge } from "./interactions.js";
 import { applyChiefSuggestions } from "./planSuggestions.js";
 import { seedDraftOn, approvePendingItems } from "./prescription.js";
 import { advanceStatus, budgetColour, reopenResultsForNewOrder } from "./statusEngine.js";
@@ -38,6 +39,7 @@ import {
   QUEUE_TOKEN_SQL,
   patientSearchParams,
 } from "./stepSql.js";
+import { visitsOn } from "./leftAt.js";
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
@@ -101,7 +103,7 @@ const reportsLine = (resultsStatus, hasBiomarkers, labPending = 0) => {
   return { label: "🔵 No reports", tone: "n" };
 };
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.results_status, v.category, v.stability, v.stability_reasons, v.assigned_sd_id, v.assigned_doctor_id,
          (to_jsonb(v)->>'rx_mo_id')::int AS rx_mo_id,
          v.appointment_time::text AS appointment_time, v.blocked_reason, v.paused_at,
@@ -136,7 +138,7 @@ const QUEUE_SQL = `
          -- to the client at all, so it is unsearchable anywhere else. Digits are
          -- compared to digits so "98765 43210" finds "+91-9876543210".
          ${PATIENT_SEARCH_SQL("p", "$3", "$4")} AS matches
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors sd ON sd.id = v.assigned_sd_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
@@ -214,7 +216,7 @@ export async function getMoQueue(
 ) {
   const { raw, term, digits } = patientSearchParams(q);
   const [{ rows }, sla] = await Promise.all([
-    db.query(QUEUE_SQL, [
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [
       visitDate,
       rxMoId ? [...QUEUE_STATUSES, ...LEFT_THE_DOCTOR] : QUEUE_STATUSES,
       term,
@@ -986,7 +988,18 @@ export async function readyForDoctor(visitId, actorId = null, db = pool) {
   }
 }
 
-export async function closeWithoutDoctor(visitId, actorId = null, db = pool) {
+async function acknowledgeBlockingInteractions(client, visitId, reason, actorId) {
+  const { blocking } = await checkVisit(visitId, client);
+  for (const finding of blocking)
+    await acknowledge(visitId, { ruleKey: finding.key, reason }, actorId, client);
+}
+
+export async function closeWithoutDoctor(
+  visitId,
+  actorId = null,
+  db = pool,
+  { interactionReason = null } = {},
+) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -998,6 +1011,8 @@ export async function closeWithoutDoctor(visitId, actorId = null, db = pool) {
     if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
     await applyChiefSuggestions(client, visitId, actorId);
     await approvePendingItems(client, visitId, actorId);
+    if (interactionReason)
+      await acknowledgeBlockingInteractions(client, visitId, interactionReason, actorId);
     const { rows: openSuggestions } = await client.query(
       `SELECT medicine_name FROM giniflow_rx_proposals
         WHERE visit_id = $1 AND status = 'proposed' ORDER BY created_at`,

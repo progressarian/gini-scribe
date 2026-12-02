@@ -64,6 +64,8 @@ export default function NextVisitPicker({
   onChange,
   required = false,
   visitId,
+  smbg = false,
+  onSmbgChange,
 }) {
   const labelId = useId();
   const queryClient = useQueryClient();
@@ -276,6 +278,20 @@ export default function NextVisitPicker({
           </span>
         )}
       </div>
+      {onSmbgChange && (
+        <div>
+          <span className="cp-lab">Next visit monitoring</span>
+          <label className="cp-smbg">
+            <input
+              type="checkbox"
+              checked={!!smbg}
+              disabled={disabled}
+              onChange={(e) => onSmbgChange(e.target.checked)}
+            />
+            SMBG <em>— self-monitoring of blood glucose</em>
+          </label>
+        </div>
+      )}
     </div>
   );
 }

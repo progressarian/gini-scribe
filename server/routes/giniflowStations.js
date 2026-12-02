@@ -123,6 +123,7 @@ import {
   giniflowReferralAppointmentSchema,
   giniflowReferralCompleteSchema,
   giniflowInteractionAckSchema,
+  giniflowMoCloseSchema,
   giniflowRxPasteSchema,
   giniflowStartCancelSchema,
   giniflowTestRestoreSchema,
@@ -355,8 +356,36 @@ import {
   hasAnyCapability,
 } from "../../shared/permissions.js";
 import { visitChief } from "../services/assistedDoctor.js";
+import { reopenSweptVisit } from "../services/giniflow/leftAt.js";
 
 const router = Router();
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const REOPEN_ON_WRITE = {
+  vitals: { capability: CAP.GINIFLOW_STATION_VITALS, actorRole: "vitals" },
+  mo: { capability: CAP.GINIFLOW_STATION_MO, actorRole: "mo_sd" },
+  doctor: { capability: CAP.GINIFLOW_STATION_DOCTOR, actorRole: "doctor" },
+  rx: { capability: CAP.GINIFLOW_STATION_RX, actorRole: "nurse" },
+  pharmacy: { capability: CAP.GINIFLOW_STATION_PHARMACY, actorRole: "pharmacy" },
+};
+
+router.param("visitId", async (req, _res, next, visitId) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const station = REOPEN_ON_WRITE[req.path.match(/^\/giniflow\/stations\/([a-z]+)\//)?.[1]];
+  if (!station || !UUID_RE.test(visitId) || !hasCapability(req.doctor, station.capability)) {
+    return next();
+  }
+  try {
+    await reopenSweptVisit(visitId, {
+      actorId: req.doctor?.doctor_id ?? null,
+      actorRole: station.actorRole,
+    });
+    next();
+  } catch (e) {
+    next(e);
+  }
+});
 
 const istToday = async () =>
   (await pool.query(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0].d;
@@ -3571,10 +3600,26 @@ router.post(
   "/giniflow/stations/mo/:visitId/close",
   moGate,
   closeOrFinalizeGate,
+  validate(giniflowMoCloseSchema),
   async (req, res) => {
     try {
-      res.json(await closeWithoutDoctor(req.params.visitId, req.doctor?.doctor_id ?? null));
+      res.json(
+        await closeWithoutDoctor(req.params.visitId, req.doctor?.doctor_id ?? null, undefined, {
+          interactionReason: req.body.interactionReason ?? null,
+        }),
+      );
     } catch (e) {
+      if (e?.blockingInteractions?.length)
+        return res.status(409).json({
+          error: e.message,
+          code: "interactions_unacknowledged",
+          interactions: e.blockingInteractions.map(({ key, severity, medicines, note }) => ({
+            key,
+            severity,
+            medicines,
+            note,
+          })),
+        });
       handleError(res, e, "Gini Flow MO close");
     }
   },

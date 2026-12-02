@@ -27,6 +27,11 @@ import {
 } from "../../../shared/rxFollowups.js";
 import { isValidMobile, toLocal10 } from "../../../shared/phone.js";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 
 const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
 
@@ -528,8 +533,9 @@ export default function RxStationPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const { data, isLoading } = useRxQueue(undefined, debounced);
-  const live = useGiniflowLive();
+  const { date, setDate, today } = useStationDate();
+  const { data, isLoading } = useRxQueue(date, debounced);
+  const live = useGiniflowLive({ date: data?.date });
   const start = useStartRxExplain();
   const explained = useMarkRxExplained();
   const returnToQueue = useReturnRxToQueue();
@@ -550,7 +556,6 @@ export default function RxStationPage() {
   const done = data?.explained || [];
   const handovers = data?.echoHandovers || [];
   const notTaken = data?.notTaken || [];
-  const today = data?.date;
   const followupFor = (r) => ({
     visitId: r.visitId,
     name: r.name,
@@ -715,9 +720,10 @@ export default function RxStationPage() {
             type="search"
             value={search}
             placeholder="Search name, file no, doctor, medicine…"
-            aria-label="Search today's Prescription Explain queue"
+            aria-label={`Search the Prescription Explain queue ${onDay(date)}`}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
           <a className="rbtn" href="/giniflow/stations">
             ← Stations
@@ -725,6 +731,7 @@ export default function RxStationPage() {
         </div>
       </div>
 
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll scroll--fill">
         <div className="inner inner--full">
           <div className="workflow-note lab-note">

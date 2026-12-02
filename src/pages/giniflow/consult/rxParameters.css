@@ -59,6 +59,10 @@
   font-weight: 600;
   color: var(--tl, #009e8c);
   cursor: pointer;
+  list-style: none;
+}
+.gf .rxp-more::-webkit-details-marker {
+  display: none;
 }
 .gf .rxp-more:hover {
   text-decoration: underline;

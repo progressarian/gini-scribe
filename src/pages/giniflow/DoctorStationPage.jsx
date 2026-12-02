@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDoctorQueue, useStartConsult } from "../../queries/hooks/useGiniflowDoctor";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import StationNotice from "../../components/giniflow/StationNotice";
 import FullscreenButton from "../../components/giniflow/FullscreenButton";
@@ -271,7 +276,8 @@ export default function DoctorStationPage() {
     return () => clearTimeout(id);
   }, [search]);
 
-  const { data, isLoading } = useDoctorQueue({ scope, q: debounced });
+  const { date, setDate, today } = useStationDate();
+  const { data, isLoading } = useDoctorQueue({ date, scope, q: debounced });
   const startConsult = useStartConsult();
 
   const showToast = (msg) => {
@@ -313,9 +319,10 @@ export default function DoctorStationPage() {
             type="search"
             value={search}
             placeholder="Search name or file no…"
-            aria-label="Search today's patients"
+            aria-label={`Search patients ${onDay(date)}`}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <StationDateFilter date={date} today={today} onDate={setDate} inline />
           {!rxMo && (
             <div className="scope-toggle" role="group" aria-label="Whose patients">
               <button
@@ -346,8 +353,13 @@ export default function DoctorStationPage() {
         </div>
       </div>
 
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="dstats">
-        <StatTile value={counts.total ?? 0} label="Today's patients" sub={data?.date || ""} />
+        <StatTile
+          value={counts.total ?? 0}
+          label={date ? "Patients that day" : "Today's patients"}
+          sub={data?.date || ""}
+        />
         <StatTile value={counts.withMe ?? 0} label="With me now" sub="in visit" tone="grn" />
         <StatTile
           value={counts.resultsReady ?? 0}
@@ -355,7 +367,12 @@ export default function DoctorStationPage() {
           sub="waiting for me"
           tone="blu"
         />
-        <StatTile value={counts.completed ?? 0} label="Completed" sub="today" tone="grn" />
+        <StatTile
+          value={counts.completed ?? 0}
+          label="Completed"
+          sub={date ? "that day" : "today"}
+          tone="grn"
+        />
         <StatTile
           value={counts.missingResults ?? 0}
           label="Missing results"

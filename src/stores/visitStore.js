@@ -39,6 +39,7 @@ const useVisitStore = create((set, get) => ({
   todayApptTotal: 0,
   todayApptLoadingMore: false,
   todayApptDoctor: "",
+  todayApptDoctorId: "",
   showQuickBook: false,
   quickBookPatient: { name: "", file_no: "", phone: "" },
   showBooking: false,
@@ -123,6 +124,7 @@ const useVisitStore = create((set, get) => ({
   setTodayAppointments: (val) => set({ todayAppointments: val }),
   setTodayApptLoading: (val) => set({ todayApptLoading: val }),
   setTodayApptDoctor: (val) => set({ todayApptDoctor: val }),
+  setTodayApptDoctorId: (val) => set({ todayApptDoctorId: val }),
   setShowQuickBook: (val) => set({ showQuickBook: val }),
   setQuickBookPatient: (valOrFn) => {
     if (typeof valOrFn === "function") {
@@ -471,11 +473,12 @@ const useVisitStore = create((set, get) => ({
   },
 
   fetchTodayAppointments: async (toast) => {
-    const { todayApptDoctor } = get();
+    const { todayApptDoctor, todayApptDoctorId } = get();
     set({ todayApptLoading: true });
     try {
       const params = new URLSearchParams({ page: "1", limit: "20" });
-      if (todayApptDoctor) params.set("doctor", todayApptDoctor);
+      if (todayApptDoctorId) params.set("doctor_id", todayApptDoctorId);
+      else if (todayApptDoctor) params.set("doctor", todayApptDoctor);
       const { data: res } = await api.get(`/api/appointments?${params}`);
       set({
         todayAppointments: res.data || [],
@@ -490,13 +493,14 @@ const useVisitStore = create((set, get) => ({
   },
 
   loadMoreAppointments: async () => {
-    const { todayApptPage, todayApptTotalPages, todayApptDoctor } = get();
+    const { todayApptPage, todayApptTotalPages, todayApptDoctor, todayApptDoctorId } = get();
     if (todayApptPage >= todayApptTotalPages) return;
     const nextPage = todayApptPage + 1;
     set({ todayApptLoadingMore: true });
     try {
       const params = new URLSearchParams({ page: String(nextPage), limit: "20" });
-      if (todayApptDoctor) params.set("doctor", todayApptDoctor);
+      if (todayApptDoctorId) params.set("doctor_id", todayApptDoctorId);
+      else if (todayApptDoctor) params.set("doctor", todayApptDoctor);
       const { data: res } = await api.get(`/api/appointments?${params}`);
       set((s) => ({
         todayAppointments: [...s.todayAppointments, ...(res.data || [])],
@@ -545,6 +549,7 @@ const useVisitStore = create((set, get) => ({
       todayApptTotal: 0,
       todayApptLoadingMore: false,
       todayApptDoctor: "",
+      todayApptDoctorId: "",
       showQuickBook: false,
       quickBookPatient: { name: "", file_no: "", phone: "" },
       showBooking: false,

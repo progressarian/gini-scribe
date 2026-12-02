@@ -1516,6 +1516,7 @@ export const giniflowCarePlanSchema = z.object({
     )
     .max(12)
     .optional(),
+  smbg: z.boolean().optional(),
   source: z.enum(["typed", "voice"]).optional(),
 });
 
@@ -1619,6 +1620,12 @@ export const giniflowInteractionAckSchema = z.object({
   ruleKey: z.string().trim().min(1).max(120),
   reason: z.string().trim().min(4).max(300),
 });
+
+export const giniflowMoCloseSchema = z
+  .object({
+    interactionReason: z.string().trim().min(4).max(300).optional(),
+  })
+  .default({});
 
 export const giniflowRxDecisionSchema = z.object({
   status: z.enum(["approved", "adjusted", "rejected"]),

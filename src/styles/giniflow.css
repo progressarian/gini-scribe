@@ -695,6 +695,18 @@
   color: var(--tl);
 }
 
+.gf .pc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+.gf .pc-tags .pc-lo {
+  max-width: 100%;
+}
+
 /* The prototype's identity line under the patient name (26M · P_51200 · Visit 19). */
 .gf .pc-id {
   display: flex;
@@ -881,6 +893,8 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  background: inherit;
+  border-radius: 5px;
 }
 .gf .pc-menu-btn {
   width: 18px;
@@ -964,12 +978,6 @@
 .gf .pc-hold.on:hover {
   background: var(--grn, #15803d);
   color: var(--white, #fff);
-}
-.gf .pc-open .pc-top {
-  padding-right: 46px;
-}
-.gf .pc-held .pc-open .pc-top {
-  padding-right: 66px;
 }
 .gf .pc-hold.pc-release,
 .gf .pc:hover .pc-hold.pc-release {

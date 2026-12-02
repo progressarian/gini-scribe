@@ -63,6 +63,7 @@ export const DOSES_PER_DAY = {
   TDS: 3,
   QID: 4,
   SOS: 1,
+  Immediate: 1,
   Weekly: 1,
   Fortnightly: 1,
 };
@@ -73,6 +74,9 @@ export const DEFAULT_TIMINGS = {
   TDS: ["after_breakfast", "after_lunch", "after_dinner"],
   QID: ["after_breakfast", "after_lunch", "evening", "after_dinner"],
   SOS: ["sos"],
+  PRN: ["sos"],
+  Immediate: [],
+  "Alternate day": ["after_breakfast"],
   Weekly: ["after_breakfast"],
   Fortnightly: ["after_breakfast"],
 };

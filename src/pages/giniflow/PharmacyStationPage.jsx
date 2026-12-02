@@ -16,6 +16,12 @@ import CounsellingNote from "./pharmacy/CounsellingNote";
 import DispenseCard from "./pharmacy/DispenseCard";
 import { clockOrTiming } from "../../components/giniflow/DoseTimesField";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
+import { longDay } from "../../components/billing/counter/CounterDate";
 import StationNotice from "../../components/giniflow/StationNotice";
 import useAuthStore from "../../stores/authStore";
 import { printRxHref } from "../../queries/hooks/useGiniflowRx";
@@ -722,7 +728,8 @@ export default function PharmacyStationPage() {
   const term = search.trim();
   const searching = term.length >= 2;
 
-  const { data, isLoading, isFetching } = usePharmacyQueue(undefined, filter, debouncedSearch);
+  const { date, setDate, today } = useStationDate();
+  const { data, isLoading, isFetching } = usePharmacyQueue(date, filter, debouncedSearch);
   const live = useGiniflowLive({ date: data?.date });
 
   const showToast = useCallback((msg) => {
@@ -782,16 +789,9 @@ export default function PharmacyStationPage() {
       <div className="rail">
         <div className="rl">Pharmacy Station</div>
         <div className="rsep" />
-        <span className="rail-title">
-          Gini Pharmacy ·{" "}
-          {new Date().toLocaleDateString("en-IN", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}
-        </span>
+        <span className="rail-title">Gini Pharmacy · {longDay(date || today)}</span>
         <div className="rr">
+          <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
           {!stationsHidden && (
             <a className="rbtn" href="/giniflow/stations">
@@ -801,6 +801,7 @@ export default function PharmacyStationPage() {
         </div>
       </div>
 
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">
         <div className="inner">
           <div className="stats">
@@ -849,7 +850,7 @@ export default function PharmacyStationPage() {
               type="search"
               value={search}
               placeholder="Search by patient name, file no. or phone"
-              aria-label="Search today's pharmacy patients"
+              aria-label={`Search pharmacy patients ${onDay(date)}`}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
@@ -860,7 +861,7 @@ export default function PharmacyStationPage() {
                 ? "Searching…"
                 : visibleTotal
                   ? `${visibleTotal} matching “${term}”`
-                  : `Nobody today matches “${term}”.`}{" "}
+                  : `Nobody ${onDay(date)} matches “${term}”.`}{" "}
               <button type="button" className="sq-clearfilter" onClick={() => setSearch("")}>
                 Clear search
               </button>

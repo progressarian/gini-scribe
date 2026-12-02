@@ -40,6 +40,11 @@ import {
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 import StationNotice from "../../components/giniflow/StationNotice";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import Ico from "../../components/giniflow/Ico";
@@ -344,7 +349,8 @@ export default function VitalsStationPage() {
     });
 
   const now = useTick();
-  const { data: queueData, isLoading } = useVitalsQueue(undefined, filter, debouncedSearch);
+  const { date, setDate, today } = useStationDate();
+  const { data: queueData, isLoading } = useVitalsQueue(date, filter, debouncedSearch);
   const live = useGiniflowLive({ date: queueData?.date });
   const saveVitals = useSaveVitals();
   const saveAllergy = useSaveAllergy();
@@ -663,7 +669,9 @@ export default function VitalsStationPage() {
         </div>
         <div className="rail-right">
           <span className="badge b-blu">{queue.length} in queue</span>
-          <span className="badge b-grn">{queueData?.doneToday ?? 0} done today</span>
+          <span className="badge b-grn">
+            {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
+          </span>
           {/* A real link, not a router push: this is navigation to another page,
               it works without JS, and it keeps the station screen free of a
               router dependency. */}
@@ -684,10 +692,12 @@ export default function VitalsStationPage() {
               type="search"
               value={search}
               placeholder="Search name or file no…"
-              aria-label="Search today's patients"
+              aria-label={`Search patients ${onDay(date)}`}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <StationDateFilter date={date} today={today} onDate={setDate} />
           </div>
+          <StationPastDayBanner date={date} onToday={() => setDate("")} />
 
           {!isLoading && (
             <div className="sq-filters" role="group" aria-label="Filter the queue">
@@ -719,7 +729,9 @@ export default function VitalsStationPage() {
           {isLoading && <div className="sq-foot">Loading…</div>}
           {!isLoading && totalShown === 0 && (
             <div className="sq-foot">
-              {term ? `Nobody matches “${search.trim()}”.` : "Nobody at this station today."}
+              {term
+                ? `Nobody matches “${search.trim()}”.`
+                : `Nobody at this station ${onDay(date)}.`}
             </div>
           )}
           {/* A search can empty the group the filter is pinned to while other

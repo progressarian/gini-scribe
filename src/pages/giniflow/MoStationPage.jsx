@@ -53,6 +53,11 @@ import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
 import ReportsList from "../../components/giniflow/ReportsList";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
@@ -61,6 +66,7 @@ import DiagnosisTextBox from "../../components/diagnosis/DiagnosisTextBox";
 import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
 import StationNotice from "../../components/giniflow/StationNotice";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
+import InteractionWarning from "../../components/giniflow/InteractionWarning";
 
 const initials = (name = "") =>
   name
@@ -435,7 +441,18 @@ const withNotes = (dialog, notes) => ({
 // Escape closes, click outside closes, focus returns — the same contract the
 // board's modal and the lab pane follow. A station tablet has no business
 // showing a browser confirm().
-function ConfirmDialog({ open, title, body, confirmLabel, tone = "grn", onConfirm, onClose }) {
+const INTENDED_BY_PRESCRIBER = "Confirmed as intended by the prescriber at finalize";
+
+function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  tone = "grn",
+  onConfirm,
+  onClose,
+}) {
   const boxRef = useRef(null);
   const opener = useRef(null);
   useEffect(() => {
@@ -458,12 +475,14 @@ function ConfirmDialog({ open, title, body, confirmLabel, tone = "grn", onConfir
         <div className="cb-title">{title}</div>
         <div className="cb-body">{body}</div>
         <div className="cb-acts">
-          <button className="st-btn st-btn-ghost" onClick={onClose}>
-            Cancel
+          <button type="button" className="st-btn st-btn-ghost" onClick={onClose}>
+            {cancelLabel}
           </button>
-          <button className={`st-btn st-btn-${tone}`} onClick={onConfirm}>
-            {confirmLabel}
-          </button>
+          {onConfirm && (
+            <button type="button" className={`st-btn st-btn-${tone}`} onClick={onConfirm}>
+              {confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -532,9 +551,7 @@ export default function MoStationPage() {
   const [urgency, setUrgency] = useState(DEFAULT_URGENCY);
   const [picked, setPicked] = useState([]);
   const [pinned, setPinned] = useState(false);
-  // Reports open on request. Twelve of them standing open pushed the actions off
-  // the foot of the screen.
-  const [showReports, setShowReports] = useState(false);
+  const [reportsToggle, setReportsToggle] = useState({ visitId: null, open: false });
   const [toast, setToast] = useState("");
   const [openMarker, setOpenMarker] = useState(null);
   const [draft, setDraft] = useState(EMPTY_PROPOSAL);
@@ -569,7 +586,8 @@ export default function MoStationPage() {
   const me = useAuthStore((st) => st.currentDoctor);
   const canViewOthers = hasCapability(me, CAPABILITIES.ADMIN);
   const now = useTick();
-  const { data: queue, isLoading } = useMoQueue(undefined, term);
+  const { date, setDate, today } = useStationDate();
+  const { data: queue, isLoading } = useMoQueue(date, term);
   const searching = !!queue?.query;
   // Auto-select the head of the queue so the screen is usable without a click —
   // but stop following it the moment the MO types, or a 15-second refetch would
@@ -577,6 +595,10 @@ export default function MoStationPage() {
   const activeId = selected;
   const viewOnly = (queue?.withOtherSd || []).find((c) => c.visitId === activeId) || null;
   const { data: patient } = useMoPatient(activeId);
+  const readMode =
+    !!viewOnly || (!!patient && patient.status !== "with_sd" && !patient.edit?.editingMine);
+  const showReports = reportsToggle.visitId === activeId ? reportsToggle.open : readMode;
+  const toggleReports = () => setReportsToggle({ visitId: activeId, open: !showReports });
   const dx = useDiagnosisTextEditor(patient?.patientId);
   const leavingLosesText = anyHistoryUnsaved || dx.anyUnsaved;
   useEffect(() => {
@@ -966,7 +988,43 @@ export default function MoStationPage() {
       onError: (e) => showToast(e?.response?.data?.error || "Could not put this patient back"),
     });
 
-  const closePatient = async () => {
+  const closeReason = useRef("");
+
+  const showCloseIssue = (e) => {
+    const data = e?.response?.data || {};
+    const actionLabel = chiefName ? "Finalize" : "Close";
+    if (data.code === "interactions_unacknowledged" && data.interactions?.length) {
+      closeReason.current = "";
+      setConfirm({
+        key: "close-interactions",
+        title: "Severe interaction on this prescription",
+        body: (
+          <InteractionWarning
+            patient={patient}
+            interactions={data.interactions}
+            actionLabel={actionLabel}
+            onReason={(value) => {
+              closeReason.current = value;
+            }}
+          />
+        ),
+        confirmLabel: `Go ahead — ${actionLabel.toLowerCase()}`,
+        tone: "red",
+        onConfirm: () => closePatient(closeReason.current.trim() || INTENDED_BY_PRESCRIBER),
+      });
+      return;
+    }
+    setConfirm({
+      key: "close-failed",
+      title: chiefName ? "Prescription not finalized" : "Patient not closed",
+      body:
+        data.error ||
+        (chiefName ? "Could not finalize this prescription" : "Could not close this patient"),
+      cancelLabel: "OK",
+    });
+  };
+
+  const closePatient = async (interactionReason) => {
     setConfirm(null);
     try {
       await dx.save();
@@ -974,22 +1032,21 @@ export default function MoStationPage() {
       showToast(e.message);
       return;
     }
-    close.mutate(activeId, {
-      onSuccess: () => {
-        showToast(
-          chiefName
-            ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
-            : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
-        );
-        setConfirm(null);
-        setSelected(null);
+    close.mutate(
+      { visitId: activeId, interactionReason },
+      {
+        onSuccess: () => {
+          showToast(
+            chiefName
+              ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
+              : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
+          );
+          setConfirm(null);
+          setSelected(null);
+        },
+        onError: showCloseIssue,
       },
-      onError: (e) =>
-        showToast(
-          e?.response?.data?.error ||
-            (chiefName ? "Could not finalize this prescription" : "Could not close this patient"),
-        ),
-    });
+    );
   };
 
   const submitProposal = (e) => {
@@ -1105,7 +1162,7 @@ export default function MoStationPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, file no. or phone"
-                aria-label="Search today's patients"
+                aria-label={`Search patients ${onDay(date)}`}
               />
               {searching && (
                 <span className="sqs-count">
@@ -1113,7 +1170,9 @@ export default function MoStationPage() {
                 </span>
               )}
             </div>
+            <StationDateFilter date={date} today={today} onDate={setDate} />
           </div>
+          <StationPastDayBanner date={date} onToday={() => setDate("")} />
           {isLoading && <div className="sq-foot">Loading…</div>}
           {GROUPS.map((g) => {
             const rows = queue?.[g.key] || [];
@@ -1190,8 +1249,10 @@ export default function MoStationPage() {
             !(queue?.otherConsultants || []).length && (
               <div className="sq-foot">
                 {searching
-                  ? `Nobody on today's floor matches "${queue.query}".`
-                  : "Nobody is waiting for you right now."}
+                  ? `Nobody on the floor ${onDay(date)} matches "${queue.query}".`
+                  : date
+                    ? `Nobody was in your list ${onDay(date)}.`
+                    : "Nobody is waiting for you right now."}
               </div>
             )}
         </div>
@@ -1259,7 +1320,7 @@ export default function MoStationPage() {
                     patient. Nothing can be changed from here.
                   </p>
                 )}
-                <fieldset className="mo-viewonly" disabled={!!viewOnly}>
+                <div className="mo-viewonly">
                   {patient.edit?.finalized && !patient.edit.editingMine && (
                     <div className="fin-done">
                       <strong>✓ Finalized</strong>
@@ -1434,7 +1495,7 @@ export default function MoStationPage() {
                       className="sq-toggle"
                       aria-expanded={showReports}
                       aria-controls="mo-reports"
-                      onClick={() => setShowReports((v) => !v)}
+                      onClick={toggleReports}
                     >
                       <span className={`sq-chev${showReports ? " open" : ""}`} aria-hidden="true">
                         ▸
@@ -1495,7 +1556,7 @@ export default function MoStationPage() {
                     </div>
                   </div>
 
-                  <fieldset className="mo-viewonly" disabled={rxLocked}>
+                  <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <div className="dp-sec">
                       <div className="dp-sec-title">Diagnoses</div>
                       <DiagnosisTextBox
@@ -1666,7 +1727,11 @@ export default function MoStationPage() {
                         visitId={activeId}
                         onPendingSave={setPendingParams}
                         station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        readOnly={
+                          !!viewOnly ||
+                          rxLocked ||
+                          (patient.status !== "with_sd" && !patient.edit?.editingMine)
+                        }
                         onToast={showToast}
                       />
                     </div>
@@ -1988,7 +2053,7 @@ export default function MoStationPage() {
                       />
                     </div>
                   </fieldset>
-                </fieldset>
+                </div>
               </div>
 
               {!viewOnly && patient.edit?.editingMine && (
@@ -2046,7 +2111,7 @@ export default function MoStationPage() {
                               body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
                               confirmLabel: "Finalize",
                               tone: "grn",
-                              onConfirm: closePatient,
+                              onConfirm: () => closePatient(),
                             }
                           : {
                               key: "close",
@@ -2054,7 +2119,7 @@ export default function MoStationPage() {
                               body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
                               confirmLabel: "Close — no doctor needed",
                               tone: "grn",
-                              onConfirm: closePatient,
+                              onConfirm: () => closePatient(),
                             },
                         [
                           dx.dirty && "Your diagnosis changes are saved first.",
@@ -2105,6 +2170,7 @@ export default function MoStationPage() {
         title={confirm?.title}
         body={confirm?.body}
         confirmLabel={confirm?.confirmLabel}
+        cancelLabel={confirm?.cancelLabel}
         tone={confirm?.tone}
         onConfirm={confirm?.onConfirm}
         onClose={() => setConfirm(null)}

@@ -34,6 +34,11 @@ import {
   machineFor,
 } from "../../../shared/machineStages.js";
 import "../../styles/giniflow-station.css";
+import StationDateFilter, {
+  StationPastDayBanner,
+  onDay,
+} from "../../components/giniflow/StationDateFilter";
+import useStationDate from "../../hooks/useStationDate";
 import "./MachineStationPage.css";
 
 // The machine room: ABI, VPT, Fundus, TMT, ECG
@@ -590,13 +595,15 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     return () => clearTimeout(t);
   }, [search]);
 
+  const { date, setDate, today } = useStationDate();
   const { data, isLoading } = useMachineQueue({
+    date,
     machine: machineFilter,
     group,
     q: debounced,
     station,
   });
-  const reconciliation = useMachineReconciliation(station);
+  const reconciliation = useMachineReconciliation(station, date);
   const live = useGiniflowLive({ date: data?.date });
   const advance = useAdvanceMachineTest(station);
   const role = useAuthStore((s) => s.currentDoctor?.role);
@@ -800,7 +807,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           <div className="rsep" />
           <span className="rail-title">
             {catalogue.map((m) => m.name).join(" · ") || label} ·{" "}
-            {new Date().toLocaleDateString("en-IN", {
+            {new Date(`${date || today}T00:00:00`).toLocaleDateString("en-IN", {
               weekday: "short",
               day: "numeric",
               month: "short",
@@ -812,9 +819,10 @@ export default function MachineStationPage({ station = "machine", label = "Machi
               type="search"
               value={search}
               placeholder="Search name, file no, test…"
-              aria-label="Search today's machine tests"
+              aria-label={`Search machine tests ${onDay(date)}`}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
             <LiveBadge live={live} className="tr-live" />
             <a className="rbtn" href="/giniflow/stations">
               ← Stations
@@ -822,6 +830,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           </div>
         </div>
 
+        <StationPastDayBanner date={date} onToday={() => setDate("")} />
         <div className="scroll">
           <div className="inner">
             {/* One tile per machine: what is on it now, and how long the queue
