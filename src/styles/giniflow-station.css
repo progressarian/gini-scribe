@@ -6330,6 +6330,29 @@
   color: inherit;
   opacity: 0.75;
 }
+.gf .tst-today {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--amb);
+}
+.gf .tst-chip.on .tst-today {
+  color: inherit;
+}
+.gf .tst-repeat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--amb-l);
+  color: var(--amb);
+  border-radius: var(--r);
+  font-size: 11px;
+}
+.gf .tst-repeat ul {
+  margin: 0;
+  padding-left: 16px;
+}
 .gf .tst-heard {
   margin-bottom: 8px;
   display: flex;

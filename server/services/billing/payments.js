@@ -31,6 +31,7 @@ import { cleanUpiApp } from "./upiApp.js";
 import { DUE_BILLS, DUE_DAYS, DUE_MONEY, DUE_OUTSTANDING, shapeDue } from "./dues.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
+import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL } from "./orderLinks.js";
 import {
   auditFields,
   cleanDate,
@@ -493,6 +494,7 @@ async function receptionMoneyLines(client, billId) {
             o.amount_claimed, o.claim_state, ${UNCOVERED_SQL("$1", "o.id")} AS uncovered,
             s.meta AS settle, s.occurred_at AS settled_at
        FROM bill_lines l JOIN giniflow_lab_orders o ON o.id = l.lab_order_id
+       CROSS JOIN LATERAL ${RECEPTION_MONEY_SQL("o")} rm
        LEFT JOIN LATERAL (
          SELECT e.meta, e.occurred_at FROM giniflow_lab_order_events e
           WHERE e.lab_order_id = o.id AND e.track = 'payment' AND e.meta ->> 'bill_id' = $2
@@ -500,6 +502,7 @@ async function receptionMoneyLines(client, billId) {
        ) s ON TRUE
       WHERE l.bill_id = $1 AND l.is_live
         AND (o.claim_state = ANY($3::text[]) OR o.amount_paid > 0)
+        AND ${HELD_AT_RECEPTION("rm")}
       ORDER BY l.line_no, l.id`,
     [billId, billId, STANDING_CLAIMS],
   );

@@ -34,7 +34,10 @@ export function useCancelReceptionTest() {
   return useMutation({
     mutationFn: async ({ orderId, ...body }) =>
       (await api.post(`/api/giniflow/stations/reception/${orderId}/cancel-test`, body)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["giniflow"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["giniflow"] });
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+    },
   });
 }
 

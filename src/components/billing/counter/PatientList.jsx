@@ -50,6 +50,7 @@ function hintsOf(hints) {
   if (!hints) return [];
   return [
     hints.newTests > 0 && `${plural(hints.newTests, "new test")} after consultation`,
+    hints.repeats > 0 && `${plural(hints.repeats, "test")} ordered again — already billed today`,
     hints.consultantChanged && "Consultant changed — fee to settle",
     hints.consultation && "Consultation done — not billed",
     hints.healthrayConsultation && "Consultation paid in HealthRay — not billed",

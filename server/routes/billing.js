@@ -109,6 +109,7 @@ import {
   consultationSuggestion,
   notPricedForVisit,
   orderedNotBilledForVisit,
+  orderedTestsForVisit,
 } from "../services/billing/visitLines.js";
 import { addLabCaseTests, labCaseSuggestion } from "../services/billing/labCaseLines.js";
 import { healthrayBillSuggestion } from "../services/billing/healthrayBillLines.js";
@@ -355,6 +356,18 @@ router.get(
   `${BASE}/visits/:visitId/not-billed`,
   desk,
   run("Ordered tests not on a bill", 200, (req) => orderedNotBilledForVisit(req.params.visitId)),
+);
+
+router.get(
+  `${BASE}/visits/:visitId/repeat-requests`,
+  desk,
+  run("Tests ordered again", 200, (req) => requests.visitRepeatRequests(req.params.visitId)),
+);
+
+router.get(
+  `${BASE}/visits/:visitId/ordered-tests`,
+  desk,
+  run("Tests ordered today", 200, (req) => orderedTestsForVisit(req.params.visitId)),
 );
 
 router.get(
