@@ -120,13 +120,13 @@
 }
 
 .find__doctor-select {
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  color: #475569;
   margin-left: auto;
+}
+
+.find__doctor-select .doc-dd__btn {
+  min-width: 220px;
+  padding: 5px 10px;
+  font-size: 12px;
 }
 
 /* Appointments section */

@@ -26,6 +26,7 @@ import {
 import { labelSpan } from "../services/slots/dayView.js";
 import { preferredSuperseded } from "../services/ghmDayWindow.js";
 import { ASSIGNED_TODAY_SQL } from "../services/assistedDoctor.js";
+import { resolveStaffFilter, appointmentStaffSql } from "../services/staffFilter.js";
 
 // Blocked patients are hidden from working lists — nobody should be calling,
 // booking or preparing for them. They stay findable in /find and on the admin
@@ -52,7 +53,11 @@ router.get("/appointments", async (req, res) => {
 
     let where = `WHERE a.appointment_date = $1` + NOT_BLOCKED("a");
     const params = [d];
-    if (doctor) {
+    const staff = await resolveStaffFilter(req.query.doctor_id);
+    if (staff) {
+      params.push(staff.id, staff.ownNames);
+      where += ` AND ${appointmentStaffSql("a", `$${params.length - 1}`, `$${params.length}`)}`;
+    } else if (doctor) {
       params.push(`%${doctor}%`);
       where += ` AND (a.doctor_name ILIKE $${params.length} OR a.doctor_name IN (SELECT short_name FROM doctors WHERE name ILIKE $${params.length}))`;
     }

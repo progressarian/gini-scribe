@@ -1,9 +1,10 @@
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState, useMemo } from "react";
 import BlockedBadge from "../components/ui/BlockedBadge";
 import { usePatientBlockStatus } from "../queries/hooks/usePatientBlocks";
 import BlockPatientModal from "../components/patient/BlockPatientModal";
 import PhoneFamilyModal from "../components/patient/PhoneFamilyModal";
 import { hasCapability, CAPABILITIES } from "../../shared/permissions.js";
+import { STAFF_ROLE_LABELS, staffRoleLabel } from "../../shared/staffRoles.js";
 import { MOBILE_HINT, PHONE_DIGITS, isValidMobile, toEntryDigits } from "../../shared/phone.js";
 import { useNavigate } from "react-router-dom";
 import useAuthStore from "../stores/authStore.js";
@@ -11,6 +12,7 @@ import usePatientStore from "../stores/patientStore.js";
 import useVisitStore from "../stores/visitStore.js";
 import useUiStore, { toast } from "../stores/uiStore.js";
 import Shimmer from "../components/Shimmer.jsx";
+import Dropdown from "../components/ui/Dropdown.jsx";
 import api from "../services/api.js";
 import {
   useDayAvailability,
@@ -58,8 +60,7 @@ export default function FindPage() {
     todayApptTotalPages,
     todayApptTotal,
     todayApptLoadingMore,
-    todayApptDoctor,
-    setTodayApptDoctor,
+    setTodayApptDoctorId,
     fetchTodayAppointments,
     loadMoreAppointments,
     showQuickBook,
@@ -116,10 +117,39 @@ export default function FindPage() {
 
   // Fetch data on mount
   useEffect(() => {
+    setTodayApptDoctorId(useUiStore.getState().searchDoctor);
     initFind();
     fetchTodayAppointments();
+    return () => setTodayApptDoctorId("");
+  }, [initFind, fetchTodayAppointments, setTodayApptDoctorId]);
+
+  useEffect(() => {
     if (!doctorsList.length) fetchDoctorsList();
-  }, [initFind, fetchTodayAppointments, doctorsList.length, fetchDoctorsList]);
+  }, [doctorsList.length, fetchDoctorsList]);
+
+  const staffOptions = useMemo(() => {
+    const roleOrder = Object.keys(STAFF_ROLE_LABELS);
+    const rank = (role) => {
+      const i = roleOrder.indexOf(role);
+      return i === -1 ? roleOrder.length : i;
+    };
+    const staff = doctorsList
+      .map((d) => ({ ...d, role: String(d.role || "").toLowerCase() }))
+      .sort(
+        (a, b) =>
+          rank(a.role) - rank(b.role) ||
+          a.role.localeCompare(b.role) ||
+          String(a.name).localeCompare(String(b.name)),
+      );
+    return [
+      { value: "", label: "All staff" },
+      ...staff.map((d) => ({
+        value: String(d.id),
+        label: String(d.name || "").trim(),
+        badge: staffRoleLabel(d.role),
+      })),
+    ];
+  }, [doctorsList]);
 
   // Infinite scroll via IntersectionObserver
   const handleObserver = useCallback(
@@ -148,7 +178,7 @@ export default function FindPage() {
   const onFilterDoctor = (val) => {
     setSearchDoctor(val);
     searchPatientsDB(searchQuery, searchPeriod, val);
-    setTodayApptDoctor(val);
+    setTodayApptDoctorId(val);
     fetchTodayAppointments();
   };
 
@@ -175,6 +205,7 @@ export default function FindPage() {
       toast(`${data.patient?.name || searchedUhid} added from HealthRay`, "success");
       setSearchPeriod("");
       setSearchDoctor("");
+      setTodayApptDoctorId("");
       searchPatientsDB(searchQuery, "", "");
     } catch (e) {
       setHrFetch({
@@ -279,18 +310,13 @@ export default function FindPage() {
             {f.label}
           </button>
         ))}
-        <select
+        <Dropdown
           value={searchDoctor}
-          onChange={(e) => onFilterDoctor(e.target.value)}
+          options={staffOptions}
+          onChange={onFilterDoctor}
+          ariaLabel="Filter by staff member"
           className="find__doctor-select"
-        >
-          <option value="">All Doctors</option>
-          {doctorsList.map((d) => (
-            <option key={d.id} value={d.name}>
-              {d.name}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {/* Quick Book Form */}
