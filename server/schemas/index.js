@@ -1516,6 +1516,7 @@ export const giniflowCarePlanSchema = z.object({
     )
     .max(12)
     .optional(),
+  smbg: z.boolean().optional(),
   source: z.enum(["typed", "voice"]).optional(),
 });
 

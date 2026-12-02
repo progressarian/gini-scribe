@@ -75,6 +75,7 @@ export const DEFAULT_TIMINGS = {
   QID: ["after_breakfast", "after_lunch", "evening", "after_dinner"],
   SOS: ["sos"],
   Immediate: [],
+  "Alternate day": ["after_breakfast"],
   Weekly: ["after_breakfast"],
   Fortnightly: ["after_breakfast"],
 };
