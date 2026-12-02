@@ -26,6 +26,7 @@ import {
 import { busyElsewhere, busyStations } from "./stationLock.js";
 import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import { rxHidesHistory } from "../rxHistorySetting.js";
+import { visitsOn } from "./leftAt.js";
 
 const QUEUE_STATUSES = [
   "checked_in",
@@ -105,7 +106,7 @@ const resultsLine = (row) => {
   return { status: "missing", label: "✗ Missing — no reports yet" };
 };
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.results_status, v.category, v.stability, v.stability_reasons, v.blocked_reason, v.paused_at,
          v.priority, v.priority_reason, v.assigned_doctor_id, v.assigned_sd_id,
          v.appointment_time::text AS appointment_time,
@@ -139,7 +140,7 @@ const QUEUE_SQL = `
           OR p.file_no ILIKE '%' || $3 || '%') AS matches,
          ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
          optional_hold.tests_pending
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
     LEFT JOIN doctors sd  ON sd.id  = v.assigned_sd_id
@@ -306,23 +307,25 @@ export async function getDoctorQueue(
 
   const [{ rows }, sla, { rows: durations }, { rows: secondRows }, { rows: earlierRows }] =
     await Promise.all([
-      db.query(QUEUE_SQL, [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR]).then(async (res) => {
-        if (!rxMoId) return res;
-        const { rows: assigned } = await db.query(
-          `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
-          [visitDate, rxMoId],
-        );
-        const ids = new Set(assigned.map((r) => r.id));
-        return {
-          ...res,
-          rows: res.rows.filter(
-            (r) =>
-              ids.has(r.id) &&
-              (!excludeConsultantId ||
-                (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
-          ),
-        };
-      }),
+      db
+        .query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR])
+        .then(async (res) => {
+          if (!rxMoId) return res;
+          const { rows: assigned } = await db.query(
+            `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
+            [visitDate, rxMoId],
+          );
+          const ids = new Set(assigned.map((r) => r.id));
+          return {
+            ...res,
+            rows: res.rows.filter(
+              (r) =>
+                ids.has(r.id) &&
+                (!excludeConsultantId ||
+                  (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
+            ),
+          };
+        }),
       getSlaConfig(db),
       db.query(
         `SELECT v.assigned_doctor_id,

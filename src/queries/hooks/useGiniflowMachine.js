@@ -12,6 +12,7 @@ const DEFAULT_STATION = "machine";
 // `.filter()`: the server holds the whole day and returns the rows asked for, so
 // a phone is not sent 200 orders to throw 195 of them away.
 export function useMachineQueue({
+  date = "",
   machine = null,
   group = "all",
   q = "",
@@ -19,11 +20,12 @@ export function useMachineQueue({
 } = {}) {
   const search = q.trim().length >= 2 ? q.trim() : "";
   return useQuery({
-    queryKey: ["giniflow", station, "queue", machine || "all", group, search],
+    queryKey: ["giniflow", station, "queue", date || "today", machine || "all", group, search],
     queryFn: async () =>
       (
         await api.get(`/api/giniflow/stations/${station}/queue`, {
           params: {
+            ...(date ? { date } : {}),
             ...(machine ? { machine } : {}),
             ...(group && group !== "all" ? { group } : {}),
             ...(search ? { q: search } : {}),
@@ -38,10 +40,15 @@ export function useMachineQueue({
 
 // Tests whose report landed with no order behind them — the work that happened
 // without touching this screen. Slower poll: it is a reconciliation, not a queue.
-export function useMachineReconciliation(station = DEFAULT_STATION) {
+export function useMachineReconciliation(station = DEFAULT_STATION, date = "") {
   return useQuery({
-    queryKey: ["giniflow", station, "reconciliation"],
-    queryFn: async () => (await api.get(`/api/giniflow/stations/${station}/reconciliation`)).data,
+    queryKey: ["giniflow", station, "reconciliation", date || "today"],
+    queryFn: async () =>
+      (
+        await api.get(`/api/giniflow/stations/${station}/reconciliation`, {
+          params: date ? { date } : {},
+        })
+      ).data,
     refetchInterval: 120_000,
     refetchIntervalInBackground: false,
     placeholderData: (prev) => prev,

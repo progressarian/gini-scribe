@@ -38,6 +38,7 @@ import {
   QUEUE_TOKEN_SQL,
   patientSearchParams,
 } from "./stepSql.js";
+import { visitsOn } from "./leftAt.js";
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
@@ -101,7 +102,7 @@ const reportsLine = (resultsStatus, hasBiomarkers, labPending = 0) => {
   return { label: "🔵 No reports", tone: "n" };
 };
 
-const QUEUE_SQL = `
+const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.results_status, v.category, v.stability, v.stability_reasons, v.assigned_sd_id, v.assigned_doctor_id,
          (to_jsonb(v)->>'rx_mo_id')::int AS rx_mo_id,
          v.appointment_time::text AS appointment_time, v.blocked_reason, v.paused_at,
@@ -136,7 +137,7 @@ const QUEUE_SQL = `
          -- to the client at all, so it is unsearchable anywhere else. Digits are
          -- compared to digits so "98765 43210" finds "+91-9876543210".
          ${PATIENT_SEARCH_SQL("p", "$3", "$4")} AS matches
-    FROM giniflow_visits v
+    FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN doctors sd ON sd.id = v.assigned_sd_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
@@ -214,7 +215,7 @@ export async function getMoQueue(
 ) {
   const { raw, term, digits } = patientSearchParams(q);
   const [{ rows }, sla] = await Promise.all([
-    db.query(QUEUE_SQL, [
+    db.query(QUEUE_SQL(visitsOn(visitDate)), [
       visitDate,
       rxMoId ? [...QUEUE_STATUSES, ...LEFT_THE_DOCTOR] : QUEUE_STATUSES,
       term,
