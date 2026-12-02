@@ -1620,6 +1620,12 @@ export const giniflowInteractionAckSchema = z.object({
   reason: z.string().trim().min(4).max(300),
 });
 
+export const giniflowMoCloseSchema = z
+  .object({
+    interactionReason: z.string().trim().min(4).max(300).optional(),
+  })
+  .default({});
+
 export const giniflowRxDecisionSchema = z.object({
   status: z.enum(["approved", "adjusted", "rejected"]),
   note: z.string().trim().max(500).nullish(),

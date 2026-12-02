@@ -66,6 +66,7 @@ import DiagnosisTextBox from "../../components/diagnosis/DiagnosisTextBox";
 import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
 import StationNotice from "../../components/giniflow/StationNotice";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
+import InteractionWarning from "../../components/giniflow/InteractionWarning";
 
 const initials = (name = "") =>
   name
@@ -440,7 +441,18 @@ const withNotes = (dialog, notes) => ({
 // Escape closes, click outside closes, focus returns — the same contract the
 // board's modal and the lab pane follow. A station tablet has no business
 // showing a browser confirm().
-function ConfirmDialog({ open, title, body, confirmLabel, tone = "grn", onConfirm, onClose }) {
+const INTENDED_BY_PRESCRIBER = "Confirmed as intended by the prescriber at finalize";
+
+function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  tone = "grn",
+  onConfirm,
+  onClose,
+}) {
   const boxRef = useRef(null);
   const opener = useRef(null);
   useEffect(() => {
@@ -463,12 +475,14 @@ function ConfirmDialog({ open, title, body, confirmLabel, tone = "grn", onConfir
         <div className="cb-title">{title}</div>
         <div className="cb-body">{body}</div>
         <div className="cb-acts">
-          <button className="st-btn st-btn-ghost" onClick={onClose}>
-            Cancel
+          <button type="button" className="st-btn st-btn-ghost" onClick={onClose}>
+            {cancelLabel}
           </button>
-          <button className={`st-btn st-btn-${tone}`} onClick={onConfirm}>
-            {confirmLabel}
-          </button>
+          {onConfirm && (
+            <button type="button" className={`st-btn st-btn-${tone}`} onClick={onConfirm}>
+              {confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -972,7 +986,43 @@ export default function MoStationPage() {
       onError: (e) => showToast(e?.response?.data?.error || "Could not put this patient back"),
     });
 
-  const closePatient = async () => {
+  const closeReason = useRef("");
+
+  const showCloseIssue = (e) => {
+    const data = e?.response?.data || {};
+    const actionLabel = chiefName ? "Finalize" : "Close";
+    if (data.code === "interactions_unacknowledged" && data.interactions?.length) {
+      closeReason.current = "";
+      setConfirm({
+        key: "close-interactions",
+        title: "Severe interaction on this prescription",
+        body: (
+          <InteractionWarning
+            patient={patient}
+            interactions={data.interactions}
+            actionLabel={actionLabel}
+            onReason={(value) => {
+              closeReason.current = value;
+            }}
+          />
+        ),
+        confirmLabel: `Go ahead — ${actionLabel.toLowerCase()}`,
+        tone: "red",
+        onConfirm: () => closePatient(closeReason.current.trim() || INTENDED_BY_PRESCRIBER),
+      });
+      return;
+    }
+    setConfirm({
+      key: "close-failed",
+      title: chiefName ? "Prescription not finalized" : "Patient not closed",
+      body:
+        data.error ||
+        (chiefName ? "Could not finalize this prescription" : "Could not close this patient"),
+      cancelLabel: "OK",
+    });
+  };
+
+  const closePatient = async (interactionReason) => {
     setConfirm(null);
     try {
       await dx.save();
@@ -980,22 +1030,21 @@ export default function MoStationPage() {
       showToast(e.message);
       return;
     }
-    close.mutate(activeId, {
-      onSuccess: () => {
-        showToast(
-          chiefName
-            ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
-            : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
-        );
-        setConfirm(null);
-        setSelected(null);
+    close.mutate(
+      { visitId: activeId, interactionReason },
+      {
+        onSuccess: () => {
+          showToast(
+            chiefName
+              ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
+              : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
+          );
+          setConfirm(null);
+          setSelected(null);
+        },
+        onError: showCloseIssue,
       },
-      onError: (e) =>
-        showToast(
-          e?.response?.data?.error ||
-            (chiefName ? "Could not finalize this prescription" : "Could not close this patient"),
-        ),
-    });
+    );
   };
 
   const submitProposal = (e) => {
@@ -2056,7 +2105,7 @@ export default function MoStationPage() {
                               body: `It is written now under ${chiefName} and ${patient.name} (${patient.fileNo}) goes to the Prescription Explain desk, then the pharmacy. Changes after this need Edit medicines.`,
                               confirmLabel: "Finalize",
                               tone: "grn",
-                              onConfirm: closePatient,
+                              onConfirm: () => closePatient(),
                             }
                           : {
                               key: "close",
@@ -2064,7 +2113,7 @@ export default function MoStationPage() {
                               body: "Their prescription is written now and they go to the Prescription Explain desk, then the pharmacy. No consultant will see them today.",
                               confirmLabel: "Close — no doctor needed",
                               tone: "grn",
-                              onConfirm: closePatient,
+                              onConfirm: () => closePatient(),
                             },
                         [
                           dx.dirty && "Your diagnosis changes are saved first.",
@@ -2115,6 +2164,7 @@ export default function MoStationPage() {
         title={confirm?.title}
         body={confirm?.body}
         confirmLabel={confirm?.confirmLabel}
+        cancelLabel={confirm?.cancelLabel}
         tone={confirm?.tone}
         onConfirm={confirm?.onConfirm}
         onClose={() => setConfirm(null)}
