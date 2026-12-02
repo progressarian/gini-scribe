@@ -89,7 +89,7 @@ const useUiStore = create((set, get) => ({
       const params = new URLSearchParams({ limit: "30", page: "1" });
       if (trimmed) params.set("q", trimmed);
       if (period) params.set("period", period);
-      if (doctor) params.set("doctor", doctor);
+      if (doctor) params.set("doctor_id", doctor);
       const { data: res } = await api.get(`/api/patients?${params}`);
       if (myId !== searchReqId) return;
       set({
@@ -128,7 +128,7 @@ const useUiStore = create((set, get) => ({
       const trimmed = (searchQuery || "").trim();
       if (trimmed && trimmed.length >= 2) params.set("q", trimmed);
       if (searchPeriod) params.set("period", searchPeriod);
-      if (searchDoctor) params.set("doctor", searchDoctor);
+      if (searchDoctor) params.set("doctor_id", searchDoctor);
       const { data: res } = await api.get(`/api/patients?${params}`);
       if (myId !== searchReqId) return;
       set((s) => ({
@@ -180,7 +180,7 @@ const useUiStore = create((set, get) => ({
       const trimmed = (searchQuery || "").trim();
       if (trimmed && trimmed.length >= 2) params.set("q", trimmed);
       if (searchPeriod) params.set("period", searchPeriod);
-      if (searchDoctor) params.set("doctor", searchDoctor);
+      if (searchDoctor) params.set("doctor_id", searchDoctor);
       const [pResp, sResp] = await Promise.all([
         api.get(`/api/patients?${params}`),
         api.get("/api/stats"),

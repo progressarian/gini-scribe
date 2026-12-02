@@ -28,6 +28,7 @@ import {
   convertGeniePatientById,
 } from "../services/genieImport.js";
 import { propagateToAllRows } from "./patientAuth.js";
+import { resolveStaffFilter, consultationStaffSql } from "../services/staffFilter.js";
 
 // Outbound Genie sync removed (2026-05-01): patients live in exactly one DB
 // (this scribe Postgres OR the Genie Supabase), and the patient app picks the
@@ -40,6 +41,7 @@ const router = Router();
 router.get("/patients", async (req, res) => {
   try {
     const { q, doctor, period } = req.query;
+    const staff = await resolveStaffFilter(req.query.doctor_id);
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 30));
     const offset = (page - 1) * limit;
@@ -83,7 +85,13 @@ router.get("/patients", async (req, res) => {
         idx++;
       }
     }
-    if (doctor) {
+    if (staff) {
+      conditions.push(
+        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND ${consultationStaffSql(staff, "c", `$${idx}`, `$${idx + 1}`)})`,
+      );
+      params.push(staff.id, staff.names);
+      idx += 2;
+    } else if (doctor) {
       conditions.push(
         `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND (
           c.con_name ILIKE $${idx} OR c.mo_name ILIKE $${idx}

@@ -59,7 +59,7 @@ export const TIMINGS = [
   ["any_time", "Any time"],
 ];
 
-const FREQUENCIES = ["OD", "BD", "TDS", "QID", "SOS", "Weekly", "Fortnightly"];
+const FREQUENCIES = ["OD", "BD", "TDS", "QID", "SOS", "Immediate", "Weekly", "Fortnightly"];
 
 // BD is two doses and TDS three, so the timing is a set, not a value. The
 // picker offers every slot and says how many the frequency asks for; picking a
