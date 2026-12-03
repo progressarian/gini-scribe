@@ -2,11 +2,23 @@ import pool from "../../config/db.js";
 
 const SMBG_TEST = "SMBG";
 
+export const NEEDS_ADMISSION_SQL = (visit) => `(
+  COALESCE((SELECT cp.needs_admission FROM giniflow_care_plans cp WHERE cp.visit_id = ${visit}.id), false)
+  OR COALESCE((
+    SELECT (ps.value->>'needsAdmission')::boolean FROM giniflow_plan_suggestions ps
+     WHERE ps.visit_id = ${visit}.id AND ps.field = 'next_visit' AND ps.status = 'proposed'
+     ORDER BY ps.updated_at DESC LIMIT 1
+  ), false)
+)`;
+
 const NEXT_VISIT_SQL = `
   SELECT COALESCE(cp.next_visit_date::text, s.value->>'date') AS date,
          COALESCE(NULLIF(btrim(cp.next_visit_interval), ''),
                   NULLIF(btrim(s.value->>'interval'), '')) AS timing,
          (COALESCE(cp.smbg, false) OR COALESCE((s.value->>'smbg')::boolean, false)) AS smbg,
+         COALESCE(NULLIF(btrim(cp.monitoring_note), ''),
+                  NULLIF(btrim(s.value->>'monitoringNote'), '')) AS monitoring_note,
+         ${NEEDS_ADMISSION_SQL("v")} AS needs_admission,
          ARRAY(
            SELECT t.test_name
              FROM giniflow_lab_orders o
@@ -39,10 +51,20 @@ export async function appointmentNextVisit(appointmentId, db = pool) {
   const row = rows[0];
   if (!row) return null;
   const tests = [...new Set((row.tests || []).map((t) => String(t).trim()).filter(Boolean))];
-  if (!row.date && !row.timing && !tests.length && !row.smbg) return null;
+  if (
+    !row.date &&
+    !row.timing &&
+    !tests.length &&
+    !row.smbg &&
+    !row.monitoring_note &&
+    !row.needs_admission
+  )
+    return null;
   return {
     followUp: row.date || row.timing ? { date: row.date, timing: row.timing } : null,
     tests: tests.map((name) => ({ name, urgency: "next_visit" })),
     smbg: !!row.smbg,
+    monitoringNote: (row.smbg && row.monitoring_note) || null,
+    needsAdmission: !!row.needs_admission,
   };
 }

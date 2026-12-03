@@ -477,6 +477,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-history b{font-weight:600;color:var(--ink2)}
 .rx-history>div{break-inside:avoid}
 .rx-advice{margin:0;padding-left:18px;font-size:var(--fs-body);line-height:1.55;color:var(--ink)}
+.rx-admit{margin:0 0 12px;padding:8px 12px;border:2px solid var(--ink);border-radius:6px;font-size:var(--fs-body);font-weight:700;color:var(--ink)}
 .rx-notes{margin:0;font-size:var(--fs-body);line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .rx-section-title{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:8px;margin-top:18px;padding-bottom:5px;border-bottom:1px solid var(--bd);break-inside:avoid;break-after:avoid}
 .rx-med-cat{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.08em;background:#f5f7fa;padding:4px 8px;border-left:3px solid var(--tl);margin:10px 0 2px}
@@ -612,6 +613,9 @@ function buildPrescriptionHtml(data = {}) {
     history: writtenHistory = null,
     advice = null,
     rxNotes = null,
+    referralNote = null,
+    monitoringNote = null,
+    needsAdmission = false,
     activeMeds = [],
     latestVitals = {},
     prevVitals = {},
@@ -1056,7 +1060,8 @@ function buildPrescriptionHtml(data = {}) {
   const followUpNote = followUpLeftover ? followUpWith : "";
   const nextVisitGap =
     String(followUp.timing || followUp.duration || "").trim() || gapText(visitDay, nextVisitDate);
-  const showNextVisit = nextVisitDate || testNames.length > 0 || followUpNote;
+  const monitoringText = String(monitoringNote || "").trim();
+  const showNextVisit = nextVisitDate || testNames.length > 0 || followUpNote || monitoringText;
   const followUpWithTests = testNames.length ? ` with ${testNames.join(", ")}` : "";
   const nextVisitHtml = showNextVisit
     ? `<div class="rx-fu">
@@ -1071,6 +1076,7 @@ function buildPrescriptionHtml(data = {}) {
             : "Follow-up: to be scheduled"
         }</div>
         ${followUpNote ? `<div class="rx-fu-note"><b>Instructions:</b> ${escape(followUpNote)}</div>` : ""}
+        ${monitoringText ? `<div class="rx-fu-note"><b>Monitoring:</b> ${escape(monitoringText)}</div>` : ""}
       </div>`
     : "";
 
@@ -1136,6 +1142,12 @@ function buildPrescriptionHtml(data = {}) {
     }
 
 
+    ${
+      needsAdmission
+        ? `<div class="rx-admit" role="note">ADMISSION ADVISED — the doctor has advised that the patient be admitted to hospital.</div>`
+        : ""
+    }
+
     ${diagnosisSection}
 
     ${vitalsListHtml(data.rxParameters, escape)}
@@ -1187,6 +1199,13 @@ function buildPrescriptionHtml(data = {}) {
       { activeDx, labResults, labHistory, latestVitals, prevVitals, vitalsHistory },
       { findLatest, findHist, valueColor, escape },
     )}
+
+    ${
+      referralNote && referralNote.trim()
+        ? `<div class="rx-section-title">Referral</div>
+           <p class="rx-notes">${escape(referralNote.trim())}</p>`
+        : ""
+    }
 
     ${
       rxNotes && rxNotes.trim()

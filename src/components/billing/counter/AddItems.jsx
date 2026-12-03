@@ -12,6 +12,7 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { errorOf, moneyTyped, rupees } from "../format";
 import { requestKindText, requestStatusText } from "./lineText";
+import FreeConsultationDialog from "./FreeConsultationDialog";
 
 const BLANK_PROPOSAL = { name: "", group: "", reason: "" };
 
@@ -32,6 +33,7 @@ export default function AddItems({ bill, onBill, form }) {
   const setProposed = (next) => form.set("newItem", next);
   const [blocked, setBlocked] = useState({});
   const [prices, setPrices] = useState({});
+  const [freeItem, setFreeItem] = useState(null);
   const inputRef = useRef(null);
   const focusing = useRef(false);
   const open = Boolean(form.value.addOpen || search || again || wantsNew);
@@ -96,7 +98,7 @@ export default function AddItems({ bill, onBill, form }) {
       (!request.visit_id || request.visit_id === bill.visit_id),
   );
 
-  const add = async (itemId, repeatRequestId, agreedRate) => {
+  const add = async (itemId, repeatRequestId, agreedRate, freeReason) => {
     setError(null);
     setNote(null);
     try {
@@ -107,9 +109,11 @@ export default function AddItems({ bill, onBill, form }) {
           item_id: itemId,
           ...(repeatRequestId ? { repeat_request_id: repeatRequestId } : {}),
           ...(agreedRate ? { agreed_rate: agreedRate } : {}),
+          ...(freeReason ? { free_reason: freeReason } : {}),
         }),
       );
       setPrices((was) => ({ ...was, [itemId]: "" }));
+      setFreeItem(null);
     } catch (e) {
       const detail = e?.response?.data || {};
       if (detail.service_item_id) {
@@ -310,6 +314,20 @@ export default function AddItems({ bill, onBill, form }) {
                         >
                           Add
                         </button>
+                        {item.kind === "consultation" && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-g"
+                            disabled={addLine.isPending || settling}
+                            onClick={() => {
+                              setError(null);
+                              setNote(null);
+                              setFreeItem({ id: item.id, name: item.name });
+                            }}
+                          >
+                            Free
+                          </button>
+                        )}
                       </>
                     )}
                   </li>
@@ -368,7 +386,7 @@ export default function AddItems({ bill, onBill, form }) {
           )}
 
           {note && <div className="bc-note">{note}</div>}
-          {error && <div className="bc-err">{error}</div>}
+          {error && !freeItem && <div className="bc-err">{error}</div>}
         </div>
       )}
 
@@ -433,6 +451,17 @@ export default function AddItems({ bill, onBill, form }) {
         }
         onConfirm={askRepeat}
         onCancel={() => form.drop("again")}
+      />
+
+      <FreeConsultationDialog
+        name={freeItem?.name ?? null}
+        busy={addLine.isPending}
+        error={freeItem ? error : null}
+        onConfirm={(reason) => add(freeItem.id, undefined, prices[freeItem.id]?.trim(), reason)}
+        onCancel={() => {
+          setFreeItem(null);
+          setError(null);
+        }}
       />
     </section>
   );

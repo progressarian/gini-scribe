@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { repoRoot } from "../../setup/testEnv.mjs";
@@ -295,7 +296,7 @@ test.describe.serial("P3-05 protect rules when prices change", () => {
     await gotoReady(page, "/settings/category-rates", () =>
       page.getByLabel("Category", { exact: true }),
     );
-    await page.getByLabel("Category", { exact: true }).selectOption(c("paid"));
+    await pickOption(page, "Category", `P305 CGHS ${tag} › CGHS Paid`);
     const grid = page.getByRole("table", { name: "Rates" });
     const name = "P305 Consultant meet";
     await grid.getByRole("button", { name: `Edit rate for ${name}`, exact: true }).click();

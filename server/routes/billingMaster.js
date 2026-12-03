@@ -32,6 +32,9 @@ import {
   billingListQuerySchema,
   billingPaymentRuleCreateSchema,
   billingPaymentRuleUpdateSchema,
+  billingPriceListQuerySchema,
+  billingPriceListRenewSchema,
+  billingPriceListSaveSchema,
   billingRateGridQuerySchema,
   billingSubgroupCreateSchema,
   billingSubgroupUpdateSchema,
@@ -45,6 +48,7 @@ import * as items from "../services/billing/serviceItems.js";
 import * as aliases from "../services/billing/serviceItemAliases.js";
 import * as rules from "../services/billing/categoryRules.js";
 import * as rates from "../services/billing/categoryRates.js";
+import * as priceList from "../services/billing/priceList.js";
 import * as paymentRules from "../services/billing/paymentRules.js";
 import * as discounts from "../services/billing/discountRules.js";
 import * as plans from "../services/billing/membershipPlans.js";
@@ -304,6 +308,24 @@ router.put(
   master,
   validate(billingCategoryRateSaveSchema, BILLING_FIELD_LABELS),
   run("Billing category rate save", 200, (req) => rates.saveRate(req.body, ctx(req))),
+);
+router.get(
+  `${BASE}/price-list`,
+  master,
+  validateQuery(billingPriceListQuerySchema, BILLING_FIELD_LABELS),
+  run("Billing price list", 200, (req) => priceList.priceList(req.query)),
+);
+router.put(
+  `${BASE}/price-list`,
+  master,
+  validate(billingPriceListSaveSchema, BILLING_FIELD_LABELS),
+  run("Billing price list save", 200, (req) => priceList.savePriceList(req.body, ctx(req))),
+);
+router.post(
+  `${BASE}/price-list/renew`,
+  master,
+  validate(billingPriceListRenewSchema, BILLING_FIELD_LABELS),
+  run("Billing price list renew", 200, (req) => priceList.renewEndingRates(req.body, ctx(req))),
 );
 router.delete(
   `${BASE}/category-rates/:code/items/:itemId/:validFrom`,

@@ -16,6 +16,7 @@ import {
 import {
   CONSULTATION_ITEM_VISIT_TYPES,
   FOLLOW_UP_WINDOW_MAX_DAYS,
+  PRICE_LIST_SAVE_MAX,
   RECENT_FOLLOW_UP,
 } from "../../shared/billingVocab.js";
 import { CATEGORY_RULE_MODES, GENDERS, ITEM_KINDS } from "../services/billing/importColumns.js";
@@ -397,6 +398,34 @@ export const billingRateGridQuerySchema = z.strictObject({
   q: z.string().max(100).optional(),
   limit: z.string().regex(WHOLE_TEXT).optional(),
   offset: z.string().regex(WHOLE_TEXT).optional(),
+});
+
+export const billingPriceListQuerySchema = z.strictObject({
+  date: date.optional(),
+  kind: z.enum(ITEM_KINDS).optional(),
+  groupId: queryId.optional(),
+  q: z.string().max(100).optional(),
+  limit: z.string().regex(WHOLE_TEXT).optional(),
+  offset: z.string().regex(WHOLE_TEXT).optional(),
+});
+
+export const billingPriceListSaveSchema = z.strictObject({
+  valid_from: z.union([date, blank]).optional(),
+  valid_to: z.union([date, blank]).optional(),
+  changes: z
+    .array(
+      z.strictObject({
+        scheme_code: code,
+        service_item_id: id,
+        rate: money,
+      }),
+    )
+    .min(1, "must list at least one price")
+    .max(PRICE_LIST_SAVE_MAX, `can hold at most ${PRICE_LIST_SAVE_MAX} prices at a time`),
+});
+
+export const billingPriceListRenewSchema = z.strictObject({
+  end_date: z.union([date, blank]).optional(),
 });
 
 export const IMPORT_FILE_NAME_MAX = 200;
@@ -822,6 +851,8 @@ export const BILLING_FIELD_LABELS = {
   service_item_id: "Item",
   valid_from: "From",
   valid_to: "To",
+  changes: "Prices",
+  end_date: "End date",
   rate: "Rate",
   bill_name: "Bill name",
   bill_code: "Bill code",
@@ -962,6 +993,9 @@ export const BILLING_SCHEMAS = {
   billingItemListQuerySchema,
   billingListQuerySchema,
   billingRateGridQuerySchema,
+  billingPriceListQuerySchema,
+  billingPriceListSaveSchema,
+  billingPriceListRenewSchema,
   billingImportFileQuerySchema,
   billingImportHistoryQuerySchema,
 };
@@ -1036,6 +1070,7 @@ export const billingLineAddSchema = deskObject(
     doctor_id: z.union([id, z.null()]).optional(),
     repeat_request_id: optionalUuid.optional(),
     agreed_rate: numberValue.optional(),
+    free_reason: reason.optional(),
   },
   objectOnly("Send the line as an object, like { item_id: 12 }"),
 );

@@ -1209,6 +1209,10 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
     throw httpError(400, "A test-order line must name its order, and no other line may");
   }
   const item = usableItem(found);
+  const freeReason = optionalReason(input?.free_reason, "The reason for a free consultation");
+  if (freeReason && item.kind !== "consultation") {
+    throw httpError(400, "Only a consultation can be added free");
+  }
   const agreedRate = cleanAgreedRate(input?.agreed_rate);
   if (agreedRate !== null && !takesPatientPrice(item)) {
     throw httpError(
@@ -1278,7 +1282,8 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
       input?.price_from_healthray === true,
     ],
   );
-  return { line: rows[0], linkedOrderId, repeatRequestId };
+  const line = freeReason ? await makeLineFree(client, rows[0], freeReason, ctx) : rows[0];
+  return { line, linkedOrderId, repeatRequestId };
 }
 
 async function packagePartsToAdd(client, input) {
@@ -1730,6 +1735,16 @@ const manualValues = (discount, reason, ctx) =>
   discount
     ? [discount.kind, discount.value, reason, ctx?.actorId ?? null]
     : [null, null, null, null];
+
+const FREE_DISCOUNT = { kind: "percent", value: 100 };
+
+async function makeLineFree(client, line, reason, ctx) {
+  const { rows } = await client.query(
+    `UPDATE bill_lines SET ${SET_MANUAL} WHERE id = $1 RETURNING ${LINE_COLUMNS}`,
+    [line.id, ...manualValues(FREE_DISCOUNT, reason, ctx)],
+  );
+  return rows[0];
+}
 
 export async function setLineDiscount(billId, lineId, input, ctx, db = pool) {
   const reason = optionalReason(input?.reason, "The reason for this discount");

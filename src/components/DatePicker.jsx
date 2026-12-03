@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPopover from "./ui/AnchoredPopover.jsx";
 import useDismissOnOutside from "../hooks/useDismissOnOutside.js";
+import { parseTypedDate } from "../utils/typedDate.js";
 
 // Lightweight custom calendar popover. value/onChange use ISO "YYYY-MM-DD".
 // minDate / maxDate are also "YYYY-MM-DD" (inclusive) and disable everything
@@ -41,6 +42,26 @@ function startOfMonth(d) {
   return new Date(d.getFullYear(), d.getMonth(), 1);
 }
 
+const GRID_KEYS = {
+  ArrowLeft: (d) => addDays(d, -1),
+  ArrowRight: (d) => addDays(d, 1),
+  ArrowUp: (d) => addDays(d, -7),
+  ArrowDown: (d) => addDays(d, 7),
+  Home: (d) => addDays(d, -d.getDay()),
+  End: (d) => addDays(d, 6 - d.getDay()),
+  PageUp: (d) => addMonths(d, -1),
+  PageDown: (d) => addMonths(d, 1),
+};
+
+function addDays(d, n) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+function addMonths(d, n) {
+  const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
+  return new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last));
+}
+
 function fmtDisplay(iso) {
   const d = parseIso(iso);
   if (!d) return "";
@@ -67,8 +88,18 @@ export default function DatePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => startOfMonth(parseIso(value) || new Date()));
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [activeIso, setActiveIso] = useState("");
   const wrapperRef = useRef(null);
   const calRef = useRef(null);
+  const inputRef = useRef(null);
+  const gridRef = useRef(null);
+  const focusDay = useRef(false);
+  const ownId = useId();
+  const inputId = id || ownId;
+  const errorId = `${inputId}-error`;
 
   useDismissOnOutside(
     [wrapperRef, calRef],
@@ -79,7 +110,11 @@ export default function DatePicker({
   useEffect(() => {
     if (!open) return;
     const onEsc = (e) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      setDraft(null);
+      setError("");
+      inputRef.current?.focus();
     };
     document.addEventListener("keydown", onEsc);
     return () => document.removeEventListener("keydown", onEsc);
@@ -88,6 +123,24 @@ export default function DatePicker({
   useEffect(() => {
     if (open) setView(startOfMonth(parseIso(value) || new Date()));
   }, [open, value]);
+
+  useEffect(() => {
+    if (!open) setActiveIso("");
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !focusDay.current || !activeIso) return;
+    let frame;
+    let tries = 0;
+    const focus = () => {
+      const day = gridRef.current?.querySelector(`[data-iso="${activeIso}"]`);
+      day?.focus();
+      if (day && document.activeElement === day) focusDay.current = false;
+      else if (tries++ < 20) frame = requestAnimationFrame(focus);
+    };
+    focus();
+    return () => cancelAnimationFrame(frame);
+  }, [open, activeIso, view]);
 
   const min = useMemo(() => parseIso(minDate), [minDate]);
   const max = useMemo(() => parseIso(maxDate), [maxDate]);
@@ -115,6 +168,116 @@ export default function DatePicker({
     if (max && d > max) return true;
     return isClosed(d);
   };
+
+  const outOfRangeMessage = () => {
+    const from = min ? fmtDisplay(toIso(min)) : "";
+    const to = max ? fmtDisplay(toIso(max)) : "";
+    if (from && to) return `Choose a date from ${from} to ${to}.`;
+    if (from) return `Choose ${from} or later.`;
+    if (to) return `Choose ${to} or earlier.`;
+    return "That date can't be chosen.";
+  };
+
+  const choose = (iso) => {
+    onChange(iso);
+    setDraft(null);
+    setError("");
+    setOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const check = (text) => {
+    if (!text.trim()) return clearable ? { iso: "" } : { error: "Enter a date like 15/03/2027." };
+    const iso = parseTypedDate(text);
+    if (!iso) return { error: "Enter a date like 15/03/2027." };
+    const d = parseIso(iso);
+    if (isClosed(d)) return { error: "The clinic is closed on that day." };
+    if (isDisabled(d)) return { error: outOfRangeMessage() };
+    return { iso };
+  };
+
+  const commit = () => {
+    if (draft === null) return true;
+    const result = check(draft);
+    if (result.error) {
+      setError(result.error);
+      return false;
+    }
+    if (result.iso !== (value || "")) onChange(result.iso);
+    setDraft(null);
+    setError("");
+    return true;
+  };
+
+  const onInputChange = (e) => {
+    setDraft(e.target.value);
+    setError("");
+    const iso = /\d{4}/.test(e.target.value) && parseTypedDate(e.target.value);
+    if (iso) setView(startOfMonth(parseIso(iso)));
+  };
+
+  const firstEnabled = () => days.find((d) => d && !isDisabled(d));
+
+  const moveTo = (d) => {
+    focusDay.current = true;
+    setView(startOfMonth(d));
+    setActiveIso(toIso(d));
+  };
+
+  const enterGrid = () => {
+    const typedIso = draft ? parseTypedDate(draft) : "";
+    const start = [parseIso(typedIso), parseIso(value), new Date()].find(
+      (d) => d && !isDisabled(d),
+    );
+    if (start) {
+      moveTo(start);
+      return;
+    }
+    const first = firstEnabled();
+    if (first) moveTo(first);
+  };
+
+  const onInputKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (commit()) setOpen(false);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      enterGrid();
+    } else if (e.key === "Escape" && !open && draft !== null) {
+      setDraft(null);
+      setError("");
+    }
+  };
+
+  const onInputBlur = (e) => {
+    setFocused(false);
+    const next = e.relatedTarget;
+    if (next && (calRef.current?.contains(next) || wrapperRef.current?.contains(next))) return;
+    commit();
+    setOpen(false);
+  };
+
+  const onGridKeyDown = (e) => {
+    const step = GRID_KEYS[e.key];
+    const from = parseIso(e.target?.dataset?.iso);
+    if (!step || !from) return;
+    e.preventDefault();
+    let next = step(from);
+    for (let i = 0; i < 400 && isDisabled(next); i++) {
+      if ((min && next < min) || (max && next > max)) return;
+      next = step(next);
+    }
+    if (!isDisabled(next)) moveTo(next);
+  };
+
+  const rovingIso =
+    activeIso ||
+    [selectedIso, todayIso].find((iso) =>
+      days.some((d) => d && toIso(d) === iso && !isDisabled(d)),
+    ) ||
+    (firstEnabled() ? toIso(firstEnabled()) : "");
 
   const goPrevMonth = () => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1));
   const goNextMonth = () => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1));
@@ -160,6 +323,7 @@ export default function DatePicker({
     <div ref={wrapperRef} style={{ position: "relative" }}>
       {label && (
         <label
+          htmlFor={inputId}
           style={{
             display: "block",
             fontSize: 10,
@@ -173,42 +337,78 @@ export default function DatePicker({
         </label>
       )}
       <div style={{ position: "relative" }}>
-        <button
-          type="button"
-          id={id}
-          aria-invalid={ariaInvalid}
-          aria-describedby={ariaDescribedBy}
+        <input
+          ref={inputRef}
+          type="text"
+          id={inputId}
+          autoComplete="off"
+          spellCheck={false}
+          value={draft ?? (value ? fmtDisplay(value) : "")}
+          placeholder={focused ? "DD/MM/YYYY" : placeholder}
           disabled={disabled}
+          aria-label={ariaLabel || (!id && !label ? placeholder : undefined)}
+          aria-invalid={error ? true : ariaInvalid}
+          aria-describedby={
+            [ariaDescribedBy, error ? errorId : null].filter(Boolean).join(" ") || undefined
+          }
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={
-            ariaLabel ? `${ariaLabel}: ${value ? fmtDisplay(value) : placeholder}` : undefined
-          }
-          aria-labelledby={id && !ariaLabel ? `${id}-label ${id}-value` : undefined}
-          onClick={() => setOpen((o) => !o)}
-          style={baseStyle}
+          onChange={onInputChange}
+          onKeyDown={onInputKeyDown}
+          onFocus={(e) => {
+            setFocused(true);
+            e.target.select();
+          }}
+          onBlur={onInputBlur}
+          onClick={() => setOpen(true)}
+          style={{
+            ...baseStyle,
+            cursor: disabled ? "not-allowed" : "text",
+            ...(error
+              ? { borderColor: "#dc2626", boxShadow: "0 0 0 3px rgba(220,38,38,0.15)" }
+              : focused
+                ? { borderColor: "#0d9488", boxShadow: "0 0 0 3px rgba(13,148,136,0.15)" }
+                : null),
+          }}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          aria-label="Open calendar"
+          title="Open calendar"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setOpen((o) => !o);
+            inputRef.current?.focus();
+          }}
+          style={{
+            position: "absolute",
+            left: 4,
+            top: "50%",
+            transform: "translateY(-50%)",
+            width: 26,
+            height: 26,
+            padding: 0,
+            border: "none",
+            borderRadius: 6,
+            background: "transparent",
+            color: "#64748b",
+            cursor: disabled ? "not-allowed" : "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <span
-            style={{
-              position: "absolute",
-              left: 10,
-              top: "50%",
-              transform: "translateY(-50%)",
-              fontSize: 14,
-              color: "#64748b",
-              pointerEvents: "none",
-              lineHeight: 1,
-            }}
-          >
-            <CalendarDays size={14} aria-hidden="true" />
-          </span>
-          <span id={id ? `${id}-value` : undefined}>{value ? fmtDisplay(value) : placeholder}</span>
+          <CalendarDays size={14} aria-hidden="true" />
         </button>
         {value && !disabled && clearable && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              setDraft(null);
+              setError("");
               onChange("");
             }}
             aria-label="Clear date"
@@ -252,6 +452,28 @@ export default function DatePicker({
         )}
       </div>
 
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          style={{
+            position: "absolute",
+            top: "calc(100% + 2px)",
+            left: 0,
+            zIndex: 5,
+            margin: 0,
+            padding: "2px 6px",
+            fontSize: 11,
+            lineHeight: "16px",
+            color: "#b91c1c",
+            background: "#fff",
+            borderRadius: 4,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {error}
+        </p>
+      )}
       {open && (
         <AnchoredPopover anchorRef={wrapperRef} popoverRef={calRef} width={280} gap={6}>
           <div
@@ -343,7 +565,11 @@ export default function DatePicker({
               ))}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2 }}>
+            <div
+              ref={gridRef}
+              onKeyDown={onGridKeyDown}
+              style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 2 }}
+            >
               {days.map((d, i) => {
                 if (!d) return <div key={i} style={{ height: 32 }} />;
                 const iso = toIso(d);
@@ -353,13 +579,14 @@ export default function DatePicker({
                 return (
                   <button
                     type="button"
-                    key={i}
+                    key={iso}
                     disabled={dis}
+                    data-iso={iso}
+                    tabIndex={iso === rovingIso ? 0 : -1}
+                    aria-current={isToday ? "date" : undefined}
+                    aria-pressed={isSelected}
                     title={isClosed(d) ? "Clinic is closed on this day" : undefined}
-                    onClick={() => {
-                      onChange(iso);
-                      setOpen(false);
-                    }}
+                    onClick={() => choose(iso)}
                     style={{
                       height: 32,
                       border:
@@ -413,8 +640,7 @@ export default function DatePicker({
                     disabled={todayDisabled}
                     onClick={() => {
                       if (todayDisabled) return;
-                      onChange(toIso(today));
-                      setOpen(false);
+                      choose(toIso(today));
                     }}
                     style={{
                       fontSize: 11,
@@ -434,10 +660,7 @@ export default function DatePicker({
               {clearable && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onChange("");
-                    setOpen(false);
-                  }}
+                  onClick={() => choose("")}
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
