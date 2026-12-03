@@ -28,9 +28,11 @@ export const DEFAULT_RX_PARAMETERS = [
   { key: "weight", label: "Weight", unit: "kg", source: { vital: "weight" } },
   { key: "bmi", label: "BMI", unit: "kg/m²", source: { vital: "bmi" } },
   { key: "waist", label: "Waist", unit: "cm", source: { vital: "waist" } },
-  { key: "body_fat", label: "Body Fat", unit: "%", source: { vital: "body_fat" } },
+  { key: "whtr", label: "Waist/Height Ratio", unit: "", source: { vital: "whtr" } },
+  { key: "pulse", label: "Pulse", unit: "bpm", source: { vital: "pulse" } },
   { key: "bp", label: "BP", unit: "mmHg", source: { vital: "bp" } },
   { key: "fpg", label: "FPG", unit: "mg/dL", source: { labs: ["FBS"] } },
+  { key: "hba1c", label: "HbA1c", unit: "%", source: { labs: ["HbA1c"] } },
   {
     key: "insulin",
     label: "Fasting Plasma Insulin",
@@ -45,27 +47,25 @@ export const DEFAULT_RX_PARAMETERS = [
   },
   { key: "homa_ir", label: "HOMA-IR", unit: "", source: { labs: ["HOMA-IR"] } },
   { key: "homa_b", label: "HOMA-B", unit: "", source: { labs: ["HOMA-Beta"] } },
-  { key: "hba1c", label: "HbA1c", unit: "%", source: { labs: ["HbA1c"] } },
   { key: "creatinine", label: "Creatinine", unit: "mg/dL", source: { labs: ["Creatinine"] } },
   { key: "egfr", label: "eGFR", unit: "mL/min", source: { labs: ["eGFR"] } },
   { key: "uacr", label: "uACR", unit: "mg/g", source: { labs: ["UACR"] } },
+  { key: "tg", label: "Triglycerides", unit: "mg/dL", source: { labs: ["Triglycerides"] } },
+  { key: "ldl", label: "LDL-C", unit: "mg/dL", source: { labs: ["LDL"] } },
+  { key: "hdl", label: "HDL-C", unit: "mg/dL", source: { labs: ["HDL"] } },
+  { key: "body_fat", label: "Body Fat", unit: "%", source: { vital: "body_fat" } },
   {
     key: "total_cholesterol",
     label: "Total Cholesterol",
     unit: "mg/dL",
     source: { labs: ["Total Cholesterol"] },
   },
-  { key: "hdl", label: "HDL-C", unit: "mg/dL", source: { labs: ["HDL"] } },
-  { key: "ldl", label: "LDL-C", unit: "mg/dL", source: { labs: ["LDL"] } },
-  { key: "tg", label: "Triglycerides", unit: "mg/dL", source: { labs: ["Triglycerides"] } },
   { key: "non_hdl", label: "Non-HDL", unit: "mg/dL", source: { labs: ["Non-HDL"] } },
   { key: "tsh", label: "TSH", unit: "µIU/mL", source: { labs: ["TSH"] } },
   { key: "t3", label: "T3", unit: "", source: { labs: ["T3", "Free T3"] } },
   { key: "t4", label: "T4", unit: "", source: { labs: ["T4"] } },
   { key: "hb", label: "Hb", unit: "g/dL", source: { labs: ["Haemoglobin"] } },
 ];
-
-const VITAL_FIELDS = ["height", "weight", "bmi", "waist", "body_fat", "bp"];
 
 const fmt = (v) => {
   if (v == null || v === "") return null;
@@ -186,10 +186,10 @@ async function readings(db, patientId, from, to, params) {
   const names = labNamesOf(params);
   const [vitals, labs] = await Promise.all([
     db.query(
-      `SELECT day, height, weight, bmi, waist, body_fat, bp_sys, bp_dia
+      `SELECT day, height, weight, bmi, waist, body_fat, pulse, bp_sys, bp_dia
          FROM (
            SELECT COALESCE(c.visit_date::date, (v.recorded_at AT TIME ZONE 'Asia/Kolkata')::date)::text AS day,
-                  v.recorded_at, v.height, v.weight, v.bmi, v.waist, v.body_fat, v.bp_sys, v.bp_dia
+                  v.recorded_at, v.height, v.weight, v.bmi, v.waist, v.body_fat, v.pulse, v.bp_sys, v.bp_dia
              FROM vitals v
              LEFT JOIN consultations c ON c.id = v.consultation_id AND c.patient_id = v.patient_id
             WHERE v.patient_id = $1
@@ -216,19 +216,26 @@ async function readings(db, patientId, from, to, params) {
   return { vitals: vitals.rows, labs: labs.rows };
 }
 
+function vitalValue(field, v) {
+  if (field === "bp") {
+    return v.bp_sys != null && v.bp_dia != null ? `${fmt(v.bp_sys)}/${fmt(v.bp_dia)}` : null;
+  }
+  return fmt(v[field]);
+}
+
 function valueIn(param, data, start, end) {
   const inWindow = (d) => d && d > start && d <= end;
   const src = param.source || {};
+  if (src.vital === "whtr") {
+    const waist = Number(valueIn({ source: { vital: "waist" } }, data, start, end));
+    const height = Number(valueIn({ source: { vital: "height" } }, data, start, end));
+    return waist > 0 && height > 0 ? fmt(waist / height) : null;
+  }
   if (src.vital) {
     let picked = null;
     for (const v of data.vitals) {
       if (!inWindow(v.day)) continue;
-      const value =
-        src.vital === "bp"
-          ? v.bp_sys != null && v.bp_dia != null
-            ? `${fmt(v.bp_sys)}/${fmt(v.bp_dia)}`
-            : null
-          : fmt(v[src.vital]);
+      const value = vitalValue(src.vital, v);
       if (value != null) picked = value;
     }
     return picked;
