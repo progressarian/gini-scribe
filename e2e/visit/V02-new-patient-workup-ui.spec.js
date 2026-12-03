@@ -33,6 +33,10 @@ test.describe.serial("V02 new-patient History & Examination — on /visit", () =
   });
 
   test.afterAll(async () => {
+    await query(
+      `DELETE FROM audit_log WHERE action = 'new_patient_workup.correct' AND entity_id = ANY($1)`,
+      [patients],
+    );
     await query(`DELETE FROM new_patient_workups WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM appointments WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM patients WHERE id = ANY($1)`, [patients]);
@@ -77,7 +81,7 @@ test.describe.serial("V02 new-patient History & Examination — on /visit", () =
     ).toBeChecked();
   });
 
-  test("2. a follow-up visit has no form and shows the first workup read-only", async ({
+  test("2. a follow-up visit has no form, shows the first workup and lets it be corrected", async ({
     page,
   }) => {
     const v = await booking("New Patient", istDay(-20));
@@ -107,5 +111,18 @@ test.describe.serial("V02 new-patient History & Examination — on /visit", () =
     await expect(page.getByText("Old complaint")).toBeVisible();
     await page.getByRole("button", { name: "🩺 Exam" }).click();
     await expect(page.getByText("Xanthelasma").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "📅 History" }).click();
+    const earlier = page.locator("#workup-earlier");
+    await earlier.getByRole("button", { name: "Correct" }).click();
+    const complaints = earlier.getByLabel("C/O (chief complaints)");
+    await expect(complaints).toHaveValue("Old complaint");
+    await complaints.fill("Corrected complaint");
+    await expect(earlier.getByText(/^Saved \d/)).toBeVisible();
+    await expect
+      .poll(async () => (await savedRow(v.appointment))?.history?.complaints)
+      .toBe("Corrected complaint");
+    await earlier.getByRole("button", { name: "Done" }).click();
+    await expect(earlier.getByText("Corrected complaint")).toBeVisible();
   });
 });

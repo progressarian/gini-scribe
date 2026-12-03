@@ -145,11 +145,16 @@ export async function saveWorkup(patientId, body, actorId, db = pool) {
   const exam = compact(body.exam || {});
   try {
     return await inTransaction(async (client) => {
+      const correcting = body.correction === true;
       const ctx = await requireOwnAppointment(patientId, appointmentId, client);
-      const refused = refusal(ctx);
+      const refused = correcting ? null : refusal(ctx);
       if (refused) throw httpError(409, refused, { code: "workup_locked" });
 
       const current = await workupForAppointment(appointmentId, client, true);
+      if (correcting && !current)
+        throw httpError(409, "There is no saved History & Examination on that visit to correct", {
+          code: "workup_locked",
+        });
       if (current && current.version !== expected) {
         throw httpError(
           409,
@@ -165,6 +170,21 @@ export async function saveWorkup(patientId, body, actorId, db = pool) {
             WHERE appointment_id = $1`,
           [appointmentId, history, exam, actorId],
         );
+        if (correcting)
+          await client.query(
+            `INSERT INTO audit_log (doctor_id, action, entity_type, entity_id, details)
+             VALUES ($1, 'new_patient_workup.correct', 'patient', $2, $3)`,
+            [
+              actorId,
+              patientId,
+              JSON.stringify({
+                appointmentId,
+                workupId: current.id,
+                previousVersion: current.version,
+                previous: { history: current.history, exam: current.exam },
+              }),
+            ],
+          );
       } else {
         await client.query(
           `INSERT INTO new_patient_workups
