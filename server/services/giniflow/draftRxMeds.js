@@ -1,3 +1,5 @@
+import pool from "../../config/db.js";
+
 export const DISPENSABLE = ["continued", "changed", "new"];
 
 const keyOf = (name, pharmacyMatch) =>
@@ -26,6 +28,32 @@ const draftFields = (item) => ({
 const withoutEmpty = (fields) =>
   Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
 
+export async function appointmentRxItems(appointmentId, db = pool) {
+  if (!appointmentId) return [];
+  const { rows } = await db.query(
+    `SELECT i.medicine_name, i.pharmacy_match
+       FROM giniflow_rx_items i
+       JOIN giniflow_visits v ON v.id = i.visit_id
+      WHERE v.appointment_id = $1
+      ORDER BY i.sort_order, i.created_at`,
+    [appointmentId],
+  );
+  return rows;
+}
+
+export function withStationOrder(meds = [], items = []) {
+  const position = new Map();
+  items.forEach((item, i) => {
+    const key = keyOf(item.medicine_name, item.pharmacy_match);
+    if (key && !position.has(key)) position.set(key, i);
+  });
+  if (!position.size) return meds;
+  return meds.map((m) => {
+    const rxPosition = position.get(keyOf(m.name, m.pharmacy_match));
+    return rxPosition === undefined ? m : { ...m, rx_position: rxPosition };
+  });
+}
+
 export function applyDraftMedicines(activeMeds = [], items = []) {
   const decided = items.filter((i) => i.approval_status !== "pending");
   const meds = new Map(activeMeds.map((m) => [keyOf(m.name, m.pharmacy_match), { ...m }]));
@@ -51,5 +79,5 @@ export function applyDraftMedicines(activeMeds = [], items = []) {
     });
   }
 
-  return [...meds.values()];
+  return withStationOrder([...meds.values()], decided);
 }

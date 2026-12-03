@@ -13,6 +13,7 @@ import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
 import { appointmentRxNotes } from "./giniflow/visitRxNotes.js";
+import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 
@@ -377,12 +378,13 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
   const patient = patientR.rows[0];
   if (!patient) return null;
   const appt = apptR.rows[0] || null;
-  const [complaints, history, advice, rxNotes, floorNextVisit] = await Promise.all([
+  const [complaints, history, advice, rxNotes, floorNextVisit, stationRxItems] = await Promise.all([
     appointmentComplaints(pid, appt?.id),
     appointmentHistory(appt?.id),
     appointmentAdvice(appt?.id),
     appointmentRxNotes(appt?.id),
     appointmentNextVisit(appt?.id),
+    appointmentRxItems(appt?.id),
   ]);
 
   const doctor = (await rxDoctorFor(appt?.doctor_name)) || { name: "" };
@@ -471,7 +473,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     history,
     advice,
     rxNotes,
-    activeMeds: activeMedsR.rows,
+    activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
     latestVitals,
     prevVitals,
     labResults: labsR.rows,

@@ -23,6 +23,7 @@ const fromServer = (data) =>
     label: r.label,
     unit: r.unit,
     custom: r.custom,
+    core: r.core,
     history: r.values.slice(0, -1),
     today: r.edited ? (r.values.at(-1) ?? "") : (r.measuredToday ?? ""),
     measuredToday: r.measuredToday ?? "",
@@ -175,10 +176,11 @@ export default function RxParameterSection({
 
   const columns = data?.columns || [];
   const hasValue = (r) => [...r.history, r.today].some((v) => v != null && v !== "");
-  const filledCount = rows.filter((r) => hasValue(r) || r.show || r.custom).length;
+  const isListed = (r) => hasValue(r) || r.show || r.custom || r.core;
+  const filledCount = rows.filter(isListed).length;
   const emptyCount = rows.length - filledCount;
   const listAll = showAll || (editing && !locked);
-  const shown = listAll ? rows : rows.filter((r) => hasValue(r) || r.show || r.custom);
+  const shown = listAll ? rows : rows.filter(isListed);
   const canEdit = editing && !locked;
 
   return (
@@ -292,7 +294,7 @@ export default function RxParameterSection({
                       </td>
                       {canEdit && (
                         <td className="rxp-acts">
-                          {empty && (
+                          {empty && !r.core && (
                             <label className="lt-ref">
                               <input
                                 type="checkbox"

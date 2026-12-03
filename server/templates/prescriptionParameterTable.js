@@ -23,7 +23,7 @@ export function vitalsListHtml(table, escape) {
         const v = values[i];
         if (v != null && v !== "") return { r, v, column: columns[i] };
       }
-      return null;
+      return r.core || r.show ? { r, v: null, column: null } : null;
     })
     .filter(Boolean);
   if (!items.length) return "";
@@ -32,7 +32,8 @@ export function vitalsListHtml(table, escape) {
       const unit = r.unit ? `<span class="unit">(${escape(r.unit)})</span>` : "";
       const asOf =
         column && !column.today ? `<span class="asof">(${escape(dmy(column.date))})</span>` : "";
-      return `<div><dt>${escape(r.label)}${unit}</dt><dd>${escape(String(v))}${asOf}</dd></div>`;
+      const value = v == null ? "—" : escape(String(v));
+      return `<div><dt>${escape(r.label)}${unit}</dt><dd>${value}${asOf}</dd></div>`;
     })
     .join("");
   return `<div class="rx-section-title">Vitals</div>
