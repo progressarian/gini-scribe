@@ -27,6 +27,7 @@ const defaultRow = z.strictObject({
     .regex(/^[a-z0-9_-]{1,40}$/, "must be a short key of letters, numbers, - or _"),
   label: text(60).min(1, "needs a name"),
   unit: text(20).optional().default(""),
+  core: z.boolean().optional(),
   source: z
     .strictObject({
       vital: z

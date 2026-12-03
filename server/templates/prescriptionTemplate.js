@@ -378,7 +378,12 @@ const MED_GROUP_RANK = MED_CATEGORIES.reduce((acc, c) => {
 const sortMedsClinically = (meds) =>
   meds
     .map((m, i) => ({ m, i, rank: MED_GROUP_RANK[detectMedCategory(m)] ?? 45 }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .sort(
+      (a, b) =>
+        (a.m.rx_position ?? Infinity) - (b.m.rx_position ?? Infinity) ||
+        a.rank - b.rank ||
+        a.i - b.i,
+    )
     .map((x) => x.m);
 
 const splitMeds = (activeMeds = []) => {
