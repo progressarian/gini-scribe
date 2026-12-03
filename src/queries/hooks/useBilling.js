@@ -36,6 +36,7 @@ function useVisitMutation(mutationFn, options = {}) {
       queryClient.invalidateQueries({ queryKey: billingKeys.visitNotPriced(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitNotBilled(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitRepeats(variables?.visitId) });
+      queryClient.invalidateQueries({ queryKey: billingKeys.visitTestsDue(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitOrdered(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: COUNTER_PATIENTS });
     },
@@ -78,6 +79,16 @@ export function useVisitNotBilled(visitId) {
     queryFn: () => read(`${DESK}/visits/${visitId}/not-billed`),
     enabled: !!visitId,
     refetchInterval: 15 * 1000,
+  });
+}
+
+export function useVisitTestsDue(visitId, lineSignature = "") {
+  return useQuery({
+    queryKey: [...billingKeys.visitTestsDue(visitId), lineSignature],
+    queryFn: () => read(`${DESK}/visits/${visitId}/tests-due`),
+    enabled: !!visitId,
+    staleTime: 60 * 1000,
+    placeholderData: (previous) => previous,
   });
 }
 

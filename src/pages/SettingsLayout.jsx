@@ -45,6 +45,10 @@ export const SETTINGS_TABS = [
     label: "Category rates",
   },
   {
+    to: "/settings/price-list",
+    label: "Price list",
+  },
+  {
     to: "/settings/consultant-fees",
     label: "Consultant fees",
   },

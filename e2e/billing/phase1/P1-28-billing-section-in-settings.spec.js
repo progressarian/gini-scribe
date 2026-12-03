@@ -20,6 +20,7 @@ const ADMIN_TABS = [
   "Categories",
   "Services",
   "Category rates",
+  "Price list",
   "Consultant fees",
   "Discounts",
   "Bulk import",
@@ -29,6 +30,7 @@ const RECEPTION_ADMIN_TABS = [
   "Categories",
   "Services",
   "Category rates",
+  "Price list",
   "Consultant fees",
   "Discounts",
   "Bulk import",
@@ -36,6 +38,7 @@ const RECEPTION_ADMIN_TABS = [
 const BILLING_PAGES = [
   "/settings/services",
   "/settings/category-rates",
+  "/settings/price-list",
   "/settings/consultant-fees",
   "/settings/discounts",
   "/settings/bulk-import",

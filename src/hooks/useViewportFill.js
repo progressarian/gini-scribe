@@ -6,7 +6,10 @@ function spaceBelow(el) {
     for (let sib = node.nextElementSibling; sib; sib = sib.nextElementSibling) {
       const cs = getComputedStyle(sib);
       if (cs.display === "none" || cs.position === "fixed" || cs.position === "absolute") continue;
-      total += sib.getBoundingClientRect().height;
+      total +=
+        sib.getBoundingClientRect().height +
+        (parseFloat(cs.marginTop) || 0) +
+        (parseFloat(cs.marginBottom) || 0);
     }
     const parent = getComputedStyle(node.parentElement);
     total += (parseFloat(parent.paddingBottom) || 0) + (parseFloat(parent.borderBottomWidth) || 0);

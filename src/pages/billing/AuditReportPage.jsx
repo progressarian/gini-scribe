@@ -34,6 +34,7 @@ import { RANGES } from "../../components/billing/reportRanges";
 import FilterPopover from "../../components/billing/FilterPopover";
 import Dropdown from "../../components/ui/Dropdown";
 import DatePicker from "../../components/DatePicker";
+import { DATE_FIELD_STYLE } from "../../components/billing/ReportFields";
 import TimePicker from "../../components/ui/TimePicker";
 import { PdfButton } from "../../components/billing/counter/PdfViewer";
 import Pagination from "../../components/ui/Pagination";
@@ -157,15 +158,6 @@ function SelectField({ label, value, onChange, options, anyLabel }) {
   );
 }
 
-const DATE_STYLE = {
-  height: 36,
-  padding: "0 32px 0 34px",
-  borderRadius: 8,
-  border: "1px solid var(--ui-field)",
-  fontSize: 13,
-  color: "var(--ui-ink)",
-};
-
 function DateChoice({ label, value, onChange, minDate, maxDate }) {
   return (
     <div className="fset__field brep-field audit-select">
@@ -178,7 +170,7 @@ function DateChoice({ label, value, onChange, minDate, maxDate }) {
         clearable={false}
         placeholder="Choose a date"
         ariaLabel={label}
-        style={DATE_STYLE}
+        style={DATE_FIELD_STYLE}
       />
     </div>
   );

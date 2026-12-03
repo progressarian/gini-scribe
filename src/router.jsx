@@ -115,6 +115,7 @@ const MedicineOrderSettingsPage = lazyWithRetry(() => import("./pages/MedicineOr
 const SchemesSettingsPage = lazyWithRetry(() => import("./pages/SchemesSettingsPage"));
 const ServicesSettingsPage = lazyWithRetry(() => import("./pages/billing/ServicesSettingsPage"));
 const CategoryRatesPage = lazyWithRetry(() => import("./pages/billing/CategoryRatesPage"));
+const PriceListPage = lazyWithRetry(() => import("./pages/billing/PriceListPage"));
 const ConsultantFeesPage = lazyWithRetry(() => import("./pages/billing/ConsultantFeesPage"));
 const DiscountsSettingsPage = lazyWithRetry(() => import("./pages/billing/DiscountsSettingsPage"));
 const MembershipPlansPage = lazyWithRetry(() => import("./pages/billing/MembershipPlansPage"));
@@ -316,6 +317,7 @@ const router = createBrowserRouter([
                   { path: "schemes", element: lazyEl(SchemesSettingsPage) },
                   { path: "services", element: lazyEl(ServicesSettingsPage) },
                   { path: "category-rates", element: lazyEl(CategoryRatesPage) },
+                  { path: "price-list", element: lazyEl(PriceListPage) },
                   { path: "consultant-fees", element: lazyEl(ConsultantFeesPage) },
                   { path: "discounts", element: lazyEl(DiscountsSettingsPage) },
                   { path: "membership-plans", element: lazyEl(MembershipPlansPage) },
