@@ -472,6 +472,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-history b{font-weight:600;color:var(--ink2)}
 .rx-history>div{break-inside:avoid}
 .rx-advice{margin:0;padding-left:18px;font-size:var(--fs-body);line-height:1.55;color:var(--ink)}
+.rx-notes{margin:0;font-size:var(--fs-body);line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .rx-section-title{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:8px;margin-top:18px;padding-bottom:5px;border-bottom:1px solid var(--bd);break-inside:avoid;break-after:avoid}
 .rx-med-cat{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.08em;background:#f5f7fa;padding:4px 8px;border-left:3px solid var(--tl);margin:10px 0 2px}
 .rx-med-cat-count{font-size:var(--fs-label);font-weight:600;color:var(--ink3);text-transform:none;letter-spacing:0}
@@ -605,6 +606,7 @@ function buildPrescriptionHtml(data = {}) {
     complaints = [],
     history: writtenHistory = null,
     advice = null,
+    rxNotes = null,
     activeMeds = [],
     latestVitals = {},
     prevVitals = {},
@@ -1180,6 +1182,13 @@ function buildPrescriptionHtml(data = {}) {
       { activeDx, labResults, labHistory, latestVitals, prevVitals, vitalsHistory },
       { findLatest, findHist, valueColor, escape },
     )}
+
+    ${
+      rxNotes && rxNotes.trim()
+        ? `<div class="rx-section-title">Notes</div>
+           <p class="rx-notes">${escape(rxNotes.trim())}</p>`
+        : ""
+    }
   </div>
 
   <div class="rx-close">

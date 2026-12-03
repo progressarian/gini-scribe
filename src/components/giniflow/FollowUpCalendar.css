@@ -354,3 +354,27 @@
     height: 46px;
   }
 }
+
+.fu-cal__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.fu-cal__clear {
+  padding: 4px 10px;
+  border: 1px solid var(--fu-bd);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--fu-ink2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fu-cal__clear:hover {
+  background: var(--fu-bg);
+}
+.fu-cal__clear:focus-visible {
+  outline: 2px solid var(--fu-blu);
+  outline-offset: 2px;
+}

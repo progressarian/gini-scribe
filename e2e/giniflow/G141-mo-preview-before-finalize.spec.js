@@ -37,7 +37,6 @@ test.describe.serial("G141 the MO previews the prescription before finalizing", 
     );
     await page.getByText(`P4 MoPreview ${tag}`).first().click();
 
-    await page.getByPlaceholder("Medicine", { exact: true }).fill("Metformin");
     await page.locator(".mo-plan").fill("Review sugars");
 
     const bar = page.locator(".mo-actions");
@@ -48,7 +47,6 @@ test.describe.serial("G141 the MO previews the prescription before finalizing", 
     const pending = dialog.getByRole("region", { name: "Pending before finalizing" });
     await expect(pending).toContainText("Draft — not finalized.");
     await expect(pending).toContainText("Set the next visit");
-    await expect(pending).toContainText("Metformin typed but not sent");
     await expect(pending).toContainText("No medicines on this prescription");
     await expect(pending).not.toContainText("Write the plan");
     await expect(dialog.locator(".pdf-js-page").first()).toBeVisible({ timeout: 30_000 });

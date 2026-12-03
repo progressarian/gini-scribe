@@ -139,6 +139,9 @@
   flex: 1;
 }
 .cslots__daynav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 36px;
   border: 1.5px solid #e2e8f0;
   border-radius: 8px;

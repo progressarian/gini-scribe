@@ -178,6 +178,7 @@ const ROUTE_CAPABILITIES = [
   // it is narrower than the read-only board prefix below it. Listed FIRST —
   // these prefixes match in order, and /api/giniflow would otherwise swallow it.
   ["/api/giniflow/triage", CAP.GINIFLOW_TRIAGE],
+  ["/api/giniflow/follow-up-load", [CAP.GINIFLOW_VIEW, CAP.RECEPTION_OPS, CAP.OBT_OPS]],
   ["/api/giniflow/stations", CAP.GINIFLOW_VIEW],
   ["/api/giniflow", CAP.GINIFLOW_VIEW],
   ["/api/obt-dashboard", CAP.OBT_OPS],

@@ -7,7 +7,7 @@ import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
 import { unsentEntries } from "../../lib/finalizeChecklist.js";
 import RxPreviewButton from "../../components/giniflow/RxPreviewButton";
-import { DEFAULT_URGENCY, EMPTY_PROPOSAL, readDraft, sameDraft } from "../../lib/moDraft.js";
+import { DEFAULT_URGENCY, readDraft, sameDraft } from "../../lib/moDraft.js";
 import {
   useMoQueue,
   useMoPatient,
@@ -23,8 +23,6 @@ import {
   useReleaseWorkup,
   useTakeOver,
   useCloseWithoutDoctor,
-  useAddProposal,
-  useWithdrawProposal,
   useMoSuggestions,
 } from "../../queries/hooks/useGiniflowMo";
 import { VoiceButton } from "../../components/giniflow/VoiceInput";
@@ -32,6 +30,7 @@ import OrderedTests from "../../components/giniflow/OrderedTests";
 import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
 import RepeatOrderWarning, { TodayTag } from "../../components/giniflow/RepeatOrderWarning";
 import RxSection from "./consult/RxSection";
+import RxNotesSection from "./consult/RxNotesSection";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
 import VisitNewPatientWorkup from "../../components/visit/VisitNewPatientWorkup";
@@ -555,7 +554,6 @@ export default function MoStationPage() {
   const [reportsToggle, setReportsToggle] = useState({ visitId: null, open: false });
   const [toast, setToast] = useState("");
   const [openMarker, setOpenMarker] = useState(null);
-  const [draft, setDraft] = useState(EMPTY_PROPOSAL);
   // What the last read of the plan found, shown until the MO acts on it or
   // edits the plan again. Held here rather than applied silently: the point of
   // this feature is that the MO sees what was understood.
@@ -648,8 +646,6 @@ export default function MoStationPage() {
   const chiefName = patient?.finalizeUnder || null;
   const rxLocked = !!patient?.edit?.finalized && !patient?.edit?.editingMine;
   const acts = moActions({ hasNextVisit, finalizeHere: !!chiefName });
-  const addProposal = useAddProposal();
-  const withdrawProposal = useWithdrawProposal();
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
@@ -713,7 +709,6 @@ export default function MoStationPage() {
     setTeamNote(saved.teamNote);
     setUrgency(saved.urgency);
     setOpenMarker(null);
-    setDraft(saved.proposal);
     setExtracted(null);
   }, [patient?.visitId]);
 
@@ -748,12 +743,9 @@ export default function MoStationPage() {
       { visitId: activeId, plan },
       {
         onSuccess: (data) => {
-          setExtracted(data);
-          const found =
-            (data.tests?.length || 0) +
-            (data.proposals?.length || 0) +
-            (data.unmatched?.length || 0);
-          if (!found) showToast("Nothing to order or suggest in that plan");
+          const found = (data.tests?.length || 0) + (data.unmatched?.length || 0);
+          setExtracted(found ? data : null);
+          if (!found) showToast("Nothing to order in that plan");
         },
         onError: (e) => showToast(e?.response?.data?.error || "Could not read the plan"),
       },
@@ -768,17 +760,6 @@ export default function MoStationPage() {
       setPicked((prev) => [...new Set([...prev, ...extracted.tests])]);
     }
     if (extracted.urgency) setUrgency(extracted.urgency);
-    // Only the first suggestion: the form holds one, and silently dropping the
-    // rest would be worse than leaving them on screen to be added by hand.
-    const first = extracted.proposals?.[0];
-    if (first) {
-      setDraft({
-        medicineName: first.medicineName,
-        fromDose: first.fromDose,
-        toDose: first.toDose,
-        reason: first.reason,
-      });
-    }
     setExtracted(null);
     showToast("✓ Filled in below — check it before you send");
   };
@@ -797,7 +778,6 @@ export default function MoStationPage() {
     custom,
     urgency,
     teamNote,
-    proposal: draft,
     diagnosis: readDraft(patient?.draft).diagnosis,
   };
   const historyUnsaved = !!patient && isUnsavedHistory(historyDrafts[patient.patientId]);
@@ -1046,22 +1026,6 @@ export default function MoStationPage() {
           setSelected(null);
         },
         onError: showCloseIssue,
-      },
-    );
-  };
-
-  const submitProposal = (e) => {
-    e.preventDefault();
-    if (!draft.medicineName.trim() || !draft.toDose.trim()) return;
-    addProposal.mutate(
-      { visitId: activeId, ...draft },
-      {
-        onSuccess: () => {
-          setDraft(EMPTY_PROPOSAL);
-          clearFromSavedDraft(activeId, { proposal: EMPTY_PROPOSAL });
-          showToast("✓ Suggested to the doctor");
-        },
-        onError: (e) => showToast(e?.response?.data?.error || "Could not save that suggestion"),
       },
     );
   };
@@ -1656,19 +1620,6 @@ export default function MoStationPage() {
                               </span>
                             </div>
                           )}
-                          {extracted.proposals?.map((pr, i) => (
-                            <div className="mo-xtr-row" key={`${pr.medicineName}-${i}`}>
-                              <span className="mo-xtr-lbl">{i === 0 ? "Suggest" : ""}</span>
-                              <span className="mo-xtr-vals">
-                                {pr.medicineName}
-                                {pr.fromDose || pr.toDose
-                                  ? ` — ${pr.fromDose || "?"} → ${pr.toDose || "?"}`
-                                  : ""}
-                                {pr.reason ? ` · ${pr.reason}` : ""}
-                                {i > 0 && <em className="mo-xtr-note"> (add this one by hand)</em>}
-                              </span>
-                            </div>
-                          ))}
                           {/* Named, not silently dropped: a test the catalogue does
                           not stock is something the MO has to do something
                           about, and hiding it would look like it was ordered. */}
@@ -1738,6 +1689,16 @@ export default function MoStationPage() {
                     </div>
 
                     <div className="dp-sec mo-rx">
+                      <RxNotesSection
+                        key={activeId}
+                        visitId={activeId}
+                        station="mo"
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        onToast={showToast}
+                      />
+                    </div>
+
+                    <div className="dp-sec mo-rx">
                       <RxSection
                         visitId={activeId}
                         station="mo"
@@ -1745,84 +1706,6 @@ export default function MoStationPage() {
                         readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
                         onToast={showToast}
                       />
-                    </div>
-
-                    <div className="dp-sec">
-                      <div className="dp-sec-title">💊 Suggest to the doctor</div>
-                      {patient.proposals.length > 0 && (
-                        <ul className="mo-proposals">
-                          {patient.proposals.map((p) => (
-                            <li key={p.id}>
-                              <span>
-                                <strong>{p.medicine_name}</strong>
-                                {p.from_dose ? ` ${p.from_dose} →` : " →"} {p.to_dose}
-                                {p.reason ? ` · ${p.reason}` : ""}
-                              </span>
-                              <button
-                                type="button"
-                                className="prop-x"
-                                aria-label={`Withdraw ${p.medicine_name}`}
-                                onClick={() => withdrawProposal.mutate(p.id)}
-                              >
-                                ✕
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <form className="mo-prop-form" onSubmit={submitProposal}>
-                        <input
-                          list="mo-med-names"
-                          placeholder="Medicine"
-                          value={draft.medicineName}
-                          onChange={(e) => {
-                            const medicineName = e.target.value;
-                            const known = activeMeds.find(
-                              (m) => m.name.toLowerCase() === medicineName.toLowerCase(),
-                            );
-                            setDraft((d) => ({
-                              ...d,
-                              medicineName,
-                              fromDose: known?.dose ?? d.fromDose,
-                            }));
-                          }}
-                        />
-                        <datalist id="mo-med-names">
-                          {activeMeds.map((m, i) => (
-                            <option key={`${m.name}-${i}`} value={m.name} />
-                          ))}
-                        </datalist>
-                        <input
-                          placeholder="From"
-                          value={draft.fromDose}
-                          onChange={(e) => setDraft((d) => ({ ...d, fromDose: e.target.value }))}
-                        />
-                        <input
-                          placeholder="To"
-                          value={draft.toDose}
-                          onChange={(e) => setDraft((d) => ({ ...d, toDose: e.target.value }))}
-                        />
-                        <input
-                          className="prop-reason"
-                          placeholder="Why"
-                          value={draft.reason}
-                          onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}
-                        />
-                        <button
-                          className="st-btn st-btn-tl"
-                          disabled={
-                            addProposal.isPending ||
-                            !draft.medicineName.trim() ||
-                            !draft.toDose.trim()
-                          }
-                        >
-                          Suggest
-                        </button>
-                      </form>
-                      <div className="dp-hint">
-                        A suggestion, not a prescription — the doctor decides. Withdraw it any time
-                        before you hand over.
-                      </div>
                     </div>
 
                     {patient.edit?.editingMine ? (
@@ -2144,7 +2027,6 @@ export default function MoStationPage() {
                     canFinalize
                     unsent={unsentEntries({
                       picked,
-                      proposal: draft,
                       tableUnsaved: !!pendingParams,
                       historyUnsaved,
                       unwrittenDiagnoses: dx.missing,

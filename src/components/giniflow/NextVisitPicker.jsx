@@ -8,7 +8,7 @@ import {
   isClosedDay,
   parseFollowUpInterval,
 } from "../../../shared/followUp.js";
-import FollowUpCalendar from "./FollowUpCalendar.jsx";
+import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { followUpLoadQuery, useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
 
@@ -27,12 +27,6 @@ const longDate = (iso) =>
     timeZone: "UTC",
   });
 
-const pad = (n) => String(n).padStart(2, "0");
-const monthOf = (iso) => ({ y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1 });
-const monthRange = ({ y, m }) => ({
-  from: `${y}-${pad(m + 1)}-01`,
-  to: `${y}-${pad(m + 1)}-${pad(new Date(Date.UTC(y, m + 1, 0)).getUTCDate())}`,
-});
 const daysBetween = (from, to) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

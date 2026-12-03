@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, PanelLeft, PanelRight, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, PanelLeft, PanelRight, X } from "lucide-react";
 import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { availabilityQuery, SLOT_REASON } from "../../lib/slotAvailability";
@@ -281,7 +281,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                   aria-label="Previous day"
                   onClick={() => setDate((d) => shiftDay(d, -1))}
                 >
-                  ‹
+                  <ChevronLeft size={16} aria-hidden="true" />
                 </button>
                 <input
                   type="date"
@@ -294,7 +294,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                   aria-label="Next day"
                   onClick={() => setDate((d) => shiftDay(d, 1))}
                 >
-                  ›
+                  <ChevronRight size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>

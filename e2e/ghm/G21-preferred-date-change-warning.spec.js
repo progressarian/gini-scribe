@@ -60,7 +60,7 @@ test.describe("G21 changing a preferred date someone else set asks first", () =>
     page,
   }) => {
     const row = await openRow(page, byOther);
-    await row.getByRole("button", { name: "Clear date" }).click();
+    await row.getByRole("button", { name: "Clear preferred date" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("Change the preferred date someone else set?");
     await expect(dialog).toContainText(byOther.name);
@@ -69,14 +69,14 @@ test.describe("G21 changing a preferred date someone else set asks first", () =>
     await expect(dialog).toBeHidden();
     expect(await preferredOf(otherAppt.id)).toBe(otherAppt.preferred_date);
 
-    await row.getByRole("button", { name: "Clear date" }).click();
+    await row.getByRole("button", { name: "Clear preferred date" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove preferred date" }).click();
     await expect.poll(() => preferredOf(otherAppt.id)).toBeNull();
   });
 
   test("2. a date you set yourself changes without a warning", async ({ page }) => {
     const row = await openRow(page, byMe);
-    await row.getByRole("button", { name: "Clear date" }).click();
+    await row.getByRole("button", { name: "Clear preferred date" }).click();
     await expect.poll(() => preferredOf(myAppt.id)).toBeNull();
     await expect(page.getByRole("dialog")).toBeHidden();
   });
