@@ -29,7 +29,9 @@ const defaultRow = z.strictObject({
   unit: text(20).optional().default(""),
   source: z
     .strictObject({
-      vital: z.enum(["height", "weight", "bmi", "waist", "body_fat", "bp"]).optional(),
+      vital: z
+        .enum(["height", "weight", "bmi", "waist", "whtr", "pulse", "body_fat", "bp"])
+        .optional(),
       labs: z.array(text(60).min(1)).max(10).optional(),
       sides: z.array(text(60).min(1)).max(4).optional(),
     })
