@@ -392,7 +392,15 @@ const errorOf = (e) => ({
 
 const allergyReady = (a) => !!a?.status && (a.status !== "known" || !!a.note?.trim());
 
-function WorkupForm({ patientId, appointmentId, initial, initialAllergy, rxDone, onReload }) {
+function WorkupForm({
+  patientId,
+  appointmentId,
+  initial,
+  initialAllergy,
+  rxDone,
+  onReload,
+  correction = false,
+}) {
   const ui = useUi();
   const [draft, setDraft] = useState(() => ({
     history: initial?.history || {},
@@ -427,6 +435,7 @@ function WorkupForm({ patientId, appointmentId, initial, initialAllergy, rxDone,
       const sendAllergy = current.allergyChanged && allergyReady(current.allergy);
       const { workup } = await save.mutateAsync({
         expected_updated_at: version.current,
+        ...(correction && { correction: true }),
         history: current.history,
         exam: current.exam,
         ...(sendAllergy && { allergy: current.allergy }),
@@ -447,7 +456,7 @@ function WorkupForm({ patientId, appointmentId, initial, initialAllergy, rxDone,
         flushRef.current();
       }
     }
-  }, [save, rxDone]);
+  }, [save, rxDone, correction]);
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -508,6 +517,50 @@ function WorkupForm({ patientId, appointmentId, initial, initialAllergy, rxDone,
           </div>
         )}
       </fieldset>
+    </>
+  );
+}
+
+function CorrectableWorkup({ patientId, workup, allergy, onReload }) {
+  const ui = useUi();
+  const [editing, setEditing] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const reload = async () => {
+    await onReload();
+    setFormKey((k) => k + 1);
+  };
+  const recordDate = workup.visit_date ? fmtDate(workup.visit_date) : "an earlier visit";
+  return (
+    <>
+      <div className="npw-correct-bar">
+        {editing && (
+          <span className="npw-hint" role="status">
+            Correcting the record from {recordDate}. Changes save automatically and the previous
+            version is kept in the audit log.
+          </span>
+        )}
+        <button
+          type="button"
+          className={ui.btn}
+          aria-pressed={editing}
+          onClick={() => setEditing((on) => !on)}
+        >
+          {editing ? "Done" : "Correct"}
+        </button>
+      </div>
+      {editing ? (
+        <WorkupForm
+          key={`${workup.appointment_id}-${formKey}`}
+          patientId={patientId}
+          appointmentId={workup.appointment_id}
+          initial={workup}
+          initialAllergy={allergy}
+          onReload={reload}
+          correction
+        />
+      ) : (
+        <WorkupSummary workup={workup} allergy={allergy} />
+      )}
     </>
   );
 }
@@ -584,7 +637,12 @@ const VisitNewPatientWorkup = memo(function VisitNewPatientWorkup({
         title: "First-visit History & Examination",
         meta: recordedBy(data.earlier),
       },
-      <WorkupSummary workup={data.earlier} allergy={data.allergy} />,
+      <CorrectableWorkup
+        patientId={patientId}
+        workup={data.earlier}
+        allergy={data.allergy}
+        onReload={query.refetch}
+      />,
     );
   }
 
@@ -606,10 +664,12 @@ const VisitNewPatientWorkup = memo(function VisitNewPatientWorkup({
         onReload={reload}
       />
     ) : data.workup ? (
-      <>
-        <div className="npw-hint">Read-only — this visit's day has passed.</div>
-        <WorkupSummary workup={data.workup} allergy={data.allergy} />
-      </>
+      <CorrectableWorkup
+        patientId={patientId}
+        workup={data.workup}
+        allergy={data.allergy}
+        onReload={query.refetch}
+      />
     ) : (
       <div className="npw-hint">No History & Examination was recorded on this visit.</div>
     ),

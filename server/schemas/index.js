@@ -2025,6 +2025,7 @@ export const newPatientWorkupSaveSchema = z.object({
     })
     .nullish(),
   expected_updated_at: z.string().max(40).nullish(),
+  correction: z.boolean().optional(),
   history: z
     .strictObject({
       ...Object.fromEntries(HISTORY_TEXT_FIELDS.map((f) => [f.id, workupText.nullish()])),

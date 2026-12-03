@@ -27,6 +27,11 @@ export function useSaveNewPatientWorkup(patientId, appointmentId) {
         })
       ).data,
     onSuccess: (data, body) => {
+      if (body.correction) {
+        qc.invalidateQueries({ queryKey: ["visit", String(patientId), "workup"] });
+        if (body.allergy) qc.invalidateQueries({ queryKey: ["visit", String(patientId)] });
+        return;
+      }
       qc.setQueryData(qk.visit.workup(patientId, appointmentId), (old) =>
         old ? { ...old, workup: data.workup, allergy: data.allergy } : old,
       );

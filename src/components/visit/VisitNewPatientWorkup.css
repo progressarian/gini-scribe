@@ -3,6 +3,20 @@
   color: var(--t3, var(--ink3, #6b7280));
 }
 
+.npw-correct-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.npw-correct-bar .npw-hint {
+  margin-top: 0;
+}
+.npw-correct-bar button {
+  margin-left: auto;
+}
+
 .npw-statusbar {
   display: flex;
   flex-wrap: wrap;

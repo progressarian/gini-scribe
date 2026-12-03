@@ -52,6 +52,10 @@ test.describe.serial("V01 new-patient History & Examination — API", () => {
   });
 
   test.afterAll(async () => {
+    await query(
+      `DELETE FROM audit_log WHERE action = 'new_patient_workup.correct' AND entity_id = ANY($1)`,
+      [patients],
+    );
     await query(`DELETE FROM new_patient_workups WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM appointments WHERE patient_id = ANY($1)`, [patients]);
     await query(`DELETE FROM patients WHERE id = ANY($1)`, [patients]);
@@ -297,5 +301,66 @@ test.describe.serial("V01 new-patient History & Examination — API", () => {
     expect(out.workup.history.complaints).toBe("Fatigue for 3 months");
     const page = await (await api.get(`/api/visit/${v.patient}`)).json();
     expect(page.appt_doctor_name).toBe(flagged.name);
+  });
+
+  test("14. a past workup can be corrected, keeping the previous version in the audit log", async () => {
+    const v = await booking();
+    const first = await (
+      await api.put(`/api/visit/${v.patient}/workup`, {
+        data: { appointment_id: v.appointment, ...workup },
+      })
+    ).json();
+    await query(`UPDATE appointments SET appointment_date = $2::date WHERE id = $1`, [
+      v.appointment,
+      istDay(-30),
+    ]);
+
+    const plain = await api.put(`/api/visit/${v.patient}/workup`, {
+      data: {
+        appointment_id: v.appointment,
+        expected_updated_at: first.workup.version,
+        history: { complaints: "Plain save" },
+      },
+    });
+    expect(plain.status()).toBe(409);
+
+    const fixed = await api.put(`/api/visit/${v.patient}/workup`, {
+      data: {
+        appointment_id: v.appointment,
+        expected_updated_at: first.workup.version,
+        correction: true,
+        history: { complaints: "Fatigue for 6 months" },
+        exam: workup.exam,
+      },
+    });
+    expect(fixed.status()).toBe(200);
+    const body = await fixed.json();
+    expect(body.workup.history).toEqual({ complaints: "Fatigue for 6 months" });
+    expect(body.workup.updated_by).toBe(flagged.name);
+
+    const audit = await one(
+      `SELECT doctor_id, details FROM audit_log
+        WHERE action = 'new_patient_workup.correct' AND entity_id = $1`,
+      [v.patient],
+    );
+    expect(audit.doctor_id).toBe(flagged.id);
+    expect(audit.details.previous.history.complaints).toBe("Fatigue for 3 months");
+
+    const stale = await api.put(`/api/visit/${v.patient}/workup`, {
+      data: {
+        appointment_id: v.appointment,
+        expected_updated_at: first.workup.version,
+        correction: true,
+        history: { complaints: "Overwrite" },
+      },
+    });
+    expect((await stale.json()).code).toBe("workup_stale");
+
+    const blank = await booking({ day: istDay(-2) });
+    const none = await api.put(`/api/visit/${blank.patient}/workup`, {
+      data: { appointment_id: blank.appointment, correction: true, history: { complaints: "x" } },
+    });
+    expect(none.status()).toBe(409);
+    expect((await none.json()).code).toBe("workup_locked");
   });
 });
