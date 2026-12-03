@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { financialYearEnd } from "../../../shared/financialYear.js";
 import { writeAudit } from "./audit.js";
 import { checkItemPrices } from "./paymentRules.js";
 import { indiaToday } from "./categoryResolver.js";
@@ -49,7 +50,7 @@ function cleanScheme(value) {
   return code;
 }
 
-function cleanId(value, label) {
+export function cleanId(value, label) {
   const id = readNumber(value, `Choose ${label}`);
   if (!Number.isInteger(id) || id <= 0 || id > INT_MAX) throw httpError(400, `Choose ${label}`);
   return id;
@@ -67,6 +68,13 @@ const entityId = (row) => `${row.scheme_code}:${row.service_item_id}:${row.valid
 const overlaps = (a, b) =>
   (a.valid_to === null || b.valid_from <= a.valid_to) &&
   (b.valid_to === null || a.valid_from <= b.valid_to);
+
+const runsToYearEnd = (row) => row.valid_to === financialYearEnd(row.valid_from);
+
+const coversRest = (earlier, next) =>
+  earlier.valid_from < next.valid_from &&
+  (next.valid_to === null ||
+    (earlier.valid_to === null ? runsToYearEnd(next) : earlier.valid_to <= next.valid_to));
 
 const span = (row) => `${row.valid_from} to ${row.valid_to ?? "open-ended"}`;
 
@@ -139,17 +147,13 @@ export async function saveRate(input, ctx, db = pool) {
     );
     const same = existing.find((r) => r.valid_from === values.valid_from) ?? null;
     const others = existing.filter((r) => r !== same);
-    const toClose =
-      values.valid_to === null
-        ? others.filter(
-            (r) => r.valid_to === null && r.valid_from < values.valid_from && overlaps(r, values),
-          )
-        : [];
-    const conflicts = others.filter((r) => !toClose.includes(r) && overlaps(r, values));
+    const overlapping = others.filter((r) => overlaps(r, values));
+    const toClose = overlapping.filter((r) => coversRest(r, values));
+    const conflicts = overlapping.filter((r) => !toClose.includes(r));
     if (toClose.length > 1 || conflicts.length) {
       throw httpError(
         409,
-        `These dates overlap another rate for the same item (${[...conflicts, ...toClose.slice(1)].map(span).join("; ")}). Change the dates or end that rate first.`,
+        `These dates overlap another rate for the same item (${overlapping.map(span).join("; ")}). Change the dates or end that rate first.`,
         { conflicts: conflicts.map(shape) },
       );
     }

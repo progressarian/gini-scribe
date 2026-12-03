@@ -60,6 +60,10 @@ export default function NextVisitPicker({
   visitId,
   smbg = false,
   onSmbgChange,
+  monitoringNote = "",
+  onMonitoringNoteChange,
+  needsAdmission = false,
+  onNeedsAdmissionChange,
 }) {
   const labelId = useId();
   const queryClient = useQueryClient();
@@ -283,6 +287,36 @@ export default function NextVisitPicker({
               onChange={(e) => onSmbgChange(e.target.checked)}
             />
             SMBG <em>— self-monitoring of blood glucose</em>
+          </label>
+          {onMonitoringNoteChange && smbg && (
+            <>
+              <label className="cp-lab" htmlFor={`${labelId}-monitoring`}>
+                Monitoring instructions <em>— optional</em>
+              </label>
+              <input
+                id={`${labelId}-monitoring`}
+                className="cp-inp"
+                maxLength={300}
+                value={monitoringNote || ""}
+                disabled={disabled}
+                placeholder="e.g. Check fasting and post-lunch sugar twice a week"
+                onChange={(e) => onMonitoringNoteChange(e.target.value)}
+              />
+            </>
+          )}
+        </div>
+      )}
+      {onNeedsAdmissionChange && (
+        <div>
+          <span className="cp-lab">Admission</span>
+          <label className="cp-smbg">
+            <input
+              type="checkbox"
+              checked={!!needsAdmission}
+              disabled={disabled}
+              onChange={(e) => onNeedsAdmissionChange(e.target.checked)}
+            />
+            Needs admission <em>— printed on the prescription for the patient</em>
           </label>
         </div>
       )}

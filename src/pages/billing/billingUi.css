@@ -163,6 +163,51 @@
   box-shadow: 0 0 0 3px var(--ui-ring);
 }
 
+.fset.bill-ui .audit-select .doc-dd,
+.fset.bill-ui .fset__field .doc-dd {
+  width: 100%;
+}
+
+.fset.bill-ui .audit-select .doc-dd__btn,
+.fset.bill-ui .fset__field .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink);
+  background: #fff;
+  border: 1px solid var(--ui-field);
+  border-radius: 8px;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.fset.bill-ui .audit-select .doc-dd__btn:hover,
+.fset.bill-ui .fset__field .doc-dd__btn:hover {
+  border-color: #b8c3d1;
+}
+
+.fset.bill-ui .audit-select .doc-dd__btn:focus-visible,
+.fset.bill-ui .fset__field .doc-dd__btn:focus-visible,
+.fset.bill-ui .audit-select .doc-dd__btn[aria-expanded="true"],
+.fset.bill-ui .fset__field .doc-dd__btn[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
+
+.fset.bill-ui .audit-select .doc-dd__label,
+.fset.bill-ui .fset__field .doc-dd__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
 .fset.bill-ui .bill-form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { pickDate, pickOption } from "../../helpers/pickers.mjs";
+import { financialYearEnd } from "../../../shared/financialYear.js";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const TOP = { code: `p132_${tag}`, label: `P132 CGHS ${tag}` };
@@ -15,8 +17,11 @@ const CONSULT = `P132 Consultation ${tag}`;
 const DRESSING = `P132 Dressing ${tag}`;
 const seed = {};
 
-const pickCategory = (page, value) =>
-  page.getByLabel("Category", { exact: true }).selectOption(value);
+const CATEGORY_LABELS = Object.fromEntries([
+  [TOP.code, TOP.label],
+  ...SUBS.map((sub) => [sub.code, `${TOP.label} › ${sub.label}`]),
+]);
+const pickCategory = (page, value) => pickOption(page, "Category", CATEGORY_LABELS[value]);
 const rates = (page) => page.getByRole("table", { name: "Rates" });
 const row = (page, name) => rates(page).getByRole("row", { name: new RegExp(name) });
 const rateOf = (scheme) =>
@@ -129,7 +134,12 @@ test.describe.serial("P1-32 category rates page", () => {
     await expect(row(page, CONSULT)).toContainText("Own");
     await expect(row(page, CONSULT)).toContainText("CC02");
     expect(await rateOf(TOP.code)).toEqual([
-      { rate: "800.00", bill_code: "CC02", valid_from: seed.today, valid_to: null },
+      {
+        rate: "800.00",
+        bill_code: "CC02",
+        valid_from: seed.today,
+        valid_to: financialYearEnd(seed.today),
+      },
     ]);
   });
 
@@ -224,11 +234,30 @@ test.describe.serial("P1-32 category rates page", () => {
     expect((await rateOf(SUBS[0].code))[0]).toMatchObject({ rate: null, bill_code: "CC03" });
   });
 
+  test("4d. the To date fills in the financial year end and follows the From date", async ({
+    page,
+  }) => {
+    await openRates(page);
+    await pickCategory(page, SUBS[0].code);
+    const from = rates(page).getByLabel(`From for ${CONSULT}`, { exact: true });
+    const to = rates(page).getByLabel(`To for ${CONSULT}`, { exact: true });
+    await openEditor(page, CONSULT, to);
+    await expect(to).toHaveValue(financialYearEnd(seed.today));
+    await from.fill("2030-05-02");
+    await expect(to).toHaveValue("2031-03-31");
+    await from.fill("2031-02-10");
+    await expect(to).toHaveValue("2031-03-31");
+    await to.fill("2031-01-31");
+    await from.fill("2030-06-01");
+    await expect(to).toHaveValue("2031-01-31");
+    await row(page, CONSULT).getByRole("button", { name: "Cancel", exact: true }).click();
+  });
+
   test("5. the group filter narrows the grid", async ({ page }) => {
     await openRates(page);
     await pickCategory(page, TOP.code);
     await expect(row(page, CONSULT)).toBeVisible();
-    await page.getByLabel("Group", { exact: true }).selectOption(String(seed.otherGroup.id));
+    await pickOption(page, "Group", seed.otherGroup.name);
     await expect(row(page, DRESSING)).toBeVisible();
     await expect(row(page, CONSULT)).toHaveCount(0);
   });
@@ -241,18 +270,23 @@ test.describe.serial("P1-32 category rates page", () => {
     await editRate(page, CONSULT, { Rate: "900", From: seed.tomorrow });
     await expect(row(page, CONSULT)).toContainText("₹800");
     await expect(row(page, CONSULT)).toContainText(`Changes on ${seed.tomorrow}`);
-    await page.getByLabel("As of", { exact: true }).fill(seed.tomorrow);
+    await pickDate(page, "As of", seed.tomorrow);
     await expect(row(page, CONSULT)).toContainText("₹900");
     expect(await rateOf(TOP.code)).toEqual([
       { rate: "800.00", bill_code: "CC02", valid_from: seed.today, valid_to: seed.today },
-      { rate: "900.00", bill_code: "CC02", valid_from: seed.tomorrow, valid_to: null },
+      {
+        rate: "900.00",
+        bill_code: "CC02",
+        valid_from: seed.tomorrow,
+        valid_to: financialYearEnd(seed.tomorrow),
+      },
     ]);
   });
 
   test("7. clearing tomorrow's rate can go back to today's", async ({ page }) => {
     await openRates(page);
     await pickCategory(page, TOP.code);
-    await page.getByLabel("As of", { exact: true }).fill(seed.tomorrow);
+    await pickDate(page, "As of", seed.tomorrow);
     await expect(row(page, CONSULT)).toContainText("₹900");
     await rates(page)
       .getByRole("button", { name: `Clear rate for ${CONSULT}`, exact: true })
@@ -262,7 +296,12 @@ test.describe.serial("P1-32 category rates page", () => {
       .click();
     await expect(row(page, CONSULT)).toContainText("₹800");
     expect(await rateOf(TOP.code)).toEqual([
-      { rate: "800.00", bill_code: "CC02", valid_from: seed.today, valid_to: null },
+      {
+        rate: "800.00",
+        bill_code: "CC02",
+        valid_from: seed.today,
+        valid_to: financialYearEnd(seed.tomorrow),
+      },
     ]);
   });
 
@@ -295,7 +334,7 @@ test.describe.serial("P1-32 category rates page", () => {
   test("10. looking at an old date never backdates a new rate", async ({ page }) => {
     await openRates(page);
     await pickCategory(page, TOP.code);
-    await page.getByLabel("As of", { exact: true }).fill(seed.yesterday);
+    await pickDate(page, "As of", seed.yesterday);
     await rates(page)
       .getByRole("button", { name: `Edit rate for ${CONSULT}`, exact: true })
       .click();
@@ -308,7 +347,7 @@ test.describe.serial("P1-32 category rates page", () => {
   test("11. looking at a future date starts the rate on that date", async ({ page }) => {
     await openRates(page);
     await pickCategory(page, TOP.code);
-    await page.getByLabel("As of", { exact: true }).fill(seed.tomorrow);
+    await pickDate(page, "As of", seed.tomorrow);
     await rates(page)
       .getByRole("button", { name: `Edit rate for ${CONSULT}`, exact: true })
       .click();

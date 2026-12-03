@@ -1,0 +1,102 @@
+.fset.bill-ui .free-dlg {
+  max-width: 440px;
+  padding: 20px;
+}
+.fset.bill-ui .free-dlg .bill-dialog__title {
+  margin-bottom: 14px;
+  color: var(--ui-ink);
+}
+.free-dlg__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-soft);
+}
+.free-dlg__name {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+}
+.free-dlg__price {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--fgnl);
+  color: var(--fgn);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.free-dlg__note {
+  margin: 6px 0 16px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.free-dlg__reasons {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.free-dlg__reasons legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-ink2);
+}
+.free-dlg__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--ui-field);
+  border-radius: 8px;
+  background: var(--fwhite);
+  font-size: 13px;
+  color: var(--ui-ink);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.free-dlg__choice:hover {
+  border-color: var(--ui-accent);
+}
+.free-dlg__choice:has(input:checked) {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  font-weight: 600;
+}
+.free-dlg__choice:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
+.free-dlg__choice input {
+  margin: 0;
+  accent-color: var(--ui-accent);
+}
+.free-dlg__reasons:disabled .free-dlg__choice {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.fset.bill-ui .free-dlg__other {
+  margin-top: 14px;
+}
+.fset.bill-ui .free-dlg__other textarea.jb-assign {
+  width: 100%;
+  padding: 12px 10px;
+  font-weight: 400;
+  resize: vertical;
+}
+@media (prefers-reduced-motion: reduce) {
+  .free-dlg__choice {
+    transition: none;
+  }
+}

@@ -243,3 +243,21 @@ export async function decideTestsDue(
     reachesReceptionToday: ordered?.reachesReceptionToday ?? false,
   };
 }
+
+async function testsOnVisitBills(db, visitId, machines) {
+  const { rows } = await db.query(
+    `SELECT l.bill_name
+       FROM bill_lines l
+       JOIN bills b ON b.id = l.bill_id
+      WHERE l.visit_id = $1 AND l.is_live AND b.status <> 'cancelled'`,
+    [visitId],
+  );
+  return new Set(rows.flatMap((r) => machinesOnBillLine(machines, r.bill_name)));
+}
+
+export async function getBillTestsDue(visitId, db = pool) {
+  const result = await getTestsDue(visitId, db);
+  if (!result.due.length) return { due: [], visitDate: result.visitDate ?? null };
+  const onBill = await testsOnVisitBills(db, visitId, await getMachines(db));
+  return { due: result.due.filter((t) => !onBill.has(t.key)), visitDate: result.visitDate };
+}

@@ -31,7 +31,7 @@ const MONTHS = [
 
 export async function pickDate(scope, label, iso) {
   const page = pageOf(scope);
-  await scope.getByRole("button", { name: fieldName(label) }).click();
+  await scope.getByRole("textbox", { name: fieldName(label) }).click();
   const layer = page.locator("[data-popover-layer]").last();
   const [year, month] = iso.split("-").map(Number);
   for (let step = 0; step < 80; step += 1) {

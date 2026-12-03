@@ -28,14 +28,26 @@ function initialValues(byField) {
     treatment: byField.treatment?.value ?? "",
     lifestyle: byField.lifestyle?.value ?? "",
     goals: byField.goals?.value?.length ? byField.goals.value : [emptyGoal()],
-    next_visit: byField.next_visit?.value ?? { date: "", interval: "", smbg: false },
+    next_visit: byField.next_visit?.value ?? {
+      date: "",
+      interval: "",
+      smbg: false,
+      monitoringNote: "",
+      needsAdmission: false,
+    },
   };
 }
 
 const toSend = (field, value) => {
   if (field === "goals") return value.filter((g) => g.test.trim());
   if (field === "next_visit")
-    return { date: value.date || null, interval: value.interval || null, smbg: !!value.smbg };
+    return {
+      date: value.date || null,
+      interval: value.interval || null,
+      smbg: !!value.smbg,
+      monitoringNote: value.monitoringNote?.trim() || null,
+      needsAdmission: !!value.needsAdmission,
+    };
   return value;
 };
 
@@ -246,6 +258,14 @@ export default function ChiefSuggestions({
         onChange={(next) => edit("next_visit", { ...values.next_visit, ...next })}
         smbg={values.next_visit.smbg}
         onSmbgChange={(smbg) => edit("next_visit", { ...values.next_visit, smbg })}
+        monitoringNote={values.next_visit.monitoringNote || ""}
+        onMonitoringNoteChange={(monitoringNote) =>
+          edit("next_visit", { ...values.next_visit, monitoringNote })
+        }
+        needsAdmission={!!values.next_visit.needsAdmission}
+        onNeedsAdmissionChange={(needsAdmission) =>
+          edit("next_visit", { ...values.next_visit, needsAdmission })
+        }
       />
       <Outcome suggestion={byField.next_visit} />
     </div>

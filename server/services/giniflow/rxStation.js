@@ -17,6 +17,7 @@ import {
   AMENDED_AFTER_EXPLAINED_SQL,
 } from "./rxFollowups.js";
 import { holdsForVisits } from "./coordinatorHold.js";
+import { NEEDS_ADMISSION_SQL } from "./visitNextVisit.js";
 import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, chiefWaitClock } from "./testsHold.js";
 import { CHECKED_IN_SQL } from "./stepSql.js";
 import { visitsOn } from "./leftAt.js";
@@ -180,7 +181,8 @@ export async function getRxPatient(visitId, db = pool) {
             ${EXPLAINED_SQL("v")} AS explained,
             ${AMENDED_AT_SQL("v")} AS amended_at,
             ${AMENDED_AFTER_EXPLAINED_SQL("v")} AS amended_after_explained,
-            ${ONLINE_VISIT_SQL("v")} AS online
+            ${ONLINE_VISIT_SQL("v")} AS online,
+            ${NEEDS_ADMISSION_SQL("v")} AS needs_admission
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
        LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
@@ -246,6 +248,7 @@ export async function getRxPatient(visitId, db = pool) {
     amendedAt: v.amended_at ? new Date(v.amended_at).toISOString() : null,
     amendedAfterExplained: !!v.amended_after_explained,
     online: !!v.online,
+    needsAdmission: !!v.needs_admission,
     followups,
     coordinator: holds.get(v.visit_id) ?? null,
     card,

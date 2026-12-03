@@ -1487,8 +1487,8 @@ export const giniflowAdviceSchema = z.object({
   advice: z.string().max(4000).nullish(),
 });
 
-export const giniflowRxNotesSchema = z.object({
-  notes: z.string().max(4000, "Keep notes under 4000 characters").nullish(),
+export const giniflowRxTextSchema = z.object({
+  text: z.string().max(4000, "Keep this under 4000 characters").nullish(),
 });
 
 export const giniflowHistorySchema = z.object({
@@ -1515,6 +1515,11 @@ export const giniflowCarePlanSchema = z.object({
     .max(12)
     .optional(),
   smbg: z.boolean().optional(),
+  needsAdmission: z.boolean().optional(),
+  monitoringNote: z
+    .string()
+    .max(300, "Keep monitoring instructions under 300 characters")
+    .nullish(),
   source: z.enum(["typed", "voice"]).optional(),
 });
 

@@ -14,7 +14,14 @@ const OUTCOME = { accepted: "Accepted", edited: "Accepted with changes", dismiss
 const goalText = (g) => [g.test, g.target, g.unit].filter(Boolean).join(" ");
 
 const nextVisitText = (value) =>
-  [value.date || value.interval, value.smbg && "with SMBG"].filter(Boolean).join(" ");
+  [
+    value.date || value.interval,
+    value.smbg && "with SMBG",
+    value.needsAdmission && "· needs admission",
+    value.smbg && value.monitoringNote && `· monitoring: ${value.monitoringNote}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 function valueText(field, value) {
   if (!value) return "";
@@ -43,8 +50,8 @@ function edited(field, text, original) {
   if (field === "next_visit") {
     const typed = text.trim();
     return /^\d{4}-\d{2}-\d{2}$/.test(typed)
-      ? { date: typed, interval: null, smbg: !!original?.smbg }
-      : { date: null, interval: typed, smbg: !!original?.smbg };
+      ? { ...original, date: typed, interval: null, smbg: !!original?.smbg }
+      : { ...original, date: null, interval: typed, smbg: !!original?.smbg };
   }
   return text;
 }

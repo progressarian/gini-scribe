@@ -208,7 +208,7 @@ export const LIST_SHEETS = [
   {
     name: "New Patients",
     pick: LIST_PREDICATES.new,
-    omit: ["Preferred Time", "Last_Visit_Date", "Last Consultant Seen", "Start_Time", "End_Time"],
+    omit: ["Preferred Time", "Last_Visit_Date", "Last Consultant Seen"],
     preferredBookedBy: true,
   },
   { name: "Follow Up", pick: LIST_PREDICATES.followup },

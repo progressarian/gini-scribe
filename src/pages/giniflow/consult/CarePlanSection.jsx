@@ -38,6 +38,8 @@ export default function CarePlanSection({
     nextVisitDate: saved.next_visit_date || "",
     nextVisitInterval: saved.next_visit_interval || "",
     smbg: !!saved.smbg,
+    monitoringNote: saved.monitoring_note || "",
+    needsAdmission: !!saved.needs_admission,
     goals: saved.goals?.length ? saved.goals : [emptyGoal()],
   }));
   const [savedAt, setSavedAt] = useState(null);
@@ -69,6 +71,8 @@ export default function CarePlanSection({
     setPlan({
       ...restored.carePlan,
       smbg: !!restored.carePlan.smbg,
+      monitoringNote: restored.carePlan.monitoringNote || "",
+      needsAdmission: !!restored.carePlan.needsAdmission,
       goals: restored.carePlan.goals?.length ? restored.carePlan.goals : [emptyGoal()],
     });
   }, [restored, readOnly]);
@@ -121,6 +125,18 @@ export default function CarePlanSection({
     dirty.current = true;
     unsent.current = true;
     setPlan((p) => ({ ...p, smbg }));
+  };
+
+  const setNeedsAdmission = (needsAdmission) => {
+    dirty.current = true;
+    unsent.current = true;
+    setPlan((p) => ({ ...p, needsAdmission }));
+  };
+
+  const setMonitoringNote = (monitoringNote) => {
+    dirty.current = true;
+    unsent.current = true;
+    setPlan((p) => ({ ...p, monitoringNote }));
   };
 
   const setGoal = (i, field) => (e) => {
@@ -199,6 +215,10 @@ export default function CarePlanSection({
         required={!readOnly}
         smbg={plan.smbg}
         onSmbgChange={setSmbg}
+        monitoringNote={plan.monitoringNote}
+        onMonitoringNoteChange={setMonitoringNote}
+        needsAdmission={plan.needsAdmission}
+        onNeedsAdmissionChange={setNeedsAdmission}
       />
 
       <span className="cp-lab">

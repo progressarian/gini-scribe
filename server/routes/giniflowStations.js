@@ -71,7 +71,7 @@ import {
   giniflowComplaintSchema,
   giniflowHistorySchema,
   giniflowAdviceSchema,
-  giniflowRxNotesSchema,
+  giniflowRxTextSchema,
   giniflowProposalDecisionSchema,
   giniflowSuggestionDecisionSchema,
   giniflowSuggestionSaveSchema,
@@ -255,7 +255,7 @@ import {
   saveVisitHistory,
 } from "../services/giniflow/visitComplaints.js";
 import { getVisitAdvice, saveVisitAdvice } from "../services/giniflow/visitAdvice.js";
-import { getVisitRxNotes, saveVisitRxNotes } from "../services/giniflow/visitRxNotes.js";
+import { getVisitRxText, saveVisitRxText } from "../services/giniflow/visitRxText.js";
 import {
   getDraft,
   seedDraftFromRegimen,
@@ -913,26 +913,31 @@ router.put(
   },
 );
 
-router.get("/giniflow/stations/doctor/:visitId/rx-notes", doctorGate, async (req, res) => {
+router.get("/giniflow/stations/doctor/:visitId/rx-text/:field", doctorGate, async (req, res) => {
   try {
-    res.json(await getVisitRxNotes(req.params.visitId));
+    res.json(await getVisitRxText(req.params.visitId, req.params.field));
   } catch (e) {
-    doctorError(res, e, "Gini Flow Rx notes");
+    doctorError(res, e, "Gini Flow Rx text");
   }
 });
 
 router.put(
-  "/giniflow/stations/doctor/:visitId/rx-notes",
+  "/giniflow/stations/doctor/:visitId/rx-text/:field",
   doctorGate,
   requireOwnVisit,
-  validate(giniflowRxNotesSchema),
+  validate(giniflowRxTextSchema),
   async (req, res) => {
     try {
       res.json(
-        await saveVisitRxNotes(req.params.visitId, req.body.notes, req.doctor?.doctor_id ?? null),
+        await saveVisitRxText(
+          req.params.visitId,
+          req.params.field,
+          req.body.text,
+          req.doctor?.doctor_id ?? null,
+        ),
       );
     } catch (e) {
-      doctorError(res, e, "Gini Flow Rx notes");
+      doctorError(res, e, "Gini Flow Rx text");
     }
   },
 );
@@ -3407,25 +3412,30 @@ router.put(
   },
 );
 
-router.get("/giniflow/stations/mo/:visitId/rx-notes", moGate, async (req, res) => {
+router.get("/giniflow/stations/mo/:visitId/rx-text/:field", moGate, async (req, res) => {
   try {
-    res.json(await getVisitRxNotes(req.params.visitId));
+    res.json(await getVisitRxText(req.params.visitId, req.params.field));
   } catch (e) {
-    handleError(res, e, "Gini Flow MO Rx notes");
+    handleError(res, e, "Gini Flow MO Rx text");
   }
 });
 
 router.put(
-  "/giniflow/stations/mo/:visitId/rx-notes",
+  "/giniflow/stations/mo/:visitId/rx-text/:field",
   moGate,
-  validate(giniflowRxNotesSchema),
+  validate(giniflowRxTextSchema),
   async (req, res) => {
     try {
       res.json(
-        await saveVisitRxNotes(req.params.visitId, req.body.notes, req.doctor?.doctor_id ?? null),
+        await saveVisitRxText(
+          req.params.visitId,
+          req.params.field,
+          req.body.text,
+          req.doctor?.doctor_id ?? null,
+        ),
       );
     } catch (e) {
-      handleError(res, e, "Gini Flow MO Rx notes");
+      handleError(res, e, "Gini Flow MO Rx text");
     }
   },
 );

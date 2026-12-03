@@ -30,7 +30,7 @@ import OrderedTests from "../../components/giniflow/OrderedTests";
 import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
 import RepeatOrderWarning, { TodayTag } from "../../components/giniflow/RepeatOrderWarning";
 import RxSection from "./consult/RxSection";
-import RxNotesSection from "./consult/RxNotesSection";
+import RxTextSection from "./consult/RxTextSection";
 import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
 import VisitNewPatientWorkup from "../../components/visit/VisitNewPatientWorkup";
@@ -1689,7 +1689,8 @@ export default function MoStationPage() {
                     </div>
 
                     <div className="dp-sec mo-rx">
-                      <RxNotesSection
+                      <RxTextSection
+                        field="notes"
                         key={activeId}
                         visitId={activeId}
                         station="mo"
@@ -1727,6 +1728,17 @@ export default function MoStationPage() {
                         />
                       </div>
                     )}
+
+                    <div className="dp-sec mo-rx">
+                      <RxTextSection
+                        key={`referral-${activeId}`}
+                        field="referral"
+                        visitId={activeId}
+                        station="mo"
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        onToast={showToast}
+                      />
+                    </div>
 
                     <div className="dp-sec">
                       <div className="cs-head">

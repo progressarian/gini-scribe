@@ -6,6 +6,7 @@ import {
   scannedBillSuggestion,
 } from "../services/billing/scannedBillReports.js";
 import { requireCapability } from "../middleware/auth.js";
+import { getBillTestsDue } from "../services/giniflow/testsDue.js";
 import { validate, validateQuery } from "../middleware/validate.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import {
@@ -356,6 +357,12 @@ router.get(
   `${BASE}/visits/:visitId/not-billed`,
   desk,
   run("Ordered tests not on a bill", 200, (req) => orderedNotBilledForVisit(req.params.visitId)),
+);
+
+router.get(
+  `${BASE}/visits/:visitId/tests-due`,
+  desk,
+  run("Tests due again", 200, (req) => getBillTestsDue(req.params.visitId)),
 );
 
 router.get(

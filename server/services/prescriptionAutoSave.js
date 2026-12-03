@@ -12,7 +12,7 @@ import { datedFollowUp, followUpDueDate } from "../../shared/followUp.js";
 import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
-import { appointmentRxNotes } from "./giniflow/visitRxNotes.js";
+import { appointmentRxText } from "./giniflow/visitRxText.js";
 import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
@@ -378,11 +378,11 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
   const patient = patientR.rows[0];
   if (!patient) return null;
   const appt = apptR.rows[0] || null;
-  const [complaints, history, advice, rxNotes, floorNextVisit, stationRxItems] = await Promise.all([
+  const [complaints, history, advice, rxText, floorNextVisit, stationRxItems] = await Promise.all([
     appointmentComplaints(pid, appt?.id),
     appointmentHistory(appt?.id),
     appointmentAdvice(appt?.id),
-    appointmentRxNotes(appt?.id),
+    appointmentRxText(appt?.id),
     appointmentNextVisit(appt?.id),
     appointmentRxItems(appt?.id),
   ]);
@@ -472,7 +472,10 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     complaints: complaints.map((c) => c.label),
     history,
     advice,
-    rxNotes,
+    rxNotes: rxText.notes ?? null,
+    referralNote: rxText.referral ?? null,
+    monitoringNote: floorNextVisit?.monitoringNote ?? null,
+    needsAdmission: !!floorNextVisit?.needsAdmission,
     activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
     latestVitals,
     prevVitals,

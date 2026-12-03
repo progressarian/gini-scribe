@@ -10,8 +10,12 @@ import {
 import { toast } from "../../stores/uiStore";
 import RateHistoryDialog from "../../components/billing/RateHistoryDialog";
 import Pagination from "../../components/ui/Pagination";
+import Dropdown from "../../components/ui/Dropdown";
+import DatePicker from "../../components/DatePicker";
+import { DATE_FIELD_STYLE } from "../../components/billing/ReportFields";
 import useDebounced from "../../hooks/useDebounced";
 import { codeTyped, errorOf, moneyTyped, rupees } from "../../components/billing/format";
+import { financialYearEnd } from "../../../shared/financialYear";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -26,14 +30,14 @@ function Source({ source, parentName }) {
   return <span className="bill-src bill-src--base">Base price</span>;
 }
 
-function Picker({ label, value, onChange, children }) {
+function Picker({ label, value, onChange, options }) {
   const id = useId();
   return (
     <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} className="jb-assign" value={value} onChange={onChange}>
-        {children}
-      </select>
+      <label htmlFor={id} id={`${id}-label`}>
+        {label}
+      </label>
+      <Dropdown id={id} value={value} options={options} onChange={onChange} />
     </div>
   );
 }
@@ -45,11 +49,20 @@ function EditRow({ item, code, today, onDone }) {
     bill_name: text(item.own?.bill_name),
     bill_code: text(item.own?.bill_code),
     valid_from: today,
-    valid_to: "",
+    valid_to: financialYearEnd(today),
   });
+  const [toTouched, setToTouched] = useState(false);
   const [error, setError] = useState("");
-  const set = (key) => (e) =>
-    setForm({ ...form, [key]: TYPED[key] ? TYPED[key](e.target.value) : e.target.value });
+  const set = (key) => (e) => {
+    const value = TYPED[key] ? TYPED[key](e.target.value) : e.target.value;
+    if (key === "valid_to") setToTouched(true);
+    const followsFrom = key === "valid_from" && !toTouched && value;
+    setForm({
+      ...form,
+      [key]: value,
+      ...(followsFrom ? { valid_to: financialYearEnd(value) } : {}),
+    });
+  };
   const submit = async () => {
     setError("");
     try {
@@ -281,12 +294,23 @@ export default function CategoryRatesPage() {
   const parent = tree.find((top) => top.sub_categories.some((sub) => sub.code === code));
   const parentName = parent?.label;
 
-  const choose = (setter) => (e) => {
+  const choose = (setter) => (value) => {
     setEditing(null);
     setClearing(null);
     setPage(1);
-    setter(e.target.value);
+    setter(value);
   };
+  const categoryOptions = [
+    { value: "", label: "Choose a category" },
+    ...tree.flatMap((top) => [
+      { value: top.code, label: top.label },
+      ...top.sub_categories.map((sub) => ({ value: sub.code, label: sub.display_label })),
+    ]),
+  ];
+  const groupOptions = [
+    { value: "", label: "All groups" },
+    ...groups.map((g) => ({ value: String(g.id), label: g.name })),
+  ];
 
   const items = grid?.items ?? [];
   const total = grid?.total ?? 0;
@@ -308,27 +332,18 @@ export default function CategoryRatesPage() {
           and bill code unless it has its own; with neither, the base price applies.
         </div>
         <div className="bill-form bill-rates__filters">
-          <Picker label="Category" value={code} onChange={choose(setCode)}>
-            <option value="">Choose a category</option>
-            {tree.flatMap((top) => [
-              <option key={top.code} value={top.code}>
-                {top.label}
-              </option>,
-              ...top.sub_categories.map((sub) => (
-                <option key={sub.code} value={sub.code}>
-                  {`   ${sub.display_label}`}
-                </option>
-              )),
-            ])}
-          </Picker>
-          <Picker label="Group" value={groupId} onChange={choose(setGroupId)}>
-            <option value="">All groups</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </Picker>
+          <Picker
+            label="Category"
+            value={code}
+            onChange={choose(setCode)}
+            options={categoryOptions}
+          />
+          <Picker
+            label="Group"
+            value={groupId}
+            onChange={choose(setGroupId)}
+            options={groupOptions}
+          />
           <div className="fset__field">
             <label htmlFor={`${dateId}-q`}>Search</label>
             <input
@@ -337,17 +352,19 @@ export default function CategoryRatesPage() {
               className="jb-assign"
               placeholder="Item name or code"
               value={q}
-              onChange={choose(setQ)}
+              onChange={(e) => choose(setQ)(e.target.value)}
             />
           </div>
           <div className="fset__field fset__field--narrow bill-rates__asof">
-            <label htmlFor={dateId}>As of</label>
-            <input
+            <label htmlFor={dateId} id={`${dateId}-label`}>
+              As of
+            </label>
+            <DatePicker
               id={dateId}
-              type="date"
-              className="jb-assign"
               value={date}
               onChange={choose(setDate)}
+              placeholder="Today"
+              style={DATE_FIELD_STYLE}
             />
           </div>
         </div>

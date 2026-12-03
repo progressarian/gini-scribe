@@ -10,6 +10,7 @@ if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const tag = newTag();
 let ids;
 let made;
+let other;
 
 const savedNotes = async () => {
   const { rows } = await query(`SELECT rx_notes FROM giniflow_care_plans WHERE visit_id = $1`, [
@@ -34,7 +35,12 @@ test.describe.serial("G150 prescription notes", () => {
   });
 
   test.afterAll(async () => {
-    await query(`DELETE FROM giniflow_care_plans WHERE visit_id = $1`, [made?.visit]);
+    await query(`DELETE FROM giniflow_plan_suggestions WHERE visit_id = ANY($1)`, [
+      [made?.visit, other?.visit].filter(Boolean),
+    ]);
+    await query(`DELETE FROM giniflow_care_plans WHERE visit_id = ANY($1)`, [
+      [made?.visit, other?.visit].filter(Boolean),
+    ]);
     await tearDown(ids);
   });
 
@@ -64,20 +70,115 @@ test.describe.serial("G150 prescription notes", () => {
 
   test("2. the doctor endpoint reads and replaces the same notes", async () => {
     const api = await apiAs("admin");
-    const read = await api.get(`/api/giniflow/stations/doctor/${made.visit}/rx-notes`);
+    const read = await api.get(`/api/giniflow/stations/doctor/${made.visit}/rx-text/notes`);
     expect(read.ok()).toBeTruthy();
-    expect((await read.json()).notes).toBe("Review sugar log\nCall if dizzy");
+    expect((await read.json()).text).toBe("Review sugar log\nCall if dizzy");
 
-    const cleared = await api.put(`/api/giniflow/stations/doctor/${made.visit}/rx-notes`, {
-      data: { notes: "   " },
+    const cleared = await api.put(`/api/giniflow/stations/doctor/${made.visit}/rx-text/notes`, {
+      data: { text: "   " },
     });
     expect(cleared.ok()).toBeTruthy();
     expect(await savedNotes()).toBeNull();
 
-    const tooLong = await api.put(`/api/giniflow/stations/mo/${made.visit}/rx-notes`, {
-      data: { notes: "x".repeat(4001) },
+    const tooLong = await api.put(`/api/giniflow/stations/mo/${made.visit}/rx-text/notes`, {
+      data: { text: "x".repeat(4001) },
     });
     expect(tooLong.status()).toBe(400);
+
+    const unknown = await api.get(`/api/giniflow/stations/mo/${made.visit}/rx-text/secret`);
+    expect(unknown.status()).toBe(404);
+    await api.dispose();
+  });
+
+  test("3. Referral sits below the care-plan suggestions, suggests earlier referrals and saves", async ({
+    page,
+  }) => {
+    const earlier = `Dr Zz Cardio ${tag}, Fortis Mohali`;
+    other = await extraVisit(ids, "RxRefOld", { healthray: false });
+    const api = await apiAs("admin");
+    const seeded = await api.put(`/api/giniflow/stations/mo/${other.visit}/rx-text/referral`, {
+      data: { text: earlier },
+    });
+    expect(seeded.ok()).toBeTruthy();
+    await api.dispose();
+
+    await loginAs(page, "admin");
+    await gotoReady(page, "/giniflow/station/mo", () =>
+      page.getByText(`P4 RxNotes ${tag}`).first(),
+    );
+    await page.getByText(`P4 RxNotes ${tag}`).first().click();
+
+    const referral = page.locator("#s-rx-referral");
+    await expect(referral).toBeVisible();
+    const suggestBox = await page.locator(".mo-suggest").boundingBox();
+    expect((await referral.boundingBox()).y).toBeGreaterThan(suggestBox.y);
+
+    await referral.getByLabel("Referred to").fill(`zz cardio ${tag}`);
+    await referral.getByRole("button", { name: earlier }).click();
+    await expect(referral.getByLabel("Referred to")).toHaveValue(earlier);
+    await expect(referral.getByText("Saved")).toBeVisible();
+    await expect
+      .poll(async () => {
+        const { rows } = await query(
+          `SELECT referral_note FROM giniflow_care_plans WHERE visit_id = $1`,
+          [made.visit],
+        );
+        return rows[0]?.referral_note ?? null;
+      })
+      .toBe(earlier);
+  });
+
+  test("4. the MO's next-visit suggestion keeps optional monitoring instructions", async ({
+    page,
+  }) => {
+    await loginAs(page, "admin");
+    await gotoReady(page, "/giniflow/station/mo", () =>
+      page.getByText(`P4 RxNotes ${tag}`).first(),
+    );
+    await page.getByText(`P4 RxNotes ${tag}`).first().click();
+
+    const suggest = page.locator(".mo-suggest");
+    await expect(suggest.getByLabel(/Monitoring instructions/)).toHaveCount(0);
+    await suggest.getByLabel(/SMBG/).check();
+    await suggest.getByLabel(/Monitoring instructions/).fill("Fasting sugar twice a week");
+    await expect
+      .poll(async () => {
+        const { rows } = await query(
+          `SELECT value->>'monitoringNote' AS note FROM giniflow_plan_suggestions
+            WHERE visit_id = $1 AND field = 'next_visit'`,
+          [made.visit],
+        );
+        return rows[0]?.note ?? null;
+      })
+      .toBe("Fasting sugar twice a week");
+  });
+
+  test("5. Needs admission is ticked by the MO and reaches the Rx counter", async ({ page }) => {
+    await loginAs(page, "admin");
+    await gotoReady(page, "/giniflow/station/mo", () =>
+      page.getByText(`P4 RxNotes ${tag}`).first(),
+    );
+    await page.getByText(`P4 RxNotes ${tag}`).first().click();
+
+    await page
+      .locator(".mo-suggest")
+      .getByLabel(/Needs admission/)
+      .check();
+    await expect
+      .poll(async () => {
+        const { rows } = await query(
+          `SELECT value->>'needsAdmission' AS flag FROM giniflow_plan_suggestions
+            WHERE visit_id = $1 AND field = 'next_visit'`,
+          [made.visit],
+        );
+        return rows[0]?.flag ?? null;
+      })
+      .toBe("true");
+
+    const api = await apiAs("admin");
+    const rx = await api.get(`/api/giniflow/stations/rx/${made.visit}`);
+    expect(rx.ok()).toBeTruthy();
+    expect((await rx.json()).needsAdmission).toBe(true);
     await api.dispose();
   });
 });

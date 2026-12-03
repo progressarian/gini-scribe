@@ -273,6 +273,12 @@ function Pane({
               </>
             )}
           </div>
+          {data?.needsAdmission && (
+            <div className="dp-hint" role="alert">
+              <strong>🏥 Needs admission</strong> — the doctor has advised admission. Tell the
+              patient and help them with the admission desk.
+            </div>
+          )}
           {data?.coordinator?.waiting && (
             <div className="dp-hint" role="status">
               <CoordinatorBadge hold={data.coordinator} />{" "}

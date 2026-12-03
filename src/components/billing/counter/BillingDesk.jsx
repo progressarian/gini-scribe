@@ -24,6 +24,7 @@ import PaidAtReception from "./PaidAtReception";
 import NotPricedTests from "./NotPricedTests";
 import OrderedNotBilledTests from "./OrderedNotBilledTests";
 import RepeatOrderedTests from "./RepeatOrderedTests";
+import TestsDueOnBill from "./TestsDueOnBill";
 import AddItems from "./AddItems";
 import ConsultationSuggestion from "./ConsultationSuggestion";
 import ConsultantChange from "./ConsultantChange";
@@ -641,6 +642,7 @@ export default function BillingDesk({
                       {allFinal && (
                         <AllBillsFinal bills={finalBills} onAddItems={() => setAddingTo(bill.id)} />
                       )}
+                      {!pastDay && <TestsDueOnBill bill={bill} />}
                       {!allFinal && (
                         <>
                           <BillLinesTable bill={bill} onBill={setBill} form={form} />

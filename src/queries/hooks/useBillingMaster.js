@@ -24,6 +24,7 @@ export const billingKeys = {
   ],
   rateGrid: (code, filters) => ["billing", "category-rates", code, filters ?? {}],
   rateHistory: (code, itemId) => ["billing", "category-rates", code, "items", itemId],
+  priceList: (filters) => ["billing", "price-list", filters ?? {}],
   paymentRules: (schemeCode, activeOnly) => [
     "billing",
     "payment-rules",
@@ -46,6 +47,7 @@ export const billingKeys = {
   visitNotPriced: (visitId) => ["billing", "visits", visitId ?? "none", "not-priced"],
   visitNotBilled: (visitId) => ["billing", "visits", visitId ?? "none", "not-billed"],
   visitRepeats: (visitId) => ["billing", "visits", visitId ?? "none", "repeat-requests"],
+  visitTestsDue: (visitId) => ["billing", "visits", visitId ?? "none", "tests-due"],
   visitOrdered: (visitId) => ["billing", "visits", visitId ?? "none", "ordered-tests"],
   bill: (billId) => ["billing", "bills", billId ?? "none"],
   billPayments: (billId) => ["billing", "bills", billId ?? "none", "payments"],
@@ -308,6 +310,29 @@ export function useBillingRateHistory(code, itemId) {
 export function useSaveBillingCategoryRate() {
   return useBillingMutation(
     async (body) => (await api.put(`${MASTER}/category-rates`, body)).data,
+    PRICE_KEYS,
+  );
+}
+
+export function useBillingPriceList(filters = {}) {
+  const params = withoutBlanks(filters);
+  return useQuery({
+    queryKey: billingKeys.priceList(params),
+    queryFn: () => read(`${MASTER}/price-list`, params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSaveBillingPriceList() {
+  return useBillingMutation(
+    async (body) => (await api.put(`${MASTER}/price-list`, body)).data,
+    PRICE_KEYS,
+  );
+}
+
+export function useRenewBillingPriceList() {
+  return useBillingMutation(
+    async (body) => (await api.post(`${MASTER}/price-list/renew`, body)).data,
     PRICE_KEYS,
   );
 }

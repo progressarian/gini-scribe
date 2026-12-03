@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAddBillLine, useConsultationSuggestion } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
+import FreeConsultationDialog from "./FreeConsultationDialog";
 
 const priceOf = (choice, needsCategory) =>
   needsCategory || choice.price === null ? null : fromPaise(choice.price);
@@ -19,6 +20,7 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
   const addLine = useAddBillLine();
   const [picked, setPicked] = useState("");
   const [error, setError] = useState(null);
+  const [freeing, setFreeing] = useState(false);
 
   if (draft && isLoading) {
     return <LoadingCard title="Consultation" text="Checking the consultation…" lines={1} />;
@@ -31,7 +33,7 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
   const price = chosen && priceOf(chosen, needsCategory);
   const label = `Add ${visitType} consultation${doctor}${price ? ` ${price}` : ""}`;
 
-  const add = async () => {
+  const add = async (freeReason) => {
     setError(null);
     try {
       onBill(
@@ -40,8 +42,10 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
           visitId: bill.visit_id,
           item_id: chosen.item_id,
           ...(chosen.doctor_id ? { doctor_id: chosen.doctor_id } : {}),
+          ...(freeReason ? { free_reason: freeReason } : {}),
         }),
       );
+      setFreeing(false);
     } catch (e) {
       setError(errorOf(e, "That consultation could not be added"));
     }
@@ -55,9 +59,20 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
           type="button"
           className="st-btn st-btn-grn bc-consult__add"
           disabled={!chosen || addLine.isPending}
-          onClick={add}
+          onClick={() => add()}
         >
           {label}
+        </button>
+        <button
+          type="button"
+          className="st-btn st-btn-g"
+          disabled={!chosen || addLine.isPending}
+          onClick={() => {
+            setError(null);
+            setFreeing(true);
+          }}
+        >
+          Free
         </button>
         {choices.length > (suggested ? 1 : 0) && (
           <label className="bc-field">
@@ -77,7 +92,17 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
           </label>
         )}
       </div>
-      {error && <div className="bc-err">{error}</div>}
+      {error && !freeing && <div className="bc-err">{error}</div>}
+      <FreeConsultationDialog
+        name={freeing && chosen ? `${visitType} consultation${doctor}` : null}
+        busy={addLine.isPending}
+        error={freeing ? error : null}
+        onConfirm={add}
+        onCancel={() => {
+          setFreeing(false);
+          setError(null);
+        }}
+      />
     </section>
   );
 }

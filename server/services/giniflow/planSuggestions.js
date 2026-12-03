@@ -41,8 +41,17 @@ function cleanValue(field, value) {
   const interval = typeof value?.interval === "string" ? value.interval.trim() : "";
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw fail(400, "Choose a valid next-visit date");
   const smbg = value?.smbg === true;
-  return date || interval || smbg
-    ? { date: skipSunday(date) || null, interval: interval || null, smbg }
+  const monitoringNote =
+    typeof value?.monitoringNote === "string" ? value.monitoringNote.trim().slice(0, 300) : "";
+  const needsAdmission = value?.needsAdmission === true;
+  return date || interval || smbg || monitoringNote || needsAdmission
+    ? {
+        date: skipSunday(date) || null,
+        interval: interval || null,
+        smbg,
+        monitoringNote: monitoringNote || null,
+        needsAdmission,
+      }
     : null;
 }
 
@@ -199,9 +208,17 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
     await withFollowUpRoom(client, { visitId, date }, () => null);
     await client.query(
       `UPDATE giniflow_care_plans
-          SET next_visit_date = $2, next_visit_interval = $3, smbg = $4, updated_at = NOW()
+          SET next_visit_date = $2, next_visit_interval = $3, smbg = $4,
+              monitoring_note = $5, needs_admission = $6, updated_at = NOW()
         WHERE visit_id = $1`,
-      [visitId, date, value.interval, value.smbg === true],
+      [
+        visitId,
+        date,
+        value.interval,
+        value.smbg === true,
+        value.monitoringNote?.trim() || null,
+        value.needsAdmission === true,
+      ],
     );
   }
 }

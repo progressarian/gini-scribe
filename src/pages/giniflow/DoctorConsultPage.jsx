@@ -11,7 +11,7 @@ import {
 import OverviewSection from "./consult/OverviewSection";
 import ComplaintsSection from "./consult/ComplaintsSection";
 import AdviceSection from "./consult/AdviceSection";
-import RxNotesSection from "./consult/RxNotesSection";
+import RxTextSection from "./consult/RxTextSection";
 import LabsSection from "./consult/LabsSection";
 import PastPrescriptionsSection from "./consult/PastPrescriptionsSection";
 import CarePlanSection from "./consult/CarePlanSection";
@@ -95,7 +95,8 @@ const UNSAVED_LABEL = {
   tests: "tests are selected but not ordered",
   history: "the history note is still saving",
   advice: "the advice is still saving",
-  rxNotes: "the prescription notes are still saving",
+  notesText: "the prescription notes are still saving",
+  referralText: "the referral is still saving",
   certificate: "a medical certificate is typed but not printed",
   diagnoses: "the diagnoses are not saved",
 };
@@ -141,6 +142,7 @@ export default function DoctorConsultPage() {
   const flushHistory = useRef(null);
   const flushAdvice = useRef(null);
   const flushRxNotes = useRef(null);
+  const flushReferral = useRef(null);
   const requestFinalize = useRef(null);
   const [saveRequested, setSaveRequested] = useState(false);
   const writing = useIsMutating({ mutationKey: visitWriteKey(visitId) });
@@ -240,6 +242,7 @@ export default function DoctorConsultPage() {
     flushHistory.current?.();
     flushAdvice.current?.();
     flushRxNotes.current?.();
+    flushReferral.current?.();
     setSaveRequested(true);
   };
 
@@ -653,7 +656,8 @@ export default function DoctorConsultPage() {
             onToast={showToast}
             onUnsaved={markUnsaved}
           />
-          <RxNotesSection
+          <RxTextSection
+            field="notes"
             key={`rx-notes-${visitId}`}
             visitId={visitId}
             readOnly={readOnly}
@@ -704,6 +708,15 @@ export default function DoctorConsultPage() {
             saving={saveCarePlan.isPending}
             readOnly={readOnly}
             onNextVisit={setNextVisitDate}
+          />
+          <RxTextSection
+            key={`rx-referral-${visitId}`}
+            field="referral"
+            visitId={visitId}
+            readOnly={readOnly}
+            onToast={showToast}
+            onUnsaved={markUnsaved}
+            flushRef={flushReferral}
           />
           <CertificateSection
             key={visitId}

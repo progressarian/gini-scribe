@@ -4,31 +4,12 @@ import useDialog from "../billing/useDialog";
 import BillDialogLayer from "../billing/BillDialogLayer";
 import { useDecideTestsDue, useTestsDue } from "../../queries/hooks/useTestsDue";
 import { TEST_URGENCY } from "../../pages/giniflow/consult/testSearch";
-import { intervalLabel, TESTS_DUE_SOURCE_LABEL } from "../../../shared/testsDue.js";
+import { lastDoneText } from "../../lib/testsDueText.js";
 import "../../styles/flow.css";
 import "../../pages/billing/billing.css";
 import "../../pages/billing/billingUi.css";
 import "./cancelRequests.css";
 import "./testsDue.css";
-
-const fullDate = (ymd) =>
-  new Date(`${ymd}T12:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-
-const monthsBetween = (from, to) => {
-  const [fy, fm, fd] = from.split("-").map(Number);
-  const [ty, tm, td] = to.split("-").map(Number);
-  return (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
-};
-
-const agoLabel = (lastDone, visitDate) => {
-  const months = visitDate ? monthsBetween(lastDone, visitDate) : null;
-  if (months === null) return "";
-  return months >= 24 ? `${Math.floor(months / 12)} years ago` : `${months} months ago`;
-};
 
 export default function TestsDueDialog({ visitId, station, enabled, patient, onToast }) {
   const { data } = useTestsDue(visitId, station, enabled);
@@ -127,14 +108,7 @@ function DueDialog({ visitId, station, due, visitDate, patient, onToast, onClose
                     onChange={() => toggle(t.key)}
                   />
                   <strong>{t.label}</strong>
-                  <span>
-                    last done {fullDate(t.lastDone)}
-                    {agoLabel(t.lastDone, visitDate) ? ` (${agoLabel(t.lastDone, visitDate)})` : ""}
-                    {TESTS_DUE_SOURCE_LABEL[t.source]
-                      ? ` · ${TESTS_DUE_SOURCE_LABEL[t.source]}`
-                      : ""}{" "}
-                    · {intervalLabel(t.months)}
-                  </span>
+                  <span>{lastDoneText(t, visitDate)}</span>
                 </label>
               ))}
             </div>
