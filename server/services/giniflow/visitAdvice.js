@@ -63,7 +63,7 @@ async function commonAdvice(db) {
   return commonCache.lines;
 }
 
-async function assertVisit(visitId, db) {
+export async function assertVisit(visitId, db) {
   const { rowCount } = await db.query(`SELECT 1 FROM giniflow_visits WHERE id = $1`, [visitId]);
   if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
 }

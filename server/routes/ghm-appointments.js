@@ -30,7 +30,12 @@ import {
   bookedAt,
   IST_TODAY,
 } from "../services/ghmDayWindow.js";
-import { UNREACHABLE_STATUSES, pgArray, callLabel } from "../../shared/callStatuses.js";
+import {
+  OPEN_CALL_STATUSES,
+  UNREACHABLE_STATUSES,
+  pgArray,
+  callLabel,
+} from "../../shared/callStatuses.js";
 import {
   AUDIT_FIELDS,
   logAppointmentEvent,
@@ -520,6 +525,44 @@ router.get("/call-sessions", async (req, res) => {
     res.json(r.rows);
   } catch (e) {
     handleError(res, e, "Call sessions list");
+  }
+});
+
+router.get("/call-sessions/unlogged", async (req, res) => {
+  try {
+    const me = claimant(req);
+    if (!me.id) return res.json([]);
+    const lapsed = await pool.query(
+      `SELECT id FROM appointments
+        WHERE calling_by_id = $1 AND calling_since IS NOT NULL
+          AND NOT ${claimActive("appointments")}`,
+      [me.id],
+    );
+    if (lapsed.rows.length) await endExpiredClaims(lapsed.rows.map((r) => r.id));
+    const r = await pool.query(
+      `SELECT * FROM (
+         SELECT DISTINCT ON (s.appointment_id)
+                s.appointment_id, s.ended_at, a.patient_name, a.file_no, a.phone
+           FROM call_claim_sessions s
+           JOIN appointments a ON a.id = s.appointment_id
+          WHERE s.called_by_id = $1
+            AND s.started_at >= ${IST_TODAY}::timestamp AT TIME ZONE 'Asia/Kolkata'
+            AND NOT ${claimActive("a")}
+            AND NOT EXISTS (
+              SELECT 1 FROM appointments b
+               WHERE (b.id = a.id OR (a.patient_id IS NOT NULL AND b.patient_id = a.patient_id))
+                 AND COALESCE(b.call_status, 'pending') <> 'pending'
+                 AND (b.call_status = 'no_call_needed' OR b.call_date >= ${IST_TODAY})
+            )
+          ORDER BY s.appointment_id, s.ended_at DESC
+       ) u
+       ORDER BY u.ended_at DESC
+       LIMIT 50`,
+      [me.id],
+    );
+    res.json(r.rows);
+  } catch (e) {
+    handleError(res, e, "Unlogged calls");
   }
 });
 
@@ -2287,6 +2330,7 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
     ) {
       const cur = await pool.query(
         `SELECT time_slot, preferred_time_slot, booking_status,
+                ${callStatusToday("appointments")} AS call_status_today,
                 (COALESCE(appointment_date < ${IST_TODAY}, FALSE)
                   OR COALESCE(status, '') IN ('completed', 'seen', 'in_visit', 'in-progress')) AS past
            FROM appointments WHERE id=$1`,
@@ -2308,6 +2352,22 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
         if (slot && !wasBooked) req.body.booking_status = "booked";
         if (!slot && wasBooked) req.body.booking_status = "";
         if ("booking_status" in req.body) sentKeys.add("booking_status");
+      }
+      if (
+        req.body.booking_status === "booked" &&
+        !wasBooked &&
+        !("call_status" in req.body) &&
+        OPEN_CALL_STATUSES.includes(cur.rows[0]?.call_status_today || "pending")
+      ) {
+        const actor = claimant(req);
+        req.body.call_status = "called";
+        req.body.call_date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        sentKeys.add("call_status");
+        sentKeys.add("call_date");
+        if (actor.name) {
+          req.body.call_made_by = actor.name;
+          sentKeys.add("call_made_by");
+        }
       }
     }
 

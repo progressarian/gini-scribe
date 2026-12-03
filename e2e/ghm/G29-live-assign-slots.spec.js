@@ -157,7 +157,7 @@ test.describe("G29 GHM: live changes, the last editor takes the row, slots need 
     await modal.getByRole("button", { name: "Close" }).click();
 
     const receptionRow = await openSheet(page, "reception", patients[1]);
-    await expect(receptionRow.getByRole("button", { name: "Preferred time" })).toBeDisabled();
+    await expect(receptionRow.getByRole("button", { name: "Preferred time" })).toBeEnabled();
 
     const adminRow = await openSheet(page, "admin", patients[1]);
     await expect(adminRow.getByRole("button", { name: "Preferred time" })).toBeEnabled();
@@ -217,7 +217,7 @@ test.describe("G29 GHM: live changes, the last editor takes the row, slots need 
     await expect(toggle).not.toBeChecked();
     await page.goto(`/settings/slots?doctor=${USERS.reception.id}&tab=settings`);
     await expect(page.getByText(USERS.reception.name).first()).toBeVisible();
-    await expect(page.getByLabel("Can assign time slots")).not.toBeChecked();
+    await expect(page.getByLabel("Can assign time slots")).toHaveCount(0);
     await page.goto(`/settings/slots?doctor=${USERS.obt_two.id}&tab=settings`);
     await expect(toggle).toBeVisible();
     await toggle.click();

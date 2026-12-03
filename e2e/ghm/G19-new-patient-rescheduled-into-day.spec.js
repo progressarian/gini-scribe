@@ -45,7 +45,7 @@ test.describe("G19 a new patient moved to this day is a new patient on this day"
     expect(tabsOf(away)).toEqual(["rescheduled"]);
   });
 
-  test("4. a patient who already came earlier is a follow-up, and its reschedule stays put", () => {
+  test("4. a patient who already came earlier and was moved to this day is on Follow Up", () => {
     const came = row({
       visit_type: "New Patient",
       status: "completed",
@@ -54,17 +54,40 @@ test.describe("G19 a new patient moved to this day is a new patient on this day"
     });
     expect(isEarlierVisitDue(came, DAY)).toBe(true);
     expect(isNewOnDate(came, DAY)).toBe(false);
-    expect(tabsOf(came)).toEqual(["rescheduled"]);
+    expect(tabsOf(came)).toEqual(["followup"]);
   });
 
-  test("5. follow-up patients moved to this day are unchanged: still Rescheduled", () => {
+  test("5. a follow-up moved from 15 Oct to this day is on Follow Up, not Rescheduled", () => {
     const fu = row({
       visit_type: "Follow-Up",
       status: "completed",
       appointment_date: "2026-07-08",
       preferred_date: DAY,
     });
-    expect(tabsOf(fu)).toEqual(["rescheduled"]);
+    expect(tabsOf(fu)).toEqual(["followup"]);
+    expect(tabsOf(row({ ...fu, preferred_date: null, call_reschedule_date: DAY }))).toEqual([
+      "followup",
+    ]);
+  });
+
+  test("5b. a follow-up booked on this day but moved to another day is on Rescheduled", () => {
+    const away = row({
+      visit_type: "Follow-Up",
+      status: "scheduled",
+      appointment_date: DAY,
+      preferred_date: "2026-12-03",
+    });
+    expect(tabsOf(away)).toEqual(["rescheduled"]);
+    expect(tabsOf(away, "2026-12-03")).toEqual(["followup"]);
+  });
+
+  test("5c. a reschedule call with no new date stays on Rescheduled", () => {
+    const noDate = row({
+      visit_type: "Follow-Up",
+      appointment_date: DAY,
+      call_status_any: "rescheduled",
+    });
+    expect(tabsOf(noDate)).toEqual(["rescheduled"]);
   });
 
   test("6. cancelled and blocked patients never reach New Patients", () => {

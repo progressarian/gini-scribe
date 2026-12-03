@@ -12,8 +12,6 @@ import {
   useMedicineSearch,
   useRequestMedicine,
   useDecideItem,
-  useAddExternal,
-  useRemoveExternal,
   useParsePaste,
 } from "../../../queries/hooks/useGiniflowPrescription";
 import { VoiceBar, VoiceButton } from "../../../components/giniflow/VoiceInput";
@@ -559,134 +557,12 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
   );
 }
 
-// A medicine another hospital prescribed. The prescriber is required, because
-// an external medicine with nobody's name against it cannot be chased and the
-// interaction check has nobody to cite.
-//
-// Gini never dispenses these: the seed filters them out, the card marks them
-// Ext, and the pharmacy screen does not list them. They are here so the
-// combined list exists at all.
-function ExternalMedicineForm({ onAdd, onClose }) {
-  const [f, setF] = useState({
-    medicineName: "",
-    dose: "",
-    frequency: "",
-    timingCategories: [],
-    timesOfDay: [],
-    prescriberName: "",
-    prescriberHospital: "",
-    form: "",
-    instructions: "",
-  });
-  const set = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }));
-  const ready = f.medicineName.trim() && f.prescriberName.trim();
-
-  return (
-    <div className="rx-add">
-      <div className="cn-head">Type a medicine</div>
-      <div className="rx-search-row">
-        <MedicineTypeSelect
-          className="cp-inp rx-type-select"
-          aria-label="Medicine type"
-          placeholder="Type"
-          value={f.form}
-          onChange={(type) => setF((prev) => ({ ...prev, form: type, formPicked: true }))}
-        />
-        <input
-          className="cp-inp"
-          autoFocus
-          aria-label="Medicine"
-          placeholder="Medicine name"
-          value={f.medicineName}
-          onChange={(e) => {
-            const medicineName = e.target.value;
-            setF((prev) => ({
-              ...prev,
-              medicineName,
-              form: prev.formPicked ? prev.form : medicineTypeFor({ name: medicineName }),
-            }));
-          }}
-        />
-      </div>
-      <div className="rx-grid">
-        <label>
-          Dose
-          <input className="cp-inp" value={f.dose} onChange={set("dose")} />
-        </label>
-        <label>
-          Frequency
-          <select
-            className="cp-inp"
-            value={f.frequency}
-            onChange={(e) =>
-              setF((prev) => ({
-                ...withDefaultTimings(prev, e.target.value),
-                timesOfDay: fitTimes(prev.timesOfDay, e.target.value),
-              }))
-            }
-          >
-            <option value="">—</option>
-            {FREQUENCIES.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Prescribed by
-          <input className="cp-inp" value={f.prescriberName} onChange={set("prescriberName")} />
-        </label>
-        <label>
-          Hospital
-          <input
-            className="cp-inp"
-            value={f.prescriberHospital}
-            onChange={set("prescriberHospital")}
-          />
-        </label>
-      </div>
-      <TimingPicker
-        value={f.timingCategories}
-        frequency={f.frequency}
-        onChange={(timingCategories) => setF((prev) => ({ ...prev, timingCategories }))}
-      />
-      <DoseTimesField
-        value={f.timesOfDay}
-        frequency={f.frequency}
-        timingCategories={f.timingCategories}
-        onChange={(timesOfDay) => setF((prev) => ({ ...prev, timesOfDay }))}
-      />
-      <RemarksField
-        value={f.instructions}
-        onChange={(instructions) => setF((prev) => ({ ...prev, instructions }))}
-      />
-      <div className="rx-acts">
-        <button
-          type="button"
-          className="btn-sm on"
-          disabled={!ready}
-          title={ready ? undefined : "The medicine and who prescribed it are both needed"}
-          onClick={() => {
-            const { formPicked, ...med } = f;
-            onAdd({ ...med, form: med.form || null, timesOfDay: cleanTimes(med.timesOfDay) });
-          }}
-        >
-          Add
-        </button>
-        <button type="button" className="btn-sm" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
-
 // Paste a prescription and have the draft fill itself.
 // docs/gini-flow/27-RX-PASTE-PLAN.md §5.
 //
 // Two states in one inline panel: the textarea, then the review table. Inline
-// because that is this section's idiom — the teaching bar, the add form and the
-// external-medicine form all open in place, and a modal here would be the only
-// one on the screen.
+// because that is this section's idiom — the teaching bar and the add form both
+// open in place, and a modal here would be the only one on the screen.
 //
 // Nothing is saved until "Add". The rows below are a proposal held in the
 // browser; the endpoint that produced them writes nothing at all.
@@ -909,9 +785,6 @@ export default function RxSection({
   const deleteForever = useDeleteItemPermanently(visitId, rowStation);
   const [deleting, setDeleting] = useState(null);
   const decide = useDecideItem(visitId);
-  const addExternal = useAddExternal(visitId);
-  const removeExternal = useRemoveExternal(visitId);
-  const [addingExternal, setAddingExternal] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [pasteResult, setPasteResult] = useState(null);
   const [pasteError, setPasteError] = useState(null);
@@ -931,11 +804,10 @@ export default function RxSection({
   // An open editor holds a dose nothing has been told about yet. The page asks
   // before leaving with one, and clears the flag when this section goes.
   const editorOpen = !!editing;
-  const formOpen = adding || addingExternal;
   useEffect(() => {
     onUnsaved?.("rx", editorOpen);
-    onUnsaved?.("add", formOpen);
-  }, [editorOpen, formOpen, onUnsaved]);
+    onUnsaved?.("add", adding);
+  }, [editorOpen, adding, onUnsaved]);
   useEffect(
     () => () => {
       onUnsaved?.("rx", false);
@@ -1364,74 +1236,6 @@ export default function RxSection({
             + Add medicine
           </button>
         ))}
-
-      {/* Other doctors' prescriptions: shown, never dispensed. */}
-      <div className="cs-head">
-        <h3>🏥 Medicines typed by doctor</h3>
-        <span className="cs-sub">
-          from other doctors · shown on the card, not dispensed by Gini
-        </span>
-      </div>
-      {(data?.external || []).length === 0 && (
-        <div className="cn-empty">None recorded for this patient.</div>
-      )}
-      {!readOnly &&
-        (addingExternal ? (
-          <ExternalMedicineForm
-            onAdd={(med) =>
-              addExternal.mutate(med, {
-                onError: fail,
-                onSuccess: () => setAddingExternal(false),
-              })
-            }
-            onClose={() => setAddingExternal(false)}
-          />
-        ) : (
-          <button
-            type="button"
-            className="btn-sm rx-addbtn"
-            onClick={() => setAddingExternal(true)}
-          >
-            + Type a medicine
-          </button>
-        ))}
-      {(data?.external || []).map((m) => (
-        <div className="rx-ext" key={m.id}>
-          <div className="rx-main">
-            <div className="rx-name">{m.name}</div>
-            <div className="rx-meta">
-              {[m.dose, m.frequency, clockOrTiming(m)].filter(Boolean).join(" · ") || "—"} ·{" "}
-              {m.external_doctor}
-              {m.since_date ? ` · since ${m.since_date}` : ""}
-            </div>
-            {m.instructions && <div className="rx-sub">{m.instructions}</div>}
-          </div>
-          {/* An unchecked interaction must look unchecked. Rendering "no
-              interaction" for a pair nobody has checked would be the most
-              dangerous thing on this screen. */}
-          <span className={`rx-inter${m.clinical_note ? " flagged" : ""}`}>
-            {m.clinical_note ? `⚠ ${m.clinical_note}` : "interaction not checked"}
-          </span>
-          {!readOnly && (
-            <button
-              type="button"
-              className="ra-btn ra-stop"
-              disabled={removeExternal.isPending}
-              aria-label={`Remove ${m.name}`}
-              onClick={() => {
-                if (!window.confirm(`Remove ${m.name} from this patient's typed medicines?`))
-                  return;
-                removeExternal.mutate(m.id, {
-                  onError: fail,
-                  onSuccess: () => onToast(`${m.name} removed`),
-                });
-              }}
-            >
-              Remove
-            </button>
-          )}
-        </div>
-      ))}
 
       <ConfirmModal
         open={!!deleting}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 // Shared "Blocked" pill. Derives everything from the block object returned by
 // usePatientBlockStatus, which the server has already redacted for the caller's
@@ -68,7 +69,11 @@ export default function BlockedBadge({ block, size = "md", onHistory }) {
         }}
       >
         BLOCKED
-        <span style={{ opacity: 0.7 }}>{open ? "▴" : "▾"}</span>
+        {open ? (
+          <ChevronUp size={12} aria-hidden="true" style={{ opacity: 0.7 }} />
+        ) : (
+          <ChevronDown size={12} aria-hidden="true" style={{ opacity: 0.7 }} />
+        )}
       </button>
 
       {open && (

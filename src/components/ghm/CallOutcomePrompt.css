@@ -1,0 +1,143 @@
+.call-outcome__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b45309;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+.call-outcome__chip:hover {
+  background: #fef3c7;
+}
+
+.call-outcome {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1050;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #f59e0b;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  color: #334155;
+  font-size: 14px;
+}
+.call-outcome--list {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.call-outcome__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b45309;
+}
+.call-outcome__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1a2332;
+}
+
+.call-outcome__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+.call-outcome__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: #1a2332;
+}
+.call-outcome__meta {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.call-outcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.call-outcome__btn {
+  padding: 6px 12px;
+  border: 1.5px solid #d1d9e0;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.call-outcome__btn:hover {
+  background: #f8fafc;
+}
+.call-outcome__btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.call-outcome__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.call-outcome__btn--green {
+  border-color: #86efac;
+  color: #047857;
+}
+.call-outcome__btn--red {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.call-outcome__btn--amber {
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.call-outcome__items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.call-outcome__item {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.call-outcome__foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-outcome__btn {
+    transition: none;
+  }
+}
+
+@media print {
+  .call-outcome,
+  .call-outcome__chip {
+    display: none;
+  }
+}

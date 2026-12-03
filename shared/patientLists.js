@@ -39,11 +39,9 @@ export const isRescheduledRow = (row, date) =>
     !!row?.call_reschedule_date ||
     (!!row?.preferred_date && day(row.preferred_date) !== day(row.appointment_date)));
 
-export const isNewRescheduledIntoDay = (row, date) => {
+export const isRescheduledIntoDay = (row, date) => {
   const target = row?.preferred_date || row?.call_reschedule_date;
-  return (
-    isNewOnDate(row, date) && isRescheduledRow(row, date) && !!target && day(target) === day(date)
-  );
+  return isRescheduledRow(row, date) && !!target && day(target) === day(date);
 };
 
 // A blocked patient stays visible on the day list — staff must be able to see
@@ -60,23 +58,23 @@ export const LIST_PREDICATES = {
   new: (r, date) =>
     isNewOnDate(r, date) &&
     !isCancelledRow(r) &&
-    (!isRescheduledRow(r, date) || isNewRescheduledIntoDay(r, date)) &&
+    (!isRescheduledRow(r, date) || isRescheduledIntoDay(r, date)) &&
     !isBlockedRow(r) &&
     !isOnlineRow(r),
   followup: (r, date) =>
     !isNewOnDate(r, date) &&
     !isCancelledRow(r) &&
-    !isRescheduledRow(r, date) &&
+    (!isRescheduledRow(r, date) || isRescheduledIntoDay(r, date)) &&
     !isBlockedRow(r) &&
     !isOnlineRow(r),
   online: (r, date) =>
     isOnlineRow(r) &&
     !isCancelledRow(r) &&
-    (!isRescheduledRow(r, date) || isNewRescheduledIntoDay(r, date)) &&
+    (!isRescheduledRow(r, date) || isRescheduledIntoDay(r, date)) &&
     !isBlockedRow(r),
   cancelled: (r) => isCancelledRow(r),
   rescheduled: (r, date) =>
-    !isCancelledRow(r) && isRescheduledRow(r, date) && !isNewRescheduledIntoDay(r, date),
+    !isCancelledRow(r) && isRescheduledRow(r, date) && !isRescheduledIntoDay(r, date),
 };
 
 export const LIST_IDS = Object.keys(LIST_PREDICATES);

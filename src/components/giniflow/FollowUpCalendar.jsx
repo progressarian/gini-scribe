@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import AnchoredPopover from "../ui/AnchoredPopover.jsx";
 import "./FollowUpCalendar.css";
 
@@ -21,6 +22,13 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const pad = (n) => String(n).padStart(2, "0");
 const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export const monthOf = (iso) => ({ y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1 });
+
+export const monthRange = ({ y, m }) => ({
+  from: isoOf(y, m, 1),
+  to: isoOf(y, m, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()),
+});
 
 const shiftMonth = ({ y, m }, delta) => {
   const next = new Date(Date.UTC(y, m + delta, 1));
@@ -79,6 +87,7 @@ export default function FollowUpCalendar({
   onRetry,
   onSelect,
   onClose,
+  onClear,
 }) {
   const gridRef = useRef(null);
   const minMonth = { y: Number(minDate.slice(0, 4)), m: Number(minDate.slice(5, 7)) - 1 };
@@ -138,7 +147,7 @@ export default function FollowUpCalendar({
               disabled={atStart}
               onClick={() => onViewChange(shiftMonth(view, -1))}
             >
-              ‹
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -146,7 +155,7 @@ export default function FollowUpCalendar({
               aria-label="Next month"
               onClick={() => onViewChange(shiftMonth(view, 1))}
             >
-              ›
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </header>
@@ -247,6 +256,13 @@ export default function FollowUpCalendar({
           {limits?.maxPerDay && <span className="fu-cal__key fu-cal__key--full">Full</span>}
           <span className="fu-cal__key fu-cal__key--sel">Selected</span>
         </footer>
+        {onClear && (
+          <div className="fu-cal__actions">
+            <button type="button" className="fu-cal__clear" onClick={onClear}>
+              Clear date
+            </button>
+          </div>
+        )}
       </div>
     </AnchoredPopover>
   );

@@ -106,15 +106,6 @@ export const useCloseWithoutDoctor = () =>
         .data,
   );
 
-export const useAddProposal = () =>
-  useMoAction(
-    async ({ visitId, ...proposal }) =>
-      (await api.post(`${base}/${visitId}/proposals`, proposal)).data,
-  );
-
-export const useWithdrawProposal = () =>
-  useMoAction(async (id) => (await api.delete(`${base}/proposals/${id}`)).data);
-
 // The plan autosaves, so it must not invalidate the queue on every keystroke.
 export function useSavePlan() {
   const patchPatient = usePatchMoPatient();

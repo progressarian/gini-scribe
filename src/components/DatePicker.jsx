@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import AnchoredPopover from "./ui/AnchoredPopover.jsx";
 import useDismissOnOutside from "../hooks/useDismissOnOutside.js";
 
@@ -199,7 +200,7 @@ export default function DatePicker({
               lineHeight: 1,
             }}
           >
-            📅
+            <CalendarDays size={14} aria-hidden="true" />
           </span>
           <span id={id ? `${id}-value` : undefined}>{value ? fmtDisplay(value) : placeholder}</span>
         </button>
@@ -280,7 +281,7 @@ export default function DatePicker({
                   style={navBtnStyle(canPrevYear)}
                   aria-label="Previous year"
                 >
-                  «
+                  <ChevronsLeft size={16} aria-hidden="true" />
                 </button>
               ) : null}
               <button
@@ -290,7 +291,7 @@ export default function DatePicker({
                 style={navBtnStyle(canPrev)}
                 aria-label="Previous month"
               >
-                ‹
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
               <div style={{ fontSize: 13, fontWeight: 800, color: "#0f172a" }}>
                 {MONTH_NAMES[view.getMonth()]} {view.getFullYear()}
@@ -302,7 +303,7 @@ export default function DatePicker({
                 style={navBtnStyle(canNext)}
                 aria-label="Next month"
               >
-                ›
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
               {yearNav ? (
                 <button
@@ -312,7 +313,7 @@ export default function DatePicker({
                   style={navBtnStyle(canNextYear)}
                   aria-label="Next year"
                 >
-                  »
+                  <ChevronsRight size={16} aria-hidden="true" />
                 </button>
               ) : null}
             </div>
@@ -467,9 +468,9 @@ function navBtnStyle(enabled) {
     background: enabled ? "#fff" : "#f8fafc",
     color: enabled ? "#475569" : "#cbd5e1",
     cursor: enabled ? "pointer" : "not-allowed",
-    fontSize: 16,
-    fontWeight: 800,
-    lineHeight: 1,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
     padding: 0,
   };
 }

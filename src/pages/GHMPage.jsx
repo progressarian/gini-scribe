@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
 import {
   ArrowRight,
+  ArrowUp,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -9,6 +10,8 @@ import {
   Download,
   FileText,
   FolderOpen,
+  Hospital,
+  House,
   MapPin,
   Maximize2,
   Minimize2,
@@ -52,6 +55,8 @@ import { capacityNote, PATIENT_TYPES } from "../../shared/slotCapacity";
 import { useOverLimitConfirm } from "../components/booking/OverLimitDialog";
 import ConsultantSlotsPanel from "../components/ghm/ConsultantSlotsPanel";
 import DecidedRequests from "../components/ghm/DecidedRequests";
+import CallOutcomePrompt from "../components/ghm/CallOutcomePrompt";
+import PreferredDateCell from "../components/ghm/PreferredDateCell";
 import { exportWatiWorkbook } from "../lib/ghmWatiExport.js";
 import { CAPABILITIES as CAP, hasAnyCapability, hasCapability } from "../../shared/permissions";
 import ConfirmModal from "../components/ui/ConfirmModal.jsx";
@@ -440,11 +445,16 @@ function HomeSampleChip({ row }) {
   const collected = row.home_sample_status !== "not_collected";
   return (
     <span className={`home-sample-chip${collected ? " is-collected" : ""}`}>
+      {row.home_sample_status === "ghm" ? (
+        <Hospital size={11} aria-hidden="true" />
+      ) : (
+        <House size={11} aria-hidden="true" />
+      )}
       {row.home_sample_status === "ghm"
-        ? "🏥 Came to GHM"
+        ? "Came to GHM"
         : collected
-          ? `🏠 Collected · ${[row.home_sample?.by, istClock(row.home_sample?.at)].filter(Boolean).join(" ")}`
-          : "🏠 Not collected yet"}
+          ? `Collected · ${[row.home_sample?.by, istClock(row.home_sample?.at)].filter(Boolean).join(" ")}`
+          : "Not collected yet"}
     </span>
   );
 }
@@ -2343,7 +2353,9 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                 <div className="cdlg__line">{fmtDateTime(confirmChg.changed_at)}</div>
                 <span className="chg-field">{confirmChg.field_label}</span>
                 <div className="cdlg__notes">
-                  {confirmChg.old_value || "—"} → {confirmChg.new_value || "—"}
+                  {confirmChg.old_value || "—"}{" "}
+                  <ArrowRight size={12} aria-label="changed to" className="cdlg__arrow" />{" "}
+                  {confirmChg.new_value || "—"}
                 </div>
               </div>
               <div className="cdlg__hint">This action cannot be undone.</div>
@@ -3735,6 +3747,7 @@ export default function GHMPage() {
                   </button>
                 </>
               )}
+              <CallOutcomePrompt />
               <button
                 type="button"
                 className={`btn btn--ghost ${fullscreen ? "btn--on" : ""}`}
@@ -4103,7 +4116,10 @@ export default function GHMPage() {
                       {showApptDate && <th style={{ width: 120 }}>Appointment</th>}
                       {showBookedOn && (
                         <th style={{ width: 150 }} title="Oldest booking first">
-                          Booked On ↑
+                          <span className="th-sort">
+                            Booked On
+                            <ArrowUp size={12} aria-label="oldest first" />
+                          </span>
                         </th>
                       )}
                       {showBookedOn && (
@@ -4683,14 +4699,12 @@ export default function GHMPage() {
 
                             {/* Preferred date — date the patient wants (editable) */}
                             <td>
-                              <DatePicker
-                                value={row.preferred_date || ""}
+                              <PreferredDateCell
+                                value={row.preferred_date}
+                                patientId={row.patient_id}
                                 onChange={(v) => changePreferredDate(row, v)}
                                 disabled={rowLocked}
-                                minDate={todayStr()}
-                                closedWeekdays={CLOSED_WEEKDAYS}
-                                placeholder="—"
-                                style={CELL_DATE_STYLE}
+                                title={lockTitle}
                               />
                             </td>
 

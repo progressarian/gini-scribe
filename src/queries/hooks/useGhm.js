@@ -10,6 +10,7 @@ import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import { qk } from "../keys";
 import { availabilityQuery, notifyApproval, patientKey } from "../../lib/slotAvailability";
+import { FOLLOW_UP_LOAD_KEY } from "./useFollowUpLoad";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -266,6 +267,7 @@ export function useCallClaim() {
     // Releasing the flag writes the session row, so the open History panel is
     // stale the moment the claim clears.
     queryClient.invalidateQueries({ queryKey: qk.ghm.any.callSessions });
+    queryClient.invalidateQueries({ queryKey: qk.ghm.any.unloggedCalls });
   };
   const claim = useMutation({
     mutationFn: async (appointmentId) => {
@@ -291,6 +293,17 @@ export function useCallClaim() {
     onSettled: invalidate,
   });
   return { claim, release, takeOver };
+}
+
+export function useUnloggedCalls(enabled = true) {
+  return useQuery({
+    queryKey: qk.ghm.unloggedCalls(),
+    queryFn: async () => arr((await api.get("/api/call-sessions/unlogged")).data),
+    enabled,
+    staleTime: 10_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
 }
 
 export function useCallAttempts(appointmentId) {
@@ -448,6 +461,17 @@ const SLOT_COUNT_FIELDS = [
   "status",
 ];
 
+const BOOKED_CALL_FIELDS = [
+  ["call_status", "call_status"],
+  ["call_status_any", "call_status"],
+  ["call_date", "call_date"],
+  ["call_made_by", "call_made_by"],
+];
+
+const BOOKING_FIELDS = ["booking_status", "time_slot", "preferred_time_slot"];
+
+const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 export function usePatchAppointment(listKey, applyOptimistic) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -465,6 +489,16 @@ export function usePatchAppointment(listKey, applyOptimistic) {
       queryClient.setQueryData(listKey, (old) => applyOptimistic(old, id, field, value));
       return { previous };
     },
+    onSuccess: (data, { id, field }) => {
+      if (!BOOKING_FIELDS.includes(field) || data?.booking_status !== "booked") return;
+      if (!data.call_status || String(data.call_date || "").slice(0, 10) !== istToday()) return;
+      queryClient.setQueryData(listKey, (old) =>
+        BOOKED_CALL_FIELDS.reduce(
+          (acc, [to, from]) => applyOptimistic(acc, id, to, data[from]),
+          old,
+        ),
+      );
+    },
     onError: (e, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(listKey, ctx.previous);
       // A rejected edit must say why — the optimistic cell has just snapped
@@ -480,9 +514,10 @@ export function usePatchAppointment(listKey, applyOptimistic) {
       // The optimistic cell is already correct, so the list is only marked
       // stale — it refetches on the next focus, not under the edit.
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.list, refetchType: "none" });
-      if (field === "call_status") {
+      if (field === "call_status" || BOOKING_FIELDS.includes(field)) {
         queryClient.invalidateQueries({ queryKey: qk.ghm.any.activeCalls });
         queryClient.invalidateQueries({ queryKey: qk.ghm.any.callSessions });
+        queryClient.invalidateQueries({ queryKey: qk.ghm.any.unloggedCalls });
       }
       queryClient.invalidateQueries({
         queryKey: qk.ghm.any.categoryCounts,
@@ -490,6 +525,8 @@ export function usePatchAppointment(listKey, applyOptimistic) {
       });
       if (SLOT_COUNT_FIELDS.includes(field))
         queryClient.invalidateQueries({ queryKey: qk.ghm.any.slotCounts });
+      if (field === "preferred_date")
+        queryClient.invalidateQueries({ queryKey: FOLLOW_UP_LOAD_KEY });
     },
   });
 }
@@ -532,7 +569,13 @@ export function useLogCallAttempt() {
       const { data } = await api.post("/api/call-attempts", body);
       return data;
     },
-    [qk.ghm.any.attemptCounts, qk.ghm.any.callAttempts, qk.ghm.any.activeCalls, qk.ghm.any.list],
+    [
+      qk.ghm.any.attemptCounts,
+      qk.ghm.any.callAttempts,
+      qk.ghm.any.activeCalls,
+      qk.ghm.any.list,
+      qk.ghm.any.unloggedCalls,
+    ],
   );
 }
 

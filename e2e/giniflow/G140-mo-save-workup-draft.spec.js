@@ -47,8 +47,6 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     await tests.getByRole("textbox", { name: /Staff note/ }).fill("fasting sample");
 
     await page.locator(".mo-plan").fill("Half a plan");
-    await page.getByPlaceholder("Medicine", { exact: true }).fill("Metformin");
-    await page.getByPlaceholder("Why").fill("awaiting reports");
 
     const bar = page.locator(".mo-actions");
     await expect(bar.getByRole("status")).toHaveText("Unsaved changes");
@@ -66,8 +64,6 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     await page.reload();
 
     await expect(page.locator(".mo-plan")).toHaveValue("Half a plan");
-    await expect(page.getByPlaceholder("Medicine", { exact: true })).toHaveValue("Metformin");
-    await expect(page.getByPlaceholder("Why")).toHaveValue("awaiting reports");
     await expect(tests.locator(".tst-bar")).toContainText("1 tests");
     await expect(tests.locator(".tst-custom")).toContainText(custom);
     await expect(tests.getByRole("textbox", { name: /Staff note/ })).toHaveValue("fasting sample");
@@ -90,7 +86,7 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     await cleared;
     await page.reload();
 
-    await expect(page.getByPlaceholder("Medicine", { exact: true })).toHaveValue("Metformin");
+    await expect(page.locator(".mo-plan")).toHaveValue("Half a plan");
     await expect(tests.locator(".tst-bar")).toHaveCount(0);
   });
 

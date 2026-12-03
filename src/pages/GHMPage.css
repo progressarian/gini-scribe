@@ -2449,7 +2449,9 @@ a.pcell__ph:hover {
 
 .home-sample-chip {
   align-self: flex-start;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: 4px;
   padding: 1px 8px;
   border-radius: 999px;
@@ -2491,4 +2493,18 @@ a.pcell__ph:hover {
 .chg-tbl th.chg-tbl__pt {
   z-index: 4;
   background: #f1f5f9;
+}
+
+.home-sample-chip svg {
+  flex: none;
+}
+
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cdlg__arrow {
+  vertical-align: -2px;
 }

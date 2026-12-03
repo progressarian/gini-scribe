@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { IST_TODAY } from "./statusEngine.js";
-import { NOT_LAB_ONLY, borrowedFollowUp } from "../ghmDayWindow.js";
+import { NOT_LAB_ONLY, borrowedFollowUp, preferredSuperseded } from "../ghmDayWindow.js";
 import { isClosedDay } from "../../../shared/followUp.js";
 
 const TTL_MS = 30_000;
@@ -71,16 +71,25 @@ export async function setFollowUpLimits(
 }
 
 const LOAD_SQL = `
-  WITH dues AS (
-    SELECT a.patient_id, a.appointment_date AS set_on, a.own_follow_up_date AS due, 1 AS source_rank
+  WITH follow_ups AS (
+    SELECT a.patient_id, a.appointment_date AS set_on,
+           CASE WHEN a.preferred_date IS NOT NULL AND NOT ${preferredSuperseded("a")}
+                THEN a.preferred_date ELSE a.own_follow_up_date END AS due
       FROM appointments a
-     WHERE a.own_follow_up_date BETWEEN $1::date AND $2::date
+     WHERE (a.own_follow_up_date BETWEEN $1::date AND $2::date
+            OR a.preferred_date BETWEEN $1::date AND $2::date)
+       AND a.own_follow_up_date IS NOT NULL
        AND a.patient_id IS NOT NULL
        AND a.appointment_date IS NOT NULL
        AND COALESCE(a.status, '') <> 'cancelled'
        AND COALESCE(a.booking_status, '') <> 'cancelled'
        AND ${NOT_LAB_ONLY("a")}
        AND NOT ${borrowedFollowUp("a")}
+  ),
+  dues AS (
+    SELECT f.patient_id, f.set_on, f.due, 1 AS source_rank
+      FROM follow_ups f
+     WHERE f.due BETWEEN $1::date AND $2::date
     UNION ALL
     SELECT v.patient_id, v.visit_date, cp.next_visit_date, 0
       FROM giniflow_care_plans cp
@@ -131,7 +140,14 @@ async function countsBetween(db, from, to, patientId) {
   return Object.fromEntries(rows.map((r) => [r.day, r.n]));
 }
 
-export async function followUpLoad({ from, to, visitId } = {}, db = pool) {
+const patientParam = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw fail(400, "Unknown patient.");
+  return n;
+};
+
+export async function followUpLoad({ from, to, visitId, patientId } = {}, db = pool) {
   if (!DAY.test(String(from || "")) || !DAY.test(String(to || ""))) {
     throw fail(400, "Choose the dates to show.");
   }
@@ -139,11 +155,12 @@ export async function followUpLoad({ from, to, visitId } = {}, db = pool) {
   if (span < 0 || span > MAX_RANGE_DAYS) {
     throw fail(400, `Show at most ${MAX_RANGE_DAYS} days at a time.`);
   }
-  const [limits, patientId] = await Promise.all([
+  const excluded = patientParam(patientId);
+  const [limits, visitPatient] = await Promise.all([
     getFollowUpLimits(db),
     patientOfVisit(db, visitId),
   ]);
-  return { limits, days: await countsBetween(db, from, to, patientId) };
+  return { limits, days: await countsBetween(db, from, to, visitPatient ?? excluded) };
 }
 
 const longDay = (iso) =>
