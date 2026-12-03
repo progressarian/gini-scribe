@@ -1333,12 +1333,6 @@ export const giniflowWorkupDraftSchema = z.object({
   custom: z.array(giniflowCustomTestSchema).max(40),
   urgency: z.enum(["today", "tomorrow", "next_visit"]),
   teamNote: z.string().max(TEAM_NOTE_MAX),
-  proposal: z.object({
-    medicineName: z.string().max(200),
-    fromDose: z.string().max(100),
-    toDose: z.string().max(100),
-    reason: z.string().max(500),
-  }),
   diagnosis: z.object({
     name: z.string().max(500),
     status: z.string().max(60),
@@ -1491,6 +1485,10 @@ export const giniflowComplaintSchema = z.object({
 
 export const giniflowAdviceSchema = z.object({
   advice: z.string().max(4000).nullish(),
+});
+
+export const giniflowRxNotesSchema = z.object({
+  notes: z.string().max(4000, "Keep notes under 4000 characters").nullish(),
 });
 
 export const giniflowHistorySchema = z.object({

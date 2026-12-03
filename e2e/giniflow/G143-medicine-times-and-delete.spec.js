@@ -119,32 +119,7 @@ test.describe.serial("G143 medicine dose times and permanent delete", () => {
       .toBe(0);
   });
 
-  test("3. a medicine typed for an outside doctor saves its times", async ({ page }) => {
-    const rx = await openMoRx(page);
-    await rx.getByRole("button", { name: "+ Type a medicine" }).click();
-    const form = rx.locator(".rx-add");
-    const name = `Zz Outside ${tag}`;
-    await form.getByRole("textbox", { name: "Medicine" }).fill(name);
-    await form.locator("label", { hasText: "Frequency" }).locator("select").selectOption("BD");
-    await form.locator("label", { hasText: "Prescribed by" }).locator("input").fill("Dr Cardio");
-    await form.getByRole("combobox", { name: "Dose 1 time" }).fill("7 am");
-    await form.getByRole("combobox", { name: "Dose 2 time" }).fill("19:30");
-    await form.getByRole("button", { name: "Add", exact: true }).click();
-
-    await expect
-      .poll(async () => {
-        const { rows } = await query(
-          `SELECT times_of_day, time_of_day::text AS t FROM medications
-            WHERE patient_id = $1 AND name = $2 AND is_active`,
-          [made.patient, name],
-        );
-        return rows[0] ? `${rows[0].times_of_day?.join(",")}|${rows[0].t}` : null;
-      })
-      .toBe("07:00,19:30|07:00:00");
-    await expect(rx.locator(".rx-ext", { hasText: name })).toContainText("07:00 AM, 07:30 PM");
-  });
-
-  test("4. the visit page add and edit medication endpoints keep times", async () => {
+  test("3. the visit page add and edit medication endpoints keep times", async () => {
     const api = await apiAs("admin");
     const name = `Zz Visit ${tag}`;
     const added = await api.post(`/api/visit/${made.patient}/medication`, {

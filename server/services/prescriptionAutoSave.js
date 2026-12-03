@@ -12,6 +12,7 @@ import { datedFollowUp, followUpDueDate } from "../../shared/followUp.js";
 import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
+import { appointmentRxNotes } from "./giniflow/visitRxNotes.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 
@@ -376,10 +377,11 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
   const patient = patientR.rows[0];
   if (!patient) return null;
   const appt = apptR.rows[0] || null;
-  const [complaints, history, advice, floorNextVisit] = await Promise.all([
+  const [complaints, history, advice, rxNotes, floorNextVisit] = await Promise.all([
     appointmentComplaints(pid, appt?.id),
     appointmentHistory(appt?.id),
     appointmentAdvice(appt?.id),
+    appointmentRxNotes(appt?.id),
     appointmentNextVisit(appt?.id),
   ]);
 
@@ -468,6 +470,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     complaints: complaints.map((c) => c.label),
     history,
     advice,
+    rxNotes,
     activeMeds: activeMedsR.rows,
     latestVitals,
     prevVitals,

@@ -256,6 +256,7 @@ const RECEPTION_CAPABILITIES = [
   C.FLOW_STATION,
   C.FLOW_STATION_VITALS,
   C.OBT_OPS,
+  C.GHM_SLOT_ASSIGN,
   C.GINIFLOW_VIEW,
   C.GINIFLOW_BOARD,
   // No GINIFLOW_MANAGE_QUEUE: rearranging the floor is the coordinator's job.

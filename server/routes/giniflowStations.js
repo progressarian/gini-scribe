@@ -71,6 +71,7 @@ import {
   giniflowComplaintSchema,
   giniflowHistorySchema,
   giniflowAdviceSchema,
+  giniflowRxNotesSchema,
   giniflowProposalDecisionSchema,
   giniflowSuggestionDecisionSchema,
   giniflowSuggestionSaveSchema,
@@ -254,6 +255,7 @@ import {
   saveVisitHistory,
 } from "../services/giniflow/visitComplaints.js";
 import { getVisitAdvice, saveVisitAdvice } from "../services/giniflow/visitAdvice.js";
+import { getVisitRxNotes, saveVisitRxNotes } from "../services/giniflow/visitRxNotes.js";
 import {
   getDraft,
   seedDraftFromRegimen,
@@ -738,6 +740,7 @@ router.get("/giniflow/follow-up-load", async (req, res) => {
         from: req.query.from,
         to: req.query.to,
         visitId: req.query.visitId || null,
+        patientId: req.query.patientId || null,
       }),
     );
   } catch (e) {
@@ -906,6 +909,30 @@ router.put(
       );
     } catch (e) {
       doctorError(res, e, "Gini Flow advice");
+    }
+  },
+);
+
+router.get("/giniflow/stations/doctor/:visitId/rx-notes", doctorGate, async (req, res) => {
+  try {
+    res.json(await getVisitRxNotes(req.params.visitId));
+  } catch (e) {
+    doctorError(res, e, "Gini Flow Rx notes");
+  }
+});
+
+router.put(
+  "/giniflow/stations/doctor/:visitId/rx-notes",
+  doctorGate,
+  requireOwnVisit,
+  validate(giniflowRxNotesSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await saveVisitRxNotes(req.params.visitId, req.body.notes, req.doctor?.doctor_id ?? null),
+      );
+    } catch (e) {
+      doctorError(res, e, "Gini Flow Rx notes");
     }
   },
 );
@@ -3376,6 +3403,29 @@ router.put(
       );
     } catch (e) {
       handleError(res, e, "Gini Flow MO plan");
+    }
+  },
+);
+
+router.get("/giniflow/stations/mo/:visitId/rx-notes", moGate, async (req, res) => {
+  try {
+    res.json(await getVisitRxNotes(req.params.visitId));
+  } catch (e) {
+    handleError(res, e, "Gini Flow MO Rx notes");
+  }
+});
+
+router.put(
+  "/giniflow/stations/mo/:visitId/rx-notes",
+  moGate,
+  validate(giniflowRxNotesSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await saveVisitRxNotes(req.params.visitId, req.body.notes, req.doctor?.doctor_id ?? null),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow MO Rx notes");
     }
   },
 );

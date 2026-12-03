@@ -1,0 +1,68 @@
+.pref-date {
+  position: relative;
+  min-width: 130px;
+}
+.pref-date__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 26px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.pref-date__btn svg {
+  flex: none;
+  color: #64748b;
+}
+.pref-date__btn.is-empty {
+  color: #64748b;
+}
+.pref-date__btn:hover:not(:disabled) {
+  border-color: #93c5fd;
+}
+.pref-date__btn:focus-visible,
+.pref-date__clear:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.pref-date__btn:disabled {
+  background: #f8fafc;
+  cursor: not-allowed;
+}
+.pref-date__clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.pref-date__clear:hover {
+  background: #e2e8f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pref-date__btn {
+    transition: none;
+  }
+}

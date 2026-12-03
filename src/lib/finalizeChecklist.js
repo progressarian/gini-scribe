@@ -9,7 +9,6 @@ const SUGGESTION_LABEL = {
 
 export function unsentEntries({
   picked = [],
-  proposal,
   tableUnsaved = false,
   historyUnsaved = false,
   unwrittenDiagnoses = [],
@@ -17,10 +16,6 @@ export function unsentEntries({
   const entries = [];
   if (picked.length)
     entries.push(`${plural(picked.length, "test")} selected but not ordered — press Confirm`);
-  if (proposal?.medicineName?.trim())
-    entries.push(
-      `Medicine suggestion for ${proposal.medicineName.trim()} typed but not sent — press Suggest`,
-    );
   if (tableUnsaved)
     entries.push("Vitals & biomarkers table has unsaved edits — press Save to include them");
   if (historyUnsaved)
