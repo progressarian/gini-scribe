@@ -101,7 +101,7 @@ test.describe.serial("G143 medicine dose times and permanent delete", () => {
 
     await del.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText(`Delete ${name} permanently?`)).toBeVisible();
+    await expect(dialog.getByText(`Delete or hold ${name}?`)).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(rx.getByText(name).first()).toBeVisible();

@@ -310,6 +310,11 @@ export function navHiddenForRole(role) {
   return ROLE_NAV_HIDDEN[normalizeRole(role)] || [];
 }
 
+export function navOffersPath(role, path) {
+  const allowlist = navAllowlistForRole(role);
+  return (!allowlist || allowlist.includes(path)) && !navHiddenForRole(role).includes(path);
+}
+
 export function isPathHiddenForRole(role, pathname) {
   return navHiddenForRole(role).some((p) => pathname === p || pathname.startsWith(p + "/"));
 }

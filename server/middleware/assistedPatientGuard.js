@@ -38,6 +38,7 @@ const MEDICINE_REQUEST = `${DOCTOR_STATION}/medicine-requests`;
 const RULES = [
   { prefix: "/api/auth", open: true },
   { prefix: "/api/home-stats", open: true },
+  { prefix: "/api/notifications", open: true },
   { prefix: "/api/doctors", open: true, readOnly: true },
   { prefix: "/api/ai/complete", open: true, exact: true },
   { prefix: "/api/ai/transcribe", open: true, exact: true },

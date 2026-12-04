@@ -32,7 +32,7 @@ export { defaultTimeFor };
 const ITEM_COLUMNS = `id, visit_id, source_medication_id, medicine_name, pharmacy_match,
   composition, dose, previous_dose, frequency, timing, timing_category, timing_categories,
   time_of_day::text AS time_of_day, times_of_day, route, form, duration, reason,
-  patient_instruction, change_type, stop_reason, resume_on::text AS resume_on,
+  patient_instruction, change_type, stop_reason, resume_on::text AS resume_on, hold_until,
   drug_class, sort_order,
   proposed_by, approval_status, decided_by, decided_at, decision_note,
   (SELECT COALESCE(d.short_name, d.name) FROM doctors d WHERE d.id = proposed_by) AS proposed_by_name`;
@@ -83,7 +83,12 @@ export async function getDraft(visitId, db = pool) {
               EXISTS (SELECT 1 FROM pharmacy_medicine_requests r
                        WHERE r.visit_id = giniflow_rx_items.visit_id
                          AND UPPER(BTRIM(r.medicine_name)) = UPPER(BTRIM(giniflow_rx_items.medicine_name))
-                     ) AS typed_by_doctor
+                     ) AS typed_by_doctor,
+              (EXISTS (SELECT 1 FROM medicine_collections mc
+                        WHERE mc.medication_id = giniflow_rx_items.source_medication_id)
+                OR EXISTS (SELECT 1 FROM pharmacy_bill_med_outcomes o
+                            WHERE o.medication_id = giniflow_rx_items.source_medication_id)
+              ) AS pharmacy_history
          FROM giniflow_rx_items WHERE visit_id = $1 ORDER BY sort_order, created_at`,
       [visitId],
     ),
@@ -402,12 +407,12 @@ export async function removeItem(itemId, db = pool) {
   return { removed: rows[0].id };
 }
 
-export async function deleteItemPermanently(itemId, db = pool) {
+export async function deleteItemPermanently(itemId, actorId = null, db = pool) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
     const { rows } = await client.query(
-      `SELECT i.id, i.medicine_name, m.id AS medication_id
+      `SELECT i.id, i.visit_id, i.medicine_name, m.id AS medication_id, v.patient_id
          FROM giniflow_rx_items i
          JOIN giniflow_visits v ON v.id = i.visit_id
          LEFT JOIN medications m
@@ -417,27 +422,25 @@ export async function deleteItemPermanently(itemId, db = pool) {
       [itemId],
     );
     if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
-    const { medication_id: medicationId, medicine_name: name } = rows[0];
-
-    if (medicationId) {
-      const { rows: history } = await client.query(
-        `SELECT EXISTS (SELECT 1 FROM medicine_collections WHERE medication_id = $1)
-             OR EXISTS (SELECT 1 FROM pharmacy_bill_med_outcomes WHERE medication_id = $1)
-             AS dispensed`,
-        [medicationId],
-      );
-      if (history[0].dispensed) {
-        throw Object.assign(
-          new Error(
-            `${name} has pharmacy history and cannot be deleted permanently — stop it instead`,
-          ),
-          { status: 409 },
-        );
-      }
-    }
+    const { medication_id: medicationId, visit_id: visitId, patient_id: patientId } = rows[0];
 
     await client.query(`DELETE FROM giniflow_rx_items WHERE id = $1`, [itemId]);
-    if (medicationId) await client.query(`DELETE FROM medications WHERE id = $1`, [medicationId]);
+    if (medicationId) {
+      await client.query(
+        `INSERT INTO medication_deletions
+           (medication_id, patient_id, medicine_name, visit_id, rx_item_id, deleted_by,
+            medication, collections, outcomes)
+         SELECT m.id, m.patient_id, m.name, $2, $3, $4, to_jsonb(m),
+                COALESCE((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.collected_date)
+                            FROM medicine_collections c WHERE c.medication_id = m.id), '[]'),
+                COALESCE((SELECT jsonb_agg(to_jsonb(o) ORDER BY o.decided_at)
+                            FROM pharmacy_bill_med_outcomes o WHERE o.medication_id = m.id), '[]')
+           FROM medications m
+          WHERE m.id = $1 AND m.patient_id = $5`,
+        [medicationId, visitId, itemId, actorId, patientId],
+      );
+      await client.query(`DELETE FROM medications WHERE id = $1`, [medicationId]);
+    }
     await client.query("COMMIT");
     return { removed: itemId, chartRemoved: !!medicationId };
   } catch (e) {
@@ -448,12 +451,24 @@ export async function deleteItemPermanently(itemId, db = pool) {
   }
 }
 
-export async function pauseItem(itemId, weeks, db = pool) {
+export async function pauseItem(itemId, { weeks = null, until = "date" } = {}, db = pool) {
+  if (until === "date" && !(Number.isInteger(weeks) && weeks > 0)) {
+    throw Object.assign(new Error("Choose how many weeks to hold the medicine for"), {
+      status: 400,
+    });
+  }
   const { rows } = await db.query(
-    `UPDATE giniflow_rx_items
-        SET change_type = 'paused', resume_on = CURRENT_DATE + ($2::int * 7), updated_at = NOW()
-      WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
-    [itemId, weeks],
+    `UPDATE giniflow_rx_items i
+        SET change_type = 'paused',
+            hold_until = $3,
+            resume_on = CASE
+              WHEN $3 = 'date' THEN CURRENT_DATE + ($2::int * 7)
+              WHEN $3 = 'next_visit' THEN (SELECT cp.next_visit_date FROM giniflow_care_plans cp
+                                             WHERE cp.visit_id = i.visit_id)
+              END,
+            updated_at = NOW()
+      WHERE i.id = $1 RETURNING ${ITEM_COLUMNS}`,
+    [itemId, until === "date" ? weeks : null, until],
   );
   if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
   return rows[0];
@@ -476,7 +491,8 @@ export async function stopItem(itemId, reason, db = pool) {
 export async function resumeItem(itemId, db = pool) {
   const { rows } = await db.query(
     `UPDATE giniflow_rx_items
-        SET change_type = 'continued', resume_on = NULL, stop_reason = NULL, updated_at = NOW()
+        SET change_type = 'continued', resume_on = NULL, hold_until = NULL, stop_reason = NULL,
+            updated_at = NOW()
       WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
     [itemId],
   );
