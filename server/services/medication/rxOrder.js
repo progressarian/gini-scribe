@@ -111,8 +111,8 @@ export async function applyStandardOrder(db, visitId, { force = false } = {}) {
   return { applied: true };
 }
 
-export async function moveRxItem(itemId, direction, db = pool) {
-  if (!["up", "down"].includes(direction)) throw httpError(400, "Choose up or down");
+export async function moveRxItem(itemId, { direction, toItemId } = {}, db = pool) {
+  if (!toItemId && !["up", "down"].includes(direction)) throw httpError(400, "Choose up or down");
   return inTransaction(async (client) => {
     const { rows: found } = await client.query(
       `SELECT id, visit_id FROM giniflow_rx_items WHERE id = $1`,
@@ -127,9 +127,10 @@ export async function moveRxItem(itemId, direction, db = pool) {
     );
     const ids = rows.map((r) => r.id);
     const from = ids.indexOf(found[0].id);
-    const to = direction === "up" ? from - 1 : from + 1;
-    if (to < 0 || to >= ids.length) return { visitId, moved: false };
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    const to = toItemId ? ids.indexOf(toItemId) : direction === "up" ? from - 1 : from + 1;
+    if (toItemId && to < 0) throw httpError(400, "That medicine is not on this prescription");
+    if (to < 0 || to >= ids.length || to === from) return { visitId, moved: false };
+    ids.splice(to, 0, ...ids.splice(from, 1));
     await renumber(client, ids);
     await client.query(`UPDATE giniflow_visits SET rx_order_manual = TRUE WHERE id = $1`, [
       visitId,
