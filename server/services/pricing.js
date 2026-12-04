@@ -5,11 +5,18 @@ import { applyDiscounts } from "./billing/lineDiscounts.js";
 import { isHomeCollectionVisit } from "./giniflow/homeCollection.js";
 import { HOME_COLLECTION_CODE } from "../../shared/billingVocab.js";
 import { paise } from "../../shared/labPayment.js";
+import { FLAT } from "./giniflow/labCatalog.js";
+import { TEST_MATCHES_SQL } from "./billing/testMatch.js";
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 
 export const catalogBasePriceSql = (alias) =>
-  `COALESCE((SELECT i.base_price FROM service_items i
+  `COALESCE((SELECT CASE WHEN count(DISTINCT ai.id) = 1 THEN min(ai.base_price) END
+               FROM service_item_aliases a
+               JOIN service_items ai ON ai.id = a.service_item_id AND ai.is_active
+                AND ai.kind = 'test' AND ai.test_catalog_id IS NOT NULL
+              WHERE a.flat_name = ${FLAT(`${alias}.test_name`)}),
+            (SELECT i.base_price FROM service_items i
               WHERE i.test_catalog_id = ${alias}.id AND i.is_active), ${alias}.price)`;
 
 const categoryRateSql = (itemExpr, schemeParam, dateParam) => `(
@@ -25,23 +32,52 @@ const categoryRateSql = (itemExpr, schemeParam, dateParam) => `(
    ORDER BY (r.scheme_code = s.code) DESC, r.valid_from DESC
    LIMIT 1)`;
 
-export async function testPricesFor(testNames, schemeCode = null, db = pool, date = indiaToday()) {
+async function billedTestPrices(testNames, schemeCode, db, date) {
   const names = [...new Set((testNames || []).filter(Boolean))];
-  if (!names.length) return {};
+  if (!names.length) return [];
 
   const { rows } = await db.query(
-    `SELECT c.test_name, COALESCE(i.base_price, c.price) AS base,
+    `WITH m AS (${TEST_MATCHES_SQL("$1::text[]")})
+     SELECT DISTINCT ON (c.test_name)
+            c.test_name, i.id AS item_id, i.test_catalog_id = c.id AS own_item,
+            COALESCE(i.base_price, c.price) AS base,
             CASE WHEN i.id IS NULL OR $2::text IS NULL THEN NULL
                  ELSE ${categoryRateSql("i.id", "$2", "$3")} END AS scheme
        FROM giniflow_test_catalog c
-       LEFT JOIN service_items i ON i.test_catalog_id = c.id AND i.is_active
-      WHERE c.test_name = ANY($1::text[])`,
+       LEFT JOIN m ON m.test_name = c.test_name
+       LEFT JOIN service_items i
+         ON i.test_catalog_id = COALESCE(m.catalog_id, c.id) AND i.is_active
+      WHERE c.test_name = ANY($1::text[])
+      ORDER BY c.test_name, i.id`,
     [names, schemeCode, date],
   );
+  return rows.map((r) => ({
+    name: r.test_name,
+    itemId: r.item_id,
+    ownItem: !!r.own_item,
+    price: num(r.scheme ?? r.base),
+  }));
+}
 
-  const out = {};
-  for (const r of rows) out[r.test_name] = num(r.scheme ?? r.base);
-  return out;
+export async function testPricesFor(testNames, schemeCode = null, db = pool, date = indiaToday()) {
+  const rows = await billedTestPrices(testNames, schemeCode, db, date);
+  return Object.fromEntries(rows.map((r) => [r.name, r.price]));
+}
+
+export async function orderTestPricesFor(
+  testNames,
+  schemeCode = null,
+  db = pool,
+  date = indiaToday(),
+) {
+  const rows = await billedTestPrices(testNames, schemeCode, db, date);
+  const chargedBy = new Map();
+  for (const r of [...rows].sort((a, b) => b.ownItem - a.ownItem || a.name.localeCompare(b.name))) {
+    if (r.itemId != null && !chargedBy.has(r.itemId)) chargedBy.set(r.itemId, r.name);
+  }
+  return Object.fromEntries(
+    rows.map((r) => [r.name, r.itemId == null || chargedBy.get(r.itemId) === r.name ? r.price : 0]),
+  );
 }
 
 export const consultationRateJoinSql = ({ scheme, doctor, visitType, date }) => `

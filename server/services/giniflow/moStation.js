@@ -14,6 +14,7 @@ import { getSlaConfig, budgetLookup } from "./board.js";
 import {
   catalogBasePriceSql,
   testPricesFor,
+  orderTestPricesFor,
   testCategoriesFor,
   schemeForVisit,
   withHomeDiscount,
@@ -793,7 +794,7 @@ export async function orderTests(
 
     const priceOf = await withHomeDiscount(
       visitId,
-      await testPricesFor(catalogueNames, schemeCode, client),
+      await orderTestPricesFor(catalogueNames, schemeCode, client),
       client,
     );
     const uncatalogued = catalogueNames.filter((name) => priceOf[name] === undefined);

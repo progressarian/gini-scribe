@@ -11,15 +11,7 @@ import {
   TESTS_OPTIONAL_SQL,
   openTestVisitIds,
 } from "./testsHold.js";
-import {
-  LAB_STATION,
-  assertStationFree,
-  busyStations,
-  busyElsewhere,
-  busyReason,
-  withVisitLock,
-  revertStart,
-} from "./stationLock.js";
+import { withVisitLock, revertStart } from "./stationLock.js";
 import { publish } from "./eventHub.js";
 import { asViewableUpload } from "../officeToPdf.js";
 import { CHECKED_IN_SQL, assertCheckedIn } from "./stepSql.js";
@@ -398,10 +390,6 @@ export async function getLabQueue(
     (r) => r.sample_status !== SENT_OUTSIDE && !(room === LAB_ROOMS.PROCESSING && r.is_outsourced),
   );
 
-  const busy = await busyStations(
-    db,
-    rows.map((r) => r.visit_id),
-  );
   const outsourced = await outsourcedTestNames(db, [
     ...rows.flatMap((r) => (r.tests || []).map((t) => t.name)),
     ...healthray.flatMap((h) => h.tests || []),
@@ -438,7 +426,6 @@ export async function getLabQueue(
   });
   const orders = rows.map((r) => {
     const paid = opensLabGate(r.payment_status);
-    const elsewhere = busyElsewhere(busy, r.visit_id, LAB_STATION);
     const collected = r.collected_info || null;
     const homeCollected = collected?.site === "home";
     const released = homeCollected && r.release_request?.status === "approved";
@@ -450,7 +437,6 @@ export async function getLabQueue(
       HOME_FROM_STATUSES.includes(r.sample_status) &&
       (!room || room === LAB_ROOMS.COLLECTION) &&
       !r.cancel_held;
-    const startHeld = next?.to === "drawing" && !!elsewhere;
     const fromDate = carried.includes(r.visit_id) ? r.visit_date : null;
     const stillDue = r.tests_optional && !NEVER_CAME.includes(r.current_status);
     const finished = !stillDue && FINISHED.includes(r.current_status);
@@ -478,7 +464,7 @@ export async function getLabQueue(
       releaseRequest: homeCollected ? r.release_request || null : null,
       bucket: SAMPLE_STATUS_TO_BUCKET[r.sample_status] || "pending",
       steps: stepsFor(r.sample_status, paid, moving),
-      nextAction: startHeld ? null : next,
+      nextAction: next,
       blockedReason: !paid
         ? released
           ? `Payment pending — ₹${outstandingOf(r)}; admin approved releasing the report`
@@ -491,10 +477,7 @@ export async function getLabQueue(
               : r.payment_status === "insurance_claim"
                 ? `Insurance claim submitted — waiting for approval (₹${outstandingOf(r)} outstanding)`
                 : `Waiting for reception to clear payment — ₹${outstandingOf(r)} outstanding`
-        : startHeld
-          ? busyReason(elsewhere)
-          : null,
-      heldElsewhere: startHeld,
+        : null,
       canCancelStart: r.sample_status === "drawing" && (!room || room === LAB_ROOMS.COLLECTION),
       canCancel: !!r.can_cancel && !r.cancel_held,
       cancelStage: orderCancelStage({
@@ -519,8 +502,7 @@ export async function getLabQueue(
         : COLUMN_NAME[columnForStatus(r.current_status)] ||
           STATUS_LABEL[r.current_status] ||
           r.current_status,
-      collectable: !inStationRoom(r) && !NEVER_CAME.includes(r.current_status) && !elsewhere,
-      busyAt: elsewhere ? busyReason(elsewhere) : null,
+      collectable: !NEVER_CAME.includes(r.current_status),
       homeCollection: !!r.home_collection,
       homeCollectable,
       collectedAtSite: collected?.site ?? null,
@@ -826,13 +808,8 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
     [visitDate, q, LAB_ONLY_DOCTOR, hideLabOnly],
   );
 
-  const busy = await busyStations(
-    db,
-    rows.map((r) => r.visit_id),
-  );
   return rows.map((r) => {
     const counts = { pending: r.pending, partial: r.partial, reported: r.reported };
-    const elsewhere = r.on_floor ? busyElsewhere(busy, r.visit_id, LAB_STATION) : null;
     const cases = (r.case_list || []).map((c) => {
       const idx = stageIndex(c);
       const onFloor = idx > healthrayStage(c);
@@ -912,10 +889,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
         : false,
       inARoom: r.on_floor ? inStationRoom(r) : false,
       finished: r.on_floor ? FINISHED.includes(r.current_status) : false,
-      collectable: r.on_floor
-        ? !inStationRoom(r) && !NEVER_CAME.includes(r.current_status) && !elsewhere
-        : true,
-      busyAt: elsewhere ? busyReason(elsewhere) : null,
+      collectable: r.on_floor ? !NEVER_CAME.includes(r.current_status) : true,
       awaitingResults:
         r.on_floor &&
         !FINISHED.includes(r.current_status) &&
@@ -931,37 +905,17 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
   });
 }
 
-async function assertPatientIsFree(db, visitId, what) {
+async function assertPatientOnFloor(db, visitId, what) {
   if (!visitId) return;
   const { rows } = await db.query(
-    `SELECT v.current_status, p.name,
-            ${ROOM_SOURCE_SQL("v")} AS room_source,
-            (SELECT string_agg(t.test_name, ', ' ORDER BY t.test_name)
-               FROM giniflow_lab_orders mo
-               JOIN giniflow_lab_order_tests t ON t.lab_order_id = mo.id
-              WHERE mo.visit_id = v.id AND mo.kind = 'machine' AND mo.urgency = 'today'
-                AND mo.sample_status = 'in_progress') AS on_machine
+    `SELECT v.current_status, p.name
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
       WHERE v.id = $1`,
     [visitId],
   );
   if (!rows.length) return;
-  const { current_status: status, name, room_source: roomSource, on_machine: onMachine } = rows[0];
-  if (onMachine) {
-    throw Object.assign(
-      new Error(`${name} is on the ${onMachine} right now — ${what} once the test is finished`),
-      { status: 409 },
-    );
-  }
-  if (IN_A_ROOM.includes(status) && roomSource !== "healthray") {
-    throw Object.assign(
-      new Error(
-        `${name} is with another station right now (${STATUS_LABEL[status] || status}) — ${what} once they are free`,
-      ),
-      { status: 409 },
-    );
-  }
+  const { current_status: status, name } = rows[0];
   if (NEVER_CAME.includes(status)) {
     throw Object.assign(new Error(`${name} has left the floor — ${what} is no longer possible`), {
       status: 409,
@@ -1184,8 +1138,7 @@ export async function advanceSample(
 
     if (to === "drawing") {
       if (visitId) await assertCheckedIn(client, visitId);
-      await assertPatientIsFree(client, visitId, "start the collection");
-      await assertStationFree(client, visitId, LAB_STATION, "start the collection");
+      await assertPatientOnFloor(client, visitId, "start the collection");
       if (visitId) await resumeVisitTx(client, visitId, { actorId, actorRole: "lab" });
     }
     if (to === "sample_collected") {
@@ -1197,7 +1150,7 @@ export async function advanceSample(
           { status: 409 },
         );
       }
-      if (!drawnAtBench) await assertPatientIsFree(client, visitId, "collect the sample");
+      if (!drawnAtBench) await assertPatientOnFloor(client, visitId, "collect the sample");
     }
     if (!UNDRAWN_SAMPLE_STATUSES.includes(to) && to !== "sample_collected") {
       assertSampleDrawn({ kind: "lab", sample_status: from });
@@ -1846,7 +1799,7 @@ export async function markLabCaseAction(
 
   if ((action === "sample_taken" || action === "drawing_started") && !undo && !drawnAtBench) {
     const what = action === "drawing_started" ? "start the collection" : "collect the sample";
-    await assertPatientIsFree(db, resolvedVisitId, what);
+    await assertPatientOnFloor(db, resolvedVisitId, what);
     if (!(await isLabOnlyVisit(db, resolvedVisitId))) {
       await assertLabBillingCleared(db, resolvedVisitId);
     }
@@ -1897,7 +1850,6 @@ export async function markLabCaseAction(
   const { rows } =
     action === "drawing_started" && resolvedVisitId
       ? await withVisitLock(db, async (client) => {
-          await assertStationFree(client, resolvedVisitId, LAB_STATION, "start the collection");
           await resumeVisitTx(client, resolvedVisitId, { actorId, actorRole: "lab" });
           return recordAction(client);
         })

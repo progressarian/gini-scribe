@@ -1,4 +1,4 @@
-import { testPricesFor, withHomeDiscount } from "../pricing.js";
+import { orderTestPricesFor, withHomeDiscount } from "../pricing.js";
 
 export async function repriceOpenLabOrders(client, visitId) {
   const { rows: billed } = await client.query(
@@ -28,7 +28,7 @@ export async function repriceOpenLabOrders(client, visitId) {
     const names = order.tests.map((t) => t.name);
     const priceOf = await withHomeDiscount(
       visitId,
-      await testPricesFor(names, order.scheme_code, client),
+      await orderTestPricesFor(names, order.scheme_code, client),
       client,
     );
     const changed = order.tests.filter(
