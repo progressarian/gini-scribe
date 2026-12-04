@@ -10314,3 +10314,28 @@
   margin-left: 6px;
   vertical-align: middle;
 }
+
+.rx-hold-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.rx-hold-field select {
+  flex: 1;
+  font: inherit;
+  font-weight: 400;
+  min-height: 32px;
+  padding: 0 8px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #0f172a;
+}
+.rx-hold-field select:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}

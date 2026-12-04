@@ -278,7 +278,7 @@ test.describe.serial("V03 MO — prescriptions works only the patients assigned 
     await expect(page.getByText(/^Saved \d/)).toBeVisible();
     const nav = page.getByRole("navigation").first();
     await expect(nav.getByRole("link", { name: /OPD|GF Stations|Find/ })).toHaveCount(0);
-    expect([...new Set(refused)].sort()).toEqual(["/api/conversations", "/api/lab-requests"]);
+    expect([...new Set(refused)]).toEqual([]);
 
     await gotoReady(page, "/", () => page.getByText(mine.name).first());
     await expect(page.getByText(unassigned.name)).toHaveCount(0);

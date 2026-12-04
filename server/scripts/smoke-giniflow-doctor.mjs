@@ -668,7 +668,7 @@ if (rxPatient) {
     medicineName: "Lipaglyn 4mg",
     changeType: "continued",
   });
-  await rx.pauseItem(paused.id, 2);
+  await rx.pauseItem(paused.id, { weeks: 2 });
 
   let draft = await rx.getDraft(visitId);
   check("the draft holds every row", draft.items.length === 4, `${draft.items.length}`);

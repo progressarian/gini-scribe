@@ -158,10 +158,11 @@ export const useResumeItem = (visitId, station = "doctor") =>
 export const usePauseItem = (visitId, station = "doctor") =>
   useDraftMutation(
     visitId,
-    async ({ itemId, weeks }) =>
+    async ({ itemId, weeks, until = "date" }) =>
       (
         await api.post(`/api/giniflow/stations/${station}/prescription/items/${itemId}/pause`, {
-          weeks,
+          until,
+          weeks: until === "date" ? weeks : null,
         })
       ).data,
   );

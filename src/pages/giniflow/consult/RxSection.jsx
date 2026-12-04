@@ -142,11 +142,53 @@ const RX_VOICE_EXAMPLES = [
 const CHANGE_CHIP = {
   new: { cls: "ch-new", label: "🆕 Added this visit" },
   changed: { cls: "ch-changed", label: "↑ Changed" },
-  paused: { cls: "ch-paused", label: "⏸ Paused" },
+  paused: { cls: "ch-paused", label: "⏸ On hold" },
   stopped: { cls: "ch-stopped", label: "✕ Stopped" },
 };
 
-const PAUSE_OPTIONS = [1, 2, 4, 6, 8, 12];
+const HOLD_OPTIONS = [
+  ["1", "1 week"],
+  ["2", "2 weeks"],
+  ["4", "4 weeks"],
+  ["6", "6 weeks"],
+  ["8", "8 weeks"],
+  ["12", "12 weeks"],
+  ["next_visit", "Until next visit"],
+  ["indefinite", "Until the doctor resumes it"],
+];
+
+const holdRequest = (choice) =>
+  choice === "next_visit" || choice === "indefinite"
+    ? { until: choice }
+    : { until: "date", weeks: Number(choice) };
+
+const holdLabel = (item) => {
+  if (item.hold_until === "indefinite") return "⏸ On hold until resumed";
+  if (item.hold_until === "next_visit")
+    return item.resume_on
+      ? `⏸ On hold until next visit (${dateText(item.resume_on)})`
+      : "⏸ On hold until next visit";
+  return item.resume_on ? `⏸ On hold until ${dateText(item.resume_on)}` : "⏸ On hold";
+};
+
+const dateText = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+function HoldSelect({ value, onChange, ...props }) {
+  return (
+    <select {...props} value={value} onChange={(e) => onChange(e.target.value)}>
+      {HOLD_OPTIONS.map(([key, label]) => (
+        <option key={key} value={key}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 function MedicineTypeSelect({ value, onChange, placeholder, ...props }) {
   return (
@@ -183,7 +225,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
     form: medicineTypeFor({ form: item.form, name: item.medicine_name }),
   });
   const [stopping, setStopping] = useState(false);
-  const [pauseWeeks, setPauseWeeks] = useState(2);
+  const [holdFor, setHoldFor] = useState("2");
   const [stopReason, setStopReason] = useState("");
   const set = (f) => (e) => setForm((p) => ({ ...p, [f]: e.target.value }));
 
@@ -293,21 +335,19 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
           </button>
           {/* Pause and stop are different clinical acts: a pause keeps the
               medicine and a resume date, a stop ends it. */}
-          <div className="ep-pause-wrap" role="group" aria-label="Pause this medicine">
-            <select
+          <div className="ep-pause-wrap" role="group" aria-label="Hold this medicine">
+            <HoldSelect
               className="ep-pause-weeks"
-              value={pauseWeeks}
-              onChange={(e) => setPauseWeeks(Number(e.target.value))}
-              aria-label="How long to pause for"
+              value={holdFor}
+              onChange={setHoldFor}
+              aria-label="How long to hold for"
+            />
+            <button
+              type="button"
+              className="btn-sm ep-pause"
+              onClick={() => onPause(holdRequest(holdFor))}
             >
-              {PAUSE_OPTIONS.map((w) => (
-                <option key={w} value={w}>
-                  {w === 1 ? "1 week" : `${w} weeks`}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="btn-sm ep-pause" onClick={() => onPause(pauseWeeks)}>
-              Pause
+              Hold
             </button>
           </div>
           <button type="button" className="btn-sm ep-stop" onClick={() => setStopping(true)}>
@@ -784,6 +824,7 @@ export default function RxSection({
   const update = useUpdateItem(visitId, rowStation);
   const deleteForever = useDeleteItemPermanently(visitId, rowStation);
   const [deleting, setDeleting] = useState(null);
+  const [deleteHoldFor, setDeleteHoldFor] = useState("2");
   const decide = useDecideItem(visitId);
   const [pasting, setPasting] = useState(false);
   const [pasteResult, setPasteResult] = useState(null);
@@ -1052,7 +1093,11 @@ export default function RxSection({
                     </span>
                   )}{" "}
                   {item.medicine_name}
-                  {chip && <span className={`rx-chip ${chip.cls}`}>{chip.label}</span>}
+                  {chip && (
+                    <span className={`rx-chip ${chip.cls}`}>
+                      {item.change_type === "paused" ? holdLabel(item) : chip.label}
+                    </span>
+                  )}
                   {item.typed_by_doctor && (
                     <span
                       className="rx-chip ch-adjusted"
@@ -1157,11 +1202,15 @@ export default function RxSection({
                         <button
                           type="button"
                           className="ra-btn ra-pause"
+                          title="Hold for 2 weeks — open Edit for other durations"
                           onClick={() =>
-                            pause.mutate({ itemId: item.id, weeks: 2 }, { onError: fail })
+                            pause.mutate(
+                              { itemId: item.id, ...holdRequest("2") },
+                              { onError: fail },
+                            )
                           }
                         >
-                          Pause
+                          Hold 2 wks
                         </button>
                       )}
                       {item.change_type !== "stopped" && (
@@ -1181,9 +1230,11 @@ export default function RxSection({
                       type="button"
                       className="ra-btn ra-stop"
                       aria-label={`Delete ${item.medicine_name} permanently`}
-                      title="Delete permanently — asks before deleting"
+                      title="Delete permanently or hold — asks first"
                       onClick={() => {
                         deleteForever.reset();
+                        pause.reset();
+                        setDeleteHoldFor("2");
                         setDeleting(item);
                       }}
                     >
@@ -1204,8 +1255,8 @@ export default function RxSection({
                   setEditing(null);
                 }}
                 onCancel={() => setEditing(null)}
-                onPause={(weeks) => {
-                  pause.mutate({ itemId: item.id, weeks }, { onError: fail });
+                onPause={(hold) => {
+                  pause.mutate({ itemId: item.id, ...hold }, { onError: fail });
                   setEditing(null);
                 }}
                 onStop={(reason) => {
@@ -1239,7 +1290,7 @@ export default function RxSection({
 
       <ConfirmModal
         open={!!deleting}
-        title={deleting ? `Delete ${deleting.medicine_name} permanently?` : ""}
+        title={deleting ? `Delete or hold ${deleting.medicine_name}?` : ""}
         message={
           deleting && (
             <>
@@ -1250,21 +1301,50 @@ export default function RxSection({
                   : ""}
               </strong>
               <br />
+              <strong>Delete permanently</strong> —{" "}
               {deleting.source_medication_id
-                ? "This removes the medicine from this prescription and from the patient's medicine chart. It will not appear in their history and this cannot be undone. If the patient was taking it, use Stop instead so a record is kept."
-                : "This removes the medicine from this prescription. This cannot be undone."}
+                ? "removes it from this prescription and from the patient's medicine chart. It will not appear in their history and this cannot be undone."
+                : "removes it from this prescription. This cannot be undone."}
+              {deleting.pharmacy_history &&
+                " The pharmacy has already given this medicine; that dispensing record is kept in the audit log."}
+              <br />
+              <strong>Hold instead</strong> — keeps it on the chart, marked on hold, so it can be
+              resumed when needed.
+              <label className="rx-hold-field">
+                Hold for
+                <HoldSelect
+                  value={deleteHoldFor}
+                  onChange={setDeleteHoldFor}
+                  disabled={deleteForever.isPending || pause.isPending}
+                />
+              </label>
             </>
           )
         }
         confirmLabel="Delete permanently"
-        busy={deleteForever.isPending}
+        secondaryLabel="Hold instead"
+        busy={deleteForever.isPending || pause.isPending}
         error={
           deleteForever.isError
             ? deleteForever.error?.response?.data?.error ||
               "The medicine was not deleted. Try again."
-            : null
+            : pause.isError
+              ? pause.error?.response?.data?.error || "The medicine was not put on hold. Try again."
+              : null
         }
         onCancel={() => setDeleting(null)}
+        onSecondary={() =>
+          pause.mutate(
+            { itemId: deleting.id, ...holdRequest(deleteHoldFor) },
+            {
+              onSuccess: () => {
+                onToast(`${deleting.medicine_name} put on hold`);
+                if (editing === deleting.id) setEditing(null);
+                setDeleting(null);
+              },
+            },
+          )
+        }
         onConfirm={() =>
           deleteForever.mutate(deleting.id, {
             onSuccess: () => {

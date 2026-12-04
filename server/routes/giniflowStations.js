@@ -1164,7 +1164,7 @@ router.delete(
   requireOwnRxItem,
   async (req, res) => {
     try {
-      res.json(await deleteItemPermanently(req.params.itemId));
+      res.json(await deleteItemPermanently(req.params.itemId, req.doctor?.doctor_id ?? null));
     } catch (e) {
       doctorError(res, e, "Gini Flow delete medicine permanently");
     }
@@ -1178,7 +1178,7 @@ router.post(
   validate(giniflowRxPauseSchema),
   async (req, res) => {
     try {
-      res.json(await pauseItem(req.params.itemId, req.body.weeks));
+      res.json(await pauseItem(req.params.itemId, req.body));
     } catch (e) {
       doctorError(res, e, "Gini Flow pause medicine");
     }
@@ -3179,7 +3179,7 @@ router.delete(
   requireMoEditingRow,
   async (req, res) => {
     try {
-      res.json(await deleteItemPermanently(req.params.itemId));
+      res.json(await deleteItemPermanently(req.params.itemId, req.doctor?.doctor_id ?? null));
     } catch (e) {
       doctorError(res, e, "Gini Flow MO delete medicine permanently");
     }
@@ -3193,7 +3193,7 @@ router.post(
   validate(giniflowRxPauseSchema),
   async (req, res) => {
     try {
-      res.json(await pauseItem(req.params.itemId, req.body.weeks));
+      res.json(await pauseItem(req.params.itemId, req.body));
     } catch (e) {
       doctorError(res, e, "Gini Flow MO pause medicine");
     }

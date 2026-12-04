@@ -1635,9 +1635,15 @@ export const giniflowRxDecisionSchema = z.object({
   note: z.string().trim().max(500).nullish(),
 });
 
-export const giniflowRxPauseSchema = z.object({
-  weeks: z.number().int().min(1).max(52),
-});
+export const giniflowRxPauseSchema = z
+  .object({
+    until: z.enum(["date", "next_visit", "indefinite"]).default("date"),
+    weeks: z.number().int().min(1).max(52).nullish(),
+  })
+  .refine((v) => v.until !== "date" || v.weeks, {
+    message: "Choose how many weeks to hold the medicine for",
+    path: ["weeks"],
+  });
 
 // Stopping a medicine is a clinical decision the pharmacy and the patient both
 // see; it carries its reason for the same reason a block does (GF-18).

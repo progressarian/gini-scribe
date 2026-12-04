@@ -40,6 +40,7 @@ import NavMenu from "./NavMenu";
 import {
   PAGE_CAPABILITIES,
   navAllowlistForRole,
+  navOffersPath,
   navHiddenForRole,
   homeForRole,
 } from "../config/routes";
@@ -546,7 +547,9 @@ export default function AppLayout() {
     },
     staleTime: 30_000,
     refetchInterval: 60_000,
-    enabled: hasAnyCapability(currentDoctor?.role, C["/lab-requests"]),
+    enabled:
+      hasAnyCapability(currentDoctor?.role, C["/lab-requests"]) &&
+      navOffersPath(currentDoctor?.role, "/lab-requests"),
   });
   const labRequestCount = labRequestCountQuery.data || 0;
 
@@ -577,7 +580,9 @@ export default function AppLayout() {
     },
     staleTime: 15_000,
     refetchInterval: 30_000,
-    enabled: hasAnyCapability(currentDoctor?.role, C["/reception-inbox"]),
+    enabled:
+      hasAnyCapability(currentDoctor?.role, C["/reception-inbox"]) &&
+      navOffersPath(currentDoctor?.role, "/reception-inbox"),
   });
   const receptionCount = receptionCountQuery.data || 0;
   const approvalsWaiting = useApprovalsWaiting().total;
