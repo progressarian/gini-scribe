@@ -469,6 +469,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-summary-block p{margin:0}
 .rx-summary-block p+p{margin-top:6px}
 .rx-summary-tests{margin-top:8px;padding-top:8px;border-top:1px solid var(--tlb)}
+.rx-body>.rx-summary-block--tests:not(:first-child){margin-top:16px}
 .rx-summary-tests-title{font-size:var(--fs-label);font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--tl);margin-bottom:5px}
 .rx-summary-tests-list{display:flex;flex-wrap:wrap;gap:4px}
 .rx-summary-test-chip{font-size:var(--fs-label);font-weight:600;padding:2px 8px;border-radius:10px;background:var(--bg);border:1px solid var(--tlb);color:var(--ink2)}
@@ -1106,21 +1107,11 @@ function buildPrescriptionHtml(data = {}) {
   </div>
 
   <div class="rx-body">
-    ${
-      orderedTests.length > 0
-        ? `<div class="rx-summary-block rx-summary-block--tests">
-             <div class="rx-summary-tests">
-               <div class="rx-summary-tests-title">Investigations ordered</div>
-               <div class="rx-summary-tests-list">${orderedTests.map((t) => `<span class="rx-summary-test-chip">${escape(typeof t === "string" ? t : t.name || t.test || String(t))}</span>`).join("")}</div>
-             </div>
-           </div>`
-        : ""
-    }
+    ${diagnosisSection}
 
     ${
-      complaints.length > 0
-        ? `<div class="rx-section-title">Complaints / Symptoms</div>
-           <div class="rx-complaints">${complaints.map((c) => escape(c)).join(", ")}</div>`
+      needsAdmission
+        ? `<div class="rx-admit" role="note">ADMISSION ADVISED — the doctor has advised that the patient be admitted to hospital.</div>`
         : ""
     }
 
@@ -1141,16 +1132,25 @@ function buildPrescriptionHtml(data = {}) {
           : ""
     }
 
+    ${vitalsListHtml(data.rxParameters, escape)}
 
     ${
-      needsAdmission
-        ? `<div class="rx-admit" role="note">ADMISSION ADVISED — the doctor has advised that the patient be admitted to hospital.</div>`
+      complaints.length > 0
+        ? `<div class="rx-section-title">Complaints / Symptoms</div>
+           <div class="rx-complaints">${complaints.map((c) => escape(c)).join(", ")}</div>`
         : ""
     }
 
-    ${diagnosisSection}
-
-    ${vitalsListHtml(data.rxParameters, escape)}
+    ${
+      orderedTests.length > 0
+        ? `<div class="rx-summary-block rx-summary-block--tests">
+             <div class="rx-summary-tests">
+               <div class="rx-summary-tests-title">Investigations ordered</div>
+               <div class="rx-summary-tests-list">${orderedTests.map((t) => `<span class="rx-summary-test-chip">${escape(typeof t === "string" ? t : t.name || t.test || String(t))}</span>`).join("")}</div>
+             </div>
+           </div>`
+        : ""
+    }
 
     ${
       goals.length > 0
