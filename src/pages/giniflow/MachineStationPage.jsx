@@ -125,11 +125,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
               .join(" · ")}
           </span>
           <TeamNote note={order.teamNote} />
-          {order.blockedReason && (
-            <span className="mc-blocked">
-              {order.heldElsewhere ? "🔒" : "⏸"} {order.blockedReason}
-            </span>
-          )}
+          {order.blockedReason && <span className="mc-blocked">⏸ {order.blockedReason}</span>}
         </span>
         <span className="mc-right">
           <span className={`sp ${MACHINE_RUNGS.find((r) => r.key === order.stage)?.pill || ""}`}>
@@ -267,9 +263,7 @@ function TestPane({
               {order.cancelHeld ? (
                 <CancelHeldBadge />
               ) : order.blockedReason ? (
-                <div className="dp-hint lab-blocked">
-                  {order.heldElsewhere ? "🔒" : "⏸"} {order.blockedReason}
-                </div>
+                <div className="dp-hint lab-blocked">⏸ {order.blockedReason}</div>
               ) : order.nextAction ? (
                 <>
                   <div className="dp-hint">

@@ -42,13 +42,7 @@ import {
   labStepsAreManual,
   bloodBeforeMachine,
 } from "../../../shared/manualFloor.js";
-import {
-  assertStationFree,
-  busyStations,
-  busyElsewhere,
-  busyReason,
-  revertStart,
-} from "./stationLock.js";
+import { revertStart } from "./stationLock.js";
 import { publish } from "./eventHub.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
@@ -129,26 +123,17 @@ const assertMachineInStation = (catalogue, machineId, station) => {
   }
   throw Object.assign(new Error("That test does not belong to this station"), { status: 403 });
 };
-async function assertPatientIsFree(db, visitId, what) {
+async function assertPatientOnFloor(db, visitId, what) {
   if (!visitId) return;
   const { rows } = await db.query(
-    `SELECT v.current_status, p.name,
-            ${ROOM_SOURCE_SQL("v")} AS room_source
+    `SELECT v.current_status, p.name
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
       WHERE v.id = $1`,
     [visitId],
   );
   if (!rows.length) return;
-  const { current_status: status, name, room_source: roomSource } = rows[0];
-  if (IN_A_ROOM.includes(status) && roomSource !== "healthray") {
-    throw Object.assign(
-      new Error(
-        `${name} is with another station right now (${STATUS_LABEL[status] || status}) — ${what} once they are free`,
-      ),
-      { status: 409 },
-    );
-  }
+  const { current_status: status, name } = rows[0];
   if (NEVER_CAME.includes(status)) {
     throw Object.assign(
       new Error(`${name} has left the floor — ${what} is no longer possible today`),
@@ -322,11 +307,6 @@ async function loadDayMachineOrders(visitDate, search, db) {
     [visitDate, search, LAB_ONLY_DOCTOR, labStepsAreManual(), carried],
   );
 
-  const busy = await busyStations(
-    db,
-    rows.map((r) => r.visit_id),
-  );
-
   const all = rows.map((r) => {
     const paid = opensLabGate(r.payment_status);
     const stage = stageOf(r.sample_status);
@@ -334,13 +314,11 @@ async function loadDayMachineOrders(visitDate, search, db) {
     const next = nextMachineStep(stage);
     const finished = NEVER_CAME.includes(r.current_status);
     const inARoom = IN_A_ROOM.includes(r.current_status) && r.room_source !== "healthray";
-    const free = !inARoom && !finished;
+    const free = !finished;
     const hasEvidence = !!r.report_doc_id || !!r.has_values || !!r.report_file_url;
     const starting = next?.advanceTo === "in_progress";
     const needsVitals = starting && !r.lab_only && !r.vitals_recorded;
     const needsBloodFirst = starting && bloodBeforeMachine() && r.blood_not_drawn;
-    const ownStation = machineFor(catalogue, machineId)?.station || "machine_room";
-    const elsewhere = starting ? busyElsewhere(busy, r.visit_id, ownStation) : null;
     const blockedReason = !paid
       ? r.payment_status === "insurance_claim"
         ? `Insurance claim submitted — waiting for approval (₹${outstandingOf(r)} outstanding)`
@@ -349,17 +327,13 @@ async function loadDayMachineOrders(visitDate, search, db) {
         ? "Vitals not recorded yet — the patient goes to vitals first"
         : needsBloodFirst
           ? "Blood not drawn yet — Lab 1 collects before the machine"
-          : elsewhere
-            ? busyReason(elsewhere)
-            : next?.needsPatient && !free
-              ? finished
-                ? "Patient has left the floor"
-                : `In the ${(COLUMN_NAME[columnForStatus(r.current_status)] || "").toLowerCase()} room — call once free`
-              : (next?.key === "done" || next?.key === "reported") &&
-                  !hasEvidence &&
-                  !machineHandsOver(catalogue, machineId)
-                ? "Type the values in or attach the report to finish this test"
-                : null;
+          : next?.needsPatient && finished
+            ? "Patient has left the floor"
+            : (next?.key === "done" || next?.key === "reported") &&
+                !hasEvidence &&
+                !machineHandsOver(catalogue, machineId)
+              ? "Type the values in or attach the report to finish this test"
+              : null;
 
     return {
       orderId: r.id,
@@ -384,7 +358,6 @@ async function loadDayMachineOrders(visitDate, search, db) {
       steps: railFor(stage),
       nextAction: next && !blockedReason ? { to: next.advanceTo, label: next.advanceLabel } : null,
       blockedReason,
-      heldElsewhere: paid && !needsVitals && !needsBloodFirst && !!elsewhere,
       hasReport: !!r.report_doc_id || !!r.report_file_url,
       hasValues: !!r.has_values,
       canMarkDone: hasEvidence,
@@ -818,7 +791,7 @@ export async function advanceMachineTest(
     const rung = machineRungFor(toStage);
     if (rung?.needsPatient) {
       await assertCheckedIn(client, row.visit_id);
-      await assertPatientIsFree(client, row.visit_id, rung.actionNoun);
+      await assertPatientOnFloor(client, row.visit_id, rung.actionNoun);
     }
     const catalogue = await getMachines(client);
     const orderMachine = machineOf(
@@ -827,13 +800,6 @@ export async function advanceMachineTest(
     );
     assertMachineInStation(catalogue, orderMachine, station);
     if (toStage === "in_progress") {
-      const machine = machineFor(catalogue, orderMachine);
-      await assertStationFree(
-        client,
-        row.visit_id,
-        machine?.station || "machine_room",
-        `start the ${machine?.name || "test"}`,
-      );
       await assertReadyToStart(client, row.visit_id, catalogue, orderMachine);
       await assertMachineFree(client, orderMachine, row.visit_date, orderId);
       await resumeVisitTx(client, row.visit_id, { actorId, actorRole: "lab" });
