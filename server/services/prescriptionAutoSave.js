@@ -14,6 +14,7 @@ import { appointmentComplaints, appointmentHistory } from "./giniflow/visitCompl
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
 import { appointmentRxText } from "./giniflow/visitRxText.js";
 import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
+import { appointmentOrderedTests } from "./giniflow/visitOrderedTests.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 
@@ -378,14 +379,16 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
   const patient = patientR.rows[0];
   if (!patient) return null;
   const appt = apptR.rows[0] || null;
-  const [complaints, history, advice, rxText, floorNextVisit, stationRxItems] = await Promise.all([
-    appointmentComplaints(pid, appt?.id),
-    appointmentHistory(appt?.id),
-    appointmentAdvice(appt?.id),
-    appointmentRxText(appt?.id),
-    appointmentNextVisit(appt?.id),
-    appointmentRxItems(appt?.id),
-  ]);
+  const [complaints, history, advice, rxText, floorNextVisit, stationRxItems, floorTests] =
+    await Promise.all([
+      appointmentComplaints(pid, appt?.id),
+      appointmentHistory(appt?.id),
+      appointmentAdvice(appt?.id),
+      appointmentRxText(appt?.id),
+      appointmentNextVisit(appt?.id),
+      appointmentRxItems(appt?.id),
+      appointmentOrderedTests(appt?.id),
+    ]);
 
   const doctor = (await rxDoctorFor(appt?.doctor_name)) || { name: "" };
 
@@ -476,6 +479,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     referralNote: rxText.referral ?? null,
     monitoringNote: floorNextVisit?.monitoringNote ?? null,
     needsAdmission: !!floorNextVisit?.needsAdmission,
+    floorTests,
     activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
     latestVitals,
     prevVitals,
