@@ -170,10 +170,11 @@ export const usePauseItem = (visitId, station = "doctor") =>
 export const useMoveItem = (visitId, station = "doctor") =>
   useDraftMutation(
     visitId,
-    async ({ itemId, direction }) =>
+    async ({ itemId, direction, toItemId }) =>
       (
         await api.post(`/api/giniflow/stations/${station}/prescription/items/${itemId}/move`, {
           direction,
+          toItemId,
         })
       ).data,
   );
