@@ -6,6 +6,7 @@ import {
   scannedBillSuggestion,
 } from "../services/billing/scannedBillReports.js";
 import { requireCapability } from "../middleware/auth.js";
+import { removeOrderedLine } from "../services/billing/orderedLineRemoval.js";
 import { getBillTestsDue } from "../services/giniflow/testsDue.js";
 import { validate, validateQuery } from "../middleware/validate.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
@@ -414,7 +415,9 @@ router.post(
   desk,
   validate(billingLineRemoveSchema, BILLING_DESK_LABELS),
   run("Remove bill line", 200, (req) =>
-    bills.removeLine(req.params.billId, req.params.lineId, req.body, ctx(req)),
+    req.body.cancel_reason
+      ? removeOrderedLine(req.params.billId, req.params.lineId, req.body, ctx(req))
+      : bills.removeLine(req.params.billId, req.params.lineId, req.body, ctx(req)),
   ),
 );
 

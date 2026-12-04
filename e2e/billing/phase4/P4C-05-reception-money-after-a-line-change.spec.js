@@ -18,6 +18,8 @@ const bills = await import("../../../server/services/billing/bills.js");
 const payments = await import("../../../server/services/billing/payments.js");
 const shifts = await import("../../../server/services/billing/cashShifts.js");
 const visitLines = await import("../../../server/services/billing/visitLines.js");
+const { removeOrderedLine } =
+  await import("../../../server/services/billing/orderedLineRemoval.js");
 const labStation = await import("../../../server/services/giniflow/labStation.js");
 const reception = await import("../../../server/services/giniflow/receptionStation.js");
 const labPayment = await import("../../../shared/labPayment.js");
@@ -140,7 +142,13 @@ const lineFor = async (billId, itemId) =>
   (await bills.readBill(billId, db)).lines.find((line) => line.service_item_id === itemId);
 
 const removeItem = async (billId, itemId, reason = "not today") =>
-  bills.removeLine(billId, (await lineFor(billId, itemId)).id, { reason }, desk, db);
+  removeOrderedLine(
+    billId,
+    (await lineFor(billId, itemId)).id,
+    { reason, cancel_reason: "patient_declined" },
+    desk,
+    db,
+  );
 
 const setQuantity = async (billId, itemId, quantity) =>
   bills.changeQuantity(billId, (await lineFor(billId, itemId)).id, { quantity }, desk, db);
@@ -169,42 +177,33 @@ test.describe.serial("P4C-05 reception money after a line change", () => {
     await query(`DELETE FROM cash_shifts WHERE user_id = $1`, [USERS.reception.id]).catch(() => {});
   });
 
-  test("1. removing a test line from a paid draft shuts the gate at once", async () => {
+  test("1. removing a test line from a paid draft cancels that test and keeps the rest paid", async () => {
     const billed = await billedOrder("Removed", [hba1c(), abi()], { dressingAfter: 1 });
     await payOnBill(billed.billId, 650);
     expect(await money(billed.order)).toMatchObject({ status: "paid", paid: 650, sample: "paid" });
 
     await removeItem(billed.billId, ids.abi, "ABI another day");
-    expect(await money(billed.order)).toMatchObject({
-      status: "part_paid",
-      paid: 250,
-      sample: "ordered",
-    });
-    expect(labPayment.outstandingOf(await orderRow(billed.order))).toBe(400);
-    await refused(drawIt(billed.order), 409, /Payment is not cleared/, "drawing the removed test");
-
-    expect(await clear(billed.order)).toMatchObject({ paymentStatus: "paid" });
-    expect(await money(billed.order)).toMatchObject({ status: "paid", paid: 650 });
-    const rest = await payOnBill(billed.billId, 100);
-    expect(rest.totals.outstanding).toBe(0);
-    await finalise(billed.billId);
-    expect(await money(billed.order)).toMatchObject({ status: "paid", paid: 650, sample: "paid" });
+    const left = await query(
+      `SELECT test_name FROM giniflow_lab_order_tests WHERE lab_order_id = $1`,
+      [billed.order],
+    );
+    expect(left.rows.map((row) => row.test_name)).toEqual([hba1c().name]);
+    expect(await money(billed.order)).toMatchObject({ status: "paid", paid: 250, sample: "paid" });
+    expect(labPayment.outstandingOf(await orderRow(billed.order))).toBe(0);
   });
 
-  test("2. removing an order's only line from a paid draft gives the order back", async () => {
+  test("2. removing an order's only line from a paid draft cancels the order", async () => {
     const billed = await billedOrder("OnlyLine", [abi()], { dressingAfter: 1 });
     await payOnBill(billed.billId, 400);
     expect(await money(billed.order)).toMatchObject({ status: "paid", paid: 400, sample: "paid" });
 
     await removeItem(billed.billId, ids.abi, "ABI another day");
-    expect(await money(billed.order)).toMatchObject({
-      status: "pending",
-      paid: 0,
-      claimed: 0,
-      claim: "none",
-      sample: "ordered",
-    });
-    await refused(drawIt(billed.order), 409, /Payment is not cleared/, "drawing the removed test");
+    expect(await orderRow(billed.order)).toBeFalsy();
+    const cancelled = await one(
+      `SELECT test_name, reason FROM giniflow_test_cancellations WHERE order_id = $1`,
+      [billed.order],
+    );
+    expect(cancelled).toMatchObject({ test_name: abi().name, reason: "patient_declined" });
   });
 
   test("3. reducing a repeated test's quantity settles the order to what the bill still covers", async () => {

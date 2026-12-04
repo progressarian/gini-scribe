@@ -11,6 +11,10 @@ import {
 } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions.js";
+import {
+  NOTE_REQUIRED_CANCEL_REASON,
+  ORDERING_CANCEL_REASONS,
+} from "../../../../shared/testCancelReasons.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { ORDER_STATE_NOTE, orderStateText, paymentRuleText } from "./lineText";
 import { ITEM_SEARCH_ID } from "./AddItems";
@@ -348,6 +352,8 @@ export default function BillLinesTable({ bill, onBill, form }) {
     line.agreed_rate === null || !line.agreed_by || line.agreed_by === me?.id || admin;
   const mayRemove = (line) => line.source !== "ordered" || line.added_by === me?.id || admin;
   const ordered = (line) => line?.source === "ordered";
+  const fromDoctorOrder = (line) =>
+    !goingPackage && bill.status === "draft" && line?.source === "lab_order";
   const removing = form.value.removing;
   const laterTests = bill.lines.filter((line) => line.after_consult);
   const rows = [...bill.lines.filter((line) => !line.after_consult), ...laterTests];
@@ -362,6 +368,12 @@ export default function BillLinesTable({ bill, onBill, form }) {
       : null;
   const reason = going ? removing.reason : "";
   const setReason = (next) => form.set("removing", (was) => was && { ...was, reason: next });
+  const cancelReason = going ? removing.cancelReason || "" : "";
+  const setCancelReason = (next) =>
+    form.set("removing", (was) => was && { ...was, cancelReason: next });
+  const cancelsOrder = fromDoctorOrder(going);
+  const reasonRequired =
+    ordered(going) || (cancelsOrder && cancelReason === NOTE_REQUIRED_CANCEL_REASON);
   const [error, setError] = useState(null);
   const final = bill.status !== "draft";
   const atReception = final ? bill.lines.filter((line) => line.order_state) : [];
@@ -407,6 +419,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
               visitId: bill.visit_id,
               lineId: going.id,
               reason: reason.trim(),
+              ...(cancelsOrder ? { cancel_reason: cancelReason } : {}),
             }),
       );
       form.drop("removing");
@@ -679,26 +692,55 @@ export default function BillLinesTable({ bill, onBill, form }) {
       <ConfirmModal
         open={!!going}
         title={going ? `Remove ${going.bill_name}?` : ""}
-        confirmLabel={goingPackage ? "Remove package" : "Remove line"}
+        confirmLabel={
+          goingPackage ? "Remove package" : cancelsOrder ? "Remove and cancel test" : "Remove line"
+        }
         busy={remove.isPending || removeGroup.isPending}
         error={error}
         message={
-          <label className="bc-field">
-            <span className="bc-field__lbl">
-              {goingPackage
-                ? `This removes ${goingPackage.parts.map((part) => part.bill_name).join(", ")}. Why is it being removed?`
-                : "Why is this line being removed?"}{" "}
-              {ordered(going) ? "(required)" : "(optional)"}
-            </span>
-            <textarea
-              className="bc-field__in"
-              rows={2}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
+          <>
+            {cancelsOrder && (
+              <>
+                <p className="bc-hint" role="note">
+                  The doctor ordered {going.bill_name}. Removing it also cancels it on the order, so
+                  the lab will not run it and it leaves the pending list.
+                </p>
+                <label className="bc-field">
+                  <span className="bc-field__lbl">Why is the test being cancelled? (required)</span>
+                  <select
+                    className="bc-field__in"
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                  >
+                    <option value="">Choose a reason</option>
+                    {ORDERING_CANCEL_REASONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <label className="bc-field">
+              <span className="bc-field__lbl">
+                {goingPackage
+                  ? `This removes ${goingPackage.parts.map((part) => part.bill_name).join(", ")}. Why is it being removed?`
+                  : cancelsOrder
+                    ? "Note"
+                    : "Why is this line being removed?"}{" "}
+                {reasonRequired ? "(required)" : "(optional)"}
+              </span>
+              <textarea
+                className="bc-field__in"
+                rows={2}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          </>
         }
-        confirmDisabled={ordered(going) && !reason.trim()}
+        confirmDisabled={(reasonRequired && !reason.trim()) || (cancelsOrder && !cancelReason)}
         onConfirm={drop}
         onCancel={() => form.drop("removing")}
       />
