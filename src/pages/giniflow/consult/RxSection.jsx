@@ -27,6 +27,7 @@ import ConfirmModal from "../../../components/ui/ConfirmModal";
 import Dropdown from "../../../components/ui/Dropdown";
 import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
+import useSortableRows from "../../../hooks/useSortableRows";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
@@ -857,6 +858,8 @@ export default function RxSection({
   const resume = useResumeItem(visitId, rowStation);
   const stop = useStopItem(visitId, rowStation);
   const move = useMoveItem(visitId, rowStation);
+  const [droppedOrder, setDroppedOrder] = useState(null);
+  useEffect(() => setDroppedOrder(null), [data]);
   const resetOrder = useResetRxOrder(visitId, rowStation);
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -879,8 +882,33 @@ export default function RxSection({
     [onUnsaved],
   );
 
+  const serverItems = data?.items || [];
+  const items =
+    droppedOrder?.length === serverItems.length
+      ? droppedOrder.map((id) => serverItems.find((it) => it.id === id)).filter(Boolean)
+      : serverItems;
+  const canReorder = !readOnly && items.length > 1;
+  const dropMedicine = (itemId, toItemId, from, to) => {
+    const ids = items.map((it) => it.id);
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    setDroppedOrder(ids);
+    move.mutate(
+      { itemId, toItemId },
+      {
+        onError: (e) => {
+          setDroppedOrder(null);
+          fail(e);
+        },
+      },
+    );
+  };
+  const sortable = useSortableRows(
+    items.map((it) => it.id),
+    dropMedicine,
+    canReorder && !move.isPending,
+  );
+
   if (isLoading) return <section className="csec">Loading the prescription…</section>;
-  const items = data?.items || [];
 
   return (
     <section className="csec" id="s-rx">
@@ -1069,18 +1097,33 @@ export default function RxSection({
 
       {items.map((item, i) => {
         const chip = CHANGE_CHIP[item.change_type];
+        const sortState = sortable.rowState(i);
         return (
-          <div className="rx-item" key={item.id}>
+          <div
+            className={`rx-item${sortable.sorting ? " rx-sorting" : ""}${
+              sortState.pressed ? " rx-pressed" : ""
+            }${sortState.lifted ? " rx-lifted" : ""}`}
+            key={item.id}
+            ref={sortable.rowRef(item.id)}
+            style={sortState.style}
+          >
             <div
               className={`rx-row${item.change_type === "stopped" ? " rx-gone" : ""}${
                 item.change_type === "new" ? " rx-isnew" : ""
               }${item.change_type === "changed" ? " rx-ischanged" : ""}${
                 item.approval_status === "pending" ? " rx-proposed" : ""
-              }`}
+              }${canReorder && !move.isPending ? " rx-draggable" : ""}`}
+              title={canReorder ? "Drag to reorder" : undefined}
+              onPointerDown={sortable.onPointerDown(item.id)}
             >
               <div className="rx-num">
                 {i + 1}.
-                {!readOnly && items.length > 1 && (
+                {canReorder && (
+                  <span className={`rx-grip${move.isPending ? " is-busy" : ""}`} aria-hidden="true">
+                    ⠿
+                  </span>
+                )}
+                {canReorder && (
                   <div className="rx-move">
                     <button
                       type="button"

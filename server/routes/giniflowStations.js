@@ -1220,7 +1220,7 @@ router.post(
   validate(giniflowRxMoveSchema),
   async (req, res) => {
     try {
-      res.json(await moveRxItem(req.params.itemId, req.body.direction));
+      res.json(await moveRxItem(req.params.itemId, req.body));
     } catch (e) {
       doctorError(res, e, "Gini Flow move medicine");
     }
@@ -3235,7 +3235,7 @@ router.post(
   validate(giniflowRxMoveSchema),
   async (req, res) => {
     try {
-      res.json(await moveRxItem(req.params.itemId, req.body.direction));
+      res.json(await moveRxItem(req.params.itemId, req.body));
     } catch (e) {
       doctorError(res, e, "Gini Flow MO move medicine");
     }

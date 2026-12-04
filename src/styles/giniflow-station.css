@@ -3582,6 +3582,74 @@
   font-size: 11px;
   color: var(--ink4);
 }
+.gf .rx-grip {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink4);
+  transition: color 150ms ease;
+}
+.gf .rx-row.rx-draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+.gf .rx-row.rx-draggable:hover {
+  border-color: var(--tl);
+}
+.gf .rx-row.rx-draggable:hover .rx-grip {
+  color: var(--tl);
+}
+.gf .rx-row.rx-draggable button {
+  cursor: pointer;
+}
+.gf .rx-row.rx-draggable button:disabled {
+  cursor: default;
+}
+.gf .rx-grip.is-busy {
+  cursor: progress;
+  opacity: 0.35;
+}
+.gf .rx-item {
+  position: relative;
+}
+.gf .rx-item.rx-sorting {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.gf .rx-item.rx-pressed .rx-row,
+.gf .rx-item.rx-lifted .rx-row {
+  cursor: grabbing;
+  border-color: var(--tl);
+  background: var(--white);
+  box-shadow: var(--sh-md);
+}
+.gf .rx-item.rx-pressed .rx-grip,
+.gf .rx-item.rx-lifted .rx-grip {
+  color: var(--tl);
+}
+.gf .rx-item.rx-lifted {
+  z-index: 5;
+  transition: none;
+}
+.gf .rx-item.rx-lifted .rx-row {
+  outline: 2px solid var(--tl-b);
+}
+body.is-sorting-rows,
+body.is-sorting-rows * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf .rx-item.rx-sorting,
+  .gf .rx-grip,
+  .gf .rx-row.rx-draggable {
+    transition: none;
+  }
+}
 .gf .rx-move {
   display: flex;
   flex-direction: column;

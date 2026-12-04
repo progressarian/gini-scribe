@@ -1651,9 +1651,14 @@ export const giniflowRxStopSchema = z.object({
   reason: z.string().trim().min(1, "Stopping a medicine needs a reason").max(300),
 });
 
-export const giniflowRxMoveSchema = z.object({
-  direction: z.enum(["up", "down"], { message: "Choose up or down" }),
-});
+export const giniflowRxMoveSchema = z
+  .object({
+    direction: z.enum(["up", "down"], { message: "Choose up or down" }).optional(),
+    toItemId: z.string().uuid({ message: "Choose a medicine to move next to" }).optional(),
+  })
+  .refine((body) => body.direction || body.toItemId, {
+    message: "Choose up or down, or drop the medicine on another row",
+  });
 
 const rxOrderKeywords = z.array(z.string().trim().max(60)).max(200);
 
