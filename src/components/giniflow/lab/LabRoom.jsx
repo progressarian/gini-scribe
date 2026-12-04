@@ -137,9 +137,7 @@ const stationPill = (r) => {
       sub: r.lastSeenOn ? `walk-in · last seen ${shortDate(r.lastSeenOn)}` : "walk-in · no booking",
     };
   if (r.finished) return { cls: "sp-done", text: r.station, sub: "has left the floor" };
-  // Somebody else has them in a room, or they are sitting in a queue. Only the
-  // first is a patient the lab cannot get to.
-  if (r.inARoom) return { cls: "sp-ready", text: r.station, sub: "in the room — not free" };
+  if (r.inARoom) return { cls: "sp-ready", text: r.station, sub: "in the room — collect there" };
   // What are they actually waiting ON? A patient with today's bloods still out is
   // not waiting for the MO — the MO is waiting for the lab, which is exactly what
   // `awaitingResults` says on the MO board and `waitingOnLab` on the consultant's.
@@ -329,7 +327,7 @@ function BreakButton({ busy, onClick, full = false }) {
   );
 }
 
-const offersHomeCollection = (order) => order.homeCollectable && !order.heldElsewhere;
+const offersHomeCollection = (order) => order.homeCollectable;
 
 function HomeCollectButton({ busy, onClick, full = false }) {
   return (
@@ -399,8 +397,8 @@ function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, bus
           ))}
         </div>
         {order.blockedReason && (
-          <div className={`lab-blocked${order.heldElsewhere ? " is-held" : ""}`}>
-            {order.paid ? (order.heldElsewhere ? "🔒 " : "") : "💰 "}
+          <div className="lab-blocked">
+            {order.paid ? "" : "💰 "}
             {order.blockedReason}
           </div>
         )}
@@ -692,8 +690,8 @@ function LabDetailPane({
                   <HomeCollectButton full busy={busy} onClick={() => onHomeCollect(order)} />
                 </>
               ) : order.blockedReason ? (
-                <div className={`dp-hint lab-blocked${order.heldElsewhere ? " is-held" : ""}`}>
-                  {order.paid ? (order.heldElsewhere ? "🔒 " : "") : "💰 "}
+                <div className="dp-hint lab-blocked">
+                  {order.paid ? "" : "💰 "}
                   {order.blockedReason}
                 </div>
               ) : order.nextAction && order.nextAction.to !== "uploaded" ? (
@@ -950,8 +948,6 @@ const cannotBeWorked = (row) => stillNeedsThePatient(row) && !row.collectable;
 
 const blockedReason = (row) => {
   if (row.stage.key !== "pending") return null;
-  if (row.busyAt) return row.busyAt;
-  if (row.inARoom) return `In the ${(row.station || "").toLowerCase()} room — collect once free`;
   if (row.finished) return "Patient has left — sample can no longer be taken";
   return null;
 };
@@ -1084,11 +1080,7 @@ function HealthrayCard({ row, onOpen, readOnly = false }) {
           )}
         </div>
         <TeamNote note={row.teamNote} />
-        {blocked && (
-          <div className={`lab-blocked${row.busyAt ? " is-held" : ""}`}>
-            {row.busyAt ? "🔒" : "⏸"} {blocked}
-          </div>
-        )}
+        {blocked && <div className="lab-blocked">⏸ {blocked}</div>}
         <div className="steps">
           {row.steps.map((step, i) => (
             <span key={step.name}>
@@ -1472,10 +1464,7 @@ function HealthrayCasePane({
                       ? null
                       : !blocked
                         ? next.hint
-                        : row.finished
-                          ? "This patient has left the floor — the sample can no longer be taken."
-                          : (row.busyAt && `🔒 ${row.busyAt}`) ||
-                            `This patient is in the ${(row.station || "").toLowerCase()} room right now. Collect once they are free.`;
+                        : "This patient has left the floor — the sample can no longer be taken.";
                     return (
                       <CaseSection id={`case-${c.caseNo}-status`} title="Update status">
                         {hint && <div className="dp-hint">{hint}</div>}

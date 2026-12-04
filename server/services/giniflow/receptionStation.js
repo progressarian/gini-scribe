@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { draftAtCheckIn, refuseOrderOnBill } from "../billing/visitLines.js";
 import { billTakesTestPayments } from "../../../shared/manualFloor.js";
-import { catalogBasePriceSql, consultationRateJoinSql, testPricesFor } from "../pricing.js";
+import { catalogBasePriceSql, consultationRateJoinSql, orderTestPricesFor } from "../pricing.js";
 import {
   BACK_FOR_TESTS,
   STATUS_LABEL,
@@ -323,15 +323,12 @@ async function homeDiscountsOf(rows, db) {
   const home = rows.filter((r) => r.home_collection && r.kind === "lab" && !r.bill_items);
   const out = new Map();
   if (!home.length) return out;
-  const listed = new Map();
-  for (const scheme of new Set(home.map((r) => r.scheme_code || null))) {
-    const names = home
-      .filter((r) => (r.scheme_code || null) === scheme)
-      .flatMap((r) => (r.tests || []).map((t) => t.name));
-    listed.set(scheme, await testPricesFor(names, scheme, db));
-  }
   for (const r of home) {
-    const full = listed.get(r.scheme_code || null);
+    const full = await orderTestPricesFor(
+      (r.tests || []).map((t) => t.name),
+      r.scheme_code || null,
+      db,
+    );
     const off = (r.tests || [])
       .filter((t) => full[t.name] !== undefined && full[t.name] !== null)
       .reduce((sum, t) => sum + paise(full[t.name]) - paise(t.price), 0);
