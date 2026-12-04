@@ -59,7 +59,12 @@ import { assertNotEditing } from "./editLock.js";
 import { assertCardUsable, membershipPricing, syncMemberships } from "./membershipCards.js";
 import { carrySchemeToUpcoming } from "../patientSchemes.js";
 import { billCredits } from "./creditNotes.js";
-import { lockVisitOrders, orderToLink, SETTLED_AT_RECEPTION } from "./orderLinks.js";
+import {
+  lockVisitOrders,
+  orderToLink,
+  priceOrdersFromBill,
+  SETTLED_AT_RECEPTION,
+} from "./orderLinks.js";
 import {
   PAID_AT_RECEPTION,
   receptionHolder,
@@ -740,11 +745,9 @@ export async function reprice(client, bill, codes, ctx) {
       ...auditFields(ctx),
     });
   }
-  return {
-    priced,
-    lines,
-    bill: await saveTotals(client, bill, withCreditedLines(priced.totals, credited), ctx),
-  };
+  const saved = await saveTotals(client, bill, withCreditedLines(priced.totals, credited), ctx);
+  await priceOrdersFromBill(client, bill.id, ctx);
+  return { priced, lines, bill: saved };
 }
 
 async function billDiscounts(client, billId) {

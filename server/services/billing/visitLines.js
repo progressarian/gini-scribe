@@ -432,8 +432,9 @@ async function adoptPaidFinalLine(client, visitId, itemId, labOrderId, ctx) {
         AND l.service_item_id = $2 AND l.is_live AND l.lab_order_id IS NULL
         AND l.source IN ('lab_case', 'added')
         AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
-        AND b.finalised_at >= (SELECT o.created_at FROM giniflow_lab_orders o
-                                WHERE o.id::text = $3::text)
+        AND (l.source = 'added'
+             OR b.finalised_at >= (SELECT o.created_at FROM giniflow_lab_orders o
+                                    WHERE o.id::text = $3::text))
       ORDER BY b.finalised_at, l.line_no
       LIMIT 1 FOR UPDATE OF l, b`,
     [visitId, itemId, labOrderId],
@@ -460,6 +461,7 @@ async function paidBeforeOrder(client, visitId, itemId, labOrderId) {
       WHERE o.id::text = $3::text AND b.bill_type = 'invoice' AND b.status = 'final'
         AND b.finalised_at < o.created_at
         AND l.lab_order_id IS DISTINCT FROM o.id
+        AND NOT (l.lab_order_id IS NULL AND l.source = 'added')
         AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
         AND NOT EXISTS (SELECT 1 FROM bill_lines own
                          WHERE own.lab_order_id = o.id AND own.service_item_id = $2
@@ -524,6 +526,7 @@ export async function linesForOrder(visitId, { labOrderId, testNames = [] } = {}
             {
               visitId,
               serviceItemId: item.id,
+              labOrderId,
               billId: earlier.bill_id,
               reason: repeatReason(earlier),
             },
@@ -534,20 +537,24 @@ export async function linesForOrder(visitId, { labOrderId, testNames = [] } = {}
           continue;
         }
         try {
-          await inTransaction(async (client) => {
+          const onDraft = await inTransaction(async (client) => {
             const paid = await adoptPaidFinalLine(client, visitId, item.id, labOrderId, ctx);
-            if (paid) return paidBills.set(paid.id, paid);
+            if (paid) {
+              paidBills.set(paid.id, paid);
+              return false;
+            }
             const bill = await openDraftIn(client, visitId, ctx);
             billId = bill.id;
-            if (await adoptUnlinkedLine(client, bill, item.id, labOrderId, ctx)) return;
+            if (await adoptUnlinkedLine(client, bill, item.id, labOrderId, ctx)) return true;
             await addLineIn(
               client,
               bill,
               { item_id: item.id, source: "lab_order", lab_order_id: labOrderId },
               ctx,
             );
+            return true;
           }, outer);
-          added.push(name);
+          if (onDraft) added.push(name);
         } catch (error) {
           if (error.code === "40P01") throw error;
           skipped.push({ test: name, message: error.message });
@@ -605,6 +612,7 @@ export async function settleOrdersOnPaidBills(visitId, ctx, db = pool) {
               {
                 visitId: id,
                 serviceItemId: item.id,
+                labOrderId: order.order_id,
                 billId: earlier.bill_id,
                 reason: repeatReason(earlier),
               },
