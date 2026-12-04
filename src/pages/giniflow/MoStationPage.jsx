@@ -59,6 +59,7 @@ import StationDateFilter, {
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
 import { isUnsavedHistory } from "../../lib/moHistoryDraft.js";
@@ -399,6 +400,7 @@ function QueueRow({ card, active, onOpen, readOnly, viewOnly, now }) {
       <div className="si-name">
         {card.name}
         <TokenChip token={card.token} className="si-token" />
+        <RecentConsultChip recent={card.recentConsult} />
         {viewOnly && <span className="si-viewonly">View only</span>}
       </div>
       <RowDetail card={card} now={now} />
@@ -1252,6 +1254,7 @@ export default function MoStationPage() {
                     <EditPrescriptionButton visitId={activeId} station="mo" onToast={showToast} />
                   )}
                   <StabilityChip stability={patient.stability} detail />
+                  <RecentConsultChip recent={patient.recentConsult} detail />
                   {cat && (
                     <span className="badge b-amb">
                       {cat.icon} {cat.label}

@@ -19,7 +19,7 @@ import {
 import { holdsForVisits } from "./coordinatorHold.js";
 import { NEEDS_ADMISSION_SQL } from "./visitNextVisit.js";
 import { TESTS_HOLD_SQL, TESTS_OPTIONAL_SQL, chiefWaitClock } from "./testsHold.js";
-import { CHECKED_IN_SQL } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import { visitsOn } from "./leftAt.js";
 
 const QUEUE_STATUSES = ["doctor_done", "rx_pending", "with_rx"];
@@ -28,6 +28,7 @@ const DONE_STATUSES = ["pharmacy_pending", "dispensed", "exited"];
 const QUEUE_SQL = (visits) => `
   SELECT v.id AS visit_id, v.patient_id, v.current_status, v.category, v.visit_date::text AS visit_date,
          p.name, p.file_no, p.age, p.sex,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          doc.short_name AS doctor_name,
          last_ev.occurred_at AS status_since,
          hold.tests_pending,
@@ -109,6 +110,7 @@ const toRow = (row, budgetFor, now) => {
     age: r.age,
     sex: r.sex,
     category: r.category,
+    recentConsult: r.recent_consult ?? null,
     status: r.current_status,
     statusLabel: STATUS_LABEL[r.current_status] || r.current_status,
     doctorName: r.doctor_name,
@@ -171,6 +173,7 @@ export async function getRxPatient(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.patient_id, v.current_status, v.visit_date::text AS visit_date,
             p.name, p.file_no, p.age, p.sex, p.phone,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             doc.short_name AS doctor_name,
             cons.id AS consultation_id,
             rx.id AS document_id,
@@ -232,6 +235,7 @@ export async function getRxPatient(visitId, db = pool) {
     fileNo: v.file_no,
     age: v.age,
     sex: v.sex,
+    recentConsult: v.recent_consult ?? null,
     status: v.current_status,
     statusLabel: STATUS_LABEL[v.current_status] || v.current_status,
     doctorName: v.doctor_name,

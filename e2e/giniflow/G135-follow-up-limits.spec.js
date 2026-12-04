@@ -5,7 +5,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
-import { followUpDueDate, isClosedDay } from "../../shared/followUp.js";
+import { followUpDueDate, isOffDay } from "../../shared/followUp.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -251,7 +251,7 @@ test.describe.serial("G135 follow-up limits per day and the follow-up calendar",
 
     const moved = await firstDateWithRoom(other.visit, D2, db);
     expect(moved > D2).toBe(true);
-    expect(isClosedDay(moved)).toBe(false);
+    expect(isOffDay(moved)).toBe(false);
     expect(await firstDateWithRoom(other.visit, D3, db)).toBe(D3);
   });
 

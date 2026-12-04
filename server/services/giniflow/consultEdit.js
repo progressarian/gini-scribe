@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { IST_TODAY } from "./statusEngine.js";
-import { skipSunday } from "../../../shared/followUp.js";
+import { skipOffDays } from "../../../shared/followUp.js";
+import { offWeekdaysForVisit } from "../slots/profileRules.js";
 import { SEEDED_SLOTS } from "./prescription.js";
 import { checkVisit } from "./interactions.js";
 import { pendingProposalCount, writeMedicines } from "./finalize.js";
@@ -354,7 +355,7 @@ export async function saveEditNextVisit(
         "Press Edit medicines first — the next visit can be changed only while you edit",
       );
     }
-    const date = skipSunday(nextVisitDate) || null;
+    const date = skipOffDays(nextVisitDate, await offWeekdaysForVisit(visitId, client)) || null;
     await withFollowUpRoom(client, { visitId, date }, () => null);
     await client.query(
       `INSERT INTO giniflow_care_plans (visit_id, next_visit_date, next_visit_interval, authored_by)

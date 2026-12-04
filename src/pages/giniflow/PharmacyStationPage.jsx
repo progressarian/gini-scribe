@@ -31,6 +31,7 @@ import { useCreateBill } from "../../queries/hooks/usePharmacyBills";
 import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
 import { isPathHiddenForRole } from "../../config/routes";
 import useDismiss from "../../components/giniflow/lab/useDismiss";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
 // The pharmacy station — gini-stations.html `#s-pharmacy` + `#pharmPane`.
 //
@@ -144,7 +145,9 @@ function HandoverPane({ patientId, onClose, onToast }) {
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="detail-pane" role="dialog" aria-label="Medicines owed">
         <div className="dp-head">
-          <div className="dp-name">{data?.name || "Loading…"}</div>
+          <div className="dp-name">
+            {data?.name || "Loading…"} <RecentConsultChip recent={data?.recentConsult} detail />
+          </div>
           <div className="dp-meta">{data?.fileNo}</div>
           <div className="dp-acts">
             <button className="rbtn" type="button" onClick={onClose}>
@@ -311,6 +314,7 @@ function HandoverRow({ row, onOpen }) {
         <div className="pc-name">
           {row.name}
           {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
+          <RecentConsultChip recent={row.recentConsult} />
         </div>
         <div className="pc-meta">
           {[
@@ -354,6 +358,7 @@ function QueueCard({ card, now, onOpen, done }) {
         <div className="pc-name">
           {card.name}
           <span className="badge b-ink">{card.fileNo}</span>
+          <RecentConsultChip recent={card.recentConsult} />
           {priority && <span className="badge b-red">{priority.label}</span>}
           {/* Stock chips are absent entirely while the inventory is empty —
               never rendered as "all in stock" (16 §4.2). */}
@@ -518,7 +523,9 @@ function PharmacyPane({ visitId, onClose, onToast }) {
         aria-label="Pharmacy — dispense"
       >
         <div className="dp-head">
-          <div className="dp-name">{data?.name || "Loading…"}</div>
+          <div className="dp-name">
+            {data?.name || "Loading…"} <RecentConsultChip recent={data?.recentConsult} detail />
+          </div>
           <div className="dp-meta">
             {data
               ? `${data.age ?? "—"}${(data.sex || "")[0] || ""} · ${data.fileNo} · ${

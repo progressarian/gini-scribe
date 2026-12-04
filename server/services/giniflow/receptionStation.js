@@ -11,7 +11,7 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { advanceStatus, IST_TODAY } from "./statusEngine.js";
 import { syncLabStepsFromLab, suggestVisitType } from "./journey.js";
-import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL } from "./stepSql.js";
+import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import { journeyProgress } from "../../../shared/journeyOrder.js";
 import { PHONE_DIGITS, toLocal10 } from "../../../shared/phone.js";
 import { searchDayVisits } from "./board.js";
@@ -886,6 +886,7 @@ export const ARRIVAL_SELECT = `
          (v.visit_date + COALESCE(v.appointment_time, '00:00'::time))
            AT TIME ZONE 'Asia/Kolkata' AS slot_at,
          p.name, p.file_no, p.age, p.sex, p.phone, p.id_pending,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          checkin_ev.occurred_at AS checked_in_at,
          last_ev.occurred_at    AS status_since,
          sugg.id AS suggested_visit_type_id,
@@ -1013,6 +1014,7 @@ export const shapeArrival = (r, now) => ({
   schemeCode: r.scheme_code || null,
   idPending: !!r.id_pending,
   bookingType: r.booking_type || null,
+  recentConsult: r.recent_consult ?? null,
   walkIn: !!r.walk_in,
   // What the OPD consultation should cost under that scheme. DISPLAY ONLY —
   // HealthRay raises the bill and Gini has no write path to it (plan D3) — so

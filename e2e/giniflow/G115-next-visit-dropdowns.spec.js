@@ -15,6 +15,14 @@ if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const tag = newTag();
 let ids;
 let made;
+let savedProfile;
+const VISIT_DOCTOR = 9101;
+const setOffWeekdays = (off) =>
+  query(
+    `INSERT INTO doctor_profile (doctor_id, off_weekdays) VALUES ($1, $2::smallint[])
+     ON CONFLICT (doctor_id) DO UPDATE SET off_weekdays = EXCLUDED.off_weekdays`,
+    [VISIT_DOCTOR, off],
+  );
 
 const addDays = (ymd, days) => {
   const t = new Date(`${ymd}T00:00:00Z`);
@@ -38,9 +46,15 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     await query(`UPDATE giniflow_visits SET current_status = 'with_doctor' WHERE id = $1`, [
       made.visit,
     ]);
+    savedProfile = (
+      await query(`SELECT off_weekdays FROM doctor_profile WHERE doctor_id = $1`, [VISIT_DOCTOR])
+    ).rows[0];
+    await setOffWeekdays([0]);
   });
 
   test.afterAll(async () => {
+    if (savedProfile) await setOffWeekdays(savedProfile.off_weekdays);
+    else await query(`DELETE FROM doctor_profile WHERE doctor_id = $1`, [VISIT_DOCTOR]);
     if (made) {
       await query(`DELETE FROM giniflow_care_plans WHERE visit_id = $1`, [made.visit]);
       await query(`DELETE FROM documents WHERE patient_id = $1`, [made.patient]).catch(() => {});
@@ -50,8 +64,9 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     await tearDown(ids);
   });
 
-  test("1. the date is counted from the visit day, and a Sunday becomes the Monday", () => {
-    expect(followUpDueDate("2026-10-22", "3 days")).toBe("2026-10-26");
+  test("1. the date is counted from the visit day; a Sunday moves only for a Sunday-off doctor", () => {
+    expect(followUpDueDate("2026-10-22", "3 days")).toBe("2026-10-25");
+    expect(followUpDueDate("2026-10-22", "3 days", [0])).toBe("2026-10-26");
     expect(followUpDueDate("2026-10-22", "1 week")).toBe("2026-10-29");
     expect(followUpDueDate("2026-01-31", "1 month")).toBe("2026-02-28");
     expect(followUpIntervalLabel("1", "weeks")).toBe("1 week");
@@ -60,12 +75,17 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     expect(parseFollowUpInterval("1 year")).toEqual({ count: "12", unit: "months" });
   });
 
-  test("2. a Sunday saved through the service is stored as the Monday", async () => {
+  test("2. a Sunday saved through the service moves to Monday only when the doctor is off Sundays", async () => {
     const { saveCarePlan } = await import("../../server/services/giniflow/doctorStation.js");
     const { db } = await import("../billing/phase4b/p4b-refunds.mjs");
     const sunday = addDays(ids.day, (7 - weekday(ids.day)) % 7 || 7);
     await saveCarePlan(made.visit, { nextVisitDate: sunday, nextVisitInterval: "" }, null, db);
     expect((await savedPlan()).date).toBe(addDays(sunday, 1));
+
+    await setOffWeekdays([]);
+    await saveCarePlan(made.visit, { nextVisitDate: sunday, nextVisitInterval: "" }, null, db);
+    expect((await savedPlan()).date).toBe(sunday);
+    await setOffWeekdays([0]);
   });
 
   test("3. the doctor picks a number and Days, sees the date with its day, and it is saved", async ({

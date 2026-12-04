@@ -37,7 +37,7 @@ test.describe.serial("G30 clinic holidays are set once in Slot settings", () => 
     await cleanUp();
   });
 
-  test("1. only an admin adds holidays, and Sundays are left out of a range", async () => {
+  test("1. only an admin adds holidays, and a range includes its Sunday", async () => {
     const byReception = await json(
       await reception.post("/api/clinic-holidays", {
         data: { from: SATURDAY, to: MONDAY, title: "G30 Festival" },
@@ -51,14 +51,14 @@ test.describe.serial("G30 clinic holidays are set once in Slot settings", () => 
       }),
     );
     expect(added.status).toBe(201);
-    expect(added.body).toMatchObject({ days: 2, booked: 0 });
+    expect(added.body).toMatchObject({ days: 3, booked: 0 });
 
     const rows = await query(
       `SELECT holiday_date::text AS day, remarks, created_by_id FROM clinic_holidays
         WHERE holiday_date BETWEEN $1::date AND $2::date ORDER BY holiday_date`,
       [SATURDAY, MONDAY],
     );
-    expect(rows.rows.map((r) => r.day)).toEqual([SATURDAY, MONDAY]);
+    expect(rows.rows.map((r) => r.day)).toEqual([SATURDAY, SUNDAY, MONDAY]);
     expect(rows.rows[0]).toMatchObject({ remarks: "G30 Festival", created_by_id: USERS.admin.id });
 
     const audit = await one(
@@ -74,7 +74,7 @@ test.describe.serial("G30 clinic holidays are set once in Slot settings", () => 
     });
   });
 
-  test("2. repeats, blank names, Sunday-only and long ranges are refused", async () => {
+  test("2. repeats, blank names and long ranges are refused", async () => {
     const again = await json(
       await admin.post("/api/clinic-holidays", { data: { from: MONDAY, title: "Again" } }),
     );
@@ -90,8 +90,8 @@ test.describe.serial("G30 clinic holidays are set once in Slot settings", () => 
     const sunday = await json(
       await admin.post("/api/clinic-holidays", { data: { from: SUNDAY, title: "Sunday" } }),
     );
-    expect(sunday.status).toBe(400);
-    expect(sunday.body.error).toMatch(/not a Sunday/);
+    expect(sunday.status).toBe(409);
+    expect(sunday.body.error).toMatch(/already a holiday \(G30 Festival\)/);
 
     const long = await json(
       await admin.post("/api/clinic-holidays", {
@@ -121,11 +121,12 @@ test.describe.serial("G30 clinic holidays are set once in Slot settings", () => 
     const mine = list.body.holidays.filter((h) => h.day >= SATURDAY && h.day <= LONE);
     expect(mine.map((h) => [h.day, h.title])).toEqual([
       [SATURDAY, "G30 Festival"],
+      [SUNDAY, "G30 Festival"],
       [MONDAY, "G30 Festival"],
       [LONE, "G30 Lone Day"],
     ]);
     expect(mine[0].added_by).toBe(USERS.admin.name);
-    expect(mine[2].booked).toBe(1);
+    expect(mine[3].booked).toBe(1);
     expect(list.body.limits.from < list.body.today).toBe(true);
   });
 

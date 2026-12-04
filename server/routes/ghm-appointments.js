@@ -43,7 +43,8 @@ import {
 } from "../services/appointmentHistory.js";
 import { CATEGORY_VALUES } from "../../shared/patientCategories.js";
 import { changesRange, listStatusChanges } from "../services/ghmChanges.js";
-import { isClosedDay } from "../../shared/followUp.js";
+import { isOffDay } from "../../shared/followUp.js";
+import { offWeekdaysFor } from "../services/slots/profileRules.js";
 import { listSchemes, isKnownScheme } from "../services/patientSchemes.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
 import { resolveAppointmentId, opensLead } from "../services/ghmLead.js";
@@ -1360,6 +1361,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 COALESCE(a.age, p.age) AS disp_age,
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
+                doctor_off_weekdays(a.doctor_id, a.doctor_name) AS doctor_off_weekdays,
                 a.appointment_type AS mode_of_appointment,
                 COALESCE(a.assigned_mo, c.mo_name) AS assigned_mo,
                 COALESCE(NULLIF(a.prescription_explained_by, ''), NULLIF(st.rx_explained_by, ''),
@@ -1522,7 +1524,8 @@ router.get("/ghm-appointments", async (req, res) => {
                     a.show_no_show, a.visit_type, a.home_collection, a.patient_category,
                     a.appointment_date, a.booking_status, a.preferred_date, a.status,
                     a.patient_id, a.time_slot, a.reporting_time_slot, a.preferred_time_slot,
-                    a.follow_up_date, a.biomarkers, a.healthray_follow_up
+                    a.follow_up_date, a.biomarkers, a.healthray_follow_up,
+                    a.doctor_id, a.doctor_name
              FROM appointments a
              LEFT JOIN upcoming u ON u.file_no = a.file_no
              ${searchWhere}
@@ -2258,10 +2261,27 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       return res.status(400).json({ error: `Unknown category: ${req.body.patient_category}` });
     }
 
-    if (isClosedDay(req.body.preferred_date)) {
-      return res
-        .status(400)
-        .json({ error: "The clinic is closed on Sunday. Pick another preferred date." });
+    if (req.body.preferred_date) {
+      const { rows: booked } = await pool.query(
+        "SELECT doctor_id, doctor_name, preferred_doctor FROM appointments WHERE id=$1",
+        [id],
+      );
+      const doctorName =
+        req.body.preferred_doctor || booked[0]?.preferred_doctor || booked[0]?.doctor_name || null;
+      const doctorId = doctorName === booked[0]?.doctor_name ? booked[0]?.doctor_id : null;
+      const offWeekdays = await offWeekdaysFor({ doctorId, doctorName }, pool);
+      if (isOffDay(req.body.preferred_date, offWeekdays)) {
+        const weekday = new Date(`${req.body.preferred_date}T00:00:00Z`).toLocaleDateString(
+          "en-IN",
+          {
+            weekday: "long",
+            timeZone: "UTC",
+          },
+        );
+        return res.status(400).json({
+          error: `${doctorName} does not see patients on ${weekday}. Pick another preferred date.`,
+        });
+      }
     }
 
     // Patient details the desk corrects after the booking. They live on the

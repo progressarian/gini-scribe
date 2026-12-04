@@ -1,5 +1,5 @@
 import { skipsChiefStop } from "./journey.js";
-import { AUTO_LAB_BILLING_SQL, CHECKED_IN_SQL } from "./stepSql.js";
+import { AUTO_LAB_BILLING_SQL, CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import pool from "../../config/db.js";
 import { advanceStatus, returnToQueue, budgetColour, IST_TODAY } from "./statusEngine.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
@@ -53,6 +53,7 @@ const QUEUE_SQL = (visits) => `
          v.priority, v.priority_reason, v.blocked_reason,
          v.queue_position, v.queue_column, v.paused_at, v.paused_reason,
          p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          first_ev.occurred_at AS checked_in_at,
          CASE WHEN ${REST_SKIPPED_SQL("v")} THEN NULL ELSE arrived.occurred_at END AS arrived_at,
          arrived.occurred_at AS journey_at,
@@ -219,6 +220,7 @@ export async function getVitalsQueue(
     visitNumber: r.visit_number,
     category: r.category,
     stability: r.stability ? { state: r.stability, reasons: r.stability_reasons || [] } : null,
+    recentConsult: r.recent_consult ?? null,
     status: r.current_status,
     appointmentTime: r.appointment_time,
     // There is no separate VIP flag in Gini Flow, and borrowing flow_visits.is_vip
@@ -351,6 +353,7 @@ export async function getVitalsPatient(visitId, db = pool) {
     `SELECT v.id, v.current_status, v.category, v.stability, v.stability_reasons, v.patient_id,
             p.name, p.file_no, p.age, p.sex, p.notes,
             p.allergy_status, p.allergy_note,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             first_ev.occurred_at AS checked_in_at,
             CASE WHEN ${REST_SKIPPED_SQL("v")} THEN NULL ELSE arrived.occurred_at END AS arrived_at,
             seq.visit_number
@@ -408,6 +411,7 @@ export async function getVitalsPatient(visitId, db = pool) {
     stability: visit.stability
       ? { state: visit.stability, reasons: visit.stability_reasons || [] }
       : null,
+    recentConsult: visit.recent_consult ?? null,
     status: visit.current_status,
     checkedInAt: visit.checked_in_at ? new Date(visit.checked_in_at).toISOString() : null,
     restUntil: isResting(vitalsRestUntil(visit.current_status, visit.arrived_at))

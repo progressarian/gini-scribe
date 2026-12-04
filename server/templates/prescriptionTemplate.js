@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { MED_CATEGORIES, detectMedCategory } from "../config/medicationCategories.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
-import { followUpDueDate, pickNextVisit, skipSunday } from "../../shared/followUp.js";
+import { followUpDueDate, pickNextVisit, skipOffDays } from "../../shared/followUp.js";
 import { toLocal10 } from "../../shared/phone.js";
 import { formatTime } from "../../shared/slotTemplates.js";
 import { summariseExam, summariseHistory } from "../../shared/newPatientWorkup.js";
@@ -630,6 +630,7 @@ function buildPrescriptionHtml(data = {}) {
     hideHistory = false,
     diagnosisText = null,
     floorTests = [],
+    doctorOffWeekdays = [],
   } = data;
 
   const activeDx = uniqueDiagnoses(sortDiagnoses(activeDxInput) || []);
@@ -638,7 +639,8 @@ function buildPrescriptionHtml(data = {}) {
 
   const today = data.rxDate || new Date().toISOString().split("T")[0];
   const latestCon = consultations?.[0]?.con_data || {};
-  const followUp = pickNextVisit([latestCon.follow_up, appt_plan?.follow_up]) || {};
+  const followUp =
+    pickNextVisit([latestCon.follow_up, appt_plan?.follow_up], undefined, doctorOffWeekdays) || {};
   const _notEmpty = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr : null);
   const testName = (t) => (typeof t === "string" ? t : t?.name || t?.test || "");
   const mergeTests = (...lists) => {
@@ -1045,8 +1047,8 @@ function buildPrescriptionHtml(data = {}) {
   // ── Footer next-visit text
   const visitDay = String(consultations?.[0]?.visit_date || today).slice(0, 10);
   const plannedDate = /^\d{4}-\d{2}-\d{2}/.test(followUp.date || "")
-    ? skipSunday(followUp.date)
-    : followUpDueDate(visitDay, followUp.timing || followUp.duration);
+    ? skipOffDays(followUp.date, doctorOffWeekdays)
+    : followUpDueDate(visitDay, followUp.timing || followUp.duration, doctorOffWeekdays);
   const nextVisitDate = plannedDate && plannedDate > visitDay ? plannedDate : "";
   const nextVisitText = nextVisitDate
     ? `📅 Next visit: ${fmtDateLong(nextVisitDate)}`

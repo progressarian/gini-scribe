@@ -24,6 +24,7 @@ import DoseTimesField, {
   timesOfItem,
 } from "../../../components/giniflow/DoseTimesField";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
+import Dropdown from "../../../components/ui/Dropdown";
 import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import { extractDose } from "../../../lib/medName";
@@ -156,6 +157,8 @@ const HOLD_OPTIONS = [
   ["next_visit", "Until next visit"],
   ["indefinite", "Until the doctor resumes it"],
 ];
+
+const HOLD_DROPDOWN_OPTIONS = HOLD_OPTIONS.map(([value, label]) => ({ value, label }));
 
 const holdRequest = (choice) =>
   choice === "next_visit" || choice === "indefinite"
@@ -825,6 +828,25 @@ export default function RxSection({
   const deleteForever = useDeleteItemPermanently(visitId, rowStation);
   const [deleting, setDeleting] = useState(null);
   const [deleteHoldFor, setDeleteHoldFor] = useState("2");
+  const [holdOnly, setHoldOnly] = useState(false);
+  const holdDeleting = () =>
+    pause.mutate(
+      { itemId: deleting.id, ...holdRequest(deleteHoldFor) },
+      {
+        onSuccess: () => {
+          onToast(`${deleting.medicine_name} put on hold`);
+          if (editing === deleting.id) setEditing(null);
+          setDeleting(null);
+        },
+      },
+    );
+  const openRemoveDialog = (item, mode) => {
+    deleteForever.reset();
+    pause.reset();
+    setDeleteHoldFor("2");
+    setHoldOnly(mode === "hold");
+    setDeleting(item);
+  };
   const decide = useDecideItem(visitId);
   const [pasting, setPasting] = useState(false);
   const [pasteResult, setPasteResult] = useState(null);
@@ -1202,15 +1224,11 @@ export default function RxSection({
                         <button
                           type="button"
                           className="ra-btn ra-pause"
-                          title="Hold for 2 weeks — open Edit for other durations"
-                          onClick={() =>
-                            pause.mutate(
-                              { itemId: item.id, ...holdRequest("2") },
-                              { onError: fail },
-                            )
-                          }
+                          aria-label={`Hold ${item.medicine_name}`}
+                          title="Hold — choose how long"
+                          onClick={() => openRemoveDialog(item, "hold")}
                         >
-                          Hold 2 wks
+                          Hold
                         </button>
                       )}
                       {item.change_type !== "stopped" && (
@@ -1231,12 +1249,7 @@ export default function RxSection({
                       className="ra-btn ra-stop"
                       aria-label={`Delete ${item.medicine_name} permanently`}
                       title="Delete permanently or hold — asks first"
-                      onClick={() => {
-                        deleteForever.reset();
-                        pause.reset();
-                        setDeleteHoldFor("2");
-                        setDeleting(item);
-                      }}
+                      onClick={() => openRemoveDialog(item, "delete")}
                     >
                       Delete
                     </button>
@@ -1290,7 +1303,14 @@ export default function RxSection({
 
       <ConfirmModal
         open={!!deleting}
-        title={deleting ? `Delete or hold ${deleting.medicine_name}?` : ""}
+        variant={holdOnly ? "primary" : "danger"}
+        title={
+          deleting
+            ? holdOnly
+              ? `Hold ${deleting.medicine_name}?`
+              : `Delete or hold ${deleting.medicine_name}?`
+            : ""
+        }
         message={
           deleting && (
             <>
@@ -1301,27 +1321,36 @@ export default function RxSection({
                   : ""}
               </strong>
               <br />
-              <strong>Delete permanently</strong> —{" "}
-              {deleting.source_medication_id
-                ? "removes it from this prescription and from the patient's medicine chart. It will not appear in their history and this cannot be undone."
-                : "removes it from this prescription. This cannot be undone."}
-              {deleting.pharmacy_history &&
-                " The pharmacy has already given this medicine; that dispensing record is kept in the audit log."}
-              <br />
-              <strong>Hold instead</strong> — keeps it on the chart, marked on hold, so it can be
-              resumed when needed.
-              <label className="rx-hold-field">
-                Hold for
-                <HoldSelect
+              {holdOnly ? (
+                "Keeps it on the chart, marked on hold, so it can be resumed when needed."
+              ) : (
+                <>
+                  <strong>Delete permanently</strong> —{" "}
+                  {deleting.source_medication_id
+                    ? "removes it from this prescription and from the patient's medicine chart. It will not appear in their history and this cannot be undone."
+                    : "removes it from this prescription. This cannot be undone."}
+                  {deleting.pharmacy_history &&
+                    " The pharmacy has already given this medicine; that dispensing record is kept in the audit log."}
+                  <br />
+                  <strong>Hold instead</strong> — keeps it on the chart, marked on hold, so it can
+                  be resumed when needed.
+                </>
+              )}
+              <div className="rx-hold-field">
+                <span id="rx-hold-for-label">Hold for</span>
+                <Dropdown
+                  id="rx-hold-for"
+                  className="rx-hold-field__dd"
                   value={deleteHoldFor}
                   onChange={setDeleteHoldFor}
+                  options={HOLD_DROPDOWN_OPTIONS}
                   disabled={deleteForever.isPending || pause.isPending}
                 />
-              </label>
+              </div>
             </>
           )
         }
-        confirmLabel="Delete permanently"
+        confirmLabel={holdOnly ? "Hold" : "Delete permanently"}
         secondaryLabel="Hold instead"
         busy={deleteForever.isPending || pause.isPending}
         error={
@@ -1333,26 +1362,17 @@ export default function RxSection({
               : null
         }
         onCancel={() => setDeleting(null)}
-        onSecondary={() =>
-          pause.mutate(
-            { itemId: deleting.id, ...holdRequest(deleteHoldFor) },
-            {
-              onSuccess: () => {
-                onToast(`${deleting.medicine_name} put on hold`);
-                if (editing === deleting.id) setEditing(null);
-                setDeleting(null);
-              },
-            },
-          )
-        }
+        onSecondary={holdOnly ? undefined : () => holdDeleting()}
         onConfirm={() =>
-          deleteForever.mutate(deleting.id, {
-            onSuccess: () => {
-              onToast(`${deleting.medicine_name} deleted permanently`);
-              if (editing === deleting.id) setEditing(null);
-              setDeleting(null);
-            },
-          })
+          holdOnly
+            ? holdDeleting()
+            : deleteForever.mutate(deleting.id, {
+                onSuccess: () => {
+                  onToast(`${deleting.medicine_name} deleted permanently`);
+                  if (editing === deleting.id) setEditing(null);
+                  setDeleting(null);
+                },
+              })
         }
       />
     </section>

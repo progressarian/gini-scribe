@@ -49,7 +49,6 @@ export const PAGE_CAPABILITIES = {
   "/patient": CAP.PATIENT_READ,
   // The clinical record. PATIENT_CHART, not PATIENT_READ — these are labs,
   // documents, outcomes and visit history, which a call team has no use for.
-  "/visit": CAP.PATIENT_CHART,
   "/history": CAP.PATIENT_CHART,
   "/outcomes": CAP.PATIENT_CHART,
   "/docs": CAP.PATIENT_CHART,
@@ -58,6 +57,7 @@ export const PAGE_CAPABILITIES = {
   // polls /api/messages for every logged-in role.
   "/messages": CAP.PATIENT_CHART,
   // Clinical documentation / visit workflow
+  "/visit": CAP.CLINICAL_WRITE,
   "/quick": CAP.CLINICAL_WRITE,
   "/intake": CAP.CLINICAL_WRITE,
   "/history-clinical": CAP.CLINICAL_WRITE,
@@ -284,6 +284,20 @@ export const ROLE_NAV_HIDDEN = {
   [ROLES.PHARMACY]: PHARMACY_HIDDEN_NAV,
   [ROLES.PHARMACY_ADMIN]: PHARMACY_HIDDEN_NAV,
   [ROLES.CARE_COORDINATOR]: ["/ghm"],
+  [ROLES.RX_MO]: [
+    "/find",
+    "/mo",
+    "/consultant",
+    "/ghm",
+    "/opd",
+    "/companion",
+    "/lab-requests",
+    "/lab-inbox",
+    "/reception-inbox",
+    "/messages",
+    "/app-patients",
+    "/genie-chats",
+  ],
 };
 
 export const ROLE_HOME = {

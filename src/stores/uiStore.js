@@ -7,6 +7,11 @@ import usePlanStore from "./planStore.js";
 import useAuthStore from "./authStore.js";
 import useLabStore from "./labStore.js";
 import useExamStore from "./examStore.js";
+import { CAPABILITIES, hasCapability } from "../../shared/permissions.js";
+
+const canReadStats = () =>
+  hasCapability(useAuthStore.getState().currentDoctor, CAPABILITIES.ANALYTICS);
+const fetchStats = async () => (canReadStats() ? (await api.get("/api/stats")).data : null);
 
 let searchTimer = null;
 let searchReqId = 0;
@@ -152,8 +157,8 @@ const useUiStore = create((set, get) => ({
       searchPatientsDB("", searchPeriod, searchDoctor, toast);
       // Load stats (includes doctor list with patient counts)
       try {
-        const { data: stats } = await api.get("/api/stats");
-        set({ searchDoctorsList: stats.doctors || [], searchStats: stats });
+        const stats = await fetchStats();
+        set({ searchDoctorsList: stats?.doctors || [], searchStats: stats });
       } catch (err) {
         if (toast) toast("Failed to load search data", "warn");
       }
@@ -181,10 +186,7 @@ const useUiStore = create((set, get) => ({
       if (trimmed && trimmed.length >= 2) params.set("q", trimmed);
       if (searchPeriod) params.set("period", searchPeriod);
       if (searchDoctor) params.set("doctor_id", searchDoctor);
-      const [pResp, sResp] = await Promise.all([
-        api.get(`/api/patients?${params}`),
-        api.get("/api/stats"),
-      ]);
+      const [pResp, stats] = await Promise.all([api.get(`/api/patients?${params}`), fetchStats()]);
       if (myId !== searchReqId) return;
       const res = pResp.data;
       set({
@@ -192,8 +194,8 @@ const useUiStore = create((set, get) => ({
         searchPage: res.page || 1,
         searchTotalPages: res.totalPages || 1,
         searchTotal: res.total || 0,
-        searchDoctorsList: sResp.data.doctors || [],
-        searchStats: sResp.data,
+        searchDoctorsList: stats?.doctors || [],
+        searchStats: stats,
       });
     } catch {
       /* silent */

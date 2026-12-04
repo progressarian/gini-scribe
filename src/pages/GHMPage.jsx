@@ -70,7 +70,7 @@ import {
   callLabel,
 } from "../../shared/callStatuses.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
-import { CLOSED_WEEKDAYS, followUpDueDate, followUpTiming, skipSunday } from "../lib/followUp.js";
+import { followUpDueDate, followUpTiming } from "../lib/followUp.js";
 import PatientRecordModal from "../components/ghm/PatientRecordModal.jsx";
 import StatusChangesView from "../components/ghm/StatusChangesView.jsx";
 import Dropdown from "../components/ui/Dropdown.jsx";
@@ -236,7 +236,6 @@ const addDaysStr = (n) => {
   d.setDate(d.getDate() + n);
   return d.toISOString().split("T")[0];
 };
-const openDayStr = (n) => skipSunday(addDaysStr(n));
 // pretty label like "Wed, 4 Jun"
 const prettyDate = (s) => {
   if (!s) return "";
@@ -847,7 +846,6 @@ function GhmFilters({
             value={draft.date}
             onChange={(v) => set("date", v)}
             minDate={view === "fu3" ? todayStr() : undefined}
-            closedWeekdays={CLOSED_WEEKDAYS}
             placeholder={view === "lookup" ? "Today" : "Select date"}
             clearable={view === "lookup"}
           />
@@ -2999,8 +2997,8 @@ export default function GHMPage() {
     VIEW_TABS[0];
   const [view, setView] = useState(initialTab.id); // by_date | tomorrow | fu3
   const [date, setDate] = useState(
-    skipSunday(searchParams.get("date")) ||
-      (initialTab.offset !== null ? openDayStr(initialTab.offset) : todayStr()),
+    (/^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("date") || "") && searchParams.get("date")) ||
+      (initialTab.offset !== null ? addDaysStr(initialTab.offset) : todayStr()),
   );
   const [showNew, setShowNew] = useState(false);
   const [showSlots, setShowSlots] = useState(false);
@@ -3038,7 +3036,7 @@ export default function GHMPage() {
   const switchView = (tab) => {
     setView(tab.id);
     setExpanded(null);
-    if (tab.offset !== null) setDate(openDayStr(tab.offset));
+    if (tab.offset !== null) setDate(addDaysStr(tab.offset));
     else setDate(todayStr());
   };
 
@@ -3047,7 +3045,7 @@ export default function GHMPage() {
 
   const tabDefaultDate = (id) => {
     const t = VIEW_TABS.find((x) => x.id === id);
-    return t && t.offset !== null ? openDayStr(t.offset) : todayStr();
+    return t && t.offset !== null ? addDaysStr(t.offset) : todayStr();
   };
 
   useEffect(() => {
@@ -3868,7 +3866,7 @@ export default function GHMPage() {
                 {t.id === "by_date" && view === t.id && date !== todayStr() ? "By Date" : t.label}
                 {t.offset !== null && (
                   <span className="ghm__tab-date">
-                    {prettyDate(view === t.id ? date : openDayStr(t.offset))}
+                    {prettyDate(view === t.id ? date : addDaysStr(t.offset))}
                   </span>
                 )}
               </button>
@@ -4649,7 +4647,11 @@ export default function GHMPage() {
                                     .join(" · ");
                                   const dueDate = hrDate
                                     ? ""
-                                    : followUpDueDate(row.appointment_date, rawTiming);
+                                    : followUpDueDate(
+                                        row.appointment_date,
+                                        rawTiming,
+                                        row.doctor_off_weekdays,
+                                      );
                                   if (hrDate || hrTiming || dueDate) {
                                     return (
                                       <div
@@ -4702,6 +4704,7 @@ export default function GHMPage() {
                               <PreferredDateCell
                                 value={row.preferred_date}
                                 patientId={row.patient_id}
+                                doctor={row.preferred_doctor || row.doctor_name}
                                 onChange={(v) => changePreferredDate(row, v)}
                                 disabled={rowLocked}
                                 title={lockTitle}

@@ -30,6 +30,7 @@ export default function FindPage() {
   const sentinelRef = useRef(null);
   const { doctorsList, fetchDoctorsList, currentDoctor } = useAuthStore();
   const canExportDirectory = hasCapability(currentDoctor?.role, CAPABILITIES.ADMIN);
+  const canSeeStats = hasCapability(currentDoctor?.role, CAPABILITIES.ANALYTICS);
   const [exporting, setExporting] = useState(false);
   const canFetchFromHealthray =
     hasCapability(currentDoctor?.role, CAPABILITIES.RECEPTION_OPS) ||
@@ -251,30 +252,32 @@ export default function FindPage() {
         >
           + Book
         </button>
-        <div className="find__stats">
-          {searchStats
-            ? [
-                { label: "Total", val: searchStats.total_patients, color: "#475569" },
-                { label: "Today", val: searchStats.today, color: "#2563eb" },
-                { label: "This Week", val: searchStats.this_week, color: "#059669" },
-              ].map((s) => (
-                <div key={s.label} className="find__stat">
-                  <div className="find__stat-val" style={{ color: s.color }}>
-                    {s.val}
+        {canSeeStats && (
+          <div className="find__stats">
+            {searchStats
+              ? [
+                  { label: "Total", val: searchStats.total_patients, color: "#475569" },
+                  { label: "Today", val: searchStats.today, color: "#2563eb" },
+                  { label: "This Week", val: searchStats.this_week, color: "#059669" },
+                ].map((s) => (
+                  <div key={s.label} className="find__stat">
+                    <div className="find__stat-val" style={{ color: s.color }}>
+                      {s.val}
+                    </div>
+                    <div className="find__stat-label">{s.label}</div>
                   </div>
-                  <div className="find__stat-label">{s.label}</div>
-                </div>
-              ))
-            : [1, 2, 3].map((i) => (
-                <div key={i} className="find__stat">
-                  <div className="shimmer" style={{ width: 32, height: 18, borderRadius: 4 }} />
-                  <div
-                    className="shimmer"
-                    style={{ width: 44, height: 9, borderRadius: 3, marginTop: 4 }}
-                  />
-                </div>
-              ))}
-        </div>
+                ))
+              : [1, 2, 3].map((i) => (
+                  <div key={i} className="find__stat">
+                    <div className="shimmer" style={{ width: 32, height: 18, borderRadius: 4 }} />
+                    <div
+                      className="shimmer"
+                      style={{ width: 44, height: 9, borderRadius: 3, marginTop: 4 }}
+                    />
+                  </div>
+                ))}
+          </div>
+        )}
         {canExportDirectory && (
           <button className="find__book-btn" onClick={exportDirectory} disabled={exporting}>
             {exporting ? "Exporting…" : "⬇ Export all patients list"}

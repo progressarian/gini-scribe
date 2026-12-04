@@ -521,3 +521,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.gf .rc-chip {
+  background: var(--blu-l);
+  color: var(--blu);
+  border-color: var(--blu-b);
+  flex-shrink: 0;
+}

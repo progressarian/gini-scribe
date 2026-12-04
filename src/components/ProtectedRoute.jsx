@@ -3,6 +3,10 @@ import { Navigate, Outlet, useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
 import usePatientStore from "../stores/patientStore";
 import useVisitStore from "../stores/visitStore";
+import { CAPABILITIES, hasCapability, normalizeRole, ROLES } from "../../shared/permissions";
+
+const resumesVisits = (doctor) =>
+  hasCapability(doctor, CAPABILITIES.CLINICAL_WRITE) && normalizeRole(doctor?.role) !== ROLES.RX_MO;
 
 export default function ProtectedRoute() {
   const navigate = useNavigate();
@@ -25,8 +29,7 @@ export default function ProtectedRoute() {
     if (authReady && currentDoctor && !restored.current) {
       restored.current = true;
       (async () => {
-        if (location.pathname === "/") {
-          // On home page: try to restore active visit from DB and navigate to it
+        if (location.pathname === "/" && resumesVisits(currentDoctor)) {
           const av = await restoreVisit();
           if (av && av.patient_id) {
             await loadPatientDB({

@@ -40,6 +40,7 @@ import StationDateFilter, {
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import "./MachineStationPage.css";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
 // The machine room: ABI, VPT, Fundus, TMT, ECG
 // (docs/gini-flow/36-MACHINE-TEST-STATION-PLAN.md) — and, given `station="echo"`,
@@ -111,6 +112,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
           <span className="mc-name">
             {order.name}
             {order.fileNo && <span className="badge b-ink">{order.fileNo}</span>}
+            <RecentConsultChip recent={order.recentConsult} />
           </span>
           <span className="mc-meta">
             {[
@@ -202,7 +204,9 @@ function TestPane({
         aria-label="Machine test"
       >
         <div className="dp-head">
-          <div className="dp-name">{order.name}</div>
+          <div className="dp-name">
+            {order.name} <RecentConsultChip recent={order.recentConsult} detail />
+          </div>
           <div className="dp-meta">
             {[order.age && order.sex ? `${order.age}${order.sex[0]}` : order.age, order.fileNo]
               .filter(Boolean)
