@@ -182,3 +182,20 @@ export async function priceOrdersFromBill(client, billId, ctx) {
   }
   return orders;
 }
+
+export async function liveOrderTestsOfLine(client, line) {
+  if (!line?.lab_order_id || !line.service_item_id) return [];
+  const { rows } = await client.query(
+    `SELECT t.id, t.test_name
+       FROM giniflow_lab_order_tests t
+       JOIN giniflow_lab_orders o ON o.id = t.lab_order_id
+       JOIN (${TEST_MATCHES_SQL(
+         `ARRAY(SELECT test_name FROM giniflow_lab_order_tests WHERE lab_order_id = $1)`,
+       )}) m ON m.test_name = t.test_name
+       JOIN service_items i ON i.test_catalog_id = m.catalog_id AND i.id = $2
+      WHERE t.lab_order_id = $1 AND t.status <> 'cancelled'
+      ORDER BY t.test_name`,
+    [line.lab_order_id, line.service_item_id],
+  );
+  return rows;
+}

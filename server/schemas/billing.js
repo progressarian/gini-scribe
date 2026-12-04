@@ -71,6 +71,7 @@ import {
   YES_NO,
 } from "../../shared/billingVocab.js";
 import { NOTE_REQUIRED_REFUND_REASON, REFUND_REASON_VALUES } from "../../shared/refundReasons.js";
+import { ORDERING_CANCEL_REASON_VALUES } from "../../shared/testCancelReasons.js";
 import { REFUND_LINES_MAX } from "../services/billing/creditNotes.js";
 import {
   BILLS_AT_ONCE as CLAIM_BILLS_AT_ONCE,
@@ -1122,6 +1123,7 @@ export const orderedServiceChoicesQuerySchema = z.strictObject({
 
 export const billingLineRemoveSchema = deskObject({
   reason: z.string().trim().max(BILL_TEXT_MAX).optional(),
+  cancel_reason: z.enum(ORDERING_CANCEL_REASON_VALUES).optional(),
 });
 
 export const billingDraftDeleteSchema = deskObject({

@@ -204,8 +204,9 @@ export function useChangeLineQuantity() {
 
 export function useRemoveBillLine() {
   return useVisitMutation(
-    async ({ billId, lineId, reason }) =>
-      (await api.post(`${DESK}/bills/${billId}/lines/${lineId}/remove`, { reason })).data,
+    async ({ billId, lineId, reason, cancel_reason }) =>
+      (await api.post(`${DESK}/bills/${billId}/lines/${lineId}/remove`, { reason, cancel_reason }))
+        .data,
   );
 }
 

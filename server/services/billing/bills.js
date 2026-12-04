@@ -62,6 +62,7 @@ import { billCredits } from "./creditNotes.js";
 import {
   lockVisitOrders,
   orderToLink,
+  liveOrderTestsOfLine,
   priceOrdersFromBill,
   SETTLED_AT_RECEPTION,
 } from "./orderLinks.js";
@@ -1442,7 +1443,7 @@ export async function addLine(billId, input, ctx, db = pool) {
   return bill;
 }
 
-async function lineOf(client, bill, lineId) {
+export async function lineOf(client, bill, lineId) {
   const { rows } = await client.query(
     `SELECT ${LINE_COLUMNS} FROM bill_lines WHERE id = $1 AND bill_id = $2 AND is_live FOR UPDATE`,
     [cleanUuid(lineId, "line"), bill.id],
@@ -1597,6 +1598,13 @@ export async function removeLine(billId, lineId, input, ctx, db = pool) {
     }
     if (before.source === "ordered" && !reason) {
       throw httpError(400, "Say why this ordered service is being removed");
+    }
+    if (bill.status === "draft" && (await liveOrderTestsOfLine(client, before)).length) {
+      throw httpError(
+        409,
+        `${before.bill_name} was ordered by the doctor — cancel it on the order to remove it from the bill`,
+        { code: "ordered_test" },
+      );
     }
     await dropLineIn(client, bill, before, { removed: true, reason }, ctx);
     const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
