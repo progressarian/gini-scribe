@@ -143,10 +143,10 @@ test.describe.serial("P4-41 a test ordered again after it was paid is a repeat",
     expect((await repeatRequests(paidVisit))[0].status).toBe("used");
   });
 
-  test("5. a test billed in the morning without an order and ordered later raises a repeat when the counter opens", async () => {
+  test("5. a test already done in the morning (from the lab report) and ordered later raises a repeat when the counter opens", async () => {
     const { visit } = await extraVisit(ids, "Morning", { healthray: false });
     const draft = await bills.openDraft(visit, desk, db);
-    await bills.addLine(draft.id, { item_id: ids.hba1c }, desk, db);
+    await bills.addLine(draft.id, { item_id: ids.hba1c, source: "lab_case" }, desk, db);
     const morning = await payAndFinalise(draft.id);
     const later = await order(visit, ids.hba1cName);
     const opened = await visitLines.settleOrdersOnPaidBills(visit, desk, db);
@@ -206,5 +206,46 @@ test.describe.serial("P4-41 a test ordered again after it was paid is a repeat",
     const left = await visitLines.orderedTestsForVisit(visit, db);
     expect(left.some((entry) => entry.orderId === again)).toBe(false);
     expect(await orderMoney(first)).toMatchObject({ payment_status: "paid" });
+  });
+
+  test("8. a test paid at the desk before it was ordered is paid for when the order comes", async () => {
+    const { visit } = await extraVisit(ids, "Advance", { healthray: false });
+    const draft = await bills.openDraft(visit, desk, db);
+    await bills.addLine(draft.id, { item_id: ids.hba1c }, desk, db);
+    const advance = await payAndFinalise(draft.id);
+    const later = await order(visit, ids.hba1cName);
+    const result = await visitLines.linesForOrder(
+      visit,
+      { labOrderId: later, testNames: [ids.hba1cName] },
+      doctor,
+      db,
+    );
+    expect(result.repeats).toEqual([]);
+    expect(await orderMoney(later)).toMatchObject({ payment_status: "paid" });
+    expect(await repeatRequests(visit)).toEqual([]);
+    const line = await one(`SELECT bill_id, lab_order_id FROM bill_lines WHERE lab_order_id = $1`, [
+      later,
+    ]);
+    expect(line.bill_id).toBe(advance.id);
+
+    const again = await order(visit, ids.hba1cName);
+    await visitLines.settleOrdersOnPaidBills(visit, desk, db);
+    expect(await repeatRequests(visit)).toHaveLength(1);
+    expect(await orderMoney(again)).toMatchObject({ payment_status: "pending" });
+  });
+
+  test("9. a rejected repeat is not raised again when the counter reopens the patient", async () => {
+    const { visit } = await extraVisit(ids, "Reject", { healthray: false });
+    const draft = await bills.openDraft(visit, desk, db);
+    await bills.addLine(draft.id, { item_id: ids.hba1c, source: "lab_case" }, desk, db);
+    await payAndFinalise(draft.id);
+    await order(visit, ids.hba1cName);
+    await visitLines.settleOrdersOnPaidBills(visit, desk, db);
+    const [request] = await repeatRequests(visit);
+    await requests.rejectRequest(request.id, { note: "by mistake" }, admin, db);
+    await visitLines.settleOrdersOnPaidBills(visit, desk, db);
+    const after = await repeatRequests(visit);
+    expect(after).toHaveLength(1);
+    expect(after[0].status).toBe("rejected");
   });
 });

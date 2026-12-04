@@ -109,3 +109,76 @@ export async function linkLine(client, bill, line, labOrderId, ctx) {
   });
   return true;
 }
+
+const UNPAID_ORDER_TESTS_SQL = `
+  WITH orders AS (
+    SELECT o.id FROM giniflow_lab_orders o
+     WHERE o.id IN (SELECT l.lab_order_id FROM bill_lines l
+                     WHERE l.bill_id = $1 AND l.is_live AND l.lab_order_id IS NOT NULL)
+       AND o.payment_status = '${PAYMENT_STATUS.PENDING}' AND NOT ${SETTLED_AT_RECEPTION}
+     FOR UPDATE OF o SKIP LOCKED),
+  tests AS (
+    SELECT t.id, t.lab_order_id, t.test_name, t.price
+      FROM giniflow_lab_order_tests t JOIN orders o ON o.id = t.lab_order_id
+     WHERE t.status <> 'cancelled'),
+  matched AS (${TEST_MATCHES_SQL("ARRAY(SELECT test_name FROM tests)")}),
+  ranked AS (
+    SELECT t.*, m.catalog_id,
+           row_number() OVER (PARTITION BY t.lab_order_id, m.catalog_id ORDER BY t.id) AS unit
+      FROM tests t LEFT JOIN matched m ON m.test_name = t.test_name),
+  lines AS (
+    SELECT l.lab_order_id, i.test_catalog_id AS catalog_id, l.quantity,
+           l.patient_payable + l.claim_amount AS net
+      FROM bill_lines l JOIN service_items i ON i.id = l.service_item_id
+     WHERE l.bill_id = $1 AND l.is_live AND l.lab_order_id IS NOT NULL)
+  SELECT r.id, r.lab_order_id, r.test_name, r.price,
+         CASE
+           WHEN l.net IS NOT NULL AND r.unit = 1
+             THEN l.net - round(l.net / l.quantity, 2) * (l.quantity - 1)
+           WHEN l.net IS NOT NULL AND r.unit <= l.quantity
+             THEN round(l.net / l.quantity, 2)
+           ELSE r.price
+         END AS billed
+    FROM ranked r
+    LEFT JOIN LATERAL (SELECT x.net, x.quantity FROM lines x
+                        WHERE x.lab_order_id = r.lab_order_id AND x.catalog_id = r.catalog_id
+                        LIMIT 1) l ON TRUE`;
+
+export async function priceOrdersFromBill(client, billId, ctx) {
+  const { rows } = await client.query(UNPAID_ORDER_TESTS_SQL, [billId]);
+  const changed = rows.filter((row) => Number(row.billed) !== Number(row.price));
+  if (!changed.length) return [];
+  await client.query(
+    `UPDATE giniflow_lab_order_tests AS t SET price = c.price
+       FROM UNNEST($1::uuid[], $2::numeric[]) AS c(id, price)
+      WHERE t.id = c.id`,
+    [changed.map((row) => row.id), changed.map((row) => row.billed)],
+  );
+  const orderIds = [...new Set(changed.map((row) => row.lab_order_id))];
+  const { rows: orders } = await client.query(
+    `WITH totals AS (
+       SELECT t.lab_order_id, COALESCE(sum(t.price) FILTER (WHERE t.status <> 'cancelled'), 0) AS total
+         FROM giniflow_lab_order_tests t WHERE t.lab_order_id = ANY($1::uuid[])
+        GROUP BY t.lab_order_id)
+     UPDATE giniflow_lab_orders o
+        SET amount_total = totals.total, version = o.version + 1, updated_at = NOW()
+       FROM totals
+      WHERE o.id = totals.lab_order_id
+      RETURNING o.id, o.amount_total`,
+    [orderIds],
+  );
+  for (const order of orders) {
+    const tests = changed
+      .filter((row) => row.lab_order_id === order.id)
+      .map((row) => `${row.test_name} ₹${Number(row.price)} → ₹${Number(row.billed)}`);
+    await writeAudit(client, {
+      entity: "giniflow_lab_order",
+      entityId: order.id,
+      action: "update",
+      before: { tests },
+      after: { amount_total: order.amount_total, reason: "Priced the same as the bill" },
+      ...auditFields(ctx),
+    });
+  }
+  return orders;
+}

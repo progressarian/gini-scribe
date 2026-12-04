@@ -713,14 +713,21 @@ export async function withdrawCancelledRepeats(client, visitId, ctx) {
   return rows.map((row) => row.id);
 }
 
-export async function raiseOrderRepeat(client, { visitId, serviceItemId, billId, reason }, ctx) {
+export async function raiseOrderRepeat(
+  client,
+  { visitId, serviceItemId, labOrderId, billId, reason },
+  ctx,
+) {
   const { rows: open } = await client.query(
     `SELECT r.id FROM billing_requests r
-      WHERE r.kind = 'repeat_item' AND r.status IN ('pending', 'approved')
-        AND r.visit_id = $1 AND r.service_item_id = $2
-        AND NOT EXISTS (SELECT 1 FROM bill_lines l WHERE l.repeat_request_id = r.id)
+      WHERE r.kind = 'repeat_item' AND r.visit_id = $1 AND r.service_item_id = $2
+        AND ((r.status IN ('pending', 'approved')
+              AND NOT EXISTS (SELECT 1 FROM bill_lines l WHERE l.repeat_request_id = r.id))
+          OR (r.status = 'rejected'
+              AND r.requested_at >= (SELECT o.created_at FROM giniflow_lab_orders o
+                                      WHERE o.id::text = $3::text)))
       LIMIT 1`,
-    [visitId, serviceItemId],
+    [visitId, serviceItemId, labOrderId ?? null],
   );
   if (open.length) return null;
   const visit = await readVisit(client, visitId);

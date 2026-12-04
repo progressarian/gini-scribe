@@ -467,16 +467,16 @@ export async function getLabQueue(
       nextAction: next,
       blockedReason: !paid
         ? released
-          ? `Payment pending — ₹${outstandingOf(r)}; admin approved releasing the report`
+          ? "Payment pending; admin approved releasing the report"
           : homeCollected
             ? r.release_request?.status === "pending"
-              ? `Payment pending — ₹${outstandingOf(r)}; waiting for admin to approve the report release`
-              : `Payment pending — ₹${outstandingOf(r)}; the report is held until it is paid or an admin approves the release`
+              ? "Payment pending; waiting for admin to approve the report release"
+              : "Payment pending; the report is held until it is paid or an admin approves the release"
             : r.home_collection
               ? `Payment pending — collect ₹${outstandingOf(r)} at the home and tell reception`
               : r.payment_status === "insurance_claim"
-                ? `Insurance claim submitted — waiting for approval (₹${outstandingOf(r)} outstanding)`
-                : `Waiting for reception to clear payment — ₹${outstandingOf(r)} outstanding`
+                ? "Insurance claim submitted — waiting for approval"
+                : "Waiting for reception to clear payment"
         : null,
       canCancelStart: r.sample_status === "drawing" && (!room || room === LAB_ROOMS.COLLECTION),
       canCancel: !!r.can_cancel && !r.cancel_held,
