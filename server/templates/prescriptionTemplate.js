@@ -629,6 +629,7 @@ function buildPrescriptionHtml(data = {}) {
     workup = null,
     hideHistory = false,
     diagnosisText = null,
+    floorTests = [],
   } = data;
 
   const activeDx = uniqueDiagnoses(sortDiagnoses(activeDxInput) || []);
@@ -680,10 +681,15 @@ function buildPrescriptionHtml(data = {}) {
     .toLowerCase();
   const namedInNextVisitNote = (name) =>
     !!name && new RegExp(`(^|[^a-z0-9])${reEscape(name)}([^a-z0-9]|$)`).test(nextVisitNote);
-  const orderedTests = tests.filter((t) => {
-    const name = testName(t).trim().toLowerCase();
-    return t?.urgency !== "next_visit" && !nextVisitNames.has(name) && !namedInNextVisitNote(name);
-  });
+  const orderedTests = mergeTests(
+    tests.filter((t) => {
+      const name = testName(t).trim().toLowerCase();
+      return (
+        t?.urgency !== "next_visit" && !nextVisitNames.has(name) && !namedInNextVisitNote(name)
+      );
+    }),
+    floorTests,
+  );
   // ── Lab values (latest)
   const hba1c = findLatest(labResults, "hba1c");
   const fbs = findLatest(labResults, "fbs");
