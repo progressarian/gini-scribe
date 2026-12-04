@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AnchoredPopover from "../ui/AnchoredPopover.jsx";
+import { isOffDay } from "../../../shared/followUp.js";
 import "./FollowUpCalendar.css";
 
 const MONTHS = [
@@ -46,9 +47,9 @@ function weeksOf({ y, m }) {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-function stateOf(day, { counts, limits, minDate, value }) {
+function stateOf(day, { counts, limits, minDate, value, offWeekdays }) {
   const count = counts?.[day] || 0;
-  const closed = new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+  const closed = isOffDay(day, offWeekdays);
   const past = day < minDate;
   const { allowedPerDay: allowed, maxPerDay: max } = limits || {};
   const full = !closed && !!max && count >= max;
@@ -66,7 +67,7 @@ function stateOf(day, { counts, limits, minDate, value }) {
 }
 
 function labelOf(dayNumber, monthName, s) {
-  if (s.closed) return `${dayNumber} ${monthName}: Closed`;
+  if (s.closed) return `${dayNumber} ${monthName}: Doctor not available`;
   if (s.past) return `${dayNumber} ${monthName}: Past date`;
   const note = s.full ? " — full" : s.over ? " — over the allowed number" : "";
   return `${dayNumber} ${monthName}: ${plural(s.count, "follow-up")}${note}`;
@@ -82,6 +83,7 @@ export default function FollowUpCalendar({
   onViewChange,
   counts,
   limits,
+  offWeekdays = [],
   loading,
   error,
   onRetry,
@@ -94,7 +96,7 @@ export default function FollowUpCalendar({
   const atStart = view.y * 12 + view.m <= minMonth.y * 12 + minMonth.m;
   const monthName = MONTHS[view.m];
   const weeks = weeksOf(view);
-  const context = { counts, limits, minDate, value };
+  const context = { counts, limits, minDate, value, offWeekdays };
   const hasLimits = !!(limits?.allowedPerDay || limits?.maxPerDay);
 
   useEffect(() => {
@@ -234,7 +236,7 @@ export default function FollowUpCalendar({
                   )}
                   {s.closed && (
                     <span className="fu-cal__closed" aria-hidden="true">
-                      Closed
+                      Off
                     </span>
                   )}
                   {!s.closed && !s.past && hasLimits && (

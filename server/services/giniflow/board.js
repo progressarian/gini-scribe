@@ -39,7 +39,12 @@ import {
   testsNoLongerHold,
 } from "./testsHold.js";
 import { getMachines } from "./machineCatalog.js";
-import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL, FIRST_CHECK_IN_SQL } from "./stepSql.js";
+import {
+  JOURNEY_STEPS_SQL,
+  QUEUE_TOKEN_SQL,
+  FIRST_CHECK_IN_SQL,
+  RECENT_CONSULT_SQL,
+} from "./stepSql.js";
 import { holdsForVisits } from "./coordinatorHold.js";
 import { journeyProgress } from "../../../shared/journeyOrder.js";
 import { machineForTest } from "../../../shared/machineStages.js";
@@ -186,6 +191,7 @@ const BOARD_SQL = `
          v.current_status,
          v.results_status,
          v.category, v.stability, v.stability_reasons,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          v.blocked_reason,
          v.resume_status,
          v.paused_at, v.paused_reason, v.paused_ms_total,
@@ -1251,6 +1257,7 @@ export async function getDayBoard(visitDate, slaConfig, now = boardClock(visitDa
       stability: row.stability
         ? { state: row.stability, reasons: row.stability_reasons || [] }
         : null,
+      recentConsult: row.recent_consult ?? null,
       resultsStatus: row.results_status,
       blockedReason: row.blocked_reason,
       resumeStatus: row.resume_status,

@@ -24,7 +24,7 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { LAB_ONLY_DOCTOR, labOnlyHiddenPredicate } from "./labOnlyVisits.js";
 import { hideLabOnlyPatients } from "./floorSettings.js";
-import { CHECKED_IN_SQL } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import { visitsOn } from "./leftAt.js";
 
 const COLUMN_NAME = Object.fromEntries(BOARD_COLUMNS.map((c) => [c.key, c.name]));
@@ -82,6 +82,7 @@ const QUEUE_SQL = (visits) => `
          v.priority, v.priority_reason, v.queue_position, v.queue_column,
          v.appointment_time::text AS appointment_time,
          p.id AS patient_id, p.name, p.file_no, p.age, p.sex, p.phone,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          COALESCE(doc.short_name, sd.short_name) AS doctor_name,
          fin.occurred_at  AS finalized_at,
          pend.occurred_at AS pharmacy_since,
@@ -194,6 +195,7 @@ export async function getPharmacyQueue(
       fileNo: r.file_no,
       age: r.age,
       sex: r.sex,
+      recentConsult: r.recent_consult ?? null,
       status: r.current_status,
       blockedReason: rxBlock(r.current_status),
       doctor: r.doctor_name,
@@ -335,6 +337,7 @@ async function loadVisit(visitId, db = pool) {
     `SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.current_status,
             v.appointment_id, v.card_sent_at,
             p.name, p.file_no, p.age, p.sex, p.phone,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             COALESCE(doc.short_name, sd.short_name) AS doctor_name,
             fin.occurred_at AS finalized_at,
             to_jsonb(v)->>'amended_at' AS amended_at
@@ -443,6 +446,7 @@ export async function getPharmacyPatient(visitId, db = pool) {
     age: visit.age,
     sex: visit.sex,
     phone: visit.phone,
+    recentConsult: visit.recent_consult ?? null,
     doctor: visit.doctor_name,
     status: visit.current_status,
     blockedReason: rxBlock(visit.current_status),

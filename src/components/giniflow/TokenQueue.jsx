@@ -9,6 +9,7 @@ import useDebounced from "../../hooks/useDebounced";
 import { useSetToken, useTokenQueue } from "../../queries/hooks/useGiniflowTokens";
 import { istClock } from "../../../shared/homeCollection.js";
 import { parseToken } from "../../../shared/giniflowTokens.js";
+import RecentConsultChip from "./RecentConsultChip.jsx";
 import "./tokenQueue.css";
 
 const EMPTY_FILTERS = { from: "", to: "", q: "" };
@@ -116,6 +117,7 @@ function TokenRow({ row, compact }) {
         <span className="tq-patient__name" title={row.name}>
           {row.name}
         </span>
+        <RecentConsultChip recent={row.recentConsult} />
         <span className="tq-patient__meta">
           {[row.fileNo, [row.age, row.sex?.[0]].filter(Boolean).join("")]
             .filter(Boolean)

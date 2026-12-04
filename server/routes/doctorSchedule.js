@@ -110,7 +110,7 @@ router.get("/doctors/:id/profile", async (req, res) => {
     );
     res.json(
       r.rows[0] || {
-        off_weekdays: [0],
+        off_weekdays: [],
         work_start: null,
         work_end: null,
         lunch_start: null,

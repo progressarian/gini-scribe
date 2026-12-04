@@ -7,6 +7,7 @@
 // patient actually wrote something.
 
 import StabilityChip from "../../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../../components/giniflow/RecentConsultChip";
 import { RxMoChips } from "./AssignMenu";
 
 const REPORT_ICON = { ok: "📊", partial: "⚠", missing: "📭" };
@@ -67,6 +68,7 @@ export default function TriageCard({
           {card.isNewPatient ? "New patient · Visit 1" : `Visit ${card.visitNumber}`}
         </span>
         <StabilityChip stability={card.stability} detail />
+        <RecentConsultChip recent={card.recentConsult} detail />
         {card.categorySource === "coordinator" && (
           <span
             className="pill pill-ink"

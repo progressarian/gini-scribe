@@ -741,6 +741,7 @@ router.get("/giniflow/follow-up-load", async (req, res) => {
         to: req.query.to,
         visitId: req.query.visitId || null,
         patientId: req.query.patientId || null,
+        doctorName: req.query.doctor || null,
       }),
     );
   } catch (e) {

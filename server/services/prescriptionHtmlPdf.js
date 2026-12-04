@@ -9,6 +9,8 @@ import { healthrayNoteSections } from "./healthray/noteSections.js";
 import { rxHidesHistory } from "./rxHistorySetting.js";
 import { writtenDiagnosisText } from "./patients/diagnosisText.js";
 import { buildMedicalCertificateHtml } from "../templates/medicalCertificateTemplate.js";
+import pool from "../config/db.js";
+import { offWeekdaysFor } from "./slots/profileRules.js";
 
 const require = createRequire(import.meta.url);
 
@@ -91,14 +93,16 @@ export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footer
 }
 
 export async function buildPrescriptionRenderHtml(data) {
-  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText] = await Promise.all([
-    data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
-    data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
-    resolveRxParameters(data),
-    resolveNoteSections(data),
-    rxHidesHistory(data?.doctor?.name),
-    resolveDiagnosisText(data),
-  ]);
+  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText, doctorOffWeekdays] =
+    await Promise.all([
+      data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
+      data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
+      resolveRxParameters(data),
+      resolveNoteSections(data),
+      rxHidesHistory(data?.doctor?.name),
+      resolveDiagnosisText(data),
+      resolveDoctorOffWeekdays(data),
+    ]);
   return buildPrescriptionHtml({
     ...data,
     diagnosisText,
@@ -108,7 +112,21 @@ export async function buildPrescriptionRenderHtml(data) {
     rx_logo: logo.dataUri,
     rxParameters,
     hideHistory,
+    doctorOffWeekdays,
   });
+}
+
+async function resolveDoctorOffWeekdays(data) {
+  if (Array.isArray(data?.doctorOffWeekdays)) return data.doctorOffWeekdays;
+  try {
+    return await offWeekdaysFor(
+      { doctorId: data?.doctor?.id, doctorName: data?.doctor?.name },
+      pool,
+    );
+  } catch (e) {
+    console.error("Rx doctor off days skipped:", e.message);
+    return [];
+  }
 }
 
 export async function generatePrescriptionPdf(data) {

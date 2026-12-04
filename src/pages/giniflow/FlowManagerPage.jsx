@@ -52,6 +52,7 @@ import LiveBadge from "../../components/giniflow/LiveBadge";
 import { dayClock } from "../../lib/giniflowTime";
 import useDebounced from "../../hooks/useDebounced";
 import StabilityChip from "../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import TokenQueue from "../../components/giniflow/TokenQueue";
 import "../../styles/giniflow.css";
@@ -587,6 +588,7 @@ function PatientCard({
         {!card.labOnly && card.stability && (
           <div className="pc-stab">
             <StabilityChip stability={card.stability} />
+            <RecentConsultChip recent={card.recentConsult} />
           </div>
         )}
         {isLabOnly && !!card.labTests?.length && (

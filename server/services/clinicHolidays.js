@@ -1,7 +1,6 @@
 import pool from "../config/db.js";
 import { httpError, inTransaction } from "./billing/transaction.js";
 import { addDays, daysBetween, istDate } from "../crm/istPeriods.js";
-import { isClosedDay } from "../../shared/followUp.js";
 import { CLINIC_HOLIDAY_LIMITS } from "../../shared/clinicHolidays.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -31,8 +30,7 @@ function openDaysIn(from, to) {
     );
   }
   const days = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) if (!isClosedDay(d)) days.push(d);
-  if (!days.length) throw httpError(400, "Pick at least one day that is not a Sunday.");
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
   return days;
 }
 

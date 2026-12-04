@@ -32,6 +32,7 @@ import StationDateFilter, {
   onDay,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
 const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
 
@@ -134,49 +135,80 @@ function CoordinatorBadge({ hold }) {
   );
 }
 
+const notReadyText = (row) =>
+  row.notesWait
+    ? notesWaitText(row.notesWait)
+    : row.rxStale
+      ? "Prescription changed since the copy was made — open them and re-issue it"
+      : "Prescription still being prepared";
+
 function QueueRow({ row, active, onPick }) {
   const held = !!row.coordinator?.blocking;
+  const showTags = row.coordinator?.waiting || row.amendedAt || row.testsPending > 0;
   return (
     <button
       type="button"
-      className={`sq-item${active ? " active" : ""}${held ? " is-readonly" : ""}`}
+      className={`rxq-row rxq-row--btn${active ? " is-active" : ""}${held ? " is-held" : ""}`}
       disabled={held}
+      aria-current={active ? "true" : undefined}
       title={
         held ? "Waiting for the Care Coordinator — opens once they send the patient on" : undefined
       }
       onClick={() => onPick(row.visitId)}
     >
-      <div className="si-name">{row.name}</div>
-      <div className="si-meta">
-        {row.age}
-        {(row.sex || "")[0] || ""} · {row.fileNo || "—"} · {row.medicineCount} medicine
-        {row.medicineCount === 1 ? "" : "s"}
-        {row.doctorName ? ` · ${row.doctorName}` : ""}
-        {row.rxFromHealthray && <span className="badge b-ink"> HealthRay Rx</span>}
-      </div>
-      <div className="si-wait">
-        <span className={`si-tmr ${toneClass(row.colour)}`}>⏱ {row.minutes ?? 0}m</span>
-        <span className="si-since">{row.statusLabel}</span>
-      </div>
-      {(row.coordinator?.waiting || row.amendedAt || row.testsPending > 0) && (
-        <div className="rxq-row__tags">
-          {row.coordinator?.waiting && <CoordinatorBadge hold={row.coordinator} />}
-          <RxUpdatedBadge amendedAt={row.amendedAt} afterExplained={row.amendedAfterExplained} />
-          {row.testsPending > 0 && <span className="badge b-amb">⏳ Tests pending</span>}
-        </div>
-      )}
-      {!row.canPrint && (
-        <div className="grp-hint">
-          {row.notesWait
-            ? notesWaitText(row.notesWait)
-            : row.rxStale
-              ? "Prescription changed since the copy was made — open them and re-issue it"
-              : "Prescription still being prepared"}
-        </div>
-      )}
+      <span
+        className="pc-av"
+        style={{ background: avatarColour(row.patientId) }}
+        aria-hidden="true"
+      >
+        {initials(row.name)}
+      </span>
+      <span className="rxq-row__body">
+        <span className="si-name">
+          {row.name} <RecentConsultChip recent={row.recentConsult} />
+        </span>
+        <span className="si-meta">
+          {[
+            `${row.age ?? ""}${(row.sex || "")[0] || ""}`,
+            row.fileNo || "—",
+            `${row.medicineCount} medicine${row.medicineCount === 1 ? "" : "s"}`,
+            row.doctorName,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        {(showTags || row.rxFromHealthray) && (
+          <span className="rxq-row__tags">
+            {row.coordinator?.waiting && <CoordinatorBadge hold={row.coordinator} />}
+            <RxUpdatedBadge amendedAt={row.amendedAt} afterExplained={row.amendedAfterExplained} />
+            {row.testsPending > 0 && <span className="badge b-amb">⏳ Tests pending</span>}
+            {row.rxFromHealthray && <span className="badge b-ink">HealthRay Rx</span>}
+          </span>
+        )}
+        {!row.canPrint && (
+          <span className={`rxq-row__note${row.notesWait || row.rxStale ? " is-warn" : ""}`}>
+            {notReadyText(row)}
+          </span>
+        )}
+      </span>
+      <span className="rxq-row__wait">
+        <span
+          className={`si-tmr ${toneClass(row.colour)}`}
+          title={`${row.statusLabel} · ${row.minutes ?? 0} min`}
+        >
+          ⏱ {row.minutes ?? 0}m
+        </span>
+      </span>
     </button>
   );
 }
+
+const CHANGE_BADGE = {
+  new: { tone: "b-blu", label: "New" },
+  changed: { tone: "b-amb", label: "Changed" },
+  paused: { tone: "b-amb", label: "On hold" },
+  stopped: { tone: "b-red", label: "Stopped" },
+};
 
 function MedicineGroup({ group }) {
   return (
@@ -194,9 +226,11 @@ function MedicineGroup({ group }) {
               {[m.dose, m.frequency, (m.whenToTake || []).join(", ")].filter(Boolean).join(" · ")}
             </div>
           </div>
-          {m.changeType && (
+          {CHANGE_BADGE[m.changeType] && (
             <div className="tr-status">
-              <span className="badge b-ink">{m.changeType}</span>
+              <span className={`badge ${CHANGE_BADGE[m.changeType].tone}`}>
+                {CHANGE_BADGE[m.changeType].label}
+              </span>
             </div>
           )}
         </div>
@@ -252,7 +286,20 @@ function Pane({
             <button type="button" className="rbtn" onClick={onClose}>
               ← Back
             </button>
-            <div className="dp-name">{data?.name || "…"}</div>
+            <div className="dp-name">
+              {data?.name || "…"} <RecentConsultChip recent={data?.recentConsult} detail />
+            </div>
+            {!readOnly && data?.status === "with_rx" && (
+              <button
+                type="button"
+                className="rbtn rx-pane__return"
+                disabled={returning}
+                title="Opening a patient puts them at the desk — this puts them back in the queue"
+                onClick={() => onReturn(visitId)}
+              >
+                {returning ? "↩ Returning…" : "↩ Not this patient"}
+              </button>
+            )}
           </div>
           <div className="dp-meta">
             {data ? `${data.age}${(data.sex || "")[0] || ""} · ${data.fileNo || "—"}` : ""}
@@ -293,21 +340,12 @@ function Pane({
               cannot be re-issued from this station.
             </div>
           )}
-          <div className="dp-acts dp-acts--row">
-            {!readOnly && data?.status === "with_rx" && (
-              <button
-                className="rbtn"
-                disabled={returning}
-                title="Opening a patient puts them at the desk — this puts them back in the queue"
-                onClick={() => onReturn(visitId)}
-              >
-                {returning ? "↩ Returning…" : "↩ Not this patient"}
-              </button>
-            )}
-            {data?.notesWait && <NotesWait wait={data.notesWait} />}
+          {data?.notesWait && <NotesWait wait={data.notesWait} />}
+          <div className="dp-acts rx-pane__acts">
             {data?.canPrint ? (
               <>
                 <button
+                  type="button"
                   className="st-btn"
                   onClick={() => onView(visitId, data.name, data.rxFromHealthray)}
                 >
@@ -318,6 +356,7 @@ function Pane({
                       : "View prescription"}
                 </button>
                 <button
+                  type="button"
                   className="st-btn st-btn-grn"
                   disabled={!!printing}
                   onClick={() => onPrint(visitId, data.name, "rx")}
@@ -338,6 +377,7 @@ function Pane({
                  wait for a file that in some cases never arrives. Both are the
                  same fix — build it from the consultation — so both offer it. */
               <button
+                type="button"
                 className="st-btn"
                 disabled={!data || reissuing}
                 title={
@@ -357,6 +397,7 @@ function Pane({
             {data && (
               <>
                 <button
+                  type="button"
                   className="st-btn"
                   disabled={!data.card?.counts?.total}
                   title={
@@ -369,6 +410,7 @@ function Pane({
                   View medicine card
                 </button>
                 <button
+                  type="button"
                   className="st-btn"
                   disabled={!data.card?.counts?.total || !!printing}
                   title={data.card?.counts?.total ? undefined : "No medicines on the card"}
@@ -487,6 +529,7 @@ function Pane({
         {!readOnly && !heldByCoordinator && (
           <div className="dp-foot">
             <button
+              type="button"
               className="st-btn st-btn-grn"
               disabled={busy || data?.status === "pharmacy_pending"}
               onClick={() => onExplained(visitId)}
@@ -499,6 +542,7 @@ function Pane({
               says it now (38-MANUAL-FLOOR-PLAN.md). */}
             {canEndVisit && (
               <button
+                type="button"
                 className="st-btn"
                 disabled={busy}
                 onClick={() => onEndVisit(visitId, data?.name)}
@@ -716,10 +760,14 @@ export default function RxStationPage() {
   return (
     <div className="gf">
       <StationNotice station="rx" />
-      <div className="rail">
+      <div className="rail rx-rail">
         <div className="rl">Prescription Explain</div>
         <div className="rsep" />
-        <span className="rail-title">Prescription explained to the patient</span>
+        <span className="rail-title rx-rail__counts">
+          {data
+            ? `${atDesk.length} at the desk · ${waiting.length} waiting · ${notTaken.length} not given · ${done.length} done`
+            : "Loading the queue…"}
+        </span>
         <div className="rr">
           <input
             className="rail-search"
@@ -804,7 +852,7 @@ export default function RxStationPage() {
                 <QueueRow key={r.visitId} row={r} active={r.visitId === openId} onPick={pick} />
               ))}
 
-              <div className="grp-lbl grp-sub">
+              <div className="grp-lbl grp-lbl-sp rxq-subhead">
                 ⏳ Waiting<span className="grp-split">{waiting.length}</span>
               </div>
               <div className="grp-hint">Longest wait first — call them in.</div>

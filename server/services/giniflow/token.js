@@ -13,6 +13,7 @@ import {
   PATIENT_SEARCH_SQL,
   TOKEN_QUEUE_ON_SQL,
   FIRST_CHECK_IN_SQL,
+  RECENT_CONSULT_SQL,
   patientSearchParams,
 } from "./stepSql.js";
 import { publish } from "./eventHub.js";
@@ -47,6 +48,7 @@ const TOKEN_QUEUE_SQL = `
          doc.short_name AS doctor_short_name,
          doc.name       AS doctor_name,
          setter.short_name AS token_set_by_name,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          ${FIRST_CHECK_IN_SQL("v")} AS arrived_at
     FROM giniflow_visits v
     JOIN patients p ON p.id = v.patient_id
@@ -79,6 +81,7 @@ const toRow = (r, sharedTokens) => {
     sex: r.sex,
     doctorId: r.doctor_id,
     doctorName: r.doctor_short_name || r.doctor_name,
+    recentConsult: r.recent_consult ?? null,
     appointmentTime: (r.appointment_time || "").slice(0, 5) || null,
     arrivedAt: r.arrived_at ? new Date(r.arrived_at).toISOString() : null,
     status: r.current_status,

@@ -47,6 +47,7 @@ import StationDateFilter, {
 import useStationDate from "../../hooks/useStationDate";
 import StationNotice from "../../components/giniflow/StationNotice";
 import StabilityChip from "../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import Ico from "../../components/giniflow/Ico";
 import QueueGroupHead from "../../components/giniflow/QueueGroupHead";
 
@@ -218,6 +219,7 @@ function QueueRow({ q, active, now, onPick }) {
       <div className="si-slot">{q.slot}</div>
       <div className="si-name">
         {q.name}
+        <RecentConsultChip recent={q.recentConsult} />
         {chip && (
           <span className={`si-pri ${chip.cls}`}>
             <Ico as={chip.Icon} size={12} /> {chip.label}
@@ -850,6 +852,7 @@ export default function VitalsStationPage() {
                 </div>
                 <div className="sdh-acts">
                   <StabilityChip stability={patient.stability} detail />
+                  <RecentConsultChip recent={patient.recentConsult} detail />
                   {badge && (
                     <span className={`badge ${badge.cls}`}>
                       <Ico as={badge.Icon} size={11} /> {badge.label}

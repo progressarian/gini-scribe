@@ -7,12 +7,18 @@ import { qk } from "../queries/keys.js";
 import queryClient from "../queries/client.js";
 import { capacityNote, PATIENT_TYPE_LABELS } from "../../shared/slotCapacity.js";
 import { toast } from "../stores/uiStore.js";
+import useAuthStore from "../stores/authStore.js";
+import { CAPABILITIES, hasAnyCapability } from "../../shared/permissions.js";
 
 export function useSlotCatalog() {
+  const canBook = useAuthStore((s) =>
+    hasAnyCapability(s.currentDoctor, [CAPABILITIES.RECEPTION_OPS, CAPABILITIES.OBT_OPS]),
+  );
   const { data } = useQuery({
     queryKey: qk.slotCatalog,
     queryFn: async () => (await api.get("/api/slot-catalog")).data.map((s) => s.label),
     staleTime: 60 * 60 * 1000,
+    enabled: canBook,
   });
   return data || [];
 }

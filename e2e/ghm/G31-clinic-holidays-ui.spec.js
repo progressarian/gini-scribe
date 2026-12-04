@@ -33,7 +33,9 @@ test.describe.serial("G31 Slot settings: clinic holidays panel", () => {
     await expect(page.getByRole("heading", { name: "Clinic holidays" })).toBeVisible();
   });
 
-  test("1. checks the fields, confirms, and adds a range without the Sunday", async ({ page }) => {
+  test("1. checks the fields, confirms, and adds a range including the Sunday", async ({
+    page,
+  }) => {
     await page.getByRole("button", { name: "+ Add holiday" }).click();
     const form = page.getByRole("form", { name: "Add clinic holiday" });
     await form.getByRole("button", { name: "Add holiday" }).click();
@@ -43,7 +45,7 @@ test.describe.serial("G31 Slot settings: clinic holidays panel", () => {
     await page.getByLabel("Holiday name").fill("G31 Festival");
     await page.getByLabel("First day").fill(SATURDAY);
     await page.getByLabel("Last day").fill(MONDAY);
-    await expect(form.getByRole("status")).toHaveText("2 holidays · 1 Sunday skipped");
+    await expect(form.getByRole("status")).toHaveText("3 holidays");
     await form.getByRole("button", { name: "Add holiday" }).click();
 
     const dialog = page.getByRole("dialog");
@@ -51,14 +53,14 @@ test.describe.serial("G31 Slot settings: clinic holidays panel", () => {
     await expect(dialog.getByText(/Patients already booked are not moved/)).toBeVisible();
     await dialog.getByRole("button", { name: "Add holiday" }).click();
 
-    await expect(page.getByText("G31 Festival added for 2 days.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "G31 Festival" })).toHaveCount(2);
+    await expect(page.getByText("G31 Festival added for 3 days.")).toBeVisible();
+    await expect(page.getByRole("cell", { name: "G31 Festival" })).toHaveCount(3);
     const saved = await one(
       `SELECT count(*)::int AS n FROM clinic_holidays
         WHERE holiday_date BETWEEN $1::date AND $2::date AND remarks = 'G31 Festival'`,
       [SATURDAY, MONDAY],
     );
-    expect(saved.n).toBe(2);
+    expect(saved.n).toBe(3);
   });
 
   test("2. removes one day after confirming", async ({ page }) => {
@@ -67,11 +69,11 @@ test.describe.serial("G31 Slot settings: clinic holidays panel", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/Remove G31 Festival on/)).toBeVisible();
     await dialog.getByRole("button", { name: "Remove holiday" }).click();
-    await expect(page.getByRole("cell", { name: "G31 Festival" })).toHaveCount(1);
+    await expect(page.getByRole("cell", { name: "G31 Festival" })).toHaveCount(2);
     const left = await one(
-      `SELECT holiday_date::text AS day FROM clinic_holidays WHERE remarks = 'G31 Festival'`,
+      `SELECT count(*)::int AS n FROM clinic_holidays WHERE remarks = 'G31 Festival'`,
     );
-    expect(left.day).toBe(MONDAY);
+    expect(left.n).toBe(2);
   });
 
   test("3. the panel fits at phone width", async ({ page }) => {

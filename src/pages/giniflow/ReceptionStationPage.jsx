@@ -100,6 +100,7 @@ import { homeStillNeeded } from "../../../shared/homeCollectors.js";
 import LabSiteControl from "../../components/giniflow/LabSiteControl";
 import { useLabSite } from "../../queries/hooks/useLabSite";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
 // Arrived and done. They stay on the floor list — the desk is asked about them
 // — but they are not in the building.
@@ -594,7 +595,9 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
     >
       <div className="detail-pane ci-pane" role="dialog" aria-label="Check in">
         <div className="dp-head">
-          <div className="dp-name">{arrival.name}</div>
+          <div className="dp-name">
+            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
+          </div>
           <div className="dp-meta">{identity(arrival)}</div>
           <VisitCategory arrival={arrival} />
           <div className="dp-acts">
@@ -863,7 +866,9 @@ function ProceduresPanel({ arrival, onClose }) {
     <div className="detail-overlay">
       <div className="detail-pane ci-pane" role="dialog" aria-label="Procedures">
         <div className="dp-head">
-          <div className="dp-name">{arrival.name}</div>
+          <div className="dp-name">
+            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
+          </div>
           <div className="dp-meta">{identity(arrival)} · procedures priced for this patient</div>
           <div className="dp-acts">
             <button className="rbtn" onClick={onClose}>
@@ -900,7 +905,9 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
     <div className="detail-overlay">
       <div className="detail-pane ci-pane" role="dialog" aria-label="Back for tests">
         <div className="dp-head">
-          <div className="dp-name">{arrival.name}</div>
+          <div className="dp-name">
+            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
+          </div>
           <div className="dp-meta">
             {identity(arrival)} · {arrival.statusLabel} · tests ordered after the visit
           </div>
@@ -955,7 +962,9 @@ function JourneyPanel({ arrival, onClose }) {
     <div className="detail-overlay">
       <div className="detail-pane ci-pane" role="dialog" aria-label="Journey">
         <div className="dp-head">
-          <div className="dp-name">{arrival.name}</div>
+          <div className="dp-name">
+            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
+          </div>
           <div className="dp-meta">
             {identity(arrival)}
             {arrival.slot ? ` · ${arrival.slot}` : ""}
@@ -1110,6 +1119,7 @@ function ArrivalRow({ arrival, children, note, warning, wide, showLabOnly }) {
       <div className="ar-who">
         <div className="ar-name">
           {arrival.name}
+          <RecentConsultChip recent={arrival.recentConsult} />
           {arrival.priority !== "normal" && <span className="badge b-red">{arrival.priority}</span>}
           {showLabOnly && arrival.samplesOnly && <span className="badge b-tl">🧪 Lab only</span>}
           {arrival.awaitsAppointment && (

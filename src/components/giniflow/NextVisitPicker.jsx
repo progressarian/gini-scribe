@@ -5,7 +5,7 @@ import {
   followUpDueDate,
   followUpIntervalLabel,
   intervalEndDate,
-  isClosedDay,
+  isOffDay,
   parseFollowUpInterval,
 } from "../../../shared/followUp.js";
 import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
@@ -90,6 +90,7 @@ export default function NextVisitPicker({
   const month = useFollowUpLoad({ ...monthRange(view), visitId, enabled: !disabled });
   const chosen = useFollowUpLoad({ from: date, to: date, visitId, enabled: !disabled && !!date });
   const limits = month.data?.limits || chosen.data?.limits;
+  const offWeekdays = month.data?.offWeekdays || chosen.data?.offWeekdays || [];
 
   const closeCalendar = useCallback((returnFocus) => {
     setCalendarOpen(false);
@@ -128,7 +129,7 @@ export default function NextVisitPicker({
     setPicked(next);
     const label = followUpIntervalLabel(next.count, next.unit);
     if (!label && !interval && !date) return;
-    send({ interval: label, date: label ? followUpDueDate(from, label) : "" });
+    send({ interval: label, date: label ? followUpDueDate(from, label, offWeekdays) : "" });
   };
 
   const pickDay = (day) => {
@@ -146,7 +147,10 @@ export default function NextVisitPicker({
   const hasValue = !!(date || interval || picked.count || picked.unit);
 
   const end = intervalEndDate(from, interval);
-  const movedOffSunday = !!date && isClosedDay(end) && date !== end;
+  const movedOffDay = !!date && isOffDay(end, offWeekdays) && date !== end;
+  const movedFrom = movedOffDay
+    ? new Date(`${end}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" })
+    : "";
 
   const missing = required && !date;
   const farOff = !!date && date > followUpDueDate(from, "3 months");
@@ -205,7 +209,7 @@ export default function NextVisitPicker({
         <div className="cp-next-val">
           <output className="cp-next-date" aria-live="polite">
             {date ? longDate(date) : "Not set"}
-            {movedOffSunday && <em> · moved from Sunday</em>}
+            {movedOffDay && <em> · moved from {movedFrom}, doctor not available</em>}
             {date && dateCount !== undefined && (
               <em> · {plural(dateCount, "other follow-up")} booked</em>
             )}
@@ -233,6 +237,7 @@ export default function NextVisitPicker({
                   onViewChange={setView}
                   counts={month.data?.days}
                   limits={limits}
+                  offWeekdays={offWeekdays}
                   loading={month.isFetching && !month.data}
                   error={month.isError}
                   onRetry={() => month.refetch()}

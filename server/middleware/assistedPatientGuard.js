@@ -44,6 +44,7 @@ const RULES = [
   { prefix: "/api/ai/transcribe", open: true, exact: true },
   { prefix: "/api/ai/deepgram-key", open: true, exact: true },
   { prefix: "/api/patient-schemes", open: true, readOnly: true, exact: true },
+  { prefix: "/api/slot-catalog", open: true, readOnly: true, exact: true },
   { prefix: "/api/patient-block-status", patients: true, exact: true },
   { prefix: "/api/visit/", patient: (seg) => numeric(seg[0]) },
   { prefix: "/api/patients/", patient: (seg) => numeric(seg[0]) },

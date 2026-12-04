@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { NOT_LAB_ONLY, borrowedFollowUp, preferredSuperseded } from "../ghmDayWindow.js";
-import { isClosedDay } from "../../../shared/followUp.js";
+import { isOffDay } from "../../../shared/followUp.js";
+import { offWeekdaysFor, offWeekdaysForVisit } from "../slots/profileRules.js";
 
 const TTL_MS = 30_000;
 const MAX_RANGE_DAYS = 62;
@@ -147,7 +148,7 @@ const patientParam = (value) => {
   return n;
 };
 
-export async function followUpLoad({ from, to, visitId, patientId } = {}, db = pool) {
+export async function followUpLoad({ from, to, visitId, patientId, doctorName } = {}, db = pool) {
   if (!DAY.test(String(from || "")) || !DAY.test(String(to || ""))) {
     throw fail(400, "Choose the dates to show.");
   }
@@ -160,7 +161,13 @@ export async function followUpLoad({ from, to, visitId, patientId } = {}, db = p
     getFollowUpLimits(db),
     patientOfVisit(db, visitId),
   ]);
-  return { limits, days: await countsBetween(db, from, to, visitPatient ?? excluded) };
+  const [days, offWeekdays] = await Promise.all([
+    countsBetween(db, from, to, visitPatient ?? excluded),
+    visitId
+      ? offWeekdaysForVisit(visitId, db)
+      : offWeekdaysFor({ doctorName: String(doctorName || "").slice(0, 120) || null }, db),
+  ]);
+  return { limits, days, offWeekdays };
 }
 
 const longDay = (iso) =>
@@ -218,8 +225,9 @@ export async function firstDateWithRoom(visitId, startDate, db = pool) {
   const end = addDays(startDate, MAX_RANGE_DAYS);
   const patientId = await patientOfVisit(db, visitId);
   const counts = await countsBetween(db, startDate, end, patientId);
+  const offWeekdays = await offWeekdaysForVisit(visitId, db);
   for (let day = startDate; day <= end; day = addDays(day, 1)) {
-    if (!isClosedDay(day) && (counts[day] || 0) < maxPerDay) return day;
+    if (!isOffDay(day, offWeekdays) && (counts[day] || 0) < maxPerDay) return day;
   }
   return startDate;
 }

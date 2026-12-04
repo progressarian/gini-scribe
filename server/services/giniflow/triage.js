@@ -17,6 +17,7 @@ import { IST_TODAY } from "./statusEngine.js";
 import { columnReady } from "../slots/readiness.js";
 import { applyTrendBiomarkers, loadTrendSources } from "../opdBiomarkers.js";
 import { reassignConsultant } from "./reassign.js";
+import { RECENT_CONSULT_SQL } from "./stepSql.js";
 import { STABILITY_RECENT_MONTHS, stabilityOf } from "../../../shared/biomarkerClassify.js";
 
 // The day BEFORE the day: are the reports in, what do the numbers say, who
@@ -260,6 +261,7 @@ const DAY_SQL = `
          p.file_no,
          p.age,
          p.sex,
+         ${RECENT_CONSULT_SQL("v")}               AS recent_consult,
          sd.short_name                            AS sd_name,
          doc.short_name                           AS doctor_name,
          v.rx_mo_id          AS rx_mo_id,
@@ -396,6 +398,7 @@ function buildCard(row) {
     stability: row.stability
       ? { state: row.stability, reasons: row.stability_reasons || [] }
       : null,
+    recentConsult: row.recent_consult ?? null,
     categorySource: row.category_source,
     categorySetAt: iso(row.category_set_at),
     categorySetBy: row.category_set_by_name,

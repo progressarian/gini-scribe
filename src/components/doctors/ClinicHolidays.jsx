@@ -42,9 +42,6 @@ function validate(form, limits) {
   else if (form.from && countDays(form.from, to).span > CLINIC_HOLIDAY_LIMITS.maxSpan) {
     errors.to = `Choose ${CLINIC_HOLIDAY_LIMITS.maxSpan} days or fewer at a time.`;
   }
-  if (!errors.from && !errors.to && form.from && countDays(form.from, to).working === 0) {
-    errors.from = "Pick at least one day that is not a Sunday.";
-  }
   return errors;
 }
 
@@ -167,7 +164,7 @@ export default function ClinicHolidays() {
         <div>
           <p className="docmgmt-hint">
             The clinic is closed for all staff on these days. Booking is blocked, follow-up fee
-            windows skip them, and CRM working days leave them out. Sundays are always closed.
+            windows skip them, and CRM working days leave them out.
           </p>
         </div>
         {!formOpen && (
@@ -236,8 +233,7 @@ export default function ClinicHolidays() {
           </div>
           {count && (
             <p className="docmgmt-hint" role="status">
-              {plural(count.working, "holiday")}
-              {count.sundays ? ` · ${plural(count.sundays, "Sunday")} skipped` : ""}
+              {plural(count.span, "holiday")}
             </p>
           )}
           <div className="docmgmt-form-actions">
@@ -342,8 +338,7 @@ export default function ClinicHolidays() {
             <>
               <p>
                 {rangeLabel(form.from, to)}
-                {count ? ` · ${plural(count.working, "day")}` : ""}
-                {count?.sundays ? ` (${plural(count.sundays, "Sunday")} skipped)` : ""}
+                {count ? ` · ${plural(count.span, "day")}` : ""}
               </p>
               <p>
                 No new appointments can be booked on these days, for any doctor. Patients already

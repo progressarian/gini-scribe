@@ -4,6 +4,6 @@ export {
   followUpTiming,
   followUpDueDate,
   pickNextVisit,
-  skipSunday,
-  CLOSED_WEEKDAYS,
+  skipOffDays,
+  isOffDay,
 } from "../../shared/followUp.js";

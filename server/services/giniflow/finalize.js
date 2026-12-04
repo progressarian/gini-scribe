@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { firstDateWithRoom } from "./followUpLoad.js";
-import { skipSunday } from "../../../shared/followUp.js";
+import { skipOffDays } from "../../../shared/followUp.js";
+import { offWeekdaysForVisit } from "../slots/profileRules.js";
 import { advanceStatus } from "./statusEngine.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
@@ -393,7 +394,11 @@ export async function fastPathFinalize(visitId, actorId = null, db = pool, { con
     const { rows: d } = await db.query(
       `SELECT ((NOW() AT TIME ZONE 'Asia/Kolkata')::date + INTERVAL '3 months')::date::text AS d`,
     );
-    nextVisitDate = await firstDateWithRoom(visitId, skipSunday(d[0].d), db);
+    nextVisitDate = await firstDateWithRoom(
+      visitId,
+      skipOffDays(d[0].d, await offWeekdaysForVisit(visitId, db)),
+      db,
+    );
     await saveCarePlan(visitId, { nextVisitDate, nextVisitInterval: "~3 months" }, actorId, db);
   }
 

@@ -36,6 +36,12 @@ const openDialog = async (page, name) => {
   return { rx, dialog };
 };
 
+const pickHold = async (page, dialog, label) => {
+  await dialog.getByRole("button", { name: /^Hold for/ }).click();
+  await page.getByRole("listbox").getByRole("option", { name: label }).click();
+  await expect(dialog.getByRole("button", { name: `Hold for ${label}` })).toBeVisible();
+};
+
 test.describe.serial("G144 delete or hold any medicine", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
@@ -139,7 +145,7 @@ test.describe.serial("G144 delete or hold any medicine", () => {
 
   test("3. hold for a number of weeks from the dialog", async ({ page }) => {
     const { rx, dialog } = await openDialog(page, HOLD_WEEKS);
-    await dialog.getByLabel("Hold for").selectOption("4");
+    await pickHold(page, dialog, "4 weeks");
     await dialog.getByRole("button", { name: "Hold instead" }).click();
     await expect(dialog).toHaveCount(0);
     const row = await item(HOLD_WEEKS);
@@ -158,7 +164,7 @@ test.describe.serial("G144 delete or hold any medicine", () => {
       [made.visit],
     );
     const { rx, dialog } = await openDialog(page, HOLD_VISIT);
-    await dialog.getByLabel("Hold for").selectOption("next_visit");
+    await pickHold(page, dialog, "Until next visit");
     await dialog.getByRole("button", { name: "Hold instead" }).click();
     await expect(dialog).toHaveCount(0);
     const { d } = await one(`SELECT (CURRENT_DATE + 30)::text AS d`);
@@ -172,7 +178,7 @@ test.describe.serial("G144 delete or hold any medicine", () => {
 
   test("5. hold until resumed, then Resume brings it back", async ({ page }) => {
     const { rx, dialog } = await openDialog(page, HOLD_OPEN);
-    await dialog.getByLabel("Hold for").selectOption("indefinite");
+    await pickHold(page, dialog, "Until the doctor resumes it");
     await dialog.getByRole("button", { name: "Hold instead" }).click();
     await expect(dialog).toHaveCount(0);
     expect(await item(HOLD_OPEN)).toMatchObject({
@@ -191,9 +197,24 @@ test.describe.serial("G144 delete or hold any medicine", () => {
 
   test("6. a medicine added this visit can be held or deleted as well", async ({ page }) => {
     const { rx, dialog } = await openDialog(page, NEW_ONE);
+    const trigger = dialog.getByRole("button", { name: "Hold for 2 weeks" });
+    await trigger.click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await trigger.click();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("button", { name: "Hold for 4 weeks" })).toBeFocused();
     await dialog.getByRole("button", { name: "Hold instead" }).click();
     await expect(dialog).toHaveCount(0);
-    expect(await item(NEW_ONE)).toMatchObject({ change_type: "paused", hold_until: "date" });
+    const { d } = await one(`SELECT (CURRENT_DATE + 28)::text AS d`);
+    expect(await item(NEW_ONE)).toMatchObject({
+      change_type: "paused",
+      hold_until: "date",
+      resume_on: d,
+    });
 
     await rx.getByRole("button", { name: `Delete ${NEW_ONE} permanently` }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete permanently" }).click();
@@ -213,5 +234,33 @@ test.describe.serial("G144 delete or hold any medicine", () => {
     expect(old.status()).toBe(200);
     expect((await old.json()).hold_until).toBe("date");
     await api.dispose();
+  });
+
+  test("8. the row Hold button opens a hold-only popup with the duration menu", async ({
+    page,
+  }) => {
+    await loginAs(page, "banshali");
+    const rx = page.locator("#s-rx");
+    await gotoReady(page, url(), () => rx.getByText(HOLD_OPEN).first());
+    await rx.getByRole("button", { name: `Hold ${HOLD_OPEN}` }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(`Hold ${HOLD_OPEN}?`)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete permanently" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Hold instead" })).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await item(HOLD_OPEN)).toMatchObject({ change_type: "continued" });
+
+    await rx.getByRole("button", { name: `Hold ${HOLD_OPEN}` }).click();
+    await pickHold(page, dialog, "8 weeks");
+    await dialog.getByRole("button", { name: "Hold", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const { d } = await one(`SELECT (CURRENT_DATE + 56)::text AS d`);
+    expect(await item(HOLD_OPEN)).toMatchObject({
+      change_type: "paused",
+      hold_until: "date",
+      resume_on: d,
+    });
   });
 });

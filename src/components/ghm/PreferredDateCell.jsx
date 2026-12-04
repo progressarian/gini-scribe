@@ -19,7 +19,7 @@ const shortDate = (iso) =>
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export default function PreferredDateCell({ value, patientId, disabled, title, onChange }) {
+export default function PreferredDateCell({ value, patientId, doctor, disabled, title, onChange }) {
   const queryClient = useQueryClient();
   const today = todayIst();
   const day = value ? String(value).slice(0, 10) : "";
@@ -30,7 +30,7 @@ export default function PreferredDateCell({ value, patientId, disabled, title, o
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
-  const month = useFollowUpLoad({ ...monthRange(view), patientId, enabled: open });
+  const month = useFollowUpLoad({ ...monthRange(view), patientId, doctor, enabled: open });
 
   const close = useCallback((returnFocus) => {
     setOpen(false);
@@ -47,7 +47,7 @@ export default function PreferredDateCell({ value, patientId, disabled, title, o
   const bookedOn = async (iso) => {
     try {
       const load = await queryClient.fetchQuery(
-        followUpLoadQuery({ from: iso, to: iso, patientId }),
+        followUpLoadQuery({ from: iso, to: iso, patientId, doctor }),
       );
       return { count: load.days?.[iso] || 0, limits: load.limits || {} };
     } catch {
@@ -120,6 +120,7 @@ export default function PreferredDateCell({ value, patientId, disabled, title, o
           onViewChange={setView}
           counts={month.data?.days}
           limits={month.data?.limits}
+          offWeekdays={month.data?.offWeekdays}
           loading={month.isFetching && !month.data}
           error={month.isError}
           onRetry={() => month.refetch()}

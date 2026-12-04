@@ -50,7 +50,7 @@ import {
   revertStart,
 } from "./stationLock.js";
 import { publish } from "./eventHub.js";
-import { CHECKED_IN_SQL, assertCheckedIn } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { hasExtraReports } from "./extraReports.js";
 import { reopenForTests } from "./lateTests.js";
@@ -261,6 +261,7 @@ async function loadDayMachineOrders(visitDate, search, db) {
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
             d.short_name AS ordered_by,
@@ -368,6 +369,7 @@ async function loadDayMachineOrders(visitDate, search, db) {
       fileNo: r.file_no,
       age: r.age,
       sex: r.sex,
+      recentConsult: r.recent_consult ?? null,
       orderedBy: r.ordered_by,
       teamNote: r.team_note,
       machine: machineId,

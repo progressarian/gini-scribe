@@ -11,7 +11,13 @@ import useRefillStore from "../stores/refillStore.js";
 import useDoseChangeStore from "../stores/doseChangeStore.js";
 import Shimmer from "../components/Shimmer.jsx";
 import useHomeStats from "../queries/hooks/useHomeStats.js";
-import { hasOwnPatientList, normalizeRole, ROLES } from "../../shared/permissions";
+import {
+  CAPABILITIES,
+  hasAnyCapability,
+  hasOwnPatientList,
+  normalizeRole,
+  ROLES,
+} from "../../shared/permissions";
 import "./HomePage.css";
 
 export default function HomePage() {
@@ -52,6 +58,20 @@ export default function HomePage() {
   const { todayApptDoctor, setTodayApptDoctor } = useVisitStore();
   const scopeToMe = hasOwnPatientList(currentDoctor?.role);
   const rxMo = normalizeRole(currentDoctor?.role) === ROLES.RX_MO;
+  const can = (capability) => hasAnyCapability(currentDoctor, capability);
+  const canAppointments = can([CAPABILITIES.RECEPTION_OPS, CAPABILITIES.OBT_OPS]);
+  const canAlerts = !rxMo && can(CAPABILITIES.CLINICAL_WRITE);
+  const canRefills = !rxMo && can(CAPABILITIES.REFILLS);
+  const canDoseRequests = !rxMo && can(CAPABILITIES.DOSE_REVIEWS);
+
+  const refresh = () => {
+    if (canAppointments) fetchTodayAppointments();
+    if (rxMo) return;
+    fetchInbox();
+    if (canAlerts) fetchAlerts();
+    if (canRefills) fetchRefills();
+    if (canDoseRequests) fetchDoseRequests();
+  };
 
   useEffect(() => {
     if (scopeToMe && !todayApptDoctor) {
@@ -60,24 +80,8 @@ export default function HomePage() {
       );
       return;
     }
-    fetchTodayAppointments();
-    if (rxMo) return;
-    fetchInbox();
-    fetchAlerts();
-    fetchRefills();
-    fetchDoseRequests();
-  }, [
-    rxMo,
-    scopeToMe,
-    todayApptDoctor,
-    setTodayApptDoctor,
-    currentDoctor,
-    fetchTodayAppointments,
-    fetchInbox,
-    fetchAlerts,
-    fetchRefills,
-    fetchDoseRequests,
-  ]);
+    refresh();
+  }, [scopeToMe, todayApptDoctor, setTodayApptDoctor, currentDoctor]);
 
   return (
     <div className="home">
@@ -105,16 +109,7 @@ export default function HomePage() {
             )}
           </div>
         </div>
-        <button
-          onClick={() => {
-            fetchTodayAppointments();
-            fetchInbox();
-            fetchAlerts();
-            fetchRefills();
-            fetchDoseRequests();
-          }}
-          className="home__refresh-btn"
-        >
+        <button onClick={refresh} className="home__refresh-btn">
           ↻ Refresh
         </button>
       </div>
@@ -151,6 +146,7 @@ export default function HomePage() {
           },
           {
             inbox: true,
+            hidden: !canAlerts,
             label: "Patient Alerts",
             value: alerts.length,
             icon: "\ud83d\udce2",
@@ -159,7 +155,7 @@ export default function HomePage() {
             border: alerts.length > 0 ? "#fde68a" : "#e2e8f0",
           },
         ]
-          .filter((s) => !(rxMo && s.inbox))
+          .filter((s) => !(rxMo && s.inbox) && !s.hidden)
           .map((s) => (
             <div
               key={s.label}
@@ -242,133 +238,134 @@ export default function HomePage() {
 
       {/* Two-column panel: Appointments + Messages */}
       <div className="home__panels">
-        {/* Today's Appointments */}
-        <div
-          className="home__panel"
-          style={{ border: "1.5px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,.04)" }}
-        >
-          <div className="home__panel-header" style={{ background: "#1e293b" }}>
-            <div className="home__panel-title">{"\ud83d\udcc5"} TODAY'S APPOINTMENTS</div>
-            <div className="home__panel-count">{todayApptTotal} total</div>
-          </div>
-          {todayApptLoading ? (
-            <div style={{ padding: 14 }}>
-              <Shimmer type="list" count={4} />
+        {canAppointments && (
+          <div
+            className="home__panel"
+            style={{ border: "1.5px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,.04)" }}
+          >
+            <div className="home__panel-header" style={{ background: "#1e293b" }}>
+              <div className="home__panel-title">{"\ud83d\udcc5"} TODAY'S APPOINTMENTS</div>
+              <div className="home__panel-count">{todayApptTotal} total</div>
             </div>
-          ) : todayAppointments.length === 0 ? (
-            <div className="home__panel-empty">
-              <div className="home__panel-empty-icon">{"\ud83d\udced"}</div>
-              <div className="home__panel-empty-text">
-                {rxMo ? "No patients assigned to you yet today" : "No appointments today"}
+            {todayApptLoading ? (
+              <div style={{ padding: 14 }}>
+                <Shimmer type="list" count={4} />
               </div>
-              {!rxMo && (
-                <button
-                  onClick={() => {
-                    setEditApptId(null);
-                    setBookForm({
-                      dt: new Date().toISOString().split("T")[0],
-                      tm: "",
-                      ty: "OPD",
-                      sp: "",
-                      doc: "",
-                      notes: "",
-                      labPickup: "hospital",
-                      labTests: [],
-                    });
-                    setShowBooking(true);
-                    setShowSearch(true);
-                  }}
-                  className="home__panel-empty-btn"
-                >
-                  + Book First Appointment
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="home__panel-scroll">
-              {todayAppointments.map((a, i) => {
-                const statusColor =
-                  a.status === "completed"
-                    ? "#059669"
-                    : a.status === "cancelled"
-                      ? "#dc2626"
-                      : a.status === "in-progress"
-                        ? "#d97706"
-                        : a.status === "no_show"
-                          ? "#6b7280"
-                          : "#2563eb";
-                const statusBg =
-                  a.status === "completed"
-                    ? "#f0fdf4"
-                    : a.status === "cancelled"
-                      ? "#fef2f2"
-                      : a.status === "in-progress"
-                        ? "#fffbeb"
-                        : a.status === "no_show"
-                          ? "#f3f4f6"
-                          : "#eff6ff";
-                return (
-                  <div
-                    key={a.id}
+            ) : todayAppointments.length === 0 ? (
+              <div className="home__panel-empty">
+                <div className="home__panel-empty-icon">{"\ud83d\udced"}</div>
+                <div className="home__panel-empty-text">
+                  {rxMo ? "No patients assigned to you yet today" : "No appointments today"}
+                </div>
+                {!rxMo && (
+                  <button
                     onClick={() => {
-                      if (a.patient_id) {
-                        loadPatientDB({
-                          id: a.patient_id,
-                          name: a.patient_name,
-                          file_no: a.file_no,
-                          phone: a.phone,
-                          age: a.age,
-                          sex: a.sex,
-                        });
-                      }
+                      setEditApptId(null);
+                      setBookForm({
+                        dt: new Date().toISOString().split("T")[0],
+                        tm: "",
+                        ty: "OPD",
+                        sp: "",
+                        doc: "",
+                        notes: "",
+                        labPickup: "hospital",
+                        labTests: [],
+                      });
+                      setShowBooking(true);
+                      setShowSearch(true);
                     }}
-                    className="home__appt-item"
-                    style={{
-                      borderBottom: i < todayAppointments.length - 1 ? "1px solid #f1f5f9" : "none",
-                      cursor: a.patient_id ? "pointer" : "default",
-                    }}
-                    onMouseEnter={(e) => {
-                      if (a.patient_id) e.currentTarget.style.background = "#f8fafc";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "white";
-                    }}
+                    className="home__panel-empty-btn"
                   >
-                    <div className="home__appt-row">
-                      <div className="home__appt-time">{a.time_slot || "\u2014"}</div>
-                      <div className="home__appt-info">
-                        <div className="home__appt-name">{a.patient_name || "\u2014"}</div>
-                        <div className="home__appt-detail">
-                          {a.visit_type || "OPD"}
-                          {a.doctor_name ? ` \u00b7 ${a.doctor_name}` : ""}
-                          {a.age ? ` \u00b7 ${a.age}Y/${(a.sex || "?").charAt(0)}` : ""}
+                    + Book First Appointment
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="home__panel-scroll">
+                {todayAppointments.map((a, i) => {
+                  const statusColor =
+                    a.status === "completed"
+                      ? "#059669"
+                      : a.status === "cancelled"
+                        ? "#dc2626"
+                        : a.status === "in-progress"
+                          ? "#d97706"
+                          : a.status === "no_show"
+                            ? "#6b7280"
+                            : "#2563eb";
+                  const statusBg =
+                    a.status === "completed"
+                      ? "#f0fdf4"
+                      : a.status === "cancelled"
+                        ? "#fef2f2"
+                        : a.status === "in-progress"
+                          ? "#fffbeb"
+                          : a.status === "no_show"
+                            ? "#f3f4f6"
+                            : "#eff6ff";
+                  return (
+                    <div
+                      key={a.id}
+                      onClick={() => {
+                        if (a.patient_id) {
+                          loadPatientDB({
+                            id: a.patient_id,
+                            name: a.patient_name,
+                            file_no: a.file_no,
+                            phone: a.phone,
+                            age: a.age,
+                            sex: a.sex,
+                          });
+                        }
+                      }}
+                      className="home__appt-item"
+                      style={{
+                        borderBottom:
+                          i < todayAppointments.length - 1 ? "1px solid #f1f5f9" : "none",
+                        cursor: a.patient_id ? "pointer" : "default",
+                      }}
+                      onMouseEnter={(e) => {
+                        if (a.patient_id) e.currentTarget.style.background = "#f8fafc";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "white";
+                      }}
+                    >
+                      <div className="home__appt-row">
+                        <div className="home__appt-time">{a.time_slot || "\u2014"}</div>
+                        <div className="home__appt-info">
+                          <div className="home__appt-name">{a.patient_name || "\u2014"}</div>
+                          <div className="home__appt-detail">
+                            {a.visit_type || "OPD"}
+                            {a.doctor_name ? ` \u00b7 ${a.doctor_name}` : ""}
+                            {a.age ? ` \u00b7 ${a.age}Y/${(a.sex || "?").charAt(0)}` : ""}
+                          </div>
                         </div>
+                        <span
+                          className="home__appt-status"
+                          style={{ background: statusBg, color: statusColor }}
+                        >
+                          {a.status === "completed"
+                            ? "\u2713 Done"
+                            : a.status === "cancelled"
+                              ? "\u2715 Canc"
+                              : a.status === "in-progress"
+                                ? "\u25b6 In Visit"
+                                : a.status === "no_show"
+                                  ? "No Show"
+                                  : "\u25cf Sched"}
+                        </span>
                       </div>
-                      <span
-                        className="home__appt-status"
-                        style={{ background: statusBg, color: statusColor }}
-                      >
-                        {a.status === "completed"
-                          ? "\u2713 Done"
-                          : a.status === "cancelled"
-                            ? "\u2715 Canc"
-                            : a.status === "in-progress"
-                              ? "\u25b6 In Visit"
-                              : a.status === "no_show"
-                                ? "No Show"
-                                : "\u25cf Sched"}
-                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {!rxMo && (
           <>
-            {/* Messages Panel */}
             <div
               className="home__panel"
               style={{
@@ -473,398 +470,416 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* Patient Alerts Panel */}
-            <div
-              className="home__panel"
-              style={{
-                border: `1.5px solid ${alerts.length > 0 ? "#fde68a" : "#e2e8f0"}`,
-                boxShadow:
-                  alerts.length > 0 ? "0 2px 8px rgba(217,119,6,.08)" : "0 2px 8px rgba(0,0,0,.04)",
-              }}
-            >
+            {canAlerts && (
               <div
-                className="home__panel-header"
+                className="home__panel"
                 style={{
-                  background:
-                    alerts.length > 0 ? "linear-gradient(135deg,#1e293b,#d97706)" : "#1e293b",
+                  border: `1.5px solid ${alerts.length > 0 ? "#fde68a" : "#e2e8f0"}`,
+                  boxShadow:
+                    alerts.length > 0
+                      ? "0 2px 8px rgba(217,119,6,.08)"
+                      : "0 2px 8px rgba(0,0,0,.04)",
                 }}
               >
-                <div className="home__msg-header-title">
-                  <span className="home__panel-title">{"\ud83d\udce2"} PATIENT ALERTS</span>
-                  {alerts.length > 0 && (
-                    <span className="home__msg-badge" style={{ background: "#d97706" }}>
-                      {alerts.length}
-                    </span>
-                  )}
-                </div>
-                <button onClick={fetchAlerts} className="home__msg-view-all-btn">
-                  Refresh
-                </button>
-              </div>
-              {alertsLoading ? (
-                <div style={{ padding: 14 }}>
-                  <Shimmer type="list" count={3} />
-                </div>
-              ) : alerts.length === 0 ? (
-                <div className="home__panel-empty">
-                  <div className="home__panel-empty-icon">{"\u2705"}</div>
-                  <div className="home__panel-empty-text">No patient alerts</div>
-                  <div className="home__panel-empty-hint">
-                    Alerts from MyHealth Genie app appear here
+                <div
+                  className="home__panel-header"
+                  style={{
+                    background:
+                      alerts.length > 0 ? "linear-gradient(135deg,#1e293b,#d97706)" : "#1e293b",
+                  }}
+                >
+                  <div className="home__msg-header-title">
+                    <span className="home__panel-title">{"\ud83d\udce2"} PATIENT ALERTS</span>
+                    {alerts.length > 0 && (
+                      <span className="home__msg-badge" style={{ background: "#d97706" }}>
+                        {alerts.length}
+                      </span>
+                    )}
                   </div>
+                  <button onClick={fetchAlerts} className="home__msg-view-all-btn">
+                    Refresh
+                  </button>
                 </div>
-              ) : (
-                <div className="home__panel-scroll">
-                  {alerts.slice(0, 10).map((a, i) => {
-                    const ts = a.created_at
-                      ? (() => {
-                          const d = new Date(a.created_at);
-                          const now = new Date();
-                          const diff = (now - d) / 1000;
-                          if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-                          if (diff < 86400)
-                            return d.toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            });
-                          return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-                        })()
-                      : "";
-                    return (
-                      <div
-                        key={a.id}
-                        className="home__msg-item"
-                        style={{
-                          borderBottom:
-                            i < Math.min(alerts.length, 10) - 1 ? "1px solid #f1f5f9" : "none",
-                          background: a.status === "unread" ? "#fffbeb" : "white",
-                        }}
-                      >
-                        <div className="home__msg-row">
-                          <div
-                            className="home__msg-avatar"
-                            style={{ background: "#d97706", color: "white" }}
-                          >
-                            {a.alert_type === "symptom"
-                              ? "!"
-                              : a.alert_type === "vital"
-                                ? "V"
-                                : "A"}
-                          </div>
-                          <div className="home__msg-content">
-                            <div className="home__msg-name-row">
-                              <span className="home__msg-name" style={{ fontWeight: 700 }}>
-                                {a.title || a.alert_type || "Alert"}
-                              </span>
-                            </div>
-                            <div className="home__msg-preview">{a.message || ""}</div>
-                          </div>
-                          <div className="home__msg-time">{ts}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Medicine Refill Requests */}
-            <div
-              className="home__panel"
-              style={{
-                border: `1.5px solid ${refills.length > 0 ? "#fde68a" : "#e2e8f0"}`,
-                boxShadow:
-                  refills.length > 0
-                    ? "0 2px 8px rgba(245,158,11,.10)"
-                    : "0 2px 8px rgba(0,0,0,.04)",
-              }}
-            >
-              <div
-                className="home__panel-header"
-                style={{
-                  background:
-                    refills.length > 0 ? "linear-gradient(135deg,#1e293b,#f59e0b)" : "#1e293b",
-                }}
-              >
-                <div className="home__msg-header-title">
-                  <span className="home__panel-title">{"💊"} MEDICINE REFILL REQUESTS</span>
-                  {refills.length > 0 && (
-                    <span className="home__msg-badge" style={{ background: "#f59e0b" }}>
-                      {refills.length}
-                    </span>
-                  )}
-                </div>
-                <button onClick={fetchRefills} className="home__msg-view-all-btn">
-                  Refresh
-                </button>
-              </div>
-              {refillsLoading ? (
-                <div style={{ padding: 14 }}>
-                  <Shimmer type="list" count={3} />
-                </div>
-              ) : refills.length === 0 ? (
-                <div className="home__panel-empty">
-                  <div className="home__panel-empty-icon">{"✅"}</div>
-                  <div className="home__panel-empty-text">No pending refill requests</div>
-                  <div className="home__panel-empty-hint">
-                    Refill orders from MyHealth Genie app appear here
+                {alertsLoading ? (
+                  <div style={{ padding: 14 }}>
+                    <Shimmer type="list" count={3} />
                   </div>
-                </div>
-              ) : (
-                <div className="home__panel-scroll">
-                  {refills.map((r, i) => {
-                    const ts = r.requested_at
-                      ? (() => {
-                          const d = new Date(r.requested_at);
-                          const now = new Date();
-                          const diff = (now - d) / 1000;
-                          if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-                          if (diff < 86400)
-                            return d.toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
+                ) : alerts.length === 0 ? (
+                  <div className="home__panel-empty">
+                    <div className="home__panel-empty-icon">{"\u2705"}</div>
+                    <div className="home__panel-empty-text">No patient alerts</div>
+                    <div className="home__panel-empty-hint">
+                      Alerts from MyHealth Genie app appear here
+                    </div>
+                  </div>
+                ) : (
+                  <div className="home__panel-scroll">
+                    {alerts.slice(0, 10).map((a, i) => {
+                      const ts = a.created_at
+                        ? (() => {
+                            const d = new Date(a.created_at);
+                            const now = new Date();
+                            const diff = (now - d) / 1000;
+                            if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+                            if (diff < 86400)
+                              return d.toLocaleTimeString("en-IN", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              });
+                            return d.toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
                             });
-                          return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-                        })()
-                      : "";
-                    const items = Array.isArray(r.items) ? r.items : [];
-                    return (
-                      <div
-                        key={r.id}
-                        style={{
-                          padding: "10px 14px",
-                          borderBottom: i < refills.length - 1 ? "1px solid #f1f5f9" : "none",
-                          background: "white",
-                        }}
-                      >
+                          })()
+                        : "";
+                      return (
                         <div
+                          key={a.id}
+                          className="home__msg-item"
                           style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "flex-start",
-                            marginBottom: 6,
+                            borderBottom:
+                              i < Math.min(alerts.length, 10) - 1 ? "1px solid #f1f5f9" : "none",
+                            background: a.status === "unread" ? "#fffbeb" : "white",
                           }}
                         >
-                          <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>
-                            Refill request
-                            <span
-                              style={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: "#92400e",
-                                background: "#fef3c7",
-                                padding: "2px 6px",
-                                borderRadius: 4,
-                                marginLeft: 8,
-                              }}
+                          <div className="home__msg-row">
+                            <div
+                              className="home__msg-avatar"
+                              style={{ background: "#d97706", color: "white" }}
                             >
-                              {r.status?.toUpperCase() || "PENDING"}
-                            </span>
+                              {a.alert_type === "symptom"
+                                ? "!"
+                                : a.alert_type === "vital"
+                                  ? "V"
+                                  : "A"}
+                            </div>
+                            <div className="home__msg-content">
+                              <div className="home__msg-name-row">
+                                <span className="home__msg-name" style={{ fontWeight: 700 }}>
+                                  {a.title || a.alert_type || "Alert"}
+                                </span>
+                              </div>
+                              <div className="home__msg-preview">{a.message || ""}</div>
+                            </div>
+                            <div className="home__msg-time">{ts}</div>
                           </div>
-                          <div style={{ fontSize: 11, color: "#6b7280" }}>{ts}</div>
                         </div>
-                        <ul
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {canRefills && (
+              <div
+                className="home__panel"
+                style={{
+                  border: `1.5px solid ${refills.length > 0 ? "#fde68a" : "#e2e8f0"}`,
+                  boxShadow:
+                    refills.length > 0
+                      ? "0 2px 8px rgba(245,158,11,.10)"
+                      : "0 2px 8px rgba(0,0,0,.04)",
+                }}
+              >
+                <div
+                  className="home__panel-header"
+                  style={{
+                    background:
+                      refills.length > 0 ? "linear-gradient(135deg,#1e293b,#f59e0b)" : "#1e293b",
+                  }}
+                >
+                  <div className="home__msg-header-title">
+                    <span className="home__panel-title">{"💊"} MEDICINE REFILL REQUESTS</span>
+                    {refills.length > 0 && (
+                      <span className="home__msg-badge" style={{ background: "#f59e0b" }}>
+                        {refills.length}
+                      </span>
+                    )}
+                  </div>
+                  <button onClick={fetchRefills} className="home__msg-view-all-btn">
+                    Refresh
+                  </button>
+                </div>
+                {refillsLoading ? (
+                  <div style={{ padding: 14 }}>
+                    <Shimmer type="list" count={3} />
+                  </div>
+                ) : refills.length === 0 ? (
+                  <div className="home__panel-empty">
+                    <div className="home__panel-empty-icon">{"✅"}</div>
+                    <div className="home__panel-empty-text">No pending refill requests</div>
+                    <div className="home__panel-empty-hint">
+                      Refill orders from MyHealth Genie app appear here
+                    </div>
+                  </div>
+                ) : (
+                  <div className="home__panel-scroll">
+                    {refills.map((r, i) => {
+                      const ts = r.requested_at
+                        ? (() => {
+                            const d = new Date(r.requested_at);
+                            const now = new Date();
+                            const diff = (now - d) / 1000;
+                            if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+                            if (diff < 86400)
+                              return d.toLocaleTimeString("en-IN", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              });
+                            return d.toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                            });
+                          })()
+                        : "";
+                      const items = Array.isArray(r.items) ? r.items : [];
+                      return (
+                        <div
+                          key={r.id}
                           style={{
-                            margin: "4px 0 6px 18px",
-                            padding: 0,
-                            fontSize: 12,
-                            color: "#374151",
+                            padding: "10px 14px",
+                            borderBottom: i < refills.length - 1 ? "1px solid #f1f5f9" : "none",
+                            background: "white",
                           }}
                         >
-                          {items.map((it, j) => (
-                            <li key={j}>
-                              <strong>{it.quantity}×</strong> {it.medication_name}
-                              {it.dose ? ` (${it.dose})` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                        {!!r.notes && (
                           <div
                             style={{
-                              fontSize: 11,
-                              color: "#6b7280",
-                              fontStyle: "italic",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-start",
                               marginBottom: 6,
                             }}
                           >
-                            Note: {r.notes}
+                            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>
+                              Refill request
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 600,
+                                  color: "#92400e",
+                                  background: "#fef3c7",
+                                  padding: "2px 6px",
+                                  borderRadius: 4,
+                                  marginLeft: 8,
+                                }}
+                              >
+                                {r.status?.toUpperCase() || "PENDING"}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11, color: "#6b7280" }}>{ts}</div>
                           </div>
-                        )}
-                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                          <button
-                            onClick={async () => {
-                              await updateRefillStatus(r.id, "approved");
-                              fetchRefills();
-                            }}
+                          <ul
                             style={{
-                              fontSize: 11,
-                              fontWeight: 700,
-                              padding: "4px 10px",
-                              borderRadius: 6,
-                              border: "1px solid #10b981",
-                              background: "#ecfdf5",
-                              color: "#047857",
-                              cursor: "pointer",
+                              margin: "4px 0 6px 18px",
+                              padding: 0,
+                              fontSize: 12,
+                              color: "#374151",
                             }}
                           >
-                            Approve
-                          </button>
-                          <button
-                            onClick={async () => {
-                              await updateRefillStatus(r.id, "fulfilled");
-                              fetchRefills();
-                            }}
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 700,
-                              padding: "4px 10px",
-                              borderRadius: 6,
-                              border: "1px solid #2563eb",
-                              background: "#eff6ff",
-                              color: "#1d4ed8",
-                              cursor: "pointer",
-                            }}
-                          >
-                            Mark fulfilled
-                          </button>
-                          <button
-                            onClick={async () => {
-                              await updateRefillStatus(r.id, "rejected");
-                              fetchRefills();
-                            }}
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 700,
-                              padding: "4px 10px",
-                              borderRadius: 6,
-                              border: "1px solid #ef4444",
-                              background: "#fef2f2",
-                              color: "#b91c1c",
-                              cursor: "pointer",
-                            }}
-                          >
-                            Reject
-                          </button>
+                            {items.map((it, j) => (
+                              <li key={j}>
+                                <strong>{it.quantity}×</strong> {it.medication_name}
+                                {it.dose ? ` (${it.dose})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                          {!!r.notes && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "#6b7280",
+                                fontStyle: "italic",
+                                marginBottom: 6,
+                              }}
+                            >
+                              Note: {r.notes}
+                            </div>
+                          )}
+                          <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                            <button
+                              onClick={async () => {
+                                await updateRefillStatus(r.id, "approved");
+                                fetchRefills();
+                              }}
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: "4px 10px",
+                                borderRadius: 6,
+                                border: "1px solid #10b981",
+                                background: "#ecfdf5",
+                                color: "#047857",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={async () => {
+                                await updateRefillStatus(r.id, "fulfilled");
+                                fetchRefills();
+                              }}
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: "4px 10px",
+                                borderRadius: 6,
+                                border: "1px solid #2563eb",
+                                background: "#eff6ff",
+                                color: "#1d4ed8",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Mark fulfilled
+                            </button>
+                            <button
+                              onClick={async () => {
+                                await updateRefillStatus(r.id, "rejected");
+                                fetchRefills();
+                              }}
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: "4px 10px",
+                                borderRadius: 6,
+                                border: "1px solid #ef4444",
+                                background: "#fef2f2",
+                                color: "#b91c1c",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Reject
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-            {/* Dose Change Requests */}
-            <div
-              className="home__panel"
-              style={{
-                border: `1.5px solid ${doseRequests.length > 0 ? "#fde68a" : "#e2e8f0"}`,
-                boxShadow:
-                  doseRequests.length > 0
-                    ? "0 2px 8px rgba(124,92,255,.10)"
-                    : "0 2px 8px rgba(0,0,0,.04)",
-              }}
-            >
+            {canDoseRequests && (
               <div
-                className="home__panel-header"
+                className="home__panel"
                 style={{
-                  background:
-                    doseRequests.length > 0 ? "linear-gradient(135deg,#1e293b,#7c3aed)" : "#1e293b",
+                  border: `1.5px solid ${doseRequests.length > 0 ? "#fde68a" : "#e2e8f0"}`,
+                  boxShadow:
+                    doseRequests.length > 0
+                      ? "0 2px 8px rgba(124,92,255,.10)"
+                      : "0 2px 8px rgba(0,0,0,.04)",
                 }}
               >
-                <div className="home__msg-header-title">
-                  <span className="home__panel-title">⚕️ DOSE CHANGE REQUESTS</span>
-                  {doseRequests.length > 0 && (
-                    <span className="home__msg-badge" style={{ background: "#7c3aed" }}>
-                      {doseRequests.length}
-                    </span>
-                  )}
-                </div>
-                <button
-                  onClick={() => navigate("/dose-change-requests")}
-                  className="home__msg-view-all-btn"
+                <div
+                  className="home__panel-header"
+                  style={{
+                    background:
+                      doseRequests.length > 0
+                        ? "linear-gradient(135deg,#1e293b,#7c3aed)"
+                        : "#1e293b",
+                  }}
                 >
-                  View all
-                </button>
-              </div>
-              {doseLoading ? (
-                <div style={{ padding: 14 }}>
-                  <Shimmer type="list" count={3} />
-                </div>
-              ) : doseRequests.length === 0 ? (
-                <div className="home__panel-empty">
-                  <div className="home__panel-empty-icon">✅</div>
-                  <div className="home__panel-empty-text">No pending dose-change requests</div>
-                  <div className="home__panel-empty-hint">
-                    Patient-initiated dose adjustments appear here
+                  <div className="home__msg-header-title">
+                    <span className="home__panel-title">⚕️ DOSE CHANGE REQUESTS</span>
+                    {doseRequests.length > 0 && (
+                      <span className="home__msg-badge" style={{ background: "#7c3aed" }}>
+                        {doseRequests.length}
+                      </span>
+                    )}
                   </div>
+                  <button
+                    onClick={() => navigate("/dose-change-requests")}
+                    className="home__msg-view-all-btn"
+                  >
+                    View all
+                  </button>
                 </div>
-              ) : (
-                <div className="home__panel-scroll">
-                  {doseRequests.slice(0, 5).map((r, i) => {
-                    const ts = r.requested_at
-                      ? (() => {
-                          const d = new Date(r.requested_at);
-                          const now = new Date();
-                          const diff = (now - d) / 1000;
-                          if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-                          if (diff < 86400)
-                            return d.toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
+                {doseLoading ? (
+                  <div style={{ padding: 14 }}>
+                    <Shimmer type="list" count={3} />
+                  </div>
+                ) : doseRequests.length === 0 ? (
+                  <div className="home__panel-empty">
+                    <div className="home__panel-empty-icon">✅</div>
+                    <div className="home__panel-empty-text">No pending dose-change requests</div>
+                    <div className="home__panel-empty-hint">
+                      Patient-initiated dose adjustments appear here
+                    </div>
+                  </div>
+                ) : (
+                  <div className="home__panel-scroll">
+                    {doseRequests.slice(0, 5).map((r, i) => {
+                      const ts = r.requested_at
+                        ? (() => {
+                            const d = new Date(r.requested_at);
+                            const now = new Date();
+                            const diff = (now - d) / 1000;
+                            if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+                            if (diff < 86400)
+                              return d.toLocaleTimeString("en-IN", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              });
+                            return d.toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
                             });
-                          return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-                        })()
-                      : "";
-                    return (
-                      <div
-                        key={r.id}
-                        onClick={() => navigate("/dose-change-requests")}
-                        style={{
-                          padding: "10px 14px",
-                          borderBottom:
-                            i < Math.min(doseRequests.length, 5) - 1 ? "1px solid #f1f5f9" : "none",
-                          background: "white",
-                          cursor: "pointer",
-                        }}
-                      >
+                          })()
+                        : "";
+                      return (
                         <div
+                          key={r.id}
+                          onClick={() => navigate("/dose-change-requests")}
                           style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "flex-start",
-                            marginBottom: 4,
+                            padding: "10px 14px",
+                            borderBottom:
+                              i < Math.min(doseRequests.length, 5) - 1
+                                ? "1px solid #f1f5f9"
+                                : "none",
+                            background: "white",
+                            cursor: "pointer",
                           }}
                         >
-                          <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>
-                            {r.patient_name || `Patient #${r.patient_id}`}
-                          </div>
-                          <div style={{ fontSize: 11, color: "#6b7280" }}>{ts}</div>
-                        </div>
-                        <div style={{ fontSize: 12, color: "#374151" }}>
-                          <strong>{r.medication_name}</strong>: {r.current_dose} →{" "}
-                          <span style={{ color: "#7c3aed", fontWeight: 700 }}>
-                            {r.requested_dose}
-                          </span>
-                          {r.dose_unit ? ` ${r.dose_unit}` : ""}
-                        </div>
-                        {r.patient_reason && (
                           <div
                             style={{
-                              fontSize: 11,
-                              color: "#6b7280",
-                              fontStyle: "italic",
-                              marginTop: 4,
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "flex-start",
+                              marginBottom: 4,
                             }}
                           >
-                            “{r.patient_reason}”
+                            <div style={{ fontSize: 13, fontWeight: 700, color: "#111827" }}>
+                              {r.patient_name || `Patient #${r.patient_id}`}
+                            </div>
+                            <div style={{ fontSize: 11, color: "#6b7280" }}>{ts}</div>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                          <div style={{ fontSize: 12, color: "#374151" }}>
+                            <strong>{r.medication_name}</strong>: {r.current_dose} →{" "}
+                            <span style={{ color: "#7c3aed", fontWeight: 700 }}>
+                              {r.requested_dose}
+                            </span>
+                            {r.dose_unit ? ` ${r.dose_unit}` : ""}
+                          </div>
+                          {r.patient_reason && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "#6b7280",
+                                fontStyle: "italic",
+                                marginTop: 4,
+                              }}
+                            >
+                              “{r.patient_reason}”
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

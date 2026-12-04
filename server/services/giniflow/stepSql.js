@@ -1,3 +1,5 @@
+import { WITHIN3_VISIT_TYPE } from "../../../shared/slotCapacity.js";
+
 export const AUTO_LAB_BILLING_SQL = (step) =>
   `(${step}.source = 'auto' AND ${step}.step_catalog_id = 'lab_billing')`;
 
@@ -68,3 +70,24 @@ export const patientSearchParams = (q) => {
     digits: raw ? raw.replace(/\D/g, "") : "",
   };
 };
+
+export const RECENT_CONSULT_DAYS = 3;
+
+export const RECENT_CONSULT_SQL = (v) =>
+  `COALESCE(
+     (SELECT jsonb_build_object('date', lc.appointment_date::text,
+                                'doctor', NULLIF(btrim(lc.doctor_name), ''))
+        FROM appointments lc
+       WHERE lc.patient_id = ${v}.patient_id
+         AND lc.status IN ('completed', 'seen')
+         AND lc.appointment_date < ${v}.visit_date
+         AND lc.appointment_date >= ${v}.visit_date - 30
+         AND (SELECT count(*) FROM generate_series(lc.appointment_date + 1, ${v}.visit_date - 1,
+                                                   interval '1 day') gap
+               WHERE NOT EXISTS (SELECT 1 FROM clinic_holidays ch
+                                  WHERE ch.holiday_date = gap::date)) < ${RECENT_CONSULT_DAYS}
+       ORDER BY lc.appointment_date DESC LIMIT 1),
+     (SELECT jsonb_build_object('booked', TRUE)
+        FROM appointments ba
+       WHERE ba.id = ${v}.appointment_id
+         AND LOWER(BTRIM(COALESCE(ba.visit_type, ''))) = '${WITHIN3_VISIT_TYPE}'))`;

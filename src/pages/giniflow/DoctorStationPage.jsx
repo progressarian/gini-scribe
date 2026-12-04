@@ -8,6 +8,7 @@ import StationDateFilter, {
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import StationNotice from "../../components/giniflow/StationNotice";
 import FullscreenButton from "../../components/giniflow/FullscreenButton";
 import useFullscreen from "../../hooks/useFullscreen";
@@ -195,6 +196,7 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
           {chip && <span className={`si-pri ${chip.cls}`}>{chip.label}</span>}
           {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
           <StabilityChip stability={card.stability} />
+          <RecentConsultChip recent={card.recentConsult} />
           {!earlier && <span className="dc-visit">Visit {card.visitNumber ?? "—"}</span>}
         </div>
         <div className="dc-meta">

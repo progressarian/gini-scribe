@@ -1,4 +1,4 @@
-export const DEFAULT_OFF_WEEKDAYS = [0];
+export const DEFAULT_OFF_WEEKDAYS = [];
 
 export const toMin = (t) => {
   if (!t) return null;
@@ -43,3 +43,28 @@ export const profileSlotState = (profile, weekday, slotStart) => {
   if (inLunch(profile, slotStart)) return "break";
   return null;
 };
+
+export async function offWeekdaysFor({ doctorId = null, doctorName = null } = {}, db) {
+  if (!doctorId && !doctorName) return [];
+  const { rows } = await db.query("SELECT doctor_off_weekdays($1::int, $2::text) AS off", [
+    doctorId || null,
+    doctorName || null,
+  ]);
+  return (rows[0]?.off || []).map(Number);
+}
+
+export async function offWeekdaysForVisit(visitId, db) {
+  if (!visitId) return [];
+  const { rows } = await db.query(
+    `SELECT doctor_off_weekdays(
+              COALESCE(v.assigned_doctor_id, a.doctor_id),
+              COALESCE(d.name, a.doctor_name)
+            ) AS off
+       FROM giniflow_visits v
+       LEFT JOIN doctors d ON d.id = v.assigned_doctor_id
+       LEFT JOIN appointments a ON a.id = v.appointment_id
+      WHERE v.id = $1`,
+    [visitId],
+  );
+  return (rows[0]?.off || []).map(Number);
+}

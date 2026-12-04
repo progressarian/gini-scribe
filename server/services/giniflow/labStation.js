@@ -14,7 +14,7 @@ import {
 import { withVisitLock, revertStart } from "./stationLock.js";
 import { publish } from "./eventHub.js";
 import { asViewableUpload } from "../officeToPdf.js";
-import { CHECKED_IN_SQL, assertCheckedIn } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { outsourcedTestNames } from "../billing/testMatch.js";
 import { t as clipText } from "../../utils/helpers.js";
 import { promoteLabReport, promoteQuietly } from "./promote.js";
@@ -212,6 +212,7 @@ async function awaitingRegistration(visitDate, search, db) {
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.current_status,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             first_ev.occurred_at AS checked_in_at
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
@@ -251,6 +252,7 @@ async function awaitingRegistration(visitDate, search, db) {
     fileNo: r.file_no,
     age: r.age,
     sex: r.sex,
+    recentConsult: r.recent_consult ?? null,
     since: r.checked_in_at ? new Date(r.checked_in_at).toISOString() : null,
     finished: FINISHED.includes(r.current_status),
     station: FINISHED.includes(r.current_status)
@@ -312,6 +314,7 @@ export async function getLabQueue(
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url, o.is_outsourced,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
             d.short_name AS ordered_by,
@@ -449,6 +452,7 @@ export async function getLabQueue(
       fileNo: r.file_no,
       age: r.age,
       sex: r.sex,
+      recentConsult: r.recent_consult ?? null,
       orderedBy: r.ordered_by,
       teamNote: r.team_note,
       urgency: r.urgency,

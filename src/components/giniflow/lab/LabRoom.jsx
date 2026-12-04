@@ -45,6 +45,7 @@ import ReportReleasesPage from "../../../pages/billing/ReportReleasesPage";
 import { useReleaseRequests } from "../../../queries/hooks/useReportReleases";
 import { testCancelReasonLabel } from "../../../../shared/testCancelReasons.js";
 import { OutsourcedTag, TestNames } from "../OutsourcedTests.jsx";
+import RecentConsultChip from "../RecentConsultChip.jsx";
 import {
   LAB_ROOMS,
   LAB_RUNGS,
@@ -361,7 +362,7 @@ function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, bus
       </div>
       <div className="pc-body">
         <div className="pc-name">
-          {order.name}{" "}
+          {order.name} <RecentConsultChip recent={order.recentConsult} />{" "}
           {group.key === "uploaded" && order.uploadedAt ? (
             <span className="badge b-grn">Uploaded {clock(order.uploadedAt)}</span>
           ) : (
@@ -491,13 +492,14 @@ function CaseSection({ id, title, note, children }) {
   );
 }
 
-function PatientIdentity({ name, age, sex, fileNo }) {
+function PatientIdentity({ name, age, sex, fileNo, recentConsult }) {
   const ageSex = age ? `${age}${(sex || "")[0] || ""}` : "";
   return (
     <div className="dp-ident">
       <span className="dp-name">{name}</span>
       {ageSex && <span className="dp-ident-meta">({ageSex})</span>}
       {fileNo && <span className="dp-ident-meta">· {fileNo}</span>}
+      <RecentConsultChip recent={recentConsult} detail />
     </div>
   );
 }
@@ -579,6 +581,7 @@ function LabDetailPane({
               age={order.age}
               sex={order.sex}
               fileNo={order.fileNo}
+              recentConsult={order.recentConsult}
             />
             <span className={`sp ${group.pill}`}>{group.pillText}</span>
           </div>
@@ -966,6 +969,7 @@ function AwaitingCard({ row }) {
         <div className="pc-name">
           {row.name}
           {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
+          <RecentConsultChip recent={row.recentConsult} />
         </div>
         <div className="pc-meta">
           {[

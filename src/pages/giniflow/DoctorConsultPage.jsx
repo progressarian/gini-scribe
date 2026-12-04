@@ -39,6 +39,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import "../../styles/giniflow-station.css";
 import "./consult/finalizedBar.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
+import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import { clearDraftFields, readDraft, writeDraftNav } from "../../lib/consultDraft";
 import { fetchPrintableRx, printRxHref } from "../../queries/hooks/useGiniflowRx";
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
@@ -400,6 +401,7 @@ export default function DoctorConsultPage() {
         </div>
         <div className="rail-right">
           <StabilityChip stability={consult.stability} detail />
+          <RecentConsultChip recent={consult.recentConsult} detail />
           {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
           <span
             className={`badge ${otherConsultant ? "b-amb" : readOnly ? "b-grn" : "b-blu"}`}

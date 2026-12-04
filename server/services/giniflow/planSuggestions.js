@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
 import { chiefDeskOwner } from "../assistedDoctor.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
-import { skipSunday } from "../../../shared/followUp.js";
+import { skipOffDays } from "../../../shared/followUp.js";
+import { offWeekdaysForVisit } from "../slots/profileRules.js";
 
 export const SUGGESTION_FIELDS = ["advice", "treatment", "lifestyle", "goals", "next_visit"];
 const TEXT_FIELDS = ["advice", "treatment", "lifestyle"];
@@ -46,7 +47,7 @@ function cleanValue(field, value) {
   const needsAdmission = value?.needsAdmission === true;
   return date || interval || smbg || monitoringNote || needsAdmission
     ? {
-        date: skipSunday(date) || null,
+        date: date || null,
         interval: interval || null,
         smbg,
         monitoringNote: monitoringNote || null,
@@ -204,7 +205,7 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
       [visitId, JSON.stringify(merged)],
     );
   } else {
-    const date = skipSunday(value.date) || null;
+    const date = skipOffDays(value.date, await offWeekdaysForVisit(visitId, client)) || null;
     await withFollowUpRoom(client, { visitId, date }, () => null);
     await client.query(
       `UPDATE giniflow_care_plans

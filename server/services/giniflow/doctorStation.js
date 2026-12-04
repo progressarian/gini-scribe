@@ -13,9 +13,10 @@ import { buildBrief } from "./consultBrief.js";
 import { seedDraftOn } from "./prescription.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { nonTestPredicate } from "../../utils/nonTests.js";
-import { skipSunday } from "../../../shared/followUp.js";
+import { skipOffDays } from "../../../shared/followUp.js";
+import { offWeekdaysForVisit } from "../slots/profileRules.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
-import { CHECKED_IN_SQL } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import {
   LAB_RESULT_FOLLOW_UP_DAYS,
   TESTS_HOLD_SQL,
@@ -111,6 +112,7 @@ const QUEUE_SQL = (visits) => `
          v.priority, v.priority_reason, v.assigned_doctor_id, v.assigned_sd_id,
          v.appointment_time::text AS appointment_time,
          p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          COALESCE(doc.short_name, doc.name) AS doctor_name,
          sd.short_name  AS sd_name,
          seq.visit_number,
@@ -415,6 +417,7 @@ export async function getDoctorQueue(
       stability: row.stability
         ? { state: row.stability, reasons: row.stability_reasons || [] }
         : null,
+      recentConsult: row.recent_consult ?? null,
       priority: row.priority || "normal",
       priorityReason: row.priority_reason,
       blockedReason: row.blocked_reason,
@@ -518,6 +521,7 @@ export async function getConsult(visitId, db = pool) {
             v.blocked_reason, v.priority, v.priority_reason,
             v.assigned_doctor_id, v.assigned_sd_id, v.visit_date::text AS visit_date,
             v.visit_date = ${IST_TODAY} AS is_today,
+            ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             (to_jsonb(v)->>'editing_by')::int AS editing_by,
             to_jsonb(v)->>'editing_since' AS editing_since,
             to_jsonb(v)->>'amended_at' AS amended_at,
@@ -683,6 +687,7 @@ export async function getConsult(visitId, db = pool) {
     visitNumber: v.visit_number,
     category: v.category,
     stability: v.stability ? { state: v.stability, reasons: v.stability_reasons || [] } : null,
+    recentConsult: v.recent_consult ?? null,
     priority: v.priority || "normal",
     priorityReason: v.priority_reason,
     status: v.current_status,
@@ -952,7 +957,8 @@ async function undoClaim(client, visitId, origin) {
 }
 
 export async function saveCarePlan(visitId, plan, actorId = null, db = pool) {
-  const nextVisitDate = skipSunday(plan.nextVisitDate) || null;
+  const nextVisitDate =
+    skipOffDays(plan.nextVisitDate, await offWeekdaysForVisit(visitId, db)) || null;
   return withFollowUpRoom(db, { visitId, date: nextVisitDate }, (client) =>
     writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId),
   );
