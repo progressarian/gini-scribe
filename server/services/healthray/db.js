@@ -979,6 +979,41 @@ const NON_LAB_CANONICALS = new Set(
     "Age",
   ].map((s) => s.toLowerCase()),
 );
+const COPIED_BLOCK_MIN = 2;
+
+async function carriedForwardLabs(patientId, todayLabs) {
+  if (!todayLabs.length) return new Set();
+  const { rows } = await pool.query(
+    `WITH x AS (
+       SELECT * FROM jsonb_to_recordset($2::jsonb) AS x(canonical_name text, test_date date, val numeric)
+     ),
+     matched AS (
+       SELECT DISTINCT x.canonical_name, x.test_date, r.test_date AS source_date
+         FROM x JOIN lab_results r
+           ON r.patient_id = $1 AND r.canonical_name = x.canonical_name
+          AND r.test_date < x.test_date AND r.result = x.val
+     ),
+     copied_from AS (
+       SELECT source_date FROM matched GROUP BY source_date
+       HAVING count(DISTINCT canonical_name) >= $3
+     )
+     SELECT DISTINCT m.canonical_name, m.test_date::text AS test_date
+       FROM matched m JOIN copied_from c ON c.source_date = m.source_date`,
+    [
+      patientId,
+      JSON.stringify(
+        todayLabs.map((entry) => ({
+          canonical_name: entry.canonicalName,
+          test_date: entry.labDate,
+          val: entry.val,
+        })),
+      ),
+      COPIED_BLOCK_MIN,
+    ],
+  );
+  return new Set(rows.map((row) => `${row.canonical_name}|${row.test_date}`));
+}
+
 export async function syncLabResults(patientId, apptId, apptDate, labs, rawText = null) {
   if (!patientId || labs.length === 0) return;
 
@@ -1041,10 +1076,23 @@ export async function syncLabResults(patientId, apptId, apptDate, labs, rawText 
           `(${prev.val} then ${val}) — keeping ${val} (later block in the note wins)`,
       );
     }
-    bySlot.set(slot, { lab, val, canonicalName, labDate });
+    bySlot.set(slot, { lab, val, canonicalName, labDate, saysToday });
   }
 
+  const carriedForward = await carriedForwardLabs(
+    patientId,
+    [...bySlot.values()].filter((entry) => entry.saysToday),
+  );
+
   for (const { lab, val, canonicalName, labDate } of bySlot.values()) {
+    if (carriedForward.has(`${canonicalName}|${labDate}`)) {
+      log(
+        "syncLabResults",
+        `Patient ${patientId} appt ${apptId}: dropping ${canonicalName}=${val} on ${labDate} — ` +
+          `the same value is already on file from an earlier date (note carried forward)`,
+      );
+      continue;
+    }
     const existing = await pool.query(
       `SELECT id, source, result FROM lab_results
        WHERE patient_id = $1 AND canonical_name = $2 AND test_date IS NOT DISTINCT FROM $3::date
