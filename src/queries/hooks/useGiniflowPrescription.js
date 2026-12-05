@@ -299,6 +299,13 @@ export const useRemoveOrderedTest = (visitId) =>
       (await api.post(`${base(visitId)}/tests/${orderId}/remove`, body)).data,
   );
 
+export const useRescheduleOrder = (visitId) =>
+  useOrderedTestMutation(
+    visitId,
+    async ({ orderId, urgency }) =>
+      (await api.post(`${base(visitId)}/tests/${orderId}/reschedule`, { urgency })).data,
+  );
+
 export const useSaveOrderNote = (visitId) =>
   useOrderedTestMutation(
     visitId,

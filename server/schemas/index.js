@@ -11,6 +11,7 @@ import {
   TEST_CANCEL_REASON_VALUES,
 } from "../../shared/testCancelReasons.js";
 import { TEAM_NOTE_MAX } from "../../shared/testOrderNote.js";
+import { TEST_URGENCY_VALUES } from "../../shared/testUrgency.js";
 import { HOME_NOTE_MAX } from "../../shared/homeCollectors.js";
 import { TOKEN_MAX, TOKEN_MIN } from "../../shared/giniflowTokens.js";
 import { UPI_APPS } from "../../shared/billingVocab.js";
@@ -1777,11 +1778,15 @@ export const giniflowFinalizeSchema = z.object({
 });
 
 export const giniflowRemoveOrderedTestSchema = z.object({
-  testId: z.string().uuid("Pick the test to cancel"),
+  testId: z.string().uuid("Pick the test to cancel").optional(),
   reason: z.enum(ORDERING_CANCEL_REASON_VALUES, {
     message: "Pick a reason for cancelling this test",
   }),
   note: z.string().trim().max(160).optional(),
+});
+
+export const giniflowRescheduleOrderSchema = z.object({
+  urgency: z.enum(TEST_URGENCY_VALUES, { message: "Pick when these tests are needed" }),
 });
 
 export const giniflowConsultEditSaveSchema = z.object({

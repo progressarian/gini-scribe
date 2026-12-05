@@ -63,6 +63,7 @@ import {
   giniflowConsultEditSaveSchema,
   giniflowEditNextVisitSchema,
   giniflowRemoveOrderedTestSchema,
+  giniflowRescheduleOrderSchema,
   giniflowOrderNoteSchema,
   giniflowDoctorQueueQuerySchema,
   giniflowPastPrescriptionsQuerySchema,
@@ -324,6 +325,7 @@ import { sendFlowCheckin } from "../services/msg91.js";
 import { syncBillingForVisitId, healthrayBillSteps } from "../services/giniflow/machineSync.js";
 import { cancelTest, removeUnpaidTest } from "../services/giniflow/testCancel.js";
 import { setOrderTeamNote } from "../services/giniflow/orderNotes.js";
+import { rescheduleOrder } from "../services/giniflow/rescheduleOrder.js";
 import { listCancelled, restoreTest } from "../services/giniflow/testRestore.js";
 import { announceRequest } from "../services/billing/billingRequests.js";
 import { getMachines } from "../services/giniflow/machineCatalog.js";
@@ -1409,6 +1411,16 @@ const removeOrderedTest = (req, stationLabel) =>
     actorRole: req.doctor?.role || null,
   });
 
+const rescheduleOrderedTests = (req, stationLabel) =>
+  rescheduleOrder({
+    visitId: req.params.visitId,
+    orderId: req.params.orderId,
+    urgency: req.body.urgency,
+    stationLabel,
+    actorId: req.doctor?.doctor_id ?? null,
+    actorRole: req.doctor?.role || null,
+  });
+
 const saveOrderNote = (req) =>
   setOrderTeamNote({
     visitId: req.params.visitId,
@@ -1427,6 +1439,20 @@ router.post(
       res.json(await removeOrderedTest(req, "doctor"));
     } catch (e) {
       doctorError(res, e, "Gini Flow doctor remove test");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/doctor/:visitId/tests/:orderId/reschedule",
+  doctorGate,
+  requireOwnVisit,
+  validate(giniflowRescheduleOrderSchema),
+  async (req, res) => {
+    try {
+      res.json(await rescheduleOrderedTests(req, "doctor"));
+    } catch (e) {
+      doctorError(res, e, "Gini Flow doctor reschedule tests");
     }
   },
 );
@@ -3557,6 +3583,20 @@ router.post(
       res.json(await removeOrderedTest(req, "MO"));
     } catch (e) {
       handleError(res, e, "Gini Flow MO remove test");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/mo/:visitId/tests/:orderId/reschedule",
+  moGate,
+  validate(giniflowRescheduleOrderSchema),
+  async (req, res) => {
+    try {
+      await assertMoOwner(pool, req.params.visitId, req.doctor?.doctor_id ?? null);
+      res.json(await rescheduleOrderedTests(req, "MO"));
+    } catch (e) {
+      handleError(res, e, "Gini Flow MO reschedule tests");
     }
   },
 );

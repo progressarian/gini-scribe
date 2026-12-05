@@ -239,7 +239,7 @@ export default function RepHomePage() {
             <dt>Visits this month</dt>
             <dd>{p.visits_month}</dd>
           </div>
-          <div title="Leaves out Sundays, holidays and approved leave">
+          <div title="Leaves out Sundays, holidays, approved leave and activity days">
             <dt>Per working day</dt>
             <dd>{p.per_working_day_month == null ? "—" : p.per_working_day_month.toFixed(1)}</dd>
           </div>

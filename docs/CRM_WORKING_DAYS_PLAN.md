@@ -249,3 +249,42 @@ see their doctors as overdue. Phase 2 (§11) covers that.
 ## 12. Open questions
 
 None — D1–D7 answered on 2026-11-10.
+
+## 13. Phase 1b — emergency leave, admin edit, who is off, monthly report (2026-12-05)
+
+Built on the local e2e DB. Migration `2026-12-05_crm_leave_emergency.sql` (additive, in `CRM_MIGRATIONS`);
+production migration **not applied yet**.
+
+- **Emergency leave**: staff pick "Emergency leave" in the leave dialog. It is saved as `approved` with
+  `emergency = true` and counts at once. Staff can add it from 7 days back to tomorrow (RLS enforces the
+  same window). Staff cannot cancel it; the admin can edit or cancel it. A CHECK keeps emergency rows
+  out of `pending`.
+- **Admin edit**: `POST /api/crm/leave/:id/edit` (`editLeave`) changes the dates, half day or reason of waiting or
+  approved leave. The request's open rows are soft-deleted and re-inserted under the same `request_id`,
+  with the same status, requester and decision, plus `edited_by` / `edited_at`. `audit_row` keeps the
+  history. The insert policy lets growth leads insert rows on someone's behalf, which this needs.
+- **Who is off**: `GET /api/crm/days-off/month?month=YYYY-MM` (`whoIsOff`) feeds the month calendar at the top of the
+  Holidays & leave tab: admins see everyone, staff see their own leave and the holidays.
+  Sundays are hidden; waiting, half-day and emergency leave are labelled in text. The tab also gets
+  an "Emergency" filter for admins.
+- **Monthly report**: `GET /api/crm/progress/monthly?months=3|6|12` (`progressMonthly`) shows visits ÷ working days
+  per person per month, for the months ending at the report's end date, with the same staff, territory and
+  priority filters. It is the "Visits per working day by month" table on `/crm/progress`, and a
+  **Monthly** sheet in the Excel export.
+
+## 14. Activity days (2026-12-05)
+
+An **activity day** is a day someone works but does not visit doctors, such as a meeting, training,
+camp or office work. Like leave, it is left out of working days, so it doesn't pull down visits per
+working day.
+
+- Migration `2026-12-05_crm_activity_days.sql`: `crm.days_off.category` (`leave` | `activity`, default `leave`).
+  Activity rows are `kind = 'leave'`, so every working-day calculation, clash check, edit and cancel
+  path already covers them. A CHECK makes activity always `approved`, never `emergency`, and always
+  carry a `note` (the free-text description).
+- Staff add activity themselves and it **counts straight away** (no approval), from 7 days back to 30 days
+  ahead (RLS enforces the same window). Admins can add, edit or cancel it for anyone.
+- The leave dialog uses the shared `Dropdown` (Type, Who) and `DatePicker` (Sundays blocked) components.
+  Staff types: Leave (needs approval), Emergency leave, Activity; admin types: Leave, Activity.
+- Activity shows as an **Activity** badge and an admin filter in the tab. In the calendar it is marked in blue
+  with its description; in the by-day trend it reads "Activity" / "Half-day activity".

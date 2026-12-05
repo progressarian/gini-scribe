@@ -239,6 +239,21 @@ expect_count "$HOG" "select status from crm.days_off where user_id='$EXA';" "pen
 expect_count "$EXA" "update crm.days_off set status='cancelled' where user_id='$EXA' returning 1;" 1 "a rep can cancel their own pending request"
 expect_owner_error "insert into crm.days_off (hospital_id, kind, day, request_id, title, status, requested_by) select id, 'holiday', '2026-12-06', gen_random_uuid(), 'Sunday', 'approved', '$HOG' from crm.hospitals;" \
   "days_off_day_check" "a Sunday can never be stored as a day off"
+NEAR="(SELECT CASE WHEN extract(isodow FROM d) = 7 THEN d - 1 ELSE d END FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS d) t)"
+FAR="(SELECT CASE WHEN extract(isodow FROM d) = 7 THEN d + 1 ELSE d END FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date + 30 AS d) t)"
+expect_count "$EXA" "insert into crm.days_off (hospital_id, kind, day, user_id, request_id, status, emergency, requested_by) select id, 'leave', $NEAR, '$EXA', gen_random_uuid(), 'approved', true, '$EXA' from crm.hospitals returning 1;" 1 "a rep can add their own emergency leave for today"
+expect_error "$EXA" "insert into crm.days_off (hospital_id, kind, day, user_id, request_id, status, emergency, requested_by) select id, 'leave', $FAR, '$EXA', gen_random_uuid(), 'approved', true, '$EXA' from crm.hospitals;" "row-level security" "…but not emergency leave a month ahead"
+expect_error "$EXA" "insert into crm.days_off (hospital_id, kind, day, user_id, request_id, status, emergency, requested_by) select id, 'leave', $NEAR, '$EXB', gen_random_uuid(), 'approved', true, '$EXA' from crm.hospitals;" "row-level security" "…nor emergency leave for someone else"
+expect_count "$EXA" "with u as (update crm.days_off set status='cancelled' where user_id='$EXA' and emergency returning 1) select count(*) from u;" 0 "a rep cannot cancel emergency leave once added"
+expect_owner_error "insert into crm.days_off (hospital_id, kind, day, user_id, request_id, status, emergency, requested_by) select id, 'leave', $FAR, '$EXA', gen_random_uuid(), 'pending', true, '$EXA' from crm.hospitals;" \
+  "days_off_emergency_shape" "emergency leave is never left waiting for approval"
+SOON="(SELECT CASE WHEN extract(isodow FROM d) = 7 THEN d + 1 ELSE d END FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date + 10 AS d) t)"
+FARTHER="(SELECT CASE WHEN extract(isodow FROM d) = 7 THEN d + 1 ELSE d END FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date + 60 AS d) t)"
+expect_count "$EXA" "insert into crm.days_off (hospital_id, kind, category, day, user_id, request_id, status, note, requested_by) select id, 'leave', 'activity', $SOON, '$EXA', gen_random_uuid(), 'approved', 'Training', '$EXA' from crm.hospitals returning 1;" 1 "a rep can add an activity day that counts at once"
+expect_error "$EXA" "insert into crm.days_off (hospital_id, kind, category, day, user_id, request_id, status, note, requested_by) select id, 'leave', 'activity', $FARTHER, '$EXA', gen_random_uuid(), 'approved', 'Camp', '$EXA' from crm.hospitals;" "row-level security" "…but not two months ahead"
+expect_error "$EXA" "insert into crm.days_off (hospital_id, kind, category, day, user_id, request_id, status, note, requested_by) select id, 'leave', 'activity', $SOON, '$EXB', gen_random_uuid(), 'approved', 'Camp', '$EXA' from crm.hospitals;" "row-level security" "…nor for someone else"
+expect_owner_error "insert into crm.days_off (hospital_id, kind, category, day, user_id, request_id, status, requested_by) select id, 'leave', 'activity', $FARTHER, '$EXA', gen_random_uuid(), 'approved', '$EXA' from crm.hospitals;" \
+  "days_off_activity_shape" "an activity day always says what the activity was"
 
 echo
 printf '  %s passed, %s failed\n\n' "$PASS" "$FAIL"

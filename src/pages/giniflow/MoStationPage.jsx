@@ -18,6 +18,7 @@ import {
   useSaveWorkupDraft,
   useOrderTests,
   useRemoveOrderedTest,
+  useRescheduleOrder,
   useSaveOrderNote,
   useReadyForDoctor,
   useReleaseWorkup,
@@ -27,6 +28,7 @@ import {
 } from "../../queries/hooks/useGiniflowMo";
 import { VoiceButton } from "../../components/giniflow/VoiceInput";
 import OrderedTests from "../../components/giniflow/OrderedTests";
+import TestOrderDialog from "../../components/giniflow/TestOrderDialog";
 import TeamNoteInput from "../../components/giniflow/TeamNoteInput";
 import RepeatOrderWarning, { TodayTag } from "../../components/giniflow/RepeatOrderWarning";
 import RxSection from "./consult/RxSection";
@@ -41,6 +43,7 @@ import ConsultEditBar, { AmendedNote, EditPrescriptionButton } from "./consult/C
 import {
   buildTestIndex,
   isSearching,
+  monthLabel,
   MIN_SEARCH_LENGTH,
   pickPopular,
   searchTests,
@@ -76,12 +79,6 @@ const initials = (name = "") =>
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join("");
-
-const monthLabel = (ymd) => {
-  const [y, m] = (ymd || "").split("-").map(Number);
-  if (!y) return "";
-  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-};
 
 const dayLabel = (ymd) => {
   const [y, m, d] = (ymd || "").split("-").map(Number);
@@ -625,6 +622,10 @@ export default function MoStationPage() {
   const orderTests = useOrderTests();
   const removeTest = useRemoveOrderedTest(activeId);
   const saveNote = useSaveOrderNote(activeId);
+  const reschedule = useRescheduleOrder(activeId);
+  const [confirmingTests, setConfirmingTests] = useState(false);
+  const [confirmTestsError, setConfirmTestsError] = useState(null);
+  const [freshOrderIds, setFreshOrderIds] = useState([]);
   const [teamNote, setTeamNote] = useState("");
   // Typed in for THIS patient: the line goes on their order, never into the
   // clinic list every other patient is offered.
@@ -890,6 +891,8 @@ export default function MoStationPage() {
           setPicked([]);
           setCustom([]);
           setTeamNote("");
+          setConfirmingTests(false);
+          setFreshOrderIds((r.orders || []).map((o) => o.orderId));
           clearFromSavedDraft(activeId, {
             picked: [],
             custom: [],
@@ -902,7 +905,8 @@ export default function MoStationPage() {
               : `✓ ${r.tests.length} tests saved for ${urgency.replace("_", " ")}`,
           );
         },
-        onError: (e) => showToast(e?.response?.data?.error || "Could not order those tests"),
+        onError: (e) =>
+          setConfirmTestsError(e?.response?.data?.error || "Could not order those tests"),
       },
     );
   };
@@ -1929,18 +1933,37 @@ export default function MoStationPage() {
                             type="button"
                             className="btn-sm on"
                             disabled={busy}
-                            onClick={confirmTests}
+                            onClick={() => {
+                              setConfirmTestsError(null);
+                              setConfirmingTests(true);
+                            }}
                           >
-                            {orderTests.isPending ? "Ordering…" : "Confirm →"}
+                            Confirm →
                           </button>
                         </div>
                       )}
+                      <TestOrderDialog
+                        open={confirmingTests && picked.length > 0}
+                        patient={{ name: patient.name, fileNo: patient.fileNo }}
+                        tests={picked}
+                        urgency={urgency}
+                        nextVisitDate={patient.nextVisitDate}
+                        busy={orderTests.isPending}
+                        error={confirmTestsError}
+                        onUrgency={setUrgency}
+                        onConfirm={confirmTests}
+                        onCancel={() => setConfirmingTests(false)}
+                      />
                       <OrderedTests
                         orders={patient.orders}
                         readOnly={!!viewOnly}
                         removeTest={removeTest}
                         saveNote={saveNote}
+                        reschedule={reschedule}
                         onToast={showToast}
+                        patient={{ name: patient.name, fileNo: patient.fileNo }}
+                        nextVisitDate={patient.nextVisitDate}
+                        freshIds={freshOrderIds}
                       />
                     </div>
 

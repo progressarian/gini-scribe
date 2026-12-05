@@ -1,0 +1,95 @@
+.tod {
+  display: grid;
+  gap: 12px;
+  color: #334155;
+}
+.tod-patient {
+  margin: 0;
+}
+.tod-patient strong {
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+.tod-tests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 140px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tod-tests li {
+  padding: 2px 8px;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tod-when {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tod-when legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: #0f172a;
+  font-weight: 700;
+}
+.tod-opt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.tod-opt:has(input:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.tod-opt.is-on {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.tod-opt:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.tod-opt input {
+  grid-row: span 2;
+  margin: 0;
+}
+.tod-opt-label {
+  color: #0f172a;
+  font-weight: 600;
+}
+.tod-opt em {
+  color: #5a6b7f;
+  font-size: 12px;
+  font-style: normal;
+}
+.tod-outcome {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tod-opt {
+    transition: none;
+  }
+}

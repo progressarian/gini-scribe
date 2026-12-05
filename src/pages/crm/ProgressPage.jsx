@@ -7,6 +7,7 @@ import ProgressFilters from "../../components/crm/progress/ProgressFilters.jsx";
 import ProgressCards from "../../components/crm/progress/ProgressCards.jsx";
 import ProgressTrend from "../../components/crm/progress/ProgressTrend.jsx";
 import StaffTable from "../../components/crm/progress/StaffTable.jsx";
+import MonthlyTable from "../../components/crm/progress/MonthlyTable.jsx";
 import Breakdowns from "../../components/crm/progress/Breakdowns.jsx";
 import DoctorsAdded from "../../components/crm/progress/DoctorsAdded.jsx";
 import ProgressDoctors from "../../components/crm/progress/ProgressDoctors.jsx";
@@ -175,6 +176,7 @@ export default function ProgressPage() {
               onPick={(id) => update({ rep: id })}
             />
           )}
+          <MonthlyTable params={scope} colorOf={colorOf} onPick={(id) => update({ rep: id })} />
           <Breakdowns breakdowns={data.breakdowns} />
           <DoctorsAdded added={data.added} />
           <ProgressDoctors params={scope} showRep={reportFilters.rep === "all"} />

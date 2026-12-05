@@ -161,6 +161,10 @@ export const DAY_OFF_STATUSES = [
 
 export const DAY_OFF_STATUS_VALUES = DAY_OFF_STATUSES.map((s) => s.value);
 
+export const DAY_OFF_EMERGENCY = { value: "emergency", label: "Emergency", tone: "red" };
+
+export const DAY_OFF_ACTIVITY = { value: "activity", label: "Activity", tone: "ink" };
+
 export const VISIT_ROW_STATES = [
   { value: "ready", label: "Ready", tone: "ok" },
   { value: "already_logged", label: "Already logged", tone: "dup" },

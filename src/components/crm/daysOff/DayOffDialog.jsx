@@ -1,13 +1,57 @@
 import { useEffect, useState } from "react";
 import api from "../../../services/api.js";
 import ConfirmModal from "../../ui/ConfirmModal.jsx";
+import Dropdown from "../../ui/Dropdown.jsx";
+import DatePicker from "../../DatePicker.jsx";
 import { errorText } from "../import/importText.js";
 import { dayText } from "../progress/progressText.js";
 import { countDays } from "./dayOffText.js";
 
-const EMPTY = { user_id: "", from: "", to: "", half_day: false, note: "" };
+const EMPTY = { user_id: "", from: "", to: "", half_day: false, note: "", kind: "leave" };
 
-export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, onSaved }) {
+const STAFF_KINDS = [
+  { value: "leave", label: "Leave (needs approval)" },
+  { value: "emergency", label: "Emergency leave (counts now)" },
+  { value: "activity", label: "Activity, no doctor visits (counts now)" },
+];
+
+const ADMIN_KINDS = [
+  { value: "leave", label: "Leave" },
+  { value: "activity", label: "Activity, no doctor visits" },
+];
+
+const KIND_HINT = {
+  leave: "Your admin approves the request. Until then it does not count as leave.",
+  emergency: "Counts straight away. Your admin sees it marked as emergency leave.",
+  activity:
+    "For days you work but cannot visit doctors, like a meeting, training or camp. Counts straight away and your admin can see it.",
+};
+
+const SUNDAY = [0];
+
+const kindOf = (row) =>
+  row.category === "activity" ? "activity" : row.emergency ? "emergency" : "leave";
+
+const fromRow = (row) => ({
+  user_id: row.user_id,
+  from: row.from_day,
+  to: row.to_day,
+  half_day: row.portion === "half",
+  note: row.note ?? "",
+  kind: kindOf(row),
+});
+
+export default function DayOffDialog({
+  open,
+  isAdmin,
+  staff,
+  limits,
+  emergencyLimits,
+  activityLimits,
+  editing,
+  onClose,
+  onSaved,
+}) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -15,20 +59,33 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
 
   useEffect(() => {
     if (!open) return;
-    setForm(EMPTY);
+    setForm(editing ? fromRow(editing) : EMPTY);
     setErrors({});
     setErr(null);
-  }, [open]);
+  }, [open, editing]);
 
-  const set = (key) => (e) => {
-    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  const activity = form.kind === "activity";
+  const range =
+    isAdmin || editing
+      ? limits
+      : form.kind === "emergency"
+        ? (emergencyLimits ?? limits)
+        : activity
+          ? (activityLimits ?? limits)
+          : limits;
+
+  const change = (key, value) => {
     setForm((f) => {
       const next = { ...f, [key]: value };
-      if (key === "from" && (!f.to || f.to < value)) next.to = value;
+      if (key === "from" && value && (!f.to || f.to < value)) next.to = value;
       if ((key === "from" || key === "to") && next.from !== next.to) next.half_day = false;
       return next;
     });
-    setErrors((x) => ({ ...x, [key]: undefined, ...(key === "from" ? { to: undefined } : {}) }));
+    setErrors((x) =>
+      key === "kind"
+        ? {}
+        : { ...x, [key]: undefined, ...(key === "from" ? { to: undefined } : {}) },
+    );
   };
 
   const to = form.to || form.from;
@@ -37,18 +94,22 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
 
   const check = () => {
     const next = {};
-    if (isAdmin && !form.user_id) next.user_id = "Choose who is on leave.";
+    if (isAdmin && !editing && !form.user_id) {
+      next.user_id = activity ? "Choose who has the activity." : "Choose who is on leave.";
+    }
     if (!form.from) next.from = "Choose the first day.";
-    else if (form.from < limits.from || form.from > limits.to) {
-      next.from = `Choose a date from ${dayText(limits.from)} to ${dayText(limits.to)}.`;
+    else if (form.from < range.from || form.from > range.to) {
+      next.from = `Choose a date from ${dayText(range.from)} to ${dayText(range.to)}.`;
     }
     if (form.from && to < form.from) next.to = "The last day must be on or after the first day.";
-    else if (to && to > limits.to) next.to = `Choose a date up to ${dayText(limits.to)}.`;
+    else if (to && to > range.to) next.to = `Choose a date up to ${dayText(range.to)}.`;
     else if (count && count.span > 31) next.to = "Choose 31 days or fewer at a time.";
     if (!next.from && !next.to && count && count.working === 0) {
       next.from = "Pick at least one day that is not a Sunday.";
     }
-    if (form.note.trim().length > 200) next.note = "Keep it under 200 letters.";
+    if (activity && !form.note.trim()) {
+      next.note = "Write what the activity is, like Training at head office.";
+    } else if (form.note.trim().length > 200) next.note = "Keep it under 200 letters.";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -58,17 +119,24 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
     setBusy(true);
     setErr(null);
     try {
-      const { data } = await api.post("/api/crm/leave", {
+      const body = {
         from: form.from,
         to,
         half_day: single && form.half_day,
         note: form.note.trim(),
-        user_id: isAdmin ? form.user_id : undefined,
-      });
-      onSaved(data);
+      };
+      const { data } = editing
+        ? await api.post(`/api/crm/leave/${editing.request_id}/edit`, body)
+        : await api.post("/api/crm/leave", {
+            ...body,
+            user_id: isAdmin ? form.user_id : undefined,
+            category: activity ? "activity" : "leave",
+            emergency: !isAdmin && form.kind === "emergency",
+          });
+      onSaved({ ...data, edited: Boolean(editing) });
     } catch (e) {
       if (e?.response?.data?.fields) setErrors(e.response.data.fields);
-      setErr(errorText(e, "Unable to save the leave."));
+      setErr(errorText(e, activity ? "Unable to save the activity." : "Unable to save the leave."));
     } finally {
       setBusy(false);
     }
@@ -94,43 +162,76 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
           count.sundays ? ` · ${count.sundays} Sunday${count.sundays === 1 ? "" : "s"} skipped` : ""
         }`;
 
+  const noun = activity ? "activity" : "leave";
+  const title = editing
+    ? `Change ${editing.full_name}'s ${noun}`
+    : isAdmin
+      ? activity
+        ? "Add activity"
+        : "Add leave"
+      : { leave: "Request leave", emergency: "Add emergency leave", activity: "Add activity" }[
+          form.kind
+        ];
+  const action = editing
+    ? "Save changes"
+    : isAdmin
+      ? activity
+        ? "Add activity"
+        : "Add leave"
+      : { leave: "Send request", emergency: "Add emergency leave", activity: "Add activity" }[
+          form.kind
+        ];
+  const hint = editing
+    ? `The status stays ${editing.status === "pending" ? "waiting for approval" : "approved"}. The change is recorded with your name.`
+    : isAdmin
+      ? `${activity ? "An activity" : "Leave"} you add is approved straight away.`
+      : KIND_HINT[form.kind];
+
   return (
     <ConfirmModal
       open={open}
       variant="primary"
-      title={isAdmin ? "Add leave" : "Request leave"}
+      title={title}
       cancelLabel="Cancel"
-      confirmLabel={busy ? "Saving…" : isAdmin ? "Add leave" : "Send request"}
+      confirmLabel={busy ? "Saving…" : action}
       onCancel={onClose}
       onConfirm={save}
       busy={busy}
       error={err}
       message={
         <div className="dfm__dialog">
-          <p className="dfm__hint">
-            {isAdmin
-              ? "Leave you add is approved straight away."
-              : "Your admin approves the request. Until then it does not count as leave."}
-          </p>
-          {isAdmin && (
-            <div className={fieldClass("user_id")}>
-              <label className="dfm__label" htmlFor="off-user">
-                Who is on leave
+          {editing ? (
+            <p className="dfm__hint">
+              <strong>{editing.full_name}</strong> ·{" "}
+              {activity ? "Activity" : form.kind === "emergency" ? "Emergency leave" : "Leave"}
+            </p>
+          ) : (
+            <div className="dfm__field crm-dd">
+              <label className="dfm__label" id="off-kind-label" htmlFor="off-kind">
+                Type
               </label>
-              <select
+              <Dropdown
+                id="off-kind"
+                value={form.kind}
+                options={isAdmin ? ADMIN_KINDS : STAFF_KINDS}
+                onChange={(v) => change("kind", v)}
+              />
+            </div>
+          )}
+          {hint && <p className="dfm__hint">{hint}</p>}
+          {isAdmin && !editing && (
+            <div className={`${fieldClass("user_id")} crm-dd`}>
+              <label className="dfm__label" id="off-user-label" htmlFor="off-user">
+                Who
+              </label>
+              <Dropdown
                 id="off-user"
-                className="rep__input"
                 value={form.user_id}
-                onChange={set("user_id")}
+                placeholder="Choose a person"
+                options={staff.map((s) => ({ value: s.id, label: s.full_name }))}
+                onChange={(v) => change("user_id", v)}
                 {...invalid("user_id")}
-              >
-                <option value="">Choose a person</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.full_name}
-                  </option>
-                ))}
-              </select>
+              />
               {fieldErr("user_id")}
             </div>
           )}
@@ -139,14 +240,15 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
               <label className="dfm__label" htmlFor="off-from">
                 First day
               </label>
-              <input
+              <DatePicker
                 id="off-from"
-                className="rep__input"
-                type="date"
-                min={limits.from}
-                max={limits.to}
                 value={form.from}
-                onChange={set("from")}
+                minDate={range.from}
+                maxDate={range.to}
+                closedWeekdays={SUNDAY}
+                clearable={false}
+                placeholder="Choose a date"
+                onChange={(v) => change("from", v)}
                 {...invalid("from")}
               />
               {fieldErr("from")}
@@ -155,14 +257,15 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
               <label className="dfm__label" htmlFor="off-to">
                 Last day
               </label>
-              <input
+              <DatePicker
                 id="off-to"
-                className="rep__input"
-                type="date"
-                min={form.from || limits.from}
-                max={limits.to}
                 value={form.to}
-                onChange={set("to")}
+                minDate={form.from || range.from}
+                maxDate={range.to}
+                closedWeekdays={SUNDAY}
+                clearable={false}
+                placeholder="Same as first day"
+                onChange={(v) => change("to", v)}
                 {...invalid("to")}
               />
               {fieldErr("to")}
@@ -173,23 +276,25 @@ export default function DayOffDialog({ open, isAdmin, staff, limits, onClose, on
               type="checkbox"
               checked={form.half_day}
               disabled={!single}
-              onChange={set("half_day")}
+              onChange={(e) => change("half_day", e.target.checked)}
             />
             Half day {single ? "" : "(only for a single date)"}
           </label>
           {fieldErr("half_day")}
           <div className={fieldClass("note")}>
             <label className="dfm__label" htmlFor="off-note">
-              Reason (optional)
+              {activity ? "What is the activity" : "Reason (optional)"}
+              {activity && <span aria-hidden="true"> *</span>}
             </label>
             <textarea
               id="off-note"
               className="rep__notes"
               rows={2}
               maxLength={200}
+              required={activity}
               value={form.note}
-              placeholder="Family function"
-              onChange={set("note")}
+              placeholder={activity ? "Training at head office" : "Family function"}
+              onChange={(e) => change("note", e.target.value)}
               {...invalid("note")}
             />
             {fieldErr("note")}
