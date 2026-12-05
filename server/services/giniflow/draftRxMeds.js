@@ -57,7 +57,9 @@ export function withStationOrder(meds = [], items = []) {
     const key = keyOf(item.medicine_name, item.pharmacy_match);
     if (key && !placed.has(key)) placed.set(key, { position: i, item });
   });
-  if (!placed.size) return meds;
+  if (!placed.size) {
+    return meds.map((m) => (m.sort_order > 0 ? { ...m, rx_position: m.sort_order - 1 } : m));
+  }
   return meds.map((m) => {
     const hit = placed.get(keyOf(m.name, m.pharmacy_match));
     return hit ? { ...m, rx_position: hit.position, ...holdOf(hit.item) } : m;
