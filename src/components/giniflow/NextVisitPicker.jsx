@@ -91,6 +91,7 @@ export default function NextVisitPicker({
   const chosen = useFollowUpLoad({ from: date, to: date, visitId, enabled: !disabled && !!date });
   const limits = month.data?.limits || chosen.data?.limits;
   const offWeekdays = month.data?.offWeekdays || chosen.data?.offWeekdays || [];
+  const openDates = month.data?.openDates || chosen.data?.openDates || [];
 
   const closeCalendar = useCallback((returnFocus) => {
     setCalendarOpen(false);
@@ -129,7 +130,10 @@ export default function NextVisitPicker({
     setPicked(next);
     const label = followUpIntervalLabel(next.count, next.unit);
     if (!label && !interval && !date) return;
-    send({ interval: label, date: label ? followUpDueDate(from, label, offWeekdays) : "" });
+    send({
+      interval: label,
+      date: label ? followUpDueDate(from, label, offWeekdays, openDates) : "",
+    });
   };
 
   const pickDay = (day) => {
@@ -147,7 +151,7 @@ export default function NextVisitPicker({
   const hasValue = !!(date || interval || picked.count || picked.unit);
 
   const end = intervalEndDate(from, interval);
-  const movedOffDay = !!date && isOffDay(end, offWeekdays) && date !== end;
+  const movedOffDay = !!date && isOffDay(end, offWeekdays, openDates) && date !== end;
   const movedFrom = movedOffDay
     ? new Date(`${end}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" })
     : "";
@@ -238,6 +242,7 @@ export default function NextVisitPicker({
                   counts={month.data?.days}
                   limits={limits}
                   offWeekdays={offWeekdays}
+                  openDates={openDates}
                   loading={month.isFetching && !month.data}
                   error={month.isError}
                   onRetry={() => month.refetch()}

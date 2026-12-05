@@ -6,7 +6,12 @@ import {
   defaultTimeFor,
   cleanClockTimes,
 } from "../../../shared/giniflowMedTiming.js";
-import { applyStandardOrder } from "../medication/rxOrder.js";
+import {
+  applyStandardOrder,
+  adoptChartOrder,
+  CHART_ORDER_SQL,
+  orderChartMedicines,
+} from "../medication/rxOrder.js";
 
 export const TIMING_CATEGORIES = [
   "before_breakfast",
@@ -93,12 +98,14 @@ export async function getDraft(visitId, db = pool) {
       [visitId],
     ),
     db.query(
-      `SELECT id, name, pharmacy_match, composition, dose, frequency, timing, timing_category,
-              time_of_day::text AS time_of_day, times_of_day, route, form, drug_class, clinical_note,
-              med_group, when_to_take
-         FROM medications
-        WHERE patient_id = $1 AND is_active = true AND external_doctor IS NULL
-        ORDER BY med_group NULLS LAST, name`,
+      `SELECT m.id, m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing,
+              m.timing_category, m.time_of_day::text AS time_of_day, m.times_of_day, m.route,
+              m.form, m.drug_class, m.clinical_note, m.med_group, m.when_to_take, m.sort_order,
+              m.change_type, hold.hold_until, hold.resume_on::text AS resume_on
+         FROM medications m
+         ${LAST_HOLD_JOIN}
+        WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL
+        ORDER BY ${CHART_ORDER_SQL}`,
       [visit[0].patient_id],
     ),
     // Other doctors' prescriptions. Shown, interaction-flagged, never dispensable.
@@ -129,7 +136,7 @@ export async function getDraft(visitId, db = pool) {
     patientId: visit[0].patient_id,
     items: await withStock(items, db),
     activeMedications: await withStock(
-      active.map((m) => ({ ...m, medicine_name: m.name })),
+      await orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name }))),
       db,
     ),
     external,
@@ -139,6 +146,18 @@ export async function getDraft(visitId, db = pool) {
     orderManual: !!visit[0].rx_order_manual,
   };
 }
+
+export const LAST_HOLD_JOIN = `LEFT JOIN LATERAL (
+  SELECT h.hold_until, h.resume_on
+    FROM giniflow_rx_items h
+    JOIN giniflow_visits hv ON hv.id = h.visit_id
+   WHERE hv.patient_id = m.patient_id
+     AND h.change_type = 'paused'
+     AND UPPER(BTRIM(COALESCE(h.pharmacy_match, h.medicine_name)))
+         = UPPER(BTRIM(COALESCE(m.pharmacy_match, m.name)))
+   ORDER BY hv.visit_date DESC, h.updated_at DESC
+   LIMIT 1
+) hold ON m.change_type = 'paused'`;
 
 export const SEEDED_SLOTS = `COALESCE(
   (SELECT ARRAY_AGG(k) FROM (
@@ -175,14 +194,14 @@ export async function seedDraftOn(client, visitId) {
               m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
               m.time_of_day, m.times_of_day, m.route, m.form,
               m.drug_class, m.clinical_note, 'continued',
-              row_number() OVER (ORDER BY m.med_group NULLS LAST, m.name)
+              row_number() OVER (ORDER BY ${CHART_ORDER_SQL})
          FROM medications m
          JOIN giniflow_visits v ON v.id = $1
         WHERE m.patient_id = v.patient_id AND m.is_active = true AND m.external_doctor IS NULL
        RETURNING id`,
     [visitId],
   );
-  if (rows.length) await applyStandardOrder(client, visitId);
+  if (rows.length) await adoptChartOrder(client, visitId);
   return { seeded: rows.length };
 }
 

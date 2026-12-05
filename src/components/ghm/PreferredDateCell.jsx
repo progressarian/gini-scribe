@@ -121,6 +121,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
           counts={month.data?.days}
           limits={month.data?.limits}
           offWeekdays={month.data?.offWeekdays}
+          openDates={month.data?.openDates}
           loading={month.isFetching && !month.data}
           error={month.isError}
           onRetry={() => month.refetch()}

@@ -564,6 +564,15 @@ const slotCapFields = {
   capWithin3: capField,
 };
 
+export const openSundaySchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "pick a Sunday"),
+    note: z.string().trim().max(300, "keep the note under 300 characters").optional(),
+  })
+  .strict();
+
+export const closeSundaySchema = z.object({ confirm: z.boolean().optional() }).strict();
+
 export const slotDateCapsSchema = z.object({
   reason: z.string().trim().min(1, "say why this date is different").max(300),
   slots: z

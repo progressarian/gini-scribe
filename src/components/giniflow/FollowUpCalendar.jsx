@@ -47,9 +47,9 @@ function weeksOf({ y, m }) {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-function stateOf(day, { counts, limits, minDate, value, offWeekdays }) {
+function stateOf(day, { counts, limits, minDate, value, offWeekdays, openDates }) {
   const count = counts?.[day] || 0;
-  const closed = isOffDay(day, offWeekdays);
+  const closed = isOffDay(day, offWeekdays, openDates);
   const past = day < minDate;
   const { allowedPerDay: allowed, maxPerDay: max } = limits || {};
   const full = !closed && !!max && count >= max;
@@ -84,6 +84,7 @@ export default function FollowUpCalendar({
   counts,
   limits,
   offWeekdays = [],
+  openDates = [],
   loading,
   error,
   onRetry,
@@ -96,7 +97,7 @@ export default function FollowUpCalendar({
   const atStart = view.y * 12 + view.m <= minMonth.y * 12 + minMonth.m;
   const monthName = MONTHS[view.m];
   const weeks = weeksOf(view);
-  const context = { counts, limits, minDate, value, offWeekdays };
+  const context = { counts, limits, minDate, value, offWeekdays, openDates };
   const hasLimits = !!(limits?.allowedPerDay || limits?.maxPerDay);
 
   useEffect(() => {

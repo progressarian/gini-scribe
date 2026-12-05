@@ -309,6 +309,10 @@
   color: var(--dm-text-2);
   font-size: 13px;
 }
+.docmgmt-datepick {
+  position: relative;
+  display: inline-block;
+}
 .docmgmt-check {
   display: flex;
   align-items: center;

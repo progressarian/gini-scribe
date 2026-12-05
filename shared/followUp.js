@@ -13,14 +13,18 @@ const addDays = (iso, n) => {
 
 const weekdayOf = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
-export const isOffDay = (iso, offWeekdays = []) =>
-  !!clean(iso) && (offWeekdays || []).map(Number).includes(weekdayOf(clean(iso)));
+export const isOffDay = (iso, offWeekdays = [], openDates = []) => {
+  const day = clean(iso);
+  if (!day || !(offWeekdays || []).map(Number).includes(weekdayOf(day))) return false;
+  return !(openDates || []).some((open) => clean(open) === day);
+};
 
-export function skipOffDays(iso, offWeekdays = []) {
+export function skipOffDays(iso, offWeekdays = [], openDates = []) {
   let day = clean(iso);
-  if (!day || new Set(offWeekdays || []).size >= 7) return day;
-  while (isOffDay(day, offWeekdays)) day = addDays(day, 1);
-  return day;
+  if (!day) return day;
+  for (let tries = 0; tries < 14 && isOffDay(day, offWeekdays, openDates); tries++)
+    day = addDays(day, 1);
+  return isOffDay(day, offWeekdays, openDates) ? clean(iso) : day;
 }
 
 export function windowDeadline(anchorDate, days, holidays = new Set()) {
@@ -39,7 +43,7 @@ export function datedFollowUp(fu) {
   return fu && clean(fu.date) ? fu : null;
 }
 
-export function effectiveFollowUpDate(row, offWeekdays = []) {
+export function effectiveFollowUpDate(row, offWeekdays = [], openDates = []) {
   if (!row) return "";
   return skipOffDays(
     clean(row.follow_up_date) ||
@@ -47,6 +51,7 @@ export function effectiveFollowUpDate(row, offWeekdays = []) {
       clean(row.healthray_follow_up?.date) ||
       "",
     offWeekdays,
+    openDates,
   );
 }
 
@@ -86,11 +91,13 @@ const leadingInterval = (text) =>
     .trim()
     .match(LEADING_INTERVAL)?.[1] ?? "";
 
-export function followUpDueDate(fromDate, timing, offWeekdays = []) {
+export function followUpDueDate(fromDate, timing, offWeekdays = [], openDates = []) {
   const from = clean(fromDate);
   if (!from) return "";
   const end = intervalEndDate(from, timing) || intervalEndDate(from, leadingInterval(timing));
-  return end ? skipOffDays(end, offWeekdays) : weekdayFollowUpDate(from, timing, offWeekdays);
+  return end
+    ? skipOffDays(end, offWeekdays, openDates)
+    : weekdayFollowUpDate(from, timing, offWeekdays, openDates);
 }
 
 export function effectiveFollowUp(row) {
@@ -106,12 +113,15 @@ export function pickNextVisit(
   candidates,
   today = new Date().toISOString().slice(0, 10),
   offWeekdays = [],
+  openDates = [],
 ) {
   const list = (candidates || []).filter(Boolean);
   const dated = list
     .map((c) => ({
       ...c,
-      date: effectiveFollowUpDate(c, offWeekdays) || skipOffDays(c.date, offWeekdays),
+      date:
+        effectiveFollowUpDate(c, offWeekdays, openDates) ||
+        skipOffDays(c.date, offWeekdays, openDates),
     }))
     .filter((c) => c.date);
   if (dated.length) {
@@ -129,7 +139,7 @@ const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const WEEKDAY_FOLLOW_UP =
   /^\W*(?:follow[\s-]*up\s*|f\/u\s*|review\s*)?(?:on\s+)?(?:the\s+)?(?:next|coming|this)?\s*(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?\b/i;
 
-export function weekdayFollowUpDate(fromDate, text, offWeekdays = []) {
+export function weekdayFollowUpDate(fromDate, text, offWeekdays = [], openDates = []) {
   const from = clean(fromDate);
   const match = String(text ?? "").match(WEEKDAY_FOLLOW_UP);
   if (!from || !match) return "";
@@ -137,7 +147,7 @@ export function weekdayFollowUpDate(fromDate, text, offWeekdays = []) {
   const d = new Date(`${from}T00:00:00Z`);
   const ahead = (target - d.getUTCDay() + 7) % 7 || 7;
   d.setUTCDate(d.getUTCDate() + ahead);
-  return skipOffDays(d.toISOString().slice(0, 10), offWeekdays);
+  return skipOffDays(d.toISOString().slice(0, 10), offWeekdays, openDates);
 }
 
 export const FOLLOW_UP_UNITS = ["days", "weeks", "months"];

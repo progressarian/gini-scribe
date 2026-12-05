@@ -51,15 +51,30 @@ const MONTHS = [
   "December",
 ];
 
-export default function CustomCalendar({ value, maxDate, onSelect, onClose, fullWidth = false }) {
-  const initial = value ? new Date(value + "T00:00:00") : new Date();
+const isoOf = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export default function CustomCalendar({
+  value,
+  minDate,
+  maxDate,
+  isDateDisabled,
+  onSelect,
+  onClose,
+  fullWidth = false,
+}) {
+  const start = value || minDate;
+  const initial = start ? new Date(start + "T00:00:00") : new Date();
   const [view, setView] = useState(() => ({
     y: initial.getFullYear(),
     m: initial.getMonth(),
   }));
   const max = maxDate ? new Date(maxDate + "T00:00:00") : null;
+  const min = minDate ? new Date(minDate + "T00:00:00") : null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const unavailable = (d) =>
+    (max && d > max) || (min && d < min) || (isDateDisabled ? isDateDisabled(isoOf(d)) : false);
 
   const first = new Date(view.y, view.m, 1);
   const startDow = first.getDay();
@@ -170,7 +185,7 @@ export default function CustomCalendar({ value, maxDate, onSelect, onClose, full
           </div>
         ))}
         {cells.map((c, i) => {
-          const disabled = c.outside || (max && c.date && c.date > max);
+          const disabled = c.outside || (c.date && unavailable(c.date));
           const isSel = !c.outside && sameDay(c.date, selected);
           const isToday = !c.outside && sameDay(c.date, today);
           return (
@@ -181,10 +196,7 @@ export default function CustomCalendar({ value, maxDate, onSelect, onClose, full
               disabled={disabled}
               onClick={() => {
                 if (disabled || !c.date) return;
-                const y = c.date.getFullYear();
-                const mo = String(c.date.getMonth() + 1).padStart(2, "0");
-                const da = String(c.date.getDate()).padStart(2, "0");
-                onSelect(`${y}-${mo}-${da}`);
+                onSelect(isoOf(c.date));
                 onClose();
               }}
               style={{
@@ -215,12 +227,10 @@ export default function CustomCalendar({ value, maxDate, onSelect, onClose, full
       >
         <button
           type="button"
+          disabled={unavailable(today)}
           onClick={() => {
-            if (max && today > max) return;
-            const y = today.getFullYear();
-            const mo = String(today.getMonth() + 1).padStart(2, "0");
-            const da = String(today.getDate()).padStart(2, "0");
-            onSelect(`${y}-${mo}-${da}`);
+            if (unavailable(today)) return;
+            onSelect(isoOf(today));
             onClose();
           }}
           style={{
@@ -232,7 +242,8 @@ export default function CustomCalendar({ value, maxDate, onSelect, onClose, full
             border: `1px solid ${T}`,
             borderRadius: 6,
             padding: "4px 12px",
-            cursor: "pointer",
+            cursor: unavailable(today) ? "default" : "pointer",
+            opacity: unavailable(today) ? 0.4 : 1,
           }}
         >
           Today

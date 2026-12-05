@@ -1483,6 +1483,7 @@ export async function syncStoppedMedications(
   currentMeds = [],
 ) {
   if (!patientId || !stoppedMeds || stoppedMeds.length === 0) return;
+  if (await scribeOwnsMedicines(patientId, healthrayId)) return;
   const currentMatchKeys = new Set(
     currentMeds.map((m) => normalizeMedName(m.name || "")).filter(Boolean),
   );
@@ -1563,8 +1564,30 @@ async function newerHealthrayVisitExists(patientId, healthrayId, apptDate) {
   return rows.length > 0;
 }
 
+async function scribeOwnsMedicines(patientId, healthrayId, apptDate = null) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM giniflow_visit_events e
+       JOIN giniflow_visits v ON v.id = e.visit_id
+      WHERE v.patient_id = $1
+        AND e.status = 'doctor_done'
+        AND e.meta ? 'consultation_id'
+        AND v.visit_date >= COALESCE(
+              $2::date,
+              (SELECT a.appointment_date FROM appointments a
+                WHERE a.patient_id = $1 AND a.healthray_id::text = $3::text
+                ORDER BY a.appointment_date DESC LIMIT 1))
+      LIMIT 1`,
+    [patientId, apptDate || null, String(healthrayId ?? "")],
+  );
+  if (rows.length) {
+    log("syncMedications", `${patientId}/${healthrayId}: skip — prescription finalized in Scribe`);
+  }
+  return rows.length > 0;
+}
+
 export async function syncMedications(patientId, healthrayId, apptDate, meds) {
   if (!patientId || meds.length === 0) return;
+  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate)) return;
   if (await newerHealthrayVisitExists(patientId, healthrayId, apptDate)) {
     log(
       "syncMedications",
@@ -1896,6 +1919,7 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
     }
   }
 
+  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate)) return;
   if (await newerHealthrayVisitExists(patientId, healthrayId, apptDate)) {
     log(
       "stopStaleHealthrayMeds",

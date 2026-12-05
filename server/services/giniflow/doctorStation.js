@@ -13,8 +13,7 @@ import { buildBrief } from "./consultBrief.js";
 import { seedDraftOn } from "./prescription.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { nonTestPredicate } from "../../utils/nonTests.js";
-import { skipOffDays } from "../../../shared/followUp.js";
-import { offWeekdaysForVisit } from "../slots/profileRules.js";
+import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import {
@@ -957,8 +956,7 @@ async function undoClaim(client, visitId, origin) {
 }
 
 export async function saveCarePlan(visitId, plan, actorId = null, db = pool) {
-  const nextVisitDate =
-    skipOffDays(plan.nextVisitDate, await offWeekdaysForVisit(visitId, db)) || null;
+  const nextVisitDate = (await skipOffDaysForVisit(plan.nextVisitDate, visitId, db)) || null;
   return withFollowUpRoom(db, { visitId, date: nextVisitDate }, (client) =>
     writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId),
   );

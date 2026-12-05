@@ -1,15 +1,14 @@
 import pool from "../../config/db.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { IST_TODAY } from "./statusEngine.js";
-import { skipOffDays } from "../../../shared/followUp.js";
-import { offWeekdaysForVisit } from "../slots/profileRules.js";
-import { SEEDED_SLOTS } from "./prescription.js";
+import { skipOffDaysForVisit } from "../slots/profileRules.js";
+import { LAST_HOLD_JOIN, SEEDED_SLOTS } from "./prescription.js";
 import { checkVisit } from "./interactions.js";
 import { pendingProposalCount, writeMedicines } from "./finalize.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
 import { referralsForVisit, generateLetter } from "./referralsStation.js";
-import { applyStandardOrder } from "../medication/rxOrder.js";
+import { adoptChartOrder, CHART_ORDER_SQL } from "../medication/rxOrder.js";
 import { TESTS_OPTIONAL_SQL, testsOptional } from "./testsHold.js";
 import { BACK_FOR_TESTS } from "../../../shared/giniflowStatus.js";
 
@@ -120,38 +119,52 @@ export async function openEdit(visitId, { actorId = null, isAdmin = false } = {}
     const visit = await lockVisit(client, visitId);
     await assertEditable(client, visit, actorId, isAdmin);
     if (visit.editing_by != null) {
-      if (Number(visit.editing_by) === Number(actorId) || isAdmin) return { editing: true };
-      throw fail(409, "Someone else is already editing this consultation");
+      if (Number(visit.editing_by) !== Number(actorId) && !isAdmin) {
+        throw fail(409, "Someone else is already editing this consultation");
+      }
+      const { rows: draft } = await client.query(
+        `SELECT 1 FROM giniflow_rx_items WHERE visit_id = $1 LIMIT 1`,
+        [visitId],
+      );
+      if (draft.length) return { editing: true };
     }
-    await client.query(`DELETE FROM giniflow_rx_items WHERE visit_id = $1`, [visitId]);
     const { rows } = await client.query(
       `INSERT INTO giniflow_rx_items
            (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
             previous_dose, frequency, timing, timing_category, timing_categories, time_of_day,
             times_of_day, route, form, drug_class, reason, patient_instruction, change_type, stop_reason,
-            sort_order)
+            hold_until, resume_on, sort_order)
          SELECT $1, m.id, m.name, m.pharmacy_match, m.composition, m.dose,
                 m.previous_dose, m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
                 m.time_of_day, m.times_of_day, m.route, m.form, m.drug_class, m.clinical_note,
                 m.instructions,
-                CASE WHEN NOT m.is_active THEN 'stopped'
+                CASE WHEN NOT m.is_active OR m.change_type = 'stopped' THEN 'stopped'
                      WHEN m.change_type IN ('new', 'changed', 'continued', 'paused')
                        THEN m.change_type
                      ELSE 'continued' END,
-                CASE WHEN NOT m.is_active THEN m.stop_reason END,
-                row_number() OVER (ORDER BY m.is_active DESC, m.med_group NULLS LAST, m.name)
+                CASE WHEN NOT m.is_active OR m.change_type = 'stopped'
+                     THEN COALESCE(m.stop_reason, 'Stopped at consultation') END,
+                hold.hold_until, hold.resume_on,
+                row_number() OVER (ORDER BY m.is_active DESC, ${CHART_ORDER_SQL})
            FROM medications m
-          WHERE m.patient_id = $2 AND m.consultation_id = $3
-            AND (m.is_active OR (m.change_type = 'stopped' AND m.stop_reason IS DISTINCT FROM $4))
+           ${LAST_HOLD_JOIN}
+          WHERE m.patient_id = $2 AND m.external_doctor IS NULL
+            AND (m.is_active
+                 OR (m.consultation_id = $3 AND m.change_type = 'stopped'
+                     AND m.stop_reason IS DISTINCT FROM $4))
          RETURNING id`,
       [visitId, visit.patient_id, visit.consultation_id, REMOVED_REASON],
+    );
+    await client.query(
+      `DELETE FROM giniflow_rx_items WHERE visit_id = $1 AND NOT (id = ANY($2::uuid[]))`,
+      [visitId, rows.map((r) => r.id)],
     );
     await client.query(
       `UPDATE giniflow_visits SET editing_by = $2, editing_since = NOW(), rx_order_manual = FALSE
         WHERE id = $1`,
       [visitId, actorId],
     );
-    await applyStandardOrder(client, visitId, { force: true });
+    await adoptChartOrder(client, visitId, { force: true });
     return { editing: true, medicines: rows.length };
   });
 }
@@ -355,7 +368,7 @@ export async function saveEditNextVisit(
         "Press Edit medicines first — the next visit can be changed only while you edit",
       );
     }
-    const date = skipOffDays(nextVisitDate, await offWeekdaysForVisit(visitId, client)) || null;
+    const date = (await skipOffDaysForVisit(nextVisitDate, visitId, client)) || null;
     await withFollowUpRoom(client, { visitId, date }, () => null);
     await client.query(
       `INSERT INTO giniflow_care_plans (visit_id, next_visit_date, next_visit_interval, authored_by)

@@ -10,6 +10,7 @@ export const BREAK_NAME_MAX = 40;
 export const APPLY_BATCH = 10;
 export const PARTIAL_LAST = ["drop", "short"];
 export const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const SUNDAY = 0;
 
 const DAY = 1440;
 
@@ -96,14 +97,14 @@ const cut = (segment, minutes, partialLast) => {
 
 const capsByStart = (rows) => new Map((rows || []).map((r) => [String(r.start).slice(0, 5), r]));
 
-export function dayPlan(template, dateISO, { dateCaps = [] } = {}) {
+export function dayPlan(template, dateISO, { dateCaps = [], closed = false } = {}) {
   const weekday = weekdayOf(dateISO);
   const slotCaps = capsByStart(
     (template?.slotCaps || []).filter((c) => Number(c.weekday) === weekday),
   );
   const onDate = capsByStart(dateCaps);
   const windows = windowsOn(template, weekday);
-  if (!windows.length) return { weekday, off: true, slots: [], breaks: [] };
+  if (closed || !windows.length) return { weekday, off: true, slots: [], breaks: [] };
 
   const partialLast = template?.partialLast === "short" ? "short" : "drop";
   const slots = [];
@@ -153,6 +154,8 @@ export function dayPlan(template, dateISO, { dateCaps = [] } = {}) {
 }
 
 export const slotsFor = (template, dateISO) => dayPlan(template, dateISO).slots;
+
+export const sundayClosed = (dateISO, opened) => weekdayOf(dateISO) === SUNDAY && !opened;
 
 const range = (s, e) => `${formatTime(s)}–${formatTime(e)}`;
 

@@ -1,6 +1,6 @@
 import { LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
 
-export const ownFu = (a) => `skip_off_days(COALESCE(
+export const ownFu = (a) => `doctor_skip_off_days(COALESCE(
   ${a}.follow_up_date,
   NULLIF(${a}.biomarkers->>'followup', '')::date,
   CASE WHEN ${a}.healthray_follow_up->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$'
@@ -9,7 +9,7 @@ export const ownFu = (a) => `skip_off_days(COALESCE(
         AND btrim(lower(${a}.healthray_follow_up->>'timing')) ~ '^[0-9]{1,2} *(day|week|month|year)s?$'
        THEN (${a}.appointment_date
              + btrim(lower(${a}.healthray_follow_up->>'timing'))::interval)::date END
-), doctor_off_weekdays(${a}.doctor_id, ${a}.doctor_name))`;
+), ${a}.doctor_id, ${a}.doctor_name)`;
 
 export const borrowedFollowUp = (a) => `(
   COALESCE(${a}.status, '') NOT IN ('seen', 'completed', 'in_visit', 'in-progress')

@@ -31,7 +31,8 @@ const withoutEmpty = (fields) =>
 export async function appointmentRxItems(appointmentId, db = pool) {
   if (!appointmentId) return [];
   const { rows } = await db.query(
-    `SELECT i.medicine_name, i.pharmacy_match
+    `SELECT i.medicine_name, i.pharmacy_match, i.change_type, i.hold_until,
+            i.resume_on::text AS resume_on
        FROM giniflow_rx_items i
        JOIN giniflow_visits v ON v.id = i.visit_id
       WHERE v.appointment_id = $1
@@ -41,16 +42,25 @@ export async function appointmentRxItems(appointmentId, db = pool) {
   return rows;
 }
 
+const holdOf = (item) =>
+  item.change_type === "paused"
+    ? {
+        change_type: "paused",
+        hold_until: item.hold_until || null,
+        resume_on: item.resume_on ? String(item.resume_on).slice(0, 10) : null,
+      }
+    : {};
+
 export function withStationOrder(meds = [], items = []) {
-  const position = new Map();
+  const placed = new Map();
   items.forEach((item, i) => {
     const key = keyOf(item.medicine_name, item.pharmacy_match);
-    if (key && !position.has(key)) position.set(key, i);
+    if (key && !placed.has(key)) placed.set(key, { position: i, item });
   });
-  if (!position.size) return meds;
+  if (!placed.size) return meds;
   return meds.map((m) => {
-    const rxPosition = position.get(keyOf(m.name, m.pharmacy_match));
-    return rxPosition === undefined ? m : { ...m, rx_position: rxPosition };
+    const hit = placed.get(keyOf(m.name, m.pharmacy_match));
+    return hit ? { ...m, rx_position: hit.position, ...holdOf(hit.item) } : m;
   });
 }
 

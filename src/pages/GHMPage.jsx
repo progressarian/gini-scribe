@@ -4651,6 +4651,7 @@ export default function GHMPage() {
                                         row.appointment_date,
                                         rawTiming,
                                         row.doctor_off_weekdays,
+                                        row.doctor_open_dates,
                                       );
                                   if (hrDate || hrTiming || dueDate) {
                                     return (

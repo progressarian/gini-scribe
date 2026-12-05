@@ -3,6 +3,7 @@ import { inLunch, inWorkingHours, profileFromRow } from "./slots/profileRules.js
 import { activeTemplates, templatesOnDates } from "./slots/templateStore.js";
 import { approvalsReady } from "./slots/approvalStore.js";
 import { dateCapsOn } from "./slots/dateCaps.js";
+import { openSundaysOn } from "./slots/openSundays.js";
 import { overLimitFor, patientTypeSql } from "../../shared/slotCapacity.js";
 import {
   bookingMinute,
@@ -11,7 +12,7 @@ import {
   timeSpan,
   unavailabilityFor,
 } from "./slots/dayView.js";
-import { toMinutes } from "../../shared/slotTemplates.js";
+import { sundayClosed, toMinutes } from "../../shared/slotTemplates.js";
 const ACTIVE_BOOKING_SQL = "status NOT IN ('cancelled','no_show')";
 
 const DONE_OR_INPROGRESS = ["cancelled", "no_show", "completed", "seen", "in_visit", "checkedin"];
@@ -51,7 +52,7 @@ async function loadDayContext(doctors, dateISO, client) {
     ? `EXISTS (SELECT 1 FROM booking_approvals ba
                 WHERE ba.appointment_id = a.id AND ba.status = 'pending')`
     : "FALSE";
-  const [catalog, hol, unav, cfg, booked, dateCaps] = await Promise.all([
+  const [catalog, hol, unav, cfg, booked, dateCaps, openSundays] = await Promise.all([
     client.query(
       "SELECT label, start_time::text, end_time::text FROM slot_catalog WHERE is_active ORDER BY sort_order",
     ),
@@ -77,9 +78,11 @@ async function loadDayContext(doctors, dateISO, client) {
       [names, dateISO],
     ),
     dateCapsOn([...templates.keys()], [dateISO], { client }),
+    openSundaysOn([...templates.keys()], [dateISO], { client }),
   ]);
   return {
     templates,
+    openSundays,
     dateCaps: new Map([...dateCaps].map(([key, rows]) => [Number(key.split("|")[0]), rows])),
     catalog: catalog.rows,
     isHoliday: hol.rows.length > 0,
@@ -103,6 +106,7 @@ function dayFromContext(doctor, dateISO, ctx) {
     overrides: mine(ctx.cfg),
     bookings: mine(ctx.booked),
     dateCaps: ctx.dateCaps?.get(doctor.id) || [],
+    closed: sundayClosed(dateISO, ctx.openSundays?.has(`${doctor.id}|${dateISO}`)),
   });
 }
 
@@ -276,45 +280,47 @@ export async function verdictsAcrossDates(doctors, dates, { client = pool } = {}
     ? `EXISTS (SELECT 1 FROM booking_approvals ba
                 WHERE ba.appointment_id = a.id AND ba.status = 'pending')`
     : "FALSE";
-  const [templates, catalog, hol, unav, cfg, booked, profiles, dateCaps] = await Promise.all([
-    templatesOnDates(ids, dates, { client }),
-    client.query(
-      "SELECT label, start_time::text, end_time::text, is_active FROM slot_catalog ORDER BY sort_order",
-    ),
-    client.query(
-      "SELECT holiday_date::text AS day, remarks FROM clinic_holidays WHERE holiday_date = ANY($1::date[])",
-      [dates],
-    ),
-    client.query(
-      `SELECT id, doctor_id, type, reason, slot_labels, start_time::text, end_time::text,
+  const [templates, catalog, hol, unav, cfg, booked, profiles, dateCaps, openSundays] =
+    await Promise.all([
+      templatesOnDates(ids, dates, { client }),
+      client.query(
+        "SELECT label, start_time::text, end_time::text, is_active FROM slot_catalog ORDER BY sort_order",
+      ),
+      client.query(
+        "SELECT holiday_date::text AS day, remarks FROM clinic_holidays WHERE holiday_date = ANY($1::date[])",
+        [dates],
+      ),
+      client.query(
+        `SELECT id, doctor_id, type, reason, slot_labels, start_time::text, end_time::text,
               start_date::text, end_date::text
          FROM doctor_unavailability
         WHERE doctor_id = ANY($1::int[]) AND status='active'
           AND start_date <= $3::date AND end_date >= $2::date`,
-      [ids, first, last],
-    ),
-    client.query(
-      `SELECT slot_date::text AS day, doctor_name, time_slot, total_capacity, is_blocked, block_reason
+        [ids, first, last],
+      ),
+      client.query(
+        `SELECT slot_date::text AS day, doctor_name, time_slot, total_capacity, is_blocked, block_reason
          FROM appointment_slots WHERE doctor_name = ANY($1) AND slot_date = ANY($2::date[])`,
-      [names, dates],
-    ),
-    client.query(
-      `SELECT a.appointment_date::text AS day, a.doctor_name, a.time_slot,
+        [names, dates],
+      ),
+      client.query(
+        `SELECT a.appointment_date::text AS day, a.doctor_name, a.time_slot,
               (a.healthray_id IS NOT NULL) AS healthray,
               ${patientTypeSql("a")} AS patient_type, ${pendingSql} AS pending, COUNT(*)::int n
          FROM appointments a
         WHERE a.doctor_name = ANY($1) AND a.appointment_date = ANY($2::date[])
           AND a.${ACTIVE_BOOKING_SQL}
         GROUP BY 1, 2, 3, 4, 5, 6`,
-      [names, dates],
-    ),
-    client.query(
-      `SELECT doctor_id, off_weekdays, work_start, work_end, lunch_start, lunch_end
+        [names, dates],
+      ),
+      client.query(
+        `SELECT doctor_id, off_weekdays, work_start, work_end, lunch_start, lunch_end
          FROM doctor_profile WHERE doctor_id = ANY($1::int[])`,
-      [ids],
-    ),
-    dateCapsOn(ids, dates, { client }),
-  ]);
+        [ids],
+      ),
+      dateCapsOn(ids, dates, { client }),
+      openSundaysOn(ids, dates, { client }),
+    ]);
   const activeCatalog = catalog.rows.filter((r) => r.is_active);
   const catalogByLabel = new Map(catalog.rows.map((r) => [r.label, r]));
   const profileMap = new Map(profiles.rows.map((r) => [r.doctor_id, profileFromRow(r)]));
@@ -332,6 +338,7 @@ export async function verdictsAcrossDates(doctors, dates, { client = pool } = {}
         day: {
           templates: templates.get(date) || new Map(),
           dateCaps: new Map(ids.map((id) => [id, dateCaps.get(`${id}|${date}`) || []])),
+          openSundays,
           catalog: activeCatalog,
           isHoliday: !!holiday,
           holidayRemark: holiday?.remarks || null,
