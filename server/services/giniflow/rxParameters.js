@@ -78,7 +78,7 @@ export async function saveStationRxParameters(
   }
   const defaults = await getRxParameterDefaults(db);
   const known = new Set(defaults.map((p) => p.key));
-  const unknown = rows.find((r) => !known.has(r.key) && !r.custom);
+  const unknown = rows.find((r) => !known.has(r.key) && !r.custom && !r.removed);
   if (unknown) {
     throw Object.assign(new Error(`Unknown parameter "${unknown.key}"`), { status: 400 });
   }

@@ -143,6 +143,46 @@ export async function saveRxParameterOverrides(db, { patientId, visitDate, rows,
   );
 }
 
+async function pastOverrides(db, patientId, visitDate) {
+  const { rows } = await db
+    .query(
+      `SELECT visit_date::text AS visit_date, rows FROM rx_parameter_overrides
+        WHERE patient_id = $1 AND visit_date < $2::date
+        ORDER BY visit_date`,
+      [patientId, visitDate],
+    )
+    .catch((e) => {
+      if (e.code === "42P01") return { rows: [] };
+      throw e;
+    });
+  return rows;
+}
+
+export function typedHistory(overrides, defaultKeys) {
+  const byDate = new Map();
+  const carried = new Map();
+  for (const o of overrides) {
+    const date = dayOf(o.visit_date);
+    for (const r of Array.isArray(o.rows) ? o.rows : []) {
+      if (!r?.key || r.removed) continue;
+      const value = fmt(r.value);
+      if (value == null) continue;
+      if (!byDate.has(date)) byDate.set(date, new Map());
+      byDate.get(date).set(r.key, value);
+      if (r.custom && !defaultKeys.has(r.key)) {
+        carried.set(r.key, {
+          key: r.key,
+          label: cleanText(r.label, 60) || r.key,
+          unit: cleanText(r.unit, 20),
+          source: null,
+          carried: true,
+        });
+      }
+    }
+  }
+  return { byDate, carried: [...carried.values()] };
+}
+
 async function pastVisitDates(db, patientId, visitDate, limit) {
   const { rows } = await db.query(
     `SELECT d FROM (
@@ -314,22 +354,28 @@ export async function buildRxParameterTable(
 ) {
   if (!patientId || !visitDate) return null;
   const day = dayOf(visitDate);
-  const [defaults, override, past, completed] = await Promise.all([
+  const [defaults, override, past, completed, earlier] = await Promise.all([
     getRxParameterDefaults(db),
     getRxParameterOverrides(db, patientId, day),
     pastVisitDates(db, patientId, day, HISTORY_VISITS + 1),
     todayOnlyWhenCompleted ? visitCompleted(db, patientId, day) : true,
+    pastOverrides(db, patientId, day),
   ]);
-  const params = mergeRxParameterRows(
-    [...defaults, ...extraRows.filter((x) => !defaults.some((p) => p.key === x.key))],
-    override?.rows,
-  );
+  const base = [...defaults, ...extraRows.filter((x) => !defaults.some((p) => p.key === x.key))];
+  const typed = typedHistory(earlier, new Set(base.map((p) => p.key)));
+  const params = mergeRxParameterRows([...base, ...typed.carried], override?.rows);
   const active = params.filter((p) => !p.removed);
   const from = addDays(past[0] || day, -FIRST_WINDOW_DAYS);
   const data = await readings(db, patientId, from, day, active);
-  const onDay = (p, date) => (p.source ? valueIn(p, data, addDays(date, -1), date) : null);
+  const onDay = (p, date) =>
+    typed.byDate.get(date)?.get(p.key) ??
+    (p.source ? valueIn(p, data, addDays(date, -1), date) : null);
   const readingDays = [
-    ...new Set([...data.vitals.map((v) => v.day), ...data.labs.map((l) => dayOf(l.test_date))]),
+    ...new Set([
+      ...data.vitals.map((v) => v.day),
+      ...data.labs.map((l) => dayOf(l.test_date)),
+      ...[...typed.byDate.keys()].filter((d) => d >= from),
+    ]),
   ]
     .filter((d) => d && d < day && active.some((p) => onDay(p, d) != null))
     .sort();
@@ -354,7 +400,8 @@ export async function buildRxParameterTable(
       measuredToday,
       show: p.show,
       core: p.core,
-      custom: p.custom,
+      custom: p.custom || !!p.carried,
+      carried: !!p.carried,
       edited: p.todayValue !== undefined,
     };
   });

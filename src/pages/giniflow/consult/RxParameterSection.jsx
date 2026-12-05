@@ -23,6 +23,7 @@ const fromServer = (data) =>
     label: r.label,
     unit: r.unit,
     custom: r.custom,
+    carried: r.carried,
     core: r.core,
     history: r.values.slice(0, -1),
     today: r.edited ? (r.values.at(-1) ?? "") : (r.measuredToday ?? ""),
@@ -107,7 +108,7 @@ export default function RxParameterSection({
   };
   const remove = (key) => {
     const row = rows.find((r) => r.key === key);
-    if (!row?.custom) setRemoved((list) => [...new Set([...list, key])]);
+    if (!row?.custom || row.carried) setRemoved((list) => [...new Set([...list, key])]);
     touch(rows.filter((r) => r.key !== key));
   };
   const toggleShow = (key) => touch(rows.map((r) => (r.key === key ? { ...r, show: !r.show } : r)));
@@ -141,6 +142,7 @@ export default function RxParameterSection({
       onToast?.(`"${label}" is already in the table.`);
       return;
     }
+    setRemoved((list) => list.filter((k) => k !== key));
     const cols = (data?.columns || []).length - 1;
     touch([
       ...rows,
