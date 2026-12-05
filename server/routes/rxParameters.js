@@ -5,12 +5,14 @@ import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import {
   RX_PARAMETER_LABELS,
   rxParameterDefaultsSchema,
+  rxParameterOrderSchema,
   rxParameterRowsSchema,
 } from "../schemas/rxParameters.js";
 import {
   generateStationVisitSummary,
   getStationRxParameters,
   getStationVisitSummary,
+  saveStationRxParameterOrder,
   saveStationRxParameters,
 } from "../services/giniflow/rxParameters.js";
 import { getRxParameterDefaults, saveRxParameterDefaults } from "../services/rxParameterTable.js";
@@ -42,6 +44,18 @@ for (const { station, gate } of STATIONS) {
     validate(rxParameterRowsSchema, RX_PARAMETER_LABELS),
     run("Rx parameter table save", 200, (req) =>
       saveStationRxParameters(req.params.visitId, req.body.rows, actorOf(req), undefined, {
+        ...opts,
+        editorId: editorOf(req),
+      }),
+    ),
+  );
+
+  router.put(
+    `${base}/rx-parameters/order`,
+    gate,
+    validate(rxParameterOrderSchema, RX_PARAMETER_LABELS),
+    run("Rx parameter order save", 200, (req) =>
+      saveStationRxParameterOrder(req.params.visitId, req.body.keys, actorOf(req), undefined, {
         ...opts,
         editorId: editorOf(req),
       }),

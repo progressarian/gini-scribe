@@ -29,6 +29,18 @@ export function useSaveRxParameters(visitId, station = "doctor") {
   });
 }
 
+export function useSaveRxParameterOrder(visitId, station = "doctor") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (keys) =>
+      (await api.put(`${stationPath(visitId, station)}/rx-parameters/order`, { keys })).data,
+    onSuccess: (data) => {
+      qc.setQueryData(rxParameterKeys.table(visitId, station), data);
+      qc.invalidateQueries({ queryKey: ["giniflow", "rx-parameters"] });
+    },
+  });
+}
+
 export function useVisitSummary(visitId, station = "doctor") {
   return useQuery({
     queryKey: rxParameterKeys.summary(visitId, station),

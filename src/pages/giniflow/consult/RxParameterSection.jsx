@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { useRxParameters, useSaveRxParameters } from "../../../queries/hooks/useRxParameters";
+import {
+  useRxParameters,
+  useSaveRxParameterOrder,
+  useSaveRxParameters,
+} from "../../../queries/hooks/useRxParameters";
+import useSortableRows from "../../../hooks/useSortableRows";
+import { HOMA_FORMULAS, homaFor } from "../../../../shared/homa.js";
 import "./rxParameters.css";
 
 const shortDate = (ymd) =>
@@ -26,16 +32,34 @@ const fromServer = (data) =>
     carried: r.carried,
     core: r.core,
     history: r.values.slice(0, -1),
+    calculated: (r.calculated || []).slice(0, -1),
     today: r.edited ? (r.values.at(-1) ?? "") : (r.measuredToday ?? ""),
     measuredToday: r.measuredToday ?? "",
+    labToday: r.calculatedToday ? "" : (r.measuredToday ?? ""),
     edited: r.edited,
     show: r.show,
   }));
 
+const withHoma = (rows) => {
+  const todayOf = (key) => rows.find((r) => r.key === key)?.today;
+  return rows.map((r) => {
+    if (!HOMA_FORMULAS[r.key]) return r;
+    const calc = r.labToday ? null : homaFor(r.key, todayOf);
+    const measuredToday = r.labToday || calc || "";
+    const manual = r.edited && String(r.today ?? "").trim() !== "";
+    return {
+      ...r,
+      measuredToday,
+      today: r.edited ? r.today : measuredToday,
+      calculatedToday: !manual && !!calc,
+      fallback: r.edited && !manual ? measuredToday : "",
+    };
+  });
+};
+
 const toOverrides = (rows, removed) => [
-  ...rows.map((r, order) => ({
+  ...rows.map((r) => ({
     key: r.key,
-    order,
     ...(r.custom ? { custom: true, label: r.label, unit: r.unit || "" } : {}),
     ...(r.edited ? { value: String(r.today ?? "").trim() || null } : {}),
     ...(r.show ? { show: true } : {}),
@@ -53,6 +77,7 @@ export default function RxParameterSection({
 }) {
   const { data, isLoading, isError, refetch } = useRxParameters(visitId, station);
   const save = useSaveRxParameters(visitId, station);
+  const saveOrder = useSaveRxParameterOrder(visitId, station);
   const [rows, setRows] = useState([]);
   const [removed, setRemoved] = useState([]);
   const [dirty, setDirty] = useState(false);
@@ -69,7 +94,7 @@ export default function RxParameterSection({
 
   useEffect(() => {
     if (!data || dirty) return;
-    setRows(fromServer(data));
+    setRows(withHoma(fromServer(data)));
     setRemoved((data.removed || []).map((r) => r.key));
   }, [data, dirty]);
 
@@ -86,7 +111,7 @@ export default function RxParameterSection({
   }, [onPendingSave, dirty, locked, saveNow]);
 
   const touch = (next) => {
-    setRows(next);
+    setRows(withHoma(next));
     setDirty(true);
     onUnsaved?.();
   };
@@ -100,12 +125,27 @@ export default function RxParameterSection({
     touch(rows.map((r) => (r.key === key ? { ...r, today: value, edited: true } : r)));
   const resetToday = (key) =>
     touch(rows.map((r) => (r.key === key ? { ...r, today: r.measuredToday, edited: false } : r)));
-  const move = (index, by) => {
-    const next = [...rows];
-    const [row] = next.splice(index, 1);
-    next.splice(index + by, 0, row);
-    touch(next);
+  const reorder = (keys, onSuccess) => {
+    const before = rows;
+    const at = new Map(keys.map((k, i) => [k, i]));
+    if (keys.length) setRows([...rows].sort((a, b) => at.get(a.key) - at.get(b.key)));
+    saveOrder.mutate(keys, {
+      onSuccess,
+      onError: (e) => {
+        setRows(before);
+        onToast?.(e?.response?.data?.error || "Could not save the row order.");
+      },
+    });
   };
+  const moveTo = (key, toKey) => {
+    const keys = rows.map((r) => r.key);
+    const from = keys.indexOf(key);
+    const to = keys.indexOf(toKey);
+    if (from < 0 || to < 0 || from === to) return;
+    keys.splice(to, 0, ...keys.splice(from, 1));
+    reorder(keys);
+  };
+  const resetOrder = () => reorder([], () => onToast?.("Rows put back in the standard order."));
   const remove = (key) => {
     const row = rows.find((r) => r.key === key);
     if (!row?.custom || row.carried) setRemoved((list) => [...new Set([...list, key])]);
@@ -172,18 +212,24 @@ export default function RxParameterSection({
 
   const discard = () => {
     setDirty(false);
-    setRows(fromServer(data));
+    setRows(withHoma(fromServer(data)));
     setRemoved((data?.removed || []).map((r) => r.key));
   };
 
   const columns = data?.columns || [];
-  const hasValue = (r) => [...r.history, r.today].some((v) => v != null && v !== "");
+  const hasValue = (r) => [...r.history, r.today, r.fallback].some((v) => v != null && v !== "");
   const isListed = (r) => hasValue(r) || r.show || r.custom || r.core;
   const filledCount = rows.filter(isListed).length;
   const emptyCount = rows.length - filledCount;
   const listAll = showAll || (editing && !locked);
   const shown = listAll ? rows : rows.filter(isListed);
   const canEdit = editing && !locked;
+  const canReorder = !readOnly && shown.length > 1;
+  const sortable = useSortableRows(
+    shown.map((r) => r.key),
+    (key, toKey) => moveTo(key, toKey),
+    canReorder && !saveOrder.isPending,
+  );
 
   return (
     <section className="csec" id="s-rx-parameters" aria-labelledby="rx-params-title">
@@ -195,6 +241,18 @@ export default function RxParameterSection({
           {data?.updatedBy && !dirty ? ` · edited by ${data.updatedBy}` : ""}
         </span>
         <div className="cs-head-r">
+          {data?.orderManual && <span className="badge b-ink">Custom order</span>}
+          {data?.orderManual && !readOnly && (
+            <button
+              type="button"
+              className="btn-sm"
+              disabled={saveOrder.isPending}
+              title="Put the rows back in the order set in Settings for this patient"
+              onClick={resetOrder}
+            >
+              {saveOrder.isPending ? "Sorting…" : "↺ Standard order"}
+            </button>
+          )}
           {!locked && (
             <button
               type="button"
@@ -258,12 +316,52 @@ export default function RxParameterSection({
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => {
-                  const i = rows.indexOf(r);
+                {shown.map((r, si) => {
                   const empty = !hasValue(r);
+                  const sortState = sortable.rowState(si);
                   return (
-                    <tr key={r.key} data-key={r.key}>
+                    <tr
+                      key={r.key}
+                      data-key={r.key}
+                      ref={sortable.rowRef(r.key)}
+                      style={sortState.style}
+                      className={`${canReorder && !saveOrder.isPending ? "rxp-draggable" : ""}${
+                        sortable.sorting ? " rxp-sorting" : ""
+                      }${sortState.pressed || sortState.lifted ? " rxp-lifted" : ""}`}
+                      title={canReorder ? "Drag to reorder" : undefined}
+                      onPointerDown={sortable.onPointerDown(r.key)}
+                    >
                       <th scope="row">
+                        {canReorder && (
+                          <span className="rxp-order">
+                            <span
+                              className={`rx-grip${saveOrder.isPending ? " is-busy" : ""}`}
+                              aria-hidden="true"
+                            >
+                              ⠿
+                            </span>
+                            <span className="rx-move">
+                              <button
+                                type="button"
+                                aria-label={`Move ${r.label} up`}
+                                title="Move up"
+                                disabled={si === 0 || saveOrder.isPending}
+                                onClick={() => moveTo(r.key, shown[si - 1].key)}
+                              >
+                                ▲
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Move ${r.label} down`}
+                                title="Move down"
+                                disabled={si === shown.length - 1 || saveOrder.isPending}
+                                onClick={() => moveTo(r.key, shown[si + 1].key)}
+                              >
+                                ▼
+                              </button>
+                            </span>
+                          </span>
+                        )}
                         {r.label}
                         {r.unit ? <span className="lt-ref"> ({r.unit})</span> : null}
                         {r.custom ? <span className="lt-ref"> · added</span> : null}
@@ -271,17 +369,24 @@ export default function RxParameterSection({
                       {r.history.map((v, ci) => (
                         <td key={columns[ci]?.date || ci} className={v == null ? "cn-empty" : ""}>
                           {v ?? "—"}
+                          {r.calculated?.[ci] ? <span className="lt-ref"> calc.</span> : null}
                         </td>
                       ))}
                       <td className="rxp-today">
                         <input
                           className="cp-inp rxp-inp"
                           value={r.today ?? ""}
+                          placeholder={r.fallback || undefined}
                           maxLength={40}
                           disabled={locked}
                           aria-label={`Today's ${r.label}`}
                           onChange={(e) => setToday(r.key, e.target.value)}
                         />
+                        {r.calculatedToday && (
+                          <span className="lt-ref" title="Calculated from fasting insulin and FPG">
+                            calc.
+                          </span>
+                        )}
                         {r.edited && r.measuredToday !== "" && r.today !== r.measuredToday && (
                           <button
                             type="button"
@@ -307,24 +412,6 @@ export default function RxParameterSection({
                               print empty
                             </label>
                           )}
-                          <button
-                            type="button"
-                            className="btn-sm"
-                            aria-label={`Move ${r.label} up`}
-                            disabled={locked || i === 0}
-                            onClick={() => move(i, -1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-sm"
-                            aria-label={`Move ${r.label} down`}
-                            disabled={locked || i === rows.length - 1}
-                            onClick={() => move(i, 1)}
-                          >
-                            ↓
-                          </button>
                           <button
                             type="button"
                             className="btn-sm"

@@ -71,3 +71,40 @@
   outline: 2px solid var(--tl, #009e8c);
   outline-offset: 2px;
 }
+.gf .rxp-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.gf .rxp-order .rx-grip {
+  margin-top: 0;
+}
+.gf .rxp-order .rx-move {
+  flex-direction: row;
+  margin-top: 0;
+}
+.gf .rxp-table tr.rxp-draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+.gf .rxp-table tr.rxp-draggable:hover .rx-grip {
+  color: var(--tl);
+}
+.gf .rxp-table tr.rxp-sorting {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.gf .rxp-table tr.rxp-lifted {
+  position: relative;
+  z-index: 5;
+  background: var(--white);
+  outline: 2px solid var(--tl-b);
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf .rxp-table tr.rxp-sorting {
+    transition: none;
+  }
+}
