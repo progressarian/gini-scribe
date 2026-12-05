@@ -1,8 +1,10 @@
-export const TEST_URGENCY = [
-  { key: "today", label: "Today", sub: "lab now" },
-  { key: "tomorrow", label: "Tomorrow", sub: "reception" },
-  { key: "next_visit", label: "Next visit", sub: "with the follow-up" },
-];
+export { TEST_URGENCY, testUrgencyLabel } from "../../../../shared/testUrgency.js";
+
+export const monthLabel = (ymd) => {
+  const [y, m] = (ymd || "").split("-").map(Number);
+  if (!y) return "";
+  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+};
 
 export const searchText = (value) =>
   (value || "")

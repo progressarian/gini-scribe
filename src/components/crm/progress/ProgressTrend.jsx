@@ -58,7 +58,8 @@ export default function ProgressTrend({ trend, colorOf }) {
       </div>
       {trend.group === "day" && !empty && (
         <p className="prg__hint">
-          Sundays without visits are left out. Grey bars are Sundays, holidays or leave.
+          Sundays without visits are left out. Grey bars are Sundays, holidays, leave or activity
+          days.
         </p>
       )}
       {empty ? (

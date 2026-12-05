@@ -2,19 +2,29 @@ import { useEffect, useState } from "react";
 import api from "../../../services/api.js";
 import ConfirmModal from "../../ui/ConfirmModal.jsx";
 import { errorText } from "../import/importText.js";
-import { DAY_OFF_STATUSES, dayOffStatusMeta } from "../../../../shared/crmVocab.js";
+import {
+  DAY_OFF_ACTIVITY,
+  DAY_OFF_EMERGENCY,
+  DAY_OFF_STATUSES,
+  dayOffStatusMeta,
+} from "../../../../shared/crmVocab.js";
 import DayOffDialog from "./DayOffDialog.jsx";
+import WhoIsOffCalendar from "./WhoIsOffCalendar.jsx";
 import { dayCount, datesText } from "./dayOffText.js";
+import { shortDateTime } from "../progress/progressText.js";
 import { FilterSelect } from "../home/ListToolbar.jsx";
 
 const FILTERS = [{ value: "all", label: "All" }, ...DAY_OFF_STATUSES];
+const ADMIN_FILTERS = [...FILTERS, DAY_OFF_EMERGENCY, DAY_OFF_ACTIVITY];
 
 const EMPTY = {
   pending: "No leave requests waiting.",
   approved: "No approved leave.",
   rejected: "No rejected leave.",
   cancelled: "No cancelled leave.",
-  all: "No leave yet.",
+  emergency: "No emergency leave.",
+  activity: "No activity days.",
+  all: "No leave or activity yet.",
 };
 
 export default function DaysOffPanel({ onPendingChange, onChanged }) {
@@ -25,6 +35,7 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
   const [err, setErr] = useState(null);
   const [reload, setReload] = useState(0);
   const [dialog, setDialog] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,7 +77,8 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
     try {
       await api.post(url, { note: note.trim() || undefined });
       setConfirm(null);
-      const who = row.full_name ? `${row.full_name}'s leave` : "Leave";
+      const noun = row.category === "activity" ? "activity" : "leave";
+      const who = row.full_name ? `${row.full_name}'s ${noun}` : "Leave";
       refresh(
         {
           approve: `${who} approved.`,
@@ -94,6 +106,24 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
   const upcoming = holidays.filter((h) => h.to_day >= today);
   const past = holidays.filter((h) => h.to_day < today).reverse();
   const canCancel = (l) => (admin ? l.status === "approved" : l.status === "pending");
+  const canEdit = (l) => admin && ["pending", "approved"].includes(l.status);
+  const openDialog = (row = null) => {
+    setEditing(row);
+    setDialog(true);
+  };
+  const closeDialog = () => {
+    setDialog(false);
+    setEditing(null);
+  };
+  const savedText = (result) => {
+    const noun = editing?.category === "activity" ? "activity" : "leave";
+    if (result.edited) return `${editing?.full_name ?? "The"}'s ${noun} changed.`;
+    if (result.category === "activity") return "Activity added. It counts straight away.";
+    if (result.emergency) return "Emergency leave added. It counts straight away.";
+    if (result.status === "pending")
+      return "Leave requested. It counts once your admin approves it.";
+    return "Leave added.";
+  };
 
   const confirmText = () => {
     if (!confirm) return {};
@@ -112,8 +142,10 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
         needsNote: true,
       },
       cancel: {
-        title: admin ? `Cancel ${row.full_name}'s leave?` : "Cancel your leave request?",
-        label: "Cancel leave",
+        title: admin
+          ? `Cancel ${row.full_name}'s ${row.category === "activity" ? "activity" : "leave"}?`
+          : "Cancel your leave request?",
+        label: row.category === "activity" ? "Cancel activity" : "Cancel leave",
         body: `${when} (${dayCount(row.days)}) will count as working days again.`,
       },
     }[action];
@@ -124,7 +156,7 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
     <section className="home__panel lv" aria-label="Holidays and leave">
       <div className="tsk__bar">
         <div className="rep__chips" role="group" aria-label="Filter leave">
-          {FILTERS.map((f) => (
+          {(admin ? ADMIN_FILTERS : FILTERS).map((f) => (
             <button
               key={f.value}
               type="button"
@@ -151,9 +183,9 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
             <button
               type="button"
               className="rep__btn rep__btn--primary rep__btn--sm"
-              onClick={() => setDialog(true)}
+              onClick={() => openDialog()}
             >
-              {admin ? "+ Leave" : "Request leave"}
+              {admin ? "+ Leave or activity" : "Add leave or activity"}
             </button>
           )}
         </div>
@@ -175,7 +207,8 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
 
       {!err && (
         <>
-          <h3 className="lv__h3">{admin ? "Leave" : "My leave"}</h3>
+          <WhoIsOffCalendar refreshKey={reload} />
+          <h3 className="lv__h3">{admin ? "Leave and activity" : "My leave and activity"}</h3>
           <ul className="rep__list home__list" aria-busy={loading}>
             {loading &&
               !data &&
@@ -185,7 +218,9 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
             {data && data.leave.length === 0 && (
               <li className="rep__empty">
                 {EMPTY[status] ?? EMPTY.all}
-                {!admin && status !== "pending" && " Use Request leave when you plan a day off."}
+                {!admin &&
+                  status !== "pending" &&
+                  " Use Add leave or activity when you plan a day off or a day without doctor visits."}
               </li>
             )}
             {data?.leave.map((l) => {
@@ -209,10 +244,26 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
                         {l.decision_note ? `: ${l.decision_note}` : ""}
                       </span>
                     )}
+                    {l.edited_at && (
+                      <span className="rep__row-sub">
+                        Changed by {l.edited_by_name ?? "your admin"} on{" "}
+                        {shortDateTime(l.edited_at)}
+                      </span>
+                    )}
                     <span className="rep__row-flags">
                       <span className={`rep__due rep__due--${meta?.tone ?? "ink"}`}>
                         {meta?.label ?? l.status}
                       </span>
+                      {l.category === "activity" && (
+                        <span className={`rep__due rep__due--${DAY_OFF_ACTIVITY.tone}`}>
+                          {DAY_OFF_ACTIVITY.label}
+                        </span>
+                      )}
+                      {l.emergency && (
+                        <span className={`rep__due rep__due--${DAY_OFF_EMERGENCY.tone}`}>
+                          {DAY_OFF_EMERGENCY.label}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div className="rep__row-actions tsk__actions">
@@ -233,6 +284,16 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
                           Approve
                         </button>
                       </>
+                    )}
+                    {canEdit(l) && (
+                      <button
+                        type="button"
+                        className="rep__btn rep__btn--sm"
+                        onClick={() => openDialog(l)}
+                        aria-label={`Change ${l.full_name}'s ${l.category === "activity" ? "activity" : "leave"}, ${datesText(l.from_day, l.to_day)}`}
+                      >
+                        Edit
+                      </button>
                     )}
                     {canCancel(l) && (
                       <button
@@ -271,7 +332,9 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
           </ul>
           <p className="lv__foot">
             Clinic holidays are set by the admin in Settings, Slot settings, and apply to all staff.
-            Sundays, holidays and approved leave are left out of “visits per working day”.
+            Sundays, holidays, approved leave and activity days are left out of “visits per working
+            day”. Emergency leave and activity days count straight away; your admin can change or
+            cancel them.
           </p>
         </>
       )}
@@ -282,14 +345,14 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
           isAdmin={admin}
           staff={data.staff}
           limits={data.limits}
-          onClose={() => setDialog(false)}
+          emergencyLimits={data.emergency_limits}
+          activityLimits={data.activity_limits}
+          editing={editing}
+          onClose={closeDialog}
           onSaved={(result) => {
-            setDialog(false);
-            refresh(
-              result.status === "pending"
-                ? "Leave requested. It counts once your admin approves it."
-                : "Leave added.",
-            );
+            const message = savedText(result);
+            closeDialog();
+            refresh(message);
           }}
         />
       )}

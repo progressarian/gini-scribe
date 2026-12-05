@@ -34,6 +34,12 @@ export function dayText(iso) {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+export function monthText(month) {
+  if (!month) return "";
+  const [y, m] = month.split("-").map(Number);
+  return `${MONTHS[m - 1]} ${y}`;
+}
+
 export function rangeText(from, to) {
   return from === to ? dayText(from) : `${dayText(from)} – ${dayText(to)}`;
 }
@@ -60,6 +66,7 @@ export function offLabel(off) {
   if (!off) return null;
   if (off.kind === "sunday") return "Sunday";
   if (off.kind === "holiday") return `Holiday · ${off.title}`;
+  if (off.kind === "activity") return off.half ? "Half-day activity" : "Activity";
   return off.half ? "Half-day leave" : "Leave";
 }
 

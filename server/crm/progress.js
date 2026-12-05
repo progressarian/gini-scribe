@@ -3,6 +3,7 @@ import { withCrmContext } from "./db.js";
 import { VISIT_DUE_CTE } from "./visitDue.js";
 import {
   DAYS_OFF_IN_RANGE_SQL,
+  daysOffSql,
   isSunday,
   offIndex,
   perWorkingDay,
@@ -33,6 +34,8 @@ import {
 } from "./istPeriods.js";
 
 const PAGE_SIZE = 50;
+const MONTHS_DEFAULT = 6;
+const MONTHS_MAX = 12;
 const MAX_DAYS = 366;
 const MAX_EXPORT_ROWS = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -410,7 +413,9 @@ function dayOff(index, repIds, day) {
   if (holiday) return { kind: "holiday", title: holiday };
   if (repIds.length !== 1) return null;
   const worked = workedOn(index, repIds[0], day);
-  return worked < 1 ? { kind: "leave", half: worked > 0 } : null;
+  if (worked >= 1) return null;
+  const activity = index.activity?.has(`${repIds[0]}|${day}`) ?? false;
+  return { kind: activity ? "activity" : "leave", half: worked > 0 };
 }
 
 function trendFrom(rows, f, index) {
@@ -610,6 +615,79 @@ export async function progressReport(crmUser, query) {
   });
 }
 
+const monthlyVisitsSql = `SELECT v.executive_id,
+            to_char(${istDayOf("v.occurred_at")}, 'YYYY-MM') AS month,
+            count(*)::int AS visits
+       FROM crm.visits v
+       JOIN crm.doctors d ON d.id = v.doctor_id
+      WHERE v.deleted_at IS NULL AND v.executive_id = ANY($1::uuid[])
+        AND ${between("v.occurred_at", "$2", "$3")}
+        AND ${territoryClause("d", "$4")}
+      GROUP BY 1, 2`;
+
+const monthCell = (month, visits, days) => ({
+  month,
+  visits,
+  working_days: days.working,
+  days_off: days.off,
+  per_working_day: perWorkingDay(visits, days.working),
+});
+
+async function monthlyData(sql, f, crmUser, count) {
+  const last = monthStartOf(f.to);
+  const first = addMonths(last, -(count - 1));
+  const months = Array.from({ length: count }, (_, i) => addMonths(first, i));
+  const { rows } = await sql(
+    `SELECT ${jsonRows("visits", monthlyVisitsSql)},
+            ${jsonRows("days_off", daysOffSql("$2", "$3", "$1"))}`,
+    [f.repIds, first, monthEndOf(last), doctorScope(f)],
+  );
+  const visits = new Map(
+    (rows[0].visits ?? []).map((r) => [`${r.executive_id}|${r.month}`, r.visits]),
+  );
+  const index = offIndex(rows[0].days_off ?? []);
+  const names = new Map(f.staffOptions.map((o) => [o.id, o.full_name]));
+  if (!names.has(crmUser.id)) names.set(crmUser.id, crmUser.full_name);
+  const perMonth = months.map((m) => workingDays(index, f.repIds, m, monthEndOf(m)));
+  const visitsOf = (id, m) => visits.get(`${id}|${m.slice(0, 7)}`) ?? 0;
+  const overall = (cells) => {
+    const v = cells.reduce((n, c) => n + c.visits, 0);
+    const working = cells.reduce((n, c) => n + c.working_days, 0);
+    const off = cells.reduce((n, c) => n + c.days_off, 0);
+    return monthCell(null, v, { working, off });
+  };
+  const staff = f.repIds.map((id) => {
+    const cells = months.map((m, i) =>
+      monthCell(m.slice(0, 7), visitsOf(id, m), perMonth[i].byUser.get(id)),
+    );
+    return { id, full_name: names.get(id), months: cells, overall: overall(cells) };
+  });
+  const totalCells = months.map((m, i) =>
+    monthCell(
+      m.slice(0, 7),
+      f.repIds.reduce((n, id) => n + visitsOf(id, m), 0),
+      perMonth[i].total,
+    ),
+  );
+  return {
+    months: months.map((m) => ({ value: m.slice(0, 7), label: bucketLabel(m, "month") })),
+    rep: f.rep,
+    staff: staff.sort((a, b) => (a.full_name ?? "").localeCompare(b.full_name ?? "")),
+    total: { months: totalCells, overall: overall(totalCells) },
+  };
+}
+
+export async function progressMonthly(crmUser, query = {}) {
+  const count = Math.min(
+    MONTHS_MAX,
+    Math.max(1, Math.floor(Number(query.months)) || MONTHS_DEFAULT),
+  );
+  return withCrmContext(crmUser, async (sql) => {
+    const f = await resolveIn(sql, crmUser, query);
+    return monthlyData(sql, f, crmUser, count);
+  });
+}
+
 const textOf = (v) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
 const likeOf = (term) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
 const PRIORITY_RANK = `CASE d.priority WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 END`;
@@ -722,9 +800,13 @@ const offText = (off) =>
       ? "Sunday"
       : off.kind === "holiday"
         ? `Holiday: ${off.title}`
-        : off.half
-          ? "Half-day leave"
-          : "Leave";
+        : off.kind === "activity"
+          ? off.half
+            ? "Half-day activity"
+            : "Activity"
+          : off.half
+            ? "Half-day leave"
+            : "Leave";
 
 const outcomeLabel = (v) => VISIT_OUTCOMES.find((o) => o.value === v)?.label ?? "";
 const istDateOf = (ts) => (ts ? ddmmyyyy(istDate(new Date(ts))) : "");
@@ -748,7 +830,8 @@ export async function progressWorkbook(crmUser, query) {
       limit: MAX_EXPORT_ROWS,
       offset: 0,
     });
-    return { visited: visited.rows, notVisited: notVisited.rows, added: added.rows };
+    const monthly = await monthlyData(sql, f, crmUser, MONTHS_DEFAULT);
+    return { visited: visited.rows, notVisited: notVisited.rows, added: added.rows, monthly };
   });
 
   const book = new ExcelJS.Workbook();
@@ -818,7 +901,9 @@ export async function progressWorkbook(crmUser, query) {
   bold(summary);
   summary.addRow([]);
   summary.addRow(["India time; weeks start Monday. '(now)' rows are as of the download."]);
-  summary.addRow(["Working days leave out Sundays, holidays and approved leave (half day = 0.5)."]);
+  summary.addRow([
+    "Working days leave out Sundays, holidays, approved leave and activity days (half day = 0.5).",
+  ]);
 
   const trendSheet = book.addWorksheet("Trend");
   trendSheet.columns = [
@@ -896,6 +981,36 @@ export async function progressWorkbook(crmUser, query) {
     }).font = { bold: true };
     bold(staff);
   }
+
+  const monthlySheet = book.addWorksheet("Monthly");
+  monthlySheet.columns = [
+    { header: "Staff", key: "name", width: 22 },
+    { header: "Month", key: "month", width: 12 },
+    { header: "Visits", key: "visits", width: 9 },
+    { header: "Working days", key: "working_days", width: 13 },
+    { header: "Days off", key: "days_off", width: 10 },
+    { header: "Visits per working day", key: "per_day", width: 20 },
+  ];
+  const monthRow = (name, cell, label) =>
+    monthlySheet.addRow({
+      name,
+      month: label,
+      visits: cell.visits,
+      working_days: cell.working_days,
+      days_off: cell.days_off,
+      per_day: cell.per_working_day ?? "",
+    });
+  const { monthly } = lists;
+  const monthLabels = monthly.months.map((m) => m.label);
+  for (const person of monthly.staff) {
+    person.months.forEach((cell, i) => monthRow(person.full_name, cell, monthLabels[i]));
+  }
+  if (monthly.staff.length > 1) {
+    monthly.total.months.forEach((cell, i) => {
+      monthRow("All staff", cell, monthLabels[i]).font = { bold: true };
+    });
+  }
+  bold(monthlySheet);
 
   const visited = book.addWorksheet("Visited doctors");
   visited.columns = [

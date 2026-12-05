@@ -3,16 +3,19 @@ import {
   useTestPanels,
   useOrderTests,
   useRemoveOrderedTest,
+  useRescheduleOrder,
   useSaveOrderNote,
 } from "../../../queries/hooks/useGiniflowPrescription";
 import { VoiceButton } from "../../../components/giniflow/VoiceInput";
 import OrderedTests from "../../../components/giniflow/OrderedTests";
+import TestOrderDialog from "../../../components/giniflow/TestOrderDialog";
 import TeamNoteInput from "../../../components/giniflow/TeamNoteInput";
 import RepeatOrderWarning, { TodayTag } from "../../../components/giniflow/RepeatOrderWarning";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import {
   buildTestIndex,
   isSearching,
+  monthLabel,
   MIN_SEARCH_LENGTH,
   pickPopular,
   searchTests,
@@ -27,17 +30,15 @@ import {
 
 const URGENCY = TEST_URGENCY;
 
-const monthLabel = (ymd) => {
-  const [y, m] = (ymd || "").split("-").map(Number);
-  if (!y) return "";
-  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-};
-
 export default function TestsSection({ visitId, consult, readOnly, onToast, onUnsaved, restored }) {
   const { data } = useTestPanels(visitId);
   const orderTests = useOrderTests(visitId);
   const removeTest = useRemoveOrderedTest(visitId);
   const saveNote = useSaveOrderNote(visitId);
+  const reschedule = useRescheduleOrder(visitId);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState(null);
+  const [freshIds, setFreshIds] = useState([]);
   const [note, setNote] = useState("");
   // Tests typed in for THIS patient. They ride on the order and are never added
   // to the clinic list — the next patient's picker is unchanged by them.
@@ -114,6 +115,12 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
     });
 
   const customNames = new Set(custom.map((t) => t.name));
+  const allowToday = consult.isToday !== false;
+  const patient = { name: consult.name, fileNo: consult.fileNo };
+  const openConfirm = () => {
+    setConfirmError(null);
+    setConfirming(true);
+  };
   const submit = () =>
     orderTests.mutate(
       {
@@ -127,9 +134,11 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
           setCustom([]);
           setSelected(new Set());
           setNote("");
+          setConfirming(false);
+          setFreshIds((r.orders || []).map((o) => o.orderId));
           onToast(`✓ ${r.tests?.length ?? selected.size} tests ordered`);
         },
-        onError: (e) => onToast(e?.response?.data?.error || "Tests were not ordered"),
+        onError: (e) => setConfirmError(e?.response?.data?.error || "Tests were not ordered"),
       },
     );
 
@@ -160,14 +169,19 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
         readOnly={readOnly}
         removeTest={removeTest}
         saveNote={saveNote}
+        reschedule={reschedule}
         onToast={onToast}
+        patient={patient}
+        nextVisitDate={consult.nextVisitDate}
+        allowToday={allowToday}
+        freshIds={freshIds}
       />
 
       {!readOnly && (
         <>
           <div className="cn-head">When are these needed?</div>
           <div className="cp-chips">
-            {URGENCY.filter((u) => consult.isToday !== false || u.key !== "today").map((u) => (
+            {URGENCY.filter((u) => allowToday || u.key !== "today").map((u) => (
               <button
                 type="button"
                 key={u.key}
@@ -353,12 +367,25 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                 type="button"
                 className="btn-sm on"
                 disabled={orderTests.isPending}
-                onClick={submit}
+                onClick={openConfirm}
               >
-                {orderTests.isPending ? "Ordering…" : "Confirm →"}
+                Confirm →
               </button>
             </div>
           )}
+          <TestOrderDialog
+            open={confirming && selected.size > 0}
+            patient={patient}
+            tests={[...selected]}
+            urgency={urgency}
+            allowToday={allowToday}
+            nextVisitDate={consult.nextVisitDate}
+            busy={orderTests.isPending}
+            error={confirmError}
+            onUrgency={setUrgency}
+            onConfirm={submit}
+            onCancel={() => setConfirming(false)}
+          />
         </>
       )}
     </section>

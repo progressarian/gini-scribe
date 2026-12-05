@@ -375,7 +375,7 @@ export async function getMoPatient(visitId, db = pool) {
       [visitId],
     ),
     db.query(
-      `SELECT o.id, o.urgency, o.payment_status, o.sample_status,
+      `SELECT o.id, o.urgency, o.payment_status, o.sample_status, o.created_at,
                 COALESCE(json_agg(t.test_name ORDER BY t.test_name)
                          FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS tests,
                 COALESCE(json_agg(json_build_object('id', t.id, 'name', t.test_name)
@@ -742,10 +742,32 @@ export async function getTestPanels(db = pool, visitId = null) {
   };
 }
 
-export async function orderTests(
+export async function orderTests(visitId, input, db = pool) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await orderTestsIn(client, visitId, input);
+    await client.query("COMMIT");
+    return result;
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function orderTestsIn(
+  client,
   visitId,
-  { urgency, tests = [], customTests = [], note = null, actorId = null, byReception = false },
-  db = pool,
+  {
+    urgency,
+    tests: picked = [],
+    customTests = [],
+    note = null,
+    actorId = null,
+    byReception = false,
+  },
 ) {
   const custom = (Array.isArray(customTests) ? customTests : [])
     .map((t) => ({
@@ -755,7 +777,7 @@ export async function orderTests(
       price: Number(t?.price) > 0 ? Number(t.price) : 0,
     }))
     .filter((t) => t.name.length >= 2);
-  const catalogueNames = (Array.isArray(tests) ? tests : []).filter(Boolean);
+  const catalogueNames = (Array.isArray(picked) ? picked : []).filter(Boolean);
 
   const seen = new Set(catalogueNames.map((n) => n.toUpperCase()));
   const customOnly = custom.filter((t) => !seen.has(t.name.toUpperCase()));
@@ -764,193 +786,182 @@ export async function orderTests(
     throw Object.assign(new Error("No tests selected"), { status: 400 });
   }
 
-  const client = await db.connect();
-  try {
-    await client.query("BEGIN");
-    if (!byReception) await assertOwner(client, visitId, actorId);
+  if (!byReception) await assertOwner(client, visitId, actorId);
 
-    const { rows: visitRows } = await client.query(
-      `SELECT v.current_status,
-              v.visit_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_past,
-              (SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id) AS booked_doctor,
-              (${directConsultSql("(SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id)")}
-               OR EXISTS (SELECT 1 FROM doctors d
-                           WHERE d.id = v.assigned_doctor_id AND d.direct_consult)) AS direct_consult
-         FROM giniflow_visits v WHERE v.id = $1 FOR NO KEY UPDATE`,
+  const { rows: visitRows } = await client.query(
+    `SELECT v.current_status,
+            v.visit_date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date AS is_past,
+            (SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id) AS booked_doctor,
+            (${directConsultSql("(SELECT a.doctor_name FROM appointments a WHERE a.id = v.appointment_id)")}
+             OR EXISTS (SELECT 1 FROM doctors d
+                         WHERE d.id = v.assigned_doctor_id AND d.direct_consult)) AS direct_consult
+       FROM giniflow_visits v WHERE v.id = $1 FOR NO KEY UPDATE`,
+    [visitId],
+  );
+  if (!visitRows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  const current = visitRows[0].current_status;
+  if (!byReception && visitRows[0].is_past && urgency === "today") {
+    throw Object.assign(
+      new Error("This visit is from an earlier day — order the test for the next visit"),
+      { status: 409 },
+    );
+  }
+  if (byReception && !isTerminalStatus(current) && current !== BACK_FOR_TESTS) {
+    throw Object.assign(
+      new Error(
+        "This patient is still on the floor — tests are ordered from the MO or doctor station",
+      ),
+      { status: 409 },
+    );
+  }
+  const schemeCode = await schemeForVisit(visitId, client);
+
+  const priceOf = await withHomeDiscount(
+    visitId,
+    await orderTestPricesFor(catalogueNames, schemeCode, client),
+    client,
+  );
+  const uncatalogued = catalogueNames.filter((name) => priceOf[name] === undefined);
+  if (uncatalogued.length)
+    throw Object.assign(new Error(`Not in the test catalogue: ${uncatalogued.join(", ")}`), {
+      status: 400,
+    });
+  for (const t of customOnly) priceOf[t.name] = t.price;
+  const tests = [...catalogueNames, ...customOnly.map((t) => t.name)];
+  const { rows: already } = await client.query(
+    `SELECT DISTINCT t.test_name
+       FROM giniflow_lab_orders o
+       JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
+      WHERE o.visit_id = $1 AND t.test_name = ANY($2)
+        AND o.sample_status = ANY($3)`,
+    [visitId, tests, UNCOLLECTED],
+  );
+  if (already.length)
+    throw Object.assign(
+      new Error(
+        `Already ordered and not yet collected: ${already.map((r) => r.test_name).join(", ")}`,
+      ),
+      { status: 409, duplicates: already.map((r) => r.test_name) },
+    );
+
+  const total = tests.reduce((sum, name) => sum + priceOf[name], 0);
+  const categoryOf = await testCategoriesFor(catalogueNames, client);
+  const kindOf = (name) => (categoryOf[name] === "machine" ? "machine" : "lab");
+  const outsourced = await outsourcedTestNames(client, tests);
+  const groups = new Map();
+  for (const name of tests) {
+    const kind = kindOf(name);
+    const outside = kind === "lab" && outsourced.has(name);
+    const key = `${kind}:${outside}`;
+    if (!groups.has(key)) groups.set(key, { kind, outside, tests: [] });
+    groups.get(key).tests.push(name);
+  }
+
+  const orders = [];
+  for (const { kind, outside, tests: kindTests } of groups.values()) {
+    const kindTotal = kindTests.reduce((sum, name) => sum + priceOf[name], 0);
+    const order = await client.query(
+      `INSERT INTO giniflow_lab_orders
+         (visit_id, ordered_by, urgency, payment_status, amount_total, sample_status,
+          scheme_code, kind, is_outsourced)
+       VALUES ($1, $2, $3, 'pending', $4, 'payment_pending', $5, $6, $7)
+       RETURNING id`,
+      [visitId, actorId, urgency, kindTotal, schemeCode, kind, outside],
+    );
+    const id = order.rows[0].id;
+    if (urgency === "today") await reopenResultsForNewOrder(client, visitId);
+    await client.query(
+      `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name, price)
+       SELECT $1, * FROM UNNEST($2::text[], $3::numeric[])`,
+      [id, kindTests, kindTests.map((n) => priceOf[n])],
+    );
+    await client.query(
+      `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, actor_role, actor_id)
+       VALUES ($1, 'payment', 'pending', $3, $2)`,
+      [id, actorId, byReception ? "reception" : "mo_sd"],
+    );
+    await linesForOrder(visitId, { labOrderId: id, testNames: kindTests }, { actorId }, client);
+    orders.push({ id, kind, outside, tests: kindTests, total: kindTotal });
+  }
+
+  if (cleanTeamNote(note)) {
+    await writeTeamNote(client, { visitId, orderIds: orders.map((o) => o.id), note, actorId });
+  }
+
+  const labOrder =
+    orders.find((o) => o.kind === "lab" && !o.outside) ||
+    orders.find((o) => o.kind === "lab") ||
+    null;
+  const orderId = labOrder?.id ?? orders[0]?.id ?? null;
+
+  let sentToLab = false;
+  if (urgency === "today" && current === "with_sd") {
+    await client.query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
+       VALUES ($1, 'sd_pending', 'mo_sd', $2, $3)`,
+      [visitId, actorId, { source: "lab_ordered", lab_order_id: orderId, tests: tests.length }],
+    );
+    await client.query(
+      `UPDATE giniflow_visits SET current_status = 'sd_pending', updated_at = NOW()
+        WHERE id = $1`,
       [visitId],
     );
-    if (!visitRows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-    const current = visitRows[0].current_status;
-    if (!byReception && visitRows[0].is_past && urgency === "today") {
-      throw Object.assign(
-        new Error("This visit is from an earlier day — order the test for the next visit"),
-        { status: 409 },
-      );
-    }
-    if (byReception && !isTerminalStatus(current) && current !== BACK_FOR_TESTS) {
-      throw Object.assign(
-        new Error(
-          "This patient is still on the floor — tests are ordered from the MO or doctor station",
-        ),
-        { status: 409 },
-      );
-    }
-    const schemeCode = await schemeForVisit(visitId, client);
-
-    const priceOf = await withHomeDiscount(
-      visitId,
-      await orderTestPricesFor(catalogueNames, schemeCode, client),
-      client,
+    sentToLab = true;
+  } else if (urgency === "today" && current === "with_doctor" && visitRows[0].direct_consult) {
+    await client.query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
+       VALUES ($1, 'ready_for_doctor', 'doctor', $2, $3)`,
+      [visitId, actorId, { source: "tests_ordered", lab_order_id: orderId, tests: tests.length }],
     );
-    const uncatalogued = catalogueNames.filter((name) => priceOf[name] === undefined);
-    if (uncatalogued.length)
-      throw Object.assign(new Error(`Not in the test catalogue: ${uncatalogued.join(", ")}`), {
-        status: 400,
-      });
-    for (const t of customOnly) priceOf[t.name] = t.price;
-    const tests = [...catalogueNames, ...customOnly.map((t) => t.name)];
-    const { rows: already } = await client.query(
-      `SELECT DISTINCT t.test_name
-         FROM giniflow_lab_orders o
-         JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-        WHERE o.visit_id = $1 AND t.test_name = ANY($2)
-          AND o.sample_status = ANY($3)`,
-      [visitId, tests, UNCOLLECTED],
+    await client.query(
+      `UPDATE giniflow_visits SET current_status = 'ready_for_doctor', updated_at = NOW()
+        WHERE id = $1`,
+      [visitId],
     );
-    if (already.length)
-      throw Object.assign(
-        new Error(
-          `Already ordered and not yet collected: ${already.map((r) => r.test_name).join(", ")}`,
-        ),
-        { status: 409, duplicates: already.map((r) => r.test_name) },
-      );
-
-    const total = tests.reduce((sum, name) => sum + priceOf[name], 0);
-    const categoryOf = await testCategoriesFor(catalogueNames, client);
-    const kindOf = (name) => (categoryOf[name] === "machine" ? "machine" : "lab");
-    const outsourced = await outsourcedTestNames(client, tests);
-    const groups = new Map();
-    for (const name of tests) {
-      const kind = kindOf(name);
-      const outside = kind === "lab" && outsourced.has(name);
-      const key = `${kind}:${outside}`;
-      if (!groups.has(key)) groups.set(key, { kind, outside, tests: [] });
-      groups.get(key).tests.push(name);
-    }
-
-    const orders = [];
-    for (const { kind, outside, tests: kindTests } of groups.values()) {
-      const kindTotal = kindTests.reduce((sum, name) => sum + priceOf[name], 0);
-      const order = await client.query(
-        `INSERT INTO giniflow_lab_orders
-           (visit_id, ordered_by, urgency, payment_status, amount_total, sample_status,
-            scheme_code, kind, is_outsourced)
-         VALUES ($1, $2, $3, 'pending', $4, 'payment_pending', $5, $6, $7)
-         RETURNING id`,
-        [visitId, actorId, urgency, kindTotal, schemeCode, kind, outside],
-      );
-      const id = order.rows[0].id;
-      if (urgency === "today") await reopenResultsForNewOrder(client, visitId);
-      await client.query(
-        `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name, price)
-         SELECT $1, * FROM UNNEST($2::text[], $3::numeric[])`,
-        [id, kindTests, kindTests.map((n) => priceOf[n])],
-      );
-      await client.query(
-        `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, actor_role, actor_id)
-         VALUES ($1, 'payment', 'pending', $3, $2)`,
-        [id, actorId, byReception ? "reception" : "mo_sd"],
-      );
-      await linesForOrder(visitId, { labOrderId: id, testNames: kindTests }, { actorId }, client);
-      orders.push({ id, kind, outside, tests: kindTests, total: kindTotal });
-    }
-
-    if (cleanTeamNote(note)) {
-      await writeTeamNote(client, { visitId, orderIds: orders.map((o) => o.id), note, actorId });
-    }
-
-    const labOrder =
-      orders.find((o) => o.kind === "lab" && !o.outside) ||
-      orders.find((o) => o.kind === "lab") ||
-      null;
-    const orderId = labOrder?.id ?? orders[0]?.id ?? null;
-
-    let sentToLab = false;
-    if (urgency === "today" && current === "with_sd") {
-      await client.query(
-        `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
-         VALUES ($1, 'sd_pending', 'mo_sd', $2, $3)`,
-        [visitId, actorId, { source: "lab_ordered", lab_order_id: orderId, tests: tests.length }],
-      );
-      await client.query(
-        `UPDATE giniflow_visits SET current_status = 'sd_pending', updated_at = NOW()
-          WHERE id = $1`,
-        [visitId],
-      );
-      sentToLab = true;
-    } else if (urgency === "today" && current === "with_doctor" && visitRows[0].direct_consult) {
-      await client.query(
-        `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
-         VALUES ($1, 'ready_for_doctor', 'doctor', $2, $3)`,
-        [visitId, actorId, { source: "tests_ordered", lab_order_id: orderId, tests: tests.length }],
-      );
-      await client.query(
-        `UPDATE giniflow_visits SET current_status = 'ready_for_doctor', updated_at = NOW()
-          WHERE id = $1`,
-        [visitId],
-      );
-      sentToLab = true;
-    }
-    const afterExit =
-      urgency === "today" && (isTerminalStatus(current) || current === BACK_FOR_TESTS);
-    const late = afterExit
-      ? await reopenForTests(client, visitId, {
-          trigger: byReception ? "reception" : "scribe_order",
-          tests,
-          orderIds: orders.map((o) => o.id),
-          actorRole: byReception ? "reception" : "mo_sd",
-          actorId,
-        })
-      : null;
-    if (urgency === "today" && labOrder && !afterExit)
-      await insertLabStepsForOrder(client, visitId);
-    const machineOrders = orders.filter((o) => o.kind === "machine");
-    if (urgency === "today" && machineOrders.length && !afterExit) {
-      const machines = await getMachines(client);
-      const machineIds = [
-        ...new Set(
-          machineOrders
-            .flatMap((o) => o.tests)
-            .map((name) => machineForTest(machines, name)?.id)
-            .filter(Boolean),
-        ),
-      ];
-      if (machineIds.length) await insertMachineStepsForOrders(client, visitId, machineIds);
-    }
-
-    await client.query("COMMIT");
-    return {
-      orderId,
-      orders: orders.map((o) => ({
-        orderId: o.id,
-        kind: o.kind,
-        outsourced: o.outside,
-        tests: o.tests,
-        total: o.total,
-      })),
-      urgency,
-      tests,
-      total,
-      sentToLab,
-      backForTests: Boolean(late?.reopened),
-      reachesReceptionToday: urgency === "today",
-    };
-  } catch (e) {
-    await client.query("ROLLBACK");
-    throw e;
-  } finally {
-    client.release();
+    sentToLab = true;
   }
+  const afterExit =
+    urgency === "today" && (isTerminalStatus(current) || current === BACK_FOR_TESTS);
+  const late = afterExit
+    ? await reopenForTests(client, visitId, {
+        trigger: byReception ? "reception" : "scribe_order",
+        tests,
+        orderIds: orders.map((o) => o.id),
+        actorRole: byReception ? "reception" : "mo_sd",
+        actorId,
+      })
+    : null;
+  if (urgency === "today" && labOrder && !afterExit) await insertLabStepsForOrder(client, visitId);
+  const machineOrders = orders.filter((o) => o.kind === "machine");
+  if (urgency === "today" && machineOrders.length && !afterExit) {
+    const machines = await getMachines(client);
+    const machineIds = [
+      ...new Set(
+        machineOrders
+          .flatMap((o) => o.tests)
+          .map((name) => machineForTest(machines, name)?.id)
+          .filter(Boolean),
+      ),
+    ];
+    if (machineIds.length) await insertMachineStepsForOrders(client, visitId, machineIds);
+  }
+
+  return {
+    orderId,
+    orders: orders.map((o) => ({
+      orderId: o.id,
+      kind: o.kind,
+      outsourced: o.outside,
+      tests: o.tests,
+      total: o.total,
+    })),
+    urgency,
+    tests,
+    total,
+    sentToLab,
+    backForTests: Boolean(late?.reopened),
+    reachesReceptionToday: urgency === "today",
+  };
 }
 
 export async function releaseWorkup(visitId, actorId = null, db = pool) {

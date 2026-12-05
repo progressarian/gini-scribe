@@ -56,7 +56,14 @@ import {
   requestRemoval,
   restoreDoctor,
 } from "../crm/removals.js";
-import { cancelLeave, decideLeave, listDaysOff, requestLeave } from "../crm/daysOff.js";
+import {
+  cancelLeave,
+  decideLeave,
+  editLeave,
+  listDaysOff,
+  requestLeave,
+  whoIsOff,
+} from "../crm/daysOff.js";
 import { handleError } from "../utils/errorHandler.js";
 import { listDueDoctors, listMyDoctors, listReferrals } from "../crm/homeLists.js";
 import {
@@ -84,6 +91,7 @@ import {
 import {
   ProgressError,
   progressDoctors,
+  progressMonthly,
   progressReport,
   progressWorkbook,
 } from "../crm/progress.js";
@@ -263,7 +271,11 @@ doctorRoute("post", "/crm/tasks/:id/reopen", "Reopen task", (req) =>
 doctorRoute("get", "/crm/days-off", "Holidays and leave", (req) =>
   listDaysOff(req.crmUser, req.query),
 );
+doctorRoute("get", "/crm/days-off/month", "Who is off", (req) => whoIsOff(req.crmUser, req.query));
 doctorRoute("post", "/crm/leave", "Request leave", (req) => requestLeave(req.crmUser, req.body));
+doctorRoute("post", "/crm/leave/:id/edit", "Change leave", (req) =>
+  editLeave(req.crmUser, req.params.id, req.body),
+);
 doctorRoute("post", "/crm/leave/:id/approve", "Approve leave", (req) =>
   decideLeave(req.crmUser, req.params.id, { approve: true, note: req.body?.note }),
 );
@@ -657,6 +669,14 @@ router.get("/crm/progress/doctors", crm, async (req, res) => {
     res.json(await progressDoctors(req.crmUser, req.query));
   } catch (e) {
     progressError(res, e, "Doctor list");
+  }
+});
+
+router.get("/crm/progress/monthly", crm, async (req, res) => {
+  try {
+    res.json(await progressMonthly(req.crmUser, req.query));
+  } catch (e) {
+    progressError(res, e, "Monthly report");
   }
 });
 
