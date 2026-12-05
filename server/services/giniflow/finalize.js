@@ -1,7 +1,6 @@
 import pool from "../../config/db.js";
 import { firstDateWithRoom } from "./followUpLoad.js";
-import { skipOffDays } from "../../../shared/followUp.js";
-import { offWeekdaysForVisit } from "../slots/profileRules.js";
+import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { advanceStatus } from "./statusEngine.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
@@ -11,6 +10,7 @@ import { orderTests } from "./moStation.js";
 import { checkVisit } from "./interactions.js";
 import { whenToTakeFor } from "../../../shared/giniflowMedTiming.js";
 import { DISPENSABLE } from "./draftRxMeds.js";
+import { saveChartOrder } from "../medication/rxOrder.js";
 import { getTestsHold, testsOptional } from "./testsHold.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 
@@ -176,6 +176,7 @@ export async function writeMedicines(
       ],
     );
   }
+  await saveChartOrder(client, patientId, items);
   return { active, stopped, paused };
 }
 
@@ -396,7 +397,7 @@ export async function fastPathFinalize(visitId, actorId = null, db = pool, { con
     );
     nextVisitDate = await firstDateWithRoom(
       visitId,
-      skipOffDays(d[0].d, await offWeekdaysForVisit(visitId, db)),
+      await skipOffDaysForVisit(d[0].d, visitId, db),
       db,
     );
     await saveCarePlan(visitId, { nextVisitDate, nextVisitInterval: "~3 months" }, actorId, db);

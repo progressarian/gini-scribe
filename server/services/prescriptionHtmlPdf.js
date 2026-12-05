@@ -10,7 +10,7 @@ import { rxHidesHistory } from "./rxHistorySetting.js";
 import { writtenDiagnosisText } from "./patients/diagnosisText.js";
 import { buildMedicalCertificateHtml } from "../templates/medicalCertificateTemplate.js";
 import pool from "../config/db.js";
-import { offWeekdaysFor } from "./slots/profileRules.js";
+import { offDaysFor } from "./slots/profileRules.js";
 
 const require = createRequire(import.meta.url);
 
@@ -93,7 +93,7 @@ export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footer
 }
 
 export async function buildPrescriptionRenderHtml(data) {
-  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText, doctorOffWeekdays] =
+  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText, doctorOffDays] =
     await Promise.all([
       data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
       data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
@@ -101,7 +101,7 @@ export async function buildPrescriptionRenderHtml(data) {
       resolveNoteSections(data),
       rxHidesHistory(data?.doctor?.name),
       resolveDiagnosisText(data),
-      resolveDoctorOffWeekdays(data),
+      resolveDoctorOffDays(data),
     ]);
   return buildPrescriptionHtml({
     ...data,
@@ -112,20 +112,19 @@ export async function buildPrescriptionRenderHtml(data) {
     rx_logo: logo.dataUri,
     rxParameters,
     hideHistory,
-    doctorOffWeekdays,
+    doctorOffWeekdays: doctorOffDays.offWeekdays,
+    doctorOpenDates: doctorOffDays.openDates,
   });
 }
 
-async function resolveDoctorOffWeekdays(data) {
-  if (Array.isArray(data?.doctorOffWeekdays)) return data.doctorOffWeekdays;
+async function resolveDoctorOffDays(data) {
+  if (Array.isArray(data?.doctorOffWeekdays))
+    return { offWeekdays: data.doctorOffWeekdays, openDates: data.doctorOpenDates || [] };
   try {
-    return await offWeekdaysFor(
-      { doctorId: data?.doctor?.id, doctorName: data?.doctor?.name },
-      pool,
-    );
+    return await offDaysFor({ doctorId: data?.doctor?.id, doctorName: data?.doctor?.name }, pool);
   } catch (e) {
     console.error("Rx doctor off days skipped:", e.message);
-    return [];
+    return { offWeekdays: [], openDates: [] };
   }
 }
 

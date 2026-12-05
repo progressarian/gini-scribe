@@ -32,8 +32,11 @@ import {
   slotTemplateApplySchema,
   slotTemplateClearSchema,
   slotDateCapsSchema,
+  openSundaySchema,
+  closeSundaySchema,
 } from "../schemas/index.js";
 import { clearDateCap, saveDateCaps } from "../services/slots/dateCaps.js";
+import { closeSunday, listOpenSundays, openSunday } from "../services/slots/openSundays.js";
 import {
   isSlotAvailable,
   getDoctorDayView,
@@ -641,6 +644,49 @@ router.put(
     } catch (e) {
       if (e.status) return res.status(e.status).json({ error: e.message });
       handleError(res, e, "Slot limits for one date");
+    }
+  },
+);
+
+router.get("/doctors/:id/open-sundays", admin, async (req, res) => {
+  try {
+    const doctor = await scheduledDoctor(req, res);
+    if (!doctor) return;
+    res.json(await listOpenSundays(doctor.id));
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    handleError(res, e, "Open Sundays");
+  }
+});
+
+router.post("/doctors/:id/open-sundays", admin, validate(openSundaySchema), async (req, res) => {
+  try {
+    const doctor = await scheduledDoctor(req, res);
+    if (!doctor) return;
+    const { date, note } = req.body;
+    await openSunday(doctor.id, date, note, req.doctor?.doctor_id ?? null);
+    res.json(await listOpenSundays(doctor.id));
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    handleError(res, e, "Open a Sunday");
+  }
+});
+
+router.post(
+  "/doctors/:id/open-sundays/:date/close",
+  admin,
+  validate(closeSundaySchema),
+  async (req, res) => {
+    try {
+      const doctor = await scheduledDoctor(req, res);
+      if (!doctor) return;
+      const { date } = req.params;
+      if (!isoDate.test(date)) return res.status(400).json({ error: "Pick a valid Sunday." });
+      await closeSunday(doctor.id, date, req.body, req.doctor?.doctor_id ?? null);
+      res.json(await listOpenSundays(doctor.id));
+    } catch (e) {
+      if (e.status) return res.status(e.status).json({ error: e.message, bookings: e.bookings });
+      handleError(res, e, "Close a Sunday");
     }
   },
 );

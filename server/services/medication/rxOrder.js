@@ -154,3 +154,56 @@ export async function rxOrderManual(visitId, db = pool) {
   ]);
   return !!rows[0]?.rx_order_manual;
 }
+
+export const CHART_ORDER_SQL = "NULLIF(m.sort_order, 0) NULLS LAST, m.med_group NULLS LAST, m.name";
+
+const chartKey = (name, pharmacyMatch) =>
+  String(pharmacyMatch || name || "")
+    .trim()
+    .toUpperCase();
+
+export async function orderChartMedicines(meds) {
+  if (!meds.length || meds.some((m) => m.sort_order > 0)) return meds;
+  return sortByStandardOrder(meds, await getRxOrderRules());
+}
+
+export async function saveChartOrder(db, patientId, items) {
+  const visitId = items[0]?.visit_id;
+  if (!visitId) return;
+  const manual = await rxOrderManual(visitId, db);
+  const keys = manual
+    ? [
+        ...new Set(
+          items
+            .filter((i) => i.change_type !== "stopped")
+            .map((i) => chartKey(i.medicine_name, i.pharmacy_match))
+            .filter(Boolean),
+        ),
+      ]
+    : [];
+  await db.query(
+    `WITH wanted AS (
+       SELECT m.id, COALESCE(o.pos, 0)::int AS pos
+         FROM medications m
+         LEFT JOIN unnest($2::text[]) WITH ORDINALITY AS o(key, pos)
+           ON o.key = UPPER(BTRIM(COALESCE(m.pharmacy_match, m.name)))
+        WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL)
+     UPDATE medications m SET sort_order = w.pos
+       FROM wanted w
+      WHERE m.id = w.id AND m.sort_order IS DISTINCT FROM w.pos`,
+    [patientId, keys],
+  );
+}
+
+export async function adoptChartOrder(db, visitId, { force = false } = {}) {
+  const { rows } = await db.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM giniflow_rx_items i
+         JOIN medications m ON m.id = i.source_medication_id
+        WHERE i.visit_id = $1 AND m.sort_order > 0) AS arranged`,
+    [visitId],
+  );
+  if (!rows[0].arranged) return applyStandardOrder(db, visitId, { force });
+  await db.query(`UPDATE giniflow_visits SET rx_order_manual = TRUE WHERE id = $1`, [visitId]);
+  return { applied: false, arranged: true };
+}

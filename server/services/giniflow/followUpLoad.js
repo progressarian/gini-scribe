@@ -2,7 +2,7 @@ import pool from "../../config/db.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { NOT_LAB_ONLY, borrowedFollowUp, preferredSuperseded } from "../ghmDayWindow.js";
 import { isOffDay } from "../../../shared/followUp.js";
-import { offWeekdaysFor, offWeekdaysForVisit } from "../slots/profileRules.js";
+import { offDaysFor, offDaysForVisit } from "../slots/profileRules.js";
 
 const TTL_MS = 30_000;
 const MAX_RANGE_DAYS = 62;
@@ -161,13 +161,13 @@ export async function followUpLoad({ from, to, visitId, patientId, doctorName } 
     getFollowUpLimits(db),
     patientOfVisit(db, visitId),
   ]);
-  const [days, offWeekdays] = await Promise.all([
+  const [days, { offWeekdays, openDates }] = await Promise.all([
     countsBetween(db, from, to, visitPatient ?? excluded),
     visitId
-      ? offWeekdaysForVisit(visitId, db)
-      : offWeekdaysFor({ doctorName: String(doctorName || "").slice(0, 120) || null }, db),
+      ? offDaysForVisit(visitId, db)
+      : offDaysFor({ doctorName: String(doctorName || "").slice(0, 120) || null }, db),
   ]);
-  return { limits, days, offWeekdays };
+  return { limits, days, offWeekdays, openDates };
 }
 
 const longDay = (iso) =>
@@ -225,9 +225,9 @@ export async function firstDateWithRoom(visitId, startDate, db = pool) {
   const end = addDays(startDate, MAX_RANGE_DAYS);
   const patientId = await patientOfVisit(db, visitId);
   const counts = await countsBetween(db, startDate, end, patientId);
-  const offWeekdays = await offWeekdaysForVisit(visitId, db);
+  const { offWeekdays, openDates } = await offDaysForVisit(visitId, db);
   for (let day = startDate; day <= end; day = addDays(day, 1)) {
-    if (!isOffDay(day, offWeekdays) && (counts[day] || 0) < maxPerDay) return day;
+    if (!isOffDay(day, offWeekdays, openDates) && (counts[day] || 0) < maxPerDay) return day;
   }
   return startDate;
 }

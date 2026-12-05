@@ -370,6 +370,18 @@ const fmtDateLong = (d) => {
   });
 };
 
+const holdText = (m, fromYmd) => {
+  if (m.change_type !== "paused") return null;
+  if (m.hold_until === "indefinite") return "On hold until the doctor resumes it";
+  if (!m.resume_on) return m.hold_until === "next_visit" ? "On hold until next visit" : "On hold";
+  const until = fmtDateLong(`${String(m.resume_on).slice(0, 10)}T00:00:00`);
+  const span = gapText(fromYmd, m.resume_on);
+  if (m.hold_until === "next_visit") {
+    return `On hold until next visit · ${until}${span ? ` (${span})` : ""}`;
+  }
+  return span ? `On hold for ${span} · until ${until}` : `On hold until ${until}`;
+};
+
 const MED_GROUP_RANK = MED_CATEGORIES.reduce((acc, c) => {
   acc[c.id] = c.rank;
   return acc;
@@ -518,6 +530,9 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-med-right{text-align:right;flex-shrink:0;max-width:40%;min-width:0;word-break:break-word;overflow-wrap:break-word}
 .rx-med-dose{font-family:var(--fm);font-size:var(--fs-body);font-weight:600;word-break:break-word;overflow-wrap:break-word}
 .rx-med-timing{font-size:var(--fs-meta);color:var(--ink3)}
+.rx-med-held .rx-med-name,.rx-med-held .rx-med-dose{color:var(--ink3)}
+.rx-hold-badge{font-size:var(--fs-label);background:var(--aml);color:var(--am);font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px;border:1px solid var(--amb);letter-spacing:.04em}
+.rx-med-hold{font-size:var(--fs-meta);font-weight:700;color:var(--am);margin-top:2px}
 .rx-ext-badge{font-size:var(--fs-label);background:var(--skl);color:var(--sk);font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px}
 .rx-med-sub{padding-left:38px;background:#fafbfc;border-bottom:none;border-left:3px solid var(--tl);margin-left:14px}
 .rx-med-sub .rx-med-name{font-size:var(--fs-body);font-weight:600}
@@ -631,6 +646,7 @@ function buildPrescriptionHtml(data = {}) {
     diagnosisText = null,
     floorTests = [],
     doctorOffWeekdays = [],
+    doctorOpenDates = [],
   } = data;
 
   const activeDx = uniqueDiagnoses(sortDiagnoses(activeDxInput) || []);
@@ -640,7 +656,12 @@ function buildPrescriptionHtml(data = {}) {
   const today = data.rxDate || new Date().toISOString().split("T")[0];
   const latestCon = consultations?.[0]?.con_data || {};
   const followUp =
-    pickNextVisit([latestCon.follow_up, appt_plan?.follow_up], undefined, doctorOffWeekdays) || {};
+    pickNextVisit(
+      [latestCon.follow_up, appt_plan?.follow_up],
+      undefined,
+      doctorOffWeekdays,
+      doctorOpenDates,
+    ) || {};
   const _notEmpty = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr : null);
   const testName = (t) => (typeof t === "string" ? t : t?.name || t?.test || "");
   const mergeTests = (...lists) => {
@@ -967,11 +988,13 @@ function buildPrescriptionHtml(data = {}) {
       .map((c) => renderChildMed(c, primary || ""))
       .join("");
     const formLabel = val(m.form) || null;
+    const hold = holdText(m, today);
     return `
-        <div class="rx-med" ${rowStyle}>
+        <div class="rx-med${hold ? " rx-med-held" : ""}" ${rowStyle}>
           <div class="rx-med-num">${num}.</div>
           <div class="rx-med-body">
-            <div class="rx-med-name">${escape(primary || "")} ${tag}${formLabel ? ` <span style="font-size:10px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em">${escape(formLabel)}</span>` : ""}</div>
+            <div class="rx-med-name">${escape(primary || "")} ${tag}${formLabel ? ` <span style="font-size:10px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em">${escape(formLabel)}</span>` : ""}${hold ? `<span class="rx-hold-badge">ON HOLD</span>` : ""}</div>
+            ${hold ? `<div class="rx-med-hold">${escape(hold)}</div>` : ""}
             ${indication ? `<div class="rx-med-brand">${escape(indication)}</div>` : ""}
             ${val(m.instructions) ? `<div class="rx-med-instr">${escape(m.instructions)}</div>` : ""}
           </div>
@@ -1047,8 +1070,13 @@ function buildPrescriptionHtml(data = {}) {
   // ── Footer next-visit text
   const visitDay = String(consultations?.[0]?.visit_date || today).slice(0, 10);
   const plannedDate = /^\d{4}-\d{2}-\d{2}/.test(followUp.date || "")
-    ? skipOffDays(followUp.date, doctorOffWeekdays)
-    : followUpDueDate(visitDay, followUp.timing || followUp.duration, doctorOffWeekdays);
+    ? skipOffDays(followUp.date, doctorOffWeekdays, doctorOpenDates)
+    : followUpDueDate(
+        visitDay,
+        followUp.timing || followUp.duration,
+        doctorOffWeekdays,
+        doctorOpenDates,
+      );
   const nextVisitDate = plannedDate && plannedDate > visitDay ? plannedDate : "";
   const nextVisitText = nextVisitDate
     ? `📅 Next visit: ${fmtDateLong(nextVisitDate)}`

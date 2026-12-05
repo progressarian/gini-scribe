@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
-import { dayPlan } from "../../../shared/slotTemplates.js";
+import { dayPlan, sundayClosed } from "../../../shared/slotTemplates.js";
 import { DONE_OR_INPROGRESS, resolveDoctor } from "../availability.js";
 import { bookingMinute, homeIn, spansOf } from "./dayView.js";
+import { openSundaysOn } from "./openSundays.js";
 
 export async function bookingsOutsideTemplate(
   doctorId,
@@ -24,10 +25,17 @@ export async function bookingsOutsideTemplate(
       ORDER BY a.appointment_date, a.id`,
     [doctor.names, effectiveFrom, until, DONE_OR_INPROGRESS],
   );
+  const openSundays = await openSundaysOn(
+    [doctor.id],
+    [...new Set(rows.map((r) => r.appointment_date))],
+    { client },
+  );
   const plans = new Map();
   const planFor = (date) => {
     if (!plans.has(date)) {
-      const plan = dayPlan(template, date);
+      const plan = dayPlan(template, date, {
+        closed: sundayClosed(date, openSundays.has(`${doctor.id}|${date}`)),
+      });
       plans.set(date, { off: plan.off, spans: spansOf(plan) });
     }
     return plans.get(date);

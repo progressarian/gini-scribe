@@ -66,8 +66,9 @@ export function templateDay({
   overrides = [],
   bookings = [],
   dateCaps = [],
+  closed = false,
 }) {
-  const plan = dayPlan(template, date, { dateCaps });
+  const plan = dayPlan(template, date, { dateCaps, closed });
   const dateCapOf = new Map(dateCaps.map((c) => [c.start, c]));
   const cfg = new Map(overrides.map((o) => [o.time_slot, o]));
   const readable = bookings.map((b) => ({ ...b, minute: bookingMinute(b.time_slot) }));

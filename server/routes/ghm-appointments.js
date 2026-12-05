@@ -44,7 +44,7 @@ import {
 import { CATEGORY_VALUES } from "../../shared/patientCategories.js";
 import { changesRange, listStatusChanges } from "../services/ghmChanges.js";
 import { isOffDay } from "../../shared/followUp.js";
-import { offWeekdaysFor } from "../services/slots/profileRules.js";
+import { offDaysFor } from "../services/slots/profileRules.js";
 import { listSchemes, isKnownScheme } from "../services/patientSchemes.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
 import { resolveAppointmentId, opensLead } from "../services/ghmLead.js";
@@ -1362,6 +1362,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
                 doctor_off_weekdays(a.doctor_id, a.doctor_name) AS doctor_off_weekdays,
+                doctor_open_dates(a.doctor_id, a.doctor_name)::text[] AS doctor_open_dates,
                 a.appointment_type AS mode_of_appointment,
                 COALESCE(a.assigned_mo, c.mo_name) AS assigned_mo,
                 COALESCE(NULLIF(a.prescription_explained_by, ''), NULLIF(st.rx_explained_by, ''),
@@ -2269,17 +2270,16 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       const doctorName =
         req.body.preferred_doctor || booked[0]?.preferred_doctor || booked[0]?.doctor_name || null;
       const doctorId = doctorName === booked[0]?.doctor_name ? booked[0]?.doctor_id : null;
-      const offWeekdays = await offWeekdaysFor({ doctorId, doctorName }, pool);
-      if (isOffDay(req.body.preferred_date, offWeekdays)) {
-        const weekday = new Date(`${req.body.preferred_date}T00:00:00Z`).toLocaleDateString(
-          "en-IN",
-          {
-            weekday: "long",
-            timeZone: "UTC",
-          },
-        );
+      const { offWeekdays, openDates } = await offDaysFor({ doctorId, doctorName }, pool);
+      if (isOffDay(req.body.preferred_date, offWeekdays, openDates)) {
+        const day = new Date(`${req.body.preferred_date}T00:00:00Z`).toLocaleDateString("en-IN", {
+          weekday: "long",
+          day: "numeric",
+          month: "short",
+          timeZone: "UTC",
+        });
         return res.status(400).json({
-          error: `${doctorName} does not see patients on ${weekday}. Pick another preferred date.`,
+          error: `${doctorName} does not see patients on ${day}. Pick another preferred date.`,
         });
       }
     }

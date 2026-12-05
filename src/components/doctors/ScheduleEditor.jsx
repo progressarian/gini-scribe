@@ -6,6 +6,7 @@ import { qk } from "../../queries/keys";
 import ConfirmModal from "../ui/ConfirmModal";
 import ReassignModal, { enrichAffected } from "./ReassignModal";
 import BookingAvailability from "./BookingAvailability";
+import OpenSundays from "./OpenSundays";
 import SlotGrid, { liveSlotCaps } from "./SlotGrid";
 import useAuthStore from "../../stores/authStore";
 import { SCHEDULED_ROLES } from "../../../shared/staffRoles";
@@ -14,6 +15,7 @@ import {
   CAP_MAX,
   MAX_BREAKS_PER_DAY,
   MAX_WINDOWS_PER_DAY,
+  SUNDAY,
   WEEKDAY_NAMES,
   dayPlan,
   formatTime,
@@ -443,6 +445,7 @@ export default function ScheduleEditor({
         "success",
       );
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.availability });
+      queryClient.invalidateQueries({ queryKey: qk.openSundays.all });
       setReload((n) => n + 1);
       onChange?.();
       setSaved({ ...r.data, effectiveFrom });
@@ -518,6 +521,7 @@ export default function ScheduleEditor({
         "success",
       );
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.availability });
+      queryClient.invalidateQueries({ queryKey: qk.openSundays.all });
       if (result.saved.includes(doctorId)) setReload((n) => n + 1);
       onChange?.();
     }
@@ -549,6 +553,7 @@ export default function ScheduleEditor({
       await api.post(`/api/doctors/${doctorId}/slot-templates/${withdrawing.id}/withdraw`);
       toast("Upcoming schedule withdrawn", "success");
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.availability });
+      queryClient.invalidateQueries({ queryKey: qk.openSundays.all });
       setWithdrawing(null);
       setReload((n) => n + 1);
       onChange?.();
@@ -567,6 +572,7 @@ export default function ScheduleEditor({
       });
       toast(`Schedule cleared from ${shortDate(clearFrom)}`, "success");
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.availability });
+      queryClient.invalidateQueries({ queryKey: qk.openSundays.all });
       setClearFrom(null);
       setReload((n) => n + 1);
       onChange?.();
@@ -754,6 +760,7 @@ export default function ScheduleEditor({
               onWithdraw={setWithdrawing}
             />
           )}
+          <OpenSundays doctorId={doctorId} doctor={doctor} onEditSchedule={startEditing} />
           <BookingAvailability
             doctorId={doctorId}
             doctor={doctor}
@@ -850,6 +857,9 @@ export default function ScheduleEditor({
                         />
                         {day}
                       </label>
+                      {weekday === SUNDAY && (
+                        <span className="docmgmt-hint">Only on opened Sundays</span>
+                      )}
                     </th>
                   );
                   return (

@@ -798,6 +798,14 @@ function ChartMedicines({ list }) {
         {list.map((m) => (
           <li key={m.id}>
             <strong>{m.medicine_name}</strong>
+            {(m.change_type === "paused" || m.change_type === "stopped") && (
+              <>
+                {" "}
+                <span className={`rx-chip ${CHANGE_CHIP[m.change_type].cls}`}>
+                  {m.change_type === "paused" ? holdLabel(m) : CHANGE_CHIP.stopped.label}
+                </span>
+              </>
+            )}
             {[
               m.dose,
               m.frequency,
