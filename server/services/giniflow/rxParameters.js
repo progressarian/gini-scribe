@@ -1,7 +1,10 @@
 import pool from "../../config/db.js";
 import {
+  applyPatientRxParameterOrder,
   buildRxParameterTable,
+  getPatientRxParameterOrder,
   getRxParameterDefaults,
+  savePatientRxParameterOrder,
   saveRxParameterOverrides,
 } from "../rxParameterTable.js";
 import { buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
@@ -49,12 +52,15 @@ export async function getStationRxParameters(
   { station = "doctor", editorId = null } = {},
 ) {
   const visit = await visitContext(db, visitId, station, editorId);
-  const [table, defaults] = await Promise.all([
+  const [table, defaults, order] = await Promise.all([
     buildRxParameterTable(db, { patientId: visit.patient_id, visitDate: visit.visit_date }),
     getRxParameterDefaults(db),
+    getPatientRxParameterOrder(db, visit.patient_id),
   ]);
   return {
     ...table,
+    rows: applyPatientRxParameterOrder(table.rows, order),
+    orderManual: order.length > 0,
     locked: visit.locked,
     lockedReason: visit.finalized ? "finalized" : visit.notWithChief ? "not_with_chief" : null,
     catalog: defaults.map(({ key, label, unit }) => ({ key, label, unit })),
@@ -90,6 +96,22 @@ export async function saveStationRxParameters(
     patientId: visit.patient_id,
     visitDate: visit.visit_date,
     rows,
+    actor,
+  });
+  return getStationRxParameters(visitId, db, { station, editorId });
+}
+
+export async function saveStationRxParameterOrder(
+  visitId,
+  keys,
+  actor,
+  db = pool,
+  { station = "doctor", editorId = null } = {},
+) {
+  const visit = await visitContext(db, visitId, station, editorId);
+  await savePatientRxParameterOrder(db, {
+    patientId: visit.patient_id,
+    keys: [...new Set(keys)],
     actor,
   });
   return getStationRxParameters(visitId, db, { station, editorId });
