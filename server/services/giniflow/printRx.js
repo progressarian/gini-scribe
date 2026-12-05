@@ -10,7 +10,7 @@ import { applyDraftMedicines } from "./draftRxMeds.js";
 
 const RX_FOR_VISIT_SQL = `
   SELECT v.id AS visit_id, v.visit_date::text AS visit_date, v.current_status,
-         v.appointment_id,
+         v.appointment_id, v.editing_by,
          p.id AS patient_id, p.name, p.file_no,
          cons.id AS consultation_id,
          d.id AS document_id, d.file_url, d.file_name, d.source AS doc_source,
@@ -47,7 +47,7 @@ export async function getPrintableRx(visitId, db = pool) {
   const fallback = healthrayFallback(r);
   if (fallback) return fallback;
 
-  if (!r.consultation_id) return { ...r, draft: true };
+  if (!r.consultation_id || r.editing_by != null) return { ...r, draft: true };
   if (!r.document_id) {
     throw Object.assign(new Error("The prescription is still being prepared"), {
       status: 409,

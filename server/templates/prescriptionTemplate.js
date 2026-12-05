@@ -373,7 +373,7 @@ const fmtDateLong = (d) => {
 const holdText = (m, fromYmd) => {
   if (m.change_type !== "paused") return null;
   if (m.hold_until === "indefinite") return "On hold until the doctor resumes it";
-  if (!m.resume_on) return m.hold_until === "next_visit" ? "On hold until next visit" : "On hold";
+  if (!m.resume_on) return m.hold_until === "next_visit" ? "On hold until next visit" : "";
   const until = fmtDateLong(`${String(m.resume_on).slice(0, 10)}T00:00:00`);
   const span = gapText(fromYmd, m.resume_on);
   if (m.hold_until === "next_visit") {
@@ -988,12 +988,13 @@ function buildPrescriptionHtml(data = {}) {
       .map((c) => renderChildMed(c, primary || ""))
       .join("");
     const formLabel = val(m.form) || null;
+    const held = m.change_type === "paused";
     const hold = holdText(m, today);
     return `
-        <div class="rx-med${hold ? " rx-med-held" : ""}" ${rowStyle}>
+        <div class="rx-med${held ? " rx-med-held" : ""}" ${rowStyle}>
           <div class="rx-med-num">${num}.</div>
           <div class="rx-med-body">
-            <div class="rx-med-name">${escape(primary || "")} ${tag}${formLabel ? ` <span style="font-size:10px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em">${escape(formLabel)}</span>` : ""}${hold ? `<span class="rx-hold-badge">ON HOLD</span>` : ""}</div>
+            <div class="rx-med-name">${escape(primary || "")} ${tag}${formLabel ? ` <span style="font-size:10px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em">${escape(formLabel)}</span>` : ""}${held ? `<span class="rx-hold-badge">ON HOLD</span>` : ""}</div>
             ${hold ? `<div class="rx-med-hold">${escape(hold)}</div>` : ""}
             ${indication ? `<div class="rx-med-brand">${escape(indication)}</div>` : ""}
             ${val(m.instructions) ? `<div class="rx-med-instr">${escape(m.instructions)}</div>` : ""}
