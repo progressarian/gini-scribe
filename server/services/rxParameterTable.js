@@ -1,5 +1,6 @@
 import pool from "../config/db.js";
 import { LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
+import { HOMA_FORMULAS, homaFor } from "../../shared/homa.js";
 
 export const RX_PARAMETER_DEFAULTS_KEY = "rx_parameter_defaults";
 export const HISTORY_VISITS = 5;
@@ -141,6 +142,45 @@ export async function saveRxParameterOverrides(db, { patientId, visitDate, rows,
      DO UPDATE SET rows = EXCLUDED.rows, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
     [patientId, visitDate, JSON.stringify(rows), actor || null],
   );
+}
+
+const missingTable = (e) => {
+  if (e.code === "42P01") return { rows: [] };
+  throw e;
+};
+
+export async function getPatientRxParameterOrder(db, patientId) {
+  const { rows } = await db
+    .query(`SELECT keys FROM rx_parameter_patient_order WHERE patient_id = $1`, [patientId])
+    .catch(missingTable);
+  return Array.isArray(rows[0]?.keys) ? rows[0].keys : [];
+}
+
+export async function savePatientRxParameterOrder(db, { patientId, keys, actor }) {
+  if (!keys.length) {
+    await db.query(`DELETE FROM rx_parameter_patient_order WHERE patient_id = $1`, [patientId]);
+    return;
+  }
+  await db.query(
+    `INSERT INTO rx_parameter_patient_order (patient_id, keys, updated_by, updated_at)
+     VALUES ($1, $2::jsonb, $3, NOW())
+     ON CONFLICT (patient_id)
+     DO UPDATE SET keys = EXCLUDED.keys, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+    [patientId, JSON.stringify(keys), actor || null],
+  );
+}
+
+export function applyPatientRxParameterOrder(rows, keys) {
+  if (!keys?.length) return rows;
+  const at = new Map(keys.map((k, i) => [k, i]));
+  let previous = -1;
+  return rows
+    .map((row, i) => {
+      if (at.has(row.key)) previous = at.get(row.key);
+      return { row, i, rank: at.has(row.key) ? at.get(row.key) : previous + 0.5 };
+    })
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(({ row }) => row);
 }
 
 async function pastOverrides(db, patientId, visitDate) {
@@ -388,10 +428,26 @@ export async function buildRxParameterTable(
     visit: visits.has(date) || date === day,
     today: completed && i === dates.length - 1 && (!todayOnlyWhenCompleted || date === istDay()),
   }));
+  const byKey = new Map(params.map((p) => [p.key, p]));
+  const last = dates.length - 1;
+  const entered = (p, i) =>
+    completed && i === last && p.todayValue !== undefined ? fmt(p.todayValue) : onDay(p, dates[i]);
+  const inputAt = (i) => (key) => (byKey.has(key) ? entered(byKey.get(key), i) : null);
   const rows = active.map((p) => {
-    const values = dates.map((date) => onDay(p, date));
-    const measuredToday = completed ? values[values.length - 1] : null;
-    if (completed && p.todayValue !== undefined) values[values.length - 1] = fmt(p.todayValue);
+    const derived = !!HOMA_FORMULAS[p.key];
+    const calculated = dates.map(() => false);
+    const values = dates.map((date, i) => {
+      const own = entered(p, i);
+      if (own != null || !derived) return own;
+      const calc = homaFor(p.key, inputAt(i));
+      calculated[i] = calc != null;
+      return calc;
+    });
+    const measuredOnDay = completed ? onDay(p, dates[last]) : null;
+    const measuredToday =
+      completed && derived && measuredOnDay == null
+        ? homaFor(p.key, (key) => (byKey.has(key) ? onDay(byKey.get(key), dates[last]) : null))
+        : measuredOnDay;
     return {
       key: p.key,
       label: cleanText(p.label, 60),
@@ -403,6 +459,12 @@ export async function buildRxParameterTable(
       custom: p.custom || !!p.carried,
       carried: !!p.carried,
       edited: p.todayValue !== undefined,
+      ...(derived
+        ? {
+            calculated,
+            calculatedToday: completed && measuredOnDay == null && measuredToday != null,
+          }
+        : {}),
     };
   });
   const removed = params.filter((p) => p.removed).map((p) => ({ key: p.key, label: p.label }));
