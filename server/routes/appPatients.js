@@ -12,6 +12,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getGenieDb } from "../services/genieImport.js";
+import { appOnlyClassifier } from "../services/appOnlyPatients.js";
 
 const router = Router();
 
@@ -89,35 +90,8 @@ router.get("/app-patients/non-gini", async (req, res) => {
     const { data: patients, error } = await sel.order("created_at", { ascending: false });
     if (error) return res.status(502).json({ error: error.message });
 
-    // Resolve numeric scribe links in one query so GNI- shells can be told
-    // apart from real hospital records.
-    const numericIds = [
-      ...new Set(
-        (patients || [])
-          .map((p) => p.gini_patient_id)
-          .filter((v) => v && /^\d+$/.test(v))
-          .map(Number),
-      ),
-    ];
-    const fileNoById = new Map();
-    if (numericIds.length) {
-      const { rows } = await pool.query(
-        `SELECT id, file_no FROM patients WHERE id = ANY($1::int[])`,
-        [numericIds],
-      );
-      for (const r of rows) fileNoById.set(r.id, r.file_no || "");
-    }
-
-    const isAppOnly = (p) => {
-      if (!p.gini_patient_id) return true; // never touched hospital
-      if (/^\d+$/.test(p.gini_patient_id)) {
-        const fn = fileNoById.get(Number(p.gini_patient_id));
-        // Unresolvable link (deleted scribe row) counts as app-only;
-        // GNI- shells are app-origin; anything else is a real patient.
-        return !fn || fn.toUpperCase().startsWith("GNI-");
-      }
-      return false; // legacy file_no-style link (P_xxx) → hospital patient
-    };
+    // GNI- shells and unlinked rows are app-only; real hospital links are not.
+    const isAppOnly = await appOnlyClassifier(patients);
 
     let out = (patients || []).filter(isAppOnly).map((p) => ({
       genie_id: p.id,

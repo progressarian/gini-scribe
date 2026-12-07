@@ -9,6 +9,7 @@
 //   POST /api/patient/app/link-file-no          { file_no }
 //   GET  /api/patient/app/gini-db-token
 //   GET  /api/patient/app/dev/patients
+//   GET  /api/patient/app/clinical/:patientId
 //
 import { Router } from "express";
 import jwt from "jsonwebtoken";
@@ -18,6 +19,9 @@ import { listLinkedPatients } from "./patientAuth.js";
 import { unlinkedIdsForPhone } from "../services/patientAppUnlinks.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getGenieDb, importGenieHistoryToScribePatient } from "../services/genieImport.js";
+import { patientSearchCondition } from "../services/patientSearch.js";
+import { appOnlyClassifier } from "../services/appOnlyPatients.js";
+import { patientClinicalChart } from "../services/patientApp/clinicalChart.js";
 
 const router = Router();
 
@@ -287,34 +291,94 @@ function requireDevPatient(req, res) {
   return patient;
 }
 
+// Dev switcher list. Two independently paged sources, so a short app list
+// never stops paging through the long hospital list (and vice-versa):
+//   hospital — scribe patients, searched and ordered exactly like /find
+//              (GET /api/patients): same match rule, most recent visit first.
+//   app      — app-only Genie patients (no real hospital record), the same set
+//              the admin "App patients" list shows. Without these, people who
+//              only ever used the app could not be picked at all.
+// Query: q, offset (hospital), app_offset, limit, only (hospital|app — skip
+// the other source).
 router.get("/patient/app/dev/patients", async (req, res) => {
   try {
     const patient = requireDevPatient(req, res);
     if (!patient) return;
     const q = String(req.query.q || "").trim();
     const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+    const appOffset = Math.max(0, Number.parseInt(req.query.app_offset, 10) || 0);
     const limit = Math.min(
       DEV_PATIENTS_PAGE_MAX,
       Math.max(1, Number.parseInt(req.query.limit, 10) || 30),
     );
-    const like = q ? `%${q}%` : null;
-    const where = like ? "WHERE name ILIKE $1 OR file_no ILIKE $1 OR phone LIKE $1" : "";
-    const params = like ? [like] : [];
-    const [{ rows }, { rows: countRows }] = await Promise.all([
-      pool.query(
-        `SELECT id, name, dob, file_no, phone FROM patients ${where}
-          ORDER BY name ASC NULLS LAST, id ASC
-          LIMIT ${limit} OFFSET ${offset}`,
-        params,
-      ),
-      pool.query(`SELECT count(*)::int AS total FROM patients ${where}`, params),
+
+    const only = String(req.query.only || "");
+    const none = Promise.resolve({ rows: [], total: 0 });
+    const [hospital, app] = await Promise.all([
+      only === "app" ? none : devHospitalPatients(q, offset, limit),
+      only === "hospital" ? none : devAppOnlyPatients(q, appOffset, limit),
     ]);
     console.log(`[PatientApp] dev patient search by app patient ${patient.id}`);
-    res.json({ rows, total: countRows[0].total });
+    res.json({ hospital, app, rows: hospital.rows, total: hospital.total });
   } catch (e) {
     handleError(res, e, "Dev patient search");
   }
 });
+
+async function devHospitalPatients(q, offset, limit) {
+  const search = await patientSearchCondition(q, 1);
+  const where = search ? `WHERE ${search.sql}` : "";
+  const params = search ? search.params : [];
+  const n = params.length;
+  const [{ rows }, { rows: countRows }] = await Promise.all([
+    pool.query(
+      `SELECT p.id, p.name, p.dob, p.file_no, p.phone,
+              (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id = p.id) AS last_visit
+         FROM patients p ${where}
+        ORDER BY last_visit DESC NULLS LAST, p.id DESC
+        LIMIT $${n + 1} OFFSET $${n + 2}`,
+      [...params, limit, offset],
+    ),
+    pool.query(`SELECT count(*)::int AS total FROM patients p ${where}`, params),
+  ]);
+  return { rows, total: countRows[0].total };
+}
+
+// Genie keeps a few hundred rows; PostgREST caps one response, so read in
+// chunks. App-only classification needs the scribe DB, so filtering and
+// paging happen here rather than in the Genie query.
+const GENIE_CHUNK = 1000;
+async function devAppOnlyPatients(q, offset, limit) {
+  const db = getGenieDb();
+  if (!db) return { rows: [], total: 0, error: "App DB not configured" };
+  const safe = q.replace(/[%,()]/g, "");
+  const all = [];
+  for (let from = 0; ; from += GENIE_CHUNK) {
+    let sel = db
+      .from("patients")
+      .select("id, name, phone, dob, gini_patient_id, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + GENIE_CHUNK - 1);
+    if (safe) sel = sel.or(`name.ilike.%${safe}%,phone.ilike.%${safe}%`);
+    const { data, error } = await sel;
+    if (error) throw new Error(`genie: ${error.message}`);
+    all.push(...(data || []));
+    if (!data || data.length < GENIE_CHUNK) break;
+  }
+  const isAppOnly = await appOnlyClassifier(all);
+  const appOnly = all.filter(isAppOnly);
+  return {
+    rows: appOnly.slice(offset, offset + limit).map((p) => ({
+      id: p.id,
+      name: p.name,
+      phone: p.phone,
+      dob: p.dob,
+      gini_patient_id: p.gini_patient_id,
+    })),
+    total: appOnly.length,
+  };
+}
 
 async function devPatientId(req, patient) {
   const id = Number.parseInt(req.query.dev_patient_id, 10);
@@ -324,6 +388,41 @@ async function devPatientId(req, patient) {
   console.log(`[PatientApp] dev DB token for patient ${id} issued to app patient ${patient.id}`);
   return id;
 }
+
+// Hospital patient ids this session may read: its own record plus linked
+// family. The dev switcher widens this per request (devPatientId).
+async function familyHospitalIds(patient) {
+  const linked = await listLinkedPatients("hospital", patient.phone || "");
+  const own = patient.db === "hospital" ? [Number(patient.id)] : [];
+  return [...new Set([...own, ...linked.map((p) => Number(p.id))])].filter(Number.isInteger);
+}
+
+// Conditions, medicines, vitals and labs for one hospital patient, read the
+// way the staff website reads them (services/patientApp/clinicalChart.js), so
+// the app shows the doctor's numbers instead of its own merge of side tables.
+router.get("/patient/app/clinical/:patientId", async (req, res) => {
+  try {
+    const patient = requirePatient(req, res);
+    if (!patient) return;
+    const id = Number.parseInt(req.params.patientId, 10);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid patient id" });
+
+    const allowed =
+      (await familyHospitalIds(patient)).includes(id) ||
+      (isDevPhone(patient.phone) &&
+        (await pool.query("SELECT 1 FROM patients WHERE id = $1", [id])).rowCount > 0);
+    if (!allowed) return res.status(403).json({ error: "Not allowed" });
+    if (await isPatientBlocked(id)) {
+      return res
+        .status(403)
+        .json({ error: "Your account is not active.", code: "account_blocked" });
+    }
+
+    res.json(await patientClinicalChart(id));
+  } catch (e) {
+    handleError(res, e, "Patient clinical chart");
+  }
+});
 
 router.get("/patient/app/gini-db-token", async (req, res) => {
   try {
@@ -338,12 +437,8 @@ router.get("/patient/app/gini-db-token", async (req, res) => {
         .json({ error: "Your account is not active.", code: "account_blocked" });
     }
 
-    const linked = await listLinkedPatients("hospital", patient.phone || "");
-    const own = patient.db === "hospital" ? [Number(patient.id)] : [];
     const dev = await devPatientId(req, patient);
-    const ids = [
-      ...new Set([...own, ...linked.map((p) => Number(p.id)), ...(dev ? [dev] : [])]),
-    ].filter(Number.isInteger);
+    const ids = [...new Set([...(await familyHospitalIds(patient)), ...(dev ? [dev] : [])])];
     if (!ids.length) return res.json({ enabled: false });
 
     const token = jwt.sign(
