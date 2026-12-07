@@ -11,13 +11,7 @@ const stateText = (consult) => {
   if (!consult.scribeRx) {
     return "This prescription was not written in Scribe — change it in HealthRay.";
   }
-  if (consult.newerPrescription) {
-    return "A newer prescription exists for this patient — make the change in the latest visit.";
-  }
-  if (consult.isToday || consult.testsOptional) {
-    return "Only the consultant or Chief who saw this patient can edit it.";
-  }
-  return "Only today's consultations can be edited — correct older ones on the patient's chart.";
+  return "Only the consultant or Chief who saw this patient can edit it.";
 };
 
 export default function FinalizedBar({

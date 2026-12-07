@@ -289,7 +289,6 @@ import {
   editingVisitOf,
   editingRowOf,
   editState,
-  editDayState,
   saveEditNextVisit,
 } from "../services/giniflow/consultEdit.js";
 import {
@@ -809,11 +808,9 @@ router.get("/giniflow/stations/doctor/:visitId", doctorGate, async (req, res) =>
       admin || [consult.assignedDoctorId, consult.assignedSdId, consult.finalizedBy].some(isMine);
     const editingMine = !!consult.editing && (admin || isMine(consult.editing.by));
     const readOnly = owned.readOnly && !admin && !editingMine;
-    const day = await editDayState(req.params.visitId);
     res.json({
       ...consult,
-      newerPrescription: day.newerPrescription,
-      canEdit: consult.finalized && consult.scribeRx && day.allowed && editor && !consult.editing,
+      canEdit: consult.finalized && consult.scribeRx && editor && !consult.editing,
       editingMine,
       readOnly,
       readOnlyOwner: readOnly ? owned.ownerName : null,

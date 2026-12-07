@@ -356,6 +356,52 @@
   flex-shrink: 0;
 }
 
+.gf .sq-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink2);
+  text-align: center;
+}
+.gf .sq-skel-row {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--bd);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gf .sq-skel-bar {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--bd) 0%, var(--bg) 50%, var(--bd) 100%);
+  background-size: 200% 100%;
+  animation: rc-shimmer 1.2s ease-in-out infinite;
+}
+.gf .sq-skel-name {
+  width: 55%;
+  height: 12px;
+}
+.gf .sq-skel-meta {
+  width: 80%;
+}
+.gf .sq-skel-row:nth-child(even) .sq-skel-name {
+  width: 42%;
+}
+.gf .sq-skel-row:nth-child(3n) .sq-skel-meta {
+  width: 65%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf .sq-skel-bar {
+    animation: none;
+  }
+}
+
 /* ── DETAIL PANE ── */
 .gf .station-detail {
   overflow-y: auto;
