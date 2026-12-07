@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CreditCard, Plus, X } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
@@ -12,7 +12,14 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { DEFAULT_UPI_APP, DEPOSIT_MODE, HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
-import { HEALTHRAY_LABEL, needsUpiApp, TAKE_MODE_LABEL, takenModeText } from "./lineText";
+import {
+  HEALTHRAY_LABEL,
+  needsUpiApp,
+  PAY_LATER_LABEL,
+  PAY_LATER_MODE,
+  TAKE_MODE_LABEL,
+  takenModeText,
+} from "./lineText";
 import { balanceOf, finaliseBlockers, payLaterAllowed } from "./finaliseChecks";
 import { emptyPaymentRow } from "./counterForm";
 import { shiftReminder } from "./shiftReminder";
@@ -30,7 +37,7 @@ const istToday = () => IST_DAY.format(new Date());
 
 const paiseOf = (typed) => Math.round(Number(typed || 0) * 100);
 
-const NO_REFERENCE = ["cash", DEPOSIT_MODE];
+const NO_REFERENCE = ["cash", DEPOSIT_MODE, PAY_LATER_MODE];
 
 const toRupees = (paise) => (Math.max(0, paise) / 100).toFixed(2).replace(/\.00$/, "");
 
@@ -99,6 +106,7 @@ export default function TotalsAndPayment({
   const [hrParts, setHrParts] = useState([hrPart()]);
   const rows = form.value.rows;
   const setRows = (next) => form.set("rows", next);
+  const modeId = useId();
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
   const [capped, setCapped] = useState(null);
@@ -108,13 +116,25 @@ export default function TotalsAndPayment({
   const hrEntered = hrParts.reduce((sum, part) => sum + paiseOf(part.amount), 0);
   const changeHrPart = (index, next) =>
     setHrParts(hrParts.map((part, at) => (at === index ? next : part)));
-  const entered = rows.reduce((sum, row) => sum + paiseOf(row.amount), 0);
-  const remaining = balance - entered;
+  const isLaterRow = (row) => row.mode === PAY_LATER_MODE;
+  const entered = rows.reduce((sum, row) => (isLaterRow(row) ? sum : sum + paiseOf(row.amount)), 0);
+  const deferred = rows.reduce(
+    (sum, row) => (isLaterRow(row) ? sum + paiseOf(row.amount) : sum),
+    0,
+  );
+  const hasLaterRow = rows.some(isLaterRow);
+  const allotted = entered + deferred;
+  const remaining = balance - allotted;
   const allowsLater = payLaterAllowed(bill, schemes, settings);
-  const laterChosen = payLater && allowsLater;
+  const laterOffered = allowsLater && bill.status === "draft";
+  const laterChosen = laterOffered && (payLater || hasLaterRow);
+  const laterShort = hasLaterRow && allotted !== balance;
+  const laterAmount = hasLaterRow ? deferred : laterChosen ? Math.max(0, balance - entered) : 0;
+  const leftAfter = laterChosen && !hasLaterRow ? 0 : Math.max(0, remaining);
   const finishes =
     bill.status === "draft" &&
     !finaliseBlockers(bill, { schemes, needsCategory }).length &&
+    !laterShort &&
     (laterChosen || (entered > 0 && entered === balance));
   const busy = take.isPending || final.isPending;
   const missingMode = rows.some((row) => paiseOf(row.amount) > 0 && !row.mode);
@@ -132,10 +152,19 @@ export default function TotalsAndPayment({
   const shiftClosed = shift !== undefined && !shift?.is_open;
   const typedRows = rows.filter((row) => paiseOf(row.amount) > 0);
   const cashWithoutShift = shiftClosed && typedRows.some((row) => row.mode === "cash");
+  const laterShortText =
+    hasLaterRow && allotted < balance
+      ? `The payments and pay later add up to ${fromPaise(allotted)} — they must add up to ${fromPaise(balance)}.`
+      : null;
   const blockedBy = [
     opening && "The bill is still loading.",
-    entered <= 0 && !finishes && "Enter the amount received.",
-    entered > balance && `That is ${fromPaise(entered - balance)} more than is due.`,
+    entered <= 0 && !finishes && !hasLaterRow && "Enter the amount received.",
+    allotted > balance && `That is ${fromPaise(allotted - balance)} more than is due.`,
+    hasLaterRow &&
+      !laterOffered &&
+      "Pay later isn't allowed on this bill — take the payment or remove the pay later row.",
+    laterShortText,
+    hasLaterRow && deferred <= 0 && "Enter the amount left to pay later.",
     missingMode && "Choose how the patient paid — cash, card or UPI.",
     shiftClosed &&
       typedRows.some((row) => row.mode === "cash" || !row.mode) &&
@@ -169,6 +198,16 @@ export default function TotalsAndPayment({
 
   const setMode = (index, mode) => {
     const most = mostFor(index, mode);
+    if (mode === PAY_LATER_MODE) {
+      change(index, {
+        mode,
+        reference: "",
+        upiApp: "",
+        amount: rows[index].amount || (most ? toRupees(most) : ""),
+      });
+      setCapped(null);
+      return;
+    }
     const typed = rows[index].amount;
     if (mode === DEPOSIT_MODE && (!typed || paiseOf(typed) > most)) {
       change(index, { mode, reference: "", amount: most ? toRupees(most) : "" });
@@ -178,9 +217,12 @@ export default function TotalsAndPayment({
     change(index, { mode, upiApp: needsUpiApp(mode) ? DEFAULT_UPI_APP : "" });
   };
 
+  const laterText = (made) =>
+    laterAmount > 0 ? ` ${fromPaise(laterAmount)} left to pay later on bill ${made.bill_no}.` : "";
+
   const finishWithoutPayment = async () => {
     const made = await final.makeFinal(bill, { payLater: laterChosen });
-    if (made) setNote(`Bill ${made.bill_no} made final.`);
+    if (made) setNote(`Bill ${made.bill_no} made final.${laterText(made)}`);
   };
 
   const pay = async () => {
@@ -192,7 +234,7 @@ export default function TotalsAndPayment({
         return;
       }
       const payments = rows
-        .filter((row) => paiseOf(row.amount) > 0)
+        .filter((row) => !isLaterRow(row) && paiseOf(row.amount) > 0)
         .map((row) => ({
           mode: row.mode,
           amount: row.amount.trim(),
@@ -204,7 +246,7 @@ export default function TotalsAndPayment({
         if (made) {
           setCapped(null);
           announcePaid(bill.id);
-          setNote(`Payment taken. Bill ${made.bill_no} made final.`);
+          setNote(`Payment taken. Bill ${made.bill_no} made final.${laterText(made)}`);
         }
         return;
       }
@@ -302,7 +344,7 @@ export default function TotalsAndPayment({
       <td>{fromPaise(amount)}</td>
     </tr>
   );
-  const over = entered - balance;
+  const over = allotted - balance;
 
   return (
     <section className="bc-pay" aria-label="Totals and payment">
@@ -333,7 +375,12 @@ export default function TotalsAndPayment({
                 bill.totals.paid - (bill.credits.refunded ?? 0),
                 "net-paid",
               )}
-            {total("Amount Due", balance, "balance", balance > 0 ? "due" : "clear")}
+            {total(
+              bill.pay_later && balance > 0 ? "Amount Due (pay later)" : "Amount Due",
+              balance,
+              "balance",
+              balance > 0 ? "due" : "clear",
+            )}
           </tbody>
         </table>
         {bill.status !== "cancelled" &&
@@ -374,8 +421,8 @@ export default function TotalsAndPayment({
           )}
           <div className="bc-pay__lines">
             {rows.map((row, index) => {
-              const others = entered - paiseOf(row.amount);
-              const rest = balance - others;
+              const rest = dueFor(index);
+              const later = isLaterRow(row);
               return (
                 <div className="bc-pay__line" key={index}>
                   {rows.length > 1 && (
@@ -396,9 +443,12 @@ export default function TotalsAndPayment({
                     </div>
                   )}
                   <div className="bc-pay__fields">
-                    <label className="bc-field">
-                      <span className="bc-field__lbl">Mode</span>
+                    <div className="bc-field">
+                      <label className="bc-field__lbl" htmlFor={`${modeId}-${index}`}>
+                        Mode
+                      </label>
                       <select
+                        id={`${modeId}-${index}`}
                         className="bc-field__in"
                         value={row.mode}
                         aria-invalid={paiseOf(row.amount) > 0 && !row.mode ? true : undefined}
@@ -417,10 +467,15 @@ export default function TotalsAndPayment({
                             Deposit ({fromPaise(depositAvailable)} available)
                           </option>
                         )}
+                        {((laterOffered && !hasLaterRow) || later) && (
+                          <option value={PAY_LATER_MODE}>{PAY_LATER_LABEL}</option>
+                        )}
                       </select>
-                    </label>
+                    </div>
                     <label className="bc-field">
-                      <span className="bc-field__lbl">Amount Received</span>
+                      <span className="bc-field__lbl">
+                        {later ? "Amount to Pay Later" : "Amount Received"}
+                      </span>
                       <span className="bc-pay__money">
                         <span aria-hidden="true">₹</span>
                         <input
@@ -494,15 +549,21 @@ export default function TotalsAndPayment({
               <dt>Receiving</dt>
               <dd>{fromPaise(entered)}</dd>
             </div>
+            {laterAmount > 0 && (
+              <div className="bc-pay__laterdue">
+                <dt>{PAY_LATER_LABEL}</dt>
+                <dd>{fromPaise(laterAmount)}</dd>
+              </div>
+            )}
             {over > 0 ? (
               <div className="bc-pay__over">
                 <dt>Too much</dt>
                 <dd>{fromPaise(over)} more than due</dd>
               </div>
             ) : (
-              <div className={remaining === 0 ? "bc-pay__left--done" : "bc-pay__left"}>
+              <div className={leftAfter === 0 ? "bc-pay__left--done" : "bc-pay__left"}>
                 <dt>Balance</dt>
-                <dd aria-label="Remaining balance">{fromPaise(Math.max(0, remaining))}</dd>
+                <dd aria-label="Remaining balance">{fromPaise(leftAfter)}</dd>
               </div>
             )}
           </dl>
@@ -510,6 +571,12 @@ export default function TotalsAndPayment({
           {missingMode && (
             <div className="bc-hint" role="alert">
               Choose how the patient paid — cash, card or UPI.
+            </div>
+          )}
+
+          {laterShortText && (
+            <div className="bc-hint" role="alert">
+              {laterShortText}
             </div>
           )}
 
@@ -532,7 +599,9 @@ export default function TotalsAndPayment({
               aria-describedby={blockedBy.length ? "bc-pay-why" : undefined}
               disabled={
                 (entered <= 0 && !finishes) ||
-                entered > balance ||
+                allotted > balance ||
+                laterShort ||
+                (hasLaterRow && !laterOffered) ||
                 missingMode ||
                 depositOver ||
                 cashWithoutShift ||
@@ -582,7 +651,7 @@ export default function TotalsAndPayment({
             </button>
           )}
 
-          {allowsLater && bill.status === "draft" && (
+          {laterOffered && !hasLaterRow && (
             <label className="bc-pay__later">
               <input
                 type="checkbox"

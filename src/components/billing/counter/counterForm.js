@@ -1,5 +1,5 @@
 import { DEPOSIT_MODE, UPI_APPS } from "../../../../shared/billingVocab.js";
-import { TAKE_MODE_LABEL } from "./lineText";
+import { PAY_LATER_MODE, TAKE_MODE_LABEL } from "./lineText";
 
 export const BILL_FORM_PREFIX = "billing.counter.form.";
 
@@ -24,7 +24,10 @@ const text = (max) => ({ blank: "", valid: (value) => isText(value, max) });
 
 const isPaymentRow = (row) =>
   isObject(row) &&
-  (row.mode === "" || Object.hasOwn(TAKE_MODE_LABEL, row.mode) || row.mode === DEPOSIT_MODE) &&
+  (row.mode === "" ||
+    Object.hasOwn(TAKE_MODE_LABEL, row.mode) ||
+    row.mode === DEPOSIT_MODE ||
+    row.mode === PAY_LATER_MODE) &&
   (row.upiApp === undefined || row.upiApp === "" || UPI_APPS.includes(row.upiApp)) &&
   isText(row.amount, 12) &&
   /^\d*(\.\d{0,2})?$/.test(row.amount) &&

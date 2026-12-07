@@ -135,6 +135,12 @@ export const doctorRemovalSchema = z.object({
     .max(500),
 });
 
+export const doctorPinResetSchema = z.object({
+  pin: z
+    .string({ required_error: "Enter the new 4-digit PIN" })
+    .regex(/^\d{4}$/, "Enter a 4-digit PIN, numbers only"),
+});
+
 export const refreshTokenSchema = z.object({
   refresh_token: z
     .string({ required_error: "refresh_token is required" })

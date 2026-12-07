@@ -178,13 +178,11 @@ test.describe.serial("P4-32 totals and payment", () => {
 
     await pad(page).getByLabel("Mode").selectOption("cash");
     await expect(go).toBeDisabled();
+    await pad(page).locator(".bc-pay__gowrap").hover();
     await expect(why).toContainText("Cash needs an open shift");
     await expect(why).not.toContainText("Choose how the patient paid");
 
     await pad(page).getByLabel("Mode").selectOption("card");
-    await expect(why).not.toContainText("Cash needs an open shift");
-    await expect(why).toContainText("Add the reference");
-    await pad(page).getByLabel("Reference").fill("P4-32-3");
     await expect(go).toBeEnabled();
     await expect(why).toHaveCount(0);
 
@@ -360,7 +358,6 @@ test.describe.serial("P4-32 totals and payment", () => {
     );
 
     await pad(page).getByLabel("Mode").selectOption("upi");
-    await pad(page).getByLabel("UPI app").selectOption("paytm");
     await pad(page).getByLabel("Amount").fill("500");
     await pad(page).getByLabel("Reference").fill("P4-32-10");
     await pad(page).getByRole("button", { name: "Take payment" }).click();
@@ -413,35 +410,60 @@ test.describe.serial("P4-32 totals and payment", () => {
     }
   });
 
-  test("13. if finalising fails after the payment, the money stands and the banner finishes it", async ({
+  test("13. pay and finalise is all or nothing: a refusal takes no money, and pressing again finishes it", async ({
     page,
   }) => {
     const bill = await freshBill("Refused", ids.dressing, ids.paid);
     await loginAs(page, "reception");
     await open(page, bill.visit);
-    const refused = (url) => url.pathname.endsWith(`/bills/${bill.bill}/finalise`);
+    const refused = (url) => url.pathname.endsWith(`/bills/${bill.bill}/pay-and-finalise`);
     await page.route(refused, (route) =>
       route.fulfill({ status: 409, json: { error: "This bill could not be numbered" } }),
     );
 
     await pad(page).getByLabel("Mode").selectOption("cash");
     await pad(page).getByLabel("Amount").fill("2500");
-    await pad(page).getByRole("button", { name: "Take payment & print" }).click();
+    const go = pad(page).getByRole("button", { name: "Take payment & print" });
+    await go.click();
 
-    await expect(
-      pad(page).getByText("Payment taken, but the bill is not final yet."),
-    ).toBeVisible();
     await expect(pad(page).getByText("This bill could not be numbered")).toBeVisible();
     await expect(page.locator(".pdf-modal")).toHaveCount(0);
-    const paid = await bills.readBill(bill.bill, db);
-    expect(paid.status).toBe("draft");
-    expect(paid.totals.paid).toBe(250000);
+    const untouched = await bills.readBill(bill.bill, db);
+    expect(untouched.status).toBe("draft");
+    expect(untouched.totals.paid).toBe(0);
+    await expect(pad(page).getByLabel("Amount")).toHaveValue("2500");
 
-    const finish = page.getByRole("button", { name: "Finalise this bill" });
-    await expect(finish).toBeFocused();
     await page.unroute(refused);
-    await finish.click();
+    await go.click();
     await expectPdfInViewer(page, `/api/billing/bills/${bill.bill}/bill.pdf`);
-    expect((await bills.readBill(bill.bill, db)).status).toBe("final");
+    const saved = await bills.readBill(bill.bill, db);
+    expect(saved.status).toBe("final");
+    expect(saved.totals.paid).toBe(250000);
+
+    const atomic = await freshBill("Atomic", ids.dressing, ids.paid);
+    await setPayLater(false);
+    try {
+      const held = await bills.readBill(atomic.bill, db);
+      await expect(
+        bills.payAndFinalise(
+          atomic.bill,
+          {
+            version: held.version,
+            pay_later: true,
+            payments: [{ mode: "card", amount: "100", reference: `P4-32-13-${tag}` }],
+          },
+          desk,
+          db,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+    } finally {
+      await setPayLater(payLaterBefore);
+    }
+    const rolledBack = await bills.readBill(atomic.bill, db);
+    expect(rolledBack.status).toBe("draft");
+    expect(rolledBack.totals.paid).toBe(0);
+    expect(
+      (await query(`SELECT id FROM payments WHERE bill_id = $1`, [atomic.bill])).rows,
+    ).toHaveLength(0);
   });
 });

@@ -2166,6 +2166,11 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
   font-weight: 700;
   color: var(--grn);
 }
+.gf .bc-pay__mini .bc-pay__laterdue dt,
+.gf .bc-pay__mini .bc-pay__laterdue dd {
+  font-weight: 700;
+  color: #b45309;
+}
 .gf .bc-pay__go {
   height: 48px;
   margin-top: 14px;

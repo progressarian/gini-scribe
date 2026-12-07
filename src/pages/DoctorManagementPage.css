@@ -660,6 +660,55 @@
 .docmgmt-setting-control select {
   width: 260px;
 }
+.docmgmt-setting-title {
+  margin: 0;
+  color: var(--dm-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.docmgmt-setting--pin {
+  align-items: flex-end;
+}
+.docmgmt-pinfield {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--dm-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.docmgmt-setting-control .docmgmt-pinfield input {
+  width: 120px;
+}
+.docmgmt-pinfield input[aria-invalid="true"] {
+  border-color: var(--dm-danger);
+}
+.docmgmt-pin-error {
+  margin: 6px 0 0;
+  color: var(--dm-danger-ink);
+  font-size: 13px;
+}
+.docmgmt-pin-confirm dl {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.docmgmt-pin-confirm dl > div {
+  display: flex;
+  gap: 12px;
+}
+.docmgmt-pin-confirm dt {
+  min-width: 110px;
+  color: #64748b;
+}
+.docmgmt-pin-confirm dd {
+  margin: 0;
+  color: #1e293b;
+  font-weight: 600;
+}
+.docmgmt-pin-confirm p {
+  margin: 0;
+}
 .docmgmt-switch {
   width: 18px;
   height: 18px;

@@ -3,6 +3,7 @@ import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { desk, extraVisit, newTag, setUp, tearDown } from "./p4-bills-fixture.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
@@ -20,6 +21,8 @@ let typed;
 let payLaterBefore = false;
 
 const setPayLater = (on) => query(`UPDATE billing_settings SET allow_pay_later = $1`, [on]);
+
+const tabIf = (role, capability, label) => (hasCapability(role, capability) ? [label] : []);
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true });
 const arrivalsTab = (page) => page.getByRole("tab", { name: /^Arrivals/ });
@@ -137,12 +140,14 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
       const names = await page.getByRole("tablist", { name: "Reception" }).getByRole("tab");
       await expect(names).toHaveText([
         /^Arrivals/,
+        ...tabIf(role, CAPABILITIES.GINIFLOW_TOKEN_ASSIGN, "Chief tokens"),
         "Bill",
         "Dues",
         "Shift",
         /^Refunds/,
         "Memberships",
         ...(role === "reception_admin" ? [/^Requests/] : []),
+        ...tabIf(role, CAPABILITIES.PHARMACY_COLLECT, /^Pharmacy bills/),
       ]);
       await expect(arrivalsTab(page)).toHaveAttribute("aria-selected", "true");
     }
@@ -152,7 +157,10 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
     await openReception(coordinator, `?tab=bill&visit=${ids.visit}`);
     await expect(
       coordinator.getByRole("tablist", { name: "Reception" }).getByRole("tab"),
-    ).toHaveText([/^Arrivals/]);
+    ).toHaveText([
+      /^Arrivals/,
+      ...tabIf("coordinator", CAPABILITIES.GINIFLOW_TOKEN_ASSIGN, "Chief tokens"),
+    ]);
     await expect(arrivalsTab(coordinator)).toHaveAttribute("aria-selected", "true");
     await expect(searchbox(coordinator)).toHaveCount(0);
     await expect(header(coordinator)).toHaveCount(0);
