@@ -332,7 +332,7 @@ import { getMachines } from "../services/giniflow/machineCatalog.js";
 import { getFloorSettings, setFloorSetting } from "../services/giniflow/floorSettings.js";
 import {
   followUpLoad,
-  getFollowUpLimits,
+  getAllFollowUpLimits,
   setFollowUpLimits,
 } from "../services/giniflow/followUpLoad.js";
 import { machinesForStation } from "../../shared/machineStages.js";
@@ -714,9 +714,11 @@ const followUpError = (res, e, label) =>
     ? res.status(e.status).json({ error: e.message })
     : handleError(res, e, label);
 
+const limitsBody = ({ physical, online }) => ({ limits: physical, onlineLimits: online });
+
 router.get("/giniflow/follow-up-limits", requireCapability(CAP.ADMIN), async (_req, res) => {
   try {
-    res.json({ limits: await getFollowUpLimits() });
+    res.json(limitsBody(await getAllFollowUpLimits()));
   } catch (e) {
     followUpError(res, e, "Gini Flow follow-up limits");
   }
@@ -728,7 +730,7 @@ router.put(
   validate(giniflowFollowUpLimitsSchema),
   async (req, res) => {
     try {
-      res.json({ limits: await setFollowUpLimits(req.body, req.doctor?.doctor_id ?? null) });
+      res.json(limitsBody(await setFollowUpLimits(req.body, req.doctor?.doctor_id ?? null)));
     } catch (e) {
       followUpError(res, e, "Gini Flow follow-up limits update");
     }
@@ -744,6 +746,7 @@ router.get("/giniflow/follow-up-load", async (req, res) => {
         visitId: req.query.visitId || null,
         patientId: req.query.patientId || null,
         doctorName: req.query.doctor || null,
+        mode: req.query.mode || null,
       }),
     );
   } catch (e) {

@@ -1320,9 +1320,13 @@ export const giniflowFloorSettingSchema = z.object({
 
 const followUpLimit = z.union([z.number().int().min(1).max(10000), z.null()]);
 
-export const giniflowFollowUpLimitsSchema = z.object({
+const followUpLimitPair = z.object({
   allowedPerDay: followUpLimit,
   maxPerDay: followUpLimit,
+});
+
+export const giniflowFollowUpLimitsSchema = followUpLimitPair.extend({
+  online: followUpLimitPair.optional(),
 });
 
 // A test this patient needs that the clinic list does not have. It rides on the

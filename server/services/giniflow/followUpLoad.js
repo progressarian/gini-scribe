@@ -9,6 +9,9 @@ const MAX_RANGE_DAYS = 62;
 const MAX_LIMIT = 10_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ARRIVED = ["seen", "completed", "checkedin", "in_visit", "in-progress"];
+export const ONLINE = "online";
+export const PHYSICAL = "physical";
+const modeOf = (value) => (String(value || "").toLowerCase() === ONLINE ? ONLINE : PHYSICAL);
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -16,22 +19,39 @@ let cached = null;
 let cachedAt = 0;
 
 const shapeLimits = (row) => ({
-  allowedPerDay: row?.allowed_per_day ?? null,
-  maxPerDay: row?.max_per_day ?? null,
+  [PHYSICAL]: {
+    allowedPerDay: row?.allowed_per_day ?? null,
+    maxPerDay: row?.max_per_day ?? null,
+  },
+  [ONLINE]: {
+    allowedPerDay: row?.online_allowed_per_day ?? null,
+    maxPerDay: row ? (row.online_max_per_day ?? null) : 10,
+  },
 });
 
 async function loadLimits(db) {
   const { rows } = await db
-    .query(`SELECT allowed_per_day, max_per_day FROM giniflow_follow_up_limits WHERE id = 1`)
+    .query(
+      `SELECT allowed_per_day, max_per_day, online_allowed_per_day, online_max_per_day
+         FROM giniflow_follow_up_limits WHERE id = 1`,
+    )
     .catch(() => ({ rows: [] }));
   cached = shapeLimits(rows[0]);
   cachedAt = Date.now();
   return cached;
 }
 
-export async function getFollowUpLimits(db = pool) {
+async function allLimits(db) {
   if (cached && Date.now() - cachedAt < TTL_MS) return cached;
   return loadLimits(db);
+}
+
+export async function getFollowUpLimits(db = pool, mode = PHYSICAL) {
+  return (await allLimits(db))[modeOf(mode)];
+}
+
+export async function getAllFollowUpLimits(db = pool) {
+  return allLimits(db);
 }
 
 export function clearFollowUpLimitsCache() {
@@ -47,25 +67,45 @@ function limitOf(value, label) {
   return n;
 }
 
+function limitPair({ allowedPerDay, maxPerDay } = {}, prefix = "") {
+  const allowed = limitOf(allowedPerDay, `${prefix}Allowed per day`);
+  const max = limitOf(maxPerDay, `${prefix}Max per day`);
+  if (allowed !== null && max !== null && allowed > max) {
+    throw fail(400, `${prefix}Allowed per day can't be more than ${prefix}Max per day.`);
+  }
+  return { allowed, max };
+}
+
 export async function setFollowUpLimits(
-  { allowedPerDay, maxPerDay } = {},
+  { allowedPerDay, maxPerDay, online } = {},
   actorId = null,
   db = pool,
 ) {
-  const allowed = limitOf(allowedPerDay, "Allowed per day");
-  const max = limitOf(maxPerDay, "Max per day");
-  if (allowed !== null && max !== null && allowed > max) {
-    throw fail(400, "Allowed per day can't be more than Max per day.");
-  }
+  const physical = limitPair({ allowedPerDay, maxPerDay });
+  const remote = online ? limitPair(online, "Online ") : null;
   await db.query(
-    `INSERT INTO giniflow_follow_up_limits (id, allowed_per_day, max_per_day, updated_at, updated_by)
-     VALUES (1, $1, $2, NOW(), $3)
+    `INSERT INTO giniflow_follow_up_limits
+            (id, allowed_per_day, max_per_day, online_allowed_per_day, online_max_per_day,
+             updated_at, updated_by)
+     VALUES (1, $1, $2, CASE WHEN $4 THEN $5::int END, CASE WHEN $4 THEN $6::int ELSE 10 END,
+             NOW(), $3)
      ON CONFLICT (id) DO UPDATE
         SET allowed_per_day = EXCLUDED.allowed_per_day,
             max_per_day = EXCLUDED.max_per_day,
+            online_allowed_per_day = CASE WHEN $4 THEN $5::int
+                                          ELSE giniflow_follow_up_limits.online_allowed_per_day END,
+            online_max_per_day = CASE WHEN $4 THEN $6::int
+                                      ELSE giniflow_follow_up_limits.online_max_per_day END,
             updated_at = NOW(),
             updated_by = EXCLUDED.updated_by`,
-    [allowed, max, actorId],
+    [
+      physical.allowed,
+      physical.max,
+      actorId,
+      !!remote,
+      remote?.allowed ?? null,
+      remote?.max ?? null,
+    ],
   );
   clearFollowUpLimitsCache();
   return loadLimits(db);
@@ -74,6 +114,7 @@ export async function setFollowUpLimits(
 const LOAD_SQL = `
   WITH follow_ups AS (
     SELECT a.patient_id, a.appointment_date AS set_on,
+           LOWER(COALESCE(a.appointment_type, '')) = 'online' AS online,
            CASE WHEN a.preferred_date IS NOT NULL AND NOT ${preferredSuperseded("a")}
                 THEN a.preferred_date ELSE a.own_follow_up_date END AS due
       FROM appointments a
@@ -88,18 +129,18 @@ const LOAD_SQL = `
        AND NOT ${borrowedFollowUp("a")}
   ),
   dues AS (
-    SELECT f.patient_id, f.set_on, f.due, 1 AS source_rank
+    SELECT f.patient_id, f.set_on, f.due, f.online, 1 AS source_rank
       FROM follow_ups f
      WHERE f.due BETWEEN $1::date AND $2::date
     UNION ALL
-    SELECT v.patient_id, v.visit_date, cp.next_visit_date, 0
+    SELECT v.patient_id, v.visit_date, cp.next_visit_date, FALSE, 0
       FROM giniflow_care_plans cp
       JOIN giniflow_visits v ON v.id = cp.visit_id
      WHERE cp.next_visit_date BETWEEN $1::date AND $2::date
        AND v.current_status NOT IN ('no_show', 'cancelled')
   ),
   live AS (
-    SELECT DISTINCT ON (d.patient_id) d.patient_id, d.due
+    SELECT DISTINCT ON (d.patient_id) d.patient_id, d.due, d.online
       FROM dues d
      WHERE d.patient_id IS DISTINCT FROM $3::int
        AND NOT EXISTS (
@@ -116,7 +157,7 @@ const LOAD_SQL = `
             AND later.current_status NOT IN ('no_show', 'cancelled'))
      ORDER BY d.patient_id, d.set_on DESC, d.source_rank
   )
-  SELECT due::text AS day, count(*)::int AS n FROM live GROUP BY due`;
+  SELECT due::text AS day, count(*)::int AS n FROM live WHERE online = $5 GROUP BY due`;
 
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -136,8 +177,8 @@ async function patientOfVisit(db, visitId) {
   return rows[0]?.patient_id ?? null;
 }
 
-async function countsBetween(db, from, to, patientId) {
-  const { rows } = await db.query(LOAD_SQL, [from, to, patientId, ARRIVED]);
+async function countsBetween(db, from, to, patientId, mode = PHYSICAL) {
+  const { rows } = await db.query(LOAD_SQL, [from, to, patientId, ARRIVED, mode === ONLINE]);
   return Object.fromEntries(rows.map((r) => [r.day, r.n]));
 }
 
@@ -148,7 +189,11 @@ const patientParam = (value) => {
   return n;
 };
 
-export async function followUpLoad({ from, to, visitId, patientId, doctorName } = {}, db = pool) {
+export async function followUpLoad(
+  { from, to, visitId, patientId, doctorName, mode } = {},
+  db = pool,
+) {
+  const kind = modeOf(mode);
   if (!DAY.test(String(from || "")) || !DAY.test(String(to || ""))) {
     throw fail(400, "Choose the dates to show.");
   }
@@ -158,16 +203,16 @@ export async function followUpLoad({ from, to, visitId, patientId, doctorName } 
   }
   const excluded = patientParam(patientId);
   const [limits, visitPatient] = await Promise.all([
-    getFollowUpLimits(db),
+    getFollowUpLimits(db, kind),
     patientOfVisit(db, visitId),
   ]);
   const [days, { offWeekdays, openDates }] = await Promise.all([
-    countsBetween(db, from, to, visitPatient ?? excluded),
+    countsBetween(db, from, to, visitPatient ?? excluded, kind),
     visitId
       ? offDaysForVisit(visitId, db)
       : offDaysFor({ doctorName: String(doctorName || "").slice(0, 120) || null }, db),
   ]);
-  return { limits, days, offWeekdays, openDates };
+  return { mode: kind, limits, days, offWeekdays, openDates };
 }
 
 const longDay = (iso) =>
@@ -177,6 +222,18 @@ const longDay = (iso) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+export async function assertOnlineRoom(db, { date, patientId }) {
+  const { maxPerDay } = await getFollowUpLimits(db, ONLINE);
+  if (!maxPerDay || !date) return;
+  const booked = (await countsBetween(db, date, date, patientId ?? null, ONLINE))[date] || 0;
+  if (booked >= maxPerDay) {
+    throw fail(
+      409,
+      `${longDay(date)} is full for online visits — ${booked} already booked (max ${maxPerDay} a day). Choose another date.`,
+    );
+  }
+}
 
 async function assertRoom(client, visitId, date) {
   const { maxPerDay } = await getFollowUpLimits(client);

@@ -137,13 +137,13 @@ test.describe.serial("G135 follow-up limits per day and the follow-up calendar",
     await carePlanFollowUp("Gone", D, { status: "cancelled" });
     for (let i = 0; i < 3; i++) await appointmentFollowUp(addDays(ids.day, -15), D2);
     await query(
-      `UPDATE giniflow_follow_up_limits SET allowed_per_day = NULL, max_per_day = NULL WHERE id = 1`,
+      `UPDATE giniflow_follow_up_limits SET allowed_per_day = NULL, max_per_day = NULL, online_allowed_per_day = NULL, online_max_per_day = 10 WHERE id = 1`,
     );
   });
 
   test.afterAll(async () => {
     await query(
-      `UPDATE giniflow_follow_up_limits SET allowed_per_day = NULL, max_per_day = NULL WHERE id = 1`,
+      `UPDATE giniflow_follow_up_limits SET allowed_per_day = NULL, max_per_day = NULL, online_allowed_per_day = NULL, online_max_per_day = 10 WHERE id = 1`,
     ).catch(() => {});
     for (const v of [made, other].filter(Boolean)) {
       await query(`DELETE FROM documents WHERE patient_id = $1`, [v.patient]).catch(() => {});
@@ -317,10 +317,13 @@ test.describe.serial("G135 follow-up limits per day and the follow-up calendar",
     await loginAs(page, "admin");
     const section = page.getByRole("region", { name: "Follow-ups per day" });
     await gotoReady(page, "/settings/flow", () => section);
-    const allowed = section.getByRole("spinbutton", { name: "Allowed per day" });
-    const max = section.getByRole("spinbutton", { name: "Max per day" });
+    const physical = section.getByRole("group", { name: "Physical visits" });
+    const online = section.getByRole("group", { name: "Online visits" });
+    const allowed = physical.getByRole("spinbutton", { name: "Allowed per day" });
+    const max = physical.getByRole("spinbutton", { name: "Max per day" });
     await expect(allowed).toHaveValue("1");
     await expect(max).toHaveValue("3");
+    await expect(online.getByRole("spinbutton", { name: "Max per day" })).toHaveValue("10");
 
     await allowed.fill("9");
     await max.fill("4");
@@ -346,5 +349,16 @@ test.describe.serial("G135 follow-up limits per day and the follow-up calendar",
         one(`SELECT allowed_per_day, max_per_day FROM giniflow_follow_up_limits WHERE id = 1`),
       )
       .toEqual({ allowed_per_day: null, max_per_day: null });
+
+    await online.getByRole("spinbutton", { name: "Allowed per day" }).fill("5");
+    await online.getByRole("spinbutton", { name: "Max per day" }).fill("12");
+    await section.getByRole("button", { name: "Save limits" }).click();
+    await expect
+      .poll(async () =>
+        one(
+          `SELECT online_allowed_per_day, online_max_per_day FROM giniflow_follow_up_limits WHERE id = 1`,
+        ),
+      )
+      .toEqual({ online_allowed_per_day: 5, online_max_per_day: 12 });
   });
 });
