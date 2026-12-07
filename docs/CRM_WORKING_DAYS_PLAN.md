@@ -278,7 +278,7 @@ An **activity day** is a day someone works but does not visit doctors, such as a
 camp or office work. Like leave, it is left out of working days, so it doesn't pull down visits per
 working day.
 
-- Migration `2026-12-05_crm_activity_days.sql`: `crm.days_off.category` (`leave` | `activity`, default `leave`).
+- Migration `2026-12-06_crm_activity_days.sql`: `crm.days_off.category` (`leave` | `activity`, default `leave`).
   Activity rows are `kind = 'leave'`, so every working-day calculation, clash check, edit and cancel
   path already covers them. A CHECK makes activity always `approved`, never `emergency`, and always
   carry a `note` (the free-text description).

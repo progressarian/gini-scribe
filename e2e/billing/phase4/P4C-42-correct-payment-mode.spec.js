@@ -84,7 +84,10 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     });
     const audit = await one(
       `SELECT before->>'mode' AS was, after->>'mode' AS now, after->>'reason' AS reason
-         FROM billing_audit WHERE entity = 'payments' AND entity_id = $1`,
+         FROM billing_audit
+        WHERE entity = 'payments' AND entity_id = $1 AND action = 'update'
+        ORDER BY at DESC, id DESC
+        LIMIT 1`,
       [ids.first.paymentId],
     );
     expect(audit).toEqual({ was: "cash", now: "upi", reason: "Paid by UPI, entered as cash" });
@@ -120,7 +123,7 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     expect(recounted).toEqual({ expected: 500, difference: 0 });
   });
 
-  test("3. a correction needs a real change, a reference for card or UPI, and the right person", async () => {
+  test("3. a correction needs a real change and the right person; the reference is optional", async () => {
     await shifts.openShift({ opening_cash: 0 }, desk, db);
     const second = await paidBill("ModeRules", { mode: "cash", amount: 500 });
     await refused(
@@ -128,12 +131,6 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
       400,
       /already the payment's mode/,
       "no change",
-    );
-    await refused(
-      correctPaymentMode(second.paymentId, { mode: "card", reason: "Was card" }, desk, db),
-      400,
-      /needs its reference number/,
-      "card without reference",
     );
     await refused(
       correctPaymentMode(
@@ -146,6 +143,13 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
       /Only the person who took that payment/,
       "another desk",
     );
+    const corrected = await correctPaymentMode(
+      second.paymentId,
+      { mode: "card", reason: "Was card" },
+      desk,
+      db,
+    );
+    expect(corrected).toMatchObject({ mode: "card", reference: null });
   });
 
   test("4. the desk sees which payments it may correct and corrects through the API", async () => {
@@ -189,12 +193,11 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     await page.getByRole("button", { name: /^Correct .* payment$/ }).click();
     const form = page.getByRole("form", { name: "Correct how it was paid" });
     await form.getByRole("combobox", { name: /^Really paid by/ }).selectOption("upi");
-    await form.getByRole("combobox", { name: "UPI app" }).selectOption("paytm");
     await form.getByRole("textbox", { name: "Reference" }).fill(`UPI-S-${tag}`);
     await form.getByRole("textbox", { name: "Reason" }).fill("Paid by UPI, typed as cash");
     await form.getByRole("button", { name: "Save correction" }).click();
 
-    await expect(received).toContainText(`UPI · Paytm · UPI-S-${tag}`);
+    await expect(received).toContainText(`UPI · ICICI Bank · UPI-S-${tag}`);
     await expect(form).toHaveCount(0);
   });
 });

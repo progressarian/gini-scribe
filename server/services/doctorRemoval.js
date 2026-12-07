@@ -6,7 +6,7 @@ import { httpError, inTransaction } from "./billing/transaction.js";
 
 const REASON_MAX = 500;
 
-function cleanDoctorId(value) {
+export function cleanDoctorId(value) {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) throw httpError(400, "Choose a valid doctor");
   return id;
@@ -34,7 +34,7 @@ const shape = (row) => ({
   removed_reason: row.removed_reason,
 });
 
-async function lockDoctor(client, id) {
+export async function lockDoctor(client, id) {
   const { rows } = await client.query(
     `SELECT id, name, short_name, role, specialty, is_active, removed_at, removed_by,
             removed_reason
@@ -71,7 +71,7 @@ async function stillBooked(db, doctor) {
   };
 }
 
-async function audit(client, actorId, action, doctorId, details) {
+export async function audit(client, actorId, action, doctorId, details) {
   await client.query(
     `INSERT INTO audit_log (doctor_id, action, entity_type, entity_id, details)
      VALUES ($1, $2, 'doctor', $3, $4)`,

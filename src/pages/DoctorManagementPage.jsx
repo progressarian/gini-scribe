@@ -32,14 +32,15 @@ const offersSlotAccess = (doctor) =>
   hasAnyCapability(doctor.role, [CAP.RECEPTION_OPS, CAP.OBT_OPS]) &&
   !hasCapability(doctor.role, CAP.GHM_SLOT_ASSIGN);
 
-const hasSettings = (doctor) =>
-  offersSlotAccess(doctor) ||
-  doctor.role === "consultant" ||
-  doctor.is_chief ||
-  doctor.role === "obt" ||
-  doctor.can_assign_calls === true ||
-  doctor.role === "rx_mo" ||
-  isScheduled(doctor);
+const PIN_PATTERN = /^\d{4}$/;
+
+const digitsOnly = (value) => value.replace(/\D/g, "").slice(0, 4);
+
+const pinProblem = (pin, again) => {
+  if (!PIN_PATTERN.test(pin)) return "Enter a 4-digit PIN, numbers only.";
+  if (pin !== again) return "The two PINs don't match. Type the same PIN in both boxes.";
+  return null;
+};
 
 function RegistrationSetting({ doctor }) {
   const [value, setValue] = useState("");
@@ -245,6 +246,147 @@ function AssistsSetting({ doctor, consultants, onSaved }) {
   );
 }
 
+function PinResetSetting({ doctor }) {
+  const currentDoctorId = useAuthStore((s) => s.currentDoctor?.id);
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const [error, setError] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const self = currentDoctorId === doctor.id;
+
+  useEffect(() => {
+    setPin("");
+    setAgain("");
+    setError(null);
+    setConfirming(false);
+    setSaveError(null);
+  }, [doctor.id]);
+
+  const review = () => {
+    const problem = pinProblem(pin, again);
+    setError(problem);
+    if (problem) return;
+    setSaveError(null);
+    setConfirming(true);
+  };
+
+  const reset = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.put(`/api/doctors/${doctor.id}/pin`, { pin });
+      setConfirming(false);
+      setPin("");
+      setAgain("");
+      toast(
+        self
+          ? "Your login PIN was reset. Use the new PIN next time you log in."
+          : `${doctor.name}'s login PIN was reset. They were signed out and must log in with the new PIN.`,
+        "success",
+      );
+    } catch (err) {
+      setSaveError(err?.response?.data?.error || "The PIN could not be reset. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const invalid = error ? { "aria-invalid": true, "aria-describedby": "docmgmt-pin-error" } : {};
+
+  return (
+    <form
+      className="docmgmt-setting docmgmt-setting--pin"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        review();
+      }}
+    >
+      <div className="docmgmt-setting-text">
+        <h4 className="docmgmt-setting-title">Reset login PIN</h4>
+        <p className="docmgmt-hint">
+          Sets a new 4-digit PIN for {doctor.name}. The old PIN stops working straight away.
+        </p>
+        {error && (
+          <p id="docmgmt-pin-error" className="docmgmt-pin-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="docmgmt-setting-control">
+        <label className="docmgmt-pinfield">
+          <span>New PIN</span>
+          <input
+            type="password"
+            inputMode="numeric"
+            autoComplete="new-password"
+            maxLength={4}
+            value={pin}
+            disabled={saving}
+            onChange={(e) => {
+              setPin(digitsOnly(e.target.value));
+              setError(null);
+            }}
+            {...invalid}
+          />
+        </label>
+        <label className="docmgmt-pinfield">
+          <span>Confirm PIN</span>
+          <input
+            type="password"
+            inputMode="numeric"
+            autoComplete="new-password"
+            maxLength={4}
+            value={again}
+            disabled={saving}
+            onChange={(e) => {
+              setAgain(digitsOnly(e.target.value));
+              setError(null);
+            }}
+            {...invalid}
+          />
+        </label>
+        <button className="docmgmt-primary" type="submit" disabled={saving || !pin || !again}>
+          Reset PIN
+        </button>
+      </div>
+      <ConfirmModal
+        open={confirming}
+        title="Reset login PIN?"
+        variant="primary"
+        confirmLabel={saving ? "Resetting…" : "Reset PIN"}
+        busy={saving}
+        error={saveError}
+        onConfirm={reset}
+        onCancel={() => {
+          if (!saving) setConfirming(false);
+        }}
+        message={
+          <div className="docmgmt-pin-confirm">
+            <dl>
+              <div>
+                <dt>Staff member</dt>
+                <dd>{doctor.name}</dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>{staffRoleLabel(doctor.role)}</dd>
+              </div>
+            </dl>
+            <p>
+              {self
+                ? "Your old PIN stops working. You stay signed in here; use the new PIN next time you log in."
+                : "Their old PIN stops working and they are signed out on every device. Tell them the new PIN so they can log in again."}
+            </p>
+          </div>
+        }
+      />
+    </form>
+  );
+}
+
 function SettingsGroup({ title, hint, children }) {
   return (
     <section className="docmgmt-setgroup">
@@ -419,6 +561,9 @@ function SettingsTab({ doctor, consultants, onSaved }) {
           )}
         </SettingsGroup>
       )}
+      <SettingsGroup title="Login">
+        <PinResetSetting doctor={doctor} />
+      </SettingsGroup>
     </div>
   );
 }
@@ -715,10 +860,7 @@ export default function DoctorManagementPage() {
   const staff = doctorsList || [];
   const scheduledCount = staff.filter(isScheduled).length;
   const offCount = staff.filter((d) => offToday.has(d.id)).length;
-  const settingsShown = doctor ? hasSettings(doctor) : false;
-  const visibleTabs = TABS.filter(
-    (t) => (!t.scheduled || isScheduled(doctor)) && (t.id !== "settings" || settingsShown),
-  );
+  const visibleTabs = TABS.filter((t) => !t.scheduled || isScheduled(doctor));
   const activeTab = visibleTabs.some((t) => t.id === tab) ? tab : visibleTabs[0].id;
   const off = doctor ? offToday.get(doctor.id) : null;
 
@@ -905,7 +1047,7 @@ export default function DoctorManagementPage() {
                   <StaffOverview
                     doctor={doctor}
                     refresh={refresh}
-                    hasSettings={settingsShown}
+                    hasSettings
                     onEditSchedule={openEditSchedule}
                     onAddTimeOff={openAddTimeOff}
                     onSettings={() => setTab("settings")}

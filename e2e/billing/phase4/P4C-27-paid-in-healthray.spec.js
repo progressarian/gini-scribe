@@ -148,6 +148,9 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     await loginAs(page, "reception");
     await openBillTab(page, main.visit);
     await expect(pad(page).getByRole("button", { name: /^Take payment/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: nameOf("C26Main") })).toBeVisible({
+      timeout: 30000,
+    });
     await clearButton(page).click();
     const box = dialog(page);
     await expect(box).toContainText("Mark as paid in HealthRay?");
@@ -167,9 +170,8 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     await expect(mark).toBeDisabled();
     await expect(dialog(page)).toContainText("Choose how the patient paid");
     await paidBy(page).selectOption("card");
-    await expect(mark).toBeDisabled();
-    await dialog(page).getByLabel("Reference").fill("4242");
     await expect(mark).toBeEnabled();
+    await dialog(page).getByLabel("Reference").fill("4242");
     await mark.click();
     await expect(dialog(page)).toHaveCount(0);
     const done = pad(page).getByRole("button", { name: "✓ Paid in HealthRay — ₹2,150" });
@@ -181,7 +183,9 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     await expect(pad(page)).toContainText("made final");
     await expect(actions(page).getByRole("button", { name: "Finalise & print" })).toHaveCount(0);
 
+    const cleared = await bills.readBill(main.bill, db);
     await page.reload();
+    await page.getByRole("button", { name: `Open bill ${cleared.bill_no}` }).click();
     await expect(
       pad(page).getByRole("button", { name: "✓ Paid in HealthRay — ₹2,150" }),
     ).toBeDisabled();
@@ -218,19 +222,16 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     expect(audit.n).toBe(1);
   });
 
-  test("3. Finalise & print still works; the bill and the receipt say Paid in HealthRay", async ({
+  test("3. the cleared bill prints from Earlier bills; the bill and the receipt say Paid in HealthRay", async ({
     page,
   }) => {
-    await loginAs(page, "reception");
-    await openBillTab(page, main.visit);
-    await actions(page).getByRole("button", { name: "Finalise & print" }).click();
-    await expect.poll(async () => (await bills.readBill(main.bill, db)).status).toBe("final");
     const final = await bills.readBill(main.bill, db);
-    const href = await expectPdfInViewer(
-      page,
-      `/api/billing/bills/${main.bill}/bill.pdf`,
-      `Bill ${final.bill_no}`,
-    );
+    expect(final.status).toBe("final");
+    await loginAs(page, "reception");
+    const print = page.getByRole("button", { name: `Print bill ${final.bill_no}` });
+    await gotoReady(page, `${RECEPTION}?tab=bill&visit=${main.visit}`, () => print);
+    await print.click();
+    const href = await expectPdfInViewer(page, `/api/billing/bills/${main.bill}/bill.pdf`);
     const text = await pdfText(page, href);
     expect(text).toContain(final.bill_no);
     expect(text).toMatch(/PAID IN HEALTHRAY \( ₹ \) 2,150\.00/i);
@@ -335,8 +336,10 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     const fresh = await bills.readBill(stale.bill.id, db);
     for (const [data, message] of [
       [{ version: fresh.version }, /Choose how the patient paid in HealthRay/],
-      [{ version: fresh.version, paid_via: "card" }, /needs its reference number/],
-      [{ version: fresh.version, paid_via: "upi", reference: "U1" }, /Choose the UPI app/],
+      [
+        { version: fresh.version, paid_via: "neft", reference: "N1" },
+        /Choose how the patient paid in HealthRay/,
+      ],
     ]) {
       const response = await api.post(`/api/billing/bills/${stale.bill.id}/clear-healthray`, {
         data,

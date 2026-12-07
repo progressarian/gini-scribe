@@ -6,7 +6,13 @@ import pool from "../config/db.js";
 import { dbUrl, needsSsl } from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
-import { doctorRemovalSchema, loginSchema, refreshTokenSchema } from "../schemas/index.js";
+import {
+  doctorPinResetSchema,
+  doctorRemovalSchema,
+  loginSchema,
+  refreshTokenSchema,
+} from "../schemas/index.js";
+import { resetDoctorPin } from "../services/doctorPin.js";
 import { loginLimiter } from "../middleware/rateLimit.js";
 import { requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES, normalizeRole, ROLES } from "../../shared/permissions.js";
@@ -567,6 +573,13 @@ router.delete(
   "/doctors/:id/removal",
   admin,
   sendRemoval("Restore doctor", (req) => restoreDoctor(req.params.id, removalCtx(req))),
+);
+
+router.put(
+  "/doctors/:id/pin",
+  admin,
+  validate(doctorPinResetSchema),
+  sendRemoval("Reset PIN", (req) => resetDoctorPin(req.params.id, req.body, removalCtx(req))),
 );
 
 export default router;

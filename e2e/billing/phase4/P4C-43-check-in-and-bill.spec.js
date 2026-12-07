@@ -388,14 +388,11 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,250");
 
     await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
-    await expect(bill.getByRole("alert")).toContainText(
-      "Enter the transaction ID or earlier receipt number for HbA1c",
-    );
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     await bill.getByRole("radio", { name: "Card" }).check();
     const press = panel.getByRole("button", { name: "✓ Check in & collect ₹2,000" });
-    await expect(press).toBeDisabled();
+    await expect(press).toBeEnabled();
     await bill.getByLabel("Card reference").fill(`SCR-${tag}`);
     await press.click();
 
@@ -487,13 +484,13 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
           expectedTotal: 200000,
           split: [
             { mode: "card", amount: 100000, reference: `C-${tag}` },
-            { mode: "upi", upiApp: "paytm", amount: 100000 },
+            { mode: "neft", amount: 100000, reference: `N-${tag}` },
           ],
         },
         desk,
         db,
       ),
-    ).rejects.toMatchObject({ status: 400 });
+    ).rejects.toMatchObject({ status: 400, message: /Each part of a split is one of/ });
 
     const done = await arrival.commitArrivalBill(
       made.visit,
@@ -622,13 +619,10 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     const press = panel.getByRole("button", { name: "✓ Check in & collect ₹2,000" });
     await split.getByLabel("Part 1 amount").fill("1500");
     await expect(split.getByLabel("Part 2 amount")).toHaveValue("500");
-    await expect(press).toBeDisabled();
-    await expect(bill.getByRole("alert")).toHaveText("Enter the UPI reference number for part 2.");
-    await split.getByLabel("Part 2 reference").fill(`SU-${tag}`);
-    await expect(bill.getByRole("alert")).toHaveText("Choose the UPI app for part 2.");
-    await split.getByLabel("Part 2 UPI app").selectOption("bharatpe");
     await expect(split.getByRole("status")).toContainText("₹2,000 of ₹2,000 ✓");
     await expect(bill.getByRole("alert")).toHaveCount(0);
+    await expect(press).toBeEnabled();
+    await split.getByLabel("Part 2 reference").fill(`SU-${tag}`);
     await press.click();
 
     await expect.poll(() => checkedIn).toBe(1);
@@ -752,7 +746,6 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
       await split.getByLabel("Part 1 amount").fill("1200");
       await split.getByLabel("Part 2 amount").fill("800");
       await split.getByLabel("Part 2 reference").fill(`CU-${tag}`);
-      await split.getByLabel("Part 2 UPI app").selectOption("paytm");
       await expect(bill.getByText("Open your shift")).toHaveCount(0);
       await press.click();
       await expect.poll(() => checkedIn).toBe(1);
@@ -940,36 +933,34 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     ]);
   });
 
-  test("15. paid earlier / online is refused without a transaction ID or receipt number", async () => {
-    const made = await extraVisit(ids, "NoRef", { healthray: false });
-    await query(`UPDATE giniflow_visits SET current_status = 'checked_in' WHERE id = $1`, [
-      made.visit,
-    ]);
-    await expect(
-      arrival.commitArrivalBill(
+  test("15. paid earlier / online is taken with or without a transaction ID, and keeps one when given", async () => {
+    const commitPrepaid = async (label, reference) => {
+      const made = await extraVisit(ids, label, { healthray: false });
+      await query(`UPDATE giniflow_visits SET current_status = 'checked_in' WHERE id = $1`, [
+        made.visit,
+      ]);
+      const done = await arrival.commitArrivalBill(
         made.visit,
         {
           expectedTotal: 200000,
-          alreadyPaid: [{ itemId: ids.consultDoctorNew, source: "prepaid" }],
+          alreadyPaid: [
+            {
+              itemId: ids.consultDoctorNew,
+              source: "prepaid",
+              ...(reference ? { reference } : {}),
+            },
+          ],
         },
         desk,
         db,
-      ),
-    ).rejects.toMatchObject({ status: 400 });
-    const done = await arrival.commitArrivalBill(
-      made.visit,
-      {
-        expectedTotal: 200000,
-        alreadyPaid: [
-          { itemId: ids.consultDoctorNew, source: "prepaid", reference: `UTR15-${tag}` },
-        ],
-      },
-      desk,
-      db,
-    );
-    const paid = await one(`SELECT p.mode, p.reference FROM payments p WHERE p.bill_id = $1`, [
-      done.billId,
-    ]);
-    expect(paid).toEqual({ mode: "prepaid", reference: `UTR15-${tag}` });
+      );
+      expect(done.status).toBe("final");
+      return one(`SELECT p.mode, p.reference FROM payments p WHERE p.bill_id = $1`, [done.billId]);
+    };
+    expect(await commitPrepaid("NoRef", null)).toEqual({ mode: "prepaid", reference: null });
+    expect(await commitPrepaid("WithRef", `UTR15-${tag}`)).toEqual({
+      mode: "prepaid",
+      reference: `UTR15-${tag}`,
+    });
   });
 });

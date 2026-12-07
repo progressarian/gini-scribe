@@ -65,6 +65,10 @@ export const TAKE_MODE_LABEL = PAYMENT_MODE_LABEL;
 
 export const SHIFT_MODE_LABEL = { ...TAKE_MODE_LABEL, [NEFT_MODE]: NEFT_LABEL };
 
+export const PAY_LATER_MODE = "pay_later";
+
+export const PAY_LATER_LABEL = "Pay later";
+
 export const needsUpiApp = (mode) => mode === UPI_MODE;
 
 export const HEALTHRAY_LABEL = "Paid in HealthRay";
