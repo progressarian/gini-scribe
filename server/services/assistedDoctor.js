@@ -48,30 +48,24 @@ export async function chiefDeskOwner(actorId, db = pool) {
   return assisted?.chief ? assisted.id : actorId;
 }
 
-export async function isAssignedPatient(patientId, moId, { today = false } = {}, db = pool) {
+export async function isAssignedPatient(patientId, moId, db = pool) {
   if (!patientId || !moId) return false;
   const { rows } = await db.query(
     `SELECT EXISTS (
-       SELECT 1 FROM giniflow_visits v
-        WHERE v.patient_id = $1
-          AND v.rx_mo_id = $2
-          AND (NOT $3 OR v.visit_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
+       SELECT 1 FROM giniflow_visits v WHERE v.patient_id = $1 AND v.rx_mo_id = $2
      ) AS ok`,
-    [patientId, moId, today],
+    [patientId, moId],
   );
   return rows[0].ok;
 }
 
-export async function isAssignedVisit(visitId, moId, { today = false } = {}, db = pool) {
+export async function isAssignedVisit(visitId, moId, db = pool) {
   if (!visitId || !moId) return false;
   const { rows } = await db.query(
     `SELECT EXISTS (
-       SELECT 1 FROM giniflow_visits v
-        WHERE v.id::text = $1
-          AND v.rx_mo_id = $2
-          AND (NOT $3 OR v.visit_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
+       SELECT 1 FROM giniflow_visits v WHERE v.id::text = $1 AND v.rx_mo_id = $2
      ) AS ok`,
-    [String(visitId), moId, today],
+    [String(visitId), moId],
   );
   return rows[0].ok;
 }

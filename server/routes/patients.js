@@ -20,6 +20,7 @@ import {
 import { requireDoctor, requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import { patientDirectory } from "../services/patientDirectory.js";
+import { patientSearchCondition } from "../services/patientSearch.js";
 import { getGenieDb } from "../services/genieImport.js";
 import { ownFu } from "../services/ghmDayWindow.js";
 import {
@@ -57,33 +58,11 @@ router.get("/patients", async (req, res) => {
     const conditions = [];
     const params = [];
     let idx = 1;
-    if (q) {
-      const trimmed = String(q).trim();
-      // Exact-match short-circuit: file_no/phone/abha_id are unique identifiers,
-      // so a full paste of one should return only that patient (not substring matches).
-      const exactHit = await pool.query(
-        `SELECT 1 FROM patients WHERE file_no = $1 OR phone = $1 OR $1 = ANY(alt_phone) OR abha_id = $1 LIMIT 1`,
-        [trimmed],
-      );
-      if (exactHit.rowCount > 0) {
-        conditions.push(
-          `(p.file_no = $${idx} OR p.phone = $${idx} OR $${idx} = ANY(p.alt_phone) OR p.abha_id = $${idx})`,
-        );
-        params.push(trimmed);
-        idx++;
-      } else {
-        conditions.push(
-          `(p.name ILIKE $${idx} OR p.phone LIKE $${idx} OR p.file_no ILIKE $${idx} OR p.abha_id ILIKE $${idx}
-            OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.alt_phone, '{}')) alt WHERE alt LIKE $${idx})
-            OR EXISTS (
-              SELECT 1 FROM appointments a
-               WHERE a.patient_id = p.id
-                 AND (a.file_no ILIKE $${idx} OR a.patient_name ILIKE $${idx} OR a.phone LIKE $${idx})
-            ))`,
-        );
-        params.push(`%${trimmed}%`);
-        idx++;
-      }
+    const search = await patientSearchCondition(q, idx);
+    if (search) {
+      conditions.push(search.sql);
+      params.push(...search.params);
+      idx += search.params.length;
     }
     if (staff) {
       conditions.push(

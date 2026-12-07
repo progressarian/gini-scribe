@@ -152,7 +152,7 @@ export async function assistedPatientGuard(req, res, next) {
       const raw = rule.visitParam(req);
       const visitId = uuid(raw);
       if (!visitId) return raw ? deny(res) : next();
-      const allowed = await isAssignedVisit(visitId, moId, { today: !READS.has(req.method) });
+      const allowed = await isAssignedVisit(visitId, moId);
       return allowed ? next() : deny(res);
     }
     if (rule.list) {
@@ -165,13 +165,12 @@ export async function assistedPatientGuard(req, res, next) {
     if (rule.methods && !rule.methods.includes(req.method)) return deny(res);
     if (rule.visit) {
       const visitId = await rule.visit(segments);
-      const allowed =
-        !!visitId && (await isAssignedVisit(visitId, moId, { today: !READS.has(req.method) }));
+      const allowed = !!visitId && (await isAssignedVisit(visitId, moId));
       return allowed ? next() : deny(res);
     }
     const patientId = await rule.patient(segments);
     if (!patientId) return deny(res);
-    const allowed = await isAssignedPatient(patientId, moId, { today: !READS.has(req.method) });
+    const allowed = await isAssignedPatient(patientId, moId);
     return allowed ? next() : deny(res);
   } catch (e) {
     next(e);
