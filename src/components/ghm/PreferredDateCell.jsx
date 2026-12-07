@@ -19,7 +19,15 @@ const shortDate = (iso) =>
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export default function PreferredDateCell({ value, patientId, doctor, disabled, title, onChange }) {
+export default function PreferredDateCell({
+  value,
+  patientId,
+  doctor,
+  mode,
+  disabled,
+  title,
+  onChange,
+}) {
   const queryClient = useQueryClient();
   const today = todayIst();
   const day = value ? String(value).slice(0, 10) : "";
@@ -30,7 +38,9 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
-  const month = useFollowUpLoad({ ...monthRange(view), patientId, doctor, enabled: open });
+  const online = mode === "online";
+  const noun = online ? "online follow-up" : "follow-up";
+  const month = useFollowUpLoad({ ...monthRange(view), patientId, doctor, mode, enabled: open });
 
   const close = useCallback((returnFocus) => {
     setOpen(false);
@@ -47,7 +57,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
   const bookedOn = async (iso) => {
     try {
       const load = await queryClient.fetchQuery(
-        followUpLoadQuery({ from: iso, to: iso, patientId, doctor }),
+        followUpLoadQuery({ from: iso, to: iso, patientId, doctor, mode }),
       );
       return { count: load.days?.[iso] || 0, limits: load.limits || {} };
     } catch {
@@ -61,7 +71,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
     const { count, limits } = await bookedOn(iso);
     if (limits.maxPerDay && count >= limits.maxPerDay) {
       toast(
-        `${shortDate(iso)} is full — ${plural(count, "follow-up")} booked (max ${limits.maxPerDay} a day). Pick another date.`,
+        `${shortDate(iso)} is full — ${plural(count, noun)} booked (max ${limits.maxPerDay} a day). Pick another date.`,
         "error",
         8000,
       );
@@ -69,7 +79,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
     }
     if (limits.allowedPerDay && count + 1 > limits.allowedPerDay) {
       toast(
-        `${shortDate(iso)} already has ${plural(count, "follow-up")} — the allowed number is ${limits.allowedPerDay} a day. You can still book it.`,
+        `${shortDate(iso)} already has ${plural(count, noun)} — the allowed number is ${limits.allowedPerDay} a day. You can still book it.`,
         "warn",
         8000,
       );
@@ -90,7 +100,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
         className={`pref-date__btn${day ? "" : " is-empty"}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Preferred date: ${day ? shortDate(day) : "not set"}. Show follow-ups booked per date`}
+        aria-label={`Preferred date: ${day ? shortDate(day) : "not set"}. Show ${noun}s booked per date`}
         disabled={disabled}
         title={title}
         onClick={toggle}
@@ -111,6 +121,7 @@ export default function PreferredDateCell({ value, patientId, doctor, disabled, 
       )}
       {open && (
         <FollowUpCalendar
+          mode={mode}
           anchorRef={triggerRef}
           popoverRef={popoverRef}
           value={day}

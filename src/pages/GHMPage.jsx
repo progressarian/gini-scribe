@@ -121,7 +121,7 @@ import { qk } from "../queries/keys";
 import { useGhmLive } from "../queries/hooks/useGhmLive";
 import { toast } from "../stores/uiStore";
 import { visitStatus } from "../lib/visitStatus.js";
-import { isEarlierVisitDue, isNewVisitType } from "../../shared/patientLists.js";
+import { isEarlierVisitDue, isNewVisitType, isOnlineRow } from "../../shared/patientLists.js";
 import { isInvestigationVisit, LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
 import RegistrationIdentityFields, {
   EMPTY_IDENTITY,
@@ -615,6 +615,8 @@ const SUMMARY_BUCKET = {
 };
 
 const NO_SLOT_ACCESS = "Only staff with time slot access can change this.";
+const ONLINE_NO_SLOT = "Not needed — online";
+const ONLINE_SLOT_HINT = "Online visits are seen when the doctor is free, so no time slot is set.";
 
 const IST_DAY = { timeZone: "Asia/Kolkata", day: "numeric", month: "short" };
 
@@ -937,7 +939,11 @@ const bookingStatusOptions = (row) => {
     return BOOKING_STATUSES.map((o) =>
       o.value === "booked" ? { ...o, label: "Booked — date passed", color: "amber" } : o,
     );
-  if (row.booking_status === "booked" || (past ? row.preferred_time_slot : row.time_slot))
+  if (
+    row.booking_status === "booked" ||
+    isOnlineRow(row) ||
+    (past ? row.preferred_time_slot : row.time_slot)
+  )
     return BOOKING_STATUSES;
   const title = past ? "Choose a time slot first." : "Allocate a time slot first.";
   return BOOKING_STATUSES.map((o) => (o.value === "booked" ? { ...o, disabled: true, title } : o));
@@ -1271,7 +1277,7 @@ export function NewAppointmentModal({
     if (!/^[A-Za-z.\s'-]+$/.test(name)) return setErr("Patient name should contain letters only");
     if (!form.doctor_name) return setErr("Please select a doctor");
     if (!form.appointment_date) return setErr("Please select a date");
-    if (canPickSlot && !form.time_slot) return setErr("Select a time slot");
+    if (canPickSlot && !isOnlineRow(form) && !form.time_slot) return setErr("Select a time slot");
     // Phone is optional, but if entered must be exactly 10 digits
     if (form.phone && !/^\d{10}$/.test(form.phone))
       return setErr("Mobile number must be exactly 10 digits");
@@ -1513,15 +1519,21 @@ export function NewAppointmentModal({
                 />
               </label>
               <label className="fld">
-                <span>{canPickSlot ? "Time Slot *" : "Time Slot"}</span>
+                <span>{canPickSlot && !isOnlineRow(form) ? "Time Slot *" : "Time Slot"}</span>
                 <select
-                  value={form.time_slot}
+                  value={isOnlineRow(form) ? "" : form.time_slot}
                   onChange={(e) => pickSlot(e.target.value)}
-                  disabled={!canPickSlot}
-                  title={canPickSlot ? undefined : NO_SLOT_ACCESS}
+                  disabled={!canPickSlot || isOnlineRow(form)}
+                  title={
+                    isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
+                  }
                 >
                   <option value="">
-                    {canPickSlot ? "— Select slot" : "Set later by slot staff"}
+                    {isOnlineRow(form)
+                      ? ONLINE_NO_SLOT
+                      : canPickSlot
+                        ? "— Select slot"
+                        : "Set later by slot staff"}
                   </option>
                   {slotOptions(availSlots, slotCatalog).map((s) => (
                     <option key={s.slot_label} value={s.slot_label} disabled={!s.available}>
@@ -1753,7 +1765,7 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
         age: form.dob ? "" : form.age,
         sex: form.sex,
         appointment_date: form.appointment_date,
-        ...(canPickSlot
+        ...(canPickSlot && !isOnlineRow(form)
           ? { time_slot: form.time_slot, over_limit_reason: form.over_limit_reason || null }
           : null),
         doctor_name: form.doctor_name,
@@ -1831,12 +1843,14 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
               <label className="fld">
                 <span>Time Slot</span>
                 <select
-                  value={form.time_slot}
+                  value={isOnlineRow(form) ? "" : form.time_slot}
                   onChange={(e) => pickSlot(e.target.value)}
-                  disabled={!canPickSlot}
-                  title={canPickSlot ? undefined : NO_SLOT_ACCESS}
+                  disabled={!canPickSlot || isOnlineRow(form)}
+                  title={
+                    isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
+                  }
                 >
-                  <option value="">— Select slot</option>
+                  <option value="">{isOnlineRow(form) ? ONLINE_NO_SLOT : "— Select slot"}</option>
                   {slotList.map((s) => (
                     <option
                       key={s.value}
@@ -4706,6 +4720,7 @@ export default function GHMPage() {
                                 value={row.preferred_date}
                                 patientId={row.patient_id}
                                 doctor={row.preferred_doctor || row.doctor_name}
+                                mode={isOnlineRow(row) ? "online" : "physical"}
                                 onChange={(v) => changePreferredDate(row, v)}
                                 disabled={rowLocked}
                                 title={lockTitle}
@@ -4713,21 +4728,33 @@ export default function GHMPage() {
                             </td>
 
                             <td>
-                              <Dropdown
-                                value={row.preferred_time_slot || ""}
-                                options={preferredTimeOptions(
-                                  row,
-                                  slotsFromSchedule
-                                    ? scheduleSlots[`${slotDoctor(row)}|${slotCountDate(row)}`]
-                                    : null,
-                                  slotCounts,
-                                )}
-                                onChange={(v) => pickTimeSlot(row, v)}
-                                disabled={!canAssignSlots || rowLocked}
-                                title={lockTitle || (canAssignSlots ? undefined : NO_SLOT_ACCESS)}
-                                variant="cell"
-                                ariaLabel="Preferred time"
-                              />
+                              {isOnlineRow(row) ? (
+                                <Dropdown
+                                  value=""
+                                  options={[{ value: "", label: ONLINE_NO_SLOT }]}
+                                  onChange={() => {}}
+                                  disabled
+                                  title={ONLINE_SLOT_HINT}
+                                  variant="cell"
+                                  ariaLabel="Preferred time: not needed for an online visit"
+                                />
+                              ) : (
+                                <Dropdown
+                                  value={row.preferred_time_slot || ""}
+                                  options={preferredTimeOptions(
+                                    row,
+                                    slotsFromSchedule
+                                      ? scheduleSlots[`${slotDoctor(row)}|${slotCountDate(row)}`]
+                                      : null,
+                                    slotCounts,
+                                  )}
+                                  onChange={(v) => pickTimeSlot(row, v)}
+                                  disabled={!canAssignSlots || rowLocked}
+                                  title={lockTitle || (canAssignSlots ? undefined : NO_SLOT_ACCESS)}
+                                  variant="cell"
+                                  ariaLabel="Preferred time"
+                                />
+                              )}
                             </td>
 
                             <td>

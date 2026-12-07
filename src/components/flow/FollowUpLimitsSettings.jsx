@@ -5,6 +5,19 @@ import { useFollowUpLimits, useSaveFollowUpLimits } from "../../queries/hooks/us
 const MAX_LIMIT = 10000;
 const textOf = (n) => (n == null ? "" : String(n));
 
+const GROUPS = [
+  { key: "physical", legend: "Physical visits", prefix: "", id: "fset-follow-up" },
+  { key: "online", legend: "Online visits", prefix: "Online ", id: "fset-follow-up-online" },
+];
+
+const formOf = (limits) => ({
+  physical: { allowed: textOf(limits?.allowedPerDay), max: textOf(limits?.maxPerDay) },
+  online: {
+    allowed: textOf(limits?.online?.allowedPerDay),
+    max: textOf(limits?.online?.maxPerDay),
+  },
+});
+
 function parseLimit(text, label) {
   const trimmed = text.trim();
   if (!trimmed) return { value: null };
@@ -15,39 +28,81 @@ function parseLimit(text, label) {
   return { value: n };
 }
 
+function parsePair(pair, prefix) {
+  const allowed = parseLimit(pair.allowed, `${prefix}Allowed per day`);
+  const max = parseLimit(pair.max, `${prefix}Max per day`);
+  const errors = { allowed: allowed.error, max: max.error };
+  if (!errors.allowed && !errors.max && allowed.value && max.value && allowed.value > max.value) {
+    errors.allowed = `${prefix}Allowed per day can't be more than ${prefix}Max per day.`;
+  }
+  return { value: { allowedPerDay: allowed.value, maxPerDay: max.value }, errors };
+}
+
+function LimitInput({ id, label, value, error, disabled, onChange }) {
+  return (
+    <div className="fset__field fset__field--limit">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="jb-assign"
+        type="number"
+        inputMode="numeric"
+        min="1"
+        max={MAX_LIMIT}
+        placeholder="No limit"
+        disabled={disabled}
+        value={value}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {error && (
+        <small className="fset__error" id={`${id}-error`}>
+          {error}
+        </small>
+      )}
+    </div>
+  );
+}
+
 export default function FollowUpLimitsSettings() {
   const { data: limits, isLoading, isError, refetch } = useFollowUpLimits();
   const save = useSaveFollowUpLimits();
-  const [form, setForm] = useState({ allowed: "", max: "" });
+  const [form, setForm] = useState(formOf(null));
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
-    if (limits) setForm({ allowed: textOf(limits.allowedPerDay), max: textOf(limits.maxPerDay) });
+    if (limits) setForm(formOf(limits));
   }, [limits]);
 
+  const saved = formOf(limits);
   const dirty =
     !!limits &&
-    (form.allowed.trim() !== textOf(limits.allowedPerDay) ||
-      form.max.trim() !== textOf(limits.maxPerDay));
+    GROUPS.some(
+      ({ key }) =>
+        form[key].allowed.trim() !== saved[key].allowed || form[key].max.trim() !== saved[key].max,
+    );
+
+  const setField = (group, field, value) =>
+    setForm((f) => ({ ...f, [group]: { ...f[group], [field]: value } }));
 
   const submit = (e) => {
     e.preventDefault();
-    const allowed = parseLimit(form.allowed, "Allowed per day");
-    const max = parseLimit(form.max, "Max per day");
-    const next = { allowed: allowed.error, max: max.error };
-    if (!next.allowed && !next.max && allowed.value && max.value && allowed.value > max.value) {
-      next.allowed = "Allowed per day can't be more than Max per day.";
-    }
+    const physical = parsePair(form.physical, "");
+    const online = parsePair(form.online, "Online ");
+    const next = { physical: physical.errors, online: online.errors };
     setErrors(next);
-    if (next.allowed || next.max) return;
+    if (GROUPS.some(({ key }) => next[key].allowed || next[key].max)) return;
     save.mutate(
-      { allowedPerDay: allowed.value, maxPerDay: max.value },
+      { ...physical.value, online: online.value },
       {
         onSuccess: () => toast("Follow-up limits saved", "success"),
         onError: (err) => toast(err?.response?.data?.error || "Could not save the limits", "error"),
       },
     );
   };
+
+  const busy = isLoading || save.isPending;
 
   return (
     <section className="flow-card fset__section" aria-labelledby="fset-follow-up-title">
@@ -57,9 +112,10 @@ export default function FollowUpLimitsSettings() {
         </h2>
       </div>
       <p className="fset__cardsub">
-        How many follow-up visits doctors can book on one date, across the whole hospital. Above the
-        allowed number the doctor sees a warning but can still book. At the maximum the date is
-        closed for new follow-ups. Leave a box empty for no limit.
+        How many follow-up visits can be booked on one date, across the whole hospital. Physical and
+        online visits are counted separately. Above the allowed number staff see a warning but can
+        still book. At the maximum the date is closed for new follow-ups. Leave a box empty for no
+        limit.
       </p>
       {isError ? (
         <p className="fset__hint" role="alert">
@@ -69,57 +125,32 @@ export default function FollowUpLimitsSettings() {
           </button>
         </p>
       ) : (
-        <form className="fset__machine-grid fset__limits" onSubmit={submit} noValidate>
-          <div className="fset__field fset__field--limit">
-            <label htmlFor="fset-follow-up-allowed">Allowed per day</label>
-            <input
-              id="fset-follow-up-allowed"
-              className="jb-assign"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max={MAX_LIMIT}
-              placeholder="No limit"
-              disabled={isLoading || save.isPending}
-              value={form.allowed}
-              aria-invalid={!!errors.allowed}
-              aria-describedby={errors.allowed ? "fset-follow-up-allowed-error" : undefined}
-              onChange={(e) => setForm((f) => ({ ...f, allowed: e.target.value }))}
-            />
-            {errors.allowed && (
-              <small className="fset__error" id="fset-follow-up-allowed-error">
-                {errors.allowed}
-              </small>
-            )}
-          </div>
-          <div className="fset__field fset__field--limit">
-            <label htmlFor="fset-follow-up-max">Max per day</label>
-            <input
-              id="fset-follow-up-max"
-              className="jb-assign"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max={MAX_LIMIT}
-              placeholder="No limit"
-              disabled={isLoading || save.isPending}
-              value={form.max}
-              aria-invalid={!!errors.max}
-              aria-describedby={errors.max ? "fset-follow-up-max-error" : undefined}
-              onChange={(e) => setForm((f) => ({ ...f, max: e.target.value }))}
-            />
-            {errors.max && (
-              <small className="fset__error" id="fset-follow-up-max-error">
-                {errors.max}
-              </small>
-            )}
-          </div>
+        <form className="fset__limits-form" onSubmit={submit} noValidate>
+          {GROUPS.map(({ key, legend, id }) => (
+            <fieldset key={key} className="fset__limits-group">
+              <legend className="fset__limits-legend">{legend}</legend>
+              <div className="fset__machine-grid fset__limits">
+                <LimitInput
+                  id={`${id}-allowed`}
+                  label="Allowed per day"
+                  value={form[key].allowed}
+                  error={errors[key]?.allowed}
+                  disabled={busy}
+                  onChange={(v) => setField(key, "allowed", v)}
+                />
+                <LimitInput
+                  id={`${id}-max`}
+                  label="Max per day"
+                  value={form[key].max}
+                  error={errors[key]?.max}
+                  disabled={busy}
+                  onChange={(v) => setField(key, "max", v)}
+                />
+              </div>
+            </fieldset>
+          ))}
           <div className="fset__limits-actions">
-            <button
-              className="flow-btn flow-btn-primary"
-              type="submit"
-              disabled={isLoading || save.isPending || !dirty}
-            >
+            <button className="flow-btn flow-btn-primary" type="submit" disabled={busy || !dirty}>
               {save.isPending ? "Saving…" : "Save limits"}
             </button>
           </div>

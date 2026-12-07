@@ -62,6 +62,8 @@ import { BOOKING_HOME_SAMPLE_SQL } from "../services/giniflow/homeCollection.js"
 import { homeSamplesReady } from "../services/giniflow/homeSampleRecords.js";
 import { followBookingTag } from "../services/giniflow/labSite.js";
 import { ghmSlotsFromSchedule } from "../services/giniflow/floorSettings.js";
+import { assertOnlineRoom } from "../services/giniflow/followUpLoad.js";
+import { isOnlineRow } from "../../shared/patientLists.js";
 import { isWithin3VisitType } from "../../shared/slotCapacity.js";
 import {
   checkNewPatientIdentity,
@@ -1802,7 +1804,11 @@ router.post("/ghm-appointments", async (req, res) => {
       return res
         .status(400)
         .json({ error: "patient_name, appointment_date, doctor_name required" });
-    if (!String(time_slot || "").trim() && (await canAssignSlots(req.doctor)))
+    if (
+      !isOnlineRow({ appointment_type }) &&
+      !String(time_slot || "").trim() &&
+      (await canAssignSlots(req.doctor))
+    )
       return res.status(400).json({ error: "Select a time slot before booking." });
 
     const booked_by_name = String(bookedByInput || "").trim() || claimant(req).name || null;
@@ -2262,6 +2268,17 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       return res.status(400).json({ error: `Unknown category: ${req.body.patient_category}` });
     }
 
+    const onlineRow =
+      "appointment_type" in req.body
+        ? isOnlineRow(req.body)
+        : ["preferred_date", "booking_status", "time_slot", "preferred_time_slot"].some(
+            (k) => k in req.body,
+          ) &&
+          isOnlineRow(
+            (await pool.query("SELECT appointment_type FROM appointments WHERE id=$1", [id]))
+              .rows[0],
+          );
+
     if (req.body.preferred_date) {
       const { rows: booked } = await pool.query(
         "SELECT doctor_id, doctor_name, preferred_doctor FROM appointments WHERE id=$1",
@@ -2281,6 +2298,20 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
         return res.status(400).json({
           error: `${doctorName} does not see patients on ${day}. Pick another preferred date.`,
         });
+      }
+      if (onlineRow) {
+        const { rows: who } = await pool.query("SELECT patient_id FROM appointments WHERE id=$1", [
+          id,
+        ]);
+        try {
+          await assertOnlineRoom(pool, {
+            date: String(req.body.preferred_date).slice(0, 10),
+            patientId: who[0]?.patient_id,
+          });
+        } catch (e) {
+          if (e.status === 409) return res.status(409).json({ error: e.message });
+          throw e;
+        }
       }
     }
 
@@ -2346,7 +2377,8 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
     if (
       "booking_status" in req.body ||
       "time_slot" in req.body ||
-      "preferred_time_slot" in req.body
+      "preferred_time_slot" in req.body ||
+      (onlineRow && "preferred_date" in req.body)
     ) {
       const cur = await pool.query(
         `SELECT time_slot, preferred_time_slot, booking_status,
@@ -2362,13 +2394,18 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
         (slotField in req.body ? req.body[slotField] : cur.rows[0]?.[slotField]) || "",
       ).trim();
       const wasBooked = cur.rows[0]?.booking_status === "booked";
-      if (req.body.booking_status === "booked" && !wasBooked && !slot)
+      if (req.body.booking_status === "booked" && !wasBooked && !slot && !onlineRow)
         return res.status(400).json({
           error: past
             ? "Choose the patient's time slot before marking them booked."
             : "Allocate a time slot before marking this patient booked.",
         });
-      if (slotField in req.body && !("booking_status" in req.body)) {
+      if (onlineRow && "preferred_date" in req.body && !("booking_status" in req.body)) {
+        const date = String(req.body.preferred_date || "").trim();
+        if (date && !wasBooked) req.body.booking_status = "booked";
+        if (!date && wasBooked && past) req.body.booking_status = "";
+        if ("booking_status" in req.body) sentKeys.add("booking_status");
+      } else if (!onlineRow && slotField in req.body && !("booking_status" in req.body)) {
         if (slot && !wasBooked) req.body.booking_status = "booked";
         if (!slot && wasBooked) req.body.booking_status = "";
         if ("booking_status" in req.body) sentKeys.add("booking_status");

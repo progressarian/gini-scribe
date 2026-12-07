@@ -59,6 +59,18 @@
   text-transform: uppercase;
   color: var(--fu-ink3);
 }
+.fu-cal--online {
+  border-top: 3px solid var(--fu-blu);
+}
+.fu-cal__mode {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--fu-blu-l);
+  color: var(--fu-blu-d);
+  letter-spacing: 0.04em;
+}
 .fu-cal__month {
   margin: 2px 0 0;
   font-size: 16px;

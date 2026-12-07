@@ -74,6 +74,7 @@ function labelOf(dayNumber, monthName, s) {
 }
 
 export default function FollowUpCalendar({
+  mode,
   anchorRef,
   popoverRef,
   value,
@@ -99,6 +100,8 @@ export default function FollowUpCalendar({
   const weeks = weeksOf(view);
   const context = { counts, limits, minDate, value, offWeekdays, openDates };
   const hasLimits = !!(limits?.allowedPerDay || limits?.maxPerDay);
+  const online = mode === "online";
+  const heading = online ? "Online follow-ups booked" : "Follow-ups booked";
 
   useEffect(() => {
     const target =
@@ -134,10 +137,17 @@ export default function FollowUpCalendar({
 
   return (
     <AnchoredPopover anchorRef={anchorRef} popoverRef={popoverRef} gap={6} align="right">
-      <div className="fu-cal" role="dialog" aria-label="Follow-ups booked per date">
+      <div
+        className={`fu-cal${online ? " fu-cal--online" : ""}`}
+        role="dialog"
+        aria-label={`${heading} per date`}
+      >
         <header className="fu-cal__head">
           <div>
-            <p className="fu-cal__eyebrow">Follow-ups booked</p>
+            <p className="fu-cal__eyebrow">
+              {heading}
+              {online && <span className="fu-cal__mode">Online</span>}
+            </p>
             <h3 className="fu-cal__month" aria-live="polite">
               {monthName} {view.y}
             </h3>
