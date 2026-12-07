@@ -99,6 +99,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
     consultationId: consultationIdOverride = null,
     clientInitiated = false,
     overwrite = false,
+    editedVisitDate = null,
   } = opts;
 
   if (!pid) throw new Error("savePrescriptionForVisit: missing patient id");
@@ -121,7 +122,9 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
     consultationId = con.rows[0]?.id || null;
   }
 
-  const existing = await findExistingPrescription(pool, pid, consultationId, source);
+  const existing = editedVisitDate
+    ? null
+    : await findExistingPrescription(pool, pid, consultationId, source);
   if (existing) {
     if (!overwrite) {
       return {
@@ -194,7 +197,14 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
   const doctorSegment = doctorLabel
     ? ` — ${/^dr\.?\s/i.test(doctorLabel) ? doctorLabel : `Dr. ${doctorLabel}`}`
     : "";
-  const title = `Prescription${doctorSegment} — Visit — ${dateLabel} ${timeLabel}`;
+  const title = editedVisitDate
+    ? `Prescription${doctorSegment} — Visit — ${editedVisitDate} — Edited ${dateLabel} ${timeLabel}`
+    : `Prescription${doctorSegment} — Visit — ${dateLabel} ${timeLabel}`;
+  const notes = editedVisitDate
+    ? `Edited prescription for the visit of ${editedVisitDate}`
+    : clientInitiated
+      ? "Generated on visit completion"
+      : null;
 
   const ins = await pool.query(
     `INSERT INTO documents
@@ -209,9 +219,9 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
       t(title, 200),
       t(fileName, 200),
       source,
-      clientInitiated ? "Generated on visit completion" : null,
+      notes,
       JSON.stringify(data),
-      data.rxDate || null,
+      editedVisitDate ? dateLabel : data.rxDate || null,
     ],
   );
   const docRow = ins.rows[0];
@@ -256,7 +266,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
     await pool.query("DELETE FROM documents WHERE id=$1", [docRow.id]);
     throw new Error(`Could not store the regenerated prescription (${uploadError})`);
   }
-  if (!uploadError) {
+  if (!uploadError && !editedVisitDate) {
     await pool.query(
       `DELETE FROM documents
         WHERE patient_id = $1

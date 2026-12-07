@@ -54,6 +54,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
+import QueueSkeleton from "../../components/giniflow/QueueSkeleton";
 import ReportsList from "../../components/giniflow/ReportsList";
 import "../../styles/giniflow-station.css";
 import StationDateFilter, {
@@ -1144,7 +1145,7 @@ export default function MoStationPage() {
             <StationDateFilter date={date} today={today} onDate={setDate} />
           </div>
           <StationPastDayBanner date={date} onToday={() => setDate("")} />
-          {isLoading && <div className="sq-foot">Loading…</div>}
+          {isLoading && <QueueSkeleton />}
           {GROUPS.map((g) => {
             const rows = queue?.[g.key] || [];
             if (!rows.length) return null;
@@ -1218,7 +1219,7 @@ export default function MoStationPage() {
           {!isLoading &&
             !GROUPS.some((g) => (queue?.[g.key] || []).length) &&
             !(queue?.otherConsultants || []).length && (
-              <div className="sq-foot">
+              <div className="sq-empty" role="status">
                 {searching
                   ? `Nobody on the floor ${onDay(date)} matches "${queue.query}".`
                   : date
