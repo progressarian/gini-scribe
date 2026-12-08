@@ -49,6 +49,12 @@ import { listSchemes, isKnownScheme } from "../services/patientSchemes.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
 import { resolveAppointmentId, opensLead } from "../services/ghmLead.js";
 import { noteGhmEdit, signalGhm } from "../services/ghmLive.js";
+import {
+  REPORTING_MAP,
+  SHEET_BOOKING_FIELDS,
+  sheetBookingLive,
+  syncSheetBooking,
+} from "../services/ghmSheetBooking.js";
 import { canAssignSlots } from "../services/obtAssignments.js";
 import {
   missedCte,
@@ -80,35 +86,6 @@ const patientOf = async (rawId) => {
   if (id < 0) return -id;
   const r = await pool.query("SELECT patient_id FROM appointments WHERE id=$1", [id]);
   return r.rows[0]?.patient_id ?? null;
-};
-
-// Slot → reporting time mapping (from Slotsday sheet). Report 2 hours after
-// the booked slot, except late afternoon where the sheet tapers it (3 PM and
-// 3:30 PM) and the last two slots, which carry no entry and fall through to
-// the slot's own time.
-//
-// The four hour-long midday labels were retired on 2026-08-21 when the clinic
-// day moved to 30-minute slots. They stay listed because whatsapp-preview is
-// also called for appointments booked before that change.
-const REPORTING_MAP = {
-  "9:30 AM to 10 AM": "11:30 AM to 12 PM",
-  "10 AM to 10:30 AM": "12 PM to 12:30 PM",
-  "10:30 AM to 11 AM": "12:30 PM to 1 PM",
-  "11 AM to 11:30 AM": "1 PM to 1:30 PM",
-  "11:30 AM to 12 PM": "1:30 PM to 2 PM",
-  "12 PM to 12:30 PM": "2 PM to 2:30 PM",
-  "12:30 PM to 1 PM": "2:30 PM to 3 PM",
-  "1 PM to 1:30 PM": "3 PM to 3:30 PM",
-  "1:30 PM to 2 PM": "3:30 PM to 4 PM",
-  "2 PM to 2:30 PM": "4 PM to 4:30 PM",
-  "2:30 PM to 3 PM": "4:30 PM to 5 PM",
-  "3 PM to 3:30 PM": "4:30 PM to 5 PM",
-  "3:30 PM to 4 PM": "5 PM to 5:30 PM",
-  // Retired slots — kept so older bookings still render.
-  "10 AM to 11 AM": "12 PM to 1 PM",
-  "11 AM to 12 PM": "1 PM to 2 PM",
-  "12 PM to 1 PM": "2 PM to 3 PM",
-  "1 PM to 2 PM": "3 PM to 4 PM",
 };
 
 const FEES = {
@@ -2567,6 +2544,9 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       }
     }
 
+    const touchesSheetBooking = SHEET_BOOKING_FIELDS.some((k) => k in req.body);
+    const sheetWasLive = touchesSheetBooking ? await sheetBookingLive(id) : false;
+
     vals.push(id);
     const r = sets.length
       ? await pool.query(
@@ -2642,6 +2622,14 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
         actor: req.doctor,
         reason: req.body.over_limit_reason,
       });
+    if (touchesSheetBooking) {
+      try {
+        const bookingId = await syncSheetBooking(id, actor, { wasLive: sheetWasLive });
+        if (bookingId) await noteGhmEdit(bookingId, actor, "booking");
+      } catch (e) {
+        console.error(`[GHM] sheet booking sync failed for appointment ${id}:`, e.message);
+      }
+    }
     await noteGhmEdit(id, actor);
     res.json(r.rows[0]);
   } catch (e) {
