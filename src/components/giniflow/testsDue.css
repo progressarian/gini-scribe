@@ -1,16 +1,52 @@
-.tdue-lead {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--fink3);
+.tdue-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: var(--amb-l);
+  border: 1px solid var(--amb-b);
+  border-radius: var(--r);
+  color: var(--amb);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow-x: auto;
 }
-.tdue-list {
-  display: grid;
+.tdue-ribbon__title {
+  font-weight: 700;
+}
+.tdue-ribbon__list {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1 1 auto;
+}
+.tdue-ribbon__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tdue-ribbon__item b {
+  color: var(--ink, inherit);
+}
+.tdue-ribbon__acts {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
-.tdue-row {
-  flex-wrap: wrap;
+.tdue-ribbon__acts select {
+  font-size: 12px;
+  padding: 3px 6px;
+  border: 1px solid var(--amb-b);
+  border-radius: var(--r);
+  background: var(--white, #fff);
 }
-.tdue-row span {
-  font-size: 13px;
-  color: var(--fink3);
+.gf .mo-detail .tdue-ribbon {
+  margin: 0 0 8px;
+}
+.gf > .tdue-ribbon {
+  margin: 6px 12px 0;
 }

@@ -70,3 +70,16 @@ export function useGiniflowReports(start, end) {
     staleTime: 60_000,
   });
 }
+
+export function useGiniflowTestsDue(date, enabled = true) {
+  return useQuery({
+    queryKey: ["giniflow", "tests-due", date || "today"],
+    queryFn: async () =>
+      (await api.get("/api/giniflow/tests-due", { params: date ? { date } : {} })).data,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+    staleTime: 60_000,
+    enabled,
+  });
+}

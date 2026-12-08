@@ -5455,14 +5455,6 @@ body.is-sorting-rows * {
   font: inherit;
 }
 
-/* The same journey line on a board card. */
-.gf .pc-journey {
-  font-family: var(--fm);
-  font-size: 9px;
-  color: var(--ink3);
-  margin-top: 3px;
-}
-
 /* The lab's typed values, on the card where the MO is reading the order. */
 .gf .mo-values {
   display: flex;

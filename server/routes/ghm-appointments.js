@@ -1075,6 +1075,9 @@ const BOOKING_LAPSED = (a) =>
 
 const ATTENDED_STATUSES = `'{"seen","completed","checkedin","in_visit","in-progress"}'::text[]`;
 
+const CANCELLED_ROW = (a) =>
+  `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR COALESCE(${a}.call_status, '') = 'cancelled')`;
+
 const SUMMARY_BUCKETS = {
   came: (a) => `${a}.show_no_show = 'Show'`,
   no_show: (a) => `${a}.show_no_show = 'No Show'`,
@@ -1092,6 +1095,10 @@ const SUMMARY_BUCKETS = {
   follow_up: (a, cs, d) =>
     `((${a}.visit_type IS NOT NULL AND LOWER(${a}.visit_type) NOT LIKE 'new%') OR COALESCE(${a}.appointment_date < ${d}, FALSE))`,
   home_collection: (a) => `${a}.home_collection`,
+  coming_today: (a, cs, d) =>
+    `(NOT ${CANCELLED_ROW(a)} AND CASE WHEN ${a}.preferred_date IS NOT NULL
+          THEN ${livePreferredOn(a, d)}
+          ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END)`,
   // "Booked" means the patient HAS an appointment on this date — the sheet
   // booking itself counts, not only the ones a caller marked by hand. Keying it
   // on booking_status alone put 55 of 2 Sep's 59 confirmed appointments in the
@@ -1104,8 +1111,7 @@ const SUMMARY_BUCKETS = {
   // summing to the day's total.
   booked: (a, cs, d) => `(${BOOKED_ON_DAY(a, d)} OR ${BOOKED_FOR(a, d)})`,
   not_booked: (a, cs, d) => NOT_BOOKED(a, d),
-  cancelled: (a) =>
-    `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR COALESCE(${a}.call_status, '') = 'cancelled')`,
+  cancelled: (a) => CANCELLED_ROW(a),
   // One summary column per scheme. Built at import time from the seed, which is
   // why it is still the seed and not the table: `summaryCols` emits a fixed
   // column list into SQL and cannot await. The seed and the table hold the same

@@ -21,7 +21,7 @@ import ProposalsStrip from "./consult/ProposalsStrip";
 import PlanSuggestions from "./consult/PlanSuggestions";
 import RxSection from "./consult/RxSection";
 import TestsSection from "./consult/TestsSection";
-import TestsDueDialog from "../../components/giniflow/TestsDueDialog";
+import TestsDueRibbon from "../../components/giniflow/TestsDueRibbon";
 import ProceduresSection from "./consult/ProceduresSection";
 import MedCardSection from "./consult/MedCardSection";
 import CertificateSection from "./consult/CertificateSection";
@@ -466,6 +466,8 @@ export default function DoctorConsultPage() {
         />
       )}
 
+      <TestsDueRibbon visitId={visitId} station="doctor" enabled={!readOnly} onToast={showToast} />
+
       {/* One scroll region, as the prototype's #bodyScroll is: the top rail
           stays put and everything below it scrolls together. `.gf` is
           height:100vh/overflow:hidden, so a station screen that declares no
@@ -672,13 +674,6 @@ export default function DoctorConsultPage() {
             readOnly={readOnly}
             onToast={showToast}
             onUnsaved={markUnsaved}
-          />
-          <TestsDueDialog
-            visitId={visitId}
-            station="doctor"
-            enabled={!readOnly && !consult.finalized}
-            patient={{ name: consult.name, fileNo: consult.fileNo }}
-            onToast={showToast}
           />
           <TestsSection
             restored={restored}

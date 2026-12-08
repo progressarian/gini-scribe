@@ -23,6 +23,8 @@ export function useDecideTestsDue(visitId, station) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor", "consult", visitId] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor", "test-panels", visitId] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "tests-due"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "mo"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });

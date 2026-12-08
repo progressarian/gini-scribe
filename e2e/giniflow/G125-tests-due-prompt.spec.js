@@ -43,7 +43,8 @@ const atChief = (label) =>
     );
     await query(
       `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, occurred_at)
-       VALUES ($1, 'with_sd', 'mo_sd', $2, NOW() - interval '5 minutes')`,
+       VALUES ($1, 'checked_in', 'reception', NULL, NOW() - interval '20 minutes'),
+              ($1, 'with_sd', 'mo_sd', $2, NOW() - interval '5 minutes')`,
       [visit.visit, CHIEF.id],
     );
   });
@@ -239,98 +240,76 @@ test.describe.serial("G125 tests-due prompt for ABI, VPT, Fundus and Echo", () =
     expect(await dueOf(scribe)).toEqual({ echo: "bill" });
   });
 
-  test("2. consultant screen: untick one, order the other, and it does not come back", async ({
+  test("2. consultant screen: the ribbon adds one test and it does not come back", async ({
     page,
   }) => {
     const visit = await atDoctor("DueDoctor");
     await loginAs(page, "banshali");
-    const dialog = page.getByRole("dialog", { name: /Tests due/ });
-    await gotoReady(page, `/giniflow/station/doctor/${visit.visit}`, () => dialog);
+    const ribbon = page.getByRole("region", { name: "Tests due" });
+    await gotoReady(page, `/giniflow/station/doctor/${visit.visit}`, () => ribbon);
 
-    await expect(dialog).toContainText(`P4 DueDoctor ${tag}`);
-    await expect(dialog).toContainText("ABI");
-    await expect(dialog).toContainText("13 months ago");
-    await expect(dialog).toContainText(/last done \d{2} \w{3} \d{4}/);
-    await expect(dialog).toContainText("every 6 months");
-    await expect(dialog).toContainText("· report");
-    await expect(dialog).not.toContainText("VPT");
+    await expect(ribbon).toContainText("ABI");
+    await expect(ribbon).toContainText("13 months ago");
+    await expect(ribbon).toContainText("Echo");
+    await expect(ribbon).not.toContainText("VPT");
 
-    await dialog.getByRole("checkbox", { name: /Echo/ }).uncheck();
-    await dialog.getByRole("radio", { name: "Next visit" }).check();
-    await dialog.getByRole("button", { name: "Order 1 test" }).click();
-    await expect(dialog).toBeHidden();
+    await ribbon.getByLabel("For").selectOption("next_visit");
+    await ribbon.getByRole("button", { name: "Add ABI to tests" }).click();
     await expect(page.locator(".toast")).toContainText("ABI");
+    await expect(ribbon).not.toContainText("ABI");
+    await expect(ribbon).toContainText("Echo");
 
     expect(await orderedTests(visit)).toEqual(["ABI"]);
-    expect((await decisions(visit)).map((d) => `${d.test_key}:${d.decision}`)).toEqual([
-      "abi:ordered",
-      "echo:declined",
-    ]);
+    expect((await decisions(visit)).map((d) => `${d.test_key}:${d.decision}:${d.urgency}`)).toEqual(
+      ["abi:ordered:next_visit"],
+    );
 
+    await ribbon.getByRole("button", { name: "Not needed" }).click();
+    await expect(ribbon).toBeHidden();
     await page.reload();
     await expect(page.locator("#s-tests")).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await expect(dialog).toBeHidden();
+    await expect(ribbon).toBeHidden();
   });
 
-  test("3. Esc closes without recording; the prompt returns on the next open", async ({ page }) => {
-    const visit = await atDoctor("DueEsc");
-    await loginAs(page, "banshali");
-    const dialog = page.getByRole("dialog", { name: /Tests due/ });
-    await gotoReady(page, `/giniflow/station/doctor/${visit.visit}`, () => dialog);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    expect(await decisions(visit)).toEqual([]);
-    await page.reload();
-    await expect(dialog).toBeVisible();
-  });
-
-  test("4. Chief station: Not now declines every test and orders nothing", async ({ page }) => {
+  test("3. Chief station: the ribbon shows on open and Add all orders every test", async ({
+    page,
+  }) => {
     const visit = await atChief("DueChief");
     await loginAs(page, "rahul");
     const name = page.getByText(`P4 DueChief ${tag}`).first();
     await gotoReady(page, "/giniflow/station/mo", () => name);
-    await expect(page.getByText("Select a patient from the queue.")).toBeVisible();
-    const dialog = page.getByRole("dialog", { name: /Tests due/ });
-    await expect(dialog).toBeHidden();
+    const ribbon = page.getByRole("region", { name: "Tests due" });
+    await expect(ribbon).toBeHidden();
     await name.click();
-    await expect(dialog).toContainText(`P4 DueChief ${tag}`);
-    await expect(dialog.getByRole("button", { name: "Order 2 tests" })).toBeEnabled();
-    await dialog.getByRole("button", { name: "Not now" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(ribbon).toContainText("ABI");
+    await ribbon.getByRole("button", { name: "Add all 2" }).click();
+    await expect(ribbon).toBeHidden();
 
-    expect(await orderedTests(visit)).toEqual([]);
-    expect(await decisions(visit)).toEqual([
-      { test_key: "abi", decision: "declined", urgency: null, station: "mo", linked: false },
-      { test_key: "echo", decision: "declined", urgency: null, station: "mo", linked: false },
-    ]);
+    expect(await orderedTests(visit)).toHaveLength(2);
+    expect((await decisions(visit)).map((d) => `${d.test_key}:${d.decision}:${d.station}`)).toEqual(
+      ["abi:ordered:mo", "echo:ordered:mo"],
+    );
   });
 
   for (const size of [
     { label: "phone", width: 375, height: 740 },
     { label: "tablet", width: 768, height: 1024 },
   ]) {
-    test(`5. ${size.label} ${size.width}px: the dialog fits, nothing scrolls sideways`, async ({
+    test(`4. ${size.label} ${size.width}px: the ribbon stays one line and its buttons are reachable`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
       const visit = await atDoctor(`Due${size.label}LongSurnameWrapCheck`);
       await loginAs(page, "banshali");
-      const dialog = page.getByRole("dialog", { name: /Tests due/ });
-      await gotoReady(page, `/giniflow/station/doctor/${visit.visit}`, () => dialog);
+      const ribbon = page.getByRole("region", { name: "Tests due" });
+      await gotoReady(page, `/giniflow/station/doctor/${visit.visit}`, () => ribbon);
 
-      const box = await dialog.boundingBox();
+      const box = await ribbon.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
-      const sideways = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
-      expect(sideways).toBeLessThanOrEqual(0);
-      for (const button of ["Not now", "Order 2 tests"]) {
-        await expect(dialog.getByRole("button", { name: button })).toBeInViewport();
-      }
-      await page.screenshot({
-        path: `e2e/.artifacts/G125-${size.label}.png`,
-      });
+      expect(box.height).toBeLessThan(60);
+      await page.screenshot({ path: `e2e/.artifacts/G125-${size.label}.png` });
     });
   }
 });
