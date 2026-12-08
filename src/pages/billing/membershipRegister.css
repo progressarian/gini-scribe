@@ -23,3 +23,11 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+.gf .scroll.mreg-scroll {
+  padding: 16px 24px 24px;
+}
+
+.fset.bill-ui .mreg-card-no {
+  white-space: nowrap;
+}
