@@ -122,7 +122,7 @@ function RegisterTable({ rows, onOpen }) {
         {rows.map((row) => (
           <tr key={row.id}>
             <td data-label="Card">
-              <strong>{row.card_no}</strong>
+              <strong className="mreg-card-no">{row.card_no}</strong>
               <div className="flow-muted">{row.plan.name}</div>
               <StatusBadge status={row.status} />
             </td>
@@ -220,9 +220,11 @@ export default function MembershipRegisterPage() {
   if (openCard) {
     return (
       <div className="gf">
-        <div className="flow-root fset bill-ui cghs-page reg-compact">
-          <div className="flow-card bill-stack">
-            <CardDetail cardId={openCard} onBack={() => setOpenCard(null)} />
+        <div className="scroll mreg-scroll">
+          <div className="flow-root fset bill-ui cghs-page reg-compact">
+            <div className="flow-card bill-stack">
+              <CardDetail cardId={openCard} onBack={() => setOpenCard(null)} />
+            </div>
           </div>
         </div>
       </div>
@@ -231,55 +233,57 @@ export default function MembershipRegisterPage() {
 
   return (
     <div className="gf">
-      <div className="flow-root fset bill-ui cghs-page reg-compact">
-        <div className="flow-card bill-stack">
-          <div className="fset__cardhead reg-head">
-            <h1 className="flow-sec-title">Memberships</h1>
-            <Filters filters={filters} onChange={changeFilters} />
-            <p className="cghs-totals reg-total" aria-live="polite">
-              <strong>{plural(totals.cards, "member", "members")}</strong> ·{" "}
-              <strong>{totals.with_pending}</strong> with a pending appointment ·{" "}
-              {plural(totals.pending_appointments, "appointment", "appointments")} pending
-            </p>
-          </div>
-          {register.isLoading ? (
-            <div className="fset__cardsub" role="status">
-              Loading memberships…
+      <div className="scroll mreg-scroll">
+        <div className="flow-root fset bill-ui cghs-page reg-compact">
+          <div className="flow-card bill-stack">
+            <div className="fset__cardhead reg-head">
+              <h1 className="flow-sec-title">Memberships</h1>
+              <Filters filters={filters} onChange={changeFilters} />
+              <p className="cghs-totals reg-total" aria-live="polite">
+                <strong>{plural(totals.cards, "member", "members")}</strong> ·{" "}
+                <strong>{totals.with_pending}</strong> with a pending appointment ·{" "}
+                {plural(totals.pending_appointments, "appointment", "appointments")} pending
+              </p>
             </div>
-          ) : register.isError ? (
-            <div className="fset__cardsub" role="alert">
-              {requestErrorOf(register.error, "Could not load the memberships")}{" "}
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost flow-btn-mini"
-                onClick={() => register.refetch()}
-              >
-                Try again
-              </button>
-            </div>
-          ) : !rows.length ? (
-            <div className="bill-allclear" role="status">
-              {filtered
-                ? "No membership matches the current search or filters."
-                : "No memberships yet."}
-              {filtered ? (
+            {register.isLoading ? (
+              <div className="fset__cardsub" role="status">
+                Loading memberships…
+              </div>
+            ) : register.isError ? (
+              <div className="fset__cardsub" role="alert">
+                {requestErrorOf(register.error, "Could not load the memberships")}{" "}
                 <button
                   type="button"
                   className="flow-btn flow-btn-ghost flow-btn-mini"
-                  onClick={() => changeFilters(NO_FILTERS)}
+                  onClick={() => register.refetch()}
                 >
-                  Clear filters
+                  Try again
                 </button>
-              ) : null}
-            </div>
-          ) : (
-            <>
-              <div className="fset__scroll fset__scroll--wide">
-                <RegisterTable rows={rows} onOpen={setOpenCard} />
               </div>
-              <Pager data={data} onPage={setPage} />
-            </>
-          )}
+            ) : !rows.length ? (
+              <div className="bill-allclear" role="status">
+                {filtered
+                  ? "No membership matches the current search or filters."
+                  : "No memberships yet."}
+                {filtered ? (
+                  <button
+                    type="button"
+                    className="flow-btn flow-btn-ghost flow-btn-mini"
+                    onClick={() => changeFilters(NO_FILTERS)}
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div className="fset__scroll fset__scroll--wide">
+                  <RegisterTable rows={rows} onOpen={setOpenCard} />
+                </div>
+                <Pager data={data} onPage={setPage} />
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
