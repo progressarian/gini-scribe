@@ -1106,7 +1106,7 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
   const arrivals = visible.map((r) => ({
     ...shapeArrival(r, now),
     homeCollection: home.byVisit.has(r.id),
-    homeRecordsOn: home.ready,
+    homeRecordsOn: home.ready && home.opted.has(r.id),
     homeRecord: home.byVisit.get(r.id) ?? null,
     alreadyOnFloorAs: EXPECTED_STATUSES.includes(r.current_status)
       ? alreadyOnFloorAs(r, rows)

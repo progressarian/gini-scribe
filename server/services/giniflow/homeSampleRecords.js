@@ -51,10 +51,27 @@ export const shapeHomeRecord = (r) =>
       }
     : null;
 
+const VISIT_COLLECTED_AT_HOME_SQL = (v, ready) => `(
+  EXISTS (
+    SELECT 1 FROM giniflow_lab_order_events he
+      JOIN giniflow_lab_orders ho ON ho.id = he.lab_order_id
+     WHERE ho.visit_id = ${v}.id AND he.track = 'sample'
+       AND he.status = 'sample_collected' AND he.meta->>'site' = 'home'
+  )${
+    ready
+      ? `
+  OR EXISTS (
+    SELECT 1 FROM giniflow_home_samples hs
+     WHERE hs.visit_id = ${v}.id AND hs.sample = 'collected'
+  )`
+      : ""
+  }
+)`;
+
 export async function homeForDay(visitDate, db = pool) {
   const ready = await homeSamplesReady(db);
   const { rows } = await db.query(
-    `SELECT v.id, ${
+    `SELECT v.id, ${HOME_COLLECTION_SQL("v")} AS opted, ${
       ready
         ? `hr.sample, hr.collected_at, hr.collected_by, hr.payment, hr.amount, hr.mode,
            hr.note, hr.entered_at, COALESCE(d.short_name, d.name) AS entered_by_name`
@@ -74,12 +91,13 @@ export async function homeForDay(visitDate, db = pool) {
        }
       WHERE v.visit_date = $1::date
         AND v.merged_into_visit_id IS NULL
-        AND ${HOME_COLLECTION_SQL("v")}`,
+        AND (${HOME_COLLECTION_SQL("v")} OR ${VISIT_COLLECTED_AT_HOME_SQL("v", ready)})`,
     [visitDate],
   );
   return {
     ready,
     byVisit: new Map(rows.map((r) => [r.id, r.sample ? shapeHomeRecord(r) : null])),
+    opted: new Set(rows.filter((r) => r.opted).map((r) => r.id)),
   };
 }
 
