@@ -109,7 +109,7 @@ async function checkIn(page, patient) {
   page.on("request", onRequest);
   await expect(async () => {
     if (!sent) await checkInButton.click();
-    await expect(panel.getByRole("link", { name: "Open bill →" })).toBeVisible({ timeout: 3000 });
+    await expect(panel.getByRole("link", { name: "Open bill" })).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 15000 });
   page.off("request", onRequest);
   await panel.getByRole("button", { name: "Close", exact: true }).click();

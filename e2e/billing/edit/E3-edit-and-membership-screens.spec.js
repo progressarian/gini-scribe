@@ -146,7 +146,8 @@ test.describe.serial("E3 edit-bill and membership screens", () => {
     await loginAs(page, "reception");
     await openVisit(page, ids.visit);
     const box = page.getByRole("region", { name: "Membership card" });
-    await box.getByLabel("Sell a membership card").selectOption(String(plan.id));
+    await box.getByRole("button", { name: /^Sell a membership card/ }).click();
+    await page.getByRole("option", { name: new RegExp(`^Silver ${tag} — `) }).click();
     await box.getByRole("button", { name: "Add plan to bill" }).click();
     await expect(page.getByRole("table", { name: "Bill lines" })).toContainText(`Silver ${tag}`);
 

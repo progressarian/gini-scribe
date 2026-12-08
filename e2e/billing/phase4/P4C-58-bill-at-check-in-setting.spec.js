@@ -143,7 +143,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await expect(panel.getByText("Vitals").first()).toBeVisible();
     await expect(panel.getByRole("region", { name: "Bill at arrival" })).toHaveCount(0);
     await expect(panel.getByRole("button", { name: "Check in only — bill later" })).toHaveCount(0);
-    const press = panel.getByRole("button", { name: "✓ Check in", exact: true });
+    const press = panel.getByRole("button", { name: "Check in", exact: true });
     await expect(press).toBeEnabled();
     await press.click();
     await expect.poll(() => checkedIn).toBe(1);
@@ -190,7 +190,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
       .getByRole("button", { name: "✓ Arrived" })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
-    await expect(panel.getByRole("button", { name: "✓ Check in", exact: true })).toBeEnabled({
+    await expect(panel.getByRole("button", { name: "Check in", exact: true })).toBeEnabled({
       timeout: 5000,
     });
     await expect(panel.getByRole("region", { name: "Bill at arrival" })).toHaveCount(0);
@@ -258,7 +258,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await page.mouse.click(10, 300);
     await expect(panel).toBeHidden();
     await arrived.click();
-    const press = panel.getByRole("button", { name: "✓ Check in", exact: true });
+    const press = panel.getByRole("button", { name: "Check in", exact: true });
     await expect(press).toBeEnabled();
     await press.click();
     await page.mouse.click(10, 300);

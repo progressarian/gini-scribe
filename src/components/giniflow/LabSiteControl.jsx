@@ -1,12 +1,24 @@
-import { useId, useState } from "react";
+import { useState } from "react";
+import { Hospital, House } from "lucide-react";
 import { istClock } from "../../../shared/homeCollection.js";
 import { requestErrorOf } from "../billing/format";
+import OptionCards from "../ui/OptionCards";
 import { useLabSite, useSetLabSite } from "../../queries/hooks/useLabSite";
 import "./labSite.css";
 
 const SITES = [
-  { value: "ghm", label: "🏥 At GHM" },
-  { value: "home", label: "🏠 Home collection" },
+  {
+    value: "ghm",
+    label: "At GHM",
+    icon: Hospital,
+    description: "Sample collected at the hospital lab.",
+  },
+  {
+    value: "home",
+    label: "Home collection",
+    icon: House,
+    description: "Sample collected at the patient's home.",
+  },
 ];
 const labelOf = (site) => SITES.find((s) => s.value === site)?.label || site;
 
@@ -16,7 +28,6 @@ export default function LabSiteControl({ visitId, card = false, atCheckIn = fals
   const [asking, setAsking] = useState(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const uid = useId();
 
   if (!data?.today || !(data.applies || (atCheckIn && data.notArrived))) return null;
 
@@ -41,30 +52,19 @@ export default function LabSiteControl({ visitId, card = false, atCheckIn = fals
       className={card ? "bc-card lsite" : "lsite"}
       aria-label={card ? "Lab sample category" : undefined}
     >
-      <fieldset className="lsite__set" disabled={!(data.editable || checkInOnly) || save.isPending}>
-        <legend className="lsite__legend">Lab sample</legend>
-        {SITES.map((s) => (
-          <label key={s.value} className="lsite__opt">
-            <input
-              type="radio"
-              name={`${uid}-site`}
-              value={s.value}
-              checked={shown === s.value}
-              onChange={() => {
-                setDone("");
-                setError("");
-                setAsking(s.value === data.site ? null : s.value);
-              }}
-            />
-            {s.label}
-          </label>
-        ))}
-        {data.setOnFloor && data.setBy && (
-          <span className="lsite__meta">
-            set by {data.setBy} {istClock(data.setAt)}
-          </span>
-        )}
-      </fieldset>
+      <OptionCards
+        legend="Lab sample"
+        compact={!card && !atCheckIn}
+        meta={data.setOnFloor && data.setBy ? `set by ${data.setBy} ${istClock(data.setAt)}` : null}
+        options={SITES}
+        value={shown}
+        onSelect={(site) => {
+          setDone("");
+          setError("");
+          setAsking(site === data.site ? null : site);
+        }}
+        disabled={!(data.editable || checkInOnly) || save.isPending}
+      />
       {data.locked && (
         <p className="lsite__note">Sample already collected — the category can't change</p>
       )}

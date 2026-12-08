@@ -108,7 +108,7 @@ test.describe.serial("P4C-72 mark a patient arrived from the bill", () => {
     const panel = checkInPanel(page);
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: /Collect|bill later/i })).toHaveCount(0);
-    await panel.getByRole("button", { name: /^✓ Check in/ }).click();
+    await panel.getByRole("button", { name: /^Check in/ }).click();
     await expect(panel).toHaveCount(0);
     await expect.poll(() => statusOf(visits.ArriveNow)).not.toBe("booked");
     await expect(arrivalNote(page)).toHaveCount(0);

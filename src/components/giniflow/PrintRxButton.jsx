@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Printer } from "lucide-react";
+import Ico from "./Ico";
 import usePrintBlob from "../../hooks/usePrintBlob";
 import { fetchPrintableRx } from "../../queries/hooks/useGiniflowRx";
 import useAuthStore from "../../stores/authStore";
@@ -7,7 +9,7 @@ import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
 export default function PrintRxButton({
   visitId,
   patientName,
-  label = "🖨 Print Rx",
+  label = "Print Rx",
   className = "st-btn",
   onToast,
 }) {
@@ -38,7 +40,7 @@ export default function PrintRxButton({
       aria-label={`Print ${patientName || "the patient"}'s prescription`}
       onClick={print}
     >
-      {printing ? "🖨 Preparing…" : label}
+      <Ico as={Printer} size={13} /> {printing ? "Preparing…" : label}
     </button>
   );
 }

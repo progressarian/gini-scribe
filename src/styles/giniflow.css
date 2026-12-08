@@ -1686,3 +1686,9 @@
 .gf .tsd-now .gf-ico {
   fill: currentColor;
 }
+
+.gf .tb-edit {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--bd);
+}

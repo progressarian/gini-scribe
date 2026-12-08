@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
+import Ico from "./Ico";
 import { useFlowStepCatalog, useFlowStaff } from "../../queries/hooks/useFlow";
 import { useReceptionTestCatalog } from "../../queries/hooks/useGiniflowReception";
 import useAuthStore from "../../stores/authStore";
@@ -70,9 +72,10 @@ export function TestPicker({ picked, onChange, withMachines = false }) {
           <button
             type="button"
             title={`Remove ${name}`}
+            aria-label={`Remove ${name}`}
             onClick={() => onChange(picked.filter((n) => n !== name))}
           >
-            ✕
+            <Ico as={X} size={11} />
           </button>
         </span>
       ))}
@@ -235,16 +238,23 @@ export default function JourneyBuilder({
         <div className="jb-step-wrap" key={`${step.catalogId || "custom"}-${i}`}>
           <div className="jb-step">
             <span className="jb-move">
-              <button type="button" disabled={i === 0} onClick={() => move(i, -1)} title="Move up">
-                ▲
+              <button
+                type="button"
+                disabled={i === 0}
+                onClick={() => move(i, -1)}
+                title="Move up"
+                aria-label={`Move ${step.name} up`}
+              >
+                <Ico as={ChevronUp} size={12} />
               </button>
               <button
                 type="button"
                 disabled={i === steps.length - 1}
                 onClick={() => move(i, 1)}
                 title="Move down"
+                aria-label={`Move ${step.name} down`}
               >
-                ▼
+                <Ico as={ChevronDown} size={12} />
               </button>
             </span>
             <span className="jb-name">
@@ -262,9 +272,10 @@ export default function JourneyBuilder({
               type="button"
               className="jb-remove"
               title="Remove step"
+              aria-label={`Remove ${step.name}`}
               onClick={() => onChange(steps.filter((_, idx) => idx !== i))}
             >
-              ✕
+              <Ico as={X} size={13} />
             </button>
           </div>
           {step.billedIn === "healthray" && !step.machine ? (

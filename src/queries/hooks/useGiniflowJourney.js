@@ -9,6 +9,7 @@ const invalidate = (queryClient) => {
   queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });
   queryClient.invalidateQueries({ queryKey: ["giniflow", "arrivals"] });
   queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
+  queryClient.invalidateQueries({ queryKey: ["giniflow", "timeline"] });
   // Only the patients' journeys — NOT ["giniflow","journey","plan",…], which is
   // the visit type's template. Refetching that under an open check-in panel
   // would reset the steps reception had just edited.
@@ -70,5 +71,17 @@ export function useJourneyStep() {
       return (await api.patch(`/api/giniflow/journey/steps/${stepId}`, body)).data;
     },
     onSuccess: () => invalidate(queryClient),
+  });
+}
+
+export function useConsultChoice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ visitId, choice }) =>
+      (await api.put(`/api/giniflow/journey/${visitId}/consult-choice`, { choice })).data,
+    onSuccess: (journey, { visitId }) => {
+      queryClient.setQueryData(["giniflow", "journey", visitId], journey);
+      invalidate(queryClient);
+    },
   });
 }

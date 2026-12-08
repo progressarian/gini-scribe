@@ -1,4 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Ban,
+  Bandage,
+  Bell,
+  Check,
+  CircleCheck,
+  FlaskConical,
+  Footprints,
+  Hospital,
+  Hourglass,
+  House,
+  Pause,
+  Play,
+  RefreshCw,
+  Smartphone,
+  Square,
+  TriangleAlert,
+} from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { validCounterDate } from "../../components/billing/counter/CounterDate";
 import {
@@ -91,13 +112,15 @@ import {
   useJourneyStep,
 } from "../../queries/hooks/useGiniflowJourney";
 import {
-  CONSULT_CHOICES,
+  DESK_CONSULT_CHOICES,
   keepsForChoice,
   onlineConsultChoice,
 } from "../../../shared/directConsult.js";
 import { labOnlyJourney, labOnlyKeepsStep, withProcedure } from "../../../shared/labOnly.js";
 import { homeStillNeeded } from "../../../shared/homeCollectors.js";
 import LabSiteControl from "../../components/giniflow/LabSiteControl";
+import ConsultChoiceControl from "../../components/giniflow/ConsultChoiceControl";
+import ConsultTypePicker from "../../components/giniflow/ConsultTypePicker";
 import { useLabSite } from "../../queries/hooks/useLabSite";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
@@ -135,22 +158,24 @@ const ARRIVAL_FILTERS = [
   { key: "all", label: "All", match: () => true },
   {
     key: "for_appointment",
-    label: "🔔 Mark arrived for appointment",
+    label: "Mark arrived for appointment",
+    icon: Bell,
     match: (a) => Boolean(a.awaitsAppointment),
   },
   {
     key: "lab_only",
-    label: "🧪 Lab only",
+    label: "Lab only",
+    icon: FlaskConical,
     match: (a) => a.samplesOnly || visitCategory(a)?.label === "Tests only",
   },
-  { key: "home", label: "🏠 Home collection", match: (a) => a.homeCollection },
+  { key: "home", label: "Home collection", icon: House, match: (a) => a.homeCollection },
   {
     key: "follow_up",
     label: "Follow-up",
     match: (a) => /follow|f\/?u|review/i.test(a.bookingType || ""),
   },
   { key: "new", label: "New", match: (a) => /^\s*new\b/i.test(a.bookingType || "") },
-  { key: "walk_in", label: "🚶 Walk-in", match: (a) => a.walkIn },
+  { key: "walk_in", label: "Walk-in", icon: Footprints, match: (a) => a.walkIn },
 ];
 
 function VisitCategory({ arrival }) {
@@ -243,7 +268,6 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const bookedDoctor = useAuthStore((st) =>
     (st.doctorsList || []).find((d) => d.id === arrival.assignedDoctorId),
   );
-  const seesWithoutChief = bookedDoctor?.chief_step === false;
   const seesChiefOnly = !arrival.consultsDirect && bookedDoctor?.chief_step === true;
   const defaultChoice = seesChiefOnly ? "chief" : "consultant";
   const [consultChoice, setConsultChoice] = useState(defaultChoice);
@@ -439,7 +463,8 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     [plan],
   );
   const choiceKeepsConsult = (choice) => consultSteps.some((p) => keepsForChoice(p, choice));
-  const showConsultChoice = !visitType?.for_online && !samplesOnly && consultSteps.length > 0;
+  const showConsultChoice =
+    seesChiefOnly && !visitType?.for_online && !samplesOnly && consultSteps.length > 0;
 
   useEffect(() => {
     if (consultChoice !== "both" && consultSteps.length && !choiceKeepsConsult(consultChoice))
@@ -602,7 +627,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
           <VisitCategory arrival={arrival} />
           <div className="dp-acts">
             <button className="rbtn" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} size={13} /> Back
             </button>
           </div>
         </div>
@@ -624,7 +649,9 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                   }
                 }}
               >
-                <div className="ci-home__title">🏠 Home collection — ask the patient</div>
+                <div className="ci-home__title">
+                  <Ico as={House} /> Home collection — ask the patient
+                </div>
                 {homeSaved ? (
                   <p className="ci-home-need" role="status">
                     Home sample saved.
@@ -653,7 +680,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
             )}
             {billFor && (
               <div className="dp-hint" role="status">
-                ✓ {arrival.name} is checked in —{" "}
+                <Ico as={CircleCheck} /> {arrival.name} is checked in —{" "}
                 {billsAtArrival
                   ? "collect below, or open their bill."
                   : "open their bill to take the payment."}
@@ -663,47 +690,18 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
               <div className="dp-hint">{billNote(bill, billLoading)}</div>
             )}
             {showConsultChoice && (
-              <div className="dp-hint" style={{ marginBottom: "8px" }}>
-                <strong className="consultation-type-label">Consultation Type:</strong>
-
-                <div className="consultation-options">
-                  {CONSULT_CHOICES.map((c) => {
-                    const unavailable =
-                      !choiceKeepsConsult(c.value) ||
-                      (arrival.consultsDirect && c.value !== "consultant");
-                    return (
-                      <label key={c.value} className={unavailable ? "is-disabled" : undefined}>
-                        <input
-                          type="radio"
-                          name="consultChoice"
-                          value={c.value}
-                          checked={consultChoice === c.value}
-                          disabled={unavailable}
-                          onChange={() => {
-                            choiceTouched.current = true;
-                            setConsultChoice(c.value);
-                          }}
-                        />
-                        {c.label}
-                      </label>
-                    );
-                  })}
-                </div>
-                {arrival.consultsDirect ? (
-                  <div>
-                    {arrival.assignedDoctorName || "This consultant"} sees patients without the
-                    Chief Endocrinologist step.
-                  </div>
-                ) : (
-                  seesWithoutChief &&
-                  !choiceTouched.current && (
-                    <div>
-                      {arrival.assignedDoctorName || "This consultant"}'s patients skip the Chief
-                      Endocrinologist steps (Settings → Doctor Management).
-                    </div>
-                  )
+              <ConsultTypePicker
+                value={consultChoice}
+                onChange={(choice) => {
+                  choiceTouched.current = true;
+                  setConsultChoice(choice);
+                }}
+                patient={arrival}
+                chiefName={bookedDoctor.name}
+                unavailable={DESK_CONSULT_CHOICES.map((c) => c.value).filter(
+                  (choice) => !choiceKeepsConsult(choice),
                 )}
-              </div>
+              />
             )}
 
             {asksToken && !billFor && (
@@ -742,7 +740,9 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
 
             {arrival.phone && (
               <div className="ci-wa">
-                <div className="ci-wa-t">📱 WhatsApp preview</div>
+                <div className="ci-wa-t">
+                  <Ico as={Smartphone} size={12} /> WhatsApp preview
+                </div>
                 <div>
                   🏥 Gini Advanced Care
                   <br />
@@ -789,16 +789,21 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 disabled={arrivalBusy || !arrivalReady(arrivalPreview, arrivalChoices, shiftOpen)}
                 onClick={collectAfterCheckIn}
               >
-                {commitArrivalBill.isPending
-                  ? "Collecting…"
-                  : arrivalButtonText(arrivalPreview, arrivalChoices, true)}
+                {commitArrivalBill.isPending ? (
+                  "Collecting…"
+                ) : (
+                  <>
+                    <Ico as={Check} size={13} />
+                    {arrivalButtonText(arrivalPreview, arrivalChoices, true)}
+                  </>
+                )}
               </button>
             )}
             <Link
               className={`${billsAtArrival ? "" : "btn-full "}st-btn ${billsAtArrival ? "st-btn-g" : "st-btn-grn"}`}
               to={receptionBillHref({ visit: billFor })}
             >
-              Open bill →
+              Open bill <Ico as={ArrowRight} size={13} />
             </Link>
             <button type="button" className="st-btn st-btn-g" onClick={onClose}>
               Close
@@ -817,17 +822,22 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
               title={blocked ? lockedBecause() || undefined : undefined}
               onClick={() => submit(false)}
             >
-              {saving || commitArrivalBill.isPending
-                ? "Checking in…"
-                : billPending
-                  ? "Working out the bill…"
-                  : billsAtArrival
+              {saving || commitArrivalBill.isPending ? (
+                "Checking in…"
+              ) : billPending ? (
+                "Working out the bill…"
+              ) : (
+                <>
+                  <Ico as={Check} size={13} />
+                  {billsAtArrival
                     ? arrivalButtonText(arrivalPreview, arrivalChoices, false)
                     : forAppointment
-                      ? "✓ Arrived for appointment"
+                      ? "Arrived for appointment"
                       : arrival.phone
-                        ? "✓ Check in only"
-                        : "✓ Check in"}
+                        ? "Check in only"
+                        : "Check in"}
+                </>
+              )}
             </button>
             {arrival.phone && !forAppointment && (
               <button
@@ -863,7 +873,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
 function ProceduresPanel({ arrival, onClose }) {
   const canBill = useCanBill();
   return (
-    <div className="detail-overlay">
+    <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="detail-pane ci-pane" role="dialog" aria-label="Procedures">
         <div className="dp-head">
           <div className="dp-name">
@@ -872,7 +882,7 @@ function ProceduresPanel({ arrival, onClose }) {
           <div className="dp-meta">{identity(arrival)} · procedures priced for this patient</div>
           <div className="dp-acts">
             <button className="rbtn" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} size={13} /> Back
             </button>
           </div>
         </div>
@@ -902,7 +912,10 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
       },
     );
   return (
-    <div className="detail-overlay">
+    <div
+      className="detail-overlay"
+      onMouseDown={(e) => e.target === e.currentTarget && !send.isPending && onClose()}
+    >
       <div className="detail-pane ci-pane" role="dialog" aria-label="Back for tests">
         <div className="dp-head">
           <div className="dp-name">
@@ -913,7 +926,7 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
           </div>
           <div className="dp-acts">
             <button className="rbtn" onClick={onClose} disabled={send.isPending}>
-              ← Back
+              <Ico as={ArrowLeft} size={13} /> Back
             </button>
           </div>
         </div>
@@ -940,7 +953,7 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
 }
 
 const proceduresText = (services) =>
-  `🩹 ${services.count} procedure${services.count === 1 ? "" : "s"} · ₹${rupeesFromPaise(services.total)}`;
+  `${services.count} procedure${services.count === 1 ? "" : "s"} · ₹${rupeesFromPaise(services.total)}`;
 
 function JourneyPanel({ arrival, onClose }) {
   const { data, isLoading } = useJourney(arrival.visitId);
@@ -959,7 +972,7 @@ function JourneyPanel({ arrival, onClose }) {
   const doctorName = arrival.assignedDoctorName || arrival.assignedSdName || null;
 
   return (
-    <div className="detail-overlay">
+    <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="detail-pane ci-pane" role="dialog" aria-label="Journey">
         <div className="dp-head">
           <div className="dp-name">
@@ -973,7 +986,7 @@ function JourneyPanel({ arrival, onClose }) {
           <VisitCategory arrival={arrival} />
           <div className="dp-acts">
             <button className="rbtn" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} size={13} /> Back
             </button>
           </div>
         </div>
@@ -992,6 +1005,14 @@ function JourneyPanel({ arrival, onClose }) {
                     ? ` · next: ${data.nextStep}`
                     : ""}
               </div>
+            )}
+            {!data?.finished && steps.length > 0 && (
+              <ConsultChoiceControl
+                visitId={arrival.visitId}
+                steps={steps}
+                visitStatus={data.visitStatus}
+                patient={arrival}
+              />
             )}
             {floorSteps.length > 0 && (
               <>
@@ -1051,7 +1072,7 @@ function JourneyPanel({ arrival, onClose }) {
                         step.mutate({ action: "status", stepId: s.stepId, status: "pending" })
                       }
                     >
-                      ✓ done · undo
+                      <Ico as={Check} size={12} /> done · undo
                     </button>
                   ) : s.manual && !blocker ? (
                     <button
@@ -1061,7 +1082,7 @@ function JourneyPanel({ arrival, onClose }) {
                         step.mutate({ action: "status", stepId: s.stepId, status: "done" })
                       }
                     >
-                      ✓ Done
+                      <Ico as={Check} size={12} /> Done
                     </button>
                   ) : s.manual && blocker ? (
                     // Named, not just greyed: the desk needs to know WHAT comes
@@ -1106,7 +1127,7 @@ function HomeSampleButton({ arrival, onHome }) {
       title="Record what the home collection staff reported"
       onClick={() => onHome(arrival)}
     >
-      🏠 Home sample
+      <Ico as={House} size={12} /> Home sample
     </button>
   );
 }
@@ -1121,9 +1142,15 @@ function ArrivalRow({ arrival, children, note, warning, wide, showLabOnly }) {
           {arrival.name}
           <RecentConsultChip recent={arrival.recentConsult} />
           {arrival.priority !== "normal" && <span className="badge b-red">{arrival.priority}</span>}
-          {showLabOnly && arrival.samplesOnly && <span className="badge b-tl">🧪 Lab only</span>}
+          {showLabOnly && arrival.samplesOnly && (
+            <span className="badge b-tl">
+              <Ico as={FlaskConical} size={12} /> Lab only
+            </span>
+          )}
           {arrival.awaitsAppointment && (
-            <span className="badge b-amb">🔔 Mark arrived for appointment</span>
+            <span className="badge b-amb">
+              <Ico as={Bell} size={12} /> Mark arrived for appointment
+            </span>
           )}
           {arrival.idPending && (
             <IdPendingBadge
@@ -1195,7 +1222,9 @@ function BillButton({ visitId, bills }) {
 function ArrivalOnBill({ arrival, onArrive }) {
   return (
     <div className="workflow-note is-warn" role="status">
-      <span className="wn-ico">🔔</span>
+      <span className="wn-ico">
+        <Ico as={Bell} size={16} />
+      </span>
       <span>
         <strong>
           {arrival.name} ({arrival.fileNo || "no file no"}) is not marked arrived
@@ -1203,7 +1232,7 @@ function ArrivalOnBill({ arrival, onArrive }) {
         {arrival.slot ? ` — booked ${arrival.slot}` : ""}. Mark them when they are at the desk.
       </span>
       <button type="button" className="st-btn st-btn-grn" onClick={() => onArrive(arrival)}>
-        ✓ Mark arrived
+        <Ico as={Check} size={12} /> Mark arrived
       </button>
     </div>
   );
@@ -1224,7 +1253,11 @@ function ArrivedAfterBill({ ask, onArrive, onLater }) {
           Coming later to leave their status as it is.
         </>
       }
-      confirmLabel="✓ Mark arrived"
+      confirmLabel={
+        <>
+          <Ico as={Check} size={12} /> Mark arrived
+        </>
+      }
       cancelLabel="Coming later"
       focusConfirm
       onConfirm={() => onArrive(arrival)}
@@ -1272,15 +1305,19 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
       arrival={arrival}
       showLabOnly
       warning={
-        twin &&
-        `⚠ Same name and phone as ${twin.name} (${twin.fileNo}), already on the floor — ${twin.statusLabel}. Check it is not the same person before marking arrived.`
+        twin && (
+          <>
+            <Ico as={TriangleAlert} size={12} />{" "}
+            {`Same name and phone as ${twin.name} (${twin.fileNo}), already on the floor — ${twin.statusLabel}. Check it is not the same person before marking arrived.`}
+          </>
+        )
       }
     >
       <LateChip minutesLate={arrival.minutesLate} />
       {/* Arriving is no longer one click: reception says what the patient is
           here for first, so the floor and the patient both know. */}
       <button className="st-btn st-btn-grn" disabled={busy} onClick={() => onCheckIn(arrival)}>
-        ✓ Arrived
+        <Ico as={Check} size={12} /> Arrived
       </button>
       <button
         className="st-btn st-btn-ghost"
@@ -1350,7 +1387,11 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
             {/* A blocked patient is shown, not hidden: reception has to know the
                 person in front of them is blocked and why the desk cannot book
                 them. The reason itself is redacted for the role by the server. */}
-            {p.isBlocked && <div className="wi-blocked">🚫 {p.block}</div>}
+            {p.isBlocked && (
+              <div className="wi-blocked">
+                <Ico as={Ban} size={12} /> {p.block}
+              </div>
+            )}
           </div>
           <div className="ar-acts">
             {p.isBlocked ? (
@@ -1359,7 +1400,7 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
               <span className="badge b-ink">Already on today's list — {p.statusLabel}</span>
             ) : (
               <button className="st-btn st-btn-grn" disabled={busy} onClick={() => onCheckIn(p)}>
-                ✓ Check in
+                <Ico as={Check} size={12} /> Check in
               </button>
             )}
           </div>
@@ -1385,7 +1426,9 @@ function NotInScribe({ items }) {
   if (!items.length) return null;
   return (
     <div className="workflow-note is-warn" role="status">
-      <span className="wn-ico">⚠</span>
+      <span className="wn-ico">
+        <Ico as={TriangleAlert} size={16} />
+      </span>
       <div>
         <strong>{items.length} booked in HealthRay, not in Scribe yet.</strong> They appear here on
         their own once the sync catches up. If a name stays on this list for more than 10 minutes,
@@ -1486,7 +1529,7 @@ export function ArrivalsTab({
               aria-pressed={filterKey === f.key}
               onClick={() => setFilterKey((on) => (on === f.key ? "all" : f.key))}
             >
-              {f.label}
+              {f.icon && <Ico as={f.icon} size={12} />} {f.label}
               <span className="sq-fcount">{everyone.filter(f.match).length}</span>
             </button>
           ))}
@@ -1495,7 +1538,9 @@ export function ArrivalsTab({
 
       {toMarkArrived > 0 && filterKey !== "for_appointment" && (
         <div className="workflow-note is-warn" role="status">
-          <span className="wn-ico">🔔</span>
+          <span className="wn-ico">
+            <Ico as={Bell} size={16} />
+          </span>
           <span>
             <strong>
               {toMarkArrived} {toMarkArrived === 1 ? "patient needs" : "patients need"} “Arrived for
@@ -1585,7 +1630,9 @@ export function ArrivalsTab({
           side, the worklist stays visible while the long list scrolls. */}
       <div className="ar-split">
         <div className="ar-col">
-          <div className="grp-lbl grp-lbl-sp">⏳ Expected — not here yet ({expected.length})</div>
+          <div className="grp-lbl grp-lbl-sp">
+            <Ico as={Hourglass} size={13} /> Expected — not here yet ({expected.length})
+          </div>
           {isLoading && <div className="empty-note">Loading…</div>}
           {!isLoading && expected.length === 0 && (
             <div className="empty-note">
@@ -1611,7 +1658,7 @@ export function ArrivalsTab({
 
         <div className="ar-col">
           <div className="grp-lbl grp-lbl-sp">
-            🏥 On the floor ({stillHere} here
+            <Ico as={Hospital} size={13} /> On the floor ({stillHere} here
             {onBreak > 0 ? ` · ${onBreak} on break` : ""}
             {alreadyLeft > 0 ? ` · ${alreadyLeft} left` : ""})
           </div>
@@ -1626,7 +1673,13 @@ export function ArrivalsTab({
             <ArrivalRow
               key={a.visitId}
               arrival={a}
-              note={a.blockedReason && `🚫 ${a.blockedReason}`}
+              note={
+                a.blockedReason && (
+                  <>
+                    <Ico as={Ban} size={12} /> {a.blockedReason}
+                  </>
+                )
+              }
             >
               <span className="ar-where">{a.statusLabel}</span>
               {/* Check-in is the last moment before an OPD fee is keyed into
@@ -1652,7 +1705,7 @@ export function ArrivalsTab({
                   title="Procedures priced for this patient"
                   onClick={() => setProceduresFor(a)}
                 >
-                  {proceduresText(a.orderedServices)}
+                  <Ico as={Bandage} size={12} /> {proceduresText(a.orderedServices)}
                 </button>
               )}
               {/* Where they are in their OWN journey, which the columns cannot
@@ -1693,7 +1746,7 @@ export function ArrivalsTab({
                   } — add the consultation to their journey`}
                   onClick={() => setArriving({ ...a, forAppointment: true })}
                 >
-                  ✓ Arrived for appointment
+                  <Ico as={Check} size={12} /> Arrived for appointment
                 </button>
               )}
               {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
@@ -1723,15 +1776,16 @@ export function ArrivalsTab({
                   }
                   onClick={() => onPauseToggle(a)}
                 >
+                  <Ico as={a.paused ? Play : hasNotStarted(a.status) ? Square : Pause} size={12} />{" "}
                   {a.paused && isSampleBreak(a.pausedReason)
-                    ? "▶ Back"
+                    ? "Back"
                     : hasNotStarted(a.status)
                       ? a.paused
-                        ? "▶ Restart"
-                        : "⏹ Stop"
+                        ? "Restart"
+                        : "Stop"
                       : a.paused
-                        ? "▶ Resume"
-                        : "⏸ Pause"}
+                        ? "Resume"
+                        : "Pause"}
                 </button>
               )}
               <BillButton visitId={a.visitId} bills={bills} />
@@ -1756,7 +1810,9 @@ export function ArrivalsTab({
 
       {notComing.length > 0 && (
         <div>
-          <div className="grp-lbl grp-lbl-sp">🚫 Not coming ({notComing.length})</div>
+          <div className="grp-lbl grp-lbl-sp">
+            <Ico as={Ban} size={13} /> Not coming ({notComing.length})
+          </div>
           {notComing.map((a) => (
             <ArrivalRow key={a.visitId} arrival={a}>
               <span className="ar-where">{a.statusLabel}</span>
@@ -1858,7 +1914,7 @@ function HealthraySync({ onNote }) {
         disabled={running || refresh.isPending || blocked}
         onClick={onRefresh}
       >
-        {running ? "Refreshing…" : "⟳ Refresh"}
+        <Ico as={RefreshCw} size={13} /> {running ? "Refreshing…" : "Refresh"}
       </button>
     </>
   );
@@ -1967,7 +2023,7 @@ function ReceptionTabs({
             aria-label={`${toMarkArrivedCount} to mark arrived for appointment`}
             title="Tests done and booked with a consultant — mark “Arrived for appointment”"
           >
-            🔔 {toMarkArrivedCount}
+            <Ico as={Bell} size={11} /> {toMarkArrivedCount}
           </span>
         )}
       </button>
@@ -2015,7 +2071,7 @@ function ReceptionTabs({
                 aria-hidden="true"
                 title="Tests ordered and not billed yet"
               >
-                🧪 {testsToBillCount}
+                <Ico as={FlaskConical} size={11} /> {testsToBillCount}
               </span>
               <span id="rc-tests-to-bill" hidden>
                 {`${testsToBillCount} patient${testsToBillCount === 1 ? "" : "s"} with tests to bill`}
@@ -2212,7 +2268,7 @@ export default function ReceptionStationPage() {
           <LiveBadge live={live} className="tr-live" />
           <HealthraySync onNote={showToast} />
           <a className="rbtn" href="/giniflow/stations">
-            ← Stations
+            <Ico as={ArrowLeft} size={13} /> Stations
           </a>
         </div>
       </div>

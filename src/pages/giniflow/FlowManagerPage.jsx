@@ -42,6 +42,8 @@ import {
   useGiniflowMove,
 } from "../../queries/hooks/useGiniflowQueue";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
+import { useJourney } from "../../queries/hooks/useGiniflowJourney";
+import ConsultChoiceControl from "../../components/giniflow/ConsultChoiceControl";
 import {
   useTriageStaff,
   useAssignVisit,
@@ -1432,8 +1434,10 @@ const TEST_STEP_STATUSES = new Set([
   "reports_wait",
 ]);
 
-function TimelineModal({ visitId, onClose, slaConfig }) {
+function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
   const { data, isLoading } = useGiniflowTimeline(visitId);
+  const editsConsult = canEditJourney && !!card && !card.online && !card.labOnly && !card.finished;
+  const journey = useJourney(editsConsult ? visitId : null);
   const tick = useTick();
   const pausedAt = data?.visit?.paused_at ? new Date(data.visit.paused_at).getTime() : null;
   const now = dayClock(data?.visit?.visit_date, pausedAt ? Math.min(pausedAt, tick) : tick);
@@ -1735,6 +1739,15 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
           </button>
         </div>
         <div className="tb-body">
+          {journey.data && !journey.data.finished && (
+            <ConsultChoiceControl
+              className="tb-edit"
+              visitId={visitId}
+              steps={journey.data.steps}
+              visitStatus={journey.data.visitStatus}
+              patient={card}
+            />
+          )}
           {isLoading && <div className="ts-note">Loading…</div>}
           {preArrival.length > 0 && (
             <div className="ts-track-hd">
@@ -1932,6 +1945,7 @@ export default function FlowManagerPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canEditSla = hasCapability(role, CAP.GINIFLOW_SLA_ADMIN);
   const canManageQueue = hasCapability(role, CAP.GINIFLOW_MANAGE_QUEUE);
+  const canEditJourney = canManageQueue || hasCapability(role, CAP.GINIFLOW_STATION_RECEPTION);
   const canToken = hasCapability(role, CAP.GINIFLOW_TOKEN_ASSIGN);
   // Reassigning is the coordinator's triage capability, not the queue one: a
   // lab tech holding GINIFLOW_BOARD reads this board too, and moving a patient
@@ -2483,7 +2497,7 @@ export default function FlowManagerPage() {
               column={column}
               offsetMs={offsetMs}
               now={boardNow}
-              onOpen={(c) => setOpenVisit(c.id)}
+              onOpen={(c) => setOpenVisit(c)}
               canManage={canRearrange}
               canMenu={canUseCardMenu}
               drag={drag}
@@ -2615,7 +2629,9 @@ export default function FlowManagerPage() {
       )}
       {openVisit && (
         <TimelineModal
-          visitId={openVisit}
+          visitId={openVisit.id}
+          card={openVisit}
+          canEditJourney={canEditJourney}
           slaConfig={slaConfig}
           onClose={() => setOpenVisit(null)}
         />
