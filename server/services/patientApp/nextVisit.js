@@ -18,7 +18,7 @@ import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { patientCategory, priceTests } from "./labPricing.js";
-import { activeOffers, bestOffer, daysBetween, publicOffer } from "./appOffers.js";
+import { activeOffers, couponsFor, daysBetween, pickOffer, publicOffer } from "./appOffers.js";
 
 // The pre-visit drawer opens this many days before the visit, so the sample
 // can be collected and the report ready before the patient sees the doctor.
@@ -126,7 +126,7 @@ function chooseVisit(booked, last, today) {
 }
 
 export async function quoteTests(
-  { patientId, appointmentId = null, tests, visitDate = null, fallback },
+  { patientId, appointmentId = null, tests, visitDate = null, fallback, offerId = null },
   db = pool,
 ) {
   const today = indiaToday();
@@ -135,15 +135,14 @@ export async function quoteTests(
   const subtotal = items.reduce((sum, i) => sum + (i.price_known ? i.price : 0), 0);
   const daysBefore = daysBetween(today, visitDate);
   const offers = await activeOffers(db, today);
-  const { offer, discount } = bestOffer(offers, {
-    daysBefore,
-    schemeCode: category,
-    subtotal,
-  });
+  const ctx = { daysBefore, schemeCode: category, subtotal };
+  const { offer, discount, auto } = pickOffer(offers, ctx, offerId);
   return {
     items,
     subtotal,
     offer: publicOffer(offer),
+    offer_auto_applied: auto,
+    coupons: couponsFor(offers, ctx),
     discount,
     est_total: Math.max(0, subtotal - discount),
     has_unpriced: items.some((i) => !i.price_known),
@@ -244,7 +243,10 @@ export async function placeLabOrder(patientId, input, db = pool) {
     visitDate = next.appointment.date;
     doctorTests = new Set((next.ordered_tests?.items ?? []).map((i) => i.test_name));
   }
-  const quote = await quoteTests({ patientId, appointmentId, tests: input.tests, visitDate }, db);
+  const quote = await quoteTests(
+    { patientId, appointmentId, tests: input.tests, visitDate, offerId: input.offer_id ?? null },
+    db,
+  );
   if (!quote.items.length) throw httpError(400, "Choose at least one test");
   const home = input.collection_type === "home";
   const { rows } = await db.query(

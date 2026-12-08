@@ -62,6 +62,7 @@ router.post("/patient/app/lab-quote", validate(appLabQuoteSchema), async (req, r
         appointmentId: visitDate ? req.body.appointmentId : null,
         tests: req.body.tests,
         visitDate,
+        offerId: req.body.offerId ?? null,
       }),
     );
   } catch (e) {

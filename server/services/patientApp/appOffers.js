@@ -147,4 +147,52 @@ export const publicOffer = (o) =>
     rule: o.rule,
     min_days_before: o.min_days_before,
     max_days_before: o.max_days_before,
+    valid_to: o.valid_to ?? null,
+    category_only: !!o.scheme_codes?.length,
   };
+
+// Why a coupon does not apply to this booking, in words a patient reads in
+// the coupon list; null when it applies.
+export function ineligibleReason(offer, { daysBefore, schemeCode }) {
+  if (offer.scheme_codes?.length && !offer.scheme_codes.includes(schemeCode ?? "general")) {
+    return "Not available for your patient category";
+  }
+  if (offer.rule !== "days_before_appointment") return null;
+  if (daysBefore == null || daysBefore < 0) return "Needs an upcoming appointment";
+  const min = offer.min_days_before;
+  const max = offer.max_days_before;
+  if (min != null && daysBefore < min) {
+    if (min === max)
+      return min === 0 ? "Only on your visit day" : `Only ${min} days before your visit`;
+    return `Book at least ${min} day${min === 1 ? "" : "s"} before your visit`;
+  }
+  if (max != null && daysBefore > max) {
+    return max === 0 ? "Only on your visit day" : `Book within ${max} days of your visit`;
+  }
+  return null;
+}
+
+// Every live coupon with whether it applies to this booking and what it
+// would save, so the app can show the full list and let the patient switch.
+export function couponsFor(offers, { daysBefore, schemeCode, subtotal }) {
+  return offers.map((offer) => {
+    const reason = ineligibleReason(offer, { daysBefore, schemeCode });
+    return {
+      ...publicOffer(offer),
+      eligible: !reason,
+      reason,
+      discount: reason ? 0 : offerDiscount(offer, subtotal),
+    };
+  });
+}
+
+// The coupon to apply: the patient's pick when it is valid for this booking,
+// otherwise the best valid one. Re-checked on every quote and on the order,
+// so a stale or forged pick can never apply an offer the booking doesn't earn.
+export function pickOffer(offers, ctx, chosenId = null) {
+  const chosen = chosenId ? offers.find((o) => o.id === chosenId) : null;
+  if (chosen && offerEligible(chosen, ctx)) {
+    return { offer: chosen, discount: offerDiscount(chosen, ctx.subtotal), auto: false };
+  }
+  return { ...bestOffer(offers, ctx), auto: true };
+}
