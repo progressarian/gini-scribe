@@ -34,11 +34,21 @@ const SELECT_BASE = `
     r.reviewed_at,
     r.review_note,
     r.created_at,
+    r.appointment_id,
+    r.items,
+    r.subtotal::float8        AS subtotal,
+    r.discount_amount::float8 AS discount_amount,
+    r.est_total::float8       AS est_total,
+    r.preferred_collection_date::text AS preferred_collection_date,
+    o.title   AS offer_title,
+    a.appointment_date::text  AS appointment_date,
     p.name    AS patient_name,
     p.phone   AS patient_phone,
     p.file_no AS patient_file_no
   FROM lab_test_requests r
   LEFT JOIN patients p ON p.id = r.patient_id
+  LEFT JOIN app_offers o ON o.id = r.offer_id
+  LEFT JOIN appointments a ON a.id = r.appointment_id
 `;
 
 // Normalises a request body into the column values the INSERT expects.

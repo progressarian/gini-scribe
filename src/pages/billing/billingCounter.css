@@ -1167,6 +1167,9 @@ body.bc-resizing {
   white-space: nowrap;
   text-align: right;
 }
+.gf .bc-main .ltable td.bc-cell-actions .st-btn + .st-btn {
+  margin-left: 6px;
+}
 .gf .bc-main .ltablewrap {
   overflow-x: auto;
 }
@@ -1283,6 +1286,9 @@ body.bc-resizing {
   }
   .gf .bc-stack .ltable td.bc-cell-actions .st-btn {
     width: 100%;
+  }
+  .gf .bc-stack .ltable td.bc-cell-actions .st-btn + .st-btn {
+    margin: 6px 0 0;
   }
   .gf .bc-stack .ltable tr > td:last-child:not(.bc-cell-actions) {
     border-bottom: 0;

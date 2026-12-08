@@ -1659,6 +1659,7 @@ export const giniflowRxPauseSchema = z
   .object({
     until: z.enum(["date", "next_visit", "indefinite"]).default("date"),
     weeks: z.number().int().min(1).max(52).nullish(),
+    reason: z.string().trim().max(300).nullish(),
   })
   .refine((v) => v.until !== "date" || v.weeks, {
     message: "Choose how many weeks to hold the medicine for",
@@ -2227,3 +2228,77 @@ export const diagnosisTextSaveSchema = z.strictObject({
   baseText: diagnosisText,
   baseVersionId: z.number().int().min(0),
 });
+
+// ── Patient app: pre-visit lab booking & app offers ─────────────────────────
+const appLabTest = z.strictObject({
+  test_name: z.string().trim().min(1).max(200),
+  service_item_id: z.number().int().positive().nullish(),
+});
+
+export const appLabQuoteSchema = z.strictObject({
+  patientId: z.number().int().positive(),
+  appointmentId: z.number().int().positive().nullish(),
+  tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
+});
+
+const addressPart = z.string().trim().max(200).nullish();
+
+export const appLabOrderSchema = z
+  .strictObject({
+    patientId: z.number().int().positive(),
+    appointment_id: z.number().int().positive().nullish(),
+    tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
+    collection_type: z.enum(["home", "hospital"]),
+    address_house: addressPart,
+    address_street: addressPart,
+    address_landmark: addressPart,
+    address_pincode: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{6}$/, "Enter a 6-digit pincode")
+      .nullish(),
+    preferred_collection_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullish(),
+  })
+  .refine(
+    (v) =>
+      v.collection_type !== "home" ||
+      (v.address_house && v.address_street && v.address_landmark && v.address_pincode),
+    { message: "Home collection needs a full address", path: ["address_house"] },
+  );
+
+export const appLabNudgeSchema = z.strictObject({
+  patientId: z.number().int().positive(),
+  appointmentId: z.number().int().positive(),
+});
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date")
+  .nullish();
+const dayCount = z.number().int().min(0).max(365).nullish();
+
+const appOfferFields = {
+  title: z.string().trim().min(1, "Give the offer a title").max(120),
+  description: z.string().trim().max(500).nullish(),
+  banner_text: z.string().trim().max(160).nullish(),
+  kind: z.enum(["percent", "flat"]),
+  value: z.number().positive("Value must be more than 0").max(100000),
+  rule: z.enum(["days_before_appointment", "date_range", "always"]),
+  min_days_before: dayCount,
+  max_days_before: dayCount,
+  scheme_codes: z.array(z.string().trim().min(1).max(60)).max(50).nullish(),
+  valid_from: isoDate,
+  valid_to: isoDate,
+  priority: z.number().int().min(0).max(1000),
+  is_active: z.boolean(),
+};
+
+export const appOfferCreateSchema = z.strictObject({
+  ...appOfferFields,
+  priority: appOfferFields.priority.default(0),
+  is_active: appOfferFields.is_active.default(false),
+});
+export const appOfferUpdateSchema = z.strictObject(appOfferFields).partial();

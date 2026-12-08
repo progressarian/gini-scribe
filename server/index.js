@@ -10,6 +10,9 @@ import { ipLimiter, userLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/auth.js";
 import patientAuthRoutes from "./routes/patientAuth.js";
 import patientAppRoutes from "./routes/patientApp.js";
+import patientAppVisitRoutes from "./routes/patientAppVisit.js";
+import appOfferRoutes from "./routes/appOffers.js";
+import appLinkRoutes from "./routes/appLinks.js";
 import appPatientsRoutes from "./routes/appPatients.js";
 import patientRoutes from "./routes/patients.js";
 import crmRoutes from "./routes/crm.js";
@@ -181,6 +184,8 @@ app.use("/api", userLimiter);
 app.use("/api", authRoutes);
 app.use("/api", patientAuthRoutes);
 app.use("/api", patientAppRoutes);
+app.use("/api", patientAppVisitRoutes);
+app.use("/api", appOfferRoutes);
 app.use("/api", appPatientsRoutes);
 app.use("/api", patientRoutes);
 app.use("/api", crmRoutes);
@@ -270,6 +275,8 @@ app.use("/api", labCatalogRoutes);
 app.use("/api", giniflowTriageRoutes);
 
 app.use(appDownloadRoutes);
+
+app.use(appLinkRoutes);
 
 // Serve frontend
 const distPath = path.join(__dirname, "..", "dist");

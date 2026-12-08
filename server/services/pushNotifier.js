@@ -39,14 +39,55 @@ async function pruneToken(token) {
   await pool.query(`DELETE FROM patient_push_tokens WHERE fcm_token = $1`, [token]);
 }
 
-export async function sendToPatient(patientId, { title, body, data = {} }) {
-  if (!patientId) return { sent: 0, skipped: true };
-  if (await isPatientBlocked(patientId)) return { sent: 0, skipped: true, reason: "blocked" };
-  const admin = await getAdmin();
-  const tokens = await fetchTokens(patientId);
-  if (!admin || tokens.length === 0) {
-    return { sent: 0, skipped: true, reason: !admin ? "no-creds" : "no-tokens" };
+// Two kinds of token share patient_push_tokens: native FCM tokens (sent via
+// firebase-admin, needs FIREBASE_SERVICE_ACCOUNT) and Expo push tokens from the
+// myhealthgenie app (sent via Expo's push API, which holds the FCM/APNs creds
+// on EAS — no server secret needed). The column keeps its fcm_token name.
+const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const isExpoToken = (t) => /^Expo(nent)?PushToken\[.+\]$/.test(t);
+
+async function sendViaExpo(tokens, { title, body, data }) {
+  if (!tokens.length) return 0;
+  const resp = await fetch(EXPO_PUSH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(
+      tokens.map((to) => ({
+        to,
+        title,
+        body,
+        data,
+        sound: "default",
+        priority: "high",
+        channelId: "care-team",
+      })),
+    ),
+  });
+  if (!resp.ok) {
+    console.warn("[pushNotifier] expo push failed:", resp.status);
+    return 0;
   }
+  const json = await resp.json().catch(() => ({}));
+  const tickets = Array.isArray(json?.data) ? json.data : [];
+  let sent = 0;
+  await Promise.all(
+    tickets.map(async (ticket, i) => {
+      if (ticket?.status === "ok") {
+        sent += 1;
+      } else if (ticket?.details?.error === "DeviceNotRegistered") {
+        await pruneToken(tokens[i]).catch(() => {});
+      } else {
+        console.warn(
+          "[pushNotifier] expo ticket error:",
+          ticket?.details?.error || ticket?.message,
+        );
+      }
+    }),
+  );
+  return sent;
+}
+
+async function sendViaFirebase(admin, tokens, { title, body, data }) {
   const stringData = Object.fromEntries(
     Object.entries(data).map(([k, v]) => [k, v == null ? "" : String(v)]),
   );
@@ -74,6 +115,20 @@ export async function sendToPatient(patientId, { title, body, data = {} }) {
       }
     }),
   );
+  return sent;
+}
+
+export async function sendToPatient(patientId, { title, body, data = {} }) {
+  if (!patientId) return { sent: 0, skipped: true };
+  if (await isPatientBlocked(patientId)) return { sent: 0, skipped: true, reason: "blocked" };
+  const tokens = await fetchTokens(patientId);
+  if (tokens.length === 0) return { sent: 0, skipped: true, reason: "no-tokens" };
+  const expo = tokens.filter(isExpoToken);
+  const native = tokens.filter((t) => !isExpoToken(t));
+  const admin = native.length ? await getAdmin() : null;
+  const sent =
+    (await sendViaExpo(expo, { title, body, data })) +
+    (admin ? await sendViaFirebase(admin, native, { title, body, data }) : 0);
   return { sent };
 }
 

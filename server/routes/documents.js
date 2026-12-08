@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createRequire } from "module";
+import { notifyReportReadyQuietly } from "../services/patientApp/reportLinks.js";
 import pool from "../config/db.js";
 import { getGenieDb } from "../services/genieImport.js";
 
@@ -445,6 +446,11 @@ router.post("/documents/:id/upload-file", validate(fileUploadSchema), async (req
       syncDocumentsToGenie(patientId, pool).catch((e) =>
         console.warn("[upload-file] Genie doc push skipped:", e.message),
       );
+      // Staff uploading a lab report → push + share link to the patient. A
+      // patient's own upload is not news to them.
+      if (req.doctor && docType === "lab_report") {
+        notifyReportReadyQuietly({ documentId: Number(docId) });
+      }
     }
 
     res.json({ success: true, storage_path: storagePath, file_name: fileName });

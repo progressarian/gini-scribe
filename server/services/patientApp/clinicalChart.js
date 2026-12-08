@@ -79,7 +79,7 @@ export async function patientClinicalChart(patientId, db = pool) {
       [patientId],
     ),
     db.query(
-      `SELECT m.*, hold.hold_until, hold.resume_on::text AS resume_on
+      `SELECT m.*, hold.hold_until, hold.resume_on::text AS resume_on, hold.hold_reason
          FROM medications m
          ${LAST_HOLD_JOIN}
         WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL

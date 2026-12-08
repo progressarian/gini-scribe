@@ -90,6 +90,7 @@ export default function TotalsAndPayment({
   stillOnFloor = false,
   form,
   afterSummary = null,
+  onFinal,
 }) {
   const { data: settings } = useDeskSettings();
   const { data: shift } = useCurrentShift();
@@ -100,7 +101,7 @@ export default function TotalsAndPayment({
   const clear = useClearInHealthray();
   const shiftCheck = useEarlierShiftCheck();
   const reread = useRereadBill();
-  const final = useMakeFinal({ onBill, onPricesChanged, form });
+  const final = useMakeFinal({ onBill, onPricesChanged, form, onFinal });
   const [confirming, setConfirming] = useState(false);
   const [clearError, setClearError] = useState(null);
   const [hrParts, setHrParts] = useState([hrPart()]);

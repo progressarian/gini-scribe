@@ -15,13 +15,18 @@ import { Router } from "express";
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 import { isPatientBlocked } from "../services/patientBlockGuard.js";
-import { listLinkedPatients } from "./patientAuth.js";
 import { unlinkedIdsForPhone } from "../services/patientAppUnlinks.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getGenieDb, importGenieHistoryToScribePatient } from "../services/genieImport.js";
 import { patientSearchCondition } from "../services/patientSearch.js";
 import { appOnlyClassifier } from "../services/appOnlyPatients.js";
 import { patientClinicalChart } from "../services/patientApp/clinicalChart.js";
+import {
+  authorizeAppPatient,
+  familyHospitalIds,
+  isDevPhone,
+  last10,
+} from "../services/patientApp/access.js";
 
 const router = Router();
 
@@ -32,11 +37,6 @@ const AVATAR_MIMES = {
   "image/png": "png",
   "image/webp": "webp",
 };
-
-const last10 = (p) =>
-  String(p || "")
-    .replace(/\D/g, "")
-    .slice(-10);
 
 function requirePatient(req, res) {
   if (!req.patient) {
@@ -273,14 +273,6 @@ router.post("/patient/app/link-file-no", async (req, res) => {
 
 const GINI_DB_TOKEN_TTL_S = 3600;
 const DEV_PATIENTS_PAGE_MAX = 50;
-const DEV_PHONES = ["9999999001"];
-
-function isDevPhone(phone) {
-  const l10 = last10(phone);
-  if (l10.length !== 10) return false;
-  return DEV_PHONES.includes(l10);
-}
-
 function requireDevPatient(req, res) {
   const patient = requirePatient(req, res);
   if (!patient) return null;
@@ -389,35 +381,13 @@ async function devPatientId(req, patient) {
   return id;
 }
 
-// Hospital patient ids this session may read: its own record plus linked
-// family. The dev switcher widens this per request (devPatientId).
-async function familyHospitalIds(patient) {
-  const linked = await listLinkedPatients("hospital", patient.phone || "");
-  const own = patient.db === "hospital" ? [Number(patient.id)] : [];
-  return [...new Set([...own, ...linked.map((p) => Number(p.id))])].filter(Number.isInteger);
-}
-
 // Conditions, medicines, vitals and labs for one hospital patient, read the
 // way the staff website reads them (services/patientApp/clinicalChart.js), so
 // the app shows the doctor's numbers instead of its own merge of side tables.
 router.get("/patient/app/clinical/:patientId", async (req, res) => {
   try {
-    const patient = requirePatient(req, res);
-    if (!patient) return;
-    const id = Number.parseInt(req.params.patientId, 10);
-    if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid patient id" });
-
-    const allowed =
-      (await familyHospitalIds(patient)).includes(id) ||
-      (isDevPhone(patient.phone) &&
-        (await pool.query("SELECT 1 FROM patients WHERE id = $1", [id])).rowCount > 0);
-    if (!allowed) return res.status(403).json({ error: "Not allowed" });
-    if (await isPatientBlocked(id)) {
-      return res
-        .status(403)
-        .json({ error: "Your account is not active.", code: "account_blocked" });
-    }
-
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
     res.json(await patientClinicalChart(id));
   } catch (e) {
     handleError(res, e, "Patient clinical chart");

@@ -118,6 +118,7 @@ const CategoryRatesPage = lazyWithRetry(() => import("./pages/billing/CategoryRa
 const PriceListPage = lazyWithRetry(() => import("./pages/billing/PriceListPage"));
 const ConsultantFeesPage = lazyWithRetry(() => import("./pages/billing/ConsultantFeesPage"));
 const DiscountsSettingsPage = lazyWithRetry(() => import("./pages/billing/DiscountsSettingsPage"));
+const AppOffersSettingsPage = lazyWithRetry(() => import("./pages/billing/AppOffersSettingsPage"));
 const MembershipPlansPage = lazyWithRetry(() => import("./pages/billing/MembershipPlansPage"));
 const DeskRequestsHome = lazyWithRetry(() => import("./pages/billing/DeskRequestsHome"));
 const BillingSettingsPage = lazyWithRetry(() => import("./pages/billing/BillingSettingsPage"));
@@ -164,6 +165,7 @@ const GiniFlowReferralsPage = lazyWithRetry(() => import("./pages/giniflow/Refer
 const FlowMyPatientsPage = lazyWithRetry(() => import("./pages/flow/FlowMyPatientsPage"));
 const FlowConsultantsPage = lazyWithRetry(() => import("./pages/flow/FlowConsultantsPage"));
 const PatientJourneyPage = lazyWithRetry(() => import("./pages/PatientJourneyPage"));
+const ReportLinkPage = lazyWithRetry(() => import("./pages/ReportLinkPage"));
 const FlowAdminPage = lazyWithRetry(() => import("./pages/flow/FlowAdminPage"));
 const RouteFallback = () => (
   <div
@@ -191,6 +193,8 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   // Public patient visit tracker — no login (opaque token, sanitized data)
   { path: "/visit/:token", element: lazyEl(PatientJourneyPage) },
+  // Public lab report link (WhatsApp / push) — opaque token, minimal payload.
+  { path: "/r/:token", element: lazyEl(ReportLinkPage) },
 
   // Protected routes (require login)
   {
@@ -320,6 +324,7 @@ const router = createBrowserRouter([
                   { path: "price-list", element: lazyEl(PriceListPage) },
                   { path: "consultant-fees", element: lazyEl(ConsultantFeesPage) },
                   { path: "discounts", element: lazyEl(DiscountsSettingsPage) },
+                  { path: "app-offers", element: lazyEl(AppOffersSettingsPage) },
                   { path: "membership-plans", element: lazyEl(MembershipPlansPage) },
                   { path: "desk-requests", element: <Navigate to="/desk-requests" replace /> },
                   {

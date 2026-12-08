@@ -8611,6 +8611,17 @@ body.is-sorting-rows * {
   color: var(--ink2);
   cursor: pointer;
 }
+.gf .ep-pause-reason {
+  font: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  min-width: 180px;
+  padding: 0 8px;
+  background: var(--white);
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  color: var(--ink2);
+}
 .gf .rx-edit .rx-acts .btn-sm {
   font-size: 12px;
   min-height: 32px;
@@ -10496,6 +10507,15 @@ body.is-sorting-rows * {
 .rx-hold-field__dd .doc-dd__btn {
   width: 100%;
   font-weight: 400;
+}
+.rx-hold-field__reason {
+  flex: 1;
+  font: inherit;
+  font-weight: 400;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
 }
 
 .gf .rx-rail {

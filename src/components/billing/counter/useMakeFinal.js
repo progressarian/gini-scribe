@@ -7,7 +7,7 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { errorOf } from "../format";
 
-export function useMakeFinal({ onBill, onPricesChanged, form }) {
+export function useMakeFinal({ onBill, onPricesChanged, form, onFinal = () => {} }) {
   const finalise = useFinaliseBill();
   const payAndFinalise = usePayAndFinalise();
   const reread = useRereadBill();
@@ -32,6 +32,7 @@ export function useMakeFinal({ onBill, onPricesChanged, form }) {
       onBill(made);
       form.clear();
       setPrinting({
+        bill: made,
         href: billPdfHref(made.id),
         title: `Bill ${made.bill_no}`,
         fileName: `Bill_${made.bill_no}.pdf`,
@@ -64,6 +65,10 @@ export function useMakeFinal({ onBill, onPricesChanged, form }) {
     error,
     isPending: finalise.isPending || payAndFinalise.isPending,
     printing,
-    closePrinting: () => setPrinting(null),
+    closePrinting: () => {
+      const made = printing?.bill;
+      setPrinting(null);
+      if (made) onFinal(made);
+    },
   };
 }
