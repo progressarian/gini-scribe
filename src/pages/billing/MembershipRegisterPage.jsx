@@ -6,6 +6,8 @@ import {
   MEMBERSHIP_SORTS,
 } from "../../../shared/billingVocab";
 import { useMembershipRegister } from "../../queries/hooks/useBilling";
+import useAuthStore from "../../stores/authStore";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { requestErrorOf } from "../../components/billing/format";
 import { fmtDate } from "../../utils/helpers";
 import FilterPopover from "../../components/billing/FilterPopover";
@@ -103,7 +105,7 @@ function PendingAppointments({ row }) {
   );
 }
 
-function RegisterTable({ rows, onOpen }) {
+function RegisterTable({ rows, onOpen, onEdit }) {
   return (
     <table className="flow-table" aria-label="Membership cards">
       <thead>
@@ -150,14 +152,26 @@ function RegisterTable({ rows, onOpen }) {
             </td>
             <td data-label="Last visit">{row.last_visit_on ? fmtDate(row.last_visit_on) : "—"}</td>
             <td data-label="" className="bill-items__actions">
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost flow-btn-mini"
-                aria-label={`Open card ${row.card_no} of ${row.holder.name}`}
-                onClick={() => onOpen(row.id)}
-              >
-                Open card
-              </button>
+              <div className="mreg-actions">
+                <button
+                  type="button"
+                  className="flow-btn flow-btn-ghost flow-btn-mini"
+                  aria-label={`Open card ${row.card_no} of ${row.holder.name}`}
+                  onClick={() => onOpen(row.id)}
+                >
+                  Open card
+                </button>
+                {onEdit ? (
+                  <button
+                    type="button"
+                    className="flow-btn flow-btn-ghost flow-btn-mini"
+                    aria-label={`Edit card ${row.card_no} of ${row.holder.name}`}
+                    onClick={() => onEdit(row.id)}
+                  >
+                    Edit
+                  </button>
+                ) : null}
+              </div>
             </td>
           </tr>
         ))}
@@ -200,6 +214,8 @@ export default function MembershipRegisterPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [openCard, setOpenCard] = useState(null);
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const canEdit = hasCapability(role, CAPABILITIES.BILLING_MEMBERSHIP_EDIT);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(filters.q.trim()), 250);
@@ -223,7 +239,12 @@ export default function MembershipRegisterPage() {
         <div className="scroll mreg-scroll">
           <div className="flow-root fset bill-ui cghs-page reg-compact">
             <div className="flow-card bill-stack">
-              <CardDetail cardId={openCard} onBack={() => setOpenCard(null)} />
+              <CardDetail
+                key={`${openCard.id}:${openCard.edit}`}
+                cardId={openCard.id}
+                startEditing={openCard.edit}
+                onBack={() => setOpenCard(null)}
+              />
             </div>
           </div>
         </div>
@@ -278,7 +299,11 @@ export default function MembershipRegisterPage() {
             ) : (
               <>
                 <div className="fset__scroll fset__scroll--wide">
-                  <RegisterTable rows={rows} onOpen={setOpenCard} />
+                  <RegisterTable
+                    rows={rows}
+                    onOpen={(id) => setOpenCard({ id, edit: false })}
+                    onEdit={canEdit ? (id) => setOpenCard({ id, edit: true }) : null}
+                  />
                 </div>
                 <Pager data={data} onPage={setPage} />
               </>
