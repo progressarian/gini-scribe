@@ -886,6 +886,17 @@ export function useMembershipSearch(q) {
   });
 }
 
+export function useMembershipRegister(filters) {
+  const params = Object.fromEntries(
+    Object.entries(filters ?? {}).filter(([, value]) => value !== "" && value !== null),
+  );
+  return useQuery({
+    queryKey: [...MEMBERSHIPS, "register", params],
+    queryFn: () => read(`${DESK}/membership-register`, params),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function usePatientMemberships(patientId, stamp = null) {
   return useQuery({
     queryKey: [...MEMBERSHIPS, "patient", patientId, stamp],

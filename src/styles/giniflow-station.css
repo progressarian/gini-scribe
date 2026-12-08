@@ -6422,9 +6422,10 @@ body.is-sorting-rows * {
 
 /* ── Tests: the gloss is printed, not hidden in a tooltip ── */
 .gf .tst-chip {
+  display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
+  gap: 2px;
   text-align: left;
 }
 .gf .tst-name {

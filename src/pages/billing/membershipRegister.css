@@ -1,0 +1,25 @@
+.fset.bill-ui .mreg-appts {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.fset.bill-ui .mreg-appts li + li {
+  margin-top: 2px;
+}
+
+.fset.bill-ui .mreg-more {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.fset.bill-ui .mreg-more summary {
+  cursor: pointer;
+  color: var(--blu);
+}
+
+.fset.bill-ui .mreg-more summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -83,6 +83,32 @@ export const DUE_SORTS = [
 ];
 export const DUES_PAGE_SIZE = 50;
 export const DUES_PAGE_SIZE_MAX = 200;
+export const MEMBERSHIP_CARD_STATUSES = [
+  { key: "active", label: "Active" },
+  { key: "exhausted", label: "Used up" },
+  { key: "cancelled", label: "Cancelled" },
+];
+export const MEMBERSHIP_APPOINTMENT_FILTERS = [
+  { key: "pending", label: "Has a pending appointment" },
+  { key: "none", label: "No pending appointment" },
+];
+export const MEMBERSHIP_SORTS = [
+  { key: "next_appointment", label: "Next appointment first" },
+  { key: "newest", label: "Newest card first" },
+  { key: "fewest_left", label: "Fewest consultations left" },
+  { key: "name", label: "Member name A–Z" },
+];
+export const MEMBERSHIP_CLOSED_APPOINTMENT_STATUSES = ["completed", "seen", "cancelled", "no_show"];
+export const MEMBERSHIP_ATTENDED_APPOINTMENT_STATUSES = ["completed", "seen"];
+export const APPOINTMENT_STATUS_LABELS = {
+  scheduled: "Scheduled",
+  lead: "Lead",
+  checkedin: "Checked in",
+  in_visit: "In visit",
+  "in-progress": "In progress",
+};
+export const MEMBERSHIP_PAGE_SIZE = 50;
+export const MEMBERSHIP_PAGE_SIZE_MAX = 200;
 export const CONSULTANT_FEES_PAGE_SIZE = 25;
 export const CONSULTANT_FEES_PAGE_SIZE_MAX = 100;
 

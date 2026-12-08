@@ -203,6 +203,7 @@ export const PAGE_CAPABILITIES = {
   "/reports/opd-dashboard": CAP.OPD_SUMMARY,
   "/billing/cghs-register": CAP.BILLING_CLAIMS,
   "/billing/dues": CAP.BILLING_DUES,
+  "/billing/memberships": CAP.BILLING_DESK,
   "/billing/audit": CAP.BILLING_AUDIT,
   "/crm/home": CAP.CRM_ACCESS,
   "/crm/doctor/:doctorId": CAP.CRM_ACCESS,
