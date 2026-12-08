@@ -17,6 +17,7 @@ import {
   billingBillMembershipSchema,
   billingMembershipDietitianSchema,
   billingMembershipReverseSchema,
+  billingMembershipCardEditSchema,
   billingMembershipSearchQuerySchema,
   billingMembershipRegisterQuerySchema,
   BILLING_MEMBERSHIP_REGISTER_LABELS,
@@ -131,6 +132,7 @@ const BASE = "/billing";
 const desk = requireCapability(CAP.BILLING_DESK);
 const master = requireCapability(CAP.BILLING_MASTER);
 const editFinal = requireCapability(CAP.BILLING_EDIT_FINAL);
+const membershipEdit = requireCapability(CAP.BILLING_MEMBERSHIP_EDIT);
 
 const run = billingRoute;
 
@@ -561,6 +563,15 @@ router.get(
   `${BASE}/memberships/:cardId`,
   desk,
   run("Membership card", 200, (req) => memberships.cardDetail(req.params.cardId)),
+);
+
+router.patch(
+  `${BASE}/memberships/:cardId`,
+  membershipEdit,
+  validate(billingMembershipCardEditSchema, BILLING_DESK_LABELS),
+  run("Edit a membership card", 200, (req) =>
+    memberships.editCard(req.params.cardId, req.body, ctx(req)),
+  ),
 );
 
 router.post(

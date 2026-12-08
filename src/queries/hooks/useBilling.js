@@ -938,3 +938,9 @@ export function useReverseCardUse() {
       (await api.post(`${DESK}/memberships/uses/${useId}/reverse`, { reason })).data,
   );
 }
+
+export function useEditMembershipCard() {
+  return useMembershipMutation(
+    async ({ cardId, ...body }) => (await api.patch(`${DESK}/memberships/${cardId}`, body)).data,
+  );
+}

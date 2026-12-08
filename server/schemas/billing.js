@@ -814,6 +814,22 @@ export const billingMembershipReverseSchema = z.strictObject({
   reason: z.string().trim().min(1, "can't be blank").max(500),
 });
 
+export const billingMembershipCardEditSchema = z
+  .strictObject({
+    plan_id: id.optional(),
+    consult_total: planCount.optional(),
+    dietitian_total: planCount.optional(),
+    consult_used: planCount.optional(),
+    dietitian_used: planCount.optional(),
+    started_on: date.refine(realDate, "must be a date like 2026-10-01").nullable().optional(),
+    status: z.enum(["active", "cancelled"]).optional(),
+    reason: z.string().trim().min(1, "can't be blank").max(500),
+  })
+  .refine(
+    (body) => Object.keys(body).some((key) => key !== "reason"),
+    "send at least one field to change",
+  );
+
 export const BILLING_FIELD_LABELS = {
   code: "Code",
   name: "Name",
@@ -1639,6 +1655,12 @@ export const BILLING_DESK_LABELS = {
   version: "Version",
   pay_later: "Pay later",
   reason: "Reason",
+  plan_id: "Plan",
+  consult_total: "Total consultations",
+  dietitian_total: "Total dietitian visits",
+  consult_used: "Consultations used",
+  dietitian_used: "Dietitian visits used",
+  started_on: "Member since",
   payments: "Payment",
   amount: "The amount taken",
   reference: "Reference",

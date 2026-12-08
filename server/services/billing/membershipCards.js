@@ -1,8 +1,8 @@
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
-import { writeAudit } from "./audit.js";
+import { writeAudit, writeAuditMany } from "./audit.js";
 import { indiaToday } from "./categoryResolver.js";
-import { auditFields, readNumber } from "./common.js";
+import { auditFields, cleanDate, readNumber } from "./common.js";
 import { httpError, inTransaction } from "./transaction.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,7 +61,8 @@ const shapeCard = (row, usedToday = false) => ({
 async function consultUsedOn(db, cardId, day) {
   const { rows } = await db.query(
     `SELECT 1 FROM membership_card_uses
-      WHERE card_id = $1 AND kind = 'consultation' AND reversed_at IS NULL AND used_on = $2::date
+      WHERE card_id = $1 AND kind = 'consultation' AND source = 'bill' AND reversed_at IS NULL
+        AND used_on = $2::date
       LIMIT 1`,
     [cardId, day],
   );
@@ -147,16 +148,24 @@ async function lockCard(client, cardId) {
   return rows[0];
 }
 
-async function recount(client, cardId, ctx) {
-  const card = await lockCard(client, cardId);
+async function usedCounts(client, cardId) {
   const { rows } = await client.query(
     `SELECT kind, count(*)::int AS n FROM membership_card_uses
       WHERE card_id = $1 AND reversed_at IS NULL GROUP BY kind`,
     [cardId],
   );
   const used = Object.fromEntries(rows.map((row) => [row.kind, row.n]));
-  const consultLeft = card.consult_total - (used.consultation ?? 0);
-  const dietitianLeft = card.dietitian_total - (used.dietitian ?? 0);
+  return { consultation: used.consultation ?? 0, dietitian: used.dietitian ?? 0 };
+}
+
+const liveStatus = (consultLeft, dietitianLeft) =>
+  consultLeft === 0 && dietitianLeft === 0 ? "exhausted" : "active";
+
+async function recount(client, cardId, ctx) {
+  const card = await lockCard(client, cardId);
+  const used = await usedCounts(client, cardId);
+  const consultLeft = card.consult_total - used.consultation;
+  const dietitianLeft = card.dietitian_total - used.dietitian;
   if (consultLeft < 0 || dietitianLeft < 0) {
     throw httpError(
       409,
@@ -164,12 +173,7 @@ async function recount(client, cardId, ctx) {
       { code: "membership_used_up" },
     );
   }
-  const status =
-    card.status === "cancelled"
-      ? "cancelled"
-      : consultLeft === 0 && dietitianLeft === 0
-        ? "exhausted"
-        : "active";
+  const status = card.status === "cancelled" ? "cancelled" : liveStatus(consultLeft, dietitianLeft);
   await client.query(
     `UPDATE membership_cards SET consult_left = $2, dietitian_left = $3, status = $4,
             updated_at = NOW(), updated_by = $5
@@ -412,6 +416,61 @@ export async function cardsOfPatient(patientIdValue, db = pool) {
   );
 }
 
+const CHANGE_FIELDS = [
+  "plan_id",
+  "consult_total",
+  "consult_used",
+  "dietitian_total",
+  "dietitian_used",
+  "started_on",
+  "status",
+];
+
+async function cardChanges(db, cardId) {
+  const { rows } = await db.query(
+    `SELECT a.id, a.action, a.before, a.after, a.at, COALESCE(d.short_name, d.name) AS by_name
+       FROM billing_audit a
+       LEFT JOIN doctors d ON d.id = a.actor_id
+      WHERE a.entity = 'membership_cards' AND a.entity_id = $1
+      ORDER BY a.at DESC, a.id DESC
+      LIMIT 100`,
+    [cardId],
+  );
+  const planIds = new Set();
+  for (const row of rows) {
+    for (const side of [row.before, row.after]) {
+      if (side?.plan_id != null) planIds.add(Number(side.plan_id));
+    }
+  }
+  const { rows: plans } = planIds.size
+    ? await db.query(`SELECT id, name FROM membership_plans WHERE id = ANY($1::int[])`, [
+        [...planIds],
+      ])
+    : { rows: [] };
+  const planName = new Map(plans.map((plan) => [plan.id, plan.name]));
+  const shown = (field, value) =>
+    field === "plan_id" && value != null ? (planName.get(Number(value)) ?? null) : (value ?? null);
+  return rows.map((row) => {
+    const before = row.before ?? {};
+    const after = row.after ?? {};
+    return {
+      id: String(row.id),
+      action: row.action,
+      at: row.at,
+      by_name: row.by_name,
+      reason: after.reason ?? null,
+      bill_no: after.bill_no ?? null,
+      fields: CHANGE_FIELDS.filter(
+        (field) => field in after && (row.action === "create" || before[field] !== after[field]),
+      ).map((field) => ({
+        field,
+        before: row.action === "create" ? null : shown(field, before[field]),
+        after: shown(field, after[field]),
+      })),
+    };
+  });
+}
+
 export async function cardDetail(cardIdValue, db = pool) {
   const id = cleanCardId(cardIdValue);
   const { rows } = await db.query(`SELECT ${CARD_COLUMNS} FROM ${CARD_FROM} WHERE c.id = $1`, [id]);
@@ -435,6 +494,7 @@ export async function cardDetail(cardIdValue, db = pool) {
   return {
     ...shapeCard(rows[0], await consultUsedOn(db, id, indiaToday())),
     uses,
+    changes: await cardChanges(db, id),
   };
 }
 
@@ -522,5 +582,233 @@ export async function reverseUse(useIdValue, input, ctx, db = pool) {
     });
     await recount(client, use.card_id, ctx);
     return cardDetail(use.card_id, client);
+  }, db);
+}
+
+const EDIT_FIELDS = [
+  "plan_id",
+  "consult_total",
+  "consult_used",
+  "dietitian_total",
+  "dietitian_used",
+  "started_on",
+  "status",
+];
+
+const KIND_NOUN = { consultation: "consultation", dietitian: "dietitian visit" };
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+async function assertPlan(client, planId) {
+  const { rows } = await client.query(`SELECT id FROM membership_plans WHERE id = $1`, [planId]);
+  if (!rows.length) throw httpError(404, "That membership plan doesn't exist");
+}
+
+async function assertCancellable(client, card) {
+  const { rows } = await client.query(
+    `SELECT bill_no FROM bills WHERE membership_card_id = $1 AND status = 'draft' ORDER BY created_at`,
+    [card.id],
+  );
+  if (rows.length) {
+    const numbers = rows.map((row) => row.bill_no).filter(Boolean);
+    const bills = `${plural(rows.length, "draft bill", "draft bills")}${numbers.length ? ` (${numbers.join(", ")})` : ""}`;
+    throw httpError(
+      409,
+      `Membership card ${card.card_no} is applied to ${bills} — take the card off before cancelling it`,
+      { code: "membership_on_draft" },
+    );
+  }
+}
+
+async function assertReactivatable(client, card, planId) {
+  if (card.source === "bill") {
+    const { rows } = await client.query(
+      `SELECT 1 FROM bill_lines l JOIN bills b ON b.id = l.bill_id
+        WHERE l.id = $1 AND l.bill_id = $2 AND l.is_live AND b.status = 'final'`,
+      [card.sold_line_id, card.sold_bill_id],
+    );
+    if (!rows.length) {
+      throw httpError(
+        409,
+        `The sale of card ${card.card_no} is no longer on a final bill, so it can't be reactivated`,
+      );
+    }
+  }
+  const { rows } = await client.query(
+    `SELECT card_no FROM membership_cards
+      WHERE id <> $1 AND status <> 'cancelled'
+        AND ((source = 'bill' AND sold_line_id = $2)
+          OR (source = 'import' AND holder_patient_id = $3 AND plan_id = $4 AND import_ref = $5))
+      LIMIT 1`,
+    [card.id, card.sold_line_id, card.holder_patient_id, planId, card.import_ref],
+  );
+  if (rows.length) {
+    throw httpError(
+      409,
+      `Card ${rows[0].card_no} already stands for the same purchase, so ${card.card_no} can't be reactivated`,
+    );
+  }
+}
+
+function assertUsedWithinTotal(total, used, usedBefore, noun) {
+  if (used <= total) return;
+  throw httpError(
+    409,
+    used === usedBefore
+      ? `${plural(used, noun, `${noun}s`)} already used — the total can't be below ${used}`
+      : `${plural(used, noun, `${noun}s`)} used is more than the total of ${total}`,
+    { code: "membership_total_below_used" },
+  );
+}
+
+async function markUsed(client, card, kind, count, reason, ctx) {
+  const { rows } = await client.query(
+    `INSERT INTO membership_card_uses (card_id, kind, patient_id, used_on, source, note, created_by)
+     SELECT $1, $2, $3, $4::date, 'manual', $5, $6 FROM generate_series(1, $7)
+     RETURNING id`,
+    [card.id, kind, card.holder_patient_id, indiaToday(), reason, ctx?.actorId ?? null, count],
+  );
+  await writeAuditMany(
+    client,
+    rows.map((row) => ({
+      entity: "membership_card_uses",
+      entityId: row.id,
+      action: "create",
+      after: { card_no: card.card_no, kind, source: "manual", note: reason },
+    })),
+    auditFields(ctx),
+  );
+}
+
+async function giveBackUsed(client, card, kind, count, reason, ctx) {
+  const { rows } = await client.query(
+    `SELECT id FROM membership_card_uses
+      WHERE card_id = $1 AND kind = $2 AND source = 'manual' AND reversed_at IS NULL
+      ORDER BY created_at DESC, id DESC
+      LIMIT $3
+      FOR UPDATE`,
+    [card.id, kind, count],
+  );
+  if (rows.length < count) {
+    const noun = KIND_NOUN[kind];
+    throw httpError(
+      409,
+      `Only ${plural(rows.length, `${noun} was`, `${noun}s were`)} marked used by hand — the others came from bills, so take them off the bill (Edit bill) to give them back`,
+      { code: "membership_used_on_bills" },
+    );
+  }
+  const ids = rows.map((row) => row.id);
+  await client.query(
+    `UPDATE membership_card_uses SET reversed_at = NOW(), reversed_by = $2, reverse_reason = $3
+      WHERE id = ANY($1::uuid[])`,
+    [ids, ctx?.actorId ?? null, reason],
+  );
+  await writeAuditMany(
+    client,
+    ids.map((useId) => ({
+      entity: "membership_card_uses",
+      entityId: useId,
+      action: "update",
+      before: { reversed: false },
+      after: { reversed: true, reason },
+    })),
+    auditFields(ctx),
+  );
+}
+
+async function setUsed(client, card, kind, from, to, reason, ctx) {
+  if (to > from) await markUsed(client, card, kind, to - from, reason, ctx);
+  if (to < from) await giveBackUsed(client, card, kind, from - to, reason, ctx);
+}
+
+export async function editCard(cardIdValue, input = {}, ctx, db = pool) {
+  const id = cleanCardId(cardIdValue);
+  const reason = cleanText(input.reason, "Say why this card is being changed");
+  return inTransaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT id, card_no, plan_id, holder_patient_id, source, sold_bill_id, sold_line_id,
+              import_ref, consult_total, dietitian_total, status, started_on::text AS started_on
+         FROM membership_cards WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    if (!rows.length) throw httpError(404, "That membership card doesn't exist");
+    const used = await usedCounts(client, id);
+    const card = { ...rows[0], consult_used: used.consultation, dietitian_used: used.dietitian };
+    const next = { ...card };
+    if (input.plan_id !== undefined) next.plan_id = Number(input.plan_id);
+    if (input.consult_total !== undefined) next.consult_total = Number(input.consult_total);
+    if (input.dietitian_total !== undefined) next.dietitian_total = Number(input.dietitian_total);
+    if (input.consult_used !== undefined) next.consult_used = Number(input.consult_used);
+    if (input.dietitian_used !== undefined) next.dietitian_used = Number(input.dietitian_used);
+    if (input.started_on !== undefined)
+      next.started_on = cleanDate(input.started_on, "Member since");
+    if (input.status !== undefined) next.status = input.status;
+    const wasCancelled = card.status === "cancelled";
+    const cancelling = next.status === "cancelled" && !wasCancelled;
+    const reactivating = next.status === "active" && wasCancelled;
+    if (!wasCancelled && next.status === "active") next.status = card.status;
+    const changed = EDIT_FIELDS.filter((key) => next[key] !== card[key]);
+    if (!changed.length)
+      throw httpError(400, "Nothing to change — the card already has these values");
+
+    if (next.plan_id !== card.plan_id) await assertPlan(client, next.plan_id);
+    if (next.started_on && next.started_on > indiaToday()) {
+      throw httpError(400, "Member since can't be in the future");
+    }
+    assertUsedWithinTotal(next.consult_total, next.consult_used, card.consult_used, "consultation");
+    assertUsedWithinTotal(
+      next.dietitian_total,
+      next.dietitian_used,
+      card.dietitian_used,
+      "dietitian visit",
+    );
+    if (next.consult_total + next.dietitian_total === 0) {
+      throw httpError(400, "A card must include at least one consultation or dietitian visit");
+    }
+    if (cancelling) await assertCancellable(client, card);
+    if (reactivating) await assertReactivatable(client, card, next.plan_id);
+
+    await setUsed(client, card, "consultation", card.consult_used, next.consult_used, reason, ctx);
+    await setUsed(client, card, "dietitian", card.dietitian_used, next.dietitian_used, reason, ctx);
+    const consultLeft = next.consult_total - next.consult_used;
+    const dietitianLeft = next.dietitian_total - next.dietitian_used;
+    const status =
+      next.status === "cancelled" ? "cancelled" : liveStatus(consultLeft, dietitianLeft);
+    const actor = ctx?.actorId ?? null;
+    await client.query(
+      `UPDATE membership_cards
+          SET plan_id = $2, consult_total = $3, dietitian_total = $4,
+              consult_left = $5, dietitian_left = $6, started_on = $7::date, status = $8,
+              cancelled_at = CASE WHEN $8 = 'cancelled' THEN COALESCE(cancelled_at, NOW()) END,
+              cancelled_by = CASE WHEN $8 = 'cancelled' THEN COALESCE(cancelled_by, $9) END,
+              cancel_reason = CASE WHEN $8 = 'cancelled' THEN COALESCE(cancel_reason, $10) END,
+              updated_at = NOW(), updated_by = $9
+        WHERE id = $1`,
+      [
+        id,
+        next.plan_id,
+        next.consult_total,
+        next.dietitian_total,
+        consultLeft,
+        dietitianLeft,
+        next.started_on,
+        status,
+        actor,
+        reason,
+      ],
+    );
+    const fields = [...changed.filter((key) => key !== "status"), "status"];
+    await writeAudit(client, {
+      entity: "membership_cards",
+      entityId: id,
+      action: cancelling ? "cancel" : reactivating ? "activate" : "update",
+      before: Object.fromEntries(fields.map((key) => [key, card[key]])),
+      after: {
+        ...Object.fromEntries(fields.map((key) => [key, key === "status" ? status : next[key]])),
+        reason,
+      },
+      ...auditFields(ctx),
+    });
+    return cardDetail(id, client);
   }, db);
 }

@@ -31,3 +31,22 @@
 .fset.bill-ui .mreg-card-no {
   white-space: nowrap;
 }
+
+.fset.bill-ui .mreg-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .gf .scroll.mreg-scroll {
+    padding: 8px;
+  }
+  .fset.bill-ui.reg-compact .reg-bar,
+  .fset.bill-ui.reg-compact input.jb-assign.dues-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .fset.bill-ui.reg-compact .reg-total {
+    margin: 0;
+  }
+}
