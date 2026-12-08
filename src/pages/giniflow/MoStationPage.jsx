@@ -37,7 +37,7 @@ import VisitSummarySection from "./consult/VisitSummarySection";
 import RxParameterSection from "./consult/RxParameterSection";
 import VisitNewPatientWorkup from "../../components/visit/VisitNewPatientWorkup";
 import ChiefSuggestions from "../../components/giniflow/ChiefSuggestions";
-import TestsDueDialog from "../../components/giniflow/TestsDueDialog";
+import TestsDueRibbon from "../../components/giniflow/TestsDueRibbon";
 import EditNextVisit from "../../components/giniflow/EditNextVisit";
 import ConsultEditBar, { AmendedNote, EditPrescriptionButton } from "./consult/ConsultEditBar";
 import {
@@ -1285,6 +1285,13 @@ export default function MoStationPage() {
                 </div>
               </div>
 
+              <TestsDueRibbon
+                visitId={activeId}
+                station="mo"
+                enabled={!viewOnly}
+                onToast={showToast}
+              />
+
               <div className="sd-body">
                 {viewOnly && (
                   <p className="mo-viewonly-note" role="status">
@@ -2099,16 +2106,6 @@ export default function MoStationPage() {
         onConfirm={confirm?.onConfirm}
         onClose={() => setConfirm(null)}
       />
-
-      {patient && activeId ? (
-        <TestsDueDialog
-          visitId={activeId}
-          station="mo"
-          enabled={!viewOnly && patient.status === "with_sd"}
-          patient={{ name: patient.name, fileNo: patient.fileNo }}
-          onToast={showToast}
-        />
-      ) : null}
 
       {toast && <div className="toast show">{toast}</div>}
     </div>

@@ -666,6 +666,7 @@ const APPT_PILLS = [
   { bucket: "", key: "total", label: "Total", color: "" },
   { bucket: "pending_show", key: "pending_show", label: "Pending", color: "gray" },
   { bucket: "follow_up", key: "follow_up", label: "Follow-up", color: "amber" },
+  { bucket: "coming_today", key: "coming_today", label: "Coming Today", color: "blue" },
   { bucket: "home_collection", key: "home_collection", label: "Home Collection", color: "purple" },
   { bucket: "booked", key: "booked", label: "Booked", color: "green" },
   { bucket: "not_booked", key: "not_booked", label: "Not Booked", color: "red" },

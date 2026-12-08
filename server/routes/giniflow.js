@@ -52,6 +52,7 @@ import { getMachineTrack } from "../services/giniflow/machineStation.js";
 import { getTestsHold, testsNoLongerHold, testsOptional } from "../services/giniflow/testsHold.js";
 import { REST_SKIPPED_SQL } from "../services/giniflow/vitalsRest.js";
 import { getFlowReport } from "../services/giniflow/reports.js";
+import { getDayTestsDue } from "../services/giniflow/testsDue.js";
 
 const router = Router();
 
@@ -215,6 +216,19 @@ router.get(
       res.json({ date, stations, visits, total: stations.reduce((n, s) => n + s.visits, 0) });
     } catch (e) {
       handleError(res, e, "Gini Flow behind");
+    }
+  },
+);
+
+router.get(
+  "/giniflow/tests-due",
+  requireCapability(CAP.GINIFLOW_BOARD),
+  validateQuery(giniflowDateQuerySchema),
+  async (req, res) => {
+    try {
+      res.json(await getDayTestsDue(await resolveDate(req.query.date)));
+    } catch (e) {
+      handleError(res, e, "Gini Flow tests due today");
     }
   },
 );

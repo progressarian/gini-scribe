@@ -13,7 +13,7 @@ const monthsBetween = (from, to) => {
   return (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
 };
 
-const agoLabel = (lastDone, visitDate) => {
+export const agoLabel = (lastDone, visitDate) => {
   const months = visitDate ? monthsBetween(lastDone, visitDate) : null;
   if (months === null) return "";
   return months >= 24 ? `${Math.floor(months / 12)} years ago` : `${months} months ago`;

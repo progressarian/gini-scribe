@@ -13,7 +13,6 @@ import {
   BOARD_COLUMNS,
   PRIORITIES,
   PRIORITY_LABEL,
-  PRIORITY_ICON,
   canDropInColumn,
   queueComparator,
   CATEGORIES,
@@ -30,6 +29,7 @@ import {
 } from "../../../shared/giniflowStatus";
 import {
   useGiniflowBoard,
+  useGiniflowTestsDue,
   useGiniflowSearch,
   useGiniflowTimeline,
 } from "../../queries/hooks/useGiniflowBoard";
@@ -55,6 +55,40 @@ import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import TokenQueue from "../../components/giniflow/TokenQueue";
+import { lastDoneText } from "../../lib/testsDueText.js";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Ban,
+  ChartColumn,
+  Check,
+  Circle,
+  CreditCard,
+  Droplet,
+  EllipsisVertical,
+  FlaskConical,
+  Handshake,
+  Hospital,
+  Hourglass,
+  Lightbulb,
+  LockOpen,
+  Pause,
+  PenLine,
+  Play,
+  Plus,
+  RotateCcw,
+  Settings,
+  Siren,
+  Square,
+  Stethoscope,
+  Ticket,
+  Timer,
+  TriangleAlert,
+  Workflow,
+  X,
+} from "lucide-react";
+import { ColumnIcon, HintIcon, Ico, PriorityIcon } from "../../components/giniflow/flowIcons.jsx";
 import "../../styles/giniflow.css";
 import { homeSampleText } from "../../../shared/homeCollection.js";
 
@@ -213,7 +247,7 @@ function CardMenu({ card, onPriority, onClose }) {
           onClick={() => choose(p)}
         >
           <span className={`pri-dot pri-${p}`} aria-hidden="true">
-            {PRIORITY_ICON[p] || "·"}
+            <PriorityIcon priority={p} />
           </span>
           {PRIORITY_LABEL[p]}
         </button>
@@ -327,7 +361,7 @@ function ReleaseControl({ card, onRelease }) {
           setOpen((v) => !v);
         }}
       >
-        <span aria-hidden="true">🔓</span>
+        <Ico icon={LockOpen} size={11} />
         <span className="pc-hold-t">Release</span>
       </button>
       {open && (
@@ -441,6 +475,7 @@ function PatientCard({
   onAssign,
   rxMos = [],
   onAssignRxMo,
+  testsDue = null,
 }) {
   const [rxMoOpen, setRxMoOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -547,7 +582,7 @@ function PatientCard({
                   card.priorityReason ? ` — ${card.priorityReason}` : ""
                 }`}
               >
-                {PRIORITY_ICON[card.priority]} {PRIORITY_LABEL[card.priority]}
+                <PriorityIcon priority={card.priority} /> {PRIORITY_LABEL[card.priority]}
               </span>
             )}
             {card.labOnly && (
@@ -591,6 +626,16 @@ function PatientCard({
             <RecentConsultChip recent={card.recentConsult} />
           </div>
         )}
+        {!isLab && testsDue?.due?.length > 0 && (
+          <div
+            className="pc-due"
+            title={testsDue.due
+              .map((test) => `${test.label} — ${lastDoneText(test, testsDue.date)}`)
+              .join("\n")}
+          >
+            Tests due: {testsDue.due.map((test) => test.label).join(" · ")}
+          </div>
+        )}
         {isLabOnly && !!card.labTests?.length && (
           <div className="pc-tests" title={card.labTests.join(" · ")}>
             {card.labTests.join(" · ")}
@@ -601,17 +646,33 @@ function PatientCard({
             {machineTests
               .map((t) =>
                 t.stage === "in_progress"
-                  ? `▶️ ${t.label} ${t.live ?? 0}m${t.budget ? ` of ${t.budget}m` : ""}`
+                  ? {
+                      icon: Play,
+                      text: `${t.label} ${t.live ?? 0}m${t.budget ? ` of ${t.budget}m` : ""}`,
+                    }
                   : t.stage === "done"
-                    ? `✅ ${t.label}`
+                    ? { icon: Check, text: t.label }
                     : t.unpaid
-                      ? `💳 ${t.label} — pay at reception`
+                      ? { icon: CreditCard, text: `${t.label} — pay at reception` }
                       : t.heldBy
-                        ? `⏳ ${t.label} — ${t.heldBy.label} ${t.heldBy.unpaid ? "to be paid and done first" : "first"}`
-                        : `⏳ ${t.label}${t.budget ? ` · ${t.budget}m` : ""}`,
+                        ? {
+                            icon: Hourglass,
+                            text: `${t.label} — ${t.heldBy.label} ${t.heldBy.unpaid ? "to be paid and done first" : "first"}`,
+                          }
+                        : {
+                            icon: Hourglass,
+                            text: `${t.label}${t.budget ? ` · ${t.budget}m` : ""}`,
+                          },
               )
-              .concat(card.labStillToCollect ? ["🩸 Lab 1 still to collect"] : [])
-              .join(" · ")}
+              .concat(
+                card.labStillToCollect ? [{ icon: Droplet, text: "Lab 1 still to collect" }] : [],
+              )
+              .map((item, i) => (
+                <Fragment key={item.text}>
+                  {i > 0 && " · "}
+                  <Ico icon={item.icon} size={10} /> {item.text}
+                </Fragment>
+              ))}
           </div>
         )}
         <div className="pc-mid">
@@ -643,12 +704,14 @@ function PatientCard({
           {card.finished && !isLab ? (
             totalMinutes !== null && (
               <span className={`tmr tmr-t${totalOver ? " over" : ""}`}>
-                ⏱ {totalMinutes}m on the floor
+                <Ico icon={Timer} size={11} /> {totalMinutes}m on the floor
               </span>
             )
           ) : (
             <>
-              <span className={`tmr ${colourClass(colour)}`}>⏱ {minutes ?? 0}m</span>
+              <span className={`tmr ${colourClass(colour)}`}>
+                <Ico icon={Timer} size={11} /> {minutes ?? 0}m
+              </span>
               {!isLab && totalMinutes !== null && (
                 <span className={`tot${totalOver ? " over" : ""}`}>{totalMinutes}m total</span>
               )}
@@ -664,7 +727,9 @@ function PatientCard({
             reads as a board that has stopped updating. */}
         {card.paused && (
           <div className="wait4 blocked">
-            <span className="w-ico">{hasNotStarted(card.status) ? "⏹" : "⏸"}</span>{" "}
+            <span className="w-ico">
+              <Ico icon={hasNotStarted(card.status) ? Square : Pause} size={11} />
+            </span>{" "}
             {isSampleBreak(card.pausedReason)
               ? `Sample given — on break since ${clockAt(card.pausedAt)}`
               : hasNotStarted(card.status)
@@ -677,7 +742,10 @@ function PatientCard({
         )}
         {isLab && !isMachine && card.finished && !card.lab.collected && (
           <div className="wait4 blocked">
-            <span className="w-ico">🚫</span> Left without giving a sample
+            <span className="w-ico">
+              <Ico icon={Ban} size={11} />
+            </span>{" "}
+            Left without giving a sample
           </div>
         )}
         {isLab && !isMachine && (
@@ -691,37 +759,54 @@ function PatientCard({
         )}
         {!isLab && card.blockedReason && (
           <div className="wait4 blocked">
-            <span className="w-ico">🚫</span> {card.blockedReason}
+            <span className="w-ico">
+              <Ico icon={Ban} size={11} />
+            </span>{" "}
+            {card.blockedReason}
           </div>
         )}
         {!isLab && card.awaitingReports > 0 && (
           <div className="wait4">
-            <span className="w-ico">⏳</span> Waiting for {card.awaitingReports} report
+            <span className="w-ico">
+              <Ico icon={Hourglass} size={11} />
+            </span>{" "}
+            Waiting for {card.awaitingReports} report
             {card.awaitingReports === 1 ? "" : "s"} — the doctor sees them once every one is in
           </div>
         )}
         {card.behind && (
           <div className="wait4 behind">
-            <span className="w-ico">⚠</span> HealthRay:{" "}
-            {card.behind.healthrayLabel || card.behind.healthrayStatus} · not ticked at{" "}
+            <span className="w-ico">
+              <Ico icon={TriangleAlert} size={11} />
+            </span>{" "}
+            HealthRay: {card.behind.healthrayLabel || card.behind.healthrayStatus} · not ticked at{" "}
             {card.behind.label}
             {card.behind.minutes > 0 ? ` · ${card.behind.minutes}m` : ""}
           </div>
         )}
         {isLab && !isMachine && card.lab.hint && (
           <div className={`wait4${card.lab.blocking ? " blocked" : ""}`}>
-            <span className="w-ico">{card.lab.hintIcon}</span> {card.lab.hint}
+            <span className="w-ico">
+              <HintIcon icon={card.lab.hintIcon} />
+            </span>{" "}
+            {card.lab.hint}
           </div>
         )}
         {!isLab && card.coordinator?.waiting && (
           <div className={`wait4${card.coordinator.blocking ? " blocked" : ""}`}>
-            <span className="w-ico">🤝</span> With Care Coordinator
+            <span className="w-ico">
+              <Ico icon={Handshake} size={11} />
+            </span>{" "}
+            With Care Coordinator
             {card.coordinator.minutes > 0 ? ` · ${card.coordinator.minutes}m` : ""}
           </div>
         )}
         {!isLab && !card.blockedReason && card.hint && (
           <div className="wait4">
-            <span className="w-ico">{card.hintIcon}</span> {card.hint}
+            <span className="w-ico">
+              <HintIcon icon={card.hintIcon} />
+            </span>{" "}
+            {card.hint}
           </div>
         )}
       </button>
@@ -750,9 +835,10 @@ function PatientCard({
                 (card.paused ? onResume : onPause)();
               }}
             >
-              <span aria-hidden="true">
-                {card.paused ? "▶" : hasNotStarted(card.status) ? "⏹" : "⏸"}
-              </span>
+              <Ico
+                icon={card.paused ? Play : hasNotStarted(card.status) ? Square : Pause}
+                size={11}
+              />
               <span className="pc-hold-t">
                 {card.paused && isSampleBreak(card.pausedReason)
                   ? "Back"
@@ -775,7 +861,7 @@ function PatientCard({
             aria-label={`Priority for ${card.name}`}
             onClick={() => setMenuOpen((v) => !v)}
           >
-            ⋮
+            <Ico icon={EllipsisVertical} size={14} />
           </button>
         </div>
       )}
@@ -785,7 +871,15 @@ function PatientCard({
       {canAssign && !isLab && !isTerminalStatus(card.status) && (
         <div className="pc-consult">
           <span className={`pc-consult-tag${card.assignedDoctorName ? "" : " none"}`}>
-            {card.assignedDoctorName ? `→ ${card.assignedDoctorName}` : "⏳ No consultant"}
+            {card.assignedDoctorName ? (
+              <>
+                <Ico icon={ArrowRight} size={10} /> {card.assignedDoctorName}
+              </>
+            ) : (
+              <>
+                <Ico icon={Hourglass} size={10} /> No consultant
+              </>
+            )}
           </span>
           {!consultStarted(card.status) && (
             <button
@@ -797,7 +891,8 @@ function PatientCard({
               aria-label={`Change consultant for ${card.name}`}
               onClick={() => setConsultantOpen((v) => !v)}
             >
-              {card.assignedDoctorName ? "↺ Change" : "+ Assign"}
+              <Ico icon={card.assignedDoctorName ? RotateCcw : Plus} size={10} />{" "}
+              {card.assignedDoctorName ? "Change" : "Assign"}
             </button>
           )}
         </div>
@@ -805,7 +900,13 @@ function PatientCard({
       {!isLabOnly && (card.rxMoId || canPickRxMo) && (
         <div className="pc-consult">
           <span className={`pc-consult-tag rx-mo${card.rxMoId ? "" : " unset"}`}>
-            {card.rxMoId ? `✍ Rx MO · ${card.rxMoName || "MO"}` : "No Rx MO"}
+            {card.rxMoId ? (
+              <>
+                <Ico icon={PenLine} size={10} /> Rx MO · {card.rxMoName || "MO"}
+              </>
+            ) : (
+              "No Rx MO"
+            )}
           </span>
           {canPickRxMo && (
             <button
@@ -817,7 +918,8 @@ function PatientCard({
               aria-label={`MO writing the prescription for ${card.name}`}
               onClick={() => setRxMoOpen((v) => !v)}
             >
-              {card.rxMoId ? "↺ Change" : "+ Rx MO"}
+              <Ico icon={card.rxMoId ? RotateCcw : Plus} size={10} />{" "}
+              {card.rxMoId ? "Change" : "Rx MO"}
             </button>
           )}
         </div>
@@ -893,7 +995,7 @@ function BoardSkeleton() {
           {BOARD_COLUMNS.map((column) => (
             <div className="col" key={column.key}>
               <div className="col-hd">
-                <span>{column.icon}</span>
+                <ColumnIcon columnKey={column.key} />
                 <span className="col-name">{column.name}</span>
                 <span className="col-count">…</span>
               </div>
@@ -911,6 +1013,7 @@ function BoardSkeleton() {
 }
 
 function Column({
+  testsDue,
   canAssign,
   staff,
   onAssign,
@@ -988,7 +1091,7 @@ function Column({
       onDrop={handleDrop}
     >
       <div className="col-hd">
-        <span>{column.icon}</span>
+        <ColumnIcon columnKey={column.key} />
         <span className="col-name" style={column.hot ? { color: "var(--red)" } : undefined}>
           {column.name}
         </span>
@@ -1007,7 +1110,14 @@ function Column({
               ? "Journey budget: "
               : "Budget: "}
           <strong>{column.budgetMinutes} min</strong>
-          {column.hot ? ` · avg now ${column.avgMinutes}m ⚠` : ""}
+          {column.hot ? (
+            <>
+              {` · avg now ${column.avgMinutes}m `}
+              <Ico icon={TriangleAlert} size={11} />
+            </>
+          ) : (
+            ""
+          )}
         </div>
       )}
       <div className="col-body" ref={bodyRef}>
@@ -1034,6 +1144,7 @@ function Column({
               onAssign={onAssign}
               rxMos={rxMos}
               onAssignRxMo={onAssignRxMo}
+              testsDue={testsDue?.get(String(card.id)) ?? null}
             />
           </Fragment>
         ))}
@@ -1067,6 +1178,79 @@ function TokenDrawer({ open, date, onClose }) {
         </button>
       </div>
       <div className="dr-body">{open && <TokenQueue date={date} compact />}</div>
+    </div>
+  );
+}
+
+function TestsDueDrawer({ open, data, isLoading, isError, onClose }) {
+  const panelRef = useRef(null);
+  useDismissable(open, onClose, panelRef);
+  const patients = data?.patients || [];
+  return (
+    <div
+      className={`drawer td-drawer${open ? " open" : ""}`}
+      ref={panelRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="td-drawer-title"
+      aria-hidden={!open}
+    >
+      <div className="dr-hd tq-drawer__hd">
+        <div>
+          <div className="dr-title" id="td-drawer-title">
+            Tests due — {patients.length} {patients.length === 1 ? "patient" : "patients"}
+          </div>
+          <div className="dr-sub">
+            VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk
+            to the patient about them.
+          </div>
+        </div>
+        <button type="button" className="tq-drawer__close" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <div className="dr-body td-body">
+        {open && isLoading && !data && <p className="td-empty">Loading tests due…</p>}
+        {open && isError && !data && (
+          <p className="td-empty" role="alert">
+            Could not load the tests due. They load again in two minutes.
+          </p>
+        )}
+        {open && data && !patients.length && (
+          <p className="td-empty">No patient today has a VPT, ABI, Fundus or Echo due.</p>
+        )}
+        {open && patients.length > 0 && (
+          <ul className="td-list">
+            {patients.map((patient) => (
+              <li key={patient.visitId} className="td-row">
+                <div className="td-row__head">
+                  <span className="td-slot">{patient.slot || "—"}</span>
+                  <span className="td-name">{patient.name}</span>
+                  <span className="td-status">
+                    {STATUS_LABEL[patient.status] || patient.status}
+                  </span>
+                </div>
+                <div className="td-meta">
+                  {patient.fileNo || "no file no"}
+                  {patient.phone ? (
+                    <>
+                      {" · "}
+                      <a href={`tel:${patient.phone}`}>{patient.phone}</a>
+                    </>
+                  ) : null}
+                </div>
+                <ul className="td-tests">
+                  {patient.due.map((test) => (
+                    <li key={test.key}>
+                      <strong>{test.label}</strong> — {lastDoneText(test, data.date)}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -1106,7 +1290,9 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
   return (
     <div className={`drawer${open ? " open" : ""}`} ref={panelRef}>
       <div className="dr-hd">
-        <div className="dr-title">⚙ Time budgets (SLA)</div>
+        <div className="dr-title">
+          <Ico icon={Settings} size={14} /> Time budgets (SLA)
+        </div>
         <div className="dr-sub">
           Set expected time per station — cards turn amber at 80%, red when over
         </div>
@@ -1193,13 +1379,13 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
           </div>
         ))}
         <div className="sla-warn">
-          ⚠ These budgets apply hospital-wide, to every station screen and every report — not just
-          to your view of the board.
+          <Ico icon={TriangleAlert} size={12} /> These budgets apply hospital-wide, to every station
+          screen and every report — not just to your view of the board.
         </div>
         <div className="sla-hint">
-          💡 <strong>Per category</strong> sets a different budget for one kind of patient — a
-          longer doctor budget for red-category, a shorter one for in-control follow-ups. Anything
-          left blank uses the station budget.
+          <Ico icon={Lightbulb} size={12} /> <strong>Per category</strong> sets a different budget
+          for one kind of patient — a longer doctor budget for red-category, a shorter one for
+          in-control follow-ups. Anything left blank uses the station budget.
         </div>
       </div>
       <div className="dr-foot">
@@ -1287,7 +1473,7 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
   const labStepRow = (step, key) => (
     <div className="tstep" key={key}>
       <div className={`ts-dot ${step.isCurrent ? "tsd-now" : "tsd-done"}`}>
-        {step.isCurrent ? "●" : "✓"}
+        <Ico icon={step.isCurrent ? Circle : Check} size={step.isCurrent ? 8 : 11} />
       </div>
       <div className="ts-body">
         <div className="ts-name">{step.label}</div>
@@ -1443,7 +1629,9 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
 
   const toComeRow = (step) => (
     <div className="tstep" key={step.status}>
-      <div className="ts-dot tsd-next">○</div>
+      <div className="ts-dot tsd-next">
+        <Ico icon={Circle} size={8} />
+      </div>
       <div className="ts-body">
         <div className="ts-name dim">{step.label}</div>
         <span className="ts-dur tsd-next-dur">
@@ -1456,7 +1644,7 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
   const stepRow = (step, i) => (
     <div className="tstep" key={`${step.status}-${i}`}>
       <div className={`ts-dot ${step.isCurrent ? "tsd-now" : "tsd-done"}`}>
-        {step.isCurrent ? "●" : "✓"}
+        <Ico icon={step.isCurrent ? Circle : Check} size={step.isCurrent ? 8 : 11} />
       </div>
       <div className="ts-body">
         <div className="ts-name">
@@ -1478,7 +1666,9 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
           >
             {step.unrecorded ? (
               <span className="ts-unrecorded">
-                <strong>⚠ {step.totalMinutes}m — UNRECORDED</strong>
+                <strong>
+                  <Ico icon={TriangleAlert} size={11} /> {step.totalMinutes}m — UNRECORDED
+                </strong>
                 <span className="ts-unrecorded-detail">
                   No station screen was used, so what happened in here was never recorded.
                 </span>
@@ -1541,20 +1731,22 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
             </div>
           </div>
           <button className="tb-cls" onClick={onClose} aria-label="Close">
-            ✕
+            <Ico icon={X} size={16} />
           </button>
         </div>
         <div className="tb-body">
           {isLoading && <div className="ts-note">Loading…</div>}
           {preArrival.length > 0 && (
             <div className="ts-track-hd">
-              ⏳ Before check-in at {clockAt(checkedInAt)} — lab work already done on today's
-              HealthRay case
+              <Ico icon={Hourglass} size={12} /> Before check-in at {clockAt(checkedInAt)} — lab
+              work already done on today's HealthRay case
             </div>
           )}
           {preArrival.map((step, i) => stepRow(labelBeforeArrival(step), `pre-${i}`))}
           {preArrival.length > 0 && (
-            <div className="ts-track-hd">🏥 The consultation journey — from check-in</div>
+            <div className="ts-track-hd">
+              <Ico icon={Hospital} size={12} /> The consultation journey — from check-in
+            </div>
           )}
           {steps
             .flatMap(withCheckIn)
@@ -1565,14 +1757,16 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
           {stillToCome.map(toComeRow)}
           {labTrack.length > 0 && (
             <>
-              <div className="ts-track-hd">🧪 Lab track — runs alongside the journey above</div>
+              <div className="ts-track-hd">
+                <Ico icon={FlaskConical} size={12} /> Lab track — runs alongside the journey above
+              </div>
               {labTrack
                 .filter((step) => !step.group)
                 .map((step, i) => labStepRow(step, `lab-${step.status}-${i}`))}
               {labGroups.map((g) => (
                 <Fragment key={`lab-group-${g.key}`}>
                   <div className="ts-group-hd">
-                    {g.done ? "✓" : "●"} {g.title}
+                    <Ico icon={g.done ? Check : Circle} size={g.done ? 11 : 8} /> {g.title}
                   </div>
                   {g.steps.map((step, i) => labStepRow(step, `lab-${g.key}-${i}`))}
                 </Fragment>
@@ -1582,8 +1776,9 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
           {machineTrack.length > 0 && (
             <>
               <div className="ts-track-hd">
-                🩺 {machineRooms.length > 1 ? `${machineRooms.join(", ")} tests` : "Machine tests"}{" "}
-                — {machineMinutes}m on the machines
+                <Ico icon={Activity} size={12} />{" "}
+                {machineRooms.length > 1 ? `${machineRooms.join(", ")} tests` : "Machine tests"} —{" "}
+                {machineMinutes}m on the machines
               </div>
               {machineTrack.map((m) => (
                 <div className="tstep" key={m.orderId}>
@@ -1596,7 +1791,10 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
                           : "tsd-next"
                     }`}
                   >
-                    {m.state === "done" ? "✓" : m.state === "running" ? "●" : "○"}
+                    <Ico
+                      icon={m.state === "done" ? Check : Circle}
+                      size={m.state === "done" ? 11 : 8}
+                    />
                   </div>
                   <div className="ts-body">
                     <div className={`ts-name${m.state === "waiting" ? " dim" : ""}`}>
@@ -1625,12 +1823,15 @@ function TimelineModal({ visitId, onClose, slaConfig }) {
           )}
           {visit?.labOnly && !isLoading && (
             <div className="ts-note">
-              🧪 Lab only — booked for the test alone. These are the steps the hospital actually
-              timestamped; there is no consultation stage to show or to judge against a budget.
+              <Ico icon={FlaskConical} size={12} /> Lab only — booked for the test alone. These are
+              the steps the hospital actually timestamped; there is no consultation stage to show or
+              to judge against a budget.
             </div>
           )}
           {visit?.blocked_reason && (
-            <div className="ts-note ts-blocked">🚫 {visit.blocked_reason}</div>
+            <div className="ts-note ts-blocked">
+              <Ico icon={Ban} size={12} /> {visit.blocked_reason}
+            </div>
           )}
           {!isLoading && steps.length > 0 && (
             <div className="ts-summary">
@@ -1741,6 +1942,7 @@ export default function FlowManagerPage() {
   const now = useTick();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tokensOpen, setTokensOpen] = useState(false);
+  const [testsDueOpen, setTestsDueOpen] = useState(false);
   const [statFilter, setStatFilter] = useState(null);
   const [openVisit, setOpenVisit] = useState(null);
   const [slaError, setSlaError] = useState("");
@@ -1754,6 +1956,17 @@ export default function FlowManagerPage() {
   const debouncedSearch = useDebounced(search, 250);
   const { data: searchData, isFetching: searching } = useGiniflowSearch(debouncedSearch, date);
   const { data, isLoading, isError, error, dataUpdatedAt } = useGiniflowBoard(date);
+  const testsDueQuery = useGiniflowTestsDue(date);
+  const testsDueByVisit = useMemo(
+    () =>
+      new Map(
+        (testsDueQuery.data?.patients || []).map((patient) => [
+          String(patient.visitId),
+          { due: patient.due, date: testsDueQuery.data.date },
+        ]),
+      ),
+    [testsDueQuery.data],
+  );
   const expired = error?.response?.status === 401;
   const pauseVisit = useGiniflowPauseVisit();
   const releaseStation = useGiniflowReleaseStation();
@@ -2038,7 +2251,9 @@ export default function FlowManagerPage() {
     <div className="gf gf--page">
       <header className="rail">
         <div className="rail-head">
-          <h1 className="rail-title">🔀 Flow Manager</h1>
+          <h1 className="rail-title">
+            <Ico icon={Workflow} size={18} /> Flow Manager
+          </h1>
           <div className="rail-sub">
             <LiveBadge live={live} stale={stale} />
             <span className="rail-date-label">
@@ -2054,7 +2269,7 @@ export default function FlowManagerPage() {
         <div className="rr">
           {canSeeReports && (
             <a className="rbtn" href="/giniflow/reports">
-              📊 Day report
+              <Ico icon={ChartColumn} size={13} /> Day report
             </a>
           )}
           {canToken && (
@@ -2064,11 +2279,20 @@ export default function FlowManagerPage() {
               data-gf-toggle
               onClick={() => setTokensOpen(true)}
             >
-              🎫 Chief tokens
+              <Ico icon={Ticket} size={13} /> Chief tokens
             </button>
           )}
+          <button
+            type="button"
+            className="rbtn"
+            data-gf-toggle
+            onClick={() => setTestsDueOpen(true)}
+          >
+            <Ico icon={Stethoscope} size={13} /> Tests due
+            {testsDueByVisit.size > 0 && <span className="rbtn-n">{testsDueByVisit.size}</span>}
+          </button>
           <button className="rbtn" data-gf-toggle onClick={() => setDrawerOpen(true)}>
-            ⚙ Time budgets
+            <Ico icon={Settings} size={13} /> Time budgets
           </button>
           {/* The launcher, which is where the station screens are chosen from.
               A plain link, matching every station's own way back: it survives
@@ -2076,7 +2300,7 @@ export default function FlowManagerPage() {
               never the old /flow/* pages — linking those would reconnect the two
               systems in the UI (GF-13). */}
           <a className="rbtn" href="/giniflow/stations">
-            ← Stations
+            <Ico icon={ArrowLeft} size={13} /> Stations
           </a>
           <span className="rail-clock">
             {new Date(now).toLocaleTimeString("en-IN", {
@@ -2180,7 +2404,7 @@ export default function FlowManagerPage() {
                 setSearch("");
               }}
             >
-              ✕ Clear
+              <Ico icon={X} size={12} /> Clear
             </button>
           )}
           <input
@@ -2222,7 +2446,9 @@ export default function FlowManagerPage() {
 
       {bottleneck && (
         <div className="bottleneck">
-          <div className="bn-ico">🚨</div>
+          <div className="bn-ico">
+            <Ico icon={Siren} size={18} />
+          </div>
           <div className="bn-t">
             <strong>Bottleneck: {bottleneck.label}</strong> — {bottleneck.count} patient
             {bottleneck.count === 1 ? "" : "s"} queued, avg wait{" "}
@@ -2253,6 +2479,7 @@ export default function FlowManagerPage() {
           {shownColumns.map((column) => (
             <Column
               key={column.key}
+              testsDue={testsDueByVisit}
               column={column}
               offsetMs={offsetMs}
               now={boardNow}
@@ -2330,6 +2557,14 @@ export default function FlowManagerPage() {
 
       {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
       {tokensOpen && <div className="drawer-backdrop" onClick={() => setTokensOpen(false)} />}
+      {testsDueOpen && <div className="drawer-backdrop" onClick={() => setTestsDueOpen(false)} />}
+      <TestsDueDrawer
+        open={testsDueOpen}
+        data={testsDueQuery.data}
+        isLoading={testsDueQuery.isLoading}
+        isError={testsDueQuery.isError}
+        onClose={() => setTestsDueOpen(false)}
+      />
       {canToken && (
         <TokenDrawer open={tokensOpen} date={date || istDay} onClose={() => setTokensOpen(false)} />
       )}

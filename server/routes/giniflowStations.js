@@ -16,7 +16,7 @@ import {
   getRxNotTaken,
 } from "../services/giniflow/rxFollowups.js";
 import { fetchRxFile, previewRxFile, regenerateRx } from "../services/giniflow/printRx.js";
-import { decideTestsDue, getTestsDue } from "../services/giniflow/testsDue.js";
+import { decideTestsDue, getBillTestsDue } from "../services/giniflow/testsDue.js";
 import {
   addOrderedService,
   addOtherProcedure,
@@ -1303,7 +1303,7 @@ router.get(
   requireOwnVisit,
   async (req, res) => {
     try {
-      res.json(await getTestsDue(req.params.visitId));
+      res.json(await getBillTestsDue(req.params.visitId));
     } catch (e) {
       doctorError(res, e, "Gini Flow doctor tests due");
     }
@@ -3617,7 +3617,7 @@ router.put(
 
 router.get("/giniflow/stations/mo/:visitId/tests-due", moGate, async (req, res) => {
   try {
-    res.json(await getTestsDue(req.params.visitId));
+    res.json(await getBillTestsDue(req.params.visitId));
   } catch (e) {
     handleError(res, e, "Gini Flow MO tests due");
   }
