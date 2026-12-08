@@ -258,7 +258,7 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
     await panel.getByRole("button", { name: "Check in only — bill later" }).click();
     await expect.poll(() => checkedIn).toBe(1);
     await expect(panel.getByRole("status")).toContainText("is checked in");
-    await panel.getByRole("link", { name: "Open bill →" }).click();
+    await panel.getByRole("link", { name: "Open bill" }).click();
     await expect(page).toHaveURL(new RegExp(`${RECEPTION}\\?tab=bill&visit=${ids.visit}$`));
     await expect(header(page)).toBeVisible();
   });

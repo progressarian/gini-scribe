@@ -1,0 +1,28 @@
+.ctype {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.ctype__note,
+.ctype__warn {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ctype__note {
+  color: var(--ink3, #6b7d90);
+}
+.ctype__warn {
+  padding: 8px 10px;
+  color: var(--ink, #0f172a);
+  background: var(--amb-l, #fffbeb);
+  border: 1px solid var(--amb-b, #fcd34d);
+  border-left: 3px solid var(--amb, #b45309);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.ctype__done {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  color: var(--grn, #15803d);
+}

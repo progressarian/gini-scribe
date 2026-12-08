@@ -8,6 +8,16 @@ import {
   usePlansOnSale,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
+import Dropdown from "../../ui/Dropdown";
+
+const planLabel = (plan) =>
+  [
+    `${plan.name} — ${fromPaise(plan.price)}`,
+    `${plan.consult_count} consultations${plan.dietitian_count ? ` + ${plan.dietitian_count} dietitian` : ""}`,
+    plan.lab_discount_pct ? `${plan.lab_discount_pct}% off lab` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 export const cardBalanceText = (card) =>
   [
@@ -89,24 +99,20 @@ function SellPlan({ bill, onBill }) {
 
   return (
     <form className="bc-member__sell" onSubmit={sell}>
-      <label className="bc-field" htmlFor={`${id}-plan`}>
-        <span className="bc-field__lbl">Sell a membership card</span>
-        <select
+      <div className="bc-field">
+        <span className="bc-field__lbl" id={`${id}-plan-label`}>
+          Sell a membership card
+        </span>
+        <Dropdown
           id={`${id}-plan`}
-          className="bc-field__in"
+          className="bc-member__plan"
           value={chosen}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          <option value="">Choose a plan…</option>
-          {plans.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name} — {fromPaise(entry.price)} · {entry.consult_count} consultations
-              {entry.dietitian_count ? ` + ${entry.dietitian_count} dietitian` : ""}
-              {entry.lab_discount_pct ? ` · ${entry.lab_discount_pct}% off lab` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+          placeholder="Choose a plan…"
+          onChange={setChosen}
+          disabled={add.isPending}
+          options={plans.map((entry) => ({ value: String(entry.id), label: planLabel(entry) }))}
+        />
+      </div>
       {plan && (
         <p className="bc-hint">
           Adds {fromPaise(plan.price)} to this bill. The card is made in this patient&apos;s name

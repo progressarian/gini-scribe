@@ -90,6 +90,7 @@ import {
   giniflowJourneyStepSchema,
   giniflowStepStatusSchema,
   giniflowJourneyOrderSchema,
+  giniflowConsultChoiceSchema,
   giniflowLabCaseActionSchema,
   giniflowReportSchema,
   giniflowMachineQuerySchema,
@@ -320,6 +321,7 @@ import {
   setStepStatus,
   syncLabStepsFromLab,
 } from "../services/giniflow/journey.js";
+import { changeConsultChoice } from "../services/giniflow/consultChoice.js";
 import { sendFlowCheckin } from "../services/msg91.js";
 import { syncBillingForVisitId, healthrayBillSteps } from "../services/giniflow/machineSync.js";
 import { cancelTest, removeUnpaidTest } from "../services/giniflow/testCancel.js";
@@ -2185,6 +2187,25 @@ router.post(
       res.json(await reorderSteps(req.params.visitId, req.body.stepIds));
     } catch (e) {
       handleError(res, e, "Gini Flow journey reorder");
+    }
+  },
+);
+
+router.put(
+  "/giniflow/journey/:visitId/consult-choice",
+  journeyEditGate,
+  validate(giniflowConsultChoiceSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await changeConsultChoice(req.params.visitId, {
+          choice: req.body.choice,
+          actorId: req.doctor?.doctor_id ?? null,
+          actorRole: req.doctor?.role || "reception",
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow journey consultation type");
     }
   },
 );

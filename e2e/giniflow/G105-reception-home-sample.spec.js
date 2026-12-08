@@ -192,25 +192,25 @@ test.describe.serial("G105 reception records the home sample", () => {
     const panel = page.getByRole("dialog", { name: "Check in" });
     await panel.getByRole("button", { name: /^Lab only/ }).click();
     const site = panel.getByRole("group", { name: "Lab sample" });
-    await expect(site.getByRole("radio", { name: "🏥 At GHM" })).toBeChecked();
+    await expect(site.getByRole("radio", { name: "At GHM" })).toBeChecked();
     await expect(
       panel.getByRole("region", { name: "Home collection — ask the patient" }),
     ).toHaveCount(0);
 
-    await site.getByRole("radio", { name: "🏠 Home collection" }).check();
+    await site.getByRole("radio", { name: "Home collection" }).check();
     await panel
       .getByRole("group", { name: "Confirm lab sample" })
       .getByRole("button", { name: "Confirm" })
       .click();
     await expect(
-      panel.getByRole("status").filter({ hasText: "lab sample set to 🏠 Home collection" }),
+      panel.getByRole("status").filter({ hasText: "lab sample set to Home collection" }),
     ).toBeVisible();
     const visit = await query(`SELECT lab_site FROM giniflow_visits WHERE id = $1`, [made.visit]);
     expect(visit.rows[0].lab_site).toBe("home");
 
     const box = panel.getByRole("region", { name: "Home collection — ask the patient" });
     await expect(box).toBeVisible();
-    const arrive = panel.getByRole("button", { name: /^✓ Check in/ });
+    const arrive = panel.getByRole("button", { name: /^Check in/ });
     await expect(arrive).toBeDisabled();
     await box.getByRole("radio", { name: "Collected at home" }).check();
     await expect(arrive).toBeEnabled({ timeout: 15000 });

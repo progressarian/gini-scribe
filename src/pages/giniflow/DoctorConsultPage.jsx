@@ -575,7 +575,7 @@ export default function DoctorConsultPage() {
             <PrintRxButton
               visitId={visitId}
               patientName={consult.name}
-              label="🖨 Print draft"
+              label="Print draft"
               className="cnav-act"
               onToast={showToast}
             />

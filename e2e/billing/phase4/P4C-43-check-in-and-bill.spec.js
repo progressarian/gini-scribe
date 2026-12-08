@@ -391,7 +391,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     await bill.getByRole("radio", { name: "Card" }).check();
-    const press = panel.getByRole("button", { name: "✓ Check in & collect ₹2,000" });
+    const press = panel.getByRole("button", { name: "Check in & collect ₹2,000" });
     await expect(press).toBeEnabled();
     await bill.getByLabel("Card reference").fill(`SCR-${tag}`);
     await press.click();
@@ -616,7 +616,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     ).toBeVisible();
     await split.getByLabel("Part 1 amount").fill("1500");
     await split.getByLabel("Part 2 amount").fill("400");
-    const press = panel.getByRole("button", { name: "✓ Check in & collect ₹2,000" });
+    const press = panel.getByRole("button", { name: "Check in & collect ₹2,000" });
     await split.getByLabel("Part 1 amount").fill("1500");
     await expect(split.getByLabel("Part 2 amount")).toHaveValue("500");
     await expect(split.getByRole("status")).toContainText("₹2,000 of ₹2,000 ✓");
@@ -722,7 +722,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
-    const press = panel.getByRole("button", { name: "✓ Check in & collect ₹2,000" });
+    const press = panel.getByRole("button", { name: "Check in & collect ₹2,000" });
     await expect(bill.getByRole("alert")).toContainText("Choose how the patient paid");
     await expect(press).toBeDisabled();
     await bill.getByRole("radio", { name: "Cash", exact: true }).check();
@@ -918,7 +918,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹500");
     await bill.getByRole("radio", { name: "Card" }).check();
     await bill.getByLabel("Card reference").fill(`ED-${tag}`);
-    await panel.getByRole("button", { name: "✓ Check in & collect ₹500" }).click();
+    await panel.getByRole("button", { name: "Check in & collect ₹500" }).click();
 
     await expect.poll(() => checkedIn).toBe(1);
     await expect(panel).toBeHidden();

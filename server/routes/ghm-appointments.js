@@ -1529,6 +1529,7 @@ router.get("/ghm-appointments", async (req, res) => {
           `WITH ${upcomingCte}
            SELECT ${summaryCols("z", null, `$${dIdx}`, buckets)} FROM (
              SELECT DISTINCT ON (COALESCE(a.file_no, a.id::text))
+                    a.id, a.file_no, a.updated_at, a.own_follow_up_date,
                     ${callStatusToday("a")} AS call_status,
                     a.show_no_show, a.visit_type, a.home_collection, a.patient_category,
                     a.appointment_date, a.booking_status, a.preferred_date, a.status,
@@ -1548,6 +1549,7 @@ router.get("/ghm-appointments", async (req, res) => {
              SELECT * FROM (
                SELECT DISTINCT ON (COALESCE(a.file_no, a.id::text))
                       ${baseCols},
+                      a.updated_at, a.own_follow_up_date, a.biomarkers, a.doctor_id,
                       a.call_status AS call_status_any,
                       ${callStatusToday("a")} AS call_status,
                       FALSE AS via_preferred,

@@ -133,14 +133,12 @@ export function arrivalPayload(preview, choices) {
 export function arrivalButtonText(preview, choices, checkedIn) {
   const extra = extraPaise(preview, choices);
   const collect = collectNowPaise(preview, choices) + extra;
-  if (!preview?.outstanding) return checkedIn ? null : "✓ Check in";
+  if (!preview?.outstanding) return checkedIn ? null : "Check in";
   const deposit = extra ? ` (${rupees(extra)} to deposit)` : "";
   if (checkedIn) {
-    return collect ? `✓ Collect ${rupees(collect)}${deposit}` : "✓ Record as already paid";
+    return collect ? `Collect ${rupees(collect)}${deposit}` : "Record as already paid";
   }
-  return collect
-    ? `✓ Check in & collect ${rupees(collect)}${deposit}`
-    : "✓ Check in — already paid";
+  return collect ? `Check in & collect ${rupees(collect)}${deposit}` : "Check in — already paid";
 }
 
 const CARRY_NOTE = {

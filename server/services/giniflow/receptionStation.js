@@ -48,7 +48,7 @@ import {
   paise,
   rupeesFromPaise,
 } from "../../../shared/labPayment.js";
-import { directConsultSql } from "../../../shared/directConsult.js";
+import { directConsultSql, sqlKey } from "../../../shared/directConsult.js";
 import { ORDERED_AFTER_CONSULT_SQL } from "../billing/afterConsult.js";
 import { HELD_ORDER_SQL } from "./cancelHold.js";
 import { homeForDay } from "./homeSampleRecords.js";
@@ -896,6 +896,15 @@ export const ARRIVAL_SELECT = `
          COALESCE(adoc.short_name, adoc.name) AS assigned_doctor_name,
          (${directConsultSql("ap.doctor_name")} OR COALESCE(adoc.direct_consult, FALSE))
            AS direct_consult,
+         ARRAY(
+           SELECT DISTINCT btrim(oa.doctor_name) FROM appointments oa
+            WHERE oa.patient_id = v.patient_id
+              AND oa.appointment_date = v.visit_date
+              AND oa.status NOT IN ('cancelled', 'no_show')
+              AND ${sqlKey("oa.doctor_name")} <> ''
+              AND ${sqlKey("oa.doctor_name")} NOT IN (
+                    ${sqlKey("ap.doctor_name")}, ${sqlKey("adoc.name")}, ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
+         ) AS other_doctors,
          ${labOnlyPredicate("v", `'${LAB_ONLY_DOCTOR}'`)} AS lab_only,
          ${awaitsAppointmentArrivalSql("v", `'${LAB_ONLY_DOCTOR}'`)} AS awaits_appointment,
          (SELECT cb.doctor_name || COALESCE(' · ' || cb.time_slot, '')
@@ -1038,6 +1047,7 @@ export const shapeArrival = (r, now) => ({
   assignedDoctorName: r.assigned_doctor_name || null,
   token: r.token_no ?? null,
   consultsDirect: r.direct_consult,
+  otherDoctors: r.other_doctors || [],
   samplesOnly: !!r.lab_only,
   awaitsAppointment: r.awaits_appointment
     ? {

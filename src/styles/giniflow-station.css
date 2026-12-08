@@ -5742,10 +5742,12 @@ body.is-sorting-rows * {
   line-height: 1;
 }
 .gf .jb-move button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: none;
   border: 0;
   color: var(--ink3);
-  font-size: 9px;
   cursor: pointer;
   padding: 0;
 }
@@ -5776,11 +5778,13 @@ body.is-sorting-rows * {
   background: var(--red-l);
 }
 .gf .jb-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: none;
   border: 0;
   color: var(--ink4);
   cursor: pointer;
-  font-size: 11px;
 }
 .gf .jb-remove:hover {
   color: var(--red);
@@ -10303,6 +10307,9 @@ body.is-sorting-rows * {
 .gf .lu-ico {
   flex-shrink: 0;
   vertical-align: -2px;
+}
+.gf .rbtn .lu-ico {
+  margin-right: 4px;
 }
 .gf .tr-role,
 .gf .db-btn,

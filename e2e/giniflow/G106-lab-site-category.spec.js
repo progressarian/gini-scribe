@@ -119,17 +119,17 @@ test.describe.serial("G106 reception and the lab set the lab sample category", (
       { timeout: 30000 },
     );
     const box = control(page);
-    await expect(box.getByRole("radio", { name: "🏥 At GHM" })).toBeChecked();
-    await box.getByRole("radio", { name: "🏠 Home collection" }).check();
+    await expect(box.getByRole("radio", { name: "At GHM" })).toBeChecked();
+    await box.getByRole("radio", { name: "Home collection" }).check();
     const ask = page.getByRole("group", { name: "Confirm lab sample" });
     await expect(ask).toContainText(
-      `Mark ${made.name} (F4LsBill-${tag}) as 🏠 Home collection for today?`,
+      `Mark ${made.name} (F4LsBill-${tag}) as Home collection for today?`,
     );
     await ask.getByRole("button", { name: "Confirm" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "lab sample set to 🏠 Home collection" }),
+      page.getByRole("status").filter({ hasText: "lab sample set to Home collection" }),
     ).toBeVisible();
-    await expect(box.getByRole("radio", { name: "🏠 Home collection" })).toBeChecked();
+    await expect(box.getByRole("radio", { name: "Home collection" })).toBeChecked();
     await expect(box).toContainText("set by Reception");
 
     expect(await homeNow(made.visit)).toBe(true);
@@ -177,14 +177,14 @@ test.describe.serial("G106 reception and the lab set the lab sample category", (
     await page.getByText(made.name).first().click();
     const pane = page.getByRole("dialog", { name: "Lab order" });
     const box = control(pane);
-    await expect(box.getByRole("radio", { name: "🏠 Home collection" })).toBeChecked();
-    await box.getByRole("radio", { name: "🏥 At GHM" }).check();
+    await expect(box.getByRole("radio", { name: "Home collection" })).toBeChecked();
+    await box.getByRole("radio", { name: "At GHM" }).check();
     await pane
       .getByRole("group", { name: "Confirm lab sample" })
       .getByRole("button", { name: "Confirm" })
       .click();
     await expect(
-      pane.getByRole("status").filter({ hasText: "lab sample set to 🏥 At GHM" }),
+      pane.getByRole("status").filter({ hasText: "lab sample set to At GHM" }),
     ).toBeVisible();
 
     expect(await homeNow(made.visit)).toBe(false);
@@ -293,8 +293,8 @@ test.describe.serial("G106 reception and the lab set the lab sample category", (
       () => control(page),
       { timeout: 30000 },
     );
-    await expect(control(page).getByRole("radio", { name: "🏥 At GHM" })).toBeDisabled();
-    await expect(control(page).getByRole("radio", { name: "🏠 Home collection" })).toBeChecked();
+    await expect(control(page).getByRole("radio", { name: "At GHM" })).toBeDisabled();
+    await expect(control(page).getByRole("radio", { name: "Home collection" })).toBeChecked();
     await expect(
       page.getByText("Sample already collected — the category can't change"),
     ).toBeVisible();
@@ -362,10 +362,10 @@ test.describe.serial("G106 reception and the lab set the lab sample category", (
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       ).toBe(true);
     }
-    const ghm = control(page).getByRole("radio", { name: "🏥 At GHM" });
+    const ghm = control(page).getByRole("radio", { name: "At GHM" });
     await ghm.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(control(page).getByRole("radio", { name: "🏠 Home collection" })).toBeChecked();
+    await expect(control(page).getByRole("radio", { name: "Home collection" })).toBeChecked();
     const ask = page.getByRole("group", { name: "Confirm lab sample" });
     await ask.getByRole("button", { name: "Back" }).press("Enter");
     await expect(ask).toHaveCount(0);
@@ -400,7 +400,7 @@ test.describe.serial("G106 reception and the lab set the lab sample category", (
     );
     await page.reload();
     await expect(control(page)).toBeVisible({ timeout: 30000 });
-    await expect(control(page).getByRole("radio", { name: "🏥 At GHM" })).toBeChecked();
+    await expect(control(page).getByRole("radio", { name: "At GHM" })).toBeChecked();
 
     const billed = await visitFor("LsBillTest", { bloodTest: false });
     const draft = await bills.openDraft(billed.visit, billCtx, db);

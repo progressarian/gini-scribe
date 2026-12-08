@@ -3470,6 +3470,16 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   padding-top: 8px;
   border-top: 1px solid var(--bd);
 }
+.gf .bc-member__plan .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  color: var(--ink);
+  border: 1px solid var(--bd2);
+  border-radius: 6px;
+}
 .gf .bc-head__member {
   padding: 2px 8px;
   font: inherit;

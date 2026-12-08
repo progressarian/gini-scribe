@@ -34,6 +34,7 @@ import {
   YES_NO,
 } from "../../shared/newPatientWorkup.js";
 import { ALLERGY_STATES } from "../../shared/giniflowAllergy.js";
+import { DESK_CONSULT_CHOICES } from "../../shared/directConsult.js";
 import {
   CALL_FILTER_VALUES,
   CLOSE_OUTCOMES,
@@ -1070,6 +1071,15 @@ export const giniflowStepStatusSchema = z.object({
 
 export const giniflowJourneyOrderSchema = z.object({
   stepIds: z.array(z.string().uuid()).min(1).max(40),
+});
+
+export const giniflowConsultChoiceSchema = z.object({
+  choice: z.enum(
+    DESK_CONSULT_CHOICES.map((c) => c.value),
+    {
+      message: "must be Chief Consultant Only or Both.",
+    },
+  ),
 });
 
 // The Behind panel: a day, and optionally one station to narrow to. The station

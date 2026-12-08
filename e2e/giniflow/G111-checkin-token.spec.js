@@ -94,7 +94,7 @@ test.describe.serial("G111 token assigned at check-in", () => {
     const booked = await seedBooked("Typed");
     const panel = await openCheckIn(page, booked.name);
     const token = panel.getByRole("textbox", { name: "Token number" });
-    const checkIn = panel.getByRole("button", { name: /^✓ Check in/ });
+    const checkIn = panel.getByRole("button", { name: /^Check in/ });
 
     await token.fill("abc");
     await expect(panel.getByRole("alert")).toContainText("Enter the token as a whole number.");
