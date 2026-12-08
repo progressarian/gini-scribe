@@ -486,6 +486,13 @@ const NAV_ITEMS = [
     show: () => true,
   },
   {
+    path: "/billing/memberships",
+    group: "billing",
+    label: "🎫 Memberships",
+    cap: C["/billing/memberships"],
+    show: () => true,
+  },
+  {
     path: "/billing/audit",
     group: "billing",
     label: "🔎 Billing audit",

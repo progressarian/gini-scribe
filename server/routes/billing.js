@@ -18,6 +18,8 @@ import {
   billingMembershipDietitianSchema,
   billingMembershipReverseSchema,
   billingMembershipSearchQuerySchema,
+  billingMembershipRegisterQuerySchema,
+  BILLING_MEMBERSHIP_REGISTER_LABELS,
   billingEditSaveSchema,
   billingEditVersionSchema,
   billingCategorySetSchema,
@@ -85,6 +87,7 @@ import * as bills from "../services/billing/bills.js";
 import * as billEdit from "../services/billing/billEdit.js";
 import * as memberships from "../services/billing/membershipCards.js";
 import { listPlans } from "../services/billing/membershipPlans.js";
+import { membershipRegister } from "../services/billing/membershipRegister.js";
 import * as payments from "../services/billing/payments.js";
 import * as consultantChange from "../services/billing/consultantChange.js";
 import {
@@ -532,6 +535,13 @@ router.get(
   `${BASE}/memberships/plans`,
   desk,
   run("Membership plans on sale", 200, () => listPlans({ activeOnly: true })),
+);
+
+router.get(
+  `${BASE}/membership-register`,
+  desk,
+  validateQuery(billingMembershipRegisterQuerySchema, BILLING_MEMBERSHIP_REGISTER_LABELS),
+  run("Membership register", 200, (req) => membershipRegister(req.query)),
 );
 
 router.get(

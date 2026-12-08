@@ -11,7 +11,7 @@ const TEXT_MAX = 500;
 
 const CARD_COLUMNS = `c.id, c.card_no, c.plan_id, c.holder_patient_id, c.sold_bill_id, c.sold_line_id,
   c.price, c.consult_total, c.dietitian_total, c.consult_left, c.dietitian_left, c.status,
-  c.cancelled_at, c.cancel_reason, c.created_at,
+  c.cancelled_at, c.cancel_reason, c.created_at, c.source, c.started_on::text AS started_on,
   p.name AS plan_name, p.code AS plan_code, p.lab_discount_pct,
   h.name AS holder_name, h.file_no AS holder_file_no, h.phone AS holder_phone,
   sb.bill_no AS sold_bill_no`;
@@ -51,6 +51,8 @@ const shapeCard = (row, usedToday = false) => ({
   lab_discount_pct: Number(row.lab_discount_pct),
   lab_discount_today: Number(row.lab_discount_pct) > 0 && (row.consult_left > 0 || usedToday),
   sold_bill_no: row.sold_bill_no,
+  source: row.source,
+  started_on: row.started_on,
   cancelled_at: row.cancelled_at,
   cancel_reason: row.cancel_reason,
   created_at: row.created_at,

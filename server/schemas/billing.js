@@ -60,6 +60,9 @@ import {
   DISCOUNT_METHODS,
   DUE_AGES,
   DUE_SORTS,
+  MEMBERSHIP_APPOINTMENT_FILTERS,
+  MEMBERSHIP_CARD_STATUSES,
+  MEMBERSHIP_SORTS,
   DEPOSIT_MODE,
   HEALTHRAY_MODE,
   PREPAID_MODE,
@@ -1720,6 +1723,26 @@ export const billingDuesRegisterQuerySchema = z.strictObject({
   page: z.union([count, blank]).optional(),
   page_size: z.union([count, blank]).optional(),
 });
+
+export const billingMembershipRegisterQuerySchema = z.strictObject({
+  q: z.string().trim().max(60).optional(),
+  status: z.union([z.enum(MEMBERSHIP_CARD_STATUSES.map((s) => s.key)), blank]).optional(),
+  appointments: z
+    .union([z.enum(MEMBERSHIP_APPOINTMENT_FILTERS.map((a) => a.key)), blank])
+    .optional(),
+  sort: z.union([z.enum(MEMBERSHIP_SORTS.map((s) => s.key)), blank]).optional(),
+  page: z.union([count, blank]).optional(),
+  page_size: z.union([count, blank]).optional(),
+});
+
+export const BILLING_MEMBERSHIP_REGISTER_LABELS = {
+  q: "Search",
+  status: "Card status",
+  appointments: "Appointments",
+  sort: "Sort",
+  page: "Page",
+  page_size: "Page size",
+};
 
 export const BILLING_DUES_LABELS = {
   q: "Search",

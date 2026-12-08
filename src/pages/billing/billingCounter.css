@@ -3443,8 +3443,11 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 .gf .bc-member__list {
   display: grid;
   gap: 8px;
+  max-height: 320px;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 .gf .bc-member__choice,

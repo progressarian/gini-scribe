@@ -7,6 +7,7 @@ import {
   useUseDietitianVisit,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
+import { fmtDate } from "../../../utils/helpers";
 import { cardBalanceText } from "./MembershipBox";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
@@ -24,7 +25,7 @@ const when = (value) =>
       })
     : "—";
 
-function StatusBadge({ status }) {
+export function StatusBadge({ status }) {
   return <span className={`badge ${STATUS_BADGE[status] ?? "b-ink"}`}>{STATUS_TEXT[status]}</span>;
 }
 
@@ -216,7 +217,7 @@ function UsesTable({ card }) {
   );
 }
 
-function CardDetail({ cardId, onBack }) {
+export function CardDetail({ cardId, onBack }) {
   const { data: card, isLoading, isError, refetch } = useMembershipCard(cardId);
   if (isLoading) {
     return (
@@ -253,10 +254,22 @@ function CardDetail({ cardId, onBack }) {
         </dd>
         <dt>Phone</dt>
         <dd>{card.holder.phone || "—"}</dd>
-        <dt>Price paid</dt>
-        <dd>{fromPaise(card.price)}</dd>
-        <dt>Sold on bill</dt>
-        <dd>{card.sold_bill_no || "—"}</dd>
+        {card.source === "import" ? (
+          <>
+            <dt>Membership since</dt>
+            <dd>
+              {card.started_on ? fmtDate(card.started_on) : "Not recorded"} · bought before Scribe
+              billing
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Price paid</dt>
+            <dd>{fromPaise(card.price)}</dd>
+            <dt>Sold on bill</dt>
+            <dd>{card.sold_bill_no || "—"}</dd>
+          </>
+        )}
         <dt>Left</dt>
         <dd>{cardBalanceText(card)}</dd>
         <dt>Lab discount</dt>
