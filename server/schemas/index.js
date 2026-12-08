@@ -2249,6 +2249,7 @@ export const appLabQuoteSchema = z.strictObject({
   patientId: z.number().int().positive(),
   appointmentId: z.number().int().positive().nullish(),
   tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
+  offerId: z.number().int().positive().nullish(),
 });
 
 const addressPart = z.string().trim().max(200).nullish();
@@ -2259,6 +2260,7 @@ export const appLabOrderSchema = z
     appointment_id: z.number().int().positive().nullish(),
     tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
     collection_type: z.enum(["home", "hospital"]),
+    offer_id: z.number().int().positive().nullish(),
     address_house: addressPart,
     address_street: addressPart,
     address_landmark: addressPart,

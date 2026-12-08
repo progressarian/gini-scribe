@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
+import { quoteForNames, withPricing } from "../services/patientApp/labRequestPricing.js";
 import { blockWriteBodyGuard, blockWriteGuardVia } from "../middleware/blockWriteGuard.js";
 
 const router = Router();
@@ -97,13 +98,32 @@ router.post("/lab-requests", async (req, res) => {
     const built = buildInsertValues(req.body);
     if (built.error) return res.status(400).json({ error: built.error });
     const v = built.values;
+    // Snapshot the approximate price with the request so the desk sees the
+    // test-wise bill. Pricing is best-effort: a lookup failure still books.
+    const quote = await quoteForNames(v.patient_id, v.test_names).catch((e) => {
+      console.error("[lab-requests] pricing failed", e?.message || e);
+      return null;
+    });
     const { rows } = await pool.query(
       `INSERT INTO lab_test_requests
          (patient_id, test_names, collection_type,
-          address_house, address_street, address_landmark, address_pincode)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+          address_house, address_street, address_landmark, address_pincode,
+          items, subtotal, discount_amount, est_total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING *`,
-      [v.patient_id, v.test_names, v.collection_type, v.house, v.street, v.landmark, v.pincode],
+      [
+        v.patient_id,
+        v.test_names,
+        v.collection_type,
+        v.house,
+        v.street,
+        v.landmark,
+        v.pincode,
+        quote ? JSON.stringify(quote.items) : null,
+        quote?.subtotal ?? null,
+        quote ? 0 : null,
+        quote?.est_total ?? null,
+      ],
     );
     res.status(201).json(rows[0]);
   } catch (e) {
@@ -130,7 +150,9 @@ router.get("/lab-requests", async (req, res) => {
       `${SELECT_BASE} ${whereSql} ORDER BY r.created_at DESC LIMIT 200`,
       params,
     );
-    res.json(rows);
+    // Pricing is opt-in (?priced=1): the nav badge and stats tiles poll this
+    // list for counts only and shouldn't pay for a price lookup every minute.
+    res.json(req.query.priced === "1" ? await withPricing(rows) : rows);
   } catch (e) {
     handleError(res, e, "List lab requests");
   }
@@ -143,7 +165,7 @@ router.get("/lab-requests/:id", async (req, res) => {
     if (!Number.isFinite(id)) return res.status(400).json({ error: "invalid id" });
     const { rows } = await pool.query(`${SELECT_BASE} WHERE r.id = $1`, [id]);
     if (!rows.length) return res.status(404).json({ error: "not found" });
-    res.json(rows[0]);
+    res.json((await withPricing(rows))[0]);
   } catch (e) {
     handleError(res, e, "Get lab request");
   }

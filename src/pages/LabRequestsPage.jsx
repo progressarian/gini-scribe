@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../services/api.js";
 import useAuthStore from "../stores/authStore.js";
 import StationQueue from "../components/flow/StationQueue.jsx";
+import "./LabRequestsPage.css";
 
 // Top-level view toggle style (approval inbox vs live lab execution queue).
 const toggleStyle = (active) => ({
@@ -59,7 +60,9 @@ export default function LabRequestsPage() {
   const listQuery = useQuery({
     queryKey: ["labRequests", "list", status],
     queryFn: async () => {
-      const { data } = await api.get(`/api/lab-requests?status=${encodeURIComponent(status)}`);
+      const { data } = await api.get(
+        `/api/lab-requests?status=${encodeURIComponent(status)}&priced=1`,
+      );
       return Array.isArray(data) ? data : [];
     },
     staleTime: 15_000,
@@ -240,6 +243,80 @@ export default function LabRequestsPage() {
   );
 }
 
+const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+// Test-wise bill. App pre-visit bookings carry the quote the patient saw;
+// other requests are estimated at today's rates for the patient's category.
+function LabRequestBill({ req }) {
+  const items = req.items?.length
+    ? req.items
+    : (req.test_names || []).map((t) => ({ test_name: t, price_known: false }));
+  const unpriced = items.filter((i) => !i.price_known).length;
+  const quoted = req.pricing === "quoted";
+  return (
+    <section className="lrb" aria-label="Tests and pricing">
+      <header className="lrb__head">
+        <span className="lrb__title">
+          Tests &amp; pricing <span className="lrb__count">{items.length}</span>
+        </span>
+        <span className={`lrb__tag ${quoted ? "lrb__tag--quoted" : ""}`}>
+          {quoted ? "Shown to patient in app" : "Estimate · today's rates"}
+        </span>
+      </header>
+      {req.appointment_date ? (
+        <p className="lrb__visit">For visit on {fmtDate(req.appointment_date)}</p>
+      ) : null}
+      <table className="lrb__table">
+        <thead>
+          <tr>
+            <th scope="col">Test</th>
+            <th scope="col" className="lrb__num">
+              Approx. price
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.test_name}>
+              <td>
+                {item.test_name}
+                {item.ordered_by_doctor ? <span className="lrb__dr">Dr ordered</span> : null}
+              </td>
+              <td className={`lrb__num ${item.price_known ? "" : "lrb__muted"}`}>
+                {item.price_known ? inr(item.price) : "Price at desk"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          {req.discount_amount > 0 ? (
+            <>
+              <tr>
+                <td>Subtotal</td>
+                <td className="lrb__num">{inr(req.subtotal)}</td>
+              </tr>
+              <tr className="lrb__offer">
+                <td>Offer{req.offer_title ? ` · ${req.offer_title}` : ""}</td>
+                <td className="lrb__num">−{inr(req.discount_amount)}</td>
+              </tr>
+            </>
+          ) : null}
+          <tr className="lrb__total">
+            <td>
+              Approx. total
+              {unpriced ? <span className="lrb__note"> + {unpriced} priced at desk</span> : null}
+            </td>
+            <td className="lrb__num">{inr(req.est_total)}</td>
+          </tr>
+        </tfoot>
+      </table>
+      {req.preferred_collection_date ? (
+        <p className="lrb__visit">Preferred collection: {fmtDate(req.preferred_collection_date)}</p>
+      ) : null}
+    </section>
+  );
+}
+
 // Single card. Inline approve/reject — clicking either reveals an optional
 // note field, then the actual PATCH fires when the doctor confirms.
 function LabRequestCard({ req, onDecide }) {
@@ -319,84 +396,7 @@ function LabRequestCard({ req, onDecide }) {
         </div>
       </div>
 
-      {/* Tests */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        {(req.test_names || []).map((t, i) => (
-          <span
-            key={i}
-            style={{
-              background: "#f1f5f9",
-              color: "#334155",
-              padding: "3px 9px",
-              borderRadius: 10,
-              fontSize: 11,
-              fontWeight: 700,
-            }}
-          >
-            {t}
-          </span>
-        ))}
-      </div>
-
-      {/* Approximate bill from the app (pre-visit booking) */}
-      {req.est_total != null ? (
-        <div
-          style={{
-            background: "#faf5ff",
-            border: "1px solid #e9d5ff",
-            borderRadius: 10,
-            padding: 10,
-            marginBottom: 10,
-            fontSize: 12,
-            color: "#334155",
-          }}
-        >
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>
-            🧾 Approx. bill shown in the app
-            {req.appointment_date ? (
-              <span style={{ fontWeight: 600, color: "#64748b" }}>
-                {" "}
-                · for visit on {fmtDate(req.appointment_date)}
-              </span>
-            ) : null}
-          </div>
-          {(req.items || []).map((item) => (
-            <div
-              key={item.test_name}
-              style={{ display: "flex", justifyContent: "space-between", gap: 8 }}
-            >
-              <span>
-                {item.test_name}
-                {item.ordered_by_doctor ? (
-                  <span style={{ color: "#7c3aed", fontWeight: 700 }}> · Dr ordered</span>
-                ) : null}
-              </span>
-              <span>{item.price_known ? `₹${item.price}` : "Price at desk"}</span>
-            </div>
-          ))}
-          <div style={{ borderTop: "1px dashed #d8b4fe", marginTop: 6, paddingTop: 6 }}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Subtotal</span>
-              <span>₹{req.subtotal}</span>
-            </div>
-            {req.discount_amount > 0 ? (
-              <div style={{ display: "flex", justifyContent: "space-between", color: "#15803d" }}>
-                <span>Offer{req.offer_title ? ` — ${req.offer_title}` : ""}</span>
-                <span>−₹{req.discount_amount}</span>
-              </div>
-            ) : null}
-            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
-              <span>Approx. total</span>
-              <span>₹{req.est_total}</span>
-            </div>
-          </div>
-          {req.preferred_collection_date ? (
-            <div style={{ marginTop: 6, color: "#64748b" }}>
-              Preferred collection: {fmtDate(req.preferred_collection_date)}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <LabRequestBill req={req} />
 
       {/* Address (home only) */}
       {isHome ? (

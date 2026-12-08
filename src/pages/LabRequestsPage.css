@@ -1,0 +1,134 @@
+.lrb {
+  border: 1px solid #e9e4fb;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #faf8ff 0%, #ffffff 60%);
+  padding: 12px 12px 8px;
+  margin-bottom: 10px;
+}
+
+.lrb__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lrb__title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e1b4b;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lrb__count {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.lrb__tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  background: #f1f5f9;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.lrb__tag--quoted {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.lrb__visit {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.lrb__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.lrb__table th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0 0 6px;
+  border-bottom: 1px solid #eef0f6;
+}
+
+.lrb__table td {
+  padding: 7px 0;
+  border-bottom: 1px dashed #eef0f6;
+  vertical-align: top;
+}
+
+.lrb__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.lrb__num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding-left: 12px;
+}
+
+.lrb__table th.lrb__num {
+  text-align: right;
+}
+
+.lrb__muted {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.lrb__dr {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #6d28d9;
+  background: #ede9fe;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.lrb__table tfoot td {
+  border-bottom: 0;
+  padding: 5px 0;
+}
+
+.lrb__table tfoot tr:first-child td {
+  border-top: 1px solid #e9e4fb;
+  padding-top: 8px;
+}
+
+.lrb__offer td {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.lrb__total td {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.lrb__note {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
