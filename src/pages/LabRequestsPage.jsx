@@ -338,6 +338,66 @@ function LabRequestCard({ req, onDecide }) {
         ))}
       </div>
 
+      {/* Approximate bill from the app (pre-visit booking) */}
+      {req.est_total != null ? (
+        <div
+          style={{
+            background: "#faf5ff",
+            border: "1px solid #e9d5ff",
+            borderRadius: 10,
+            padding: 10,
+            marginBottom: 10,
+            fontSize: 12,
+            color: "#334155",
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
+            🧾 Approx. bill shown in the app
+            {req.appointment_date ? (
+              <span style={{ fontWeight: 600, color: "#64748b" }}>
+                {" "}
+                · for visit on {fmtDate(req.appointment_date)}
+              </span>
+            ) : null}
+          </div>
+          {(req.items || []).map((item) => (
+            <div
+              key={item.test_name}
+              style={{ display: "flex", justifyContent: "space-between", gap: 8 }}
+            >
+              <span>
+                {item.test_name}
+                {item.ordered_by_doctor ? (
+                  <span style={{ color: "#7c3aed", fontWeight: 700 }}> · Dr ordered</span>
+                ) : null}
+              </span>
+              <span>{item.price_known ? `₹${item.price}` : "Price at desk"}</span>
+            </div>
+          ))}
+          <div style={{ borderTop: "1px dashed #d8b4fe", marginTop: 6, paddingTop: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>Subtotal</span>
+              <span>₹{req.subtotal}</span>
+            </div>
+            {req.discount_amount > 0 ? (
+              <div style={{ display: "flex", justifyContent: "space-between", color: "#15803d" }}>
+                <span>Offer{req.offer_title ? ` — ${req.offer_title}` : ""}</span>
+                <span>−₹{req.discount_amount}</span>
+              </div>
+            ) : null}
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800 }}>
+              <span>Approx. total</span>
+              <span>₹{req.est_total}</span>
+            </div>
+          </div>
+          {req.preferred_collection_date ? (
+            <div style={{ marginTop: 6, color: "#64748b" }}>
+              Preferred collection: {fmtDate(req.preferred_collection_date)}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Address (home only) */}
       {isHome ? (
         <div

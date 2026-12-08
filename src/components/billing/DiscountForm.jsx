@@ -14,6 +14,7 @@ import {
   useUpdateBillingDiscount,
 } from "../../queries/hooks/useBillingMaster";
 import DiscountItemPicker from "./DiscountItemPicker";
+import TreeChecks from "./TreeChecks";
 import { KIND_LABEL, ROLE_LABEL, offLabel } from "./discountText";
 import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
@@ -119,17 +120,16 @@ function Field({ label, hint, className = "", children }) {
   );
 }
 
-function Checks({ legend, hint, options, chosen, onToggle, scroll }) {
+function Checks({ legend, hint, options, chosen, onToggle }) {
   return (
     <fieldset className="disc-checks">
       <legend>{legend}</legend>
       {hint ? <small className="flow-muted">{hint}</small> : null}
-      <div className={`fset__checks${scroll ? " disc-checks__scroll" : ""}`}>
+      <div className="fset__checks">
         {options.map((o) => (
-          <label key={o.value} className={o.nested ? "disc-checks__nested" : undefined}>
+          <label key={o.value}>
             <input
               type="checkbox"
-              aria-label={o.aria ?? o.label}
               checked={chosen.includes(o.value)}
               onChange={() => onToggle(o.value)}
             />
@@ -229,37 +229,45 @@ export default function DiscountForm({ rule, onClose }) {
     }));
   };
 
-  const groupOptions = groups.flatMap((g) => [
-    ...(g.is_active || form.group_ids.includes(g.id)
-      ? [{ value: `g${g.id}`, label: offLabel(g.name, g.is_active) }]
-      : []),
-    ...(g.subgroups ?? [])
-      .filter((s) => s.is_active || form.subgroup_ids.includes(s.id))
-      .map((s) => ({
-        value: `s${s.id}`,
-        label: offLabel(s.name, s.is_active),
-        aria: `${g.name} › ${s.name}`,
-        nested: true,
-      })),
-  ]);
-  const categoryOptions = [
+  const groupNodes = groups
+    .map((g) => ({
+      value: `g${g.id}`,
+      label: offLabel(g.name, g.is_active),
+      aria: g.name,
+      shown: g.is_active || form.group_ids.includes(g.id),
+      children: (g.subgroups ?? [])
+        .filter((s) => s.is_active || form.subgroup_ids.includes(s.id))
+        .map((s) => ({
+          value: `s${s.id}`,
+          label: offLabel(s.name, s.is_active),
+          aria: `${g.name} › ${s.name}`,
+        })),
+    }))
+    .filter((g) => g.shown || g.children.length);
+  const pickGroups = (values) => {
+    setConfirmEvery(false);
+    const idsWith = (prefix) =>
+      values.filter((v) => v[0] === prefix).map((v) => Number(v.slice(1)));
+    setForm((f) => ({ ...f, group_ids: idsWith("g"), subgroup_ids: idsWith("s") }));
+  };
+  const categoryNodes = [
     { value: "general", label: "General (no category)" },
-    ...tree.flatMap((top) =>
-      top.is_active || form.scheme_codes.includes(top.code)
-        ? [
-            { value: top.code, label: offLabel(top.label, top.is_active) },
-            ...(top.sub_categories ?? [])
-              .filter((s) => s.is_active || form.scheme_codes.includes(s.code))
-              .map((s) => ({
-                value: s.code,
-                label: offLabel(s.label, s.is_active),
-                aria: s.display_label,
-                nested: true,
-              })),
-          ]
-        : [],
-    ),
+    ...tree
+      .filter((top) => top.is_active || form.scheme_codes.includes(top.code))
+      .map((top) => ({
+        value: top.code,
+        label: offLabel(top.label, top.is_active),
+        aria: top.label,
+        children: (top.sub_categories ?? [])
+          .filter((s) => s.is_active || form.scheme_codes.includes(s.code))
+          .map((s) => ({
+            value: s.code,
+            label: offLabel(s.label, s.is_active),
+            aria: s.display_label,
+          })),
+      })),
   ];
+  const pickCategories = (values) => put("scheme_codes", values);
   const consultants = choices?.consultants ?? [];
   const chosenDoctors = chosenOf(rule?.doctors);
   const chosenItems = chosenOf(rule?.items);
@@ -441,17 +449,16 @@ export default function DiscountForm({ rule, onClose }) {
               Package: only when every chosen item is on the bill (with a fixed price, the chosen
               items together cost that amount)
             </label>
-            <Checks
+            <TreeChecks
               legend="Groups and subgroups"
-              options={groupOptions}
+              hint="Ticking a group covers every subgroup in it."
+              nodes={groupNodes}
               chosen={[
                 ...form.group_ids.map((id) => `g${id}`),
                 ...form.subgroup_ids.map((id) => `s${id}`),
               ]}
-              onToggle={(value) =>
-                toggle(value[0] === "s" ? "subgroup_ids" : "group_ids")(Number(value.slice(1)))
-              }
-              scroll
+              onChange={pickGroups}
+              allLabel="Select all groups"
             />
             <div className="disc-checks">
               <DiscountItemPicker
@@ -464,13 +471,13 @@ export default function DiscountForm({ rule, onClose }) {
               />
               <ChosenItems items={items} onRemove={toggle("service_item_ids")} />
             </div>
-            <Checks
+            <TreeChecks
               legend="Doctors"
               hint="A coupon for these consultants only; it never applies to a line without a doctor."
-              options={doctorOptions}
+              nodes={doctorOptions}
               chosen={form.doctor_ids}
-              onToggle={toggle("doctor_ids")}
-              scroll
+              onChange={(values) => put("doctor_ids", values)}
+              allLabel="Select all doctors"
             />
             <Checks
               legend="Visit types"
@@ -482,13 +489,13 @@ export default function DiscountForm({ rule, onClose }) {
 
           <fieldset className="disc-section">
             <legend>Who gets it</legend>
-            <Checks
+            <TreeChecks
               legend="Categories"
               hint="Nothing chosen means every category. A category covers its sub-categories."
-              options={categoryOptions}
+              nodes={categoryNodes}
               chosen={form.scheme_codes}
-              onToggle={toggle("scheme_codes")}
-              scroll
+              onChange={pickCategories}
+              allLabel="Select all categories"
             />
             <div className="bill-form">
               <Field label="From age" className="fset__field--narrow" hint="Empty = any age">

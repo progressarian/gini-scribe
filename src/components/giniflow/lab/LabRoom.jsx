@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
   useLabQueue,
   useAdvanceSample,
@@ -844,6 +845,7 @@ function LabDetailPane({
                       📄 View uploaded report
                     </a>
                   )}
+                  {order.reportDocId ? <ReportShareButtons documentId={order.reportDocId} /> : null}
                   {canManageReport && (
                     <>
                       <input

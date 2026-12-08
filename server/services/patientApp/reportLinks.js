@@ -1,0 +1,133 @@
+// "Your report is ready" — share links and push for lab reports.
+//
+// A share link is an opaque 32-byte token in report_share_links, valid for
+// LINK_TTL_DAYS, behind https://<site>/r/<token>. Staff paste it into WhatsApp
+// themselves (the scribe shows Copy / Share on WhatsApp — no MSG91 template).
+// On a phone with the app the link opens the app on the report (Android App
+// Links / iOS universal links); otherwise the web page shows the report.
+//
+// The public payload is deliberately small: first name, report title/date,
+// values with flags, and a short-lived signed file URL. No phone, file number
+// or other records — the token is a bearer secret and may be forwarded.
+//
+// notifyReportReady never throws: a failed push or link must not fail the
+// upload that triggered it.
+import crypto from "node:crypto";
+import pool from "../../config/db.js";
+import { sendToPatient } from "../pushNotifier.js";
+
+const LINK_TTL_DAYS = 30;
+const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+export const publicSiteUrl = () =>
+  String(process.env.PUBLIC_SITE_URL || "https://scribe.ginihealth.com").replace(/\/+$/, "");
+
+export const reportLinkUrl = (token) => `${publicSiteUrl()}/r/${token}`;
+
+async function documentFor({ documentId, labOrderId }, db) {
+  const { rows } = await db.query(
+    `SELECT d.id, d.patient_id, d.title, d.doc_date::text AS doc_date, d.giniflow_lab_order_id
+       FROM documents d
+      WHERE ($1::int IS NOT NULL AND d.id = $1::int)
+         OR ($2::uuid IS NOT NULL AND d.giniflow_lab_order_id = $2::uuid)
+      ORDER BY d.id DESC
+      LIMIT 1`,
+    [documentId ?? null, labOrderId ?? null],
+  );
+  return rows[0] ?? null;
+}
+
+export async function createShareLink(
+  { documentId, labOrderId = null, createdBy = null },
+  db = pool,
+) {
+  const doc = await documentFor({ documentId, labOrderId }, db);
+  if (!doc) throw Object.assign(new Error("Report not found"), { status: 404 });
+  const { rows: live } = await db.query(
+    `SELECT token, expires_at FROM report_share_links
+      WHERE document_id = $1 AND expires_at > NOW() + INTERVAL '7 days'
+      ORDER BY created_at DESC LIMIT 1`,
+    [doc.id],
+  );
+  if (live.length) {
+    return { token: live[0].token, url: reportLinkUrl(live[0].token), document: doc };
+  }
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db.query(
+    `INSERT INTO report_share_links
+       (token, patient_id, document_id, lab_order_id, expires_at, created_by)
+     VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $5), $6)`,
+    [token, doc.patient_id, doc.id, doc.giniflow_lab_order_id, LINK_TTL_DAYS, createdBy],
+  );
+  return { token, url: reportLinkUrl(token), document: doc };
+}
+
+export async function notifyReportReady({ documentId = null, labOrderId = null }, db = pool) {
+  try {
+    const { token, url, document } = await createShareLink({ documentId, labOrderId }, db);
+    const result = await sendToPatient(document.patient_id, {
+      title: "Your lab report is ready",
+      body: `${document.title || "Your report"} is ready to view.`,
+      data: {
+        type: "lab_report",
+        documentId: document.id,
+        patientId: document.patient_id,
+        token,
+        url,
+      },
+    });
+    return { url, ...result };
+  } catch (e) {
+    console.warn("[reportLinks] notify failed:", e?.message || e);
+    return { sent: 0, error: e?.message || String(e) };
+  }
+}
+
+export function notifyReportReadyQuietly(target) {
+  notifyReportReady(target).catch(() => {});
+}
+
+export async function resolveShareLink(token, db = pool) {
+  if (!TOKEN_RE.test(String(token || ""))) return null;
+  const { rows } = await db.query(
+    `UPDATE report_share_links
+        SET opened_count = opened_count + 1, last_opened_at = NOW()
+      WHERE token = $1 AND expires_at > NOW()
+      RETURNING patient_id, document_id, expires_at`,
+    [token],
+  );
+  if (!rows.length) return null;
+  const link = rows[0];
+  const [{ rows: docs }, { rows: patients }, { rows: values }] = await Promise.all([
+    db.query(
+      `SELECT id, title, doc_type, doc_date::text AS doc_date, file_name
+         FROM documents WHERE id = $1 AND patient_id = $2`,
+      [link.document_id, link.patient_id],
+    ),
+    db.query(`SELECT name FROM patients WHERE id = $1`, [link.patient_id]),
+    db.query(
+      `SELECT test_name, result, result_text, unit, flag, ref_range, test_date::text AS test_date
+         FROM lab_results WHERE document_id = $1 AND patient_id = $2
+        ORDER BY panel_name NULLS LAST, test_name`,
+      [link.document_id, link.patient_id],
+    ),
+  ]);
+  if (!docs.length) return null;
+  return {
+    patientId: link.patient_id,
+    document: docs[0],
+    firstName:
+      String(patients[0]?.name || "")
+        .trim()
+        .split(/\s+/)[0] || null,
+    values: values.map((v) => ({
+      test_name: v.test_name,
+      value: v.result ?? v.result_text,
+      unit: v.unit,
+      flag: v.flag,
+      ref_range: v.ref_range,
+      test_date: v.test_date,
+    })),
+    expiresAt: link.expires_at,
+  };
+}

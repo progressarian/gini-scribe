@@ -102,7 +102,7 @@ export async function openEdit(visitId, { actorId = null, isAdmin = false } = {}
            (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
             previous_dose, frequency, timing, timing_category, timing_categories, time_of_day,
             times_of_day, route, form, drug_class, reason, patient_instruction, change_type, stop_reason,
-            hold_until, resume_on, sort_order)
+            hold_until, resume_on, hold_reason, sort_order)
          SELECT $1, m.id, m.name, m.pharmacy_match, m.composition, m.dose,
                 m.previous_dose, m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
                 m.time_of_day, m.times_of_day, m.route, m.form, m.drug_class, m.clinical_note,
@@ -113,7 +113,7 @@ export async function openEdit(visitId, { actorId = null, isAdmin = false } = {}
                      ELSE 'continued' END,
                 CASE WHEN NOT m.is_active OR m.change_type = 'stopped'
                      THEN COALESCE(m.stop_reason, 'Stopped at consultation') END,
-                hold.hold_until, hold.resume_on,
+                hold.hold_until, hold.resume_on, hold.hold_reason,
                 row_number() OVER (ORDER BY m.is_active DESC, ${CHART_ORDER_SQL})
            FROM medications m
            ${LAST_HOLD_JOIN}

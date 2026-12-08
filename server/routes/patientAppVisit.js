@@ -1,0 +1,187 @@
+// Patient app: next appointment, pre-visit lab booking, lab status and report
+// links. Every /patient/app/* route here is scoped by authorizeAppPatient (own
+// record + linked family). /public/report/* is the unauthenticated page behind
+// the WhatsApp link — the opaque token is the only credential.
+import { Router } from "express";
+import { handleError } from "../utils/errorHandler.js";
+import { validate } from "../middleware/validate.js";
+import { authorizeAppPatient } from "../services/patientApp/access.js";
+import {
+  nextVisitFor,
+  placeLabOrder,
+  quoteTests,
+  snoozeNudge,
+} from "../services/patientApp/nextVisit.js";
+import { patientCategory, searchLabCatalog } from "../services/patientApp/labPricing.js";
+import { labStatusFor } from "../services/patientApp/labStatus.js";
+import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
+import { requireDoctor } from "../middleware/auth.js";
+import pool from "../config/db.js";
+import { resolveDocumentUrl } from "./documents.js";
+import { appLabNudgeSchema, appLabOrderSchema, appLabQuoteSchema } from "../schemas/index.js";
+
+const router = Router();
+
+const sendError = (res, e, label) =>
+  e?.status && e.status < 500
+    ? res.status(e.status).json({ error: e.message })
+    : handleError(res, e, label);
+
+router.get("/patient/app/next-visit/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await nextVisitFor(id));
+  } catch (e) {
+    sendError(res, e, "Patient next visit");
+  }
+});
+
+router.get("/patient/app/lab-catalog/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const q = typeof req.query.q === "string" ? req.query.q.slice(0, 80) : "";
+    const category = await patientCategory(id);
+    res.json({ items: await searchLabCatalog(q, category) });
+  } catch (e) {
+    sendError(res, e, "Patient lab catalogue");
+  }
+});
+
+router.post("/patient/app/lab-quote", validate(appLabQuoteSchema), async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.body.patientId);
+    if (!id) return;
+    const next = req.body.appointmentId ? await nextVisitFor(id) : null;
+    const visitDate =
+      next?.appointment?.id === req.body.appointmentId ? next.appointment.date : null;
+    res.json(
+      await quoteTests({
+        patientId: id,
+        appointmentId: visitDate ? req.body.appointmentId : null,
+        tests: req.body.tests,
+        visitDate,
+      }),
+    );
+  } catch (e) {
+    sendError(res, e, "Patient lab quote");
+  }
+});
+
+router.post("/patient/app/lab-orders", validate(appLabOrderSchema), async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.body.patientId);
+    if (!id) return;
+    res.status(201).json(await placeLabOrder(id, req.body));
+  } catch (e) {
+    sendError(res, e, "Patient lab order");
+  }
+});
+
+router.post("/patient/app/lab-nudge/snooze", validate(appLabNudgeSchema), async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.body.patientId);
+    if (!id) return;
+    res.json(await snoozeNudge(id, req.body.appointmentId));
+  } catch (e) {
+    sendError(res, e, "Patient lab nudge");
+  }
+});
+
+router.get("/patient/app/lab-status/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await labStatusFor(id));
+  } catch (e) {
+    sendError(res, e, "Patient lab status");
+  }
+});
+
+// The app opened a /r/<token> link: tell it which report (and whose) to show,
+// but only if the logged-in session may see that patient.
+router.get("/patient/app/report-link/:token", async (req, res) => {
+  try {
+    const link = await resolveShareLink(req.params.token);
+    if (!link) return res.status(404).json({ error: "This link has expired" });
+    const id = await authorizeAppPatient(req, res, link.patientId);
+    if (!id) return;
+    res.json({ patientId: id, documentId: link.document.id, title: link.document.title });
+  } catch (e) {
+    sendError(res, e, "Patient report link");
+  }
+});
+
+router.get("/public/report/:token", async (req, res) => {
+  try {
+    const link = await resolveShareLink(req.params.token);
+    if (!link) return res.status(404).json({ error: "This link has expired or is invalid" });
+    res.set("Cache-Control", "no-store");
+    res.set("X-Robots-Tag", "noindex");
+    res.json({
+      first_name: link.firstName,
+      title: link.document.title,
+      doc_date: link.document.doc_date,
+      values: link.values,
+      expires_at: link.expiresAt,
+      file_url: `/api/public/report/${req.params.token}/file`,
+    });
+  } catch (e) {
+    handleError(res, e, "Public report");
+  }
+});
+
+router.get("/public/report/:token/file", async (req, res) => {
+  try {
+    const link = await resolveShareLink(req.params.token);
+    if (!link) return res.status(404).json({ error: "This link has expired or is invalid" });
+    const file = await resolveDocumentUrl(link.document.id);
+    if (file.error) return res.status(file.status || 404).json({ error: file.error });
+    res.set("Cache-Control", "no-store");
+    if (file.buffer) {
+      res.set("Content-Type", file.mimeType || "application/pdf");
+      res.set("Content-Disposition", "inline");
+      return res.send(file.buffer);
+    }
+    res.redirect(302, file.url);
+  } catch (e) {
+    handleError(res, e, "Public report file");
+  }
+});
+
+// Staff: a share link for one report, plus a ready-to-send WhatsApp text. The
+// team sends it themselves (wa.me) — there is no automated WhatsApp here.
+// /api/documents is gated by PATIENT_CHART in ROUTE_CAPABILITIES.
+router.post("/documents/:id/share-link", requireDoctor, async (req, res) => {
+  try {
+    const documentId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(documentId)) return res.status(400).json({ error: "Invalid document" });
+    const { url, document } = await createShareLink({
+      documentId,
+      createdBy: req.doctor?.doctor_id ?? null,
+    });
+    const { rows } = await pool.query(`SELECT name, phone FROM patients WHERE id = $1`, [
+      document.patient_id,
+    ]);
+    const firstName = String(rows[0]?.name || "")
+      .trim()
+      .split(/\s+/)[0];
+    const digits = String(rows[0]?.phone || "")
+      .replace(/\D/g, "")
+      .slice(-10);
+    const text =
+      `Hello${firstName ? ` ${firstName}` : ""}, your lab report from Gini Health is ready.` +
+      ` View it here: ${url}`;
+    res.json({
+      url,
+      text,
+      whatsapp_url:
+        digits.length === 10 ? `https://wa.me/91${digits}?text=${encodeURIComponent(text)}` : null,
+    });
+  } catch (e) {
+    sendError(res, e, "Report share link");
+  }
+});
+
+export default router;

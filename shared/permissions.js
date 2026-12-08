@@ -220,6 +220,10 @@ export const CAPABILITIES = {
   OPD_SUMMARY: "OPD_SUMMARY",
   BILLING_DUES: "BILLING_DUES",
   BILLING_AUDIT: "BILLING_AUDIT",
+  // Patient-app offers (/settings/app-offers): the discounts patients see on
+  // the app's pre-visit lab bill. Separate from BILLING_MASTER because these
+  // are marketing offers, not counter billing rules.
+  APP_OFFERS_MANAGE: "APP_OFFERS_MANAGE",
   PHARMACY_STOCK_VIEW: "PHARMACY_STOCK_VIEW",
   PHARMACY_STOCK_UPLOAD: "PHARMACY_STOCK_UPLOAD",
   PHARMACY_MASTER: "PHARMACY_MASTER",
@@ -493,6 +497,7 @@ export const ROLE_CAPABILITIES = {
     C.BILLING_REPORTS,
     C.BILLING_DUES,
     C.BILLING_AUDIT,
+    C.APP_OFFERS_MANAGE,
   ],
   [ROLES.AUDITOR]: [C.BILLING_AUDIT],
   // Coordinators run GHM ops/calling and need Genie Chats with patients.

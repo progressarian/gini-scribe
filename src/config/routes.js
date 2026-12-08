@@ -142,6 +142,7 @@ export const PAGE_CAPABILITIES = {
   "/settings/price-list": CAP.BILLING_MASTER,
   "/settings/consultant-fees": CAP.BILLING_MASTER,
   "/settings/discounts": CAP.BILLING_MASTER,
+  "/settings/app-offers": CAP.APP_OFFERS_MANAGE,
   "/settings/membership-plans": CAP.BILLING_MASTER,
   "/desk-requests": [
     CAP.BILLING_MASTER,

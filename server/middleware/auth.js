@@ -79,6 +79,9 @@ const PUBLIC_PATTERNS = [
   // Patient flow tracking page — read-only, by opaque visit token, no login.
   // Plus the file-gated verify/assessment posts on the same public page.
   /^\/api\/flow\/track\/[^/]+$/,
+  // Lab report share link (WhatsApp) — the opaque 32-byte token is the only
+  // credential. services/patientApp/reportLinks.js keeps the payload minimal.
+  /^\/api\/public\/report\/[A-Za-z0-9_-]{43}(\/file)?$/,
   // Same page, the Gini Flow module's own journeys.
   /^\/api\/giniflow\/track\/[^/]+$/,
   /^\/api\/flow\/track\/[^/]+\/(verify|assessment)$/,
@@ -86,6 +89,7 @@ const PUBLIC_PATTERNS = [
 
 const DOCTOR_ONLY_PREFIXES = [
   "/api/lab-catalog",
+  "/api/app-offers",
   "/api/pharmacy",
   "/api/active-visits",
   "/api/consultations",
@@ -113,6 +117,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/billing/reports", CAP.BILLING_REPORTS],
   ["/api/billing/dues-register", CAP.BILLING_DUES],
   ["/api/billing/audit", CAP.BILLING_AUDIT],
+  ["/api/app-offers", CAP.APP_OFFERS_MANAGE],
   [
     "/api/approvals",
     [

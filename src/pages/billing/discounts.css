@@ -154,8 +154,111 @@
   border-radius: 6px;
   background: var(--fbg);
 }
-.fset__checks .disc-checks__nested {
-  padding-left: 14px;
+.tree-checks {
+  max-height: 260px;
+  font-size: 12px;
+  color: var(--fink);
+}
+.tree-checks__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--fbd);
+  font-weight: 600;
+}
+.tree-checks__list,
+.tree-checks__kids {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tree-checks__kids {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 4px 12px;
+  padding: 2px 0 6px 44px;
+}
+.tree-checks__kids[hidden] {
+  display: none;
+}
+.tree-checks__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.tree-checks__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.tree-checks__row .tree-checks__label {
+  font-weight: 600;
+}
+.tree-checks--flat .tree-checks__spacer {
+  display: none;
+}
+.tree-checks--flat .tree-checks__row .tree-checks__label {
+  font-weight: 400;
+}
+.tree-checks__toggle,
+.tree-checks__spacer {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+.tree-checks__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fink3);
+  cursor: pointer;
+}
+.tree-checks__toggle:hover {
+  background: var(--fbd);
+}
+.tree-checks__toggle:focus-visible,
+.tree-checks__clear:focus-visible {
+  outline: 2px solid var(--ftl);
+  outline-offset: 1px;
+}
+.tree-checks__chev {
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform 0.15s;
+}
+.tree-checks__toggle[aria-expanded="false"] .tree-checks__chev {
+  transform: rotate(-45deg);
+}
+.tree-checks__count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--fink3);
+}
+.tree-checks__clear {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fink3);
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-checks__chev {
+    transition: none;
+  }
 }
 .disc-picker__found {
   list-style: none;

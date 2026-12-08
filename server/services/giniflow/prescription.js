@@ -37,7 +37,7 @@ export { defaultTimeFor };
 const ITEM_COLUMNS = `id, visit_id, source_medication_id, medicine_name, pharmacy_match,
   composition, dose, previous_dose, frequency, timing, timing_category, timing_categories,
   time_of_day::text AS time_of_day, times_of_day, route, form, duration, reason,
-  patient_instruction, change_type, stop_reason, resume_on::text AS resume_on, hold_until,
+  patient_instruction, change_type, stop_reason, resume_on::text AS resume_on, hold_until, hold_reason,
   drug_class, sort_order,
   proposed_by, approval_status, decided_by, decided_at, decision_note,
   (SELECT COALESCE(d.short_name, d.name) FROM doctors d WHERE d.id = proposed_by) AS proposed_by_name`;
@@ -101,7 +101,8 @@ export async function getDraft(visitId, db = pool) {
       `SELECT m.id, m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing,
               m.timing_category, m.time_of_day::text AS time_of_day, m.times_of_day, m.route,
               m.form, m.drug_class, m.clinical_note, m.med_group, m.when_to_take, m.sort_order,
-              m.change_type, hold.hold_until, hold.resume_on::text AS resume_on
+              m.change_type, hold.hold_until, hold.resume_on::text AS resume_on,
+              hold.hold_reason
          FROM medications m
          ${LAST_HOLD_JOIN}
         WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL
@@ -148,7 +149,7 @@ export async function getDraft(visitId, db = pool) {
 }
 
 export const LAST_HOLD_JOIN = `LEFT JOIN LATERAL (
-  SELECT h.hold_until, h.resume_on
+  SELECT h.hold_until, h.resume_on, h.hold_reason
     FROM giniflow_rx_items h
     JOIN giniflow_visits hv ON hv.id = h.visit_id
    WHERE hv.patient_id = m.patient_id
@@ -470,7 +471,11 @@ export async function deleteItemPermanently(itemId, actorId = null, db = pool) {
   }
 }
 
-export async function pauseItem(itemId, { weeks = null, until = "date" } = {}, db = pool) {
+export async function pauseItem(
+  itemId,
+  { weeks = null, until = "date", reason = null } = {},
+  db = pool,
+) {
   if (until === "date" && !(Number.isInteger(weeks) && weeks > 0)) {
     throw Object.assign(new Error("Choose how many weeks to hold the medicine for"), {
       status: 400,
@@ -480,6 +485,7 @@ export async function pauseItem(itemId, { weeks = null, until = "date" } = {}, d
     `UPDATE giniflow_rx_items i
         SET change_type = 'paused',
             hold_until = $3,
+            hold_reason = $4,
             resume_on = CASE
               WHEN $3 = 'date' THEN CURRENT_DATE + ($2::int * 7)
               WHEN $3 = 'next_visit' THEN (SELECT cp.next_visit_date FROM giniflow_care_plans cp
@@ -487,7 +493,7 @@ export async function pauseItem(itemId, { weeks = null, until = "date" } = {}, d
               END,
             updated_at = NOW()
       WHERE i.id = $1 RETURNING ${ITEM_COLUMNS}`,
-    [itemId, until === "date" ? weeks : null, until],
+    [itemId, until === "date" ? weeks : null, until, reason?.trim() || null],
   );
   if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
   return rows[0];
@@ -510,7 +516,8 @@ export async function stopItem(itemId, reason, db = pool) {
 export async function resumeItem(itemId, db = pool) {
   const { rows } = await db.query(
     `UPDATE giniflow_rx_items
-        SET change_type = 'continued', resume_on = NULL, hold_until = NULL, stop_reason = NULL,
+        SET change_type = 'continued', resume_on = NULL, hold_until = NULL, hold_reason = NULL,
+            stop_reason = NULL,
             updated_at = NOW()
       WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
     [itemId],

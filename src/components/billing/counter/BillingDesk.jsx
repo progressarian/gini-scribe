@@ -285,6 +285,8 @@ export default function BillingDesk({
   onDate = () => {},
   feeChanges = [],
   feeFocus = 0,
+  arrivalBar = null,
+  onFinal = () => {},
 }) {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -628,6 +630,7 @@ export default function BillingDesk({
                       );
                     }}
                   />
+                  {arrivalBar}
                   <div className="bc-bill">
                     <div className="bc-bill__work">
                       {visitId && (
@@ -701,6 +704,7 @@ export default function BillingDesk({
                               !["dispensed", "exited"].includes(selected.status)
                             }
                             form={form}
+                            onFinal={onFinal}
                             afterSummary={
                               <DiscountCodeBox
                                 bill={bill}
@@ -728,6 +732,7 @@ export default function BillingDesk({
                             needsCategory={needsCategory}
                             opening={openDraft.isPending}
                             form={form}
+                            onFinal={onFinal}
                             stillOnFloor={
                               !pastDay &&
                               !!selected &&

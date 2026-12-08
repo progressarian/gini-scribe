@@ -30,8 +30,9 @@ export default function BillActions({
   form,
   stillOnFloor = false,
   patientName,
+  onFinal,
 }) {
-  const final = useMakeFinal({ onBill, onPricesChanged, form });
+  const final = useMakeFinal({ onBill, onPricesChanged, form, onFinal });
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const startEdit = useStartBillEdit();
   const [reprint, setReprint] = useState(null);

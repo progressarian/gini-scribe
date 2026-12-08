@@ -234,7 +234,7 @@ const billNote = (bill, loading) => {
 
 const CONSULT_CHAIN = ["with_sd", "with_doctor"];
 
-function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
+function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = false }) {
   const { data: visitTypes = [] } = useFlowVisitTypes();
   const [visitTypeId, setVisitTypeId] = useState(arrival.suggestedVisitTypeId || null);
   const [labOnlyChosen, setLabOnlyChosen] = useState(false);
@@ -293,7 +293,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote }) {
   );
   const canBill = useCanBill();
   const { data: deskSettings } = useDeskSettings({ enabled: canBill });
-  const billHere = canBill && deskSettings?.bill_at_check_in === true;
+  const billHere = !fromBill && canBill && deskSettings?.bill_at_check_in === true;
   const [billFor, setBillFor] = useState(null);
   const [arrivalChoices, setArrivalChoices] = useState(emptyArrivalChoices);
   const [arrivalError, setArrivalError] = useState(null);
@@ -1192,6 +1192,47 @@ function BillButton({ visitId, bills }) {
   );
 }
 
+function ArrivalOnBill({ arrival, onArrive }) {
+  return (
+    <div className="workflow-note is-warn" role="status">
+      <span className="wn-ico">🔔</span>
+      <span>
+        <strong>
+          {arrival.name} ({arrival.fileNo || "no file no"}) is not marked arrived
+        </strong>
+        {arrival.slot ? ` — booked ${arrival.slot}` : ""}. Mark them when they are at the desk.
+      </span>
+      <button type="button" className="st-btn st-btn-grn" onClick={() => onArrive(arrival)}>
+        ✓ Mark arrived
+      </button>
+    </div>
+  );
+}
+
+function ArrivedAfterBill({ ask, onArrive, onLater }) {
+  if (!ask) return null;
+  const { arrival, billNo } = ask;
+  return (
+    <ConfirmModal
+      open
+      variant="primary"
+      title={`Has ${arrival.name} arrived?`}
+      message={
+        <>
+          Bill {billNo || ""} is final. {arrival.name} ({arrival.fileNo || "no file no"}) is still
+          booked and not marked arrived. Mark them arrived to put them on the floor, or choose
+          Coming later to leave their status as it is.
+        </>
+      }
+      confirmLabel="✓ Mark arrived"
+      cancelLabel="Coming later"
+      focusConfirm
+      onConfirm={() => onArrive(arrival)}
+      onCancel={onLater}
+    />
+  );
+}
+
 function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
   const [reason, setReason] = useState(null);
 
@@ -2024,6 +2065,17 @@ export default function ReceptionStationPage() {
   }, [search]);
 
   const { data: arrivals, isLoading: arrivalsLoading } = useArrivals(undefined, term);
+  const { data: dayArrivals } = useArrivals(undefined, "");
+  const [billArriving, setBillArriving] = useState(null);
+  const [askArrived, setAskArrived] = useState(null);
+  const expectedVisit = (visitId) =>
+    (dayArrivals?.expected || []).find((a) => String(a.visitId) === String(visitId)) || null;
+  const expectedOnBill =
+    tab === DESK_TABS.bill.key && desk.visitId ? expectedVisit(desk.visitId) : null;
+  const onBillFinal = (bill) => {
+    const arrival = expectedVisit(bill.visit_id);
+    if (arrival) setAskArrived({ arrival, billNo: bill.bill_no });
+  };
   const live = useGiniflowLive({ date: arrivals?.date });
   const pauseVisit = useGiniflowPauseVisit();
   const resumeVisit = useGiniflowResumeVisit();
@@ -2187,6 +2239,12 @@ export default function ReceptionStationPage() {
             onDate={desk.setDeskDate}
             feeChanges={feeChanges}
             feeFocus={feeFocus}
+            onFinal={onBillFinal}
+            arrivalBar={
+              expectedOnBill && !billArriving ? (
+                <ArrivalOnBill arrival={expectedOnBill} onArrive={setBillArriving} />
+              ) : null
+            }
           />
         </div>
       ) : (
@@ -2234,6 +2292,29 @@ export default function ReceptionStationPage() {
             )}
           </div>
         </div>
+      )}
+
+      <ArrivedAfterBill
+        ask={askArrived}
+        onArrive={(arrival) => {
+          setAskArrived(null);
+          setBillArriving(arrival);
+        }}
+        onLater={() => setAskArrived(null)}
+      />
+      {billArriving && (
+        <CheckInPanel
+          key={billArriving.visitId}
+          arrival={billArriving}
+          fromBill
+          onClose={() => setBillArriving(null)}
+          onDone={(arrival, result, sentWhatsapp) => {
+            setBillArriving(null);
+            onCheckedIn(arrival, result, sentWhatsapp);
+          }}
+          onFailed={(e) => failed(e, "Could not check this patient in — nothing was changed")}
+          onNote={showToast}
+        />
       )}
 
       {toast && <div className="toast show">{toast}</div>}

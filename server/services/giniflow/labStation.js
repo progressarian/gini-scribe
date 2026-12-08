@@ -17,7 +17,8 @@ import { asViewableUpload } from "../officeToPdf.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { outsourcedTestNames } from "../billing/testMatch.js";
 import { t as clipText } from "../../utils/helpers.js";
-import { promoteLabReport, promoteQuietly } from "./promote.js";
+import { promoteLabReport } from "./promote.js";
+import { notifyReportReady, notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import {
   advanceStatus,
@@ -1373,7 +1374,11 @@ export async function uploadReport(
     await advanceSample(orderId, { to: "uploaded", actorId, reportUrl: url }, db);
   }
 
-  promoteQuietly(promoteLabReport, orderId);
+  // The patient hears about it only once the report is a documents row the
+  // app (and the /r/<token> link) can open — hence notify after promotion.
+  promoteLabReport(orderId)
+    .then((r) => r.promoted && notifyReportReady({ documentId: r.documentId }))
+    .catch((e) => console.warn(`[giniflow promote] ${orderId}:`, e?.message || e));
 
   return { orderId, reportUrl: url, fileName: safeName, bytes };
 }
@@ -2139,11 +2144,12 @@ export async function uploadLabCaseReport(
     throw Object.assign(new Error(`Upload failed: ${await resp.text()}`), { status: 502 });
   }
 
-  await db.query(
+  const { rows: caseDoc } = await db.query(
     `INSERT INTO documents
        (patient_id, doc_type, title, file_name, storage_path, mime_type, doc_date, source, notes)
      VALUES ($1, 'lab_report', $2, $3, $4, $5, $6::date, 'lab_healthray', $7)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
     [
       c.patient_id,
       clipText(c.tests ? `Lab Report - ${caseNo} — ${c.tests}` : `Lab Report - ${caseNo}`, 200),
@@ -2167,6 +2173,8 @@ export async function uploadLabCaseReport(
     caseNo,
     uhid: c.uhid,
   });
+
+  if (caseDoc[0]?.id) notifyReportReadyQuietly({ documentId: caseDoc[0].id });
 
   return {
     caseNo,

@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from "react";
 import { fmtDate } from "./helpers";
+import ReportShareButtons from "../reports/ReportShareButtons";
 import { toast } from "../../stores/uiStore";
 import api from "../../services/api";
 import PdfViewerModal from "./PdfViewerModal";
@@ -273,6 +274,9 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
               {doc.has_abnormal ? "Finding" : "Reviewed"}
             </span>
           )}
+          {doc.doc_type === "lab_report" && doc.storage_path && Number.isInteger(doc.id) ? (
+            <ReportShareButtons documentId={doc.id} />
+          ) : null}
           {(doc.storage_path || doc.file_url) && (
             <button
               className="bx bx-s"

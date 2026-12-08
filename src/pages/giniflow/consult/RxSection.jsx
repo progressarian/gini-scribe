@@ -161,12 +161,15 @@ const HOLD_OPTIONS = [
 
 const HOLD_DROPDOWN_OPTIONS = HOLD_OPTIONS.map(([value, label]) => ({ value, label }));
 
-const holdRequest = (choice) =>
-  choice === "next_visit" || choice === "indefinite"
+// The reason travels to the patient app, which shows it on the held medicine.
+const holdRequest = (choice, reason = "") => ({
+  ...(choice === "next_visit" || choice === "indefinite"
     ? { until: choice }
-    : { until: "date", weeks: Number(choice) };
+    : { until: "date", weeks: Number(choice) }),
+  reason: reason.trim() || null,
+});
 
-const holdLabel = (item) => {
+const holdPeriodLabel = (item) => {
   if (item.hold_until === "indefinite") return "⏸ On hold until resumed";
   if (item.hold_until === "next_visit")
     return item.resume_on
@@ -174,6 +177,9 @@ const holdLabel = (item) => {
       : "⏸ On hold until next visit";
   return item.resume_on ? `⏸ On hold until ${dateText(item.resume_on)}` : "⏸ On hold";
 };
+
+const holdLabel = (item) =>
+  item.hold_reason ? `${holdPeriodLabel(item)} — ${item.hold_reason}` : holdPeriodLabel(item);
 
 const dateText = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
@@ -230,6 +236,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
   });
   const [stopping, setStopping] = useState(false);
   const [holdFor, setHoldFor] = useState("2");
+  const [holdReason, setHoldReason] = useState("");
   const [stopReason, setStopReason] = useState("");
   const set = (f) => (e) => setForm((p) => ({ ...p, [f]: e.target.value }));
 
@@ -346,10 +353,19 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
               onChange={setHoldFor}
               aria-label="How long to hold for"
             />
+            <input
+              type="text"
+              className="ep-pause-reason"
+              value={holdReason}
+              onChange={(e) => setHoldReason(e.target.value)}
+              placeholder="Reason (optional, shown to patient)"
+              aria-label="Reason for holding"
+              maxLength={300}
+            />
             <button
               type="button"
               className="btn-sm ep-pause"
-              onClick={() => onPause(holdRequest(holdFor))}
+              onClick={() => onPause(holdRequest(holdFor, holdReason))}
             >
               Hold
             </button>
@@ -837,10 +853,11 @@ export default function RxSection({
   const deleteForever = useDeleteItemPermanently(visitId, rowStation);
   const [deleting, setDeleting] = useState(null);
   const [deleteHoldFor, setDeleteHoldFor] = useState("2");
+  const [deleteHoldReason, setDeleteHoldReason] = useState("");
   const [holdOnly, setHoldOnly] = useState(false);
   const holdDeleting = () =>
     pause.mutate(
-      { itemId: deleting.id, ...holdRequest(deleteHoldFor) },
+      { itemId: deleting.id, ...holdRequest(deleteHoldFor, deleteHoldReason) },
       {
         onSuccess: () => {
           onToast(`${deleting.medicine_name} put on hold`);
@@ -853,6 +870,7 @@ export default function RxSection({
     deleteForever.reset();
     pause.reset();
     setDeleteHoldFor("2");
+    setDeleteHoldReason("");
     setHoldOnly(mode === "hold");
     setDeleting(item);
   };
@@ -1398,6 +1416,19 @@ export default function RxSection({
                   disabled={deleteForever.isPending || pause.isPending}
                 />
               </div>
+              <label className="rx-hold-field" htmlFor="rx-hold-reason">
+                <span>Reason</span>
+                <input
+                  id="rx-hold-reason"
+                  type="text"
+                  className="rx-hold-field__reason"
+                  value={deleteHoldReason}
+                  onChange={(e) => setDeleteHoldReason(e.target.value)}
+                  placeholder="Optional — shown to the patient in the app"
+                  maxLength={300}
+                  disabled={deleteForever.isPending || pause.isPending}
+                />
+              </label>
             </>
           )
         }
