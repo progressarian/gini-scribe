@@ -9,6 +9,9 @@ import {
 import { errorOf, fromPaise } from "../format";
 import { fmtDate } from "../../../utils/helpers";
 import { cardBalanceText } from "./MembershipBox";
+import MembershipCardEdit from "./MembershipCardEdit";
+import useAuthStore from "../../../stores/authStore";
+import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 const STATUS_BADGE = { active: "b-grn", exhausted: "b-amb", cancelled: "b-red" };
@@ -62,8 +65,17 @@ function DietitianForm({ card }) {
   };
 
   return (
-    <form className="bc-card bc-member__sell" onSubmit={submit} aria-label="Mark a dietitian visit">
-      <h4 className="bc-card__heading">Mark a dietitian visit used</h4>
+    <form
+      className="bc-card bc-member__sell bc-member__form bc-member__diet"
+      onSubmit={submit}
+      aria-label="Mark a dietitian visit"
+    >
+      <h4 className="bc-card__heading bc-member__diethead">
+        Mark a dietitian visit used
+        <span className="bc-head__meta">
+          {card.dietitian_left} of {card.dietitian_total} left
+        </span>
+      </h4>
       <label className="bc-field" htmlFor={`${id}-who`}>
         <span className="bc-field__lbl">Who saw the dietitian</span>
         <select
@@ -93,15 +105,22 @@ function DietitianForm({ card }) {
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
-      <button type="submit" className="st-btn st-btn-g" disabled={!note.trim() || used.isPending}>
-        {used.isPending ? "Saving…" : "Use 1 dietitian visit"}
-      </button>
+      <div className="bc-member__actions">
+        <button
+          type="submit"
+          className="st-btn st-btn-g"
+          disabled={!note.trim() || used.isPending}
+          title={note.trim() ? undefined : "Enter a note about the visit"}
+        >
+          {used.isPending ? "Saving…" : "Use 1 dietitian visit"}
+        </button>
+      </div>
       {done && (
-        <div className="bc-note" role="status">
+        <div className="bc-note bc-member__wide" role="status">
           {done}
         </div>
       )}
-      {error && <div className="bc-err">{error}</div>}
+      {error && <div className="bc-err bc-member__wide">{error}</div>}
     </form>
   );
 }
@@ -127,7 +146,7 @@ function UsesTable({ card }) {
   return (
     <>
       <div className="ltablewrap bc-stack">
-        <table className="ltable" aria-label={`Uses of card ${card.card_no}`}>
+        <table className="ltable bc-uses" aria-label={`Uses of card ${card.card_no}`}>
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -144,25 +163,30 @@ function UsesTable({ card }) {
           <tbody>
             {card.uses.map((use) => (
               <tr key={use.id}>
-                <td data-label="Date">{when(use.created_at)}</td>
-                <td data-label="Used for">
+                <td data-label="Date" className="bc-uses__date">
+                  {when(use.created_at)}
+                </td>
+                <td data-label="Used for" className="bc-uses__used">
                   {KIND_TEXT[use.kind]}
                   {use.note ? <div className="bc-head__meta">{use.note}</div> : null}
+                  {use.reversed_at && use.reverse_reason ? (
+                    <div className="bc-head__meta">Given back: {use.reverse_reason}</div>
+                  ) : null}
                 </td>
-                <td data-label="Patient">
+                <td data-label="Patient" className="bc-uses__patient">
                   {use.patient_name}
                   {use.patient_file_no ? ` (${use.patient_file_no})` : ""}
                   {!use.by_holder && <div className="bc-head__meta">Family / other</div>}
                 </td>
-                <td data-label="Bill">
+                <td data-label="Bill" className="bc-uses__bill">
                   {use.bill_no || (use.source === "manual" ? "At the desk" : "—")}
                 </td>
-                <td data-label="By">{use.created_by_name || "—"}</td>
-                <td data-label="Status">
+                <td data-label="By" className="bc-uses__by">
+                  {use.created_by_name || "—"}
+                </td>
+                <td data-label="Status" className="bc-uses__status">
                   {use.reversed_at ? (
-                    <span className="badge b-ink" title={use.reverse_reason}>
-                      Given back
-                    </span>
+                    <span className="badge b-ink">Given back</span>
                   ) : (
                     <span className="badge b-blu">Used</span>
                   )}
@@ -190,7 +214,7 @@ function UsesTable({ card }) {
       </div>
       <ConfirmModal
         open={Boolean(undoing)}
-        title={`Give back a dietitian visit to card ${card.card_no}?`}
+        title={`Give back a ${KIND_TEXT[undoing?.kind ?? "dietitian"].toLowerCase()} to card ${card.card_no}?`}
         confirmLabel={reverse.isPending ? "Saving…" : "Give it back"}
         cancelLabel="Keep it used"
         busy={reverse.isPending}
@@ -199,8 +223,9 @@ function UsesTable({ card }) {
         message={
           <label className="bc-field">
             <span className="bc-field__lbl">
-              Why? The card goes from {card.dietitian_left} to {card.dietitian_left + 1} dietitian
-              visits left.
+              {undoing?.kind === "consultation"
+                ? `Why? The card goes from ${card.consult_left} to ${card.consult_left + 1} consultations left.`
+                : `Why? The card goes from ${card.dietitian_left} to ${card.dietitian_left + 1} dietitian visits left.`}
             </span>
             <textarea
               className="bc-field__in"
@@ -217,8 +242,106 @@ function UsesTable({ card }) {
   );
 }
 
-export function CardDetail({ cardId, onBack }) {
+const FIELD_TEXT = {
+  plan_id: "Plan",
+  consult_total: "Total consultations",
+  consult_used: "Consultations used",
+  dietitian_total: "Total dietitian visits",
+  dietitian_used: "Dietitian visits used",
+  started_on: "Member since",
+  status: "Status",
+};
+
+const fieldValue = (field, value) => {
+  if (value === null || value === undefined || value === "") {
+    return field === "started_on" ? "Not recorded" : "—";
+  }
+  if (field === "started_on") return fmtDate(value);
+  if (field === "status") return STATUS_TEXT[value] ?? value;
+  return String(value);
+};
+
+const changeTitle = (change) => {
+  if (change.action === "create") {
+    return change.bill_no ? `Card created — sold on bill ${change.bill_no}` : "Card created";
+  }
+  if (change.action === "cancel") {
+    return change.bill_no && !change.reason
+      ? `Cancelled — sale removed from bill ${change.bill_no}`
+      : "Cancelled";
+  }
+  if (change.action === "activate") return "Reactivated";
+  return "Edited";
+};
+
+function ChangesTable({ card }) {
+  const changes = card.changes ?? [];
+  if (!changes.length) {
+    return <div className="bc-hint">This card has not been changed since it was created.</div>;
+  }
+  return (
+    <div className="ltablewrap bc-stack">
+      <table className="ltable" aria-label={`Edit history of card ${card.card_no}`}>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Change</th>
+            <th scope="col">What changed</th>
+            <th scope="col">Reason</th>
+            <th scope="col">By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map((change) => (
+            <tr key={change.id}>
+              <td data-label="Date">{when(change.at)}</td>
+              <td data-label="Change">{changeTitle(change)}</td>
+              <td data-label="What changed">
+                {change.fields.length ? (
+                  <ul className="bc-member__changes">
+                    {change.fields.map((item) => (
+                      <li key={item.field}>
+                        {FIELD_TEXT[item.field]}:{" "}
+                        {change.action === "create" ? (
+                          <strong>{fieldValue(item.field, item.after)}</strong>
+                        ) : (
+                          <>
+                            {fieldValue(item.field, item.before)} →{" "}
+                            <strong>{fieldValue(item.field, item.after)}</strong>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td data-label="Reason">{change.reason || "—"}</td>
+              <td data-label="By">{change.by_name || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Fact({ label, children }) {
+  return (
+    <div className="bc-member__fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+export function CardDetail({ cardId, onBack, startEditing = false }) {
   const { data: card, isLoading, isError, refetch } = useMembershipCard(cardId);
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const canEdit = hasCapability(role, CAPABILITIES.BILLING_MEMBERSHIP_EDIT);
+  const [editing, setEditing] = useState(startEditing && canEdit);
+  const [saved, setSaved] = useState(false);
   if (isLoading) {
     return (
       <div className="bc-hint" role="status">
@@ -238,50 +361,82 @@ export function CardDetail({ cardId, onBack }) {
   }
   return (
     <section className="bc-card bc-member" aria-label={`Membership card ${card.card_no}`}>
-      <div className="bc-head__row">
+      <div className="bc-member__top">
         <button type="button" className="st-btn st-btn-g" onClick={onBack}>
           ← All cards
         </button>
+        {canEdit && !editing && (
+          <button
+            type="button"
+            className="st-btn"
+            aria-label={`Edit card ${card.card_no} of ${card.holder.name}`}
+            onClick={() => {
+              setSaved(false);
+              setEditing(true);
+            }}
+          >
+            Edit card
+          </button>
+        )}
       </div>
-      <h3 className="bc-card__heading">
-        {card.card_no} · {card.plan.name} <StatusBadge status={card.status} />
+      {saved && (
+        <div className="bc-note" role="status">
+          Card updated.
+        </div>
+      )}
+      <h3 className="bc-card__heading bc-member__title">
+        <span>
+          {card.card_no} · {card.plan.name}
+        </span>
+        <StatusBadge status={card.status} />
       </h3>
-      <dl className="bc-edit-totals">
-        <dt>Holder</dt>
-        <dd>
+      <dl className="bc-member__facts">
+        <Fact label="Holder">
           {card.holder.name}
           {card.holder.file_no ? ` (${card.holder.file_no})` : ""}
-        </dd>
-        <dt>Phone</dt>
-        <dd>{card.holder.phone || "—"}</dd>
+        </Fact>
+        <Fact label="Phone">{card.holder.phone || "—"}</Fact>
         {card.source === "import" ? (
-          <>
-            <dt>Membership since</dt>
-            <dd>
-              {card.started_on ? fmtDate(card.started_on) : "Not recorded"} · bought before Scribe
-              billing
-            </dd>
-          </>
+          <Fact label="Membership since">
+            {card.started_on ? fmtDate(card.started_on) : "Not recorded"}
+            <span className="bc-head__meta">Bought before Scribe billing</span>
+          </Fact>
         ) : (
           <>
-            <dt>Price paid</dt>
-            <dd>{fromPaise(card.price)}</dd>
-            <dt>Sold on bill</dt>
-            <dd>{card.sold_bill_no || "—"}</dd>
+            <Fact label="Price paid">{fromPaise(card.price)}</Fact>
+            <Fact label="Sold on bill">{card.sold_bill_no || "—"}</Fact>
           </>
         )}
-        <dt>Left</dt>
-        <dd>{cardBalanceText(card)}</dd>
-        <dt>Lab discount</dt>
-        <dd>
+        <Fact label="Left">{cardBalanceText(card)}</Fact>
+        <Fact label="Lab discount">
           {card.lab_discount_pct
             ? `${card.lab_discount_pct}% — ${card.lab_discount_today ? "applies today" : "not now (no consultations left)"}`
             : "None"}
-        </dd>
+        </Fact>
+        {card.status === "cancelled" && (
+          <Fact label="Cancelled">
+            {when(card.cancelled_at)}
+            {card.cancel_reason ? (
+              <span className="bc-head__meta">{card.cancel_reason}</span>
+            ) : null}
+          </Fact>
+        )}
       </dl>
-      <DietitianForm key={`${card.id}:${card.dietitian_left}`} card={card} />
-      <h4 className="bc-card__heading">History</h4>
+      {editing && (
+        <MembershipCardEdit
+          card={card}
+          onDone={() => {
+            setEditing(false);
+            setSaved(true);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+      <DietitianForm key={card.id} card={card} />
+      <h4 className="bc-card__heading">Usage history</h4>
       <UsesTable card={card} />
+      <h4 className="bc-card__heading">Edit history</h4>
+      <ChangesTable card={card} />
     </section>
   );
 }

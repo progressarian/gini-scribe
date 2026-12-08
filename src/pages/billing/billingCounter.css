@@ -3473,6 +3473,182 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   padding-top: 8px;
   border-top: 1px solid var(--bd);
 }
+.gf .bc-member {
+  container-type: inline-size;
+}
+.gf .bc-member__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf .bc-member__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.gf .bc-member__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+.gf .bc-member__fact {
+  min-width: 0;
+}
+.gf .bc-member__fact dt {
+  margin: 0 0 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ink4);
+}
+.gf .bc-member__fact dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gf .bc-member__fact .bc-head__meta {
+  display: block;
+  margin-top: 2px;
+}
+.gf .bc-member__sell.bc-member__form {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+  gap: 10px 16px;
+  padding-top: 12px;
+}
+.gf .bc-member__form > .bc-card__heading,
+.gf .bc-member__form > .bc-member__wide,
+.gf .bc-member__form > .bc-member__actions {
+  grid-column: 1 / -1;
+}
+.gf .bc-member__form > .bc-card__heading {
+  margin: 0;
+}
+.gf .bc-member__form .bc-field__in {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.gf .bc-member__form textarea.bc-field__in {
+  resize: vertical;
+}
+.gf .bc-member__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.gf .bc-member__sell.bc-member__diet {
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr) auto;
+  align-items: end;
+}
+.gf .bc-member__diet > .bc-card__heading,
+.gf .bc-member__diet > .bc-member__wide {
+  align-self: start;
+}
+.gf .bc-member__diet > .bc-member__actions {
+  grid-column: auto;
+}
+.gf .bc-member__diethead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.gf .bc-member__diethead .bc-head__meta {
+  font-weight: 400;
+}
+.gf .bc-member__countrow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 10px 16px;
+}
+.gf .bc-member__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: start;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+.gf .bc-member__counts legend {
+  padding: 0 4px;
+}
+.gf .bc-member__counts .bc-field__in {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.gf .bc-member__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.gf .bc-member__status legend {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+}
+.gf .bc-member__radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.gf .bc-member__changes {
+  margin: 0;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+.gf .bc-member__changes li + li {
+  margin-top: 2px;
+}
+.gf .bc-member .ltablewrap {
+  overflow-x: auto;
+}
+@container (max-width: 640px) {
+  .gf .bc-member__sell.bc-member__diet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gf .bc-member__diet > .bc-member__actions {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 480px) {
+  .gf .bc-member__top .st-btn,
+  .gf .bc-member__actions .st-btn {
+    flex: 1 1 0;
+    min-height: 38px;
+    justify-content: center;
+  }
+  .gf .bc-member__facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .gf .bc-member__status {
+    flex-direction: column;
+  }
+  .gf .bc-member__sell.bc-member__diet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .gf .bc-member__plan .doc-dd__btn {
   width: 100%;
   min-width: 0;
@@ -3501,4 +3677,89 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 .bc-radio input:focus-visible {
   outline: 2px solid var(--tl, #0f766e);
   outline-offset: 2px;
+}
+.gf .ltable.bc-uses td {
+  vertical-align: top;
+}
+.gf .ltable.bc-uses .bc-uses__date,
+.gf .ltable.bc-uses .bc-uses__bill,
+.gf .ltable.bc-uses .bc-uses__by {
+  white-space: nowrap;
+}
+.gf .ltable.bc-uses .bc-uses__used {
+  min-width: 180px;
+}
+.gf .ltable.bc-uses .bc-uses__patient {
+  min-width: 160px;
+}
+.gf .ltable.bc-uses .bc-head__meta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ink3);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 620px) {
+  .gf .bc-stack .ltable.bc-uses tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date date status"
+      "used used used"
+      "patient patient patient"
+      "bill by by"
+      "act act act";
+    column-gap: 12px;
+  }
+  .gf .bc-stack .ltable.bc-uses td {
+    width: auto;
+    min-height: 0;
+    padding: 6px 0;
+    white-space: normal;
+    border-top: 1px dashed var(--bd);
+    border-bottom: 0;
+  }
+  .gf .bc-stack .ltable.bc-uses td::before {
+    position: static;
+    display: block;
+    width: auto;
+    margin-bottom: 2px;
+    font-size: 10.5px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--ink4);
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__date {
+    grid-area: date;
+    align-self: center;
+    padding: 0 0 6px;
+    white-space: nowrap;
+    border-top: 0;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__status {
+    grid-area: status;
+    padding: 0 0 6px;
+    text-align: right;
+    border-top: 0;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__status::before {
+    content: none;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__used {
+    grid-area: used;
+    min-width: 0;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__patient {
+    grid-area: patient;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__bill {
+    grid-area: bill;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-uses__by {
+    grid-area: by;
+  }
+  .gf .bc-stack .ltable.bc-uses td.bc-cell-actions {
+    grid-area: act;
+    padding: 8px 0 0;
+    border-top: 0;
+  }
 }
