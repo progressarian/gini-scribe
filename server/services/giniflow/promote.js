@@ -1,6 +1,8 @@
 import pool from "../../config/db.js";
 import { t as clipText } from "../../utils/helpers.js";
 import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
+import { publish } from "./eventHub.js";
+import { publishEvents } from "./realtimeBus.js";
 export async function promoteVitals(giniflowVitalsId, db = pool) {
   const { rows } = await db.query(
     `SELECT gv.id, gv.patient_id, gv.weight, gv.height, gv.bmi, gv.bp_sys, gv.bp_dia,
@@ -124,6 +126,20 @@ export async function promoteLabReport(orderId, db = pool, { extract = true } = 
   return { promoted: true, documentId: written[0].id };
 }
 
+async function announceLabResults(documentId, db) {
+  const { rows } = await db.query(
+    `SELECT v.id, v.visit_date::text AS date
+       FROM documents d
+       JOIN giniflow_visits v ON v.patient_id = d.patient_id
+      WHERE d.id = $1
+        AND v.visit_date IN (d.doc_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date)`,
+    [documentId],
+  );
+  const events = rows.map((v) => ({ kind: "lab_results", visitId: v.id, date: v.date }));
+  for (const event of events) publish(event);
+  publishEvents(events);
+}
+
 export async function extractInBackground(documentId, db = pool) {
   await db.query(`UPDATE documents SET extracted_data = $1::jsonb WHERE id = $2`, [
     JSON.stringify({ extraction_status: "pending" }),
@@ -131,6 +147,7 @@ export async function extractInBackground(documentId, db = pool) {
   ]);
   import("../../routes/documents.js")
     .then(({ runServerExtraction }) => runServerExtraction(documentId, { skipIfNotPending: true }))
+    .then((result) => result?.success && !result.skipped && announceLabResults(documentId, db))
     .catch((e) =>
       console.error(`[giniflow promote] report extraction for doc ${documentId} failed:`, e),
     );
