@@ -1060,6 +1060,9 @@ const BOOKED_FOR = (a, d) => `(${PREFERRED_SLOT_FOR(a, d)} OR EXISTS (
      AND COALESCE(b.booking_status, '') <> 'cancelled'
      AND ${NOT_LAB_ONLY("b")}))`;
 const NOT_BOOKED = (a, d) => `(NOT ${BOOKED_ON_DAY(a, d)} AND NOT ${BOOKED_FOR(a, d)})`;
+const BOOKED_FOR_DAY = (a, d) =>
+  `(${BOOKED_ON_DAY(a, d)} OR COALESCE(${a}.preferred_date = ${d}
+     AND NULLIF(TRIM(${a}.preferred_time_slot), '') IS NOT NULL, FALSE))`;
 const BOOKING_NO_SLOT = (a) =>
   `(COALESCE(${a}.booking_status, '') = 'booked' AND NOT ${HAS_PREFERRED_SLOT(a)}
     AND COALESCE(${BOOKED_DAY(a)} >= ${IST_TODAY}, FALSE))`;
@@ -1098,7 +1101,8 @@ const SUMMARY_BUCKETS = {
   coming_today: (a, cs, d) =>
     `(NOT ${CANCELLED_ROW(a)} AND CASE WHEN ${a}.preferred_date IS NOT NULL
           THEN ${livePreferredOn(a, d)}
-          ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END)`,
+          ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END
+      AND ${BOOKED_FOR_DAY(a, d)})`,
   // "Booked" means the patient HAS an appointment on this date — the sheet
   // booking itself counts, not only the ones a caller marked by hand. Keying it
   // on booking_status alone put 55 of 2 Sep's 59 confirmed appointments in the
