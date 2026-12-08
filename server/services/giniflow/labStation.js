@@ -17,7 +17,7 @@ import { asViewableUpload } from "../officeToPdf.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { outsourcedTestNames } from "../billing/testMatch.js";
 import { t as clipText } from "../../utils/helpers.js";
-import { promoteLabReport } from "./promote.js";
+import { extractInBackground, promoteLabReport } from "./promote.js";
 import { notifyReportReady, notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import {
@@ -2075,6 +2075,25 @@ export async function uploadOutsideCaseReport(caseNo, { replace = false, ...inpu
   return { ...result, replaced: true };
 }
 
+async function extractCaseReport(db, documentId, storagePath) {
+  try {
+    const id =
+      documentId ??
+      (
+        await db.query(
+          `SELECT id FROM documents WHERE storage_path = $1 ORDER BY id DESC LIMIT 1`,
+          [storagePath],
+        )
+      ).rows[0]?.id;
+    if (id) await extractInBackground(id, db);
+  } catch (e) {
+    console.warn(
+      `[giniflow lab] report extraction for ${storagePath} not started:`,
+      e?.message || e,
+    );
+  }
+}
+
 export async function uploadLabCaseReport(
   caseNo,
   { base64, fileName, mediaType = "application/pdf", actorId = null, confirmAdditional = false },
@@ -2175,6 +2194,7 @@ export async function uploadLabCaseReport(
   });
 
   if (caseDoc[0]?.id) notifyReportReadyQuietly({ documentId: caseDoc[0].id });
+  await extractCaseReport(db, caseDoc[0]?.id, storagePath);
 
   return {
     caseNo,
