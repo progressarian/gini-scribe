@@ -18,6 +18,7 @@ import { requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES, normalizeRole, ROLES } from "../../shared/permissions.js";
 import { assistedDoctorOf, clearAssistedCache, hasRxMos } from "../services/assistedDoctor.js";
 import { columnReady } from "../services/slots/readiness.js";
+import { queueStatus } from "../services/jobs/system.js";
 import {
   issueDoctorRefreshToken,
   lookupRefreshToken,
@@ -57,9 +58,9 @@ router.get("/health", async (_, res) => {
   };
   try {
     const r = await pool.query("SELECT NOW()");
-    res.json({ ...info, db: "connected", time: r.rows[0].now });
+    res.json({ ...info, db: "connected", time: r.rows[0].now, queue: await queueStatus() });
   } catch (e) {
-    res.json({ ...info, db: "error" });
+    res.json({ ...info, db: "error", queue: await queueStatus() });
   }
 });
 

@@ -124,7 +124,7 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     await expect.poll(async () => (await savedPlan()).date, { timeout: 10000 }).toBeNull();
   });
 
-  test("4. Finalize is refused until the next visit is set, on screen and on the server", async ({
+  test("4. Without a next visit the doctor is warned, and Finalize still goes through", async ({
     page,
   }) => {
     await query(
@@ -132,34 +132,28 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
         WHERE visit_id = $1`,
       [made.visit],
     );
-    const doctor = await apiAs("banshali");
-    const refused = await doctor.post(`/api/giniflow/stations/doctor/${made.visit}/finalize`, {
-      data: { confirm: true },
-    });
-    expect(refused.status()).toBe(409);
-    expect((await refused.json()).error).toMatch(/next visit/i);
 
     await loginAs(page, "banshali");
     const picker = page.getByRole("group", { name: "Next visit after" });
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () => picker);
-    await expect(page.locator(".cp-next-box.is-missing")).toBeVisible();
-    await expect(page.getByText("Required — set the next visit before you finalize")).toBeVisible();
+    await expect(page.locator(".cp-next-box.is-missing")).toHaveCount(0);
 
     const finalize = page.getByRole("button", { name: "Finalize →" });
-    await expect(finalize).toBeDisabled();
-    await expect(page.getByText("Set the next visit before finalizing.")).toBeVisible();
-
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("1");
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("months");
-    await expect(page.locator(".cp-next-box.is-missing")).toHaveCount(0);
-    await expect.poll(async () => (await savedPlan()).interval, { timeout: 10000 }).toBe("1 month");
-
     await expect(finalize).toBeEnabled();
+    await expect(page.getByText("No next visit set yet.")).toBeVisible();
     await finalize.click();
     const dialog = page.getByRole("alertdialog", { name: "Confirm finalize" });
     await expect(
-      dialog.getByText("Set the next visit in the Care plan before finalizing"),
-    ).toHaveCount(0);
+      dialog.getByText(
+        "No next visit set — the prescription will go out without a follow-up date.",
+      ),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Close & resolve" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Finalize prescription" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Close & resolve" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const doctor = await apiAs("banshali");
     const accepted = await doctor.post(`/api/giniflow/stations/doctor/${made.visit}/finalize`, {
       data: { confirm: true },
     });

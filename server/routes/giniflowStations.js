@@ -1391,8 +1391,9 @@ router.post(
     try {
       res.json(
         await finalizeConsult(req.params.visitId, req.doctor?.doctor_id ?? null, undefined, {
-          requireNextVisit: true,
           consultantId: await visitRoomId(req, req.params.visitId),
+          interactionReason: req.body.interactionReason ?? null,
+          doctorDecides: true,
         }),
       );
     } catch (e) {
@@ -1504,7 +1505,7 @@ router.post(
         await saveEdit(req.params.visitId, {
           ...editActor(req),
           reason: req.body.reason,
-          requireNextVisit: true,
+          doctorDecides: true,
         }),
       );
     } catch (e) {

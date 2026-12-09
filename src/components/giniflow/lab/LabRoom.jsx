@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import PrintLabelsDialog from "../../labLabels/PrintLabelsDialog";
+import usePrintBlob from "../../../hooks/usePrintBlob";
 import { useSearchParams } from "react-router-dom";
 import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
@@ -527,6 +529,7 @@ function LabDetailPane({
   onReplaceReport,
   onRemoveReport,
   removingReport,
+  onPrintLabels,
   onToast,
   busy,
 }) {
@@ -610,6 +613,13 @@ function LabDetailPane({
             ) : null}
             <div className="dp-sec">
               <div className="dp-sec-title">Tests ordered</div>
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                onClick={() => onPrintLabels(order)}
+              >
+                🏷 Print labels
+              </button>
               <TeamNote note={order.teamNote} />
               {order.tests.map((t) => (
                 <div className="test-row" key={t.name}>
@@ -1130,6 +1140,7 @@ function HealthrayCasePane({
   onCancelCaseTest,
   canCancelTest,
   onHomeCollect,
+  onPrintLabels,
   onToast,
   busy,
   room,
@@ -1447,6 +1458,15 @@ function HealthrayCasePane({
                   {/* 06-PHASE-2-PLAN §0.4: the lab screen confirms and attributes.
                       Nothing here reaches HealthRay, and the buttons say so rather
                       than implying they moved the sample. */}
+                  <CaseSection id={`case-${c.caseNo}-labels`} title="Sample labels">
+                    <button
+                      type="button"
+                      className="st-btn st-btn-g"
+                      onClick={() => onPrintLabels(c.caseNo)}
+                    >
+                      🏷 Print labels
+                    </button>
+                  </CaseSection>
                   {(() => {
                     // What has been recorded, plus the ONE step that comes next —
                     // the same shape the Gini queue's cards have. Offering every
@@ -1603,6 +1623,8 @@ function HealthrayCasePane({
 
 export default function LabRoom({ room = null }) {
   const [toast, setToast] = useState("");
+  const [labelsFor, setLabelsFor] = useState(null);
+  const printBlob = usePrintBlob();
   const [params, setParams] = useSearchParams();
   const asked = params.get("view");
   const view = ["cancelled", "outside", "releases"].includes(asked) ? asked : "queue";
@@ -1776,7 +1798,10 @@ export default function LabRoom({ room = null }) {
     advance.mutate(
       { orderId: order.orderId, to, thenBreak },
       {
-        onSuccess: (r) =>
+        onSuccess: (r) => {
+          if (to === "drawing" && !r.unchanged) {
+            setLabelsFor({ kind: "order", orderId: order.orderId });
+          }
           showToast(
             r.unchanged
               ? `${order.name} was already past that step`
@@ -1785,7 +1810,8 @@ export default function LabRoom({ room = null }) {
                 : to === "uploaded"
                   ? `📤 ${order.name}'s report uploaded — MO and doctor now see "Results ready"`
                   : `✓ ${order.name} — ${to.replace(/_/g, " ")}`,
-          ),
+          );
+        },
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not update — nothing was changed"),
       },
@@ -2115,14 +2141,16 @@ export default function LabRoom({ room = null }) {
       : caseAction.mutate(
           { caseNo, action, undo, thenBreak },
           {
-            onSuccess: (r) =>
+            onSuccess: (r) => {
+              if (action === "drawing_started" && !undo) setLabelsFor({ kind: "case", caseNo });
               showToast(
                 undo
                   ? "Undone — nothing recorded"
                   : r.onBreak
                     ? `⏸ Case ${caseNo} sent to the lab — patient on break until they are back at vitals`
                     : `✓ Recorded on case ${caseNo}`,
-              ),
+              );
+            },
             onError: (e) => showToast(e?.response?.data?.error || "Could not record that"),
           },
         );
@@ -2638,6 +2666,7 @@ export default function LabRoom({ room = null }) {
         onCancelCaseTest={onCancelCaseTest}
         canCancelTest={canCancelTest}
         onHomeCollect={openHomeForCase}
+        onPrintLabels={(caseNo) => setLabelsFor({ kind: "case", caseNo })}
         onToast={showToast}
         date={data?.date}
         busy={caseAction.isPending || caseUpload.isPending || cancelLabCase.isPending}
@@ -2665,8 +2694,21 @@ export default function LabRoom({ room = null }) {
         onReplaceReport={onReplaceReport}
         onRemoveReport={onRemoveReport}
         removingReport={removeReport.isPending}
+        onPrintLabels={(order) => setLabelsFor({ kind: "order", orderId: order.orderId })}
         onToast={showToast}
       />
+
+      {labelsFor && (
+        <PrintLabelsDialog
+          target={labelsFor}
+          printBlob={printBlob}
+          onDone={(message) => {
+            setLabelsFor(null);
+            showToast(message);
+          }}
+          onClose={() => setLabelsFor(null)}
+        />
+      )}
 
       {homeTarget && (
         <HomeCollectDialog

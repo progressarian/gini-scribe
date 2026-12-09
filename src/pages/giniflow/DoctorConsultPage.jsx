@@ -449,7 +449,6 @@ export default function DoctorConsultPage() {
             visitId={visitId}
             consult={consult}
             onToast={showToast}
-            needsNextVisit={!nextVisitDate}
             onSaved={openPrint}
           />
         </div>

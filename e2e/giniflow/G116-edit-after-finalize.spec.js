@@ -145,9 +145,6 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
     );
 
     const doctor = await apiAs("banshali");
-    const noDate = await doctor.post(`${base()}/edit/save`, { data: {} });
-    expect(noDate.status()).toBe(409);
-    expect((await noDate.json()).error).toMatch(/next visit/i);
     await query(
       `UPDATE giniflow_care_plans SET next_visit_date = $2::date + 30 WHERE visit_id = $1`,
       [made.visit, ids.day],
@@ -261,8 +258,8 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
     await expect(page.getByText("✎ Editing after finalize")).toBeVisible();
     await expect(page.getByRole("button", { name: "Save changes →" })).toBeEnabled();
     await page.getByRole("button", { name: "Clear the next visit" }).click();
-    await expect(page.getByRole("button", { name: "Save changes →" })).toBeDisabled();
-    await expect(page.getByText("Set the next visit before saving.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes →" })).toBeEnabled();
+    await expect(page.getByText("Set the next visit before saving.")).toHaveCount(0);
     await page.getByRole("button", { name: "Cancel edit" }).click();
     await expect(edit).toBeVisible();
     expect((await visitRow()).editing_by).toBeNull();

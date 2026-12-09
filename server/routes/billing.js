@@ -18,6 +18,7 @@ import {
   billingMembershipDietitianSchema,
   billingMembershipReverseSchema,
   billingMembershipCardEditSchema,
+  billingMembershipCardCreateSchema,
   billingMembershipSearchQuerySchema,
   billingMembershipRegisterQuerySchema,
   BILLING_MEMBERSHIP_REGISTER_LABELS,
@@ -557,6 +558,13 @@ router.get(
   `${BASE}/patients/:patientId/memberships`,
   desk,
   run("Patient membership cards", 200, (req) => memberships.cardsOfPatient(req.params.patientId)),
+);
+
+router.post(
+  `${BASE}/memberships`,
+  membershipEdit,
+  validate(billingMembershipCardCreateSchema, BILLING_DESK_LABELS),
+  run("Add a membership card", 201, (req) => memberships.createCard(req.body, ctx(req))),
 );
 
 router.get(

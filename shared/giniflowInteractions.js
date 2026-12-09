@@ -175,6 +175,8 @@ export const duplicationMatters = (cls) => !DUPLICATION_IS_NORMAL.has(cls);
 // against it and survive the page being reloaded or the row being edited.
 export const ruleKey = (classA, classB) => [classA, classB].sort().join("|");
 
+export const INTENDED_BY_PRESCRIBER = "Confirmed as intended by the prescriber at finalize";
+
 export const SEVERITY_UI = {
   severe: { tone: "red", icon: "⛔", label: "Severe" },
   moderate: { tone: "amb", icon: "⚠", label: "Moderate" },

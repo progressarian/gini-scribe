@@ -212,7 +212,6 @@ export default function CarePlanSection({
         date={plan.nextVisitDate}
         disabled={readOnly}
         onChange={setNextVisit}
-        required={!readOnly}
         smbg={plan.smbg}
         onSmbgChange={setSmbg}
         monitoringNote={plan.monitoringNote}

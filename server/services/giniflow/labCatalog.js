@@ -3,8 +3,8 @@ import { rangeText } from "../../../shared/labFormula.js";
 
 export const FLAT = (col) => `lower(regexp_replace(${col}, '[^a-zA-Z0-9]+', '', 'g'))`;
 
-const CATALOG_SQL = `
-WITH RECURSIVE want AS (
+const REPORT_MATCH_CTES = `
+want AS (
   SELECT ordered.name AS ordered_test, ${FLAT("ordered.name")} AS key
     FROM unnest($1::text[]) AS ordered(name)
 ),
@@ -27,7 +27,10 @@ ranked AS (
 ),
 rep AS (
   SELECT DISTINCT ordered_test, report_id FROM ranked WHERE tier = top
-),
+)`;
+
+const CATALOG_SQL = `
+WITH RECURSIVE ${REPORT_MATCH_CTES},
 tree AS (
   SELECT rep.ordered_test, t.id, t.parent_test_id, t.name, t.unit, t.input_type, t.formula,
          t.decimals, t.options, rt.sequence::numeric AS ord, 0 AS depth, rt.is_required
@@ -88,6 +91,20 @@ const shape = (row) => {
     seen: 0,
   };
 };
+
+export async function reportIdsFor(tests, db = pool) {
+  if (!tests.length) return new Map();
+  const { rows } = await db.query(
+    `WITH ${REPORT_MATCH_CTES} SELECT ordered_test, report_id FROM rep ORDER BY ordered_test, report_id`,
+    [tests],
+  );
+  const byTest = new Map();
+  for (const row of rows) {
+    if (!byTest.has(row.ordered_test)) byTest.set(row.ordered_test, []);
+    byTest.get(row.ordered_test).push(String(row.report_id));
+  }
+  return byTest;
+}
 
 export async function catalogRowsFor(tests, { sex = null, ageYears = null } = {}, db = pool) {
   if (!tests.length) return new Map();

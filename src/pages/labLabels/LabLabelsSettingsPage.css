@@ -1,0 +1,5 @@
+.lbl-settings {
+  display: grid;
+  gap: 24px;
+  max-width: 1100px;
+}

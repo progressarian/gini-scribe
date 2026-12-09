@@ -1,0 +1,388 @@
+# Lab Bridge + Sample Labels: Final Plan
+
+Source material: `labdoc/` (cobas c 311 / e 411 Host Interface Manuals, nameplate and host-code screenshots, `label.pdf`) and the developer brief.
+
+## Context
+
+Gini's lab runs 4 analyzers (cobas e 411, cobas c 311, Sysmex XN-330, Bio-Rad D-10) that are not
+connected to Scribe. The goal is to have orders flow to the machines and results flow back. Two
+further needs were added:
+
+1. **Sample labels:** when a sample is collected, Scribe prints barcode stickers to put on the tube.
+   The format follows `labdoc/label.pdf` (barcode, `Case No: G22737-W`, name, age/sex,
+   date-time, sample type). Printing is configurable like the HealthRay settings screenshot
+   (font size, selected fields, sample types, number of stickers).
+2. **Admin owns everything machine-related:** adding, removing and changing bridges, analyzer
+   models, analyzers, code mappings, sample types and label settings, all from Settings, with
+   no code changes.
+
+**Decisions (confirmed with the user):**
+
+- **Barcode** = case number + sample-type suffix, e.g. `G22737-W`, one barcode per tube, at most 13 characters. HealthRay cases use their case number; Scribe-created floor orders get their own case-number series.
+- **Printer:** thermal, **50×25 mm** label (the size stays an admin setting). Scribe makes a PDF at exact label size, printed from the browser.
+- **When to print:** automatically at **Start collection**, plus a **Print labels** button at any time (reprints are logged).
+- More host-code lists will come later; they load through the admin CSV import, not code.
+- **Background work runs on BullMQ backed by Valkey** (hosted on Railway), so the system can grow (more analyzers, more server copies, heavier jobs) without a rewrite. Postgres stays the source of truth; Valkey only carries jobs.
+
+---
+
+## Ground rules
+
+- Nobody touches the real analyzers until Phase 4; everything before that runs against the simulator.
+- **Everything machine- or label-related is admin data**, managed in Settings → Lab, audited, and soft-deleted only. Code changes are needed only for a brand-new vendor protocol (one driver file).
+- Reuse the existing lab model: `giniflow_lab_orders` / `giniflow_lab_order_tests`, `lab_cases`, `lab_report_catalog` → `lab_report_tests` → `lab_test_catalog`, `lab_test_ranges`, `lab_results`, `giniflow_lab_order_events` and `lab_catalog_audit`.
+- Every DB change is tried on the e2e DB first (`npm run test:e2e:setup`); bulk writes follow the `CLAUDE.md` batch rules.
+- **Queue rules (BullMQ + Valkey):**
+  - **Postgres first, then the job.** Anything that matters is written to Postgres before a job is added, and a sweep re-adds any job that was lost. If Valkey is down, nothing is lost and work resumes when it's back.
+  - **Job payloads carry IDs only**, never names, phone numbers or results, so Valkey holds no patient data (DPDP).
+  - **Every job is safe to run twice** (BullMQ retries), using idempotency keys and checks on the row's current state.
+  - The **API only adds jobs; the worker process runs them**, as with today's cron split.
+  - Existing HealthRay/Genie/Sheets loops stay as they are. Moving them to BullMQ is optional later work, not part of this plan.
+- Write the per-feature docs first: `docs/gini-flow/NN-LAB-SAMPLE-LABEL-PLAN.md` and `NN-LAB-BRIDGE-PLAN.md`.
+
+## Phases
+
+| #   | Phase                                                                                          | Estimate                         | Depends on                                                     | Status                                                                          |
+| --- | ---------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1   | **Queue foundation (Valkey + BullMQ)**, then sample types, case numbers and **barcode labels** | ~3 weeks                         | Valkey on Railway; ships value before any machine is connected | Code complete and tested locally; production migration + Railway Valkey pending |
+| 2   | ASTM library + analyzer simulator (`lab-bridge/`)                                              | ~2 weeks                         | Roche manuals; runs in parallel with Phase 1                   | Next                                                                            |
+| 3   | Analyzer admin, bridge API and Lab Bridge service                                              | ~3.5 weeks                       | Phases 1 + 2                                                   | Not started                                                                     |
+| 4   | Result review, QC, monitoring, rollout                                                         | ~2 weeks + 2–4 week parallel run | Phase 3, vendor specs, hardware                                | Not started                                                                     |
+
+---
+
+## Phase 1: Queue foundation, sample types, case numbers and labels (~3 weeks)
+
+**Status (2026-12-09): code complete and tested locally. Not yet live.** Everything below runs
+against the local e2e database and a local Valkey. Production still needs the items under
+**1.10 Still to do**. `[x]` = done, `[~]` = done differently from the original plan (see the
+note), `[ ]` = still to do.
+
+**1.0 Queue foundation: Valkey + BullMQ**
+
+- [ ] Host Valkey on Railway in the same project as the API and worker; private network only, no public port (steps in the appendix)
+- [x] `bullmq` + `ioredis` installed in `server/` and the root manifest
+- [x] `server/config/queue.js`: two connection factories built from `VALKEY_URL`:
+  - producer (API): `family: 0`, fails fast (`maxRetriesPerRequest: 1`, no offline queue, 5 s connect timeout)
+  - worker: `family: 0`, `maxRetriesPerRequest: null` (BullMQ requires this)
+  - key prefix from `QUEUE_PREFIX`: `gini` on Railway, `gini-local` locally, `gini-e2e` in tests, so environments never share jobs
+- [x] `server/services/jobs/`, the only place that knows about BullMQ:
+  - `queues.js`: queue and job names as constants
+  - `index.js`: `enqueue(queue, job, payload, { jobId, delay })`, `scheduleEvery`, `registerWorker`, `closeQueues`
+  - defaults: 5 attempts with exponential backoff; failed jobs kept 7 days, completed jobs 1 day
+  - `jobId` is the idempotency key, so the same job is never queued twice
+  - if Valkey is unreachable, `enqueue` fails within 2 s instead of hanging
+- [x] Workers start from `server/worker.js` (`startJobWorkers`) and close in `shutdown()`. With `RUN_CRON_IN_API=1` they start in the API
+- [x] `system` queue: a worker heartbeat every 60 s; `/api/health` reports `queue: { status, workerSeenAt }`
+- [~] Local dev and e2e: a `valkey/valkey:8-alpine` service in `docker-compose.yml` on **port 6390**. 6379 is taken by the system Redis 6, which is too old for BullMQ
+- [x] `.env.example`, `.env` and `e2e/.env.e2e` carry `VALKEY_URL` and `QUEUE_PREFIX`
+- [x] Tested: the heartbeat job runs; a duplicate `jobId` is deduplicated; stopping Valkey makes `enqueue` fail fast while the API keeps serving; work resumes once Valkey is back
+- [ ] Admin queue dashboard (`@bull-board/express` at `/api/admin-queues`, behind `ADMIN`, **not** under the public `/api/admin/*`). **Moved to Phase 3**, when there are real jobs to watch
+
+**1.1 Decisions and doc**
+
+- [x] Checked against live data (read-only): `lab_cases.patient_case_no` = `G` + `case_no` for all 8,705 cases, at most 6 characters
+- [x] Sample types seeded from HealthRay's own accessions (`raw_list_json.sample_accessions_new`):
+  - S Serum (4190), W Whole Blood EDTA (4191), U Urine (4193), GG Sodium Fluoride (GTT) (4218), OTHER (4326)
+  - F (4192), PP (4216) and R (4215) are seeded as "Sample X (name pending)". **The lab must name them in Settings**
+- [x] Floor-order case prefix: `L` + 5 digits (e.g. `L00001`), changeable in Settings. It can never be `G`
+- [x] Doc written: `docs/gini-flow/102-LAB-SAMPLE-LABEL-PLAN.md`
+
+**1.2 Migration: `server/migrations/2027-02-23_lab_sample_labels.sql`**
+
+Applied to the e2e DB only; **not applied to production**.
+
+- [~] `lab_sample_types`:
+  - suffix is 1–6 capital letters or digits, not 1–2, because HealthRay already uses `GG`, `PP` and `OTHER`
+  - unique among active types
+  - `healthray_sample_type_id` links a type to HealthRay's own id
+  - `default_stickers` is 1–10
+- [~] `lab_report_sample_types (report_id, sample_type_id)` replaces the planned `lab_report_catalog.sample_type_id` column. A report can need more than one tube (HOMA IR needs Serum + Fluoride)
+- [x] `giniflow_lab_orders.case_no` + sequence `lab_floor_case_seq`. The number is assigned the first time labels are prepared, not at order creation, so no order code had to change
+- [x] `giniflow_lab_samples`: one row per tube; `accession_no` is unique; `UNIQUE (case_no, sample_type_id)`; `source` = `healthray_case` | `floor_order`; tests JSONB, `sticker_count`, `print_count`, first and last printed time
+- [x] `lab_label_prints`: one row per print; a reprint must have a reason
+- [x] `lab_label_settings`: one row; 50×25 mm, font 7, the field list, `floor_case_prefix` `L`, `max_barcode_length` 13
+- [x] `lab_catalog_audit.entity` CHECK extended with `sample_type`, `report_sample_type`, `label_settings`, `bridge`, `analyzer_model`, `analyzer`, `analyzer_map`
+- [x] Tested: it is safe to re-run, and 6 constraint violations are refused
+
+**1.3 Admin: Settings → Sample labels → Sample types**
+
+- [x] `server/services/labLabels/sampleTypes.js` + routes:
+  - list, add, edit, turn on/off
+  - turning off is blocked while unprinted tubes use the type
+  - a save made on stale data is refused (409), and every change is audited
+- [~] Report → sample type is a **matrix on the same Settings page** (reports × types, search, "only reports without a sample type"), not inside the test catalogue editor
+- [x] A suffix that would make `prefix + 5 digits + "-" + suffix` longer than the barcode limit is refused
+
+**1.4 Admin: Settings → Sample labels → Label layout**
+
+- [x] Size (mm), font size, floor case prefix, longest barcode
+- [x] Field checkboxes:
+  - Barcode
+  - Case number
+  - "Case No:" prefix
+  - Patient name
+  - Age
+  - Sex
+  - Mobile (off by default)
+  - Collection date-time
+  - Barcode print date
+  - Referral doctor
+  - Consultant
+  - UHID
+  - Health ID
+  - Token no
+  - Sample type
+  - Investigations on this tube
+  - All investigations
+- [x] No ward/bed (OPD) and no salutation (Scribe stores none)
+- [x] **Show preview** and **Print a test label**, from the same PDF code, using a made-up patient
+- [x] The defaults reproduce `labdoc/label.pdf`
+
+**1.5 Sample service: `server/services/labLabels/samples.js`**
+
+- [x] `prepareSamples({ kind: "case", caseNo } | { kind: "order", orderId })` groups tests into tubes:
+  - **HealthRay cases** use HealthRay's own accessions, matched by `case_report_id`
+  - **Gini orders** go test → report (`labCatalog.reportIdsFor`) → `lab_report_sample_types`
+  - it is idempotent; a new test adds only the missing tube
+  - a cancelled test removes its tube only if that tube was never printed
+  - cancelled cases and machine orders are refused
+- [x] Tests with no tube are returned as `unassigned`. The technician places them in the dialog (`assignTestToSampleType`), and the choice is kept
+
+**1.6 Label PDF: `server/services/labLabels/labelPdf.js`**
+
+- [x] pdfkit page of exactly width × height mm (50×25 mm = 141.73 × 70.87 pt), one page per sticker
+- [x] Code128 via `bwip-js`
+- [x] Long text shrinks to 5 pt, then truncates; lines that don't fit are dropped, and the barcode always stays
+- [~] `POST /api/giniflow/stations/lab/labels/print` (one transaction: log the print, render, return the PDF) replaces the planned `GET …/label.pdf?token=`, so the request is not repeated if the browser reloads. The PDF opens in the browser print dialog (`usePrintBlob`)
+- [x] Every print writes `lab_label_prints`
+- [ ] Batch reprints of more than ~20 tubes as a `lab-labels.batch` job. Not needed yet: the dialog prints one case at a time
+
+**1.7 Collection room UI: `LabRoom.jsx` + `src/components/labLabels/PrintLabelsDialog.jsx`**
+
+- [x] Start collection (Gini order and HealthRay case) opens **Print sample labels**:
+  - patient name, Health ID and case number at the top
+  - one row per tube: sample | print ☑ | stickers
+  - a tube picker for unassigned tests
+  - one **Print N labels** button
+- [x] **🏷 Print labels** in both detail panels, available at any stage. A reprint needs a reason
+- [x] The dialog shows "Printed N×" per tube, plus loading, error and empty states
+- [ ] A Print labels button on the queue **cards** too (it is only in the detail panels now)
+- [ ] Home collection: open the dialog from the home-collection flow
+
+**1.8 RBAC**
+
+- [x] Printing: the existing `GINIFLOW_STATION_LAB_COLLECT`
+- [x] Settings: the new `LAB_ANALYZER_CONFIG` (admin, lab_admin); `/api/lab-labels` route map, `PAGE_CAPABILITIES`, `SETTINGS_TABS`
+- [x] `verify-rbac.mjs`: the new cases pass (its 2 nurse `/api/flow` failures were already there)
+
+**1.9 Tests**
+
+- [x] `e2e/lab-labels/LL01-sample-labels-api.spec.js` (6 tests):
+  - only admin and lab_admin can open the settings
+  - stale saves are refused
+  - the preview is 50×25 mm
+  - a clashing suffix gives 409, and changes are audited
+  - a floor order gets the `L` series and S/F/W tubes
+  - a test can be placed by hand
+  - one page per sticker
+  - a reprint without a reason gives 400
+- [x] `e2e/lab-labels/LL02-sample-labels-ui.spec.js` (3 tests):
+  - the Settings page: preview, add a type, the clash error, the matrix
+  - Start collection → dialog → print goes to the printer, and the prints are logged
+  - a reprint from the detail panel asks for a reason
+- [x] Service checks: idempotent; adding a test adds only that tube; the barcode is ≤13 characters for every active type
+- [ ] Scan a printed label with a real scanner and on each analyzer's reader (no decoder here; see 4.6)
+
+**1.10 Still to do before Phase 1 is live**
+
+- [ ] **Run the migration on production**, after your go-ahead
+- [ ] Lab names the F, PP and R sample types in Settings
+- [ ] Fill in report → sample type for Gini orders: by the lab in Settings, or with a backfill script that derives it from HealthRay history (`server/scripts/backfill-report-sample-types.mjs`: dry run first, batches of 100, production only once confirmed)
+- [ ] Valkey on Railway, with `VALKEY_URL` + `QUEUE_PREFIX=gini` set on the API and worker services
+- [ ] Test print on the real thermal printer with 50×25 mm stock
+- [ ] Clean the malware off the dev machine and rotate the `.env` secrets before using real credentials
+
+**Done when:** the lab prints the `label.pdf`-style sticker for every tube at Start collection or on demand, and admin can change the fields, size, sample types and stickers without a deploy.
+
+---
+
+## Phase 2: ASTM library + simulator (~2 weeks, parallel with Phase 1)
+
+A standalone `lab-bridge/` package (own `package.json`, ESM, `node:test`).
+
+- [ ] **2.1 Setup:** create the package, decide on reusing node-astm, put every Roche manual example under `test/fixtures/`
+- [ ] **2.2 `astm/frame.js`:** checksum (`<STX>1Test<ETX>` → `D4`), build/parse frames, split at 240 characters (ETB/ETX), frame number 1–7→0
+- [ ] **2.3 `astm/records.js`:** delimiters read from H; parse and build H/P/O/R/C/Q/L; escapes; byte-for-byte round trip
+- [ ] **2.4 `astm/link.js`:** E1381 state machine over any Duplex stream; ENQ/ACK/NAK/EOT; 15 s timers; 6 retries; contention, which the analyzer wins
+- [ ] **2.5 Driver contract** `{ parseQuery, buildOrderReply, parseResults, isQc }`, registered by name. `drivers/cobas.js`:
+  - Q parsing; order reply that echoes seq/rack/position, with an empty test field meaning "no order"
+  - R parsing: value, `< >`, flags, F/C status
+  - c 311 C-record alarms, QC detection, qualitative results
+- [ ] **2.6 Simulator** (`sim/cobas.js`, TCP + socat/com0com notes). Scenarios:
+  - query → order → results
+  - no order
+  - late reply → cancel
+  - QC
+  - rerun
+  - contention
+  - bad checksum
+  - cable pull
+- [ ] **2.7 CI** job for `lab-bridge/`
+
+**Done when:** every manual example round-trips byte-for-byte and all 8 scenarios pass in CI.
+
+---
+
+## Phase 3: Analyzer admin, bridge API and bridge service (~3.5 weeks)
+
+**3.1 Migrations (1.5 days)**
+
+- [ ] `lab_bridges`: name, location, api_key_hash, config_version, last_heartbeat_at, version, supported_drivers, is_active
+- [ ] `lab_analyzer_models`: code, vendor, name, driver, supports_host_query, max_barcode_length, query_timeout_s, settings JSONB, is_active. Seeded with the 4 models; no enum, so a new model is just a row
+- [ ] `lab_analyzers`: bridge_id, model_id, name, serial_no, section, transport (`serial` | `tcp-server` | `tcp-client`), port, baud, data_bits, parity, stop_bits, host, mode (`off` | `results_only` | `host_query`), is_active, last_seen_at
+- [ ] `lab_analyzer_test_map`: model_id, host_code, machine_code, lab_test_catalog_id, unit, value_factor, loinc, notes, is_active, with a partial unique index on (model_id, host_code) WHERE is_active
+- [ ] `lab_analyzer_results` (staging, with `map_id` kept per row), `lab_analyzer_qc_results`, optional `lab_bridge_raw_messages`
+
+**3.2 Admin: Settings → Lab → Analyzers (3 days): everything add/remove/change**
+
+- [ ] **Bridges:** add, rename, deactivate; **issue/rotate/revoke the API key from the UI**, with the key shown once
+- [ ] **Models:** add or edit (driver from the list the bridge reports, barcode length, query timeout, host-query support)
+- [ ] **Analyzers:** add, edit (port/COM, baud, section, serial, which bridge), **change mode** (off / results only / host query), deactivate
+  - deactivation is blocked while results are pending review, with a message saying how many
+  - the confirmation names the machine and what will stop
+- [ ] Table: name, model, section, port, mode, link status, last seen
+- [ ] Every change bumps `config_version` and is audited (before/after)
+
+**3.3 Admin: Settings → Lab → Analyzer codes (3 days)**
+
+- [ ] Per-model list: add, edit, retire. Editing a code that already has results retires the old row and creates a new one, so history stays exact
+- [ ] **CSV import** (`host_code, machine_code, test_name, unit, value_factor, loinc`):
+  - test names match the catalogue (exact, then canonical, then aliases)
+  - a **dry-run preview** shows new / changed / unchanged / unmatched / duplicate rows
+  - applied as a `lab-map.import` **BullMQ job** in batches of about 100, with a progress bar in the UI; safe to rerun
+  - codes missing from the file are only listed, never removed automatically
+- [ ] CSV export; a **coverage view** of reports/parameters that have no code on any active analyzer
+- [ ] First load: the e 411's 27 codes from the brief (PTH 680/232 held until the lab confirms). Later lists use the same import
+
+**3.4 Bridge auth + API (3.5 days): `server/routes/labBridge.js` → `server/services/labBridge/`**
+
+- [ ] Its own `x-bridge-key` middleware (a hash check against `lab_bridges`), with a rate limit and a log entry per call
+- [ ] `GET /api/lab-bridge/config`: active analyzers + `config_version`
+- [ ] `GET /api/lab-bridge/orders/:accession?analyzer=`:
+  - looks up `giniflow_lab_samples.accession_no`, then that tube's tests, then the parameters, then the host codes **for that analyzer's model**
+  - returns no patient name
+- [ ] `GET /api/lab-bridge/orders?since=` for the offline cache
+- [ ] `POST /api/lab-bridge/results`:
+  - **fast path:** checks the key, saves the raw result row in Postgres (idempotent), adds a `lab-results.process` job with `jobId` = idempotency key, and replies `202`. The bridge never waits on processing
+  - the `lab-results.process` job resolves the code through the active mapping and stores `map_id`, applies ranges/flags, and publishes the update
+  - QC goes to the QC table; a rerun marks the earlier result `superseded`
+  - an unknown barcode or code is stored as `unmatched` (it can be re-resolved later)
+- [ ] `POST /api/lab-bridge/heartbeat`: version, drivers, config version in use, per-analyzer link state
+- [ ] Zod schemas; on a result, write an event to `giniflow_lab_order_events` and publish on `realtimeBus`
+- [ ] Rate limiting for `/api/lab-bridge/*` keeps its counters in Valkey (`rate-limit-redis` with the existing `express-rate-limit`), so the limit holds across several API copies
+- [ ] `lab-results.reresolve` job: when a mapping is added or changed, re-try `unmatched` results for that model
+- [ ] Recovery sweep (repeatable job, every 5 min): re-adds `lab-results.process` for raw rows still unprocessed after 2 min
+- [ ] Admin queue dashboard (moved from 1.0): `@bull-board/express` at `/api/admin-queues`, behind the `ADMIN` capability, **not** under the public `/api/admin/*` prefix; shows waiting, failed and retried jobs
+
+**3.5 Lab Bridge service on the lab PC (8 days)**
+
+- [ ] The local config holds only the Scribe URL + bridge key. The analyzer list is **pulled from Scribe** every 1–2 minutes, with a cached copy for starting while offline
+- [ ] **Hot reload** on a `config_version` change: open, close or restart only the analyzers that changed, never cutting a transfer mid-message. An unknown driver is skipped and reported, not a crash
+- [ ] Transports (serialport, TCP); `mode` respected
+- [ ] SQLite tables:
+  - `outbox`
+  - `raw_messages`
+  - `order_cache` (no names)
+  - with a retention purge
+- [ ] Host query: live lookup with a 5 s timeout, then the cache, then "no order", always answered in under 10 s. Timing is logged
+- [ ] Results: parse → outbox → ACK; uploader with exponential backoff (self-rescheduling `setTimeout`) and idempotency keys; a dead-letter state for permanent 4xx
+- [ ] 60 s heartbeat, rotating logs, Windows service (NSSM)
+
+**3.6 Tests (2 days)**
+
+- [ ] Simulator → bridge → local Scribe; with the internet off, results are delivered exactly once after reconnecting; a slow Scribe is still answered from the cache in time
+- [ ] Add, deactivate or change an analyzer in Settings → the bridge picks it up without a restart
+- [ ] CSV dry-run writes nothing; re-import is a no-op; old results keep their `map_id`
+- [ ] A wrong bridge key → 401; a revoked key stops working immediately
+
+**Done when:** a simulator tube printed in Phase 1 is queried, run and uploaded, and shows in Scribe as pending review. Admin can add, change or remove analyzers and codes without a deploy.
+
+---
+
+## Phase 4: Review, QC, monitoring, rollout (~2 weeks + parallel run)
+
+- [ ] **4.1 Result review in the processing room:**
+  - pending results grouped by patient and case, with name + Health ID + accession visible
+  - value, unit, range (from `lab_test_ranges`), H/L/critical shown as a label plus colour, alarms, rerun history
+  - verify one or all, reject with a reason; an unmatched queue with manual linking
+- [ ] **4.2 Verify → `lab_results`** with `source='analyzer'`, `lab_order_id`, `canonical_name`; update-before-insert as in doc 32; respects `uq_lab_results_per_date`; audited. The order moves to "results ready" once every result is verified
+- [ ] **4.3 QC view:** separate from patient data, per analyzer, control and day
+- [ ] **4.4 Monitoring:** bridge/analyzer status panel; a `lab-bridge.monitor` repeatable job (every minute) raises an alert when the heartbeat is older than 5 min or the outbox is stuck; failed jobs are visible in the queue dashboard
+- [ ] **4.5 RBAC:** `LAB_ANALYZER_REVIEW` (lab, lab_admin, admin)
+- [ ] **4.6 Pre-rollout:**
+  - hardware (FTDI ×3 or a 4-port serial-Ethernet box, cables ≤15 m)
+  - Roche pinout + e 411 trace log replayed through the parser
+  - Sysmex/Bio-Rad specs received → drivers written
+  - all code lists imported, with the coverage view clean
+  - the thermal printer's label stock checked on every analyzer's barcode reader
+- [ ] **4.7 Rollout, one machine at a time:**
+  1. Sysmex (results only)
+  2. Roche c 311/e 411 in results-only mode, then host query after a clean week
+  3. Bio-Rad
+  4. a 2–4 week parallel run, with a daily mismatch report run as a `lab-parallel-run.report` repeatable job (also runnable by hand from `server/scripts/`)
+  5. NABH/NABL sign-off
+
+**Done when:** all 4 analyzers deliver results that are verified in Scribe, with zero mismatches for a full week.
+
+---
+
+## Open items
+
+| Item                                                                                                        | Owner                   | Blocks                          |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------- |
+| Valkey service on Railway + its credentials (`VALKEY_URL`, `QUEUE_PREFIX=gini`)                             | You (Railway admin)     | 1.10 (code is ready)            |
+| Go-ahead to run `2027-02-23_lab_sample_labels.sql` on production                                            | You                     | 1.10                            |
+| Report → sample type for Gini orders (Settings, or the backfill script)                                     | Lab team / dev          | 1.10                            |
+| ~~Confirm the `G#####` case number source~~ (done: `patient_case_no`); real names for sample types F, PP, R | Lab team                | 1.10                            |
+| Thermal printer model + 50×25 mm label stock                                                                | Procurement             | 1.10 test print, 4.6            |
+| PTH entry, LOINC, units, ranges                                                                             | Lab team                | 3.3                             |
+| Full e 411 export, c 311, Sysmex, Bio-Rad code lists (any format; we convert to CSV)                        | Ritesh                  | 3.3 / 4.6 (loaded via Settings) |
+| Sysmex ASTM spec, Bio-Rad L20017702                                                                         | Ritesh, via the vendors | 4.6–4.7                         |
+| Analyzer software versions; current LIS on the ports?                                                       | Ritesh                  | 4.7                             |
+| Lab PC (Windows, within 15 m of the Roche machines, network); Roche pinout + trace log                      | Ritesh / Roche engineer | 3.5, 4.6                        |
+
+## Risks
+
+- **Wrong patient on a tube:** labels print from the order/case shown with name + Health ID; one barcode per tube; seq/rack/position echoed exactly; verify before release.
+- **Query timeout:** cache-first lookup with a 5 s live timeout.
+- **Duplicates:** idempotency keys at both ends + the `lab_results` unique constraint.
+- **QC leaking into patient data:** a separate table, enforced on the server.
+- **Valkey down:** Postgres is written first, jobs are re-added by the recovery sweep, and the API keeps working; only background processing pauses.
+- **Valkey memory full:** `maxmemory-policy noeviction` (BullMQ requires it) plus job cleanup settings; Railway memory alert at 80%.
+- **PHI:** mobile number is off on labels by default; the bridge cache holds no names; retention purge; BitLocker on the lab PC.
+
+---
+
+## Appendix: hosting Valkey on Railway
+
+1. **Add the service:** in the Railway project that holds the API and worker, choose **+ New → Docker Image**, image `valkey/valkey:8-alpine`, and name the service `valkey`. (A Valkey template under **+ New → Template** works too, if you prefer it.)
+2. **Add storage:** on the `valkey` service, use **Settings → Volumes → Add volume** with mount path `/data`, so jobs survive a restart.
+3. **Set the password and start command:**
+   - Variables: `VALKEY_PASSWORD` = a long random string (Railway's **Generate** button)
+   - Settings → Deploy → **Custom start command:**
+     `sh -c "valkey-server --requirepass $VALKEY_PASSWORD --appendonly yes --dir /data --maxmemory-policy noeviction --port 6379 --bind :: --protected-mode no"`
+   - Notes on the flags:
+     - `sh -c` makes the shell fill in `$VALKEY_PASSWORD` from the service variable
+     - `--bind ::` listens on Railway's IPv6 private network
+     - the password still protects it, and **no public port** is added
+     - `noeviction` is required by BullMQ; `appendonly yes` keeps queued jobs across restarts
+4. **No public networking:** leave **Settings → Networking → Public Networking** off. The API and worker reach it at `valkey.railway.internal:6379`.
+5. **Point the API and worker at it:** on **both** services, add the variable
+   `VALKEY_URL=redis://default:${{valkey.VALKEY_PASSWORD}}@valkey.railway.internal:6379`
+   and `QUEUE_PREFIX=gini`. Railway fills in the reference, so the password is never copied by hand.
+6. **Size it:** 512 MB of memory is plenty for job IDs. Set a usage alert in Railway at 80%.
+7. **Check it:** after deploy, `/api/health` returns `queue.status: "connected"` and a recent `queue.workerSeenAt` (the worker heartbeat, every 60 s). Once Phase 3 adds it, the dashboard at `/api/admin-queues` loads for an admin.
+8. **Local dev:** `docker compose up -d valkey`, with `VALKEY_URL=redis://localhost:6380` in your local `.env`. Never point local dev at the Railway Valkey.
+
+**What to send back once it's up:** confirm the service name is `valkey`. You only need to share the `VALKEY_URL` if you want me to check the connection from a script; the API and worker get it from Railway variable references, so the password doesn't have to leave Railway.

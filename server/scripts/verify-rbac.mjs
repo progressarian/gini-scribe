@@ -23,6 +23,11 @@ const can = (role, required) => {
 
 // [path, role, expected]
 const ROUTE_CASES = [
+  ["/api/lab-labels/settings", "admin", true],
+  ["/api/lab-labels/settings", "lab_admin", true],
+  ["/api/lab-labels/sample-types", "lab", false],
+  ["/api/lab-labels/sample-types", "reception", false],
+  ["/api/giniflow/stations/lab/labels/order/x/prepare", "lab", true],
   ["/api/ai/complete", "reception", true],
   ["/api/ai/complete", "reception_admin", true],
   ["/api/ai/agent", "reception", false],

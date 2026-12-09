@@ -122,8 +122,8 @@ export default function InteractionPanel({ visitId, readOnly, onToast, station =
 
       {blocking > 0 && station === "doctor" && !readOnly && (
         <div className="inter-block">
-          ⛔ Finalize is held until {blocking === 1 ? "this is" : "these are"} either changed or
-          recorded as intended.
+          ⚠ Change the prescription or record why {blocking === 1 ? "this is" : "these are"}{" "}
+          intended. If you finalize without a reason, it is recorded as intended by you.
         </div>
       )}
     </div>

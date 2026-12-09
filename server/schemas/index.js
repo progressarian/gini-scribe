@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  FLOOR_CASE_PREFIX_PATTERN,
+  HEALTHRAY_CASE_PREFIX,
+  LABEL_FIELD_KEYS,
+  LABEL_LIMITS,
+  REPRINT_REASON_MAX,
+  SAMPLE_SUFFIX_PATTERN,
+} from "../../shared/labLabels.js";
 import { holidayTitleError } from "../../shared/clinicHolidays.js";
 import { CATEGORIES, TRIAGE_FILTERS } from "../../shared/giniflowStatus.js";
 import { MED_SLOT_KEYS } from "../../shared/giniflowMedTiming.js";
@@ -1796,6 +1804,7 @@ export const giniflowDispenseAllSchema = z
 // Finalize is irreversible under append-only rules, so it is never a bare POST.
 export const giniflowFinalizeSchema = z.object({
   confirm: z.literal(true, { errorMap: () => ({ message: "Finalize must be confirmed" }) }),
+  interactionReason: z.string().trim().min(4).max(300).optional(),
 });
 
 export const giniflowRemoveOrderedTestSchema = z.object({
@@ -2314,3 +2323,85 @@ export const appOfferCreateSchema = z.strictObject({
   is_active: appOfferFields.is_active.default(false),
 });
 export const appOfferUpdateSchema = z.strictObject(appOfferFields).partial();
+
+const labLabelStamp = z.string().min(1, "Reload the page and try again");
+const labSampleTypeFields = {
+  name: z.string().trim().min(2, "Give the sample type a name").max(60),
+  suffix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(SAMPLE_SUFFIX_PATTERN, "Use 1 to 6 capital letters or digits"),
+  tubeColour: z.string().trim().max(30).nullish(),
+  defaultStickers: z.coerce
+    .number()
+    .int()
+    .min(LABEL_LIMITS.STICKERS.min)
+    .max(LABEL_LIMITS.STICKERS.max),
+  sort: z.coerce.number().int().min(0).max(9999).optional(),
+};
+
+export const labSampleTypeCreateSchema = z.strictObject(labSampleTypeFields);
+
+export const labSampleTypeUpdateSchema = z.strictObject({
+  ...labSampleTypeFields,
+  expectedUpdatedAt: labLabelStamp,
+});
+
+export const labSampleTypeActiveSchema = z.strictObject({
+  active: z.boolean(),
+  expectedUpdatedAt: labLabelStamp,
+});
+
+export const labReportSampleTypesSchema = z.strictObject({
+  sampleTypeIds: z.array(z.coerce.number().int().positive()).max(10),
+});
+
+const labLabelSettingsFields = {
+  widthMm: z.coerce.number().min(LABEL_LIMITS.WIDTH_MM.min).max(LABEL_LIMITS.WIDTH_MM.max),
+  heightMm: z.coerce.number().min(LABEL_LIMITS.HEIGHT_MM.min).max(LABEL_LIMITS.HEIGHT_MM.max),
+  fontSize: z.coerce.number().min(LABEL_LIMITS.FONT_SIZE.min).max(LABEL_LIMITS.FONT_SIZE.max),
+  fields: z
+    .array(z.enum(LABEL_FIELD_KEYS, { message: "Choose fields from the list" }))
+    .min(1, "Choose at least one field to print"),
+  floorCasePrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(FLOOR_CASE_PREFIX_PATTERN, "Use 1 to 3 capital letters")
+    .refine((value) => value !== HEALTHRAY_CASE_PREFIX, "G is used by HealthRay cases"),
+  maxBarcodeLength: z.coerce
+    .number()
+    .int()
+    .min(LABEL_LIMITS.BARCODE_LENGTH.min)
+    .max(LABEL_LIMITS.BARCODE_LENGTH.max),
+};
+
+export const labLabelSettingsPreviewSchema = z.strictObject(labLabelSettingsFields);
+
+export const labLabelSettingsSchema = z.strictObject({
+  ...labLabelSettingsFields,
+  expectedUpdatedAt: labLabelStamp,
+});
+
+export const labLabelAssignSchema = z.strictObject({
+  testName: z.string().trim().min(1).max(200),
+  sampleTypeId: z.coerce.number().int().positive(),
+});
+
+export const labLabelPrintSchema = z.strictObject({
+  samples: z
+    .array(
+      z.strictObject({
+        id: z.string().uuid("Reload the page and try again"),
+        copies: z.coerce
+          .number()
+          .int()
+          .min(LABEL_LIMITS.STICKERS.min, "Print at least 1 sticker")
+          .max(LABEL_LIMITS.STICKERS.max, `Print at most ${LABEL_LIMITS.STICKERS.max} stickers`),
+      }),
+    )
+    .min(1, "Choose at least one sample to print")
+    .max(20),
+  reprintReason: z.string().trim().max(REPRINT_REASON_MAX).optional(),
+});

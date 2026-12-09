@@ -814,6 +814,15 @@ export const billingMembershipReverseSchema = z.strictObject({
   reason: z.string().trim().min(1, "can't be blank").max(500),
 });
 
+export const billingMembershipCardCreateSchema = z.strictObject({
+  patient_id: id,
+  plan_id: id,
+  started_on: date.refine(realDate, "must be a date like 2026-10-01").nullable().optional(),
+  consult_used: planCount.optional(),
+  dietitian_used: planCount.optional(),
+  reason: z.string().trim().min(1, "can't be blank").max(500),
+});
+
 export const billingMembershipCardEditSchema = z
   .strictObject({
     plan_id: id.optional(),

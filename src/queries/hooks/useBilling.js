@@ -944,3 +944,7 @@ export function useEditMembershipCard() {
     async ({ cardId, ...body }) => (await api.patch(`${DESK}/memberships/${cardId}`, body)).data,
   );
 }
+
+export function useAddMembershipCard() {
+  return useMembershipMutation(async (body) => (await api.post(`${DESK}/memberships`, body)).data);
+}

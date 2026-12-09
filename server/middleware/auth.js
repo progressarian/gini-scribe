@@ -89,6 +89,7 @@ const PUBLIC_PATTERNS = [
 
 const DOCTOR_ONLY_PREFIXES = [
   "/api/lab-catalog",
+  "/api/lab-labels",
   "/api/app-offers",
   "/api/pharmacy",
   "/api/active-visits",
@@ -173,6 +174,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/obt-status", CAP.OBT_OPS],
   ["/api/care-followups", CAP.CARE_FOLLOWUPS],
   ["/api/lab-catalog", [CAP.ADMIN, CAP.LAB_TEST_CATALOG]],
+  ["/api/lab-labels", [CAP.ADMIN, CAP.LAB_ANALYZER_CONFIG]],
   ["/api/obt-assignments", [CAP.RECEPTION_OPS, CAP.OBT_OPS]],
   ["/api/ghm-live", [CAP.RECEPTION_OPS, CAP.OBT_OPS]],
   // Gini Flow. The board is read-only, so one capability covers every route
