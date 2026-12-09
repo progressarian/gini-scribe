@@ -1,0 +1,279 @@
+import pool from "../../config/db.js";
+import { httpError, inTransaction } from "../billing/transaction.js";
+import {
+  completeCaseIfAllIn,
+  completeOrderIfAllIn,
+  saveCaseResults,
+  saveResults,
+} from "../giniflow/labResults.js";
+import { reresolveUnmatched } from "./process.js";
+
+const MAX_TUBES = 200;
+
+const RESULT_COLUMNS = `
+  r.id, r.accession_no, r.host_code, r.value_text, r.value_numeric, r.comparator, r.unit,
+  r.instrument_flag, r.range_flag, r.ref_range, r.is_critical, r.alarms, r.is_rerun, r.status,
+  r.unmatched_reason, r.measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
+  r.lab_test_catalog_id, c.name AS test_name, a.name AS analyzer_name,
+  (SELECT count(*) FROM lab_analyzer_results h
+    WHERE h.accession_no = r.accession_no AND h.lab_test_catalog_id = r.lab_test_catalog_id
+      AND h.status = 'superseded') AS earlier_runs`;
+
+const resultShape = (row) => ({
+  id: Number(row.id),
+  hostCode: row.host_code,
+  testId: row.lab_test_catalog_id === null ? null : String(row.lab_test_catalog_id),
+  testName: row.test_name,
+  value: row.value_text,
+  comparator: row.comparator,
+  unit: row.unit,
+  instrumentFlag: row.instrument_flag,
+  flag: row.range_flag,
+  refRange: row.ref_range,
+  critical: row.is_critical,
+  alarms: row.alarms,
+  rerun: row.is_rerun,
+  earlierRuns: Number(row.earlier_runs),
+  status: row.status,
+  reason: row.unmatched_reason,
+  analyzerName: row.analyzer_name,
+  measuredAt: row.measured_at,
+  receivedAt: row.created_at,
+});
+
+export async function pendingReview({ analyzerId = null } = {}, db = pool) {
+  const { rows } = await db.query(
+    `SELECT ${RESULT_COLUMNS}, p.name AS patient_name, p.health_id, p.sex,
+            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
+       FROM lab_analyzer_results r
+       JOIN lab_analyzers a ON a.id = r.analyzer_id
+       LEFT JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+       LEFT JOIN patients p ON p.id = r.patient_id
+      WHERE r.status IN ('pending', 'unmatched') AND ($1::int IS NULL OR r.analyzer_id = $1::int)
+      ORDER BY r.created_at, r.id`,
+    [analyzerId],
+  );
+  const tubes = new Map();
+  for (const row of rows) {
+    const key = row.patient_id ? row.accession_no : `unmatched:${row.accession_no}`;
+    if (!tubes.has(key)) {
+      tubes.set(key, {
+        accession: row.accession_no,
+        patient: row.patient_id
+          ? {
+              id: row.patient_id,
+              name: row.patient_name,
+              healthId: row.health_id,
+              sex: row.sex,
+              age: row.age,
+            }
+          : null,
+        caseNo: row.lab_case_no,
+        labOrderId: row.lab_order_id,
+        firstReceivedAt: row.created_at,
+        results: [],
+      });
+    }
+    tubes.get(key).results.push(resultShape(row));
+  }
+  const list = [...tubes.values()];
+  return {
+    tubes: list.slice(0, MAX_TUBES),
+    total: list.length,
+    counts: {
+      pending: rows.filter((r) => r.status === "pending").length,
+      unmatched: rows.filter((r) => r.status === "unmatched").length,
+      critical: rows.filter((r) => r.status === "pending" && r.is_critical).length,
+    },
+  };
+}
+
+const rowFor = (result) => {
+  const numeric =
+    result.comparator || result.value_numeric === null ? null : Number(result.value_numeric);
+  return {
+    testId: String(result.lab_test_catalog_id),
+    testName: result.test_name,
+    value: numeric,
+    valueText:
+      numeric === null
+        ? `${result.comparator || ""}${result.value_text ?? ""}`.trim() || null
+        : null,
+    unit: result.unit,
+  };
+};
+
+async function caseNoFor(patientCaseNo, db) {
+  const { rows } = await db.query(
+    `SELECT case_no FROM lab_cases WHERE patient_case_no = $1 ORDER BY case_date DESC LIMIT 1`,
+    [patientCaseNo],
+  );
+  if (!rows[0]) throw httpError(409, `HealthRay case ${patientCaseNo} is not in Scribe yet`);
+  return rows[0].case_no;
+}
+
+async function loadPending(ids, db) {
+  const { rows } = await db.query(
+    `SELECT r.*, c.name AS test_name FROM lab_analyzer_results r
+       JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+      WHERE r.id = ANY($1::bigint[])`,
+    [ids],
+  );
+  if (rows.length !== ids.length) throw httpError(404, "Some of these results no longer exist");
+  const notPending = rows.filter((row) => row.status !== "pending");
+  if (notPending.length) {
+    throw httpError(
+      409,
+      `${notPending.length} of these results ${
+        notPending.length === 1 ? "was" : "were"
+      } already handled or replaced by a rerun. Reload to see the latest`,
+    );
+  }
+  return rows;
+}
+
+const linkOf = (row) =>
+  row.lab_order_id ? `order:${row.lab_order_id}` : `case:${row.lab_case_no}`;
+
+export async function verifyResults(ids, actorId, db = pool) {
+  const rows = await loadPending(ids, db);
+  const groups = new Map();
+  for (const row of rows) {
+    if (!row.lab_order_id && !row.lab_case_no) {
+      throw httpError(409, `Tube ${row.accession_no} is not linked to an order or case`);
+    }
+    const key = linkOf(row);
+    groups.set(key, [...(groups.get(key) || []), row]);
+  }
+  const verified = [];
+  const skipped = [];
+  const completed = [];
+  for (const group of groups.values()) {
+    const first = group[0];
+    const payload = { rows: group.map(rowFor), actorId, complete: false };
+    const caseNo = first.lab_order_id ? null : await caseNoFor(first.lab_case_no, db);
+    const saved = caseNo
+      ? await saveCaseResults(caseNo, { ...payload, actorRole: "lab_admin" }, db)
+      : await saveResults(first.lab_order_id, payload, db);
+    const blocked = new Set(saved.skipped.map((name) => name.toLowerCase()));
+    const done = group.filter((row) => !blocked.has(row.test_name.toLowerCase()));
+    skipped.push(...group.filter((row) => blocked.has(row.test_name.toLowerCase())));
+    if (done.length) {
+      await db.query(
+        `UPDATE lab_analyzer_results
+            SET status = 'verified', verified_by = $2, verified_at = now(), updated_at = now()
+          WHERE id = ANY($1::bigint[]) AND status = 'pending'`,
+        [done.map((row) => row.id), actorId],
+      );
+      verified.push(...done);
+    }
+    const finished = caseNo
+      ? await completeCaseIfAllIn(caseNo, { actorId, actorRole: "lab_admin" }, db)
+      : await completeOrderIfAllIn(first.lab_order_id, actorId, db);
+    if (finished) completed.push(first.accession_no);
+  }
+  return {
+    verified: verified.length,
+    completed,
+    skipped: skipped.map((row) => ({
+      id: Number(row.id),
+      testName: row.test_name,
+      reason: "A result for this test is already on the patient's record for this date",
+    })),
+  };
+}
+
+export function rejectResults(ids, reason, actorId, db = pool) {
+  return inTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE lab_analyzer_results
+          SET status = 'rejected', rejected_reason = $2, verified_by = $3, verified_at = now(),
+              updated_at = now()
+        WHERE id = ANY($1::bigint[]) AND status IN ('pending', 'unmatched')
+        RETURNING id`,
+      [ids, reason, actorId],
+    );
+    if (rows.length !== ids.length) {
+      throw httpError(409, "Some of these results were already handled. Reload to see the latest");
+    }
+    return { rejected: rows.length };
+  }, db);
+}
+
+export async function retryUnmatched(db = pool) {
+  return reresolveUnmatched({}, db);
+}
+
+export async function resultHistory(id, db = pool) {
+  const { rows: base } = await db.query(
+    `SELECT accession_no, lab_test_catalog_id FROM lab_analyzer_results WHERE id = $1`,
+    [id],
+  );
+  if (!base[0]) throw httpError(404, "Result not found");
+  const { rows } = await db.query(
+    `SELECT ${RESULT_COLUMNS}, r.rejected_reason, d.name AS handled_by
+       FROM lab_analyzer_results r
+       JOIN lab_analyzers a ON a.id = r.analyzer_id
+       LEFT JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+       LEFT JOIN doctors d ON d.id = r.verified_by
+      WHERE r.accession_no = $1 AND r.lab_test_catalog_id IS NOT DISTINCT FROM $2
+      ORDER BY r.created_at, r.id`,
+    [base[0].accession_no, base[0].lab_test_catalog_id],
+  );
+  return rows.map((row) => ({
+    ...resultShape(row),
+    rejectedReason: row.rejected_reason,
+    handledBy: row.handled_by,
+  }));
+}
+
+export async function qcResults({ analyzerId = null, date }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT q.id, q.control_name, q.host_code, q.value_text, q.value_numeric, q.comparator, q.unit,
+            q.instrument_flag, q.alarms, q.measured_at, q.created_at, a.name AS analyzer_name,
+            c.name AS test_name
+       FROM lab_analyzer_qc_results q
+       JOIN lab_analyzers a ON a.id = q.analyzer_id
+       LEFT JOIN lab_test_catalog c ON c.id = q.lab_test_catalog_id
+      WHERE ($1::int IS NULL OR q.analyzer_id = $1::int)
+        AND (COALESCE(q.measured_at, q.created_at AT TIME ZONE 'Asia/Kolkata'))::date = $2::date
+      ORDER BY a.name, q.control_name, c.name NULLS LAST, q.measured_at NULLS LAST, q.id`,
+    [analyzerId, date],
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    analyzerName: row.analyzer_name,
+    controlName: row.control_name,
+    hostCode: row.host_code,
+    testName: row.test_name,
+    value: row.value_text,
+    comparator: row.comparator,
+    unit: row.unit,
+    instrumentFlag: row.instrument_flag,
+    alarms: row.alarms,
+    measuredAt: row.measured_at,
+  }));
+}
+
+export async function benchStatus(db = pool) {
+  const { rows } = await db.query(
+    `SELECT a.id, a.name, a.mode, a.link_state, a.last_seen_at, b.name AS bridge_name,
+            b.last_heartbeat_at, b.heartbeat->'outbox' AS outbox,
+            b.last_heartbeat_at IS NOT NULL AND b.last_heartbeat_at > now() - interval '5 minutes'
+              AS bridge_online
+       FROM lab_analyzers a JOIN lab_bridges b ON b.id = a.bridge_id
+      WHERE a.is_active AND b.is_active AND a.mode <> 'off'
+      ORDER BY a.name`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    mode: row.mode,
+    bridgeName: row.bridge_name,
+    bridgeOnline: row.bridge_online,
+    bridgeSeenAt: row.last_heartbeat_at,
+    linkState: row.bridge_online ? row.link_state : null,
+    lastMessageAt: row.last_seen_at,
+    unsent: row.outbox?.dead ?? 0,
+  }));
+}
