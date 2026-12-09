@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { Archive, Pencil } from "lucide-react";
-import Dropdown from "../ui/Dropdown";
-import FormField from "../ui/FormField";
+import { Archive, Pencil, X } from "lucide-react";
 import SearchBox from "../ui/SearchBox";
 import ConfirmModal from "../ui/ConfirmModal";
 import { toast } from "../../stores/uiStore";
@@ -14,55 +12,72 @@ import {
 } from "../../queries/hooks/useLabAnalyzers";
 import CodeEditor from "./CodeEditor";
 import CodeImport from "./CodeImport";
+import IgnoredCodes from "./IgnoredCodes";
 import { dateTime, plural } from "./display";
 import "./labAnalyzers.css";
 
 const matches = (code, q) => {
   const term = q.trim().toLowerCase();
   if (!term) return true;
-  return [code.hostCode, code.machineCode, code.testName].some((v) =>
+  return [code.hostCode, code.machineCode, code.testName, ...code.reportNames].some((v) =>
     String(v || "")
       .toLowerCase()
       .includes(term),
   );
 };
 
-function CodeRow({ code, modelId, onRetire }) {
+function CodeRow({ code, modelId, onRetire, repeat, showStatus }) {
   const [editing, setEditing] = useState(false);
+  const columns = showStatus ? 7 : 6;
   if (editing) {
     return (
       <tr>
-        <td colSpan={7}>
+        <td colSpan={columns}>
           <CodeEditor modelId={modelId} code={code} onDone={() => setEditing(false)} />
         </td>
       </tr>
     );
   }
+  const rowClass = [
+    code.isActive ? "" : "fset__row--off",
+    repeat ? "lan-row--repeat" : "lan-row--group",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <tr className={code.isActive ? "" : "fset__row--off"}>
-      <td data-label="Host code">
+    <tr className={rowClass}>
+      <td data-label="Host code" className="lan-code">
         <strong>{code.hostCode}</strong>
       </td>
-      <td data-label="Machine code">{code.machineCode || "—"}</td>
+      <td data-label="Machine code" className="lan-code">
+        {code.machineCode || "—"}
+      </td>
       <td data-label="Scribe test">
-        {code.testName}
-        {code.qualitative ? <div className="flow-muted">Reactive / non-reactive</div> : null}
+        <div className="lan-test">{code.testName}</div>
+        <div className="lan-test__report">
+          {code.reportNames.length ? code.reportNames.join(" · ") : "Not on a report"}
+          {code.qualitative ? " · Reactive / non-reactive" : ""}
+        </div>
       </td>
       <td data-label="Unit">
-        {code.unit || "From analyzer"}
+        {code.unit || <span className="flow-muted">From analyzer</span>}
         {code.valueFactor !== 1 ? <div className="flow-muted">× {code.valueFactor}</div> : null}
       </td>
-      <td data-label="Results">{code.resultCount}</td>
-      <td data-label="Status">
-        {code.isActive ? (
-          <span className="bill-status disc-status--on">In use</span>
-        ) : (
-          <>
-            <span className="bill-status disc-status--off">Retired</span>
-            <div className="flow-muted">{dateTime(code.retiredAt)}</div>
-          </>
-        )}
+      <td data-label="Results" className="lan-num">
+        {code.resultCount}
       </td>
+      {showStatus ? (
+        <td data-label="Status">
+          {code.isActive ? (
+            <span className="bill-status disc-status--on">In use</span>
+          ) : (
+            <>
+              <span className="bill-status disc-status--off">Retired</span>
+              <div className="flow-muted">{dateTime(code.retiredAt)}</div>
+            </>
+          )}
+        </td>
+      ) : null}
       <td data-label="" className="bill-items__actions">
         {code.isActive ? (
           <>
@@ -97,6 +112,7 @@ function CodeList({ model }) {
   const [retiring, setRetiring] = useState(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [panel, setPanel] = useState(null);
   const {
     data: codes = [],
     isLoading,
@@ -105,6 +121,10 @@ function CodeList({ model }) {
   } = useAnalyzerCodes(model.id, { includeRetired: showRetired });
   const retire = useRetireAnalyzerCode();
   const shown = codes.filter((code) => matches(code, q));
+  const active = codes.filter((code) => code.isActive);
+  const hostCodes = new Set(active.map((code) => code.hostCode)).size;
+  const results = codes.reduce((sum, code) => sum + (code.resultCount || 0), 0);
+  const toggle = (name) => setPanel(panel === name ? null : name);
 
   const confirmRetire = async () => {
     setError("");
@@ -129,14 +149,25 @@ function CodeList({ model }) {
   };
 
   return (
-    <div className="bill-stack">
+    <div className="lan-list">
+      <ul className="lan-stats" aria-label={`${model.name} code summary`}>
+        <li>
+          <strong>{hostCodes}</strong> host {hostCodes === 1 ? "code" : "codes"}
+        </li>
+        <li>
+          <strong>{active.length}</strong> test {active.length === 1 ? "link" : "links"}
+        </li>
+        <li>
+          <strong>{results}</strong> {results === 1 ? "result" : "results"} received
+        </li>
+      </ul>
       <div className="lan-toolbar">
         <SearchBox
           alwaysOpen
           value={q}
           onChange={setQ}
           label="Search codes"
-          placeholder="Search by host code, machine code or test"
+          placeholder="Search by host code, machine code, test or report"
         />
         <label className="lan-check">
           <input
@@ -146,15 +177,67 @@ function CodeList({ model }) {
           />
           Show retired codes
         </label>
-        <button
-          type="button"
-          className="flow-btn flow-btn-ghost"
-          disabled={exporting || !codes.length}
-          onClick={exportCsv}
-        >
-          {exporting ? "Exporting…" : "Export CSV"}
-        </button>
+        <div className="lan-toolbar__actions">
+          <button
+            type="button"
+            className="flow-btn flow-btn-ghost"
+            disabled={exporting || !codes.length}
+            onClick={exportCsv}
+          >
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
+          <button
+            type="button"
+            className="flow-btn flow-btn-ghost"
+            aria-expanded={panel === "import"}
+            aria-controls="lan-panel-import"
+            onClick={() => toggle("import")}
+          >
+            Import CSV
+          </button>
+          <button
+            type="button"
+            className="flow-btn flow-btn-primary"
+            aria-expanded={panel === "add"}
+            aria-controls="lan-panel-add"
+            onClick={() => toggle("add")}
+          >
+            + Add code
+          </button>
+        </div>
       </div>
+      {panel === "add" ? (
+        <section id="lan-panel-add" className="lan-panel" aria-label="Add code">
+          <div className="lan-panel__head">
+            <h3 className="lan-panel__title">Add code</h3>
+            <button
+              type="button"
+              className="bill-icon-btn"
+              aria-label="Close add code"
+              onClick={() => setPanel(null)}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <CodeEditor key={model.id} modelId={model.id} onDone={() => {}} />
+        </section>
+      ) : null}
+      {panel === "import" ? (
+        <section id="lan-panel-import" className="lan-panel" aria-label="Import codes from CSV">
+          <div className="lan-panel__head">
+            <h3 className="lan-panel__title">Import codes from CSV</h3>
+            <button
+              type="button"
+              className="bill-icon-btn"
+              aria-label="Close import"
+              onClick={() => setPanel(null)}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <CodeImport key={model.id} modelId={model.id} modelName={model.name} />
+        </section>
+      ) : null}
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>
       ) : isError ? (
@@ -170,21 +253,32 @@ function CodeList({ model }) {
         </div>
       ) : shown.length ? (
         <div className="fset__scroll">
-          <table className="flow-table" aria-label={`${model.name} codes`}>
+          <table className="flow-table lan-codes" aria-label={`${model.name} codes`}>
             <thead>
               <tr>
-                <th>Host code</th>
-                <th>Machine code</th>
-                <th>Scribe test</th>
-                <th>Unit</th>
-                <th>Results</th>
-                <th>Status</th>
-                <th className="bill-items__actions-head">Actions</th>
+                <th scope="col">Host code</th>
+                <th scope="col">Machine code</th>
+                <th scope="col">Scribe test · report</th>
+                <th scope="col">Unit</th>
+                <th scope="col" className="lan-num">
+                  Results
+                </th>
+                {showRetired ? <th scope="col">Status</th> : null}
+                <th scope="col" className="bill-items__actions-head">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((code) => (
-                <CodeRow key={code.id} code={code} modelId={model.id} onRetire={setRetiring} />
+              {shown.map((code, index) => (
+                <CodeRow
+                  key={code.id}
+                  code={code}
+                  modelId={model.id}
+                  onRetire={setRetiring}
+                  showStatus={showRetired}
+                  repeat={index > 0 && shown[index - 1].hostCode === code.hostCode}
+                />
               ))}
             </tbody>
           </table>
@@ -201,19 +295,35 @@ function CodeList({ model }) {
           </button>
         </div>
       ) : (
-        <div className="fset__cardsub">
-          No codes for {model.name} yet. Import the analyzer&apos;s code list below, or add codes
-          one at a time.
+        <div className="lan-empty">
+          <p>
+            <strong>No codes for {model.name} yet.</strong>
+          </p>
+          <p className="flow-muted">
+            Import the analyzer&apos;s code list, or add codes one at a time.
+          </p>
+          <div className="lan-toolbar__actions">
+            <button
+              type="button"
+              className="flow-btn flow-btn-ghost"
+              onClick={() => setPanel("import")}
+            >
+              Import CSV
+            </button>
+            <button
+              type="button"
+              className="flow-btn flow-btn-primary"
+              onClick={() => setPanel("add")}
+            >
+              + Add code
+            </button>
+          </div>
         </div>
       )}
-      <div className="fset__add">
-        <div className="fset__addtitle">Add code</div>
-        <CodeEditor key={model.id} modelId={model.id} onDone={() => {}} />
-      </div>
-      <div className="fset__add">
-        <div className="fset__addtitle">Import codes from CSV</div>
-        <CodeImport key={model.id} modelId={model.id} modelName={model.name} />
-      </div>
+      <section className="lan-ignored" aria-label="Ignored codes">
+        <h3 className="lan-panel__title">Ignored codes</h3>
+        <IgnoredCodes key={model.id} model={model} />
+      </section>
       {retiring ? (
         <ConfirmModal
           open
@@ -246,21 +356,27 @@ export default function AnalyzerCodesCard({ models }) {
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Analyzer codes</h2>
       </div>
-      <div className="fset__cardsub">
-        Each code links what an analyzer model sends to a Scribe test. One code can fill several
-        tests (e.g. morning and evening cortisol); the result goes to whichever is ordered on the
-        tube. Editing a code that already has results keeps the old version for those results.
+      <p className="fset__cardsub lan-intro">
+        Links the code each analyzer sends to a Scribe test. One code can fill several tests; the
+        result goes to whichever is ordered on the tube. Editing a code that already has results
+        keeps the old version for those results.
+      </p>
+      <div className="lan-models" role="group" aria-label="Analyzer model">
+        {active.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            className={`lan-models__item${String(m.id) === modelId ? " lan-models__item--on" : ""}`}
+            aria-pressed={String(m.id) === modelId}
+            onClick={() => setModelId(String(m.id))}
+          >
+            <span className="lan-models__name">
+              {m.vendor} {m.name}
+            </span>
+            <span className="lan-models__count">{plural(m.codeCount, "code")}</span>
+          </button>
+        ))}
       </div>
-      <FormField label="Analyzer model" className="lan-model">
-        <Dropdown
-          value={modelId}
-          options={active.map((m) => ({
-            value: String(m.id),
-            label: `${m.vendor} ${m.name} (${plural(m.codeCount, "code")})`,
-          }))}
-          onChange={setModelId}
-        />
-      </FormField>
       {model ? <CodeList key={model.id} model={model} /> : null}
     </section>
   );

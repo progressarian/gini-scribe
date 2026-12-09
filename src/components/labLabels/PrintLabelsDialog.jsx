@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import ConfirmModal from "../ui/ConfirmModal";
+import TubeSwatch from "./TubeSwatch";
 import { errorOf } from "../billing/format";
 import {
   useAssignSampleTest,
@@ -25,8 +26,12 @@ const validCopies = (value) => {
   return Number.isInteger(n) && n >= LABEL_LIMITS.STICKERS.min && n <= LABEL_LIMITS.STICKERS.max;
 };
 
+const typeLabel = (type) => `${type.name} (${type.suffix})`;
+
 function UnassignedTest({ test, sampleTypes, onAssign, busy }) {
   const id = useId();
+  const rememberId = useId();
+  const [remember, setRemember] = useState(true);
   return (
     <li className="lbl-print__unassigned">
       <label htmlFor={id}>{test}</label>
@@ -35,16 +40,109 @@ function UnassignedTest({ test, sampleTypes, onAssign, busy }) {
         className="jb-assign"
         defaultValue=""
         disabled={busy}
-        onChange={(e) => e.target.value && onAssign(test, Number(e.target.value))}
+        onChange={(e) => e.target.value && onAssign(test, Number(e.target.value), remember)}
       >
         <option value="">Choose the tube…</option>
         {sampleTypes.map((type) => (
           <option key={type.id} value={type.id}>
-            {type.name} ({type.suffix})
+            {typeLabel(type)}
           </option>
         ))}
       </select>
+      <label className="fset__check lbl-print__remember" htmlFor={rememberId}>
+        <input
+          id={rememberId}
+          type="checkbox"
+          checked={remember}
+          disabled={busy}
+          onChange={(e) => setRemember(e.target.checked)}
+        />
+        Use this tube next time
+      </label>
     </li>
+  );
+}
+
+function MoveTest({ samples, sampleTypes, onAssign, busy }) {
+  const testId = useId();
+  const typeId = useId();
+  const rememberId = useId();
+  const placed = samples.flatMap((sample) =>
+    sample.tests.map((name) => ({ name, sampleType: sample.sampleType })),
+  );
+  const [testName, setTestName] = useState("");
+  const [target, setTarget] = useState("");
+  const [remember, setRemember] = useState(false);
+  const current = placed.find((test) => test.name === testName);
+  const targets = sampleTypes.filter((type) => type.id !== current?.sampleType.id);
+  if (!placed.length) return null;
+  const move = () =>
+    onAssign(testName, Number(target), remember, () => {
+      setTestName("");
+      setTarget("");
+      setRemember(false);
+    });
+  return (
+    <fieldset className="lbl-print__move">
+      <legend>Change a test&apos;s tube</legend>
+      <div className="lbl-print__move-row">
+        <div className="fset__field">
+          <label htmlFor={testId}>Test</label>
+          <select
+            id={testId}
+            className="jb-assign"
+            value={testName}
+            disabled={busy}
+            onChange={(e) => {
+              setTestName(e.target.value);
+              setTarget("");
+            }}
+          >
+            <option value="">Choose a test…</option>
+            {placed.map((test) => (
+              <option key={`${test.name}-${test.sampleType.id}`} value={test.name}>
+                {test.name} — now {test.sampleType.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="fset__field">
+          <label htmlFor={typeId}>Move to</label>
+          <select
+            id={typeId}
+            className="jb-assign"
+            value={target}
+            disabled={busy || !testName}
+            onChange={(e) => setTarget(e.target.value)}
+          >
+            <option value="">Choose the tube…</option>
+            {targets.map((type) => (
+              <option key={type.id} value={type.id}>
+                {typeLabel(type)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          className="flow-btn flow-btn-ghost"
+          disabled={busy || !testName || !target}
+          onClick={move}
+        >
+          {busy ? "Moving…" : "Move test"}
+        </button>
+      </div>
+      <label className="fset__check" htmlFor={rememberId}>
+        <input
+          id={rememberId}
+          type="checkbox"
+          checked={remember}
+          disabled={busy}
+          onChange={(e) => setRemember(e.target.checked)}
+        />
+        Also use this tube for this test next time
+      </label>
+    </fieldset>
   );
 }
 
@@ -56,6 +154,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   const [choices, setChoices] = useState({});
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const reasonId = useId();
 
   const load = (next) => {
@@ -76,11 +175,26 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   const badCopies = chosen.some((s) => !validCopies(choices[s.id].copies));
   const stickers = chosen.reduce((sum, s) => sum + Number(choices[s.id].copies || 0), 0);
 
-  const onAssign = (testName, sampleTypeId) => {
+  const onAssign = (testName, sampleTypeId, remember, onMoved) => {
     setError("");
+    setNotice("");
+    const type = plan.sampleTypes.find((t) => t.id === sampleTypeId);
     assign.mutate(
-      { ref: target, testName, sampleTypeId },
-      { onSuccess: load, onError: (err) => setError(errorOf(err, "Could not place the test")) },
+      { ref: target, testName, sampleTypeId, remember },
+      {
+        onSuccess: (next) => {
+          load(next);
+          onMoved?.();
+          setNotice(
+            !remember
+              ? `${testName} goes on ${type?.name} for this ${target.kind === "case" ? "case" : "order"} only.`
+              : next.remembered
+                ? `${testName} goes on ${type?.name}, and will next time too.`
+                : `${testName} goes on ${type?.name} for now. It is not in the test catalogue, so it could not be saved for next time.`,
+          );
+        },
+        onError: (err) => setError(errorOf(err, "Could not place the test")),
+      },
     );
   };
 
@@ -124,9 +238,14 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
             {plan.samples.map((s) => (
               <tr key={s.id}>
                 <th scope="row" className="lbl-print__sample">
-                  {s.sampleType.name}
+                  <span className="lbl-tube">
+                    <TubeSwatch hex={s.sampleType.tubeHex} />
+                    {s.sampleType.name}
+                  </span>
                   <span className="lbl-print__acc">{s.accessionNo}</span>
-                  <span className="lbl-print__tests">{s.tests.join(", ") || "No tests yet"}</span>
+                  <span className="lbl-print__tests">
+                    {s.tests.join(", ") || "No tests on this tube now"}
+                  </span>
                   {s.printCount > 0 ? (
                     <span className="lbl-print__printed">Printed {s.printCount}×</span>
                   ) : null}
@@ -178,6 +297,17 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
             ))}
           </ul>
         </div>
+      ) : null}
+      <MoveTest
+        samples={plan.samples}
+        sampleTypes={plan.sampleTypes}
+        onAssign={onAssign}
+        busy={assign.isPending}
+      />
+      {notice ? (
+        <p className="lbl-print__notice" role="status">
+          {notice}
+        </p>
       ) : null}
       {reprinting ? (
         <div className="fset__field">

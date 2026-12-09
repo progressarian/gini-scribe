@@ -10,6 +10,7 @@ import {
   accessionFor,
 } from "../../../shared/labLabels.js";
 import { readLabelSettings } from "./settings.js";
+import { rememberTestSampleType, testSampleTypesByName } from "./reportSampleTypes.js";
 
 const ORIGIN = Object.freeze({ HEALTHRAY: "healthray", CATALOG: "catalog", MANUAL: "manual" });
 
@@ -17,7 +18,7 @@ const SAMPLE_SQL = `
   SELECT s.id, s.accession_no, s.case_no, s.source, s.lab_order_id, s.patient_id, s.visit_id,
          s.sample_type_id, s.healthray_sample_id, s.tests, s.sticker_count, s.print_count,
          s.first_printed_at, s.last_printed_at,
-         t.name AS sample_type_name, t.suffix, t.tube_colour, t.default_stickers
+         t.name AS sample_type_name, t.suffix, t.tube_colour, t.tube_hex, t.default_stickers
     FROM giniflow_lab_samples s
     JOIN lab_sample_types t ON t.id = s.sample_type_id`;
 
@@ -30,8 +31,10 @@ const shapeSample = (row) => ({
     name: row.sample_type_name,
     suffix: row.suffix,
     tubeColour: row.tube_colour,
+    tubeHex: row.tube_hex,
   },
   tests: (row.tests || []).map((test) => test.name),
+  testDetails: (row.tests || []).map((test) => ({ name: test.name, origin: test.origin })),
   stickerCount: row.sticker_count,
   printCount: row.print_count,
   firstPrintedAt: row.first_printed_at,
@@ -175,7 +178,9 @@ async function groupFromCatalog(client, testNames, types) {
   const groups = new Map();
   const placed = new Set();
   if (!testNames.length) return { groups, placed };
-  const reportsByTest = await reportIdsFor(testNames, client);
+  const ownTypes = await testSampleTypesByName(testNames, client);
+  const byReport = testNames.filter((name) => !ownTypes.has(name));
+  const reportsByTest = await reportIdsFor(byReport, client);
   const reportIds = [...new Set([...reportsByTest.values()].flat())];
   const { rows } = reportIds.length
     ? await client.query(
@@ -191,9 +196,9 @@ async function groupFromCatalog(client, testNames, types) {
     typesByReport.get(row.report_id).add(row.sample_type_id);
   }
   for (const name of testNames) {
-    const typeIds = new Set(
-      (reportsByTest.get(name) || []).flatMap((id) => [...(typesByReport.get(id) || [])]),
-    );
+    const typeIds =
+      ownTypes.get(name) ||
+      new Set((reportsByTest.get(name) || []).flatMap((id) => [...(typesByReport.get(id) || [])]));
     for (const typeId of typeIds) {
       const group = groups.get(typeId) || {
         sampleTypeId: typeId,
@@ -234,17 +239,50 @@ async function existingSamples(client, source) {
   return rows;
 }
 
+function insertSample(client, source, type, healthraySampleId, tests, actorId) {
+  return client.query(
+    `INSERT INTO giniflow_lab_samples
+       (accession_no, case_no, source, lab_order_id, patient_id, visit_id, sample_type_id,
+        healthray_sample_id, tests, sticker_count, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)`,
+    [
+      accessionFor(source.caseNo, type.suffix),
+      source.caseNo,
+      source.source,
+      source.labOrderId,
+      source.patientId,
+      source.visitId,
+      type.id,
+      healthraySampleId,
+      JSON.stringify(tests),
+      type.default_stickers,
+      actorId,
+    ],
+  );
+}
+
 async function saveGroups(client, source, groups, types, actorId) {
   const existing = await existingSamples(client, source);
   const liveTests = new Set(source.tests);
   const byType = new Map(existing.map((row) => [row.sample_type_id, row]));
+  const movedTo = new Map(
+    existing.flatMap((row) =>
+      (row.tests || [])
+        .filter((test) => test.origin === ORIGIN.MANUAL && liveTests.has(test.name))
+        .map((test) => [test.name, row.sample_type_id]),
+    ),
+  );
+  const autoFor = (typeId, planned) =>
+    (planned ? planned.tests : []).filter(
+      (test) => !movedTo.has(test.name) || movedTo.get(test.name) === typeId,
+    );
   for (const row of existing) {
     const manual = (row.tests || []).filter(
-      (test) => test.origin === ORIGIN.MANUAL && liveTests.has(test.name),
+      (test) => test.origin === ORIGIN.MANUAL && movedTo.get(test.name) === row.sample_type_id,
     );
     const planned = groups.get(row.sample_type_id);
-    const auto = planned ? planned.tests : [];
-    const tests = [...auto, ...manual.filter((m) => !auto.some((a) => a.name === m.name))];
+    const auto = autoFor(row.sample_type_id, planned);
+    const tests = [...auto.filter((a) => !manual.some((m) => m.name === a.name)), ...manual];
     if (!tests.length && row.print_count === 0) {
       await client.query(`DELETE FROM giniflow_lab_samples WHERE id = $1`, [row.id]);
       continue;
@@ -265,25 +303,15 @@ async function saveGroups(client, source, groups, types, actorId) {
   }
   for (const [typeId, group] of groups) {
     if (byType.has(typeId)) continue;
-    const type = types.byId.get(typeId);
-    await client.query(
-      `INSERT INTO giniflow_lab_samples
-         (accession_no, case_no, source, lab_order_id, patient_id, visit_id, sample_type_id,
-          healthray_sample_id, tests, sticker_count, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)`,
-      [
-        accessionFor(source.caseNo, type.suffix),
-        source.caseNo,
-        source.source,
-        source.labOrderId,
-        source.patientId,
-        source.visitId,
-        typeId,
-        group.healthraySampleId,
-        JSON.stringify(group.tests),
-        type.default_stickers,
-        actorId,
-      ],
+    const tests = autoFor(typeId, group);
+    if (!tests.length) continue;
+    await insertSample(
+      client,
+      source,
+      types.byId.get(typeId),
+      group.healthraySampleId,
+      tests,
+      actorId,
     );
   }
 }
@@ -342,27 +370,35 @@ export function prepareSamples(ref, actorId, db = pool) {
   }, db);
 }
 
-export function assignTestToSampleType(ref, { testName, sampleTypeId }, actorId, db = pool) {
+export function assignTestToSampleType(
+  ref,
+  { testName, sampleTypeId, remember = false },
+  actorId,
+  db = pool,
+) {
   return inTransaction(async (client) => {
     const settings = await readLabelSettings(client);
     const source = await loadSource(client, ref, settings);
     const types = await activeTypes(client);
     const type = types.byId.get(Number(sampleTypeId));
     if (!type) throw httpError(400, "Choose a sample type that is switched on");
-    const { groups, placed } = await plannedGroups(client, source, types);
-    await saveGroups(client, source, groups, types, actorId);
-    const before = await readPlan(client, source, placed, types);
-    if (!before.unassigned.includes(testName)) {
-      throw httpError(409, `${testName} already has a sample type — reload to see it`);
+    if (!source.tests.includes(testName)) {
+      throw httpError(404, `${testName} is not on this ${ref.kind === "case" ? "case" : "order"}`);
     }
-    const planned = groups.get(type.id) || {
-      sampleTypeId: type.id,
-      healthraySampleId: null,
-      tests: [],
-    };
+    const remembered = remember
+      ? await rememberTestSampleType(client, testName, type.id, actorId)
+      : false;
     const manual = { name: testName, origin: ORIGIN.MANUAL };
+    await client.query(
+      `UPDATE giniflow_lab_samples
+          SET tests = COALESCE((SELECT jsonb_agg(e) FROM jsonb_array_elements(tests) e
+                                 WHERE NOT e @> $2::jsonb), '[]'::jsonb),
+              updated_at = NOW()
+        WHERE case_no = $1 AND tests @> jsonb_build_array($2::jsonb)`,
+      [source.caseNo, JSON.stringify(manual)],
+    );
     const { rows } = await client.query(
-      `SELECT id, tests FROM giniflow_lab_samples WHERE case_no = $1 AND sample_type_id = $2`,
+      `SELECT id FROM giniflow_lab_samples WHERE case_no = $1 AND sample_type_id = $2`,
       [source.caseNo, type.id],
     );
     if (rows[0]) {
@@ -371,10 +407,11 @@ export function assignTestToSampleType(ref, { testName, sampleTypeId }, actorId,
         [rows[0].id, JSON.stringify([manual])],
       );
     } else {
-      groups.set(type.id, { ...planned, tests: [...planned.tests, manual] });
-      await saveGroups(client, source, groups, types, actorId);
+      await insertSample(client, source, type, null, [manual], actorId);
     }
-    return readPlan(client, source, new Set([...placed, testName]), types);
+    const { groups, placed } = await plannedGroups(client, source, types);
+    await saveGroups(client, source, groups, types, actorId);
+    return { ...(await readPlan(client, source, placed, types)), remembered };
   }, db);
 }
 

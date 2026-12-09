@@ -88,6 +88,7 @@ const PUBLIC_PATTERNS = [
 ];
 
 const DOCTOR_ONLY_PREFIXES = [
+  "/api/visit-notes",
   "/api/lab-catalog",
   "/api/lab-labels",
   "/api/lab-analyzers",
@@ -142,6 +143,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/summary", CAP.CLINICAL_WRITE],
   ["/api/post-visit-summary", CAP.CLINICAL_WRITE],
   ["/api/visit", CAP.CLINICAL_WRITE],
+  ["/api/visit-notes", CAP.PATIENT_CHART],
   ["/api/active-visit", CAP.CLINICAL_WRITE],
   ["/api/active-visits", CAP.CLINICAL_WRITE],
   ["/api/alerts", CAP.CLINICAL_WRITE],

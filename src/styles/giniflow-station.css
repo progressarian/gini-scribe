@@ -4086,9 +4086,22 @@ body.is-sorting-rows * {
   color: #fff;
   font-weight: 700;
 }
-.gf .tst-chip.done {
-  border-style: dashed;
+.gf .tst-chip.done,
+.gf .tst-chip.done:disabled {
+  background: var(--grn-l);
+  border-color: var(--grn);
   color: var(--grn);
+  font-weight: 700;
+  cursor: default;
+  opacity: 1;
+}
+.gf .tst-chip.done .tst-gloss,
+.gf .tst-chip.done .tst-price {
+  color: inherit;
+  opacity: 0.8;
+}
+.gf .tst-chip .tst-price {
+  margin-top: 2px;
 }
 .gf .tst-bar {
   display: flex;

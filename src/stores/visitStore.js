@@ -4,6 +4,7 @@ import { notifyApproval } from "../lib/slotAvailability.js";
 import useVitalsStore from "./vitalsStore.js";
 import useLabStore from "./labStore.js";
 import useExamStore from "./examStore.js";
+import usePlanStore from "./planStore.js";
 
 const useVisitStore = create((set, get) => ({
   // ── state ──
@@ -277,6 +278,7 @@ const useVisitStore = create((set, get) => ({
     const vitals = useVitalsStore.getState().vitals;
     const { labData, intakeReports } = useLabStore.getState();
     const { examData, examNotes } = useExamStore.getState();
+    const { labAtGini, labTestDate } = usePlanStore.getState();
 
     const stepData = {
       vitals,
@@ -297,6 +299,8 @@ const useVisitStore = create((set, get) => ({
       fuMoNotes,
       fuPlanGenerated,
       fuPlanSource,
+      labAtGini,
+      labTestDate,
     };
 
     try {
@@ -343,6 +347,9 @@ const useVisitStore = create((set, get) => ({
     }
     if (stepData.examNotes) {
       useExamStore.getState().setExamNotes(stepData.examNotes);
+    }
+    if (typeof stepData.labAtGini === "boolean") {
+      usePlanStore.getState().setLabPlan(stepData);
     }
   },
 

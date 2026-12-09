@@ -1,4 +1,5 @@
 import { createCobasDriver } from "./cobas.js";
+import { createSysmexDriver } from "./sysmex.js";
 
 export const DRIVER_METHODS = Object.freeze([
   "describe",
@@ -28,5 +29,7 @@ export function createDriver(name, options = {}) {
 export const listDrivers = () => [...factories.keys()];
 
 registerDriver("cobas", createCobasDriver);
+registerDriver("sysmex", createSysmexDriver);
 
 export { MESSAGE_KIND, astmTimestamp } from "./cobas.js";
+export { ORDER_REPLY } from "./sysmex.js";

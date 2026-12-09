@@ -23,7 +23,9 @@ import {
 } from "../services/labLabels/sampleTypes.js";
 import {
   listReportSampleTypes,
+  listTestSampleTypes,
   setReportSampleTypes,
+  setTestSampleTypes,
 } from "../services/labLabels/reportSampleTypes.js";
 import {
   assignTestToSampleType,
@@ -131,6 +133,21 @@ router.put(
   validate(labReportSampleTypesSchema),
   route("Report sample types update", (req) =>
     setReportSampleTypes(req.params.reportId, req.body.sampleTypeIds, actor(req)),
+  ),
+);
+
+router.get(
+  "/lab-labels/test-sample-types",
+  configGate,
+  route("Test sample types", () => listTestSampleTypes()),
+);
+
+router.put(
+  `/lab-labels/test-sample-types/:testId${UUID}`,
+  configGate,
+  validate(labReportSampleTypesSchema),
+  route("Test sample types update", (req) =>
+    setTestSampleTypes(req.params.testId, req.body.sampleTypeIds, actor(req)),
   ),
 );
 

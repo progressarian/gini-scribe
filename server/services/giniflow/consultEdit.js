@@ -323,7 +323,7 @@ export async function saveEdit(
 
 export async function saveEditNextVisit(
   visitId,
-  { nextVisitDate = null, nextVisitInterval = null } = {},
+  { nextVisitDate = null, nextVisitInterval = null, labAtGini, labTestDate = null } = {},
   { actorId = null, isAdmin = false } = {},
   db = pool,
 ) {
@@ -337,14 +337,28 @@ export async function saveEditNextVisit(
     }
     const date = (await skipOffDaysForVisit(nextVisitDate, visitId, client)) || null;
     await withFollowUpRoom(client, { visitId, date }, () => null);
+    const labSent = labAtGini !== undefined;
     await client.query(
-      `INSERT INTO giniflow_care_plans (visit_id, next_visit_date, next_visit_interval, authored_by)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO giniflow_care_plans
+         (visit_id, next_visit_date, next_visit_interval, authored_by, lab_at_gini, lab_test_date)
+       VALUES ($1, $2, $3, $4, $5::boolean, $6::date)
        ON CONFLICT (visit_id) DO UPDATE
           SET next_visit_date = EXCLUDED.next_visit_date,
               next_visit_interval = EXCLUDED.next_visit_interval,
+              lab_at_gini = CASE WHEN $7::boolean THEN EXCLUDED.lab_at_gini
+                                 ELSE giniflow_care_plans.lab_at_gini END,
+              lab_test_date = CASE WHEN $7::boolean THEN EXCLUDED.lab_test_date
+                                   ELSE giniflow_care_plans.lab_test_date END,
               updated_at = NOW()`,
-      [visitId, date, date ? nextVisitInterval || null : null, actorId],
+      [
+        visitId,
+        date,
+        date ? nextVisitInterval || null : null,
+        actorId,
+        labSent ? labAtGini : null,
+        labAtGini === true ? labTestDate || null : null,
+        labSent,
+      ],
     );
     return { nextVisitDate: date };
   });
@@ -380,6 +394,10 @@ export async function editState(visitId, { actorId = null, isAdmin = false } = {
               WHERE p.visit_id = v.id) AS next_visit_date,
             (SELECT p.next_visit_interval FROM giniflow_care_plans p
               WHERE p.visit_id = v.id) AS next_visit_interval,
+            (SELECT p.lab_at_gini FROM giniflow_care_plans p
+              WHERE p.visit_id = v.id) AS lab_at_gini,
+            (SELECT p.lab_test_date::text FROM giniflow_care_plans p
+              WHERE p.visit_id = v.id) AS lab_test_date,
             (SELECT COALESCE(d.short_name, d.name) FROM doctors d
               WHERE d.id = (to_jsonb(v)->>'editing_by')::int) AS editing_name,
             (SELECT e.actor_id FROM giniflow_visit_events e
@@ -405,6 +423,11 @@ export async function editState(visitId, { actorId = null, isAdmin = false } = {
     editingMine: !!editing && (isAdmin || Number(editing.by) === Number(actorId)),
     canEdit: finalized && !!v.scribe_rx && !editing && mayEdit(v, actorId, isAdmin),
     amendedAt: v.amended_at || null,
-    nextVisit: { date: v.next_visit_date || "", interval: v.next_visit_interval || "" },
+    nextVisit: {
+      date: v.next_visit_date || "",
+      interval: v.next_visit_interval || "",
+      labAtGini: v.lab_at_gini ?? null,
+      labTestDate: v.lab_test_date || "",
+    },
   };
 }

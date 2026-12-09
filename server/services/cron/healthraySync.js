@@ -6,6 +6,8 @@ import {
   notesHash,
   notesRetryDue,
   NOTES_RETRY,
+  HEALTHRAY_NOTES_SQL,
+  SCRIBE_NOTES_SQL,
 } from "../healthray/notesRead.js";
 import {
   fetchDoctors,
@@ -1428,7 +1430,7 @@ export async function backfillPatientOpd(
     `SELECT id, healthray_id, appointment_date, healthray_clinical_notes, opd_backfilled_at
        FROM appointments
       WHERE patient_id = $1
-        AND healthray_clinical_notes IS NOT NULL
+        AND ${HEALTHRAY_NOTES_SQL("appointments")}
         AND LENGTH(healthray_clinical_notes) > 20
       ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
     [patientId],
@@ -1720,7 +1722,8 @@ export async function runMissingMedsRecovery() {
         FROM appointments a
         WHERE a.healthray_id IS NOT NULL
           AND (jsonb_array_length(COALESCE(a.healthray_medications,'[]'::jsonb)) > 0
-               OR LENGTH(COALESCE(a.healthray_clinical_notes, '')) > 20)
+               OR (LENGTH(COALESCE(a.healthray_clinical_notes, '')) > 20
+                   AND NOT ${SCRIBE_NOTES_SQL("a")}))
           AND a.patient_id IN (SELECT patient_id FROM future_pts)
         ORDER BY a.patient_id, a.appointment_date DESC NULLS LAST, a.id DESC
       ),

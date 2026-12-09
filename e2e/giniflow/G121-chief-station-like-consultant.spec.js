@@ -77,7 +77,7 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     await suggestions.saveSuggestion(
       visit.visit,
       "next_visit",
-      { date: sunday, interval: `${toSunday} days` },
+      { date: sunday, interval: `${toSunday} days`, labAtGini: false },
       CHIEF.id,
       db,
     );
@@ -128,6 +128,11 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     const picker = page.getByRole("group", { name: "Next visit after" });
     await picker.getByRole("combobox", { name: "Number" }).selectOption("1");
     await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("months");
+    const lab = page.getByRole("group", { name: /Lab tests at Gini/ });
+    await expect(
+      lab.getByText("Choose whether the patient will do lab tests at Gini"),
+    ).toBeVisible();
+    await lab.getByRole("radio", { name: "No" }).check();
     await expect(close).toBeEnabled({ timeout: 10000 });
     expect(
       (

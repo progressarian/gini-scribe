@@ -44,13 +44,20 @@ function cleanValue(field, value) {
   const monitoringNote =
     typeof value?.monitoringNote === "string" ? value.monitoringNote.trim().slice(0, 300) : "";
   const needsAdmission = value?.needsAdmission === true;
-  return date || interval || smbg || monitoringNote || needsAdmission
+  const labAtGini = typeof value?.labAtGini === "boolean" ? value.labAtGini : null;
+  const labTestDate =
+    labAtGini && typeof value?.labTestDate === "string" ? value.labTestDate.trim() : "";
+  if (labTestDate && !/^\d{4}-\d{2}-\d{2}$/.test(labTestDate))
+    throw fail(400, "Choose a valid lab test date");
+  return date || interval || smbg || monitoringNote || needsAdmission || labAtGini !== null
     ? {
         date: date || null,
         interval: interval || null,
         smbg,
         monitoringNote: monitoringNote || null,
         needsAdmission,
+        labAtGini,
+        labTestDate: labTestDate || null,
       }
     : null;
 }
@@ -209,7 +216,10 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
     await client.query(
       `UPDATE giniflow_care_plans
           SET next_visit_date = $2, next_visit_interval = $3, smbg = $4,
-              monitoring_note = $5, needs_admission = $6, updated_at = NOW()
+              monitoring_note = $5, needs_admission = $6,
+              lab_at_gini = CASE WHEN $9::boolean THEN $7::boolean ELSE lab_at_gini END,
+              lab_test_date = CASE WHEN $9::boolean THEN $8::date ELSE lab_test_date END,
+              updated_at = NOW()
         WHERE visit_id = $1`,
       [
         visitId,
@@ -218,6 +228,9 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
         value.smbg === true,
         value.monitoringNote?.trim() || null,
         value.needsAdmission === true,
+        typeof value.labAtGini === "boolean" ? value.labAtGini : null,
+        value.labAtGini === true ? value.labTestDate || null : null,
+        typeof value.labAtGini === "boolean",
       ],
     );
   }

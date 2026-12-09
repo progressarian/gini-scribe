@@ -2,8 +2,10 @@ import { z } from "zod";
 import {
   ANALYZER_MODE,
   BAUD_RATES,
+  HOST_CODE_HINT,
   HOST_CODE_PATTERN,
   IDEMPOTENCY_KEY_PATTERN,
+  NO_ORDER_REPLIES,
   LINK_STATES,
   PARITIES,
   TRANSPORT,
@@ -16,7 +18,7 @@ const astmTime = z
   .optional();
 
 const bridgeResultSchema = z.object({
-  code: z.string().regex(HOST_CODE_PATTERN, "Host code is 1–20 letters, digits, . _ or -"),
+  code: z.string().trim().regex(HOST_CODE_PATTERN, HOST_CODE_HINT),
   value: z.string().max(40).nullable(),
   numeric: z.number().finite().nullable(),
   comparator: z.enum(["<", ">"]).nullable().optional(),
@@ -24,7 +26,7 @@ const bridgeResultSchema = z.object({
   unit: z.string().max(20).nullable().optional(),
   flag: z.string().max(4).nullable().optional(),
   rerun: z.boolean().default(false),
-  alarms: z.array(z.string().max(10)).max(20).default([]),
+  alarms: z.array(z.string().max(40)).max(20).default([]),
   startedAt: astmTime,
   completedAt: astmTime,
 });
@@ -38,6 +40,8 @@ export const labBridgeResultsSchema = z.object({
     sampleId: z.string().trim().min(1).max(40),
     qc: z.boolean(),
     reportedAt: astmTime,
+    barcodeError: z.boolean().default(false),
+    warnings: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
     results: z.array(bridgeResultSchema).min(1).max(200),
   }),
 });
@@ -128,11 +132,12 @@ export const labAnalyzerModelSaveSchema = z.object({
   supportsHostQuery: z.boolean(),
   maxBarcodeLength: z.number().int().min(4).max(40),
   queryTimeoutS: z.number().int().min(2).max(120),
+  noOrderReply: z.enum(NO_ORDER_REPLIES).default("no_order"),
   expectedUpdatedAt: stamp.optional(),
 });
 
 export const labAnalyzerCodeSaveSchema = z.object({
-  hostCode: z.string().trim().regex(HOST_CODE_PATTERN, "Host code is 1–20 letters or digits"),
+  hostCode: z.string().trim().regex(HOST_CODE_PATTERN, HOST_CODE_HINT),
   machineCode: optionalText(20),
   testId: z.union([z.string().regex(/^\d+$/), z.number().int().positive()]).transform(String),
   unit: optionalText(20),
@@ -160,4 +165,12 @@ export const labReviewVerifySchema = z.object({ ids: resultIds });
 export const labReviewRejectSchema = z.object({
   ids: resultIds,
   reason: z.string().trim().min(3, "Say why these results are rejected").max(300),
+});
+
+export const labAnalyzerIgnoreSchema = z.object({
+  hostCodes: z
+    .array(z.string().trim().regex(HOST_CODE_PATTERN, HOST_CODE_HINT))
+    .min(1, "Enter at least one code")
+    .max(100, "Ignore at most 100 codes at a time"),
+  reason: optionalText(200),
 });

@@ -128,7 +128,8 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     page,
   }) => {
     await query(
-      `UPDATE giniflow_care_plans SET next_visit_date = NULL, next_visit_interval = NULL
+      `UPDATE giniflow_care_plans
+          SET next_visit_date = NULL, next_visit_interval = NULL, lab_at_gini = false
         WHERE visit_id = $1`,
       [made.visit],
     );

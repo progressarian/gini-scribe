@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
+  useIgnoreAnalyzerCodes,
   useAnalyzerBench,
   useAnalyzerQc,
   useAnalyzerResultHistory,
@@ -18,6 +19,17 @@ const FLAG = {
   L: { label: "Low", tone: "warn" },
   N: { label: "Normal", tone: "ok" },
 };
+
+const INSTRUMENT_FLAG = {
+  A: { label: "Analyzer error", tone: "crit" },
+  W: { label: "Low reliability", tone: "warn" },
+  ">": { label: "Outside linear range", tone: "warn" },
+  HH: { label: "Analyzer panic high", tone: "crit" },
+  LL: { label: "Analyzer panic low", tone: "crit" },
+};
+
+const cautionOf = (result) =>
+  ["W", ">"].includes(result.instrumentFlag) ? INSTRUMENT_FLAG[result.instrumentFlag].label : null;
 
 const LINK = {
   connected: "Connected",
@@ -47,6 +59,16 @@ function FlagPill({ result }) {
   return <span className={`arv-flag arv-flag--${flag.tone}`}>{flag.label}</span>;
 }
 
+function InstrumentFlag({ result }) {
+  const flag = INSTRUMENT_FLAG[result.instrumentFlag];
+  if (!flag) return null;
+  return (
+    <div>
+      <span className={`arv-flag arv-flag--${flag.tone}`}>{flag.label}</span>
+    </div>
+  );
+}
+
 function History({ id }) {
   const { data = [], isLoading, isError } = useAnalyzerResultHistory(id);
   if (isLoading) return <div className="arv-muted">Loading earlier runs…</div>;
@@ -68,7 +90,7 @@ function ResultRow({ result, checked, onCheck }) {
   const [showRuns, setShowRuns] = useState(false);
   return (
     <>
-      <tr className={result.critical ? "arv-row--crit" : ""}>
+      <tr className={result.blocked ? "arv-row--blocked" : result.critical ? "arv-row--crit" : ""}>
         <td>
           <input
             type="checkbox"
@@ -83,10 +105,12 @@ function ResultRow({ result, checked, onCheck }) {
         </td>
         <td className="arv-value">
           {valueText(result)} <span className="arv-muted">{result.unit || ""}</span>
+          {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
         </td>
         <td>{result.refRange || "—"}</td>
         <td>
           <FlagPill result={result} />
+          <InstrumentFlag result={result} />
           {result.alarms.length ? (
             <div className="arv-alarm">Analyzer alarm: {result.alarms.join(", ")}</div>
           ) : null}
@@ -133,6 +157,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
     });
   const ids = tube.results.map((r) => r.id);
   const picked = ids.filter((id) => selected.has(id));
+  const pickedBlocked = tube.results.filter((r) => r.blocked && selected.has(r.id)).length;
   const critical = tube.results.filter((r) => r.critical).length;
   const who = tube.patient;
   return (
@@ -153,6 +178,16 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
           {critical ? <span className="arv-flag arv-flag--crit">{critical} critical</span> : null}
         </div>
       </header>
+      {tube.warnings?.length ? (
+        <div className="arv-warnings">
+          <strong>Analyzer warnings for this sample</strong>
+          <ul aria-label={`Analyzer warnings for tube ${tube.accession}`}>
+            {tube.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <div className="ltablewrap">
         <table className="op-table arv-table" aria-label={`Results on tube ${tube.accession}`}>
           <thead>
@@ -186,6 +221,12 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
         </table>
       </div>
       <div className="arv-tube__actions">
+        {pickedBlocked ? (
+          <span className="arv-alarm" role="status">
+            {pickedBlocked} selected {pickedBlocked === 1 ? "result has" : "results have"} an
+            analyzer error and cannot be verified — reject or rerun
+          </span>
+        ) : null}
         <button
           type="button"
           className="st-btn st-btn-g"
@@ -197,7 +238,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
         <button
           type="button"
           className="st-btn"
-          disabled={busy || !picked.length}
+          disabled={busy || !picked.length || pickedBlocked > 0}
           onClick={() => onVerify(tube, picked)}
         >
           Verify {picked.length ? `${picked.length} selected` : "selected"}
@@ -207,7 +248,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
   );
 }
 
-function UnmatchedList({ tubes, onReject, onRetry, busy }) {
+function UnmatchedList({ tubes, onReject, onRetry, onIgnore, busy }) {
   if (!tubes.length) return null;
   return (
     <section className="arv-unmatched" aria-label="Results Scribe could not match">
@@ -218,9 +259,9 @@ function UnmatchedList({ tubes, onReject, onRetry, busy }) {
         </button>
       </div>
       <p className="op-intro">
-        Fix the cause first — add the missing code in Settings → Analyzer codes, or rerun the tube
-        with the right barcode — then try matching again. Reject results that should never reach a
-        patient record.
+        Fix the cause first — add the missing code in Settings → Lab → Codes &amp; ignored codes, or
+        rerun the tube with the right barcode — then try matching again. Reject results that should
+        never reach a patient record.
       </p>
       <div className="ltablewrap">
         <table className="op-table arv-table" aria-label="Unmatched results">
@@ -251,7 +292,7 @@ function UnmatchedList({ tubes, onReject, onRetry, busy }) {
                     {r.analyzerName}
                     <div className="arv-muted">{time(r.receivedAt)}</div>
                   </td>
-                  <td>
+                  <td className="arv-row-actions">
                     <button
                       type="button"
                       className="st-btn st-btn-g"
@@ -260,6 +301,16 @@ function UnmatchedList({ tubes, onReject, onRetry, busy }) {
                     >
                       Reject
                     </button>
+                    {onIgnore && !r.codeMapped ? (
+                      <button
+                        type="button"
+                        className="st-btn st-btn-g"
+                        disabled={busy}
+                        onClick={() => onIgnore(r)}
+                      >
+                        Ignore code {r.hostCode}
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               )),
@@ -359,7 +410,7 @@ function QcView() {
   );
 }
 
-export default function AnalyzerReviewPanel({ onToast }) {
+export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
   const [mode, setMode] = useState("review");
   const [confirm, setConfirm] = useState(null);
   const [reason, setReason] = useState("");
@@ -368,7 +419,8 @@ export default function AnalyzerReviewPanel({ onToast }) {
   const verify = useVerifyAnalyzerResults();
   const reject = useRejectAnalyzerResults();
   const retry = useRetryUnmatchedResults();
-  const busy = verify.isPending || reject.isPending || retry.isPending;
+  const ignore = useIgnoreAnalyzerCodes();
+  const busy = verify.isPending || reject.isPending || retry.isPending || ignore.isPending;
   const tubes = data?.tubes || [];
   const matched = tubes.filter((t) => t.patient && t.results.some((r) => r.status === "pending"));
   const unmatched = tubes
@@ -398,6 +450,15 @@ export default function AnalyzerReviewPanel({ onToast }) {
             ? `${out.verified} verified. ${out.skipped.length} not saved: ${out.skipped[0].reason}`
             : `${out.verified} result${out.verified === 1 ? "" : "s"} verified for ${confirm.tube.patient.name}.${finished}`,
         );
+      } else if (confirm.kind === "ignore") {
+        const out = await ignore.mutateAsync({
+          modelId: confirm.result.modelId,
+          hostCodes: [confirm.result.hostCode],
+          reason: reason.trim() || null,
+        });
+        onToast?.(
+          `Code ${confirm.result.hostCode} is now ignored. ${out.closedUnmatched} waiting result${out.closedUnmatched === 1 ? "" : "s"} closed.`,
+        );
       } else {
         await reject.mutateAsync({ ids: confirm.ids, reason: reason.trim() });
         onToast?.(`${confirm.ids.length} result${confirm.ids.length === 1 ? "" : "s"} rejected`);
@@ -423,8 +484,12 @@ export default function AnalyzerReviewPanel({ onToast }) {
   const names = confirmTube
     ? confirmTube.results
         .filter((r) => confirm.ids.includes(r.id))
-        .map((r) => `${r.testName || `Code ${r.hostCode}`} ${valueText(r)}`)
+        .map((r) => {
+          const caution = cautionOf(r);
+          return `${r.testName || `Code ${r.hostCode}`} ${valueText(r)}${caution ? ` — analyzer says: ${caution}` : ""}`;
+        })
     : [];
+  const cautions = names.filter((n) => n.includes(" — analyzer says: ")).length;
 
   return (
     <section className="cx-panel" aria-label="Analyzer results">
@@ -489,6 +554,17 @@ export default function AnalyzerReviewPanel({ onToast }) {
             busy={busy}
             onRetry={onRetry}
             onReject={(t, ids) => setConfirm({ kind: "reject", tube: t, ids })}
+            onIgnore={
+              canIgnore
+                ? (result) =>
+                    setConfirm({
+                      kind: "ignore",
+                      result,
+                      tube: unmatched.find((t) => t.results.includes(result)),
+                      ids: [result.id],
+                    })
+                : null
+            }
           />
           {data.total > tubes.length ? (
             <p className="op-intro">
@@ -504,9 +580,17 @@ export default function AnalyzerReviewPanel({ onToast }) {
           title={
             confirm.kind === "verify"
               ? `Verify ${confirm.ids.length} result${confirm.ids.length === 1 ? "" : "s"} for ${confirmTube.patient.name}?`
-              : `Reject ${confirm.ids.length} result${confirm.ids.length === 1 ? "" : "s"}?`
+              : confirm.kind === "ignore"
+                ? `Ignore code ${confirm.result.hostCode} from now on?`
+                : `Reject ${confirm.ids.length} result${confirm.ids.length === 1 ? "" : "s"}?`
           }
-          confirmLabel={confirm.kind === "verify" ? "Verify" : "Reject"}
+          confirmLabel={
+            confirm.kind === "verify"
+              ? "Verify"
+              : confirm.kind === "ignore"
+                ? "Ignore code"
+                : "Reject"
+          }
           confirmDisabled={confirm.kind === "reject" && reason.trim().length < 3}
           busy={busy}
           error={error || null}
@@ -526,9 +610,36 @@ export default function AnalyzerReviewPanel({ onToast }) {
                 ))}
               </ul>
               {confirm.kind === "verify" ? (
-                <p>
-                  These values go to the patient&apos;s lab record and can be seen by the doctor.
-                </p>
+                <>
+                  {cautions ? (
+                    <p className="arv-alarm">
+                      {cautions} of these {cautions === 1 ? "value is" : "values are"} marked by the
+                      analyzer as less reliable. Check the sample before verifying.
+                    </p>
+                  ) : null}
+                  <p>
+                    These values go to the patient&apos;s lab record and can be seen by the doctor.
+                  </p>
+                </>
+              ) : confirm.kind === "ignore" ? (
+                <>
+                  <p>
+                    From now on, results with code {confirm.result.hostCode} from this analyzer
+                    model are dropped without review, and the waiting results with this code are
+                    closed. Only do this for values no test in Scribe uses. It can be undone in
+                    Settings → Lab → Codes &amp; ignored codes.
+                  </p>
+                  <label className="arv-reason">
+                    Why (optional)
+                    <textarea
+                      value={reason}
+                      maxLength={200}
+                      rows={2}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="e.g. Research parameter, not reported"
+                    />
+                  </label>
+                </>
               ) : (
                 <label className="arv-reason">
                   Reason (required)

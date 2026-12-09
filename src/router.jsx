@@ -139,15 +139,7 @@ const MembershipRegisterPage = lazyWithRetry(
 );
 const AuditReportPage = lazyWithRetry(() => import("./pages/billing/AuditReportPage"));
 const TestCatalogPage = lazyWithRetry(() => import("./pages/TestCatalogPage"));
-const LabLabelsSettingsPage = lazyWithRetry(
-  () => import("./pages/labLabels/LabLabelsSettingsPage"),
-);
-const LabAnalyzersSettingsPage = lazyWithRetry(
-  () => import("./pages/labAnalyzers/LabAnalyzersSettingsPage"),
-);
-const LabAnalyzerCodesSettingsPage = lazyWithRetry(
-  () => import("./pages/labAnalyzers/LabAnalyzerCodesSettingsPage"),
-);
+const LabSettingsPage = lazyWithRetry(() => import("./pages/labSettings/LabSettingsPage"));
 const TestDetailPage = lazyWithRetry(() => import("./pages/TestDetailPage"));
 const SettingsLayout = lazyWithRetry(() => import("./pages/SettingsLayout"));
 const MedicineCollectionPage = lazyWithRetry(() => import("./pages/MedicineCollectionPage"));
@@ -330,11 +322,19 @@ const router = createBrowserRouter([
                   { path: "medicine-order", element: lazyEl(MedicineOrderSettingsPage) },
                   { path: "tests", element: lazyEl(TestCatalogPage) },
                   { path: "tests/:id", element: lazyEl(TestDetailPage) },
-                  { path: "lab-labels", element: lazyEl(LabLabelsSettingsPage) },
-                  { path: "lab-analyzers", element: lazyEl(LabAnalyzersSettingsPage) },
+                  { path: "lab", element: lazyEl(LabSettingsPage) },
+                  { path: "lab/:section", element: lazyEl(LabSettingsPage) },
+                  {
+                    path: "lab-labels",
+                    element: <Navigate to="/settings/lab/labels" replace />,
+                  },
+                  {
+                    path: "lab-analyzers",
+                    element: <Navigate to="/settings/lab/analyzers" replace />,
+                  },
                   {
                     path: "lab-analyzer-codes",
-                    element: lazyEl(LabAnalyzerCodesSettingsPage),
+                    element: <Navigate to="/settings/lab/codes" replace />,
                   },
                   { path: "schemes", element: lazyEl(SchemesSettingsPage) },
                   { path: "services", element: lazyEl(ServicesSettingsPage) },

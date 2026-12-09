@@ -34,6 +34,8 @@ function initialValues(byField) {
       smbg: false,
       monitoringNote: "",
       needsAdmission: false,
+      labAtGini: null,
+      labTestDate: "",
     },
   };
 }
@@ -47,6 +49,8 @@ const toSend = (field, value) => {
       smbg: !!value.smbg,
       monitoringNote: value.monitoringNote?.trim() || null,
       needsAdmission: !!value.needsAdmission,
+      labAtGini: value.labAtGini ?? null,
+      labTestDate: value.labAtGini ? value.labTestDate || null : null,
     };
   return value;
 };
@@ -266,6 +270,11 @@ export default function ChiefSuggestions({
         onNeedsAdmissionChange={(needsAdmission) =>
           edit("next_visit", { ...values.next_visit, needsAdmission })
         }
+        labPlan={{
+          labAtGini: values.next_visit.labAtGini ?? null,
+          labTestDate: values.next_visit.labTestDate || "",
+        }}
+        onLabPlanChange={(lab) => edit("next_visit", { ...values.next_visit, ...lab })}
       />
       <Outcome suggestion={byField.next_visit} />
     </div>

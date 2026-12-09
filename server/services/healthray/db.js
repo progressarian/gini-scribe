@@ -12,7 +12,7 @@ import { enrichMedWithDays } from "../medication/daysOfWeek.js";
 import { findEarliestStartDates, resolveStartedDate } from "../medication/historicalStart.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
-import { notesReadFor } from "./notesRead.js";
+import { notesReadFor, HEALTHRAY_NOTES_SQL, SCRIBE_NOTES_SQL } from "./notesRead.js";
 import { normalizeWhenToTake } from "../../schemas/index.js";
 async function saveRxAfterSeen(patientId, appointmentId, consultationId) {
   if (!patientId) return;
@@ -339,7 +339,7 @@ export async function findAppointmentWithNotes(fileNo, _phone, excludeHealthrayI
   if (!fileNo) return { rows: [] };
   return pool.query(
     `SELECT healthray_id FROM appointments
-     WHERE healthray_clinical_notes IS NOT NULL AND LENGTH(healthray_clinical_notes) > 20
+     WHERE ${HEALTHRAY_NOTES_SQL("appointments")} AND LENGTH(healthray_clinical_notes) > 20
        AND healthray_id != $2
        AND file_no = $1
      ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
@@ -828,7 +828,11 @@ export async function upsertAppointment(existingId, data) {
         healthray_id = COALESCE($21, healthray_id),
         source = COALESCE(source, 'healthray'),
         opd_vitals = $2::jsonb, biomarkers = $3::jsonb, compliance = $10::jsonb,
-        healthray_clinical_notes = $4, healthray_diagnoses = $5::jsonb,
+        healthray_clinical_notes = CASE
+          WHEN $4::text IS NULL AND ${SCRIBE_NOTES_SQL("appointments")}
+            THEN appointments.healthray_clinical_notes
+          ELSE $4::text END,
+        healthray_diagnoses = $5::jsonb,
         healthray_medications = $6::jsonb, healthray_labs = $7::jsonb,
         healthray_advice = $8, status = COALESCE(status, NULLIF($9, 'no_show')),
         healthray_investigations = $22::jsonb,
@@ -1141,7 +1145,7 @@ export async function syncLabResults(patientId, apptId, apptDate, labs, rawText 
   }
 }
 
-function normalizeDiagnosisId(name) {
+export function normalizeDiagnosisId(name) {
   const fullLower = name.toLowerCase().trim();
   if (!/[a-z]/.test(fullLower)) return null;
 
@@ -1287,7 +1291,7 @@ function normalizeDiagnosisId(name) {
     .slice(0, 100);
 }
 
-function isAbsentFinding(dx) {
+export function isAbsentFinding(dx) {
   // Explicit status field set by AI
   if (dx.status === "Absent") return true;
   // Explicit present — never treat as absent
@@ -1305,7 +1309,7 @@ function isAbsentFinding(dx) {
 }
 
 // Strip "+" suffix from diagnosis name (e.g. "NEUROPATHY+" → "NEUROPATHY")
-function stripPlusSuffix(name) {
+export function stripPlusSuffix(name) {
   return (name || "").replace(/\s*\+\s*$/, "").trim();
 }
 
@@ -1557,7 +1561,8 @@ async function newerHealthrayVisitExists(patientId, healthrayId, apptDate) {
         AND healthray_id::text <> $2::text
         AND appointment_date > $3::date
         AND (jsonb_array_length(COALESCE(healthray_medications, '[]'::jsonb)) > 0
-             OR LENGTH(COALESCE(healthray_clinical_notes, '')) > 20)
+             OR (LENGTH(COALESCE(healthray_clinical_notes, '')) > 20
+                 AND NOT ${SCRIBE_NOTES_SQL("appointments")}))
       LIMIT 1`,
     [patientId, String(healthrayId), apptDate],
   );

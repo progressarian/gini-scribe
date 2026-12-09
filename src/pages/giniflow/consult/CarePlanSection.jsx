@@ -40,6 +40,8 @@ export default function CarePlanSection({
     smbg: !!saved.smbg,
     monitoringNote: saved.monitoring_note || "",
     needsAdmission: !!saved.needs_admission,
+    labAtGini: saved.lab_at_gini ?? null,
+    labTestDate: saved.lab_test_date || "",
     goals: saved.goals?.length ? saved.goals : [emptyGoal()],
   }));
   const [savedAt, setSavedAt] = useState(null);
@@ -52,6 +54,7 @@ export default function CarePlanSection({
   const payload = {
     ...plan,
     nextVisitDate: plan.nextVisitDate || null,
+    labTestDate: plan.labAtGini ? plan.labTestDate || null : null,
     goals: plan.goals.filter((g) => g.test.trim() && g.target.trim()),
   };
   const flush = useRef(null);
@@ -73,6 +76,8 @@ export default function CarePlanSection({
       smbg: !!restored.carePlan.smbg,
       monitoringNote: restored.carePlan.monitoringNote || "",
       needsAdmission: !!restored.carePlan.needsAdmission,
+      labAtGini: restored.carePlan.labAtGini ?? null,
+      labTestDate: restored.carePlan.labTestDate || "",
       goals: restored.carePlan.goals?.length ? restored.carePlan.goals : [emptyGoal()],
     });
   }, [restored, readOnly]);
@@ -131,6 +136,12 @@ export default function CarePlanSection({
     dirty.current = true;
     unsent.current = true;
     setPlan((p) => ({ ...p, needsAdmission }));
+  };
+
+  const setLabPlan = ({ labAtGini, labTestDate }) => {
+    dirty.current = true;
+    unsent.current = true;
+    setPlan((p) => ({ ...p, labAtGini, labTestDate }));
   };
 
   const setMonitoringNote = (monitoringNote) => {
@@ -218,6 +229,8 @@ export default function CarePlanSection({
         onMonitoringNoteChange={setMonitoringNote}
         needsAdmission={plan.needsAdmission}
         onNeedsAdmissionChange={setNeedsAdmission}
+        labPlan={{ labAtGini: plan.labAtGini, labTestDate: plan.labTestDate }}
+        onLabPlanChange={setLabPlan}
       />
 
       <span className="cp-lab">

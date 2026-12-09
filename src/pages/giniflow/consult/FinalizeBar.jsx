@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useFinalize, useFinalizePreview } from "../../../queries/hooks/useGiniflowPrescription";
 import { INTENDED_BY_PRESCRIBER } from "../../../../shared/giniflowInteractions.js";
+import { LAB_PLAN_MESSAGES } from "../../../../shared/followUp.js";
 
 // Finalize — the fan-out, brief §2.3 trigger 4.
 //
@@ -30,7 +31,8 @@ export default function FinalizeBar({
 
   const unexplained = preview?.interactions?.blocking?.length ?? 0;
   const undecided = preview?.undecidedProposals ?? 0;
-  const needsDecision = unexplained > 0 || undecided > 0 || noNextVisit;
+  const labProblem = preview?.labPlanProblem ?? null;
+  const needsDecision = unexplained > 0 || undecided > 0 || noNextVisit || !!labProblem;
 
   const run = async (print = false, interactionReason = null) => {
     setPrintAfter(print);
@@ -83,6 +85,11 @@ export default function FinalizeBar({
               {noNextVisit && (
                 <div className="fin-warn fin-need-next" role="status">
                   📅 No next visit set — the prescription will go out without a follow-up date.
+                </div>
+              )}
+              {labProblem && (
+                <div className="fin-warn fin-need-next" role="alert">
+                  🔬 {LAB_PLAN_MESSAGES[labProblem]} — answer it in the Care plan before finalizing.
                 </div>
               )}
               {isLoading && <div className="cn-empty">Checking what will be sent…</div>}
@@ -156,7 +163,7 @@ export default function FinalizeBar({
                   <button
                     type="button"
                     className="btn btn-tl"
-                    disabled={finalize.isPending}
+                    disabled={finalize.isPending || !!labProblem}
                     onClick={() => run(false, unexplained > 0 ? INTENDED_BY_PRESCRIBER : null)}
                   >
                     {finalize.isPending ? "Finalizing…" : "Finalize prescription"}

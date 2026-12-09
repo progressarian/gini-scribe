@@ -26,7 +26,8 @@ const SAMPLE_SQL = `
 
 async function analyzerOf(bridgeId, analyzerId, db) {
   const { rows } = await db.query(
-    `SELECT a.id, a.model_id FROM lab_analyzers a
+    `SELECT a.id, a.model_id, m.no_order_reply
+       FROM lab_analyzers a JOIN lab_analyzer_models m ON m.id = a.model_id
       WHERE a.id = $1 AND a.bridge_id = $2 AND a.is_active`,
     [analyzerId, bridgeId],
   );
@@ -73,14 +74,16 @@ export async function orderForAccession(bridgeId, analyzerId, accession, db = po
   const analyzer = await analyzerOf(bridgeId, analyzerId, db);
   const { rows } = await db.query(`${SAMPLE_SQL} WHERE s.accession_no = $1`, [accession]);
   const row = rows[0];
-  if (!row) return { accession, found: false, tests: [] };
+  if (!row) return { accession, found: false, tests: [], reply: analyzer.no_order_reply };
   const names = liveTubeTests(row);
   const codesFor = await codeBook([analyzer.model_id], names, db);
+  const tests = codesFor(analyzer.model_id, names);
   return {
     accession,
     found: true,
     cancelled: !row.live,
-    tests: codesFor(analyzer.model_id, names),
+    tests,
+    reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
   };
 }
 

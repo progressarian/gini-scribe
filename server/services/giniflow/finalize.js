@@ -16,6 +16,7 @@ import { getTestsHold, testsOptional } from "./testsHold.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { CHAIN } from "../../../shared/giniflowStatus.js";
 import { approvePendingItems } from "./prescription.js";
+import { LAB_PLAN_MESSAGES, labPlanProblem } from "../../../shared/followUp.js";
 
 const DOCTOR_FINALIZE_FROM = [
   ...CHAIN.slice(CHAIN.indexOf("checked_in"), CHAIN.indexOf("doctor_done")),
@@ -188,6 +189,19 @@ export async function writeMedicines(
   return { active, stopped, paused };
 }
 
+async function labPlanProblemFor(client, visitId, visitDate) {
+  const { rows } = await client.query(
+    `SELECT lab_at_gini, lab_test_date::text AS lab_test_date
+       FROM giniflow_care_plans WHERE visit_id = $1`,
+    [visitId],
+  );
+  return labPlanProblem({
+    labAtGini: rows[0]?.lab_at_gini ?? null,
+    labTestDate: rows[0]?.lab_test_date,
+    fromDate: String(visitDate || "").slice(0, 10),
+  });
+}
+
 export async function finalizeConsult(
   visitId,
   actorId = null,
@@ -195,6 +209,7 @@ export async function finalizeConsult(
   {
     closedBySd = false,
     requireNextVisit = false,
+    requireLabPlan = false,
     consultantId = null,
     interactionReason = null,
     doctorDecides = false,
@@ -269,6 +284,16 @@ export async function finalizeConsult(
         throw Object.assign(new Error("Set the next visit in the Care plan before finalizing"), {
           status: 409,
           nextVisitMissing: true,
+        });
+      }
+    }
+
+    if (requireLabPlan) {
+      const problem = await labPlanProblemFor(client, visitId, visit.visit_date);
+      if (problem) {
+        throw Object.assign(new Error(`${LAB_PLAN_MESSAGES[problem]} in the Care plan`), {
+          status: 409,
+          labPlanMissing: true,
         });
       }
     }
@@ -459,7 +484,9 @@ export async function finalizePreview(visitId, db = pool) {
   );
 
   const { rows: plan } = await db.query(
-    `SELECT next_visit_date::text AS next_visit_date FROM giniflow_care_plans WHERE visit_id = $1`,
+    `SELECT next_visit_date::text AS next_visit_date, lab_at_gini,
+            lab_test_date::text AS lab_test_date
+       FROM giniflow_care_plans WHERE visit_id = $1`,
     [visitId],
   );
 
@@ -470,6 +497,12 @@ export async function finalizePreview(visitId, db = pool) {
   return {
     pendingTests,
     nextVisitDate: plan[0]?.next_visit_date || null,
+    labAtGini: plan[0]?.lab_at_gini ?? null,
+    labTestDate: plan[0]?.lab_test_date || null,
+    labPlanProblem: labPlanProblem({
+      labAtGini: plan[0]?.lab_at_gini ?? null,
+      labTestDate: plan[0]?.lab_test_date,
+    }),
     medicines: items.filter((i) => DISPENSABLE.includes(i.change_type)).length,
     stopped: items.filter((i) => i.change_type === "stopped").length,
     tests: orders.reduce((n, o) => n + o.tests, 0),
@@ -503,7 +536,10 @@ export async function finalizeCheck(visitId, db = pool) {
                 ORDER BY field) AS suggestions,
          (SELECT value ->> 'date' FROM giniflow_plan_suggestions
            WHERE visit_id = $1 AND status = 'proposed' AND field = 'next_visit'
-           ORDER BY created_at DESC LIMIT 1) AS suggested_next_visit`,
+           ORDER BY created_at DESC LIMIT 1) AS suggested_next_visit,
+         (SELECT value FROM giniflow_plan_suggestions
+           WHERE visit_id = $1 AND status = 'proposed' AND field = 'next_visit'
+           ORDER BY created_at DESC LIMIT 1) AS suggested_plan`,
       [visitId],
     ),
   ]);
@@ -514,6 +550,10 @@ export async function finalizeCheck(visitId, db = pool) {
     pendingTests: preview.pendingTests,
     nextVisitDate: state.suggested_next_visit || preview.nextVisitDate,
     nextVisitSuggested: !!state.suggested_next_visit,
+    labPlanProblem:
+      typeof state.suggested_plan?.labAtGini === "boolean"
+        ? labPlanProblem(state.suggested_plan)
+        : preview.labPlanProblem,
     pending: {
       rxProposals: state.rx_proposals,
       rxRows: state.rx_rows,

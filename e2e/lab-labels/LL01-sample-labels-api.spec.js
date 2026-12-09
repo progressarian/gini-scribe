@@ -104,10 +104,19 @@ test.describe.serial("LL01 sample labels: admin settings and collection-room pri
     const created = await call("lab_admin", "post", "/lab-labels/sample-types", {
       name: "LL01 Citrate",
       suffix: "c",
+      tubeHex: "#7b3fa0",
       defaultStickers: 2,
     });
     expect(created.status).toBe(200);
     expect(created.body.suffix).toBe("C");
+    expect(created.body.tubeHex).toBe("#7B3FA0");
+    const badHex = await call("lab_admin", "post", "/lab-labels/sample-types", {
+      name: "LL01 Bad colour",
+      suffix: "BC",
+      tubeHex: "purple",
+      defaultStickers: 1,
+    });
+    expect(badHex.status).toBe(400);
     const clash = await call("lab_admin", "post", "/lab-labels/sample-types", {
       name: "LL01 Clash",
       suffix: "S",

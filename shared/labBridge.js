@@ -50,5 +50,9 @@ export const RESULT_STATUS = Object.freeze({
 });
 
 export const BRIDGE_KEY_HEADER = "x-bridge-key";
-export const HOST_CODE_PATTERN = /^[A-Za-z0-9._-]{1,20}$/;
+export const HOST_CODE_PATTERN = /^[A-Za-z0-9._#%&()?/+*-]{1,30}$/;
+export const HOST_CODE_HINT = "Host code is 1–30 letters, digits or . _ - # % & ( ) ? / + *";
+export const NO_ORDER_REPLIES = Object.freeze(["no_order", "skip"]);
+export const MASKED_VALUE = /^[-+*]{2,}$/;
+export const BLOCKING_INSTRUMENT_FLAGS = Object.freeze(["A"]);
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9:._-]{8,128}$/;

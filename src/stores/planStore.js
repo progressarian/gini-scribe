@@ -3,6 +3,14 @@ import api from "../services/api.js";
 import { sa } from "../config/constants.js";
 import useAuthStore from "./authStore.js";
 
+export function resolveLabPlan({ labAtGini, labTestDate }, conData) {
+  if (labAtGini !== null && labAtGini !== undefined) return { labAtGini, labTestDate };
+  const saved = conData?.follow_up?.lab_at_gini;
+  return typeof saved === "boolean"
+    ? { labAtGini: saved, labTestDate: saved ? conData.follow_up.tests_due_date || "" : "" }
+    : { labAtGini: null, labTestDate: "" };
+}
+
 const usePlanStore = create((set, get) => ({
   // ── state ──
   planHidden: new Set(),
@@ -12,6 +20,8 @@ const usePlanStore = create((set, get) => ({
   medReconReasons: {},
   showMedCard: false,
   nextVisitDate: "",
+  labAtGini: null,
+  labTestDate: "",
   planAddMode: null,
   planAddText: "",
   planAddMed: { name: "", dose: "", frequency: "OD", timing: "Morning" },
@@ -45,6 +55,8 @@ const usePlanStore = create((set, get) => ({
     ),
   setShowMedCard: (val) => set({ showMedCard: val }),
   setNextVisitDate: (val) => set({ nextVisitDate: val }),
+  setLabPlan: ({ labAtGini, labTestDate }) =>
+    set({ labAtGini: labAtGini ?? null, labTestDate: labAtGini ? labTestDate || "" : "" }),
   setPlanAddMode: (val) => set({ planAddMode: val }),
   setPlanAddText: (val) => set({ planAddText: val }),
   setPlanAddMed: (val) => set({ planAddMed: val }),
@@ -75,6 +87,8 @@ const usePlanStore = create((set, get) => ({
       medReconReasons: {},
       showMedCard: false,
       nextVisitDate: "",
+      labAtGini: null,
+      labTestDate: "",
       planAddMode: null,
       planAddText: "",
       planAddMed: { name: "", dose: "", frequency: "OD", timing: "Morning" },

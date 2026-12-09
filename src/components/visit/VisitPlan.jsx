@@ -854,6 +854,14 @@ const VisitPlan = memo(function VisitPlan({
                 Next Visit Scheduled
               </div>
               <div className="nv-date">{fmtDateLong(followUp?.date) || "No follow-up date"}</div>
+              <div style={{ fontSize: 12, color: "#065f46", marginTop: 2 }}>
+                Lab tests at Gini:{" "}
+                {latestCon?.follow_up?.lab_at_gini === true
+                  ? `Yes · ${fmtDateLong(latestCon.follow_up.tests_due_date) || "date not set"}`
+                  : latestCon?.follow_up?.lab_at_gini === false
+                    ? "No"
+                    : "Not answered"}
+              </div>
             </div>
             <div style={{ display: "flex", gap: 7 }}>
               <button className="bx bx-g" onClick={onChangeFollowUp}>

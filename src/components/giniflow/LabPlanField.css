@@ -1,0 +1,73 @@
+.lab-plan {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lab-plan-legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3, #475569);
+}
+.lab-plan-hint {
+  font-weight: 400;
+  color: var(--ink4, #64748b);
+}
+.lab-plan-req {
+  font-style: normal;
+  color: var(--red, #dc2626);
+}
+.lab-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.lab-plan-choice,
+.lab-plan-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--ink, #0f172a);
+}
+.lab-plan-choice {
+  cursor: pointer;
+}
+.lab-plan-input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink, #0f172a);
+  background: var(--white, #fff);
+  border: 1px solid var(--bd, #cbd5e1);
+  border-radius: var(--r, 6px);
+  padding: 5px 8px;
+}
+.lab-plan-input:focus-visible,
+.lab-plan-choice input:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 1px;
+}
+.lab-plan.is-missing .lab-plan-input[aria-invalid="true"] {
+  border-color: var(--amb, #b45309);
+}
+.lab-plan-need,
+.lab-plan-warn {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lab-plan-need {
+  color: var(--amb, #b45309);
+}
+.lab-plan-warn {
+  color: var(--ink3, #475569);
+  font-weight: 600;
+}
+.lab-plan[disabled] {
+  opacity: 0.6;
+}

@@ -14,6 +14,7 @@ import AdviceSection from "./consult/AdviceSection";
 import RxTextSection from "./consult/RxTextSection";
 import LabsSection from "./consult/LabsSection";
 import PastPrescriptionsSection from "./consult/PastPrescriptionsSection";
+import VisitNotesSection from "../../components/visitNotes/VisitNotesSection";
 import CarePlanSection from "./consult/CarePlanSection";
 import { usePrescription, visitWriteKey } from "../../queries/hooks/useGiniflowPrescription";
 import FastPathBar from "./consult/FastPathBar";
@@ -70,6 +71,7 @@ const NAV = [
   { id: "s-complaints", label: "🗣 Symptoms / History" },
   { id: "s-labs", label: "📊 Labs & graphs" },
   { id: "s-past-rx", label: "🗂 Previous Rx" },
+  { id: "s-visit-notes", label: "📝 Visit notes" },
   { id: "s-rx", label: "💊 Prescription" },
   { id: "s-tests", label: "🔬 Tests" },
   { id: "s-procedures", label: "🩹 Procedures" },
@@ -652,6 +654,13 @@ export default function DoctorConsultPage() {
             visitId={visitId}
             patientName={consult.name}
             onToast={showToast}
+          />
+          <VisitNotesSection
+            key={`visit-notes-${consult.patientId}`}
+            patientId={consult.patientId}
+            patientName={consult.name}
+            variant="consult"
+            onError={showToast}
           />
           <RxParameterSection
             visitId={visitId}

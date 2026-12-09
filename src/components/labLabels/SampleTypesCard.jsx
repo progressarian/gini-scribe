@@ -10,10 +10,12 @@ import {
   useSetSampleTypeActive,
   useUpdateSampleType,
 } from "../../queries/hooks/useLabLabels";
-import { LABEL_LIMITS, SAMPLE_SUFFIX_PATTERN } from "../../../shared/labLabels";
+import TubeHexInput from "./TubeHexInput";
+import TubeSwatch from "./TubeSwatch";
+import { LABEL_LIMITS, SAMPLE_SUFFIX_PATTERN, TUBE_HEX_PATTERN } from "../../../shared/labLabels";
 import "./labLabels.css";
 
-const EMPTY = { name: "", suffix: "", tubeColour: "", defaultStickers: "1" };
+const EMPTY = { name: "", suffix: "", tubeColour: "", tubeHex: "", defaultStickers: "1" };
 
 const suffixTyped = (value) =>
   value
@@ -26,6 +28,9 @@ function problemsOf(draft) {
   if (draft.name.trim().length < 2) problems.name = "Enter the sample name, e.g. Serum";
   if (!SAMPLE_SUFFIX_PATTERN.test(draft.suffix)) {
     problems.suffix = "Use 1 to 6 capital letters or digits, e.g. S";
+  }
+  if (draft.tubeHex && !TUBE_HEX_PATTERN.test(draft.tubeHex)) {
+    problems.tubeHex = "Use # and 6 letters or digits, e.g. #7B3FA0";
   }
   const stickers = Number(draft.defaultStickers);
   if (
@@ -42,6 +47,7 @@ const bodyOf = (draft) => ({
   name: draft.name.trim(),
   suffix: draft.suffix,
   tubeColour: draft.tubeColour.trim() || null,
+  tubeHex: draft.tubeHex || null,
   defaultStickers: Number(draft.defaultStickers),
 });
 
@@ -82,6 +88,16 @@ function SampleTypeFields({ draft, setDraft, problems }) {
           placeholder="e.g. Red top"
           value={draft.tubeColour}
           onChange={set("tubeColour")}
+        />
+      </FormField>
+      <FormField
+        label="Tube colour code"
+        error={problems.tubeHex}
+        hint="Pick the colour or type its hex code"
+      >
+        <TubeHexInput
+          value={draft.tubeHex}
+          onChange={(tubeHex) => setDraft({ ...draft, tubeHex })}
         />
       </FormField>
       <FormField label="Stickers per tube" required error={problems.defaultStickers}>
@@ -193,7 +209,15 @@ function SampleTypeRow({ type, onToggle }) {
         <strong>{type.suffix}</strong>
       </td>
       <td data-label="Sample">{type.name}</td>
-      <td data-label="Tube">{type.tubeColour || "—"}</td>
+      <td data-label="Tube">
+        <span className="lbl-tube">
+          <TubeSwatch hex={type.tubeHex} />
+          <span>
+            {type.tubeColour || (type.tubeHex ? "" : "—")}
+            {type.tubeHex ? <span className="lbl-tube__hex">{type.tubeHex}</span> : null}
+          </span>
+        </span>
+      </td>
       <td data-label="Stickers">{type.defaultStickers}</td>
       <td data-label="Reports">{type.reportCount}</td>
       <td data-label="Status">
@@ -212,6 +236,7 @@ function SampleTypeRow({ type, onToggle }) {
               name: type.name,
               suffix: type.suffix,
               tubeColour: type.tubeColour || "",
+              tubeHex: type.tubeHex || "",
               defaultStickers: String(type.defaultStickers),
             })
           }

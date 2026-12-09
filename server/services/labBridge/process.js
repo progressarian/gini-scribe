@@ -52,6 +52,19 @@ async function mappingsFor(client, modelId, codes) {
   return byCode;
 }
 
+async function ignoredCodes(client, modelId) {
+  const { rows } = await client.query(
+    `SELECT host_code FROM lab_analyzer_ignored_codes WHERE model_id = $1`,
+    [modelId],
+  );
+  return new Set(rows.map((row) => row.host_code));
+}
+
+const noTubeReason = (sample) =>
+  sample.barcodeError
+    ? `The analyzer could not read the barcode (it sent ${sample.sampleId || "no number"})`
+    : `No tube with barcode ${sample.sampleId}`;
+
 async function orderedTestIds(client, tube) {
   if (!tube?.test_names?.length) return new Set();
   const byName = await catalogRowsFor(tube.test_names, {}, client);
@@ -89,9 +102,13 @@ const scaled = (result, map) => {
   return Number(result.numeric) * Number(map?.value_factor ?? 1);
 };
 
-async function insertQc(client, intake, sample, maps) {
-  let index = 0;
+async function insertQc(client, intake, sample, maps, ignored) {
+  let index = -1;
+  let stored = 0;
   for (const result of sample.results) {
+    index += 1;
+    if (ignored.has(result.code)) continue;
+    stored += 1;
     const candidates = maps.get(result.code) || [];
     const map = candidates.length === 1 ? candidates[0] : null;
     await client.query(
@@ -120,12 +137,11 @@ async function insertQc(client, intake, sample, maps) {
         measuredAt(sample, result),
       ],
     );
-    index += 1;
   }
-  return { qc: sample.results.length };
+  return { qc: stored };
 }
 
-async function insertPatientResults(client, intake, sample, maps) {
+async function insertPatientResults(client, intake, sample, maps, ignored) {
   const tube = await sampleFor(client, sample.sampleId);
   const ordered = await orderedTestIds(client, tube);
   const testIds = [...new Set([...maps.values()].flat().map((m) => String(m.lab_test_catalog_id)))];
@@ -146,10 +162,10 @@ async function insertPatientResults(client, intake, sample, maps) {
   let index = -1;
   for (const result of sample.results) {
     index += 1;
-    if (done.has(index)) continue;
+    if (done.has(index) || ignored.has(result.code)) continue;
     const picked = tube
       ? pickMapping(maps.get(result.code), ordered, result.code)
-      : { map: null, reason: `No tube with barcode ${sample.sampleId}` };
+      : { map: null, reason: noTubeReason(sample) };
     const { map, reason } = picked;
     const value = map ? scaled(result, map) : null;
     const range = map ? ranges.get(String(map.lab_test_catalog_id)) : null;
@@ -167,12 +183,12 @@ async function insertPatientResults(client, intake, sample, maps) {
          (intake_id, result_index, analyzer_id, accession_no, sample_id, lab_order_id, lab_case_no,
           patient_id, host_code, map_id, lab_test_catalog_id, value_text, value_numeric, comparator,
           qualitative, unit, instrument_flag, range_flag, ref_range, is_critical, alarms, is_rerun,
-          status, unmatched_reason, measured_at)
+          status, unmatched_reason, measured_at, sample_warnings)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                CASE WHEN $12::numeric IS NULL OR $13::numeric = 1 THEN $14
                     ELSE ($12::numeric * $13::numeric)::text END,
                CASE WHEN $12::numeric IS NULL THEN NULL ELSE $12::numeric * $13::numeric END,
-               $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+               $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
        ON CONFLICT (intake_id, result_index) DO NOTHING`,
       [
         intake.id,
@@ -201,6 +217,7 @@ async function insertPatientResults(client, intake, sample, maps) {
         reason ? "unmatched" : "pending",
         reason,
         measuredAt(sample, result),
+        sample.warnings ?? [],
       ],
     );
     if (rowCount) {
@@ -240,9 +257,10 @@ export function processIntake(intakeId, db = pool) {
       intake.model_id,
       sample.results.map((r) => r.code),
     );
+    const ignored = await ignoredCodes(client, intake.model_id);
     const outcome = sample.qc
-      ? await insertQc(client, intake, sample, maps)
-      : await insertPatientResults(client, intake, sample, maps);
+      ? await insertQc(client, intake, sample, maps, ignored)
+      : await insertPatientResults(client, intake, sample, maps, ignored);
     await client.query(
       `UPDATE lab_bridge_intake
           SET status = 'processed', processed_at = now(), attempts = attempts + 1, error = NULL

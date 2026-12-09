@@ -17,6 +17,7 @@ import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js"
 import { appointmentOrderedTests } from "./giniflow/visitOrderedTests.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
+import { refreshScribeCaseSheet } from "./caseSheet/scribeCaseSheet.js";
 
 const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
@@ -103,6 +104,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
   } = opts;
 
   if (!pid) throw new Error("savePrescriptionForVisit: missing patient id");
+  refreshScribeCaseSheet(pid, appointmentId);
   let data = await withAppointmentRxContext(pid, appointmentId, payload || {});
 
   let consultationId = consultationIdOverride;
@@ -489,6 +491,10 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     referralNote: rxText.referral ?? null,
     monitoringNote: floorNextVisit?.monitoringNote ?? null,
     needsAdmission: !!floorNextVisit?.needsAdmission,
+    labPlan:
+      floorNextVisit?.labAtGini == null
+        ? null
+        : { labAtGini: floorNextVisit.labAtGini, labTestDate: floorNextVisit.labTestDate },
     floorTests,
     activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
     latestVitals,

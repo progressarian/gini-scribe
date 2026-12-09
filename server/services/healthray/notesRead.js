@@ -4,6 +4,15 @@ import { columnReady } from "../slots/readiness.js";
 
 export const NOTES_READ_STATUSES = ["read", "skipped_date_mismatch", "empty", "failed"];
 export const RX_NOTES_FALLBACK_MIN = 10;
+export const SCRIBE_NOTES_STATUS = "scribe";
+
+export const SCRIBE_NOTES_SQL = (a) => `(
+  ${a}.notes_read_status IS NOT DISTINCT FROM '${SCRIBE_NOTES_STATUS}'
+  AND ${a}.notes_read_hash IS NOT DISTINCT FROM md5(COALESCE(${a}.healthray_clinical_notes, ''))
+)`;
+
+export const HEALTHRAY_NOTES_SQL = (a) =>
+  `(${a}.healthray_clinical_notes IS NOT NULL AND NOT ${SCRIBE_NOTES_SQL(a)})`;
 
 const markerReady = columnReady("appointments", "notes_read_status");
 

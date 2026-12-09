@@ -20,6 +20,7 @@ import Badge from "../components/Badge.jsx";
 import PlanBlock from "../components/PlanSection.jsx";
 import EditText from "../components/EditText.jsx";
 import RemoveBtn from "../components/RemoveBtn.jsx";
+import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
 
 export default function PlanPage() {
   const navigate = useNavigate();
@@ -2851,6 +2852,7 @@ export default function PlanPage() {
                         </span>
                       )}
                     </div>
+                    <ScribeLabPlan nextVisitDate={nextVisitDate} />
                     {(
                       conData?.follow_up?.tests_to_bring ||
                       conData?.investigations_ordered ||

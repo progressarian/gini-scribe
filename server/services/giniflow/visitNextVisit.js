@@ -19,6 +19,8 @@ const NEXT_VISIT_SQL = `
          COALESCE(NULLIF(btrim(cp.monitoring_note), ''),
                   NULLIF(btrim(s.value->>'monitoringNote'), '')) AS monitoring_note,
          ${NEEDS_ADMISSION_SQL("v")} AS needs_admission,
+         COALESCE(cp.lab_at_gini, (s.value->>'labAtGini')::boolean) AS lab_at_gini,
+         COALESCE(cp.lab_test_date::text, NULLIF(s.value->>'labTestDate', '')) AS lab_test_date,
          ARRAY(
            SELECT t.test_name
              FROM giniflow_lab_orders o
@@ -57,7 +59,8 @@ export async function appointmentNextVisit(appointmentId, db = pool) {
     !tests.length &&
     !row.smbg &&
     !row.monitoring_note &&
-    !row.needs_admission
+    !row.needs_admission &&
+    row.lab_at_gini == null
   )
     return null;
   return {
@@ -66,5 +69,7 @@ export async function appointmentNextVisit(appointmentId, db = pool) {
     smbg: !!row.smbg,
     monitoringNote: (row.smbg && row.monitoring_note) || null,
     needsAdmission: !!row.needs_admission,
+    labAtGini: row.lab_at_gini ?? null,
+    labTestDate: row.lab_at_gini ? row.lab_test_date || null : null,
   };
 }

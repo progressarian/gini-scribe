@@ -10,13 +10,20 @@ export default function EditNextVisit({ visitId, fromDate, saved, onToast }) {
     setValue(saved);
   }, [visitId]);
 
-  const change = (next) => {
+  const send = (next) => {
     setValue(next);
     save.mutate(
-      { nextVisitDate: next.date || null, nextVisitInterval: next.interval || null },
+      {
+        nextVisitDate: next.date || null,
+        nextVisitInterval: next.interval || null,
+        labAtGini: next.labAtGini ?? null,
+        labTestDate: next.labAtGini ? next.labTestDate || null : null,
+      },
       { onError: (e) => onToast?.(e?.response?.data?.error || "The next visit was not saved") },
     );
   };
+
+  const change = (next) => send({ ...value, ...next });
 
   return (
     <div className="dp-sec">
@@ -30,6 +37,8 @@ export default function EditNextVisit({ visitId, fromDate, saved, onToast }) {
         date={value?.date || ""}
         required
         onChange={change}
+        labPlan={{ labAtGini: value?.labAtGini ?? null, labTestDate: value?.labTestDate || "" }}
+        onLabPlanChange={change}
       />
     </div>
   );

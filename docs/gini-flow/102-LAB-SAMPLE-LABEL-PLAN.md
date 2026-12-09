@@ -32,10 +32,15 @@ never changes once it is made (`giniflow_lab_samples.accession_no` is unique).
 
 1. **HealthRay case:** HealthRay's own accessions (`raw_list_json.sample_accessions_new`) decide,
    matched by `case_report_id`.
-2. **Gini order:** test → report (`labCatalog.reportIdsFor`) → `lab_report_sample_types`. A report
-   can need several tubes; HOMA IR needs both Serum and Fluoride.
+2. **Gini order:** the test's own `lab_test_sample_types` row (Settings → Lab → Tests → sample
+   type) wins; otherwise test → report (`labCatalog.reportIdsFor`) → `lab_report_sample_types`. A
+   report can need several tubes; HOMA IR needs both Serum and Fluoride.
 3. **Otherwise** the technician chooses in the dialog. The choice is saved with origin `manual` and
-   kept on later refreshes.
+   kept on later refreshes. "Use this tube next time" also writes it to `lab_test_sample_types`
+   (audited as `test_sample_type`) when the test is in `giniflow_test_catalog`.
+4. **Moving a test** in the dialog ("Change a test's tube") stores a `manual` entry on the new tube;
+   a manual placement overrides every automatic one for that case, and an emptied, never-printed
+   tube is removed.
 
 Preparing is idempotent:
 
@@ -43,7 +48,7 @@ Preparing is idempotent:
 - a new test adds only the missing tube
 - a cancelled test removes its tube only if that tube was never printed
 
-## Settings → Sample labels (admin, lab admin: `LAB_ANALYZER_CONFIG`)
+## Settings → Lab → Sample labels (admin, lab admin: `LAB_ANALYZER_CONFIG`)
 
 - **Label layout:** size in mm, font size, fields to print, floor case prefix, longest barcode,
   plus a live preview and a test print. The preview uses a made-up patient.
@@ -61,6 +66,7 @@ Migration `2027-02-23_lab_sample_labels.sql`:
 
 - `lab_sample_types`
 - `lab_report_sample_types`
+- `lab_test_sample_types` (migration `2027-02-27_lab_test_sample_types.sql`)
 - `lab_label_settings` (one row)
 - `lab_floor_case_seq`
 - `giniflow_lab_orders.case_no`

@@ -18,7 +18,13 @@ const EMPTY = {
   supportsHostQuery: false,
   maxBarcodeLength: "13",
   queryTimeoutS: "10",
+  noOrderReply: "no_order",
 };
+
+const NO_ORDER_OPTIONS = [
+  { value: "no_order", label: "Tell it there is no order (it may run its default tests)" },
+  { value: "skip", label: "Tell it not to sample the tube" },
+];
 
 const codeTyped = (value) =>
   value
@@ -52,6 +58,7 @@ const bodyOf = (draft) => ({
   supportsHostQuery: draft.supportsHostQuery,
   maxBarcodeLength: Number(draft.maxBarcodeLength),
   queryTimeoutS: Number(draft.queryTimeoutS),
+  noOrderReply: draft.noOrderReply,
 });
 
 function ModelEditor({ model, drivers, onDone }) {
@@ -65,6 +72,7 @@ function ModelEditor({ model, drivers, onDone }) {
           supportsHostQuery: model.supportsHostQuery,
           maxBarcodeLength: String(model.maxBarcodeLength),
           queryTimeoutS: String(model.queryTimeoutS),
+          noOrderReply: model.noOrderReply || "no_order",
         }
       : EMPTY,
   );
@@ -171,6 +179,18 @@ function ModelEditor({ model, drivers, onDone }) {
           />
           Can ask Scribe for orders (host query)
         </label>
+        {draft.supportsHostQuery ? (
+          <FormField
+            label="When Scribe has no order for a tube"
+            hint="A cancelled tube is always told not to be sampled"
+          >
+            <Dropdown
+              value={draft.noOrderReply}
+              options={NO_ORDER_OPTIONS}
+              onChange={(noOrderReply) => setDraft({ ...draft, noOrderReply })}
+            />
+          </FormField>
+        ) : null}
       </div>
       {error ? (
         <p className="bill-dialog__error" role="alert">

@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_models (
   supports_host_query  BOOLEAN NOT NULL DEFAULT FALSE,
   max_barcode_length   INTEGER NOT NULL DEFAULT 13 CHECK (max_barcode_length BETWEEN 4 AND 40),
   query_timeout_s      INTEGER NOT NULL DEFAULT 10 CHECK (query_timeout_s BETWEEN 2 AND 120),
+  no_order_reply       TEXT NOT NULL DEFAULT 'no_order' CHECK (no_order_reply IN ('no_order', 'skip')),
   settings             JSONB NOT NULL DEFAULT '{}'::jsonb,
   is_active            BOOLEAN NOT NULL DEFAULT TRUE,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -83,7 +84,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS lab_analyzers_active_port
 CREATE TABLE IF NOT EXISTS lab_analyzer_test_map (
   id                   SERIAL PRIMARY KEY,
   model_id             INTEGER NOT NULL REFERENCES lab_analyzer_models(id),
-  host_code            TEXT NOT NULL CHECK (host_code ~ '^[A-Za-z0-9._-]{1,20}$'),
+  host_code            TEXT NOT NULL CHECK (host_code ~ '^[A-Za-z0-9._#%&()?/+*-]{1,30}$'),
   machine_code         TEXT,
   lab_test_catalog_id  BIGINT NOT NULL REFERENCES lab_test_catalog(id),
   unit                 TEXT,
@@ -106,6 +107,16 @@ CREATE INDEX IF NOT EXISTS lab_analyzer_test_map_code
   ON lab_analyzer_test_map (model_id, host_code) WHERE is_active;
 CREATE INDEX IF NOT EXISTS lab_analyzer_test_map_test
   ON lab_analyzer_test_map (lab_test_catalog_id) WHERE is_active;
+
+CREATE TABLE IF NOT EXISTS lab_analyzer_ignored_codes (
+  id                   SERIAL PRIMARY KEY,
+  model_id             INTEGER NOT NULL REFERENCES lab_analyzer_models(id),
+  host_code            TEXT NOT NULL CHECK (host_code ~ '^[A-Za-z0-9._#%&()?/+*-]{1,30}$'),
+  reason               TEXT,
+  created_by           INTEGER REFERENCES doctors(id),
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (model_id, host_code)
+);
 
 CREATE TABLE IF NOT EXISTS lab_bridge_intake (
   id               BIGSERIAL PRIMARY KEY,
@@ -147,6 +158,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_results (
   ref_range            TEXT,
   is_critical          BOOLEAN NOT NULL DEFAULT FALSE,
   alarms               TEXT[] NOT NULL DEFAULT '{}',
+  sample_warnings      TEXT[] NOT NULL DEFAULT '{}',
   is_rerun             BOOLEAN NOT NULL DEFAULT FALSE,
   status               TEXT NOT NULL DEFAULT 'pending'
                          CHECK (status IN ('pending', 'superseded', 'verified', 'rejected', 'unmatched')),
@@ -159,7 +171,7 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_results (
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (intake_id, result_index),
   CHECK (status <> 'unmatched' OR unmatched_reason IS NOT NULL),
-  CHECK (status = 'unmatched' OR map_id IS NOT NULL)
+  CHECK (status IN ('unmatched', 'rejected') OR map_id IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS lab_analyzer_results_pending

@@ -8,6 +8,7 @@ import { buildVisitLabContext } from "../services/visitLabContext.js";
 import { computeCarePhase } from "../utils/carePhase.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { datedFollowUp } from "../../shared/followUp.js";
+import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
 const router = Router();
 
@@ -702,7 +703,7 @@ router.get("/patients/:id/summary", async (req, res) => {
             )
           : pool.query(
               `SELECT id, compliance, biomarkers, healthray_follow_up, follow_up_with, healthray_investigations FROM appointments
-               WHERE patient_id=$1 AND healthray_clinical_notes IS NOT NULL
+               WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}
                ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
               [pid],
             ),

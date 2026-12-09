@@ -1,3 +1,5 @@
+import { LAB_PLAN_MESSAGES } from "../../shared/followUp.js";
+
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 const SUGGESTION_LABEL = {
@@ -33,6 +35,7 @@ export function finalizeChecklist(check, { canFinalize = false, unsent = [] } = 
   const gate = canFinalize ? blockers : warnings;
 
   if (!check.nextVisitDate) gate.push("Set the next visit");
+  if (check.labPlanProblem) gate.push(LAB_PLAN_MESSAGES[check.labPlanProblem]);
   if (check.pending.rxProposals)
     gate.push(
       `${plural(check.pending.rxProposals, "suggestion")} to the doctor still open — withdraw it, or add the medicine to the prescription`,

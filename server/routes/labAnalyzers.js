@@ -7,6 +7,7 @@ import {
   labActiveSchema,
   labAnalyzerCodeImportSchema,
   labAnalyzerCodeSaveSchema,
+  labAnalyzerIgnoreSchema,
   labAnalyzerModelSaveSchema,
   labAnalyzerSaveSchema,
   labBridgeSaveSchema,
@@ -19,6 +20,11 @@ import {
   setBridgeActive,
   updateBridge,
 } from "../services/labBridge/admin/bridges.js";
+import {
+  ignoreCodes,
+  listIgnoredCodes,
+  unignoreCode,
+} from "../services/labBridge/admin/ignored.js";
 import {
   createAnalyzer,
   listAnalyzers,
@@ -181,6 +187,23 @@ router.post(
   `${BASE}/codes/:id${ID}/retire`,
   gate,
   route("Analyzer code retire", (req) => retireCode(id(req), actor(req))),
+);
+
+router.get(
+  `${BASE}/models/:id${ID}/ignored`,
+  gate,
+  route("Ignored analyzer codes", (req) => listIgnoredCodes(id(req))),
+);
+router.post(
+  `${BASE}/models/:id${ID}/ignored`,
+  gate,
+  validate(labAnalyzerIgnoreSchema),
+  route("Ignore analyzer codes", (req) => ignoreCodes(id(req), req.body, actor(req))),
+);
+router.delete(
+  `${BASE}/ignored/:id${ID}`,
+  gate,
+  route("Stop ignoring analyzer code", (req) => unignoreCode(id(req), actor(req))),
 );
 
 router.post(

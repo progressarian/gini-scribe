@@ -5,7 +5,7 @@ import { CAPABILITIES as CAP } from "../../../shared/permissions.js";
 const KEY_PREFIX = "lab-bridge:";
 const OFFLINE_AFTER = "5 minutes";
 const REVIEW_WAIT = "30 minutes";
-const SETUP_LINK = "/settings/lab-analyzers";
+const SETUP_LINK = "/settings/lab/analyzers";
 const REVIEW_LINK = "/giniflow/station/lab?view=analyzer";
 
 export async function monitorBridges(db = pool) {

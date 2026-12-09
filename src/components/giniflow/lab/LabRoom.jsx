@@ -1654,6 +1654,10 @@ export default function LabRoom({ room = null }) {
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.LAB_ANALYZER_REVIEW,
   );
+  const canIgnoreAnalyzerCodes = hasCapability(
+    useAuthStore((st) => st.currentDoctor?.role),
+    CAP.LAB_ANALYZER_CONFIG,
+  );
   const analyzerCounts = useAnalyzerReview({ enabled: canReviewAnalyzers }).data?.counts;
   const analyzerWaiting = analyzerCounts ? analyzerCounts.pending + analyzerCounts.unmatched : null;
   const cancelled = useCancelledTests("lab").data;
@@ -2261,7 +2265,7 @@ export default function LabRoom({ room = null }) {
               }
             />
           ) : view === "analyzer" && canReviewAnalyzers ? (
-            <AnalyzerReviewPanel onToast={showToast} />
+            <AnalyzerReviewPanel onToast={showToast} canIgnore={canIgnoreAnalyzerCodes} />
           ) : view === "releases" && canSeeReleases ? (
             <ReportReleasesPage live={false} canDecide={canDecideReleases} />
           ) : view === "cancelled" ? (

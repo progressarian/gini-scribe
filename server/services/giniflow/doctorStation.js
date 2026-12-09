@@ -645,7 +645,8 @@ export async function getConsult(visitId, db = pool) {
     ),
     db.query(
       `SELECT treatment, lifestyle, internal_note, next_visit_date::text AS next_visit_date,
-              next_visit_interval, goals, smbg, monitoring_note, needs_admission, updated_at
+              next_visit_interval, goals, smbg, monitoring_note, needs_admission,
+              lab_at_gini, lab_test_date::text AS lab_test_date, updated_at
          FROM giniflow_care_plans WHERE visit_id = $1`,
       [visitId],
     ),
@@ -966,8 +967,10 @@ async function writeCarePlan(db, visitId, plan, actorId) {
   const { rows } = await db.query(
     `INSERT INTO giniflow_care_plans
        (visit_id, treatment, lifestyle, internal_note, next_visit_date,
-        next_visit_interval, goals, source, authored_by, smbg, monitoring_note, needs_admission)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false),NULLIF(btrim($11::text), ''),COALESCE($12, false))
+        next_visit_interval, goals, source, authored_by, smbg, monitoring_note, needs_admission,
+        lab_at_gini, lab_test_date)
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false),NULLIF(btrim($11::text), ''),COALESCE($12, false),
+             $13::boolean, CASE WHEN $13::boolean IS FALSE THEN NULL ELSE $14::date END)
      ON CONFLICT (visit_id) DO UPDATE
         SET treatment = EXCLUDED.treatment,
             lifestyle = EXCLUDED.lifestyle,
@@ -977,6 +980,9 @@ async function writeCarePlan(db, visitId, plan, actorId) {
             goals = EXCLUDED.goals,
             smbg = COALESCE($10, giniflow_care_plans.smbg),
             needs_admission = COALESCE($12, giniflow_care_plans.needs_admission),
+            lab_at_gini = CASE WHEN $15::boolean THEN $13::boolean ELSE giniflow_care_plans.lab_at_gini END,
+            lab_test_date = CASE WHEN NOT $15::boolean THEN giniflow_care_plans.lab_test_date
+                                 WHEN $13::boolean IS TRUE THEN $14::date ELSE NULL END,
             monitoring_note = CASE WHEN $11::text IS NULL THEN giniflow_care_plans.monitoring_note
                                    ELSE NULLIF(btrim($11::text), '') END,
             source = EXCLUDED.source,
@@ -996,6 +1002,9 @@ async function writeCarePlan(db, visitId, plan, actorId) {
       typeof plan.smbg === "boolean" ? plan.smbg : null,
       typeof plan.monitoringNote === "string" ? plan.monitoringNote : null,
       typeof plan.needsAdmission === "boolean" ? plan.needsAdmission : null,
+      typeof plan.labAtGini === "boolean" ? plan.labAtGini : null,
+      plan.labAtGini === true ? plan.labTestDate || null : null,
+      plan.labAtGini !== undefined,
     ],
   );
   return rows[0];

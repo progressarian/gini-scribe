@@ -1,0 +1,20 @@
+host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id
+WBC,WBC,TLC (Total Leucocyte Count),/mm3,1000,,,153729
+RBC,RBC,RBC Count,mill/mm3,1,,,153730
+HGB,HGB,Hemoglobin (Hb),g/dL,1,,,143014
+HCT,HCT,Packed Cell Volume,%,1,,,153731
+MCV,MCV,MCV,fL,1,,,153732
+MCH,MCH,MCH,pg,1,,,153733
+MCHC,MCHC,MCHC,g/dL,1,,,153734
+PLT,PLT,Platelet Count,thou/mm3,1,,,142950
+RDW-CV,RDW-CV,Red Cell Distribution Width - CV,%,1,,,153735
+MPV,MPV,Mean Platelet Volume (MPV),fL,1,,,153736
+NEUT%,NEUT%,Neutrophil,%,1,,,153738
+LYMPH%,LYMPH%,Lymphocyte,%,1,,,153739
+MONO%,MONO%,Monocytes,%,1,,,153740
+EO%,EO%,Eosinophils,%,1,,,153741
+BASO%,BASO%,Basophils,%,1,,,153742
+NEUT#,NEUT#,Absolute Neutrophil Count,x 10^3/ul,1,,,153743
+LYMPH#,LYMPH#,Absolute Lymphocyte count,x 10^3/ul,1,,,153744
+EO#,EO#,Absolute Eosinophil count,x 10^3/ul,1,,,153745
+MONO#,MONO#,Absolute Monocyte count,x 10^3/ul,1,,,153746
