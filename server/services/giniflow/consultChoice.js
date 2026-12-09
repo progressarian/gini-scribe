@@ -5,8 +5,15 @@ import {
   isConsultStop,
   keepsForChoice,
 } from "../../../shared/directConsult.js";
-import { defaultPlan, getJourney, VISIT_DIRECT_CONSULT_SQL } from "./journey.js";
-import { returnToQueue } from "./statusEngine.js";
+import {
+  bookedWithOtherDoctors,
+  chiefConsultChoice,
+  defaultPlan,
+  getJourney,
+  VISIT_DIRECT_CONSULT_SQL,
+} from "./journey.js";
+import { advanceStatus, returnToQueue } from "./statusEngine.js";
+import { chainIndex, isChainStatus } from "../../../shared/giniflowStatus.js";
 
 export const CONSULT_TYPE_CHANGED = "consult_type_changed";
 const SEEN_BY_DOCTOR = ["with_sd", "with_doctor"];
@@ -124,6 +131,76 @@ async function settleStatus(client, visitId, { status, choice, from, actorId, ac
   return toStatus;
 }
 
+const blockAnchor = (steps, consultStops) => {
+  const near = consultStops.length
+    ? consultStops
+    : steps.filter((s) => ["with_rx", "dispensed"].includes(s.chainStatus));
+  return near.length
+    ? Math.min(...near.map((s) => s.order))
+    : Math.max(0, ...steps.map((s) => s.order)) + 1;
+};
+
+async function swapConsultStops(client, visitId, visit, steps, choice) {
+  const wanted = await stopsFor(client, visit, choice);
+  const consultStops = steps.filter(isConsultStop);
+  const current = consultStops.filter((s) => s.status !== "skipped");
+  const wantedIds = new Set(wanted.map((p) => p.catalogId));
+  const removed = consultStops.filter((s) => !wantedIds.has(s.catalogId));
+  const revived = consultStops.filter((s) => s.status === "skipped" && wantedIds.has(s.catalogId));
+  const added = wanted.filter((p) => !consultStops.some((s) => s.catalogId === p.catalogId));
+  const anchorOrder = blockAnchor(steps, current.length ? current : consultStops);
+
+  if (removed.length)
+    await client.query(`DELETE FROM giniflow_visit_steps WHERE id = ANY($1::uuid[])`, [
+      removed.map((s) => s.stepId),
+    ]);
+  if (revived.length)
+    await client.query(
+      `UPDATE giniflow_visit_steps SET status = 'pending', started_at = NULL, completed_at = NULL
+        WHERE id = ANY($1::uuid[])`,
+      [revived.map((s) => s.stepId)],
+    );
+  const addedIds = await insertStops(client, visitId, added);
+  const blockIds = wanted.map(
+    (p) =>
+      consultStops.find((s) => s.catalogId === p.catalogId)?.stepId ??
+      addedIds[added.findIndex((a) => a.catalogId === p.catalogId)],
+  );
+  await placeBlock(client, visitId, blockIds, anchorOrder);
+  if (visit.assigned_doctor_id)
+    await client.query(
+      `UPDATE giniflow_visit_steps SET assigned_staff_id = $2, assigned_staff_name = $3
+        WHERE visit_id = $1 AND chain_status = 'with_doctor' AND status = 'pending'`,
+      [visitId, String(visit.assigned_doctor_id), visit.doctor_name],
+    );
+
+  const minutes = (list) => list.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  const removedLive = removed.filter((s) => s.status !== "skipped");
+  await client.query(
+    `UPDATE giniflow_visits
+        SET planned_total_min = GREATEST(0, COALESCE(planned_total_min, 0) + $2), updated_at = NOW()
+      WHERE id = $1`,
+    [visitId, minutes(added) + minutes(revived) - minutes(removedLive)],
+  );
+  return { removed: removedLive, added: [...added, ...revived] };
+}
+
+async function auditConsultChange(client, visitId, details, actorId) {
+  await client.query(
+    `INSERT INTO audit_log (doctor_id, action, entity_type, details)
+     VALUES ($1, 'giniflow_consult_type_changed', 'giniflow_visit', $2)`,
+    [
+      actorId,
+      JSON.stringify({
+        visitId,
+        ...details,
+        removed: details.removed.map((s) => s.name),
+        added: details.added.map((p) => p.name),
+      }),
+    ],
+  );
+}
+
 async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRole }) {
   const visit = await lockVisit(client, visitId);
   if (visit.online)
@@ -143,34 +220,7 @@ async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRo
   const from = consultChoiceOf(steps);
   if (from === choice) return null;
 
-  const wanted = await stopsFor(client, visit, choice);
-  const current = steps.filter((s) => s.status !== "skipped" && isConsultStop(s));
-  const wantedIds = new Set(wanted.map((p) => p.catalogId));
-  const currentIds = new Set(current.map((s) => s.catalogId));
-  const removed = current.filter((s) => !wantedIds.has(s.catalogId));
-  const added = wanted.filter((p) => !currentIds.has(p.catalogId));
-  const anchorOrder = Math.min(...current.map((s) => s.order));
-
-  if (removed.length)
-    await client.query(`DELETE FROM giniflow_visit_steps WHERE id = ANY($1::uuid[])`, [
-      removed.map((s) => s.stepId),
-    ]);
-  const addedIds = await insertStops(client, visitId, added);
-  const blockIds = wanted.map(
-    (p) =>
-      current.find((s) => s.catalogId === p.catalogId)?.stepId ??
-      addedIds[added.findIndex((a) => a.catalogId === p.catalogId)],
-  );
-  await placeBlock(client, visitId, blockIds, anchorOrder);
-
-  const minutes = (list) => list.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
-  await client.query(
-    `UPDATE giniflow_visits
-        SET planned_total_min = GREATEST(0, COALESCE(planned_total_min, 0) + $2), updated_at = NOW()
-      WHERE id = $1`,
-    [visitId, minutes(added) - minutes(removed)],
-  );
-
+  const { removed, added } = await swapConsultStops(client, visitId, visit, steps, choice);
   const statusTo = await settleStatus(client, visitId, {
     status: visit.current_status,
     choice,
@@ -178,24 +228,91 @@ async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRo
     actorId,
     actorRole,
   });
-
-  await client.query(
-    `INSERT INTO audit_log (doctor_id, action, entity_type, details)
-     VALUES ($1, 'giniflow_consult_type_changed', 'giniflow_visit', $2)`,
-    [
-      actorId,
-      JSON.stringify({
-        visitId,
-        from,
-        to: choice,
-        removed: removed.map((s) => s.name),
-        added: added.map((p) => p.name),
-        statusFrom: visit.current_status,
-        statusTo,
-      }),
-    ],
+  await auditConsultChange(
+    client,
+    visitId,
+    { from, to: choice, removed, added, statusFrom: visit.current_status, statusTo },
+    actorId,
   );
   return { from, to: choice };
+}
+
+const CHIEF_WAITS = ["vitals_done", "sd_pending"];
+
+const choiceForConsultant = async (client, visitId, visit, from) => {
+  if (!visit.chief_step || visit.direct_consult) return "consultant";
+  if (from === "both" || from === "chief") return from;
+  if (visit.online) return "chief";
+  return chiefConsultChoice(await bookedWithOtherDoctors(client, visitId));
+};
+
+export async function routeToConsultantIn(client, visitId, { actorId = null } = {}) {
+  const visit = await lockVisit(client, visitId);
+  const { steps } = await getJourney(visitId, client);
+  if (!steps.length) return null;
+  const open =
+    isChainStatus(visit.current_status) &&
+    chainIndex(visit.current_status) <= chainIndex("ready_for_doctor");
+  if (!open) return null;
+  const from = consultChoiceOf(steps);
+  const choice = await choiceForConsultant(client, visitId, visit, from);
+  const hasDoctorStop = steps.some(
+    (s) => s.status !== "skipped" && isConsultStop(s) && s.chainStatus === "with_doctor",
+  );
+  if (from === choice && (choice === "chief" || hasDoctorStop)) {
+    if (visit.assigned_doctor_id)
+      await client.query(
+        `UPDATE giniflow_visit_steps SET assigned_staff_id = $2, assigned_staff_name = $3
+          WHERE visit_id = $1 AND chain_status = 'with_doctor' AND status = 'pending'`,
+        [visitId, String(visit.assigned_doctor_id), visit.doctor_name],
+      );
+    return null;
+  }
+
+  const { removed, added } = await swapConsultStops(client, visitId, visit, steps, choice);
+  const statusTo =
+    choice === "consultant" && CHIEF_WAITS.includes(visit.current_status)
+      ? await skipToConsultantQueue(client, visitId, visit.current_status)
+      : await settleStatus(client, visitId, {
+          status: visit.current_status,
+          choice,
+          from,
+          actorId,
+          actorRole: "system",
+        });
+  await auditConsultChange(
+    client,
+    visitId,
+    {
+      from,
+      to: choice,
+      reason: "consultant_changed",
+      removed,
+      added,
+      statusFrom: visit.current_status,
+      statusTo,
+    },
+    actorId,
+  );
+  return { from, to: choice };
+}
+
+async function skipToConsultantQueue(client, visitId, fromStatus) {
+  await client.query("SAVEPOINT straight_to_consultant");
+  try {
+    await advanceStatus(client, {
+      visitId,
+      toStatus: "ready_for_doctor",
+      actorRole: "system",
+      allowSkip: true,
+      meta: { reason: "consultant_has_no_chief_step", after: fromStatus },
+    });
+    await client.query("RELEASE SAVEPOINT straight_to_consultant");
+    return "ready_for_doctor";
+  } catch {
+    await client.query("ROLLBACK TO SAVEPOINT straight_to_consultant");
+    return fromStatus;
+  }
 }
 
 export async function changeConsultChoice(visitId, choices, db = pool) {

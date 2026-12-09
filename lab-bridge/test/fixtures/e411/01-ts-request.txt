@@ -1,0 +1,4 @@
+# e 411 manual: inquiry for sample 000004, sequence 40, disk 0, position 5
+H|\^&|||cobas-e411^1|||||host|TSREQ^REAL|P|1
+Q|1|^^000004^40^0^5^^S1^SC||ALL||||||||O
+L|1|N

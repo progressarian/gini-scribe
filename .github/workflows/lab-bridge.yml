@@ -1,0 +1,25 @@
+name: Lab Bridge
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["lab-bridge/**", ".github/workflows/lab-bridge.yml"]
+  pull_request:
+    paths: ["lab-bridge/**", ".github/workflows/lab-bridge.yml"]
+
+jobs:
+  test:
+    name: ASTM library + simulator (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ["20", "22"]
+    defaults:
+      run:
+        working-directory: lab-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test

@@ -1,0 +1,8 @@
+# c 311 manual §22 (4): control sample (action code Q, sample type QC)
+H|\^&|||cobas c 311^1|||||host|RSUPL^REAL|P|1
+P|1
+O|1| 17222200 |10096^30085^085^^QC^SC|^^^672^|||||||Q||||1|||||||20051220104418|||F
+C|1|I|^^^^|G
+R|1|^^^10/|1.26|ulU/mL||L||F||admin|||P1
+C|1|I|45|I
+L|1|N

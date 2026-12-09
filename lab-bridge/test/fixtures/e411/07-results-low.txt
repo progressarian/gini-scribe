@@ -1,0 +1,7 @@
+# e 411 manual: result below normal range with data alarm 48
+H|\^&|||cobas-e411^1|||||host|RSUPL^REAL|P|1
+P|1
+O|1|000002|3^0007^2^^S1^SC|^^^10^|R||||||N||||1|||||||20051220104418|||F
+R|1|^^^10//not|0.163|ulU/ml||L||F||admin|||E1
+C|1|I|48|I
+L|1|N

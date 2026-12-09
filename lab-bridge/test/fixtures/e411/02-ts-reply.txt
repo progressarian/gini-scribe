@@ -1,0 +1,5 @@
+# e 411 manual: host replies three tests for sample 000004
+H|\^&|||host^1|||||cobas-e411|TSDWN^REPLY|P|1
+P|1
+O|1|000004|40^0^5^^S1^SC|^^^10^\^^^30^2\^^^40^|R||||||A||||1||||||||||O
+L|1|N

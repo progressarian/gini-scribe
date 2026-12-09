@@ -1329,6 +1329,73 @@
   max-height: 210px;
   overflow-y: auto;
 }
+.gf.gf-layer {
+  flex: none;
+  min-height: 0;
+  background: none;
+  overflow: visible;
+  display: block;
+}
+.gf .pc-menu.consult {
+  position: static;
+  width: 248px;
+  height: min(420px, calc(100vh - 16px));
+  max-height: none;
+  overflow: hidden;
+  padding: 4px;
+}
+.gf .pcm-search {
+  padding: 2px 4px 4px;
+}
+.gf .pcm-search input {
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--bd2);
+  border-radius: 5px;
+}
+.gf .pcm-search input:focus-visible {
+  outline: 2px solid var(--tl);
+  outline-offset: 0;
+  border-color: var(--tl);
+}
+.gf .pcm-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gf .pc-menu.consult .pcm-item {
+  flex: none;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.gf .pc-menu.consult .pcm-load {
+  font-size: 11px;
+}
+.gf .pcm-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gf .pcm-foot {
+  flex: none;
+  border-top: 1px solid var(--bd);
+  margin-top: 2px;
+}
+.gf .pc-menu.consult .pcm-note {
+  font-size: 11px;
+}
+.gf .pc-menu.consult .pcm-apply {
+  padding: 7px 8px;
+  font-size: 12px;
+}
 .gf .pcm-load {
   margin-left: auto;
   font-family: var(--fm);

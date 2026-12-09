@@ -1,0 +1,45 @@
+import pool from "../../config/db.js";
+import { httpError } from "../billing/transaction.js";
+import { enqueue } from "../jobs/index.js";
+import { JOBS, QUEUES } from "../jobs/queues.js";
+
+export const processJobId = (intakeId) => `intake-${intakeId}`;
+
+export async function queueIntake(intakeId) {
+  try {
+    await enqueue(
+      QUEUES.LAB,
+      JOBS.LAB_RESULTS_PROCESS,
+      { intakeId },
+      { jobId: processJobId(intakeId) },
+    );
+    return true;
+  } catch (error) {
+    console.warn(
+      `[lab-bridge] intake ${intakeId} saved, queue unavailable (${error.message}); the sweep will process it`,
+    );
+    return false;
+  }
+}
+
+export async function acceptResults(bridgeId, { idempotencyKey, analyzerId, sample }, db = pool) {
+  const { rows: analyzers } = await db.query(
+    `SELECT id FROM lab_analyzers WHERE id = $1 AND bridge_id = $2`,
+    [analyzerId, bridgeId],
+  );
+  if (!analyzers[0]) throw httpError(404, "This bridge has no such analyzer");
+  const { rows } = await db.query(
+    `WITH added AS (
+       INSERT INTO lab_bridge_intake (bridge_id, analyzer_id, idempotency_key, payload)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (idempotency_key) DO NOTHING
+       RETURNING id, TRUE AS fresh)
+     SELECT id, fresh FROM added
+     UNION ALL
+     SELECT id, FALSE FROM lab_bridge_intake WHERE idempotency_key = $3 AND NOT EXISTS (SELECT 1 FROM added)`,
+    [bridgeId, analyzerId, idempotencyKey, { sample }],
+  );
+  const { id, fresh } = rows[0];
+  const queued = fresh ? await queueIntake(id) : null;
+  return { intakeId: Number(id), duplicate: !fresh, queued };
+}

@@ -1,0 +1,6 @@
+# c 311 manual §23: batch download for sample 000051
+H|\^&|||host^1|||||cobas c 311|TSDWN^BATCH|P|1
+P|1
+O|1| 000051|^^^^S1^SC|^^^10^/^^^30^3/^^^40^|R||||||A||||1||||||||||O
+C|1|I|                              ^                         ^                    ^               ^          |G
+L|1|N

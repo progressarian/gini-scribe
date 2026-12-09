@@ -2,8 +2,10 @@ import { queueEnabled } from "../../config/queue.js";
 import { closeQueues, registerWorker, scheduleEvery } from "./index.js";
 import { JOBS, QUEUES } from "./queues.js";
 import { recordWorkerHeartbeat } from "./system.js";
+import { processIntakeJob, reresolveJob, sweepJob } from "./lab.js";
 
 const HEARTBEAT_EVERY_MS = 60000;
+const LAB_SWEEP_EVERY_MS = 5 * 60000;
 const SCHEDULE_RETRY_MS = 30000;
 
 let scheduleTimer = null;
@@ -13,10 +15,18 @@ const PROCESSORS = Object.freeze({
   [QUEUES.SYSTEM]: {
     [JOBS.WORKER_HEARTBEAT]: () => recordWorkerHeartbeat(),
   },
+  [QUEUES.LAB]: {
+    [JOBS.LAB_RESULTS_PROCESS]: processIntakeJob,
+    [JOBS.LAB_RESULTS_RERESOLVE]: reresolveJob,
+    [JOBS.LAB_INTAKE_SWEEP]: sweepJob,
+  },
 });
+
+const CONCURRENCY = Object.freeze({ [QUEUES.LAB]: 2 });
 
 const SCHEDULES = Object.freeze([
   { queue: QUEUES.SYSTEM, job: JOBS.WORKER_HEARTBEAT, everyMs: HEARTBEAT_EVERY_MS },
+  { queue: QUEUES.LAB, job: JOBS.LAB_INTAKE_SWEEP, everyMs: LAB_SWEEP_EVERY_MS },
 ]);
 
 async function applySchedules() {
@@ -36,7 +46,9 @@ export function startJobWorkers() {
     return false;
   }
   stopped = false;
-  for (const [queue, processors] of Object.entries(PROCESSORS)) registerWorker(queue, processors);
+  for (const [queue, processors] of Object.entries(PROCESSORS)) {
+    registerWorker(queue, processors, { concurrency: CONCURRENCY[queue] ?? 1 });
+  }
   applySchedules();
   console.log(`✅ Job workers started: ${Object.keys(PROCESSORS).join(", ")}`);
   return true;

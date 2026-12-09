@@ -269,7 +269,11 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     (st.doctorsList || []).find((d) => d.id === arrival.assignedDoctorId),
   );
   const seesChiefOnly = !arrival.consultsDirect && bookedDoctor?.chief_step === true;
-  const defaultChoice = seesChiefOnly ? "chief" : "consultant";
+  const defaultChoice = seesChiefOnly
+    ? arrival.otherDoctors?.length
+      ? "both"
+      : "chief"
+    : "consultant";
   const [consultChoice, setConsultChoice] = useState(defaultChoice);
   const choiceTouched = useRef(false);
   useEffect(() => {

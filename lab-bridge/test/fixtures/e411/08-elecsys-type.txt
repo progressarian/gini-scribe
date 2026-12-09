@@ -1,0 +1,7 @@
+# e 411 manual: the older Elecsys type format (not used by the bridge, parsed for robustness)
+H|\^&||||||||||P||
+Q|1|^000004^40^0^5^^SAMPLE^NORMAL||ALL||||||||O
+O|1|000004|40^0^5^^SAMPLE^NORMAL|^^^10^\^^^30^2\^^^40^|R||||||N||||||||||||||Q
+R|1|^^^10^^0|0.310|ulU/ml|0.270^4.20|N||F|||20050619094203|20050619101521
+C|1|I|50^Below measuring range|I
+L|1|I

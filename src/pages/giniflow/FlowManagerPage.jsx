@@ -57,6 +57,7 @@ import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import TokenQueue from "../../components/giniflow/TokenQueue";
+import AnchoredPopover from "../../components/ui/AnchoredPopover";
 import { lastDoneText } from "../../lib/testsDueText.js";
 import {
   Activity,
@@ -105,13 +106,9 @@ const CATEGORY_DOT = {
   no_reports: { icon: "🔵", label: "HbA1c: No reports" },
 };
 
-// Queue statuses are folded into the station they feed, so the projected list
-// names stations only — never "waiting for X" twice.
 const WAIT_ONLY = new Set([
   "checked_in",
   "vitals_pending",
-  "sd_pending",
-  "ready_for_doctor",
   "vitals_done",
   "doctor_done",
   "dispensed",
@@ -119,7 +116,7 @@ const WAIT_ONLY = new Set([
   "confirmed",
 ]);
 
-const CONSULTANT_ONLY = new Set(["with_doctor"]);
+const CONSULTANT_ONLY = new Set(["ready_for_doctor", "with_doctor"]);
 const CHIEF_ONLY = new Set(["sd_pending", "with_sd"]);
 
 // How many categories carry an override for one station — the count on the
@@ -190,20 +187,26 @@ const colourClass = (colour) =>
 // rather than closing and immediately reopening.
 function useDismissable(open, onClose, ref = null) {
   const opener = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return undefined;
     opener.current = document.activeElement;
+    const otherLayerOpen = () =>
+      [...document.querySelectorAll("[data-popover-layer]")].some(
+        (layer) => !ref?.current || (layer !== ref.current && !ref.current.contains(layer)),
+      );
     const onKey = (e) => {
       if (e.key !== "Escape") return;
-      if (document.querySelector("[data-popover-layer]")) return;
-      onClose();
+      if (otherLayerOpen()) return;
+      closeRef.current();
     };
     const onPointerDown = (e) => {
       if (!ref?.current) return;
       if (ref.current.contains(e.target)) return;
       if (e.target instanceof Element && e.target.closest("[data-gf-toggle], [data-popover-layer]"))
         return;
-      onClose();
+      closeRef.current();
     };
     document.addEventListener("keydown", onKey);
     if (ref) document.addEventListener("pointerdown", onPointerDown);
@@ -212,7 +215,7 @@ function useDismissable(open, onClose, ref = null) {
       if (ref) document.removeEventListener("pointerdown", onPointerDown);
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
-  }, [open, onClose, ref]);
+  }, [open, ref]);
 }
 
 function useTick(intervalMs = 1000) {
@@ -280,58 +283,88 @@ function CardMenu({ card, onPriority, onClose }) {
   );
 }
 
-function ConsultantMenu({ card, staff, onAssign, onClose }) {
+function ConsultantMenu({ card, staff, anchorRef, onAssign, onClose }) {
   const ref = useRef(null);
   const [picked, setPicked] = useState(null);
+  const [query, setQuery] = useState("");
   useDismissable(true, onClose, ref);
   const consultants = staff.filter((d) => d.isChief || String(d.role || "").toLowerCase() !== "mo");
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? consultants.filter((d) =>
+        `${d.shortName || ""} ${d.name || ""}`.toLowerCase().includes(needle),
+      )
+    : consultants;
   const fee = useConsultFee(card.id, picked?.id, Boolean(picked));
+  const pickable = shown.filter((d) => d.id !== card.assignedDoctorId);
 
   return (
-    <div
-      className="pc-menu assign"
-      ref={ref}
-      role="dialog"
-      aria-label={`Change consultant for ${card.name}`}
-    >
-      <div className="pcm-hd">Change consultant</div>
-      {!consultants.length && <div className="pcm-note">Nobody on today</div>}
-      {consultants.map((d) => (
-        <button
-          key={d.id}
-          type="button"
-          role="menuitemradio"
-          aria-checked={picked?.id === d.id}
-          className={`pcm-item${picked?.id === d.id ? " on" : ""}`}
-          disabled={d.id === card.assignedDoctorId}
-          onClick={() => setPicked({ id: d.id, name: d.shortName })}
-        >
-          <span>
-            {d.shortName}
-            {d.id === card.assignedDoctorId ? " · now" : ""}
-          </span>
-          <span className="pcm-load">{d.assignedToday}</span>
-        </button>
-      ))}
-      {picked && (
-        <div className="pcm-reason">
-          <div className="pcm-note" role="status">
-            {fee.isLoading
-              ? "Checking the consultation fee…"
-              : fee.isError
-                ? "The fee could not be checked — the counter will settle any difference."
-                : fee.data && consultFeeText(fee.data, picked.name)}
+    <AnchoredPopover anchorRef={anchorRef} popoverRef={ref} align="right" className="gf gf-layer">
+      <div
+        className="pc-menu assign consult"
+        role="dialog"
+        aria-label={`Change consultant for ${card.name}`}
+      >
+        <div className="pcm-hd">Change consultant</div>
+        {consultants.length > 0 && (
+          <div className="pcm-search">
+            <input
+              type="search"
+              value={query}
+              autoFocus
+              aria-label="Search consultants"
+              placeholder="Search consultant"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && pickable.length === 1)
+                  setPicked({ id: pickable[0].id, name: pickable[0].shortName });
+              }}
+            />
           </div>
-          <button
-            type="button"
-            className="pcm-apply"
-            onClick={() => onAssign(card.id, picked.id, picked.name)}
-          >
-            Change to {picked.name}
-          </button>
+        )}
+        <div className="pcm-list">
+          {!consultants.length && <div className="pcm-note">Nobody on today</div>}
+          {consultants.length > 0 && !shown.length && (
+            <div className="pcm-note">No consultant matches “{query.trim()}”</div>
+          )}
+          {shown.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={picked?.id === d.id}
+              className={`pcm-item${picked?.id === d.id ? " on" : ""}`}
+              disabled={d.id === card.assignedDoctorId}
+              onClick={() => setPicked({ id: d.id, name: d.shortName })}
+            >
+              <span className="pcm-name">
+                {d.shortName}
+                {d.id === card.assignedDoctorId ? " · now" : ""}
+              </span>
+              <span className="pcm-load">{d.assignedToday}</span>
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+        {picked && (
+          <div className="pcm-reason pcm-foot">
+            <div className="pcm-note" role="status">
+              {fee.isLoading
+                ? "Checking the consultation fee…"
+                : fee.isError
+                  ? "The fee could not be checked — the counter will settle any difference."
+                  : fee.data && consultFeeText(fee.data, picked.name)}
+            </div>
+            <button
+              type="button"
+              className="pcm-apply"
+              onClick={() => onAssign(card.id, picked.id, picked.name)}
+            >
+              Change to {picked.name}
+            </button>
+          </div>
+        )}
+      </div>
+    </AnchoredPopover>
   );
 }
 
@@ -483,6 +516,7 @@ function PatientCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [consultantOpen, setConsultantOpen] = useState(false);
+  const consultantBtnRef = useRef(null);
   const isMachine = !!card.machine && isMachineColumn(card.column);
   const trackData = isMachine
     ? card.machine
@@ -885,6 +919,7 @@ function PatientCard({
           </span>
           {!consultStarted(card.status) && (
             <button
+              ref={consultantBtnRef}
               type="button"
               className="pc-consult-btn"
               data-gf-toggle
@@ -967,6 +1002,7 @@ function PatientCard({
         <ConsultantMenu
           card={card}
           staff={staff || []}
+          anchorRef={consultantBtnRef}
           onAssign={(visitId, doctorId, doctorName) => {
             setConsultantOpen(false);
             onAssign(visitId, doctorId, doctorName);
@@ -1444,7 +1480,9 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
   useDismissable(!!visitId, onClose);
   if (!visitId) return null;
   const visit = data?.visit;
-  const journeyStops = (data?.journeySteps || []).map((s) => s.chain_status);
+  const journeyStops = (data?.journeySteps || [])
+    .filter((s) => s.status !== "skipped")
+    .map((s) => s.chain_status);
   const seesChief = !journeyStops.length || journeyStops.includes("with_sd");
   const allSteps = data?.steps || [];
   // Samples given in the morning and a consultation checked in hours later are
