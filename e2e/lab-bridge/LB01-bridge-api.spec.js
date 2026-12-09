@@ -5,7 +5,7 @@ import { PATIENTS } from "../fixtures/data.mjs";
 import { API_URL } from "../setup/testEnv.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 
-if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
+assertTestDatabase(process.env.DATABASE_URL);
 const { generateBridgeKey } = await import("../../server/services/labBridge/keys.js");
 const { processIntake, reresolveUnmatched } =
   await import("../../server/services/labBridge/process.js");
@@ -402,5 +402,45 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
     const tube = body.orders.find((o) => o.accession === ids.accession);
     expect(tube.byModel).toEqual({ "cobas-e411": [{ code: "21" }, { code: "820" }] });
     expect(JSON.stringify(body)).not.toContain(patient.name);
+  });
+
+  test("12. a host code shared by several tests goes to the one ordered on the tube, never a guess", async () => {
+    await query(
+      `INSERT INTO lab_analyzer_test_map (model_id, host_code, lab_test_catalog_id, notes) VALUES ($1, '21', $2, 'LB01')`,
+      [ids.model, ids.hbsag],
+    );
+    const shared = await call(
+      ids.lab.key,
+      "post",
+      "/results",
+      results(ids.accession, [["21", "9.1"]]),
+    );
+    await processIntake(shared.body.intakeId);
+    expect(
+      await one(
+        `SELECT status, lab_test_catalog_id::text AS test FROM lab_analyzer_results WHERE intake_id = $1`,
+        [shared.body.intakeId],
+      ),
+    ).toEqual({ status: "pending", test: String(ids.t4) });
+
+    await query(
+      `INSERT INTO lab_analyzer_test_map (model_id, host_code, lab_test_catalog_id, notes) VALUES ($1, '820', $2, 'LB01')`,
+      [ids.model, ids.t4],
+    );
+    const both = await call(
+      ids.lab.key,
+      "post",
+      "/results",
+      results(ids.accession, [["820", "2.0"]]),
+    );
+    await processIntake(both.body.intakeId);
+    expect(
+      await one(`SELECT status, unmatched_reason FROM lab_analyzer_results WHERE intake_id = $1`, [
+        both.body.intakeId,
+      ]),
+    ).toEqual({
+      status: "unmatched",
+      unmatched_reason: "Host code 820 matches 2 tests ordered on this tube",
+    });
   });
 });

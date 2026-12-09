@@ -3,15 +3,16 @@ import { httpError } from "../billing/transaction.js";
 import { enqueue } from "../jobs/index.js";
 import { JOBS, QUEUES } from "../jobs/queues.js";
 
-export const processJobId = (intakeId) => `intake-${intakeId}`;
+export const processJobId = (intakeId, receivedAt) =>
+  `intake-${intakeId}-${new Date(receivedAt).getTime()}`;
 
-export async function queueIntake(intakeId) {
+export async function queueIntake(intakeId, receivedAt) {
   try {
     await enqueue(
       QUEUES.LAB,
       JOBS.LAB_RESULTS_PROCESS,
       { intakeId },
-      { jobId: processJobId(intakeId) },
+      { jobId: processJobId(intakeId, receivedAt) },
     );
     return true;
   } catch (error) {
@@ -33,13 +34,13 @@ export async function acceptResults(bridgeId, { idempotencyKey, analyzerId, samp
        INSERT INTO lab_bridge_intake (bridge_id, analyzer_id, idempotency_key, payload)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (idempotency_key) DO NOTHING
-       RETURNING id, TRUE AS fresh)
-     SELECT id, fresh FROM added
+       RETURNING id, received_at, TRUE AS fresh)
+     SELECT id, received_at, fresh FROM added
      UNION ALL
-     SELECT id, FALSE FROM lab_bridge_intake WHERE idempotency_key = $3 AND NOT EXISTS (SELECT 1 FROM added)`,
+     SELECT id, received_at, FALSE FROM lab_bridge_intake WHERE idempotency_key = $3 AND NOT EXISTS (SELECT 1 FROM added)`,
     [bridgeId, analyzerId, idempotencyKey, { sample }],
   );
-  const { id, fresh } = rows[0];
-  const queued = fresh ? await queueIntake(id) : null;
+  const { id, received_at: receivedAt, fresh } = rows[0];
+  const queued = fresh ? await queueIntake(id, receivedAt) : null;
   return { intakeId: Number(id), duplicate: !fresh, queued };
 }

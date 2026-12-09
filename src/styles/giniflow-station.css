@@ -3801,6 +3801,38 @@ body.is-sorting-rows * {
   background: var(--bg2, #f6f7f9);
   border-radius: var(--r);
 }
+.gf .rx-add [aria-invalid="true"].cp-inp {
+  border-color: var(--red);
+  background: var(--red-l);
+}
+.gf .rx-add .rx-timings__chips[aria-invalid="true"] {
+  padding: 4px;
+  border: 1px solid var(--red);
+  border-radius: var(--r);
+  background: var(--red-l);
+}
+.gf .rx-add-err {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--red);
+  border-radius: var(--r);
+  background: var(--red-l);
+  color: var(--red);
+  font-size: 11px;
+}
+.gf .rx-add-err ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.gf .rx-add-err button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .gf .rx-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
