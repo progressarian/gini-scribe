@@ -1,0 +1,4 @@
+# c 311 manual §21: inquiry with no sample id (sequence 3, position 2)
+H|\^&|||cobas c 311^1|||||host|TSREQ^REAL|P|1
+Q|1|^^ ^3^50002^002^^S1^SC||ALL||||||||O
+L|1|N

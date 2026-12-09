@@ -45,8 +45,8 @@ further needs were added:
 | #   | Phase                                                                                          | Estimate                         | Depends on                                                     | Status                                                                          |
 | --- | ---------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | 1   | **Queue foundation (Valkey + BullMQ)**, then sample types, case numbers and **barcode labels** | ~3 weeks                         | Valkey on Railway; ships value before any machine is connected | Code complete and tested locally; production migration + Railway Valkey pending |
-| 2   | ASTM library + analyzer simulator (`lab-bridge/`)                                              | ~2 weeks                         | Roche manuals; runs in parallel with Phase 1                   | Next                                                                            |
-| 3   | Analyzer admin, bridge API and Lab Bridge service                                              | ~3.5 weeks                       | Phases 1 + 2                                                   | Not started                                                                     |
+| 2   | ASTM library + analyzer simulator (`lab-bridge/`)                                              | ~2 weeks                         | Roche manuals; runs in parallel with Phase 1                   | Done locally (59 tests); CI run pending a push                                  |
+| 3   | Analyzer admin, bridge API and Lab Bridge service                                              | ~3.5 weeks                       | Phases 1 + 2                                                   | In progress: 3.1 + 3.4 done locally (11 e2e tests); admin, service next         |
 | 4   | Result review, QC, monitoring, rollout                                                         | ~2 weeks + 2–4 week parallel run | Phase 3, vendor specs, hardware                                | Not started                                                                     |
 
 ---
@@ -209,40 +209,94 @@ Applied to the e2e DB only; **not applied to production**.
 
 ## Phase 2: ASTM library + simulator (~2 weeks, parallel with Phase 1)
 
-A standalone `lab-bridge/` package (own `package.json`, ESM, `node:test`).
+**Status (2026-12-09): done locally. 59 tests pass (stable over repeated and parallel runs). The
+CI workflow is written but has not run yet, because nothing is pushed.**
 
-- [ ] **2.1 Setup:** create the package, decide on reusing node-astm, put every Roche manual example under `test/fixtures/`
-- [ ] **2.2 `astm/frame.js`:** checksum (`<STX>1Test<ETX>` → `D4`), build/parse frames, split at 240 characters (ETB/ETX), frame number 1–7→0
-- [ ] **2.3 `astm/records.js`:** delimiters read from H; parse and build H/P/O/R/C/Q/L; escapes; byte-for-byte round trip
-- [ ] **2.4 `astm/link.js`:** E1381 state machine over any Duplex stream; ENQ/ACK/NAK/EOT; 15 s timers; 6 retries; contention, which the analyzer wins
-- [ ] **2.5 Driver contract** `{ parseQuery, buildOrderReply, parseResults, isQc }`, registered by name. `drivers/cobas.js`:
-  - Q parsing; order reply that echoes seq/rack/position, with an empty test field meaning "no order"
-  - R parsing: value, `< >`, flags, F/C status
-  - c 311 C-record alarms, QC detection, qualitative results
-- [ ] **2.6 Simulator** (`sim/cobas.js`, TCP + socat/com0com notes). Scenarios:
-  - query → order → results
-  - no order
-  - late reply → cancel
-  - QC
-  - rerun
-  - contention
-  - bad checksum
-  - cable pull
-- [ ] **2.7 CI** job for `lab-bridge/`
+A standalone `lab-bridge/` package: its own `package.json`, ESM, `node:test`, and **no npm
+dependencies**. See `lab-bridge/README.md`.
 
-**Done when:** every manual example round-trips byte-for-byte and all 8 scenarios pass in CI.
+- [x] **2.1 Setup:**
+  - Package created.
+  - **Decision: no node-astm.** Both Roche manuals specify the protocol fully, and the library is
+    small. Not adding a third-party package also matters while this machine has the malware
+    problem.
+  - The worked examples from both manuals are under `test/fixtures/` (c 311: 9 files, e 411:
+    8 files). They are cleaned of PDF artifacts only; see the README there.
+- [x] **2.2 `src/astm/frame.js`:**
+  - checksum (`<STX>1Test<ETX>` → `D4`, the manual's example)
+  - build and read frames; records over 240 bytes are split into ETB frames with a final ETX frame
+  - frame numbers 1–7, then 0
+  - control bytes are refused inside frame text
+  - an incremental reader that survives chunk boundaries and reports a damaged frame instead of
+    hanging
+- [x] **2.3 `src/astm/records.js`:**
+  - delimiters read from H
+  - fields, components and repeats, numbered as in the manuals
+  - `&F& &S& &R& &E&` escapes; unknown escapes are dropped, as the manual says
+  - message tree: H → P → O → C/R(→C), plus Q, M, L
+  - **every manual record parses and rebuilds byte for byte**
+- [x] **2.4 `src/astm/link.js`:** the E1381 state machine over any duplex stream:
+  - **Establish:** ENQ/ACK. Busy (NAK, or any non-ACK byte) waits 10 s and retries 6 times.
+  - **Transfer:** a NAK or garbled reply resends the frame, up to 6 retries; 15 s with no reply sends EOT.
+  - **Receiving:** frame numbers and checksums are checked; a repeat of the last frame is ACKed and dropped; an incomplete message is discarded on timeout or EOT.
+  - **Contention:** the host yields and the analyzer retries after 1 s.
+  - All timers are configurable.
+- [x] **2.5 Driver contract** `{ describe, parseQuery, buildOrderReply, parseResults, isQc }`, in a
+      registry (`registerDriver`, `createDriver`); an incomplete driver is refused. `drivers/cobas.js`
+      covers **c 311 and e 411** (same "cobas type" format):
+  - Q parsing: the padded sample ID is kept raw for the reply and trimmed for lookup; `@<seq>`
+    marks a barcode read error; status `A` is a cancel
+  - order reply that echoes sequence, rack and position; empty tests = "no order"; S0 becomes S1
+    unless the host names the tube type. **It matches the manuals' replies byte for byte**
+  - R parsing: value as an exact string plus a number, `<`/`>` comparator, unit, flag, F/C
+    (rerun), operator, pipetting time, module (P1/E1/ISE1), data alarms (`0` = none)
+  - the e 411 `value^` format and pre-dilution are handled
+  - qualitative results (`-1^0.303`) are decoded when the caller says which codes are
+    qualitative. **Phase 3:** add a `qualitative` column to `lab_analyzer_test_map`
+  - QC is detected from action code `Q` or sample type `QC`
+- [x] **Host session** (`src/host/session.js`), added so Phase 3 reuses it:
+  - answers every query within a time limit (`replyBudgetMs`); a slow or failing lookup gets "no
+    order" in time
+  - a misread barcode is never looked up
+  - if the analyzer cancels while the lookup runs, the reply is dropped
+- [x] **2.6 Simulator:**
+  - `src/sim/analyzer.js`: a simulated c 311 or e 411 whose output matches the manuals byte for
+    byte
+  - `src/sim/cable.js`: an in-memory line that can corrupt bytes, add latency, or be unplugged
+  - `src/sim/cli.js`: `npm run sim -- analyzer|host --listen/--connect`, tried over real TCP
+  - socat and com0com notes are in the README
+  - **all 8 scenarios pass** (`test/scenarios.test.js`): query → order → results; no order
+    (+ misread barcode); late reply → cancel (+ the time-limit fallback); QC; rerun;
+    contention; bad checksum; cable pull
+- [~] **2.7 CI:** `.github/workflows/lab-bridge.yml` runs `npm test` on Node 20 and 22 when
+  `lab-bridge/**` changes. It has not run yet; tested locally on Node 24 only
+
+**Still open from Phase 2:**
+
+- [ ] See the CI job pass once the code is pushed
+- [ ] Replay a real e 411 / c 311 trace log through the parser when Ritesh gets one (4.6). The
+      manuals' examples are clean, but real traces may pad IDs or space fields differently
+- [ ] Data-alarm descriptions (manual Table 20) as admin data, so Phase 4 review can show text
+      instead of numbers
+- [ ] Sysmex XN-330 and Bio-Rad D-10 drivers, once their specs arrive (4.6)
+
+**Done when:** every manual example round-trips byte for byte and all 8 scenarios pass in CI.
+Done locally; the CI run is pending a push.
 
 ---
 
 ## Phase 3: Analyzer admin, bridge API and bridge service (~3.5 weeks)
 
-**3.1 Migrations (1.5 days)**
+**Status (2026-12-09): 3.1 and 3.4 done locally (test DB only), `e2e/lab-bridge/LB01-bridge-api.spec.js` 11/11.
+3.2, 3.3, 3.5 and bull-board not started.**
 
-- [ ] `lab_bridges`: name, location, api_key_hash, config_version, last_heartbeat_at, version, supported_drivers, is_active
-- [ ] `lab_analyzer_models`: code, vendor, name, driver, supports_host_query, max_barcode_length, query_timeout_s, settings JSONB, is_active. Seeded with the 4 models; no enum, so a new model is just a row
-- [ ] `lab_analyzers`: bridge_id, model_id, name, serial_no, section, transport (`serial` | `tcp-server` | `tcp-client`), port, baud, data_bits, parity, stop_bits, host, mode (`off` | `results_only` | `host_query`), is_active, last_seen_at
-- [ ] `lab_analyzer_test_map`: model_id, host_code, machine_code, lab_test_catalog_id, unit, value_factor, loinc, notes, is_active, with a partial unique index on (model_id, host_code) WHERE is_active
-- [ ] `lab_analyzer_results` (staging, with `map_id` kept per row), `lab_analyzer_qc_results`, optional `lab_bridge_raw_messages`
+**3.1 Migrations (1.5 days)** — [x] `server/migrations/2027-02-25_lab_bridge.sql`, applied to the e2e DB only (re-runnable, constraints checked). Raw staging table is `lab_bridge_intake` (idempotency key unique); mappings carry a `qualitative` flag and `replaces_id` for retire-on-edit.
+
+- [x] `lab_bridges`: name, location, api_key_hash, config_version, last_heartbeat_at, version, supported_drivers, is_active
+- [x] `lab_analyzer_models`: code, vendor, name, driver, supports_host_query, max_barcode_length, query_timeout_s, settings JSONB, is_active. Seeded with the 4 models; no enum, so a new model is just a row
+- [x] `lab_analyzers`: bridge_id, model_id, name, serial_no, section, transport (`serial` | `tcp-server` | `tcp-client`), port, baud, data_bits, parity, stop_bits, host, mode (`off` | `results_only` | `host_query`), is_active, last_seen_at
+- [x] `lab_analyzer_test_map`: model_id, host_code, machine_code, lab_test_catalog_id, unit, value_factor, loinc, notes, is_active, with a partial unique index on (model_id, host_code) WHERE is_active
+- [x] `lab_analyzer_results` (staging, with `map_id` kept per row), `lab_analyzer_qc_results`, optional `lab_bridge_raw_messages`
 
 **3.2 Admin: Settings → Lab → Analyzers (3 days): everything add/remove/change**
 
@@ -267,22 +321,22 @@ A standalone `lab-bridge/` package (own `package.json`, ESM, `node:test`).
 
 **3.4 Bridge auth + API (3.5 days): `server/routes/labBridge.js` → `server/services/labBridge/`**
 
-- [ ] Its own `x-bridge-key` middleware (a hash check against `lab_bridges`), with a rate limit and a log entry per call
-- [ ] `GET /api/lab-bridge/config`: active analyzers + `config_version`
-- [ ] `GET /api/lab-bridge/orders/:accession?analyzer=`:
+- [x] Its own `x-bridge-key` middleware (a hash check against `lab_bridges`), with a rate limit and a log entry per call
+- [x] `GET /api/lab-bridge/config`: active analyzers + `config_version`
+- [x] `GET /api/lab-bridge/orders/:accession?analyzer=`:
   - looks up `giniflow_lab_samples.accession_no`, then that tube's tests, then the parameters, then the host codes **for that analyzer's model**
   - returns no patient name
-- [ ] `GET /api/lab-bridge/orders?since=` for the offline cache
-- [ ] `POST /api/lab-bridge/results`:
+- [x] `GET /api/lab-bridge/orders?since=` for the offline cache
+- [x] `POST /api/lab-bridge/results`:
   - **fast path:** checks the key, saves the raw result row in Postgres (idempotent), adds a `lab-results.process` job with `jobId` = idempotency key, and replies `202`. The bridge never waits on processing
   - the `lab-results.process` job resolves the code through the active mapping and stores `map_id`, applies ranges/flags, and publishes the update
   - QC goes to the QC table; a rerun marks the earlier result `superseded`
   - an unknown barcode or code is stored as `unmatched` (it can be re-resolved later)
-- [ ] `POST /api/lab-bridge/heartbeat`: version, drivers, config version in use, per-analyzer link state
-- [ ] Zod schemas; on a result, write an event to `giniflow_lab_order_events` and publish on `realtimeBus`
-- [ ] Rate limiting for `/api/lab-bridge/*` keeps its counters in Valkey (`rate-limit-redis` with the existing `express-rate-limit`), so the limit holds across several API copies
-- [ ] `lab-results.reresolve` job: when a mapping is added or changed, re-try `unmatched` results for that model
-- [ ] Recovery sweep (repeatable job, every 5 min): re-adds `lab-results.process` for raw rows still unprocessed after 2 min
+- [x] `POST /api/lab-bridge/heartbeat`: version, drivers, config version in use, per-analyzer link state
+- [x] Zod schemas (`server/schemas/labBridge.js`); on a result, write an event to `giniflow_lab_order_events` and publish on `realtimeBus`
+- [x] Rate limiting per bridge keeps its counters in Valkey (a plain per-minute `INCR` counter in `middleware/bridgeAuth.js`, no new dependency), so the limit holds across API copies; fails open if Valkey is down so results are never refused for it
+- [x] `lab-results.reresolve` job: when a mapping is added or changed, re-try `unmatched` results for that model
+- [x] Recovery sweep (repeatable `lab-intake.sweep` job, every 5 min): processes intake rows still `received` after 2 min, 100 per run on `cronPool`; a row failing 5 times becomes `failed`
 - [ ] Admin queue dashboard (moved from 1.0): `@bull-board/express` at `/api/admin-queues`, behind the `ADMIN` capability, **not** under the public `/api/admin/*` prefix; shows waiting, failed and retried jobs
 
 **3.5 Lab Bridge service on the lab PC (8 days)**

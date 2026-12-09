@@ -69,6 +69,7 @@ import {
   directConsultSql,
   keepsForChoice,
   onlineConsultChoice,
+  sqlKey,
   withoutChief,
 } from "../../../shared/directConsult.js";
 
@@ -127,6 +128,26 @@ export async function planSkips(db, visitId, chainStatuses) {
 export const VISIT_DIRECT_CONSULT_SQL = `(${directConsultSql(
   "(SELECT ba.doctor_name FROM appointments ba WHERE ba.id = v.appointment_id)",
 )} OR EXISTS (SELECT 1 FROM doctors dd WHERE dd.id = v.assigned_doctor_id AND dd.direct_consult))`;
+
+export async function bookedWithOtherDoctors(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM appointments oa
+        WHERE oa.patient_id = v.patient_id
+          AND oa.appointment_date = v.visit_date
+          AND oa.status NOT IN ('cancelled', 'no_show')
+          AND ${sqlKey("oa.doctor_name")} <> ''
+          AND ${sqlKey("oa.doctor_name")} NOT IN (
+                ${sqlKey("d.name")}, ${sqlKey("$2")})) AS booked
+       FROM giniflow_visits v
+       LEFT JOIN doctors d ON d.id = v.assigned_doctor_id
+      WHERE v.id = $1`,
+    [visitId, LAB_ONLY_DOCTOR],
+  );
+  return !!rows[0]?.booked;
+}
+
+export const chiefConsultChoice = (withOthers) => (withOthers ? "both" : "chief");
 
 export const PLAN_STOP = { vitals: ["with_vitals"], chief: ["with_sd"], doctor: ["with_doctor"] };
 
@@ -1052,9 +1073,14 @@ export async function ensurePlan(visitId, db = pool) {
     machines,
   );
   const chiefStep = visit.direct_consult ? false : await consultantChiefStep(db, visitId);
+  const online = await isOnlineType(db, visitTypeId);
+  const choice =
+    chiefStep === true && !online
+      ? chiefConsultChoice(await bookedWithOtherDoctors(db, visitId))
+      : onlineConsultChoice(chiefStep);
   const routed =
-    chiefStep === true || (await isOnlineType(db, visitTypeId))
-      ? billed.filter((s) => keepsForChoice(s, onlineConsultChoice(chiefStep)))
+    chiefStep === true || online
+      ? billed.filter((s) => keepsForChoice(s, choice))
       : withoutChief(billed);
   const plan = await withBilledProcedure(
     db,

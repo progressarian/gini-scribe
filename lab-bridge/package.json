@@ -1,0 +1,22 @@
+{
+  "name": "gini-lab-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connects lab analyzers to Gini Scribe over ASTM E1381/E1394",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    "./astm": "./src/astm/index.js",
+    "./drivers": "./src/drivers/index.js",
+    "./sim": "./src/sim/analyzer.js"
+  },
+  "bin": {
+    "gini-lab-sim": "./src/sim/cli.js"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/*.test.js",
+    "sim": "node src/sim/cli.js"
+  }
+}

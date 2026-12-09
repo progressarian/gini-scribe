@@ -4,6 +4,7 @@ import { consultSide } from "../../../shared/directConsult.js";
 import { isLabOnlyDoctor } from "../../../shared/labOnly.js";
 import { logFieldChanges } from "../appointmentHistory.js";
 import { advanceStatus } from "./statusEngine.js";
+import { routeToConsultantIn } from "./consultChoice.js";
 import { consultantChangedIn, consultFeeDifference } from "../billing/consultantChange.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 
@@ -97,9 +98,10 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
     `UPDATE giniflow_visits SET assigned_doctor_id = $2, updated_at = NOW() WHERE id = $1`,
     [visit.id, to.id],
   );
-  if (to.chief_step === false) await skipChiefStepsIn(client, visit);
-  if (isLabOnlyDoctor(visit.appointment_doctor_name))
+  if (isLabOnlyDoctor(visit.appointment_doctor_name)) {
+    if (to.chief_step === false) await skipChiefStepsIn(client, visit);
     return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing: null };
+  }
   if (visit.appointment_id && visit.appointment_doctor_id !== to.id) {
     await client.query(
       `UPDATE appointments
@@ -116,6 +118,7 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
       await actorFor(client, ctx),
     );
   }
+  await routeToConsultantIn(client, visit.id, { actorId: ctx?.actorId ?? null });
   const billing =
     fromId && fromId !== to.id ? await consultantChangedIn(client, visit.id, to.id, ctx) : null;
   return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing };

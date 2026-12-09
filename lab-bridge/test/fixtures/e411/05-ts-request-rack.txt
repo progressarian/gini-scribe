@@ -1,0 +1,5 @@
+# e 411 manual: rack type inquiry, rack @95, and a generated id @3 after a barcode read error
+H|\^&|||cobas-e411^1|||||host|TSREQ^REAL|P|1
+Q|1|^^000002^3^@95^2^^S1^SC||ALL||||||||O
+Q|1|^^@3^3^0007^2^^S1^SC||ALL||||||||O
+L|1|N

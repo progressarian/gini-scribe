@@ -1,0 +1,12 @@
+# c 311 manual §22 (1): three results within normal range
+H|\^&|||cobas c 311^1|||||host|RSUPL^REAL|P|1
+P|1
+O|1| 000004|40^50005^005^^S1^SC|^^^10^\^^^30^3\^^^40^|R||||||N||||1|||||||20051220095504|||F
+C|1|I|                              ^                         ^                    ^               ^          |G
+R|1|^^^10/|1.25|ulU/ml||N||F||admin|||P1
+C|1|I|0|I
+R|2|^^^30/2|0.091|ug/dL||N||F||admin|||P1
+C|1|I|0|I
+R|3|^^^40/inc|1.17|ng/mL||N||F||admin|||P1
+C|1|I|0|I
+L|1|N

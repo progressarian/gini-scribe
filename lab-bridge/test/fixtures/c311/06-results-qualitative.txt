@@ -1,0 +1,7 @@
+# c 311 manual §22 (3): qualitative result -1 with concentration 0.303
+H|\^&|||cobas c 311^1|||||host|RSUPL^REAL|P|1
+P|1
+O|1| 000010|442^50001^001^^S1^SC|^^^672^|R||||||N||||1|||||||20051220104418|||F
+R|1|^^^400/|-1^0.303|umol/l||N||F||admin|||P1
+C|1|I|45|I
+L|1|N

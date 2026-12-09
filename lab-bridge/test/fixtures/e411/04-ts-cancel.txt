@@ -1,0 +1,4 @@
+# e 411 manual: analyzer cancels its last inquiry (status A)
+H|\^&|||cobas-e411^1|||||host|TSREQ^REAL|P|1
+Q|1|^^000004^40^0^5^^S1^SC||ALL||||||||A
+L|1|N

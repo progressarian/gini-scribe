@@ -1,0 +1,8 @@
+# e 411 manual: three results within normal range
+H|\^&|||cobas-e411^1|||||host|RSUPL^REAL|P|1
+P|1
+O|1|000004|40^0^5^^S1^SC|^^^10^\^^^30^2\^^^40^|R||||||N||||1|||||||20051220095504|||F
+R|1|^^^10//not|1.25^|ulU/ml||N||F||admin|||E1
+R|2|^^^30/2/pre-diluted|0.091^|ng/dl||N||F||admin|||E1
+R|3|^^^40//not|1.17^|ng/ml||N||F||admin|||E1
+L|1|N
