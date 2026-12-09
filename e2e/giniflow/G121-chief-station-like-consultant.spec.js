@@ -128,11 +128,10 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     const picker = page.getByRole("group", { name: "Next visit after" });
     await picker.getByRole("combobox", { name: "Number" }).selectOption("1");
     await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("months");
-    const lab = page.getByRole("group", { name: /Lab tests at Gini/ });
-    await expect(
-      lab.getByText("Choose whether the patient will do lab tests at Gini"),
-    ).toBeVisible();
-    await lab.getByRole("radio", { name: "No" }).check();
+    await expect(page.getByRole("switch", { name: /Lab tests at Gini/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
     await expect(close).toBeEnabled({ timeout: 10000 });
     expect(
       (

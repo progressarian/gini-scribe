@@ -61,14 +61,12 @@ test.describe.serial("G161 lab tests at Gini on the follow-up", () => {
     await tearDown(ids);
   });
 
-  test("1. Finalize is refused while the lab question is unanswered", async () => {
-    const doctor = await apiAs("banshali");
-    const res = await doctor.post(`/api/giniflow/stations/doctor/${made.visit}/finalize`, {
-      data: { confirm: true },
-    });
-    expect(res.status()).toBe(409);
-    expect((await res.json()).error).toMatch(/lab tests at Gini/i);
-    await doctor.dispose();
+  test("1. an untouched lab question counts as No and raises nothing at finalize", async () => {
+    const { finalizePreview } = await import("../../server/services/giniflow/finalize.js");
+    const { db } = await import("../billing/phase4b/p4b-refunds.mjs");
+    const preview = await finalizePreview(made.visit, db);
+    expect(preview.labAtGini).toBeNull();
+    expect(preview.labPlanProblem).toBeNull();
   });
 
   test("2. Yes without a date saves but still blocks Finalize", async () => {
@@ -138,17 +136,23 @@ test.describe.serial("G161 lab tests at Gini on the follow-up", () => {
     await doctor.dispose();
   });
 
-  test("5. the visit follow-up PATCH needs the answer and keeps other follow-up fields", async () => {
+  test("5. the visit follow-up PATCH defaults to No, needs a date for Yes and keeps other follow-up fields", async () => {
     await query(
       `INSERT INTO consultations (patient_id, visit_date, con_data)
        VALUES ($1, CURRENT_DATE, $2::jsonb)`,
       [made.patient, JSON.stringify({ follow_up: { tests_to_bring: ["HbA1c"] } })],
     );
     const api = await apiAs("admin");
-    const missing = await api.patch(`/api/visit/${made.patient}/followup`, {
+    const noDate = await api.patch(`/api/visit/${made.patient}/followup`, {
+      data: { date: plusDays(30), labAtGini: true },
+    });
+    expect(noDate.status()).toBe(400);
+
+    const defaultNo = await api.patch(`/api/visit/${made.patient}/followup`, {
       data: { date: plusDays(30) },
     });
-    expect(missing.status()).toBe(400);
+    expect(defaultNo.ok(), await defaultNo.text()).toBeTruthy();
+    expect((await defaultNo.json()).con_data.follow_up.lab_at_gini).toBe(false);
 
     const ok = await api.patch(`/api/visit/${made.patient}/followup`, {
       data: { date: plusDays(30), labAtGini: true, labTestDate: plusDays(25) },

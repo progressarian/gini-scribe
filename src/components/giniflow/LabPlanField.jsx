@@ -1,11 +1,7 @@
 import { useId } from "react";
+import DatePicker from "../DatePicker.jsx";
 import { LAB_PLAN_MESSAGES, labPlanProblem, labPlanWarning } from "../../../shared/followUp.js";
 import "./LabPlanField.css";
-
-const CHOICES = [
-  { value: true, label: "Yes" },
-  { value: false, label: "No" },
-];
 
 export default function LabPlanField({
   value,
@@ -13,73 +9,70 @@ export default function LabPlanField({
   fromDate,
   nextVisitDate,
   disabled = false,
-  required = true,
 }) {
   const id = useId();
-  const labAtGini = value?.labAtGini ?? null;
+  const on = value?.labAtGini === true;
   const labTestDate = value?.labTestDate || "";
-  const problem = labPlanProblem({ labAtGini, labTestDate, fromDate });
-  const shownProblem = disabled || (!required && problem === "unanswered") ? null : problem;
-  const warning = labPlanWarning({ labAtGini, labTestDate, nextVisitDate });
-  const message = shownProblem || warning;
+  const problem = disabled ? null : labPlanProblem({ labAtGini: on, labTestDate, fromDate });
+  const warning = labPlanWarning({ labAtGini: on, labTestDate, nextVisitDate });
+  const message = problem || warning;
+  const messageId = message ? `${id}-msg` : undefined;
 
-  const choose = (next) => onChange({ labAtGini: next, labTestDate: next ? labTestDate : "" });
+  const toggle = () => onChange({ labAtGini: !on, labTestDate: on ? "" : labTestDate });
 
   return (
-    <fieldset className={`lab-plan${shownProblem ? " is-missing" : ""}`} disabled={disabled}>
-      <legend className="lab-plan-legend">
-        Lab tests at Gini?
-        {required && (
-          <em className="lab-plan-req" aria-hidden="true">
-            {" "}
-            *
-          </em>
-        )}
-        <span className="lab-plan-hint"> — so the team can book the tests before the visit</span>
-      </legend>
+    <div className={`lab-plan${problem ? " is-missing" : ""}`}>
       <div className="lab-plan-row">
-        {CHOICES.map((choice) => (
-          <label key={choice.label} className="lab-plan-choice">
-            <input
-              type="radio"
-              name={`${id}-lab`}
-              checked={labAtGini === choice.value}
-              required={required}
-              aria-describedby={message ? `${id}-msg` : undefined}
-              onChange={() => choose(choice.value)}
-            />
-            {choice.label}
-          </label>
-        ))}
-        {labAtGini === true && (
-          <label className="lab-plan-date">
-            Lab test date
-            <em className="lab-plan-req" aria-hidden="true">
-              {" "}
-              *
-            </em>
-            <input
-              type="date"
-              className="lab-plan-input"
-              required
-              min={fromDate || undefined}
+        <span className="lab-plan-legend" id={`${id}-label`}>
+          Lab tests at Gini
+          <span className="lab-plan-hint"> — so the team can book them before the visit</span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          className="lab-plan-switch"
+          aria-checked={on}
+          aria-labelledby={`${id}-label`}
+          disabled={disabled}
+          onClick={toggle}
+        >
+          <span className="lab-plan-track" aria-hidden="true">
+            <span className="lab-plan-knob" />
+          </span>
+          <span className="lab-plan-state">{on ? "Yes" : "No"}</span>
+        </button>
+        {on && (
+          <div className="lab-plan-date">
+            <label htmlFor={`${id}-date`}>
+              Lab test date
+              <em className="lab-plan-req" aria-hidden="true">
+                {" "}
+                *
+              </em>
+            </label>
+            <DatePicker
+              id={`${id}-date`}
               value={labTestDate}
-              aria-invalid={shownProblem === "dateMissing" || shownProblem === "datePast"}
-              aria-describedby={message ? `${id}-msg` : undefined}
-              onChange={(e) => onChange({ labAtGini: true, labTestDate: e.target.value })}
+              minDate={fromDate || undefined}
+              disabled={disabled}
+              clearable={false}
+              placeholder="Choose a date"
+              aria-invalid={problem === "dateMissing" || problem === "datePast"}
+              aria-describedby={messageId}
+              onChange={(date) => onChange({ labAtGini: true, labTestDate: date || "" })}
             />
-          </label>
+          </div>
         )}
       </div>
       {message && (
         <span
-          id={`${id}-msg`}
-          className={shownProblem ? "lab-plan-need" : "lab-plan-warn"}
-          role={shownProblem ? "note" : "alert"}
+          id={messageId}
+          className={problem ? "lab-plan-need" : "lab-plan-warn"}
+          role={problem ? "note" : "alert"}
         >
           {LAB_PLAN_MESSAGES[message]}
         </span>
       )}
-    </fieldset>
+    </div>
   );
 }

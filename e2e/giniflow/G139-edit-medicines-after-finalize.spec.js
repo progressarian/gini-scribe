@@ -54,8 +54,7 @@ test.describe.serial("G139 the consultant edits medicines straight after finaliz
     );
     await saveCarePlan(made.visit, { nextVisitInterval: "1 month" }, null, db);
     await query(
-      `UPDATE giniflow_care_plans SET next_visit_date = $2::date + 30, lab_at_gini = false
-        WHERE visit_id = $1`,
+      `UPDATE giniflow_care_plans SET next_visit_date = $2::date + 30 WHERE visit_id = $1`,
       [made.visit, ids.day],
     );
   });

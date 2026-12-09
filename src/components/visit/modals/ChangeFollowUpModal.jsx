@@ -29,7 +29,7 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
 }) {
   const [date, setDate] = useState(currentDate || "");
   const [labPlan, setLabPlan] = useState(
-    () => currentLabPlan || { labAtGini: null, labTestDate: "" },
+    () => currentLabPlan || { labAtGini: false, labTestDate: "" },
   );
   const today = addDays(0);
   const labProblem = labPlanProblem({ ...labPlan, fromDate: today });
@@ -44,7 +44,7 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
       await onSubmit({
         date,
         notes,
-        labAtGini: labPlan.labAtGini,
+        labAtGini: labPlan.labAtGini === true,
         labTestDate: labPlan.labAtGini ? labPlan.labTestDate : null,
       });
     } finally {

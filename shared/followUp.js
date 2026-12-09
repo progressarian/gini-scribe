@@ -168,15 +168,13 @@ export function parseFollowUpInterval(text) {
 }
 
 export const LAB_PLAN_MESSAGES = {
-  unanswered: "Choose whether the patient will do lab tests at Gini",
   dateMissing: "Pick the lab test date",
   datePast: "The lab test date cannot be before this visit",
   afterNextVisit: "The lab test date is after the next visit — check it is intended",
 };
 
 export function labPlanProblem({ labAtGini, labTestDate, fromDate } = {}) {
-  if (labAtGini !== true && labAtGini !== false) return "unanswered";
-  if (labAtGini === false) return null;
+  if (labAtGini !== true) return null;
   const date = clean(labTestDate);
   if (!date) return "dateMissing";
   const from = clean(fromDate);

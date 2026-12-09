@@ -35,11 +35,6 @@ test.describe.serial("G140 the doctor can finalize the prescription in every con
       },
       db,
     );
-    await query(
-      `INSERT INTO giniflow_care_plans (visit_id, lab_at_gini) VALUES ($1, false)
-       ON CONFLICT (visit_id) DO UPDATE SET lab_at_gini = false`,
-      [made.visit],
-    );
   });
 
   test.afterAll(async () => {
@@ -52,7 +47,7 @@ test.describe.serial("G140 the doctor can finalize the prescription in every con
     await tearDown(ids);
   });
 
-  test("1. before the doctor step, with no next visit and a proposal not reviewed, Finalize goes through once the lab question is answered", async () => {
+  test("1. before the doctor step, with no next visit and a proposal not reviewed, Finalize goes through", async () => {
     const pending = await query(
       `SELECT count(*)::int AS n FROM giniflow_rx_items
         WHERE visit_id = $1 AND approval_status = 'pending'`,

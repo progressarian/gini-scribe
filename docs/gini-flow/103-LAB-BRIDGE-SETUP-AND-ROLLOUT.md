@@ -17,8 +17,10 @@ Related: `plan.md` (repo root, the full plan and status), `102-LAB-SAMPLE-LABEL-
 | ASTM protocol library, cobas + Sysmex drivers, simulators                              | Built, 71 unit tests                                     |
 | Scribe bridge API, queue jobs, review + QC screen, monitoring alerts                   | Built, e2e LB01–LB07                                     |
 | Settings → Lab (labels, sample types, bridges, models, analyzers, codes, ignored)      | Built                                                    |
-| Production: migrations `2027-02-23_lab_sample_labels.sql`, `2027-02-25_lab_bridge.sql` | **Not run** — needs go-ahead                             |
-| Production: Valkey on Railway                                                          | **Not set up**                                           |
+| Production: migrations `2027-02-23_lab_sample_labels.sql`, `2027-02-25_lab_bridge.sql` | Run                                                      |
+| Production: migration `2027-02-27_lab_test_sample_types.sql` (tests → tube, tube hex)  | **Not run** — needs go-ahead                             |
+| Production: cobas e 411 codes                                                          | Imported (34 links, 27 host codes)                       |
+| Production: Valkey                                                                     | `VALKEY_URL` set                                         |
 | **Lab PC program** (opens COM/TCP ports, offline outbox, Windows service)              | **Not built** (~1.5 weeks)                               |
 | **Shadow mode + daily mismatch report** for the parallel run (section 9)               | **Not built** (~2 days) — needed before the parallel run |
 | Bio-Rad D-10 driver                                                                    | Not built — spec received, decisions pending             |
