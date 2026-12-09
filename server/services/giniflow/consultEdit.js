@@ -2,8 +2,9 @@ import pool from "../../config/db.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
-import { LAST_HOLD_JOIN, SEEDED_SLOTS } from "./prescription.js";
-import { checkVisit } from "./interactions.js";
+import { LAST_HOLD_JOIN, SEEDED_SLOTS, approvePendingItems } from "./prescription.js";
+import { acknowledgeBlocking } from "./interactions.js";
+import { INTENDED_BY_PRESCRIBER } from "../../../shared/giniflowInteractions.js";
 import { pendingProposalCount, writeMedicines } from "./finalize.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
@@ -184,7 +185,13 @@ function summarise(before, after) {
 
 export async function saveEdit(
   visitId,
-  { actorId = null, isAdmin = false, reason = "", requireNextVisit = false } = {},
+  {
+    actorId = null,
+    isAdmin = false,
+    reason = "",
+    requireNextVisit = false,
+    doctorDecides = false,
+  } = {},
   db = pool,
 ) {
   const note = String(reason || "").trim();
@@ -199,7 +206,7 @@ export async function saveEdit(
     const { rows: clock } = await client.query(`SELECT ${IST_TODAY}::text AS today`);
     const editDate = clock[0].today;
 
-    if (!visit.is_today) {
+    if (!visit.is_today && !doctorDecides) {
       const { rows: plan } = await client.query(
         `SELECT 1 FROM giniflow_care_plans
           WHERE visit_id = $1 AND next_visit_date >= $2::date`,
@@ -220,7 +227,8 @@ export async function saveEdit(
       }
     }
 
-    const pending = await pendingProposalCount(visitId, client);
+    const pending = doctorDecides ? 0 : await pendingProposalCount(visitId, client);
+    if (doctorDecides) await approvePendingItems(client, visitId, actorId);
     if (pending) {
       throw Object.assign(
         fail(
@@ -230,17 +238,7 @@ export async function saveEdit(
         { pendingProposals: pending },
       );
     }
-    const interactions = await checkVisit(visitId, client);
-    if (interactions.blocking.length) {
-      const first = interactions.blocking[0];
-      throw Object.assign(
-        fail(
-          409,
-          `${first.medicines.join(" + ")} — ${first.note} Say why this is intended, or change the prescription.`,
-        ),
-        { blockingInteractions: interactions.blocking },
-      );
-    }
+    await acknowledgeBlocking(visitId, INTENDED_BY_PRESCRIBER, actorId, client);
 
     const before = await medicinesOf(client, visit.patient_id, visit.consultation_id);
     const { rows: items } = await client.query(

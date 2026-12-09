@@ -198,3 +198,9 @@ export async function acknowledge(visitId, { ruleKey: key, reason }, actorId = n
   );
   return rows[0];
 }
+
+export async function acknowledgeBlocking(visitId, reason, actorId = null, db = pool) {
+  const { blocking } = await checkVisit(visitId, db);
+  for (const finding of blocking)
+    await acknowledge(visitId, { ruleKey: finding.key, reason }, actorId, db);
+}

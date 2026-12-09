@@ -812,3 +812,80 @@ export async function editCard(cardIdValue, input = {}, ctx, db = pool) {
     return cardDetail(id, client);
   }, db);
 }
+
+export async function createCard(input = {}, ctx, db = pool) {
+  const reason = cleanText(input.reason, "Say why this card is being added");
+  const patientId = Number(input.patient_id);
+  const planId = Number(input.plan_id);
+  const consultUsed = Number(input.consult_used ?? 0);
+  const dietitianUsed = Number(input.dietitian_used ?? 0);
+  const startedOn = cleanDate(input.started_on, "Member since") ?? indiaToday();
+  if (startedOn > indiaToday()) throw httpError(400, "Member since can't be in the future");
+  return inTransaction(async (client) => {
+    const { rows: patients } = await client.query(
+      `SELECT id, name, file_no FROM patients WHERE id = $1`,
+      [patientId],
+    );
+    if (!patients.length) throw httpError(404, "That patient doesn't exist");
+    const { rows: plans } = await client.query(
+      `SELECT id, code, name, consult_count, dietitian_count FROM membership_plans WHERE id = $1`,
+      [planId],
+    );
+    if (!plans.length) throw httpError(404, "That membership plan doesn't exist");
+    const plan = plans[0];
+    assertUsedWithinTotal(plan.consult_count, consultUsed, 0, "consultation");
+    assertUsedWithinTotal(plan.dietitian_count, dietitianUsed, 0, "dietitian visit");
+    const cardNo = await nextCardNo(client);
+    const actor = ctx?.actorId ?? null;
+    const { rows } = await client.query(
+      `INSERT INTO membership_cards (card_no, plan_id, holder_patient_id, price, consult_total,
+                                     dietitian_total, consult_left, dietitian_left, source,
+                                     started_on, import_ref, created_by, updated_by)
+       VALUES ($1, $2, $3, 0, $4, $5, $4, $5, 'import', $6::date, $7, $8, $8)
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [
+        cardNo,
+        plan.id,
+        patientId,
+        plan.consult_count,
+        plan.dietitian_count,
+        startedOn,
+        reason,
+        actor,
+      ],
+    );
+    if (!rows.length) {
+      throw httpError(
+        409,
+        `${patients[0].name} already has an active ${plan.name} card for this reason`,
+        {
+          code: "membership_duplicate",
+        },
+      );
+    }
+    const card = { id: rows[0].id, card_no: cardNo, holder_patient_id: patientId };
+    await writeAudit(client, {
+      entity: "membership_cards",
+      entityId: card.id,
+      action: "create",
+      after: {
+        card_no: cardNo,
+        plan_id: plan.id,
+        patient_id: patientId,
+        started_on: startedOn,
+        consult_total: plan.consult_count,
+        dietitian_total: plan.dietitian_count,
+        consult_used: consultUsed,
+        dietitian_used: dietitianUsed,
+        source: "import",
+        reason,
+      },
+      ...auditFields(ctx),
+    });
+    if (consultUsed) await markUsed(client, card, "consultation", consultUsed, reason, ctx);
+    if (dietitianUsed) await markUsed(client, card, "dietitian", dietitianUsed, reason, ctx);
+    await recount(client, card.id, ctx);
+    return cardDetail(card.id, client);
+  }, db);
+}

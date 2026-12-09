@@ -104,12 +104,14 @@ import approvalRoutes from "./routes/approvals.js";
 import reportReleaseRoutes from "./routes/reportReleases.js";
 import careFollowupRoutes from "./routes/careFollowups.js";
 import labCatalogRoutes from "./routes/labCatalog.js";
+import labLabelRoutes from "./routes/labLabels.js";
 import giniflowTriageRoutes from "./routes/giniflowTriage.js";
 import { startCronJobs } from "./services/cron/index.js";
 import { startSheetsCron } from "./services/cron/sheetsSync.js";
 import { startTodaysShowCron } from "./services/cron/todaysShowSync.js";
 import { startGenieSyncCron } from "./services/cron/genieSync.js";
 import { startReadOnlyGuardCron } from "./services/cron/readOnlyGuard.js";
+import { startJobWorkers } from "./services/jobs/workers.js";
 import { startHealthrayPatientsCron } from "./services/cron/healthrayPatientsSync.js";
 
 const RUN_CRON_IN_API = process.env.RUN_CRON_IN_API === "1";
@@ -266,6 +268,7 @@ app.use("/api", medicineCollectionRoutes);
 app.use("/api", flowRoutes);
 app.use("/api", settingsRoutes);
 app.use("/api", giniflowRoutes);
+app.use("/api", labLabelRoutes);
 app.use("/api", giniflowStationRoutes);
 app.use("/api", testCancelRequestRoutes);
 app.use("/api", approvalRoutes);
@@ -316,6 +319,7 @@ app.listen(PORT, () => {
     startGenieSyncCron();
     startReadOnlyGuardCron();
     startHealthrayPatientsCron();
+    startJobWorkers();
   } else {
     console.log("ℹ️  cron jobs disabled in API process — run `npm run worker` separately");
   }

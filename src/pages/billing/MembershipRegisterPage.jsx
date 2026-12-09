@@ -12,6 +12,7 @@ import { requestErrorOf } from "../../components/billing/format";
 import { fmtDate } from "../../utils/helpers";
 import FilterPopover from "../../components/billing/FilterPopover";
 import { CardDetail, StatusBadge } from "../../components/billing/counter/MembershipsPanel";
+import MembershipCardAdd from "../../components/billing/counter/MembershipCardAdd";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
 import "../flow/FlowSettings.css";
@@ -214,6 +215,7 @@ export default function MembershipRegisterPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [openCard, setOpenCard] = useState(null);
+  const [adding, setAdding] = useState(false);
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canEdit = hasCapability(role, CAPABILITIES.BILLING_MEMBERSHIP_EDIT);
 
@@ -232,6 +234,26 @@ export default function MembershipRegisterPage() {
     setFilters(next);
     setPage(1);
   };
+
+  if (adding) {
+    return (
+      <div className="gf">
+        <div className="scroll mreg-scroll">
+          <div className="flow-root fset bill-ui cghs-page reg-compact">
+            <div className="flow-card bill-stack">
+              <MembershipCardAdd
+                onDone={(card) => {
+                  setAdding(false);
+                  setOpenCard({ id: card.id, edit: false });
+                }}
+                onCancel={() => setAdding(false)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (openCard) {
     return (
@@ -265,6 +287,15 @@ export default function MembershipRegisterPage() {
                 <strong>{totals.with_pending}</strong> with a pending appointment ·{" "}
                 {plural(totals.pending_appointments, "appointment", "appointments")} pending
               </p>
+              {canEdit ? (
+                <button
+                  type="button"
+                  className="flow-btn flow-btn-primary flow-btn-mini reg-export"
+                  onClick={() => setAdding(true)}
+                >
+                  Add membership
+                </button>
+              ) : null}
             </div>
             {register.isLoading ? (
               <div className="fset__cardsub" role="status">

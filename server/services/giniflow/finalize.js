@@ -7,12 +7,20 @@ import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescripti
 import { referralsForVisit, generateLetter } from "./referralsStation.js";
 import { saveCarePlan } from "./doctorStation.js";
 import { orderTests } from "./moStation.js";
-import { checkVisit } from "./interactions.js";
+import { checkVisit, acknowledgeBlocking } from "./interactions.js";
+import { INTENDED_BY_PRESCRIBER } from "../../../shared/giniflowInteractions.js";
 import { whenToTakeFor } from "../../../shared/giniflowMedTiming.js";
 import { DISPENSABLE } from "./draftRxMeds.js";
 import { saveChartOrder } from "../medication/rxOrder.js";
 import { getTestsHold, testsOptional } from "./testsHold.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
+import { CHAIN } from "../../../shared/giniflowStatus.js";
+import { approvePendingItems } from "./prescription.js";
+
+const DOCTOR_FINALIZE_FROM = [
+  ...CHAIN.slice(CHAIN.indexOf("checked_in"), CHAIN.indexOf("doctor_done")),
+  "blocked_reports",
+];
 
 export async function pendingProposalCount(visitId, db = pool) {
   const { rows } = await db.query(
@@ -184,7 +192,13 @@ export async function finalizeConsult(
   visitId,
   actorId = null,
   db = pool,
-  { closedBySd = false, requireNextVisit = false, consultantId = null } = {},
+  {
+    closedBySd = false,
+    requireNextVisit = false,
+    consultantId = null,
+    interactionReason = null,
+    doctorDecides = false,
+  } = {},
 ) {
   const client = await db.connect();
   let patientId = null;
@@ -208,7 +222,11 @@ export async function finalizeConsult(
       throw Object.assign(new Error("This consultation is already finalized"), { status: 409 });
     }
 
-    const allowed = closedBySd ? ["with_sd"] : ["with_doctor", "ready_for_doctor"];
+    const allowed = closedBySd
+      ? ["with_sd"]
+      : doctorDecides
+        ? DOCTOR_FINALIZE_FROM
+        : ["with_doctor", "ready_for_doctor"];
     if (!allowed.includes(visit.current_status)) {
       throw Object.assign(
         new Error(
@@ -220,7 +238,7 @@ export async function finalizeConsult(
       );
     }
 
-    const pending = await pendingProposalCount(visitId, client);
+    const pending = doctorDecides ? 0 : await pendingProposalCount(visitId, client);
     if (pending) {
       throw Object.assign(
         new Error(
@@ -229,6 +247,8 @@ export async function finalizeConsult(
         { status: 409, pendingProposals: pending },
       );
     }
+    if (doctorDecides) await approvePendingItems(client, visitId, actorId);
+    if (interactionReason) await acknowledgeBlocking(visitId, interactionReason, actorId, client);
     const interactions = await checkVisit(visitId, client);
     if (interactions.blocking.length) {
       const first = interactions.blocking[0];
@@ -285,7 +305,7 @@ export async function finalizeConsult(
       toStatus: "doctor_done",
       actorRole,
       actorId,
-      allowSkip: closedBySd,
+      allowSkip: closedBySd || doctorDecides,
       meta: {
         source: "consult_finalize",
         consultation_id: consultationId,
@@ -381,14 +401,7 @@ export async function fastPathFinalize(visitId, actorId = null, db = pool, { con
       { status: 409 },
     );
   }
-  const interactions = await checkVisit(visitId, db);
-  if (interactions.blocking.length) {
-    const first = interactions.blocking[0];
-    throw Object.assign(
-      new Error(`${first.medicines.join(" + ")} — ${first.note} Open the patient to record why.`),
-      { status: 409, blockingInteractions: interactions.blocking },
-    );
-  }
+  await acknowledgeBlocking(visitId, INTENDED_BY_PRESCRIBER, actorId, db);
 
   let nextVisitDate = visit.next_visit_date;
   if (!nextVisitDate) {

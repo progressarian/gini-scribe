@@ -29,6 +29,7 @@ import {
   stopPharmacyAlertsCron,
 } from "./services/cron/pharmacyAlertsSweep.js";
 import { startRateEndingCron, stopRateEndingCron } from "./services/cron/rateEndingSweep.js";
+import { startJobWorkers, stopJobWorkers } from "./services/jobs/workers.js";
 import pool from "./config/db.js";
 
 console.log("🛠️  Gini Scribe Worker starting...");
@@ -44,6 +45,7 @@ startHealthrayPatientsCron();
 startCareFollowupsCron();
 startPharmacyAlertsCron();
 startRateEndingCron();
+startJobWorkers();
 startAppointmentInsertListener().catch((e) =>
   console.error("[Worker] appointment-insert listener failed to start:", e.message),
 );
@@ -70,6 +72,11 @@ async function shutdown(signal) {
     await stopAppointmentInsertListener();
   } catch (e) {
     console.error("[Worker] error stopping cron:", e.message);
+  }
+  try {
+    await stopJobWorkers();
+  } catch (e) {
+    console.error("[Worker] error stopping job workers:", e.message);
   }
   try {
     await pool.end();

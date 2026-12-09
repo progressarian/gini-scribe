@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useFinalize, useFinalizePreview } from "../../../queries/hooks/useGiniflowPrescription";
+import { INTENDED_BY_PRESCRIBER } from "../../../../shared/giniflowInteractions.js";
 
 // Finalize — the fan-out, brief §2.3 trigger 4.
 //
@@ -27,17 +28,11 @@ export default function FinalizeBar({
   if (requestRef) requestRef.current = () => setOpen(true);
   const noNextVisit = !nextVisitDate;
 
-  // A proposal the doctor has not decided blocks the fan-out (addendum v1.1 §3).
-  // Not a warning: finalizing used to record every undecided proposal as
-  // rejected, so the MO was told their suggestion was considered when nobody
-  // had read it.
-  // A severe interaction nobody has explained blocks it for the same reason
-  // (§5.2): the server refuses either way, and a button that says why before
-  // the click beats a toast after it.
   const unexplained = preview?.interactions?.blocking?.length ?? 0;
-  const blocked = (preview?.undecidedProposals ?? 0) > 0 || unexplained > 0 || noNextVisit;
+  const undecided = preview?.undecidedProposals ?? 0;
+  const needsDecision = unexplained > 0 || undecided > 0 || noNextVisit;
 
-  const run = async (print = false) => {
+  const run = async (print = false, interactionReason = null) => {
     setPrintAfter(print);
     try {
       await onBeforeFinalize?.();
@@ -45,7 +40,7 @@ export default function FinalizeBar({
       onToast(e.message);
       return;
     }
-    finalize.mutate(undefined, {
+    finalize.mutate(interactionReason ? { interactionReason } : undefined, {
       onSuccess: (r) => {
         setOpen(false);
         onDone(r, { print });
@@ -62,17 +57,9 @@ export default function FinalizeBar({
           <span>
             Sends the prescription to the pharmacy and the medicine card to the patient&apos;s app.
           </span>
-          {noNextVisit && (
-            <span className="fin-edit-need">📅 Set the next visit before finalizing.</span>
-          )}
+          {noNextVisit && <span className="fin-edit-need">📅 No next visit set yet.</span>}
         </div>
-        <button
-          type="button"
-          className="btn-fin"
-          disabled={noNextVisit}
-          title={noNextVisit ? "Set the next visit in the Care plan first" : undefined}
-          onClick={() => setOpen(true)}
-        >
+        <button type="button" className="btn-fin" onClick={() => setOpen(true)}>
           Finalize →
         </button>
       </div>
@@ -94,8 +81,8 @@ export default function FinalizeBar({
             </div>
             <div className="tb-body">
               {noNextVisit && (
-                <div className="fin-block fin-need-next" role="alert">
-                  📅 Set the next visit in the Care plan before finalizing.
+                <div className="fin-warn fin-need-next" role="status">
+                  📅 No next visit set — the prescription will go out without a follow-up date.
                 </div>
               )}
               {isLoading && <div className="cn-empty">Checking what will be sent…</div>}
@@ -133,22 +120,17 @@ export default function FinalizeBar({
                       ⚠ Out of stock: {preview.outOfStock.join(", ")} — the pharmacy will be warned
                     </li>
                   )}
-                  {/* Undecided proposals do not quietly survive: leaving them
-                      "proposed" would tell the MO their suggestion is still being
-                      considered after the patient has gone home. */}
-                  {preview.undecidedProposals > 0 && (
-                    <li className="fin-block">
-                      ⛔ {preview.undecidedProposals} Chief Endocrinologist proposal
-                      {preview.undecidedProposals === 1 ? "" : "s"} still to review — decide each
-                      one before finalizing
+                  {undecided > 0 && (
+                    <li className="fin-warn">
+                      ⚠ {undecided} proposal{undecided === 1 ? "" : "s"} not reviewed — medicines on
+                      the list go to the pharmacy as shown
                     </li>
                   )}
                   {unexplained > 0 && (
-                    <li className="fin-block">
-                      ⛔{" "}
+                    <li className="fin-warn">
+                      ⚠ Severe interaction:{" "}
                       {preview.interactions.blocking.map((f) => f.medicines.join(" + ")).join("; ")}{" "}
-                      — change the prescription, or record why it is intended in the interaction
-                      check above
+                      — close and resolve it in the interaction check, or finalize if it is intended
                     </li>
                   )}
                   {preview.interactions?.unchecked?.length > 0 && (
@@ -166,35 +148,43 @@ export default function FinalizeBar({
                   )}
                 </ul>
               )}
-              <div className="cf-actions">
-                <button className="btn btn-g" onClick={() => setOpen(false)}>
-                  Not yet
-                </button>
-                {/* The server refuses this too (finalize.js). Disabling the
-                    button says why before the click rather than after it. */}
-                <button
-                  className="btn btn-g"
-                  disabled={finalize.isPending || blocked}
-                  onClick={() => run(true)}
-                >
-                  {finalize.isPending && printAfter ? "Finalizing…" : "Finalize & print"}
-                </button>
-                <button
-                  className="btn btn-tl"
-                  disabled={finalize.isPending || blocked}
-                  onClick={() => run(false)}
-                >
-                  {finalize.isPending && !printAfter
-                    ? "Finalizing…"
-                    : unexplained > 0
-                      ? `${unexplained} interaction${unexplained === 1 ? "" : "s"} to resolve`
-                      : noNextVisit
-                        ? "Set the next visit first"
-                        : blocked
-                          ? `${preview.undecidedProposals} to review`
-                          : "Yes — finalize"}
-                </button>
-              </div>
+              {needsDecision ? (
+                <div className="cf-actions">
+                  <button type="button" className="btn btn-g" onClick={() => setOpen(false)}>
+                    Close & resolve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-tl"
+                    disabled={finalize.isPending}
+                    onClick={() => run(false, unexplained > 0 ? INTENDED_BY_PRESCRIBER : null)}
+                  >
+                    {finalize.isPending ? "Finalizing…" : "Finalize prescription"}
+                  </button>
+                </div>
+              ) : (
+                <div className="cf-actions">
+                  <button type="button" className="btn btn-g" onClick={() => setOpen(false)}>
+                    Not yet
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-g"
+                    disabled={finalize.isPending}
+                    onClick={() => run(true)}
+                  >
+                    {finalize.isPending && printAfter ? "Finalizing…" : "Finalize & print"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-tl"
+                    disabled={finalize.isPending}
+                    onClick={() => run(false)}
+                  >
+                    {finalize.isPending && !printAfter ? "Finalizing…" : "Yes — finalize"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

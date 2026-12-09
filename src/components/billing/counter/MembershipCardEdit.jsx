@@ -7,7 +7,7 @@ import { fmtDate } from "../../../utils/helpers";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 
-const todayText = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+export const todayText = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const KINDS = [
   {
@@ -136,7 +136,7 @@ function blockedReasonOf({ problems, nothingChanged, reason }) {
   return null;
 }
 
-function CountField({ id, label, value, min, hint, error, onChange }) {
+export function CountField({ id, label, value, min, hint, error, onChange }) {
   return (
     <label className="bc-field" htmlFor={id}>
       <span className="bc-field__lbl">

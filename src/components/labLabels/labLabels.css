@@ -1,0 +1,136 @@
+.lbl-set__size {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.lbl-set__type {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.lbl-set__fields {
+  border: 0;
+  margin: 20px 0 0;
+  padding: 0;
+}
+
+.lbl-set__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.lbl-set__preview {
+  margin-top: 20px;
+}
+
+.lbl-set__preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lbl-set__frame {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 230px;
+  margin-top: 12px;
+  border: 1px solid var(--border, #d9dee5);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.lbl-set__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-bottom: 12px;
+}
+
+.lbl-set__matrix tbody th,
+.lbl-print__table tbody th {
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+  background: none;
+  border-bottom: 0;
+}
+
+.lbl-set__matrix th.lbl-set__report {
+  min-width: 220px;
+  font-weight: 500;
+}
+
+.lbl-set__cell {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lbl-set__type-name {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted-foreground, #6b7280);
+}
+
+.lbl-set__missing {
+  margin-left: 8px;
+}
+
+.lbl-print {
+  display: grid;
+  gap: 12px;
+  color: #0f172a;
+}
+
+.lbl-print__who {
+  margin: 0;
+}
+
+.lbl-print__table th.lbl-print__sample {
+  font-weight: 600;
+  text-align: left;
+}
+
+.lbl-print__acc,
+.lbl-print__tests,
+.lbl-print__printed {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted-foreground, #6b7280);
+  overflow-wrap: anywhere;
+}
+
+.lbl-print__acc {
+  font-family: ui-monospace, monospace;
+  color: #0f172a;
+}
+
+.lbl-print__copies {
+  width: 56px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.lbl-print__assign ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lbl-print__unassigned {
+  display: grid;
+  grid-template-columns: 1fr 160px;
+  align-items: center;
+  gap: 8px;
+}

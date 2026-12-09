@@ -241,7 +241,13 @@ function useFinalizeMutation(options) {
 
 export const useFinalize = (visitId) =>
   useFinalizeMutation({
-    mutationFn: async () => (await api.post(`${base(visitId)}/finalize`, { confirm: true })).data,
+    mutationFn: async ({ interactionReason } = {}) =>
+      (
+        await api.post(`${base(visitId)}/finalize`, {
+          confirm: true,
+          ...(interactionReason && { interactionReason }),
+        })
+      ).data,
   });
 
 export const useFastFinalize = (visitId) =>

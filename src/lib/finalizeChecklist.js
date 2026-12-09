@@ -48,8 +48,8 @@ export function finalizeChecklist(check, { canFinalize = false, unsent = [] } = 
         .join(", ")}`,
     );
   for (const finding of check.blockingInteractions)
-    gate.push(
-      `Severe interaction not explained: ${finding.medicines.join(" + ")} — change the prescription or record why`,
+    warnings.push(
+      `Severe interaction: ${finding.medicines.join(" + ")} — change the prescription, or finalize if it is intended`,
     );
 
   if (!check.medicines) warnings.push("No medicines on this prescription");

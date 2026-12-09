@@ -72,6 +72,7 @@ import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEdit
 import StationNotice from "../../components/giniflow/StationNotice";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 import InteractionWarning from "../../components/giniflow/InteractionWarning";
+import { INTENDED_BY_PRESCRIBER } from "../../../shared/giniflowInteractions.js";
 
 const initials = (name = "") =>
   name
@@ -441,7 +442,6 @@ const withNotes = (dialog, notes) => ({
 // Escape closes, click outside closes, focus returns — the same contract the
 // board's modal and the lab pane follow. A station tablet has no business
 // showing a browser confirm().
-const INTENDED_BY_PRESCRIBER = "Confirmed as intended by the prescriber at finalize";
 
 function ConfirmDialog({
   open,
