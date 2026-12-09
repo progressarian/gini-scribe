@@ -1,0 +1,43 @@
+host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id
+413,413,Albumin,,1,,,143432
+413,413,Albumin Serum,,1,,,900000056
+253,253,Microalbumin,,1,,,154843
+683,683,"Alkaline Phosphatase (ALP), Serum",,1,,,143099
+685,685,Alanine Transferase (ALT/SGPT),,1,,,142981
+570,570,Amylase,,1,,,900000062
+687,687,Aspartate Aminotransferase (AST/SGOT),,1,,,143023
+299,299,"Bilirubin, Total",,1,,,154826
+735,735,"Bilirubin, Direct",,1,,,154827
+698,698,Calcium Serum,,1,,,142960
+698,698,Calcium Serum,,1,,,900000053
+698,698,"Calcium, Random Urine",,1,,,900000051
+798,798,Total Cholesterol,,1,,,143038
+991,991,Chloride,,1,,,143040
+690,690,"Creatinine, Serum",,1,,,143403
+690,690,"Creatinine, Serum",,1,,,900000054
+691,691,Creatinine (Urine Spot Test),,1,,,154842
+691,691,Creatinine (Urine Spot Test),,1,,,900000052
+220,220,Gamma Glutamyl Transferase (GGT),,1,,,142968
+717,717,Glucose - Random Blood,,1,,,900000049
+717,717,Fasting Blood Sugar .,,1,,,142936
+717,717,Fasting Blood Sugar,,1,,,900000058
+717,717,Blood Glucose Fasting,,1,,,154821
+717,717,Blood Glucose,,1,,,213398
+717,717,1hr. after glucose administration,,1,,,142938
+717,717,1hr. after glucose administration,,1,,,900000059
+717,717,2hrs. after glucose administration,,1,,,142940
+717,717,2hrs. after glucose administration,,1,,,900000060
+717,717,Glucose Urine,,1,,,213394
+454,454,HDL Cholesterol,,1,,,143031
+661,661,Iron,,1,,,143224
+990,990,"Potassium, Serum",,1,,,155566
+552,552,LDL Cholesterol,,1,,,143034
+989,989,"Sodium, Serum",,1,,,143024
+989,989,Urine Sodium,,1,,,143017
+714,714,Phosphorus,,1,,,143091
+961,961,TIBC,,1,,,143225
+678,678,Total Protein,,1,,,143431
+781,781,Triglyceride,,1,,,143039
+700,700,Uric Acid,,1,,,142983
+779,779,UIBC,,1,,,143227
+963,963,VLDL Cholesterol,,1,,,143035

@@ -1833,7 +1833,7 @@ export const visitFollowUpSchema = z
   .object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the follow-up date"),
     notes: z.string().max(1000).nullish(),
-    labAtGini: z.boolean({ message: "Choose whether the patient will do lab tests at Gini" }),
+    labAtGini: z.boolean().default(false),
     labTestDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the lab test date")

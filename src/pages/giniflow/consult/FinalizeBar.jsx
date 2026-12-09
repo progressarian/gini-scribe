@@ -89,7 +89,7 @@ export default function FinalizeBar({
               )}
               {labProblem && (
                 <div className="fin-warn fin-need-next" role="alert">
-                  🔬 {LAB_PLAN_MESSAGES[labProblem]} — answer it in the Care plan before finalizing.
+                  🔬 {LAB_PLAN_MESSAGES[labProblem]} — fix it in the Care plan before finalizing.
                 </div>
               )}
               {isLoading && <div className="cn-empty">Checking what will be sent…</div>}

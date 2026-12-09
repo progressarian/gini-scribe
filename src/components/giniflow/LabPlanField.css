@@ -1,12 +1,13 @@
 .lab-plan {
   margin: 10px 0 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+}
+.lab-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 .lab-plan-legend {
-  padding: 0;
-  margin-bottom: 4px;
   font-size: 12px;
   font-weight: 700;
   color: var(--ink3, #475569);
@@ -19,40 +20,66 @@
   font-style: normal;
   color: var(--red, #dc2626);
 }
-.lab-plan-row {
-  display: flex;
-  flex-wrap: wrap;
+.lab-plan-switch {
+  display: inline-flex;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #0f172a);
+  background: none;
+  border: 0;
+  border-radius: var(--r, 6px);
+  cursor: pointer;
 }
-.lab-plan-choice,
+.lab-plan-switch:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 2px;
+}
+.lab-plan-switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.lab-plan-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  background: var(--bd, #cbd5e1);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+.lab-plan-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--white, #fff);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition: transform 0.15s;
+}
+.lab-plan-switch[aria-checked="true"] .lab-plan-track {
+  background: var(--blu, #2563eb);
+}
+.lab-plan-switch[aria-checked="true"] .lab-plan-knob {
+  transform: translateX(16px);
+}
+.lab-plan-state {
+  min-width: 24px;
+}
 .lab-plan-date {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
+  gap: 8px;
   font-size: 14px;
   color: var(--ink, #0f172a);
 }
-.lab-plan-choice {
-  cursor: pointer;
-}
-.lab-plan-input {
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink, #0f172a);
-  background: var(--white, #fff);
-  border: 1px solid var(--bd, #cbd5e1);
-  border-radius: var(--r, 6px);
-  padding: 5px 8px;
-}
-.lab-plan-input:focus-visible,
-.lab-plan-choice input:focus-visible {
-  outline: 2px solid var(--blu, #2563eb);
-  outline-offset: 1px;
-}
-.lab-plan.is-missing .lab-plan-input[aria-invalid="true"] {
-  border-color: var(--amb, #b45309);
+.lab-plan-date > div {
+  width: 170px;
 }
 .lab-plan-need,
 .lab-plan-warn {
@@ -68,6 +95,9 @@
   color: var(--ink3, #475569);
   font-weight: 600;
 }
-.lab-plan[disabled] {
-  opacity: 0.6;
+@media (prefers-reduced-motion: reduce) {
+  .lab-plan-track,
+  .lab-plan-knob {
+    transition: none;
+  }
 }

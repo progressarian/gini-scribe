@@ -858,9 +858,7 @@ const VisitPlan = memo(function VisitPlan({
                 Lab tests at Gini:{" "}
                 {latestCon?.follow_up?.lab_at_gini === true
                   ? `Yes · ${fmtDateLong(latestCon.follow_up.tests_due_date) || "date not set"}`
-                  : latestCon?.follow_up?.lab_at_gini === false
-                    ? "No"
-                    : "Not answered"}
+                  : "No"}
               </div>
             </div>
             <div style={{ display: "flex", gap: 7 }}>
