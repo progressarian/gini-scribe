@@ -171,4 +171,13 @@ test.describe.serial("G161 lab tests at Gini on the follow-up", () => {
     });
     await api.dispose();
   });
+
+  test("6. Yes defaults the lab date to a week before the next visit, never a Sunday", async () => {
+    const { defaultLabDate } = await import("../../shared/followUp.js");
+    expect(defaultLabDate("2027-01-20", "2026-12-09")).toBe("2027-01-13");
+    expect(defaultLabDate("2027-01-24", "2026-12-09")).toBe("2027-01-16");
+    expect(defaultLabDate("2026-12-12", "2026-12-09")).toBe("2026-12-09");
+    expect(defaultLabDate("2026-12-19", "2026-12-13")).toBe("2026-12-14");
+    expect(defaultLabDate("", "2026-12-09")).toBe("");
+  });
 });

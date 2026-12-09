@@ -1,6 +1,12 @@
 import { useId } from "react";
 import DatePicker from "../DatePicker.jsx";
-import { LAB_PLAN_MESSAGES, labPlanProblem, labPlanWarning } from "../../../shared/followUp.js";
+import {
+  LAB_CLOSED_WEEKDAYS,
+  LAB_PLAN_MESSAGES,
+  defaultLabDate,
+  labPlanProblem,
+  labPlanWarning,
+} from "../../../shared/followUp.js";
 import "./LabPlanField.css";
 
 export default function LabPlanField({
@@ -18,7 +24,12 @@ export default function LabPlanField({
   const message = problem || warning;
   const messageId = message ? `${id}-msg` : undefined;
 
-  const toggle = () => onChange({ labAtGini: !on, labTestDate: on ? "" : labTestDate });
+  const toggle = () =>
+    onChange(
+      on
+        ? { labAtGini: false, labTestDate: "" }
+        : { labAtGini: true, labTestDate: labTestDate || defaultLabDate(nextVisitDate, fromDate) },
+    );
 
   return (
     <div className={`lab-plan${problem ? " is-missing" : ""}`}>
@@ -54,6 +65,7 @@ export default function LabPlanField({
               id={`${id}-date`}
               value={labTestDate}
               minDate={fromDate || undefined}
+              closedWeekdays={LAB_CLOSED_WEEKDAYS}
               disabled={disabled}
               clearable={false}
               placeholder="Choose a date"
