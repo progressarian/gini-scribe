@@ -187,3 +187,20 @@ export function labPlanWarning({ labAtGini, labTestDate, nextVisitDate } = {}) {
   const next = clean(nextVisitDate);
   return labAtGini === true && date && next && date > next ? "afterNextVisit" : null;
 }
+
+export const LAB_CLOSED_WEEKDAYS = [0];
+
+const skipLabClosed = (iso, step) => {
+  let day = iso;
+  for (let tries = 0; tries < 7 && LAB_CLOSED_WEEKDAYS.includes(weekdayOf(day)); tries++)
+    day = addDays(day, step);
+  return day;
+};
+
+export function defaultLabDate(nextVisitDate, fromDate) {
+  const next = clean(nextVisitDate);
+  if (!next) return "";
+  const from = clean(fromDate);
+  const before = skipLabClosed(addDays(next, -7), -1);
+  return from && before < from ? skipLabClosed(from, 1) : before;
+}
