@@ -5,6 +5,8 @@ import {
   reresolveUnmatched,
   sweepIntake,
 } from "../labBridge/process.js";
+import { applyImport } from "../labBridge/admin/codes.js";
+import { monitorBridges } from "../labBridge/monitor.js";
 
 export async function processIntakeJob(job) {
   try {
@@ -19,3 +21,14 @@ export const reresolveJob = (job) =>
   reresolveUnmatched({ modelId: job.data?.modelId ?? null }, cronPool);
 
 export const sweepJob = () => sweepIntake(cronPool);
+
+export const importJob = (job) =>
+  applyImport(
+    job.data.modelId,
+    job.data.rows,
+    job.data.actorId,
+    { onBatch: (progress) => job.updateProgress(progress) },
+    cronPool,
+  );
+
+export const monitorJob = () => monitorBridges(cronPool);

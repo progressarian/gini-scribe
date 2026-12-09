@@ -37,6 +37,14 @@ export const SETTINGS_TABS = [
     label: "Sample labels",
   },
   {
+    to: "/settings/lab-analyzers",
+    label: "Analyzers",
+  },
+  {
+    to: "/settings/lab-analyzer-codes",
+    label: "Analyzer codes",
+  },
+  {
     to: "/settings/schemes",
     label: "Categories",
   },

@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { inTransaction } from "../billing/transaction.js";
-import { catalogTestsByIds } from "../giniflow/labCatalog.js";
+import { catalogRowsFor, catalogTestsByIds } from "../giniflow/labCatalog.js";
 
 const MAX_ATTEMPTS = 5;
 const SWEEP_AFTER = "2 minutes";
@@ -47,12 +47,35 @@ async function mappingsFor(client, modelId, codes) {
       WHERE model_id = $1 AND is_active AND host_code = ANY($2::text[])`,
     [modelId, codes],
   );
-  return new Map(rows.map((row) => [row.host_code, row]));
+  const byCode = new Map();
+  for (const row of rows) byCode.set(row.host_code, [...(byCode.get(row.host_code) || []), row]);
+  return byCode;
+}
+
+async function orderedTestIds(client, tube) {
+  if (!tube?.test_names?.length) return new Set();
+  const byName = await catalogRowsFor(tube.test_names, {}, client);
+  return new Set([...byName.values()].flat().map((param) => String(param.testId)));
+}
+
+function pickMapping(candidates, ordered, code) {
+  if (!candidates?.length) return { map: null, reason: `No active mapping for host code ${code}` };
+  if (candidates.length === 1) return { map: candidates[0], reason: null };
+  const onTube = candidates.filter((map) => ordered.has(String(map.lab_test_catalog_id)));
+  if (onTube.length === 1) return { map: onTube[0], reason: null };
+  return {
+    map: null,
+    reason: onTube.length
+      ? `Host code ${code} matches ${onTube.length} tests ordered on this tube`
+      : `Host code ${code} maps to ${candidates.length} tests and none is ordered on this tube`,
+  };
 }
 
 async function sampleFor(client, accession) {
   const { rows } = await client.query(
     `SELECT s.id, s.lab_order_id, s.source, s.case_no, s.patient_id, p.sex,
+            COALESCE((SELECT array_agg(x->>'name') FROM jsonb_array_elements(s.tests) x), '{}')
+              AS test_names,
             COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
        FROM giniflow_lab_samples s LEFT JOIN patients p ON p.id = s.patient_id
       WHERE s.accession_no = $1`,
@@ -69,7 +92,8 @@ const scaled = (result, map) => {
 async function insertQc(client, intake, sample, maps) {
   let index = 0;
   for (const result of sample.results) {
-    const map = maps.get(result.code);
+    const candidates = maps.get(result.code) || [];
+    const map = candidates.length === 1 ? candidates[0] : null;
     await client.query(
       `INSERT INTO lab_analyzer_qc_results
          (intake_id, result_index, analyzer_id, control_name, host_code, map_id, lab_test_catalog_id,
@@ -87,7 +111,7 @@ async function insertQc(client, intake, sample, maps) {
         map?.id ?? null,
         map?.lab_test_catalog_id ?? null,
         result.value ?? null,
-        result.numeric === null || result.numeric === undefined ? null : result.value,
+        Number.isFinite(result.numeric) ? result.numeric : null,
         map?.value_factor ?? 1,
         result.comparator ?? null,
         map?.unit || result.unit || null,
@@ -103,7 +127,8 @@ async function insertQc(client, intake, sample, maps) {
 
 async function insertPatientResults(client, intake, sample, maps) {
   const tube = await sampleFor(client, sample.sampleId);
-  const testIds = [...new Set([...maps.values()].map((m) => String(m.lab_test_catalog_id)))];
+  const ordered = await orderedTestIds(client, tube);
+  const testIds = [...new Set([...maps.values()].flat().map((m) => String(m.lab_test_catalog_id)))];
   const ranges = new Map(
     tube
       ? (await catalogTestsByIds(testIds, { sex: tube.sex, ageYears: tube.age }, client)).map(
@@ -122,12 +147,10 @@ async function insertPatientResults(client, intake, sample, maps) {
   for (const result of sample.results) {
     index += 1;
     if (done.has(index)) continue;
-    const map = tube ? maps.get(result.code) : null;
-    const reason = !tube
-      ? `No tube with barcode ${sample.sampleId}`
-      : !map
-        ? `No active mapping for host code ${result.code}`
-        : null;
+    const picked = tube
+      ? pickMapping(maps.get(result.code), ordered, result.code)
+      : { map: null, reason: `No tube with barcode ${sample.sampleId}` };
+    const { map, reason } = picked;
     const value = map ? scaled(result, map) : null;
     const range = map ? ranges.get(String(map.lab_test_catalog_id)) : null;
     const { flag, critical } = rangeFlag(result.comparator ? null : value, range);
@@ -163,7 +186,7 @@ async function insertPatientResults(client, intake, sample, maps) {
         result.code,
         map?.id ?? null,
         map?.lab_test_catalog_id ?? null,
-        result.numeric === null || result.numeric === undefined ? null : result.value,
+        Number.isFinite(result.numeric) ? result.numeric : null,
         map?.value_factor ?? 1,
         result.value ?? null,
         result.comparator ?? null,
@@ -202,7 +225,16 @@ export function processIntake(intakeId, db = pool) {
   return inTransaction(async (client) => {
     const intake = await loadIntake(client, intakeId);
     if (!intake || intake.status === "processed") return { skipped: true };
-    const sample = intake.payload.sample;
+    const sample = intake.payload?.sample;
+    if (!Array.isArray(sample?.results)) {
+      await client.query(
+        `UPDATE lab_bridge_intake
+            SET status = 'failed', attempts = attempts + 1, error = 'Payload has no sample results'
+          WHERE id = $1`,
+        [intake.id],
+      );
+      return { failed: true };
+    }
     const maps = await mappingsFor(
       client,
       intake.model_id,
@@ -260,17 +292,23 @@ export async function reresolveUnmatched({ modelId = null } = {}, db = pool) {
   );
   let resolved = 0;
   for (const { intake_id: intakeId } of rows) {
-    const result = await inTransaction(async (client) => {
-      await client.query(
-        `DELETE FROM lab_analyzer_results WHERE intake_id = $1 AND status = 'unmatched'`,
-        [intakeId],
-      );
-      await client.query(`UPDATE lab_bridge_intake SET status = 'received' WHERE id = $1`, [
-        intakeId,
-      ]);
-      return processIntake(intakeId, client);
-    }, db);
-    resolved += result.pending ?? 0;
+    try {
+      const result = await inTransaction(async (client) => {
+        await client.query(
+          `DELETE FROM lab_analyzer_results WHERE intake_id = $1 AND status = 'unmatched'`,
+          [intakeId],
+        );
+        await client.query(`UPDATE lab_bridge_intake SET status = 'received' WHERE id = $1`, [
+          intakeId,
+        ]);
+        const outcome = await processIntake(intakeId, client);
+        if (outcome.failed) throw new Error("Payload has no sample results");
+        return outcome;
+      }, db);
+      resolved += result.pending ?? 0;
+    } catch (error) {
+      console.error(`[lab-bridge] re-resolve of intake ${intakeId} failed:`, error.message);
+    }
   }
   return { intakes: rows.length, resolved };
 }

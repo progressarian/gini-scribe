@@ -142,6 +142,12 @@ const TestCatalogPage = lazyWithRetry(() => import("./pages/TestCatalogPage"));
 const LabLabelsSettingsPage = lazyWithRetry(
   () => import("./pages/labLabels/LabLabelsSettingsPage"),
 );
+const LabAnalyzersSettingsPage = lazyWithRetry(
+  () => import("./pages/labAnalyzers/LabAnalyzersSettingsPage"),
+);
+const LabAnalyzerCodesSettingsPage = lazyWithRetry(
+  () => import("./pages/labAnalyzers/LabAnalyzerCodesSettingsPage"),
+);
 const TestDetailPage = lazyWithRetry(() => import("./pages/TestDetailPage"));
 const SettingsLayout = lazyWithRetry(() => import("./pages/SettingsLayout"));
 const MedicineCollectionPage = lazyWithRetry(() => import("./pages/MedicineCollectionPage"));
@@ -325,6 +331,11 @@ const router = createBrowserRouter([
                   { path: "tests", element: lazyEl(TestCatalogPage) },
                   { path: "tests/:id", element: lazyEl(TestDetailPage) },
                   { path: "lab-labels", element: lazyEl(LabLabelsSettingsPage) },
+                  { path: "lab-analyzers", element: lazyEl(LabAnalyzersSettingsPage) },
+                  {
+                    path: "lab-analyzer-codes",
+                    element: lazyEl(LabAnalyzerCodesSettingsPage),
+                  },
                   { path: "schemes", element: lazyEl(SchemesSettingsPage) },
                   { path: "services", element: lazyEl(ServicesSettingsPage) },
                   { path: "category-rates", element: lazyEl(CategoryRatesPage) },

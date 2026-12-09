@@ -44,6 +44,8 @@ import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissio
 import { refundOnTestCancel } from "../../../../shared/labPayment.js";
 import { CANCEL_STAGE } from "../../../../shared/testCancelStages.js";
 import ReleaseRequestPanel from "./ReleaseRequestPanel";
+import AnalyzerReviewPanel from "./AnalyzerReviewPanel";
+import { useAnalyzerReview } from "../../../queries/hooks/useLabAnalyzers";
 import ReportReleasesPage from "../../../pages/billing/ReportReleasesPage";
 import { useReleaseRequests } from "../../../queries/hooks/useReportReleases";
 import { testCancelReasonLabel } from "../../../../shared/testCancelReasons.js";
@@ -1627,7 +1629,7 @@ export default function LabRoom({ room = null }) {
   const printBlob = usePrintBlob();
   const [params, setParams] = useSearchParams();
   const asked = params.get("view");
-  const view = ["cancelled", "outside", "releases"].includes(asked) ? asked : "queue";
+  const view = ["cancelled", "outside", "releases", "analyzer"].includes(asked) ? asked : "queue";
   const setView = (next) =>
     setParams(
       (current) => {
@@ -1648,6 +1650,12 @@ export default function LabRoom({ room = null }) {
     CAP.LAB_REPORT_RELEASE_DECIDE,
   );
   const releaseWaiting = useReleaseRequests({ limit: 1, enabled: canSeeReleases }).data?.waiting;
+  const canReviewAnalyzers = hasCapability(
+    useAuthStore((st) => st.currentDoctor?.role),
+    CAP.LAB_ANALYZER_REVIEW,
+  );
+  const analyzerCounts = useAnalyzerReview({ enabled: canReviewAnalyzers }).data?.counts;
+  const analyzerWaiting = analyzerCounts ? analyzerCounts.pending + analyzerCounts.unmatched : null;
   const cancelled = useCancelledTests("lab").data;
   const cancelledCount = cancelled ? cancelled.filter((row) => !row.restoredAt).length : null;
   const [confirmUpload, setConfirmUpload] = useState(null);
@@ -2224,6 +2232,20 @@ export default function LabRoom({ room = null }) {
                 🔓 Report release <span className="st-tab-n">{releaseWaiting ?? "…"}</span>
               </button>
             ) : null}
+            {canReviewAnalyzers ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "analyzer"}
+                className={`st-tab${view === "analyzer" ? " on" : ""}`}
+                onClick={() => setView("analyzer")}
+              >
+                🧪 Analyzer results <span className="st-tab-n">{analyzerWaiting ?? "…"}</span>
+                {analyzerCounts?.critical ? (
+                  <span className="st-tab-n arv-tab-crit">{analyzerCounts.critical} critical</span>
+                ) : null}
+              </button>
+            ) : null}
           </div>
           {view === "outside" ? (
             <OutsidePendingPanel
@@ -2238,6 +2260,8 @@ export default function LabRoom({ room = null }) {
                 })
               }
             />
+          ) : view === "analyzer" && canReviewAnalyzers ? (
+            <AnalyzerReviewPanel onToast={showToast} />
           ) : view === "releases" && canSeeReleases ? (
             <ReportReleasesPage live={false} canDecide={canDecideReleases} />
           ) : view === "cancelled" ? (

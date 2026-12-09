@@ -46,8 +46,8 @@ further needs were added:
 | --- | ---------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | 1   | **Queue foundation (Valkey + BullMQ)**, then sample types, case numbers and **barcode labels** | ~3 weeks                         | Valkey on Railway; ships value before any machine is connected | Code complete and tested locally; production migration + Railway Valkey pending |
 | 2   | ASTM library + analyzer simulator (`lab-bridge/`)                                              | ~2 weeks                         | Roche manuals; runs in parallel with Phase 1                   | Done locally (59 tests); CI run pending a push                                  |
-| 3   | Analyzer admin, bridge API and Lab Bridge service                                              | ~3.5 weeks                       | Phases 1 + 2                                                   | In progress: 3.1 + 3.4 done locally (11 e2e tests); admin, service next         |
-| 4   | Result review, QC, monitoring, rollout                                                         | ~2 weeks + 2–4 week parallel run | Phase 3, vendor specs, hardware                                | Not started                                                                     |
+| 3   | Analyzer admin, bridge API and Lab Bridge service                                              | ~3.5 weeks                       | Phases 1 + 2                                                   | In progress: 3.1–3.4 done locally (26 e2e tests); bridge service next           |
+| 4   | Result review, QC, monitoring, rollout                                                         | ~2 weeks + 2–4 week parallel run | Phase 3, vendor specs, hardware                                | Software done locally (8 e2e tests); hardware + rollout pending                 |
 
 ---
 
@@ -287,8 +287,12 @@ Done locally; the CI run is pending a push.
 
 ## Phase 3: Analyzer admin, bridge API and bridge service (~3.5 weeks)
 
-**Status (2026-12-09): 3.1 and 3.4 done locally (test DB only), `e2e/lab-bridge/LB01-bridge-api.spec.js` 11/11.
-3.2, 3.3, 3.5 and bull-board not started.**
+**Status (2026-12-09): 3.1–3.4 done locally (test DB only). e2e: `LB01` bridge API 12/12, `LB02`
+admin API 10/10, `LB03` Settings UI 4/4. Still to do: 3.5 bridge service, bull-board, production
+migration.** Change from the original plan, found in production's catalogue: one host code can map to
+**several** tests (e411 280 → Cortisol Morning and Cortisol Serum Evening; Ferritin, Insulin have two
+catalogue tests each). The unique key is (model, host code, test); a result goes to the mapped test
+that is ordered on the tube, and goes to the unmatched queue if none or several are, never guessed.
 
 **3.1 Migrations (1.5 days)** — [x] `server/migrations/2027-02-25_lab_bridge.sql`, applied to the e2e DB only (re-runnable, constraints checked). Raw staging table is `lab_bridge_intake` (idempotency key unique); mappings carry a `qualitative` flag and `replaces_id` for retire-on-edit.
 
@@ -300,24 +304,24 @@ Done locally; the CI run is pending a push.
 
 **3.2 Admin: Settings → Lab → Analyzers (3 days): everything add/remove/change**
 
-- [ ] **Bridges:** add, rename, deactivate; **issue/rotate/revoke the API key from the UI**, with the key shown once
-- [ ] **Models:** add or edit (driver from the list the bridge reports, barcode length, query timeout, host-query support)
-- [ ] **Analyzers:** add, edit (port/COM, baud, section, serial, which bridge), **change mode** (off / results only / host query), deactivate
+- [x] **Bridges:** add, rename, deactivate; **issue/rotate/revoke the API key from the UI**, with the key shown once
+- [x] **Models:** add or edit (driver from the list the bridge reports, barcode length, query timeout, host-query support)
+- [x] **Analyzers:** add, edit (port/COM, baud, section, serial, which bridge), **change mode** (off / results only / host query), deactivate
   - deactivation is blocked while results are pending review, with a message saying how many
   - the confirmation names the machine and what will stop
-- [ ] Table: name, model, section, port, mode, link status, last seen
-- [ ] Every change bumps `config_version` and is audited (before/after)
+- [x] Table: name, model, section, port, mode, link status, last seen
+- [x] Every change bumps `config_version` and is audited (before/after)
 
 **3.3 Admin: Settings → Lab → Analyzer codes (3 days)**
 
-- [ ] Per-model list: add, edit, retire. Editing a code that already has results retires the old row and creates a new one, so history stays exact
-- [ ] **CSV import** (`host_code, machine_code, test_name, unit, value_factor, loinc`):
+- [x] Per-model list: add, edit, retire. Editing a code that already has results retires the old row and creates a new one, so history stays exact
+- [x] **CSV import** (dry run → `lab-map.import` job with progress; runs inline if Valkey is down; name ties prefer the test that is on a report) (`host_code, machine_code, test_name, unit, value_factor, loinc`):
   - test names match the catalogue (exact, then canonical, then aliases)
   - a **dry-run preview** shows new / changed / unchanged / unmatched / duplicate rows
   - applied as a `lab-map.import` **BullMQ job** in batches of about 100, with a progress bar in the UI; safe to rerun
   - codes missing from the file are only listed, never removed automatically
-- [ ] CSV export; a **coverage view** of reports/parameters that have no code on any active analyzer
-- [ ] First load: the e 411's 27 codes from the brief (PTH 680/232 held until the lab confirms). Later lists use the same import
+- [x] CSV export; a **coverage view** of reports/parameters that have no code on any active analyzer
+- [x] First load file: `lab-bridge/codes/cobas-e411.csv`, 26 rows, every name checked read-only against production's catalogue. Held: PTH 680/232 (lab to confirm), LH 140 and CrossLaps 670 (no catalogue test yet)
 
 **3.4 Bridge auth + API (3.5 days): `server/routes/labBridge.js` → `server/services/labBridge/`**
 
@@ -366,14 +370,36 @@ Done locally; the CI run is pending a push.
 
 ## Phase 4: Review, QC, monitoring, rollout (~2 weeks + parallel run)
 
-- [ ] **4.1 Result review in the processing room:**
+**Status (2026-12-09): the software part (4.1–4.5) is done locally — e2e `LB04` review API 6/6,
+`LB05` review UI 2/2, plus `LB06` end to end 5/5: Settings → label → simulated e 411 querying over
+real ASTM → bridge API → BullMQ worker → browser verify → patient record. 4.6–4.7 are hardware,
+vendor specs and the on-site rollout.** Decisions made
+while building it:
+
+- Verify does not write `lab_results` itself. It calls the same `saveResults` / `saveCaseResults`
+  the lab uses for typed results, so payment/hold gates, catalogue ranges, formulas, the
+  update-before-insert rule, `uq_lab_results_per_date`, the sample stage and "results ready" all
+  behave exactly as for manual entry. Rows are written with the existing `manual` source (a new
+  `analyzer` source would fall outside the duplicate index); who verified, when and from which
+  analyzer stays on `lab_analyzer_results`.
+- A result the patient's record already holds from another source for that date is not
+  overwritten: it stays waiting and the verify reply names it.
+- Verify saves without completing the order, then marks it complete only when every expected
+  result row (the typed-results form's list, `suggestedRows`) is filled — one order's tubes go to
+  several analyzers and some tests are typed by hand, so a partial verify must not send "results
+  ready". Manual typing keeps its existing behaviour (any save completes the order).
+- "Manual linking" of unmatched results is "fix the cause, then Try matching again" (add the code,
+  or rerun with the right barcode) plus Reject with a reason — results are never hand-attached to
+  a tube, so the raw upload stays the evidence.
+
+- [x] **4.1 Result review** — "🧪 Analyzer results" tab in the lab station (`AnalyzerReviewPanel.jsx`), with critical count on the tab:
   - pending results grouped by patient and case, with name + Health ID + accession visible
   - value, unit, range (from `lab_test_ranges`), H/L/critical shown as a label plus colour, alarms, rerun history
   - verify one or all, reject with a reason; an unmatched queue with manual linking
-- [ ] **4.2 Verify → `lab_results`** with `source='analyzer'`, `lab_order_id`, `canonical_name`; update-before-insert as in doc 32; respects `uq_lab_results_per_date`; audited. The order moves to "results ready" once every result is verified
-- [ ] **4.3 QC view:** separate from patient data, per analyzer, control and day
-- [ ] **4.4 Monitoring:** bridge/analyzer status panel; a `lab-bridge.monitor` repeatable job (every minute) raises an alert when the heartbeat is older than 5 min or the outbox is stuck; failed jobs are visible in the queue dashboard
-- [ ] **4.5 RBAC:** `LAB_ANALYZER_REVIEW` (lab, lab_admin, admin)
+- [x] **4.2 Verify → `lab_results`** (through the existing writers, see above) with `source='analyzer'`, `lab_order_id`, `canonical_name`; update-before-insert as in doc 32; respects `uq_lab_results_per_date`; audited. The order moves to "results ready" once every result is verified
+- [x] **4.3 QC view** (QC sub-tab, per day): separate from patient data, per analyzer, control and day
+- [x] **4.4 Monitoring** (status strip on the tab; `lab-bridge.monitor` raises/clears bell notifications: bridge silent 5 min → `LAB_ANALYZER_CONFIG`, unsent results, results waiting 30 min → `LAB_ANALYZER_REVIEW`; queue dashboard still pending with bull-board): bridge/analyzer status panel; a `lab-bridge.monitor` repeatable job (every minute) raises an alert when the heartbeat is older than 5 min or the outbox is stuck; failed jobs are visible in the queue dashboard
+- [x] **4.5 RBAC:** `LAB_ANALYZER_REVIEW` (lab_admin, admin). Not `lab`: that role is the collection bench and is deliberately barred from writing results (`benchGate` / `resultsGate`); verify writes results, so it belongs to the analyzer bench
 - [ ] **4.6 Pre-rollout:**
   - hardware (FTDI ×3 or a 4-port serial-Ethernet box, cables ≤15 m)
   - Roche pinout + e 411 trace log replayed through the parser

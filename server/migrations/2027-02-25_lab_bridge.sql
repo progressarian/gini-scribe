@@ -100,7 +100,9 @@ CREATE TABLE IF NOT EXISTS lab_analyzer_test_map (
   CHECK (is_active OR retired_at IS NOT NULL)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS lab_analyzer_test_map_active_code
+CREATE UNIQUE INDEX IF NOT EXISTS lab_analyzer_test_map_active_code_test
+  ON lab_analyzer_test_map (model_id, host_code, lab_test_catalog_id) WHERE is_active;
+CREATE INDEX IF NOT EXISTS lab_analyzer_test_map_code
   ON lab_analyzer_test_map (model_id, host_code) WHERE is_active;
 CREATE INDEX IF NOT EXISTS lab_analyzer_test_map_test
   ON lab_analyzer_test_map (lab_test_catalog_id) WHERE is_active;

@@ -469,9 +469,61 @@ const syncBiomarkers = async (patientId, appointmentId) => {
   }
 };
 
+async function finishOrder(order, orderId, actorId, db) {
+  if (order.kind === "machine") {
+    if (order.sample_status !== "reported") {
+      await advanceMachineTest(orderId, { to: "reported", actorId }, db);
+    }
+  } else if (order.sample_status !== "uploaded") {
+    await advanceSample(orderId, { to: "uploaded", actorId }, db);
+  }
+}
+
+async function finishCase(c, caseNo, { actorRole, actorId }, db) {
+  await db.query(
+    `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role, actor_id)
+     VALUES ($1, 'results_ready', $2, $3)
+     ON CONFLICT (case_no, action) DO NOTHING`,
+    [caseNo, actorRole, actorId],
+  );
+  return markCaseResultsReady(db, {
+    patientId: c.patient_id,
+    caseDate: c.visit_date,
+    caseNo,
+    uhid: c.uhid,
+  });
+}
+
+const everyResultIn = (groups, results) => {
+  const have = new Set(
+    results.flatMap((r) => [r.testName, r.canonicalName].filter(Boolean).map(flattenName)),
+  );
+  const filled = (p) =>
+    have.has(flattenName(p.testName)) ||
+    Boolean(p.canonicalName && have.has(flattenName(p.canonicalName)));
+  return (
+    groups.length > 0 && groups.every((g) => !g.asFile && g.params.length && g.params.every(filled))
+  );
+};
+
+export async function completeOrderIfAllIn(orderId, actorId, db = pool) {
+  const ready = everyResultIn(await suggestedRows(orderId, db), await getResults(orderId, db));
+  if (ready) await finishOrder(await orderContext(orderId, db), orderId, actorId, db);
+  return ready;
+}
+
+export async function completeCaseIfAllIn(caseNo, { actorId, actorRole = "lab" }, db = pool) {
+  const ready = everyResultIn(
+    await suggestedCaseRows(caseNo, db),
+    await getCaseResults(caseNo, db),
+  );
+  if (ready) await finishCase(await caseContext(caseNo, db), caseNo, { actorRole, actorId }, db);
+  return ready;
+}
+
 export async function saveResults(
   orderId,
-  { rows = [], cleared = [], actorId = null, panelName = null },
+  { rows = [], cleared = [], actorId = null, panelName = null, complete = true },
   db = pool,
 ) {
   const entries = normalise(rows, panelName);
@@ -510,13 +562,7 @@ export async function saveResults(
     await applyCatalog(entries, order.patient_id, db, order.visit_date),
     "lab_order_id",
   );
-  if (order.kind === "machine") {
-    if (order.sample_status !== "reported") {
-      await advanceMachineTest(orderId, { to: "reported", actorId }, db);
-    }
-  } else if (order.sample_status !== "uploaded") {
-    await advanceSample(orderId, { to: "uploaded", actorId }, db);
-  }
+  if (complete) await finishOrder(order, orderId, actorId, db);
   await syncBiomarkers(order.patient_id, order.appointment_id);
 
   return {
@@ -530,7 +576,7 @@ export async function saveResults(
 
 export async function saveCaseResults(
   caseNo,
-  { rows = [], cleared = [], actorId = null, actorRole = "lab", panelName = null },
+  { rows = [], cleared = [], actorId = null, actorRole = "lab", panelName = null, complete = true },
   db = pool,
 ) {
   const entries = normalise(rows, panelName);
@@ -559,21 +605,8 @@ export async function saveCaseResults(
     "lab_case_no",
   );
 
-  let ready = { rowCount: 0 };
-  if (written) {
-    await db.query(
-      `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role, actor_id)
-       VALUES ($1, 'results_ready', $2, $3)
-       ON CONFLICT (case_no, action) DO NOTHING`,
-      [caseNo, actorRole, actorId],
-    );
-    ready = await markCaseResultsReady(db, {
-      patientId: c.patient_id,
-      caseDate: c.visit_date,
-      caseNo,
-      uhid: c.uhid,
-    });
-  }
+  const ready =
+    written && complete ? await finishCase(c, caseNo, { actorRole, actorId }, db) : { rowCount: 0 };
   if (written) await syncBiomarkers(c.patient_id, c.appointment_id);
   if (written && c.visit_id) await syncLabStepsFromLab(db, c.visit_id);
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   usePrescription,
   useAddItem,
@@ -75,7 +75,7 @@ const FREQUENCIES = [
 // BD is two doses and TDS three, so the timing is a set, not a value. The
 // picker offers every slot and says how many the frequency asks for; picking a
 // frequency fills in the usual ones so the common case stays one click.
-function TimingPicker({ value, frequency, onChange, disabled }) {
+function TimingPicker({ value, frequency, onChange, disabled, chipRef, invalid }) {
   const chosen = value || [];
   const need = frequency ? dosesFor(frequency) : null;
   const toggle = (key) =>
@@ -90,11 +90,12 @@ function TimingPicker({ value, frequency, onChange, disabled }) {
           {need !== null && chosen.length > need ? " — more than the frequency" : ""}
         </em>
       </span>
-      <div className="rx-timings__chips">
-        {TIMINGS.map(([k, l]) => (
+      <div className="rx-timings__chips" aria-invalid={invalid || undefined}>
+        {TIMINGS.map(([k, l], i) => (
           <button
             type="button"
             key={k}
+            ref={i === 0 ? chipRef : undefined}
             disabled={disabled}
             aria-pressed={chosen.includes(k)}
             className={`tst-chip${chosen.includes(k) ? " on" : ""}`}
@@ -200,9 +201,12 @@ function HoldSelect({ value, onChange, ...props }) {
   );
 }
 
-function MedicineTypeSelect({ value, onChange, placeholder, ...props }) {
+const MedicineTypeSelect = forwardRef(function MedicineTypeSelect(
+  { value, onChange, placeholder, ...props },
+  ref,
+) {
   return (
-    <select {...props} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select {...props} ref={ref} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{placeholder}</option>
       {MEDICINE_TYPES.map((type) => (
         <option key={type} value={type}>
@@ -211,7 +215,7 @@ function MedicineTypeSelect({ value, onChange, placeholder, ...props }) {
       ))}
     </select>
   );
-}
+});
 
 function MedicineTypeField({ value, onChange }) {
   return (
@@ -392,6 +396,44 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
     form: "",
   });
   const [typePicked, setTypePicked] = useState(false);
+  const [tried, setTried] = useState(false);
+  const typeRef = useRef(null);
+  const searchRef = useRef(null);
+  const doseRef = useRef(null);
+  const timingRef = useRef(null);
+  const timingsNeeded = dosesFor(form.frequency);
+  const timingsChosen = form.timingCategories?.length || 0;
+  const timingWord = (n) => `${n} timing${n === 1 ? "" : "s"}`;
+  const timingProblem =
+    timingsChosen < timingsNeeded
+      ? `${form.frequency} needs ${timingWord(timingsNeeded)} — choose ${timingsNeeded - timingsChosen} more`
+      : timingsChosen > timingsNeeded
+        ? `${form.frequency} needs ${timingWord(timingsNeeded)} — remove ${timingsChosen - timingsNeeded}`
+        : null;
+  const missing = [
+    !form.form && { key: "type", label: "Choose the medicine type", ref: typeRef },
+    !picked && { key: "medicine", label: "Pick the medicine from the list", ref: searchRef },
+    !form.dose.trim() && { key: "dose", label: "Enter the dose", ref: doseRef },
+    timingProblem && { key: "timing", label: timingProblem, ref: timingRef },
+  ].filter(Boolean);
+  const invalid = (key) => tried && missing.some((m) => m.key === key);
+  const submit = () => {
+    setTried(true);
+    if (missing.length) {
+      missing[0].ref.current?.focus();
+      return;
+    }
+    onAdd({
+      medicineName: picked.name,
+      composition: picked.composition,
+      drugClass: picked.drugClass,
+      changeType: "new",
+      ...form,
+      dose: form.dose.trim(),
+      timingCategories: form.timingCategories,
+      timesOfDay: cleanTimes(form.timesOfDay),
+    });
+  };
   const { data, isFetching } = useMedicineSearch(debounced);
   const request = useRequestMedicine();
   const typeOf = (name, saved) => (typePicked ? form.form : medicineTypeFor({ form: saved, name }));
@@ -411,8 +453,10 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
       <div className="cn-head">Add a medicine</div>
       <div className="rx-search-row">
         <MedicineTypeSelect
+          ref={typeRef}
           className="cp-inp rx-type-select"
           aria-label="Medicine type"
+          aria-invalid={invalid("type") || undefined}
           placeholder="Type"
           value={form.form}
           onChange={(type) => {
@@ -433,9 +477,12 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
           }}
         >
           <input
+            ref={searchRef}
             className="cp-inp"
             autoFocus
             autoComplete="off"
+            aria-label="Medicine"
+            aria-invalid={invalid("medicine") || undefined}
             placeholder="Search — brand or molecule"
             value={picked ? picked.name : query}
             onFocus={() => setResultsOpen(true)}
@@ -546,8 +593,10 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             <label>
               Dose
               <input
+                ref={doseRef}
                 className="cp-inp"
                 autoFocus={!!picked}
+                aria-invalid={invalid("dose") || undefined}
                 value={form.dose}
                 onChange={(e) => setForm((p) => ({ ...p, dose: e.target.value }))}
               />
@@ -575,6 +624,8 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
           <TimingPicker
             value={form.timingCategories}
             frequency={form.frequency}
+            chipRef={timingRef}
+            invalid={invalid("timing")}
             onChange={(timingCategories) => setForm((p) => ({ ...p, timingCategories }))}
           />
           <DoseTimesField
@@ -587,24 +638,22 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
             value={form.reason}
             onChange={(reason) => setForm((p) => ({ ...p, reason }))}
           />
+          {tried && missing.length > 0 && (
+            <div className="rx-add-err" role="alert">
+              <strong>Fix these before adding:</strong>
+              <ul>
+                {missing.map((m) => (
+                  <li key={m.key}>
+                    <button type="button" onClick={() => m.ref.current?.focus()}>
+                      {m.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="rx-acts">
-            <button
-              type="button"
-              className="btn-sm on"
-              disabled={!picked}
-              title={picked ? undefined : "Pick the medicine from the list first"}
-              onClick={() =>
-                onAdd({
-                  medicineName: picked.name,
-                  composition: picked.composition,
-                  drugClass: picked.drugClass,
-                  changeType: "new",
-                  ...form,
-                  timingCategories: form.timingCategories,
-                  timesOfDay: cleanTimes(form.timesOfDay),
-                })
-              }
-            >
+            <button type="button" className="btn-sm on" onClick={submit}>
               + Add to prescription
             </button>
             <button type="button" className="btn-sm" onClick={onClose}>

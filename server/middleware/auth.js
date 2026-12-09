@@ -91,6 +91,7 @@ const DOCTOR_ONLY_PREFIXES = [
   "/api/lab-catalog",
   "/api/lab-labels",
   "/api/lab-analyzers",
+  "/api/lab-analyzer-review",
   "/api/app-offers",
   "/api/pharmacy",
   "/api/active-visits",
@@ -177,6 +178,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/lab-catalog", [CAP.ADMIN, CAP.LAB_TEST_CATALOG]],
   ["/api/lab-labels", [CAP.ADMIN, CAP.LAB_ANALYZER_CONFIG]],
   ["/api/lab-analyzers", [CAP.ADMIN, CAP.LAB_ANALYZER_CONFIG]],
+  ["/api/lab-analyzer-review", CAP.LAB_ANALYZER_REVIEW],
   ["/api/obt-assignments", [CAP.RECEPTION_OPS, CAP.OBT_OPS]],
   ["/api/ghm-live", [CAP.RECEPTION_OPS, CAP.OBT_OPS]],
   // Gini Flow. The board is read-only, so one capability covers every route

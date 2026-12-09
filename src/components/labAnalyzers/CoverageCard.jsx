@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { useAnalyzerCoverage } from "../../queries/hooks/useLabAnalyzers";
+import { plural } from "./display";
+
+export default function CoverageCard() {
+  const [open, setOpen] = useState(false);
+  const { data: rows = [], isLoading, isError, refetch } = useAnalyzerCoverage(open);
+  const reports = [...new Set(rows.map((row) => row.reportName))];
+  return (
+    <section className="flow-card bill-stack" aria-label="Tests without an analyzer code">
+      <div className="fset__cardhead">
+        <h2 className="flow-sec-title">Tests without an analyzer code</h2>
+        <button
+          type="button"
+          className="flow-btn flow-btn-ghost flow-btn-mini"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Hide" : "Show"}
+        </button>
+      </div>
+      <div className="fset__cardsub">
+        Report tests no active analyzer can fill. Their results still have to be typed in.
+      </div>
+      {!open ? null : isLoading ? (
+        <div className="fset__cardsub">Loading…</div>
+      ) : isError ? (
+        <div className="fset__cardsub">
+          Could not load the list.{" "}
+          <button
+            type="button"
+            className="flow-btn flow-btn-ghost flow-btn-mini"
+            onClick={() => refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      ) : rows.length ? (
+        <>
+          <div className="fset__cardsub">
+            {plural(rows.length, "test")} on {plural(reports.length, "report")}
+          </div>
+          <div className="fset__scroll lan-preview">
+            <table className="flow-table" aria-label="Tests without an analyzer code">
+              <thead>
+                <tr>
+                  <th>Report</th>
+                  <th>Test</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={`${row.reportId}-${row.testId}`}>
+                    <td data-label="Report">{row.reportName}</td>
+                    <td data-label="Test">{row.testName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <div className="fset__cardsub">Every report test has a code on an active analyzer.</div>
+      )}
+    </section>
+  );
+}
