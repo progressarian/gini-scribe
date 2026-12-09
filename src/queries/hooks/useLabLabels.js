@@ -21,12 +21,23 @@ export function useSampleTypes({ includeInactive = false } = {}) {
   });
 }
 
-export function useReportSampleTypes() {
-  return useQuery({
-    queryKey: [...LAB_LABELS_KEY, "report-sample-types"],
-    queryFn: async () => (await api.get(`${BASE}/report-sample-types`)).data,
+const sampleTypeLinks = (path, idField) => ({
+  key: [...LAB_LABELS_KEY, path],
+  path: `${BASE}/${path}`,
+  idField,
+});
+
+const REPORT_LINKS = sampleTypeLinks("report-sample-types", "reportId");
+const TEST_LINKS = sampleTypeLinks("test-sample-types", "testId");
+
+const useSampleTypeLinks = (links) =>
+  useQuery({
+    queryKey: links.key,
+    queryFn: async () => (await api.get(links.path)).data,
   });
-}
+
+export const useReportSampleTypes = () => useSampleTypeLinks(REPORT_LINKS);
+export const useTestSampleTypes = () => useSampleTypeLinks(TEST_LINKS);
 
 function useLabelsWrite(request) {
   const queryClient = useQueryClient();
@@ -48,10 +59,34 @@ export const useUpdateSampleType = () =>
 export const useSetSampleTypeActive = () =>
   useLabelsWrite(({ id, ...body }) => api.post(`${BASE}/sample-types/${id}/active`, body));
 
-export const useSetReportSampleTypes = () =>
-  useLabelsWrite(({ reportId, sampleTypeIds }) =>
-    api.put(`${BASE}/report-sample-types/${reportId}`, { sampleTypeIds }),
-  );
+const withLinks = (idField, id, sampleTypeIds) => (rows) =>
+  rows?.map((row) => (row[idField] === id ? { ...row, sampleTypeIds } : row));
+
+function useSetSampleTypeLinks(links) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, sampleTypeIds }) =>
+      (await api.put(`${links.path}/${id}`, { sampleTypeIds })).data,
+    onMutate: async ({ id, sampleTypeIds }) => {
+      await queryClient.cancelQueries({ queryKey: links.key });
+      const before = queryClient.getQueryData(links.key);
+      queryClient.setQueryData(links.key, withLinks(links.idField, id, sampleTypeIds));
+      return { before };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.before) queryClient.setQueryData(links.key, context.before);
+    },
+    onSuccess: (saved) =>
+      queryClient.setQueryData(
+        links.key,
+        withLinks(links.idField, saved[links.idField], saved.sampleTypeIds),
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: LAB_LABELS_KEY }),
+  });
+}
+
+export const useSetReportSampleTypes = () => useSetSampleTypeLinks(REPORT_LINKS);
+export const useSetTestSampleTypes = () => useSetSampleTypeLinks(TEST_LINKS);
 
 async function pdfRequest(url, body) {
   try {
@@ -76,8 +111,8 @@ export const useSampleLabelPlan = () =>
 
 export const useAssignSampleTest = () =>
   useMutation({
-    mutationFn: async ({ ref, testName, sampleTypeId }) =>
-      (await api.post(`${refPath(ref)}/assign`, { testName, sampleTypeId })).data,
+    mutationFn: async ({ ref, testName, sampleTypeId, remember }) =>
+      (await api.post(`${refPath(ref)}/assign`, { testName, sampleTypeId, remember })).data,
   });
 
 export const usePrintSampleLabels = () =>

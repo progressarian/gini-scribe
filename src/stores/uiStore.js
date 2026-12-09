@@ -3,11 +3,12 @@ import api from "../services/api.js";
 import usePatientStore from "./patientStore.js";
 import useVitalsStore from "./vitalsStore.js";
 import useClinicalStore from "./clinicalStore.js";
-import usePlanStore from "./planStore.js";
+import usePlanStore, { resolveLabPlan } from "./planStore.js";
 import useAuthStore from "./authStore.js";
 import useLabStore from "./labStore.js";
 import useExamStore from "./examStore.js";
 import { CAPABILITIES, hasCapability } from "../../shared/permissions.js";
+import { LAB_PLAN_MESSAGES, labPlanProblem } from "../../shared/followUp.js";
 
 const canReadStats = () =>
   hasCapability(useAuthStore.getState().currentDoctor, CAPABILITIES.ANALYTICS);
@@ -208,6 +209,19 @@ const useUiStore = create((set, get) => ({
     const { patient, dbPatientId, savePatient, setPatientFullData } = usePatientStore.getState();
     if (!patient.name?.trim()) return;
 
+    const planState = usePlanStore.getState();
+    const conDataNow = useClinicalStore.getState().conData;
+    const labPlan = resolveLabPlan(planState, conDataNow);
+    const followUpDate = planState.nextVisitDate || conDataNow?.follow_up?.date || null;
+    const labProblem = followUpDate
+      ? labPlanProblem({ ...labPlan, fromDate: new Date().toISOString().split("T")[0] })
+      : null;
+    if (labProblem) {
+      set({ saveStatus: `⚠ ${LAB_PLAN_MESSAGES[labProblem]} in Follow Up before saving` });
+      setTimeout(() => set({ saveStatus: "" }), 5000);
+      return;
+    }
+
     set({ saveStatus: "Saving..." });
 
     try {
@@ -230,6 +244,15 @@ const useUiStore = create((set, get) => ({
       const { examData, examNotes, getExamSummary } = useExamStore.getState();
       const { planEdits, nextVisitDate } = usePlanStore.getState();
       const currentDoctor = useAuthStore.getState().currentDoctor;
+      const labFollowUp =
+        labPlan.labAtGini === null
+          ? {}
+          : {
+              lab_at_gini: labPlan.labAtGini,
+              tests_due_date: labPlan.labAtGini
+                ? labPlan.labTestDate
+                : conData?.follow_up?.tests_due_date || null,
+            };
 
       // 3. Save consultation to backend
       const payload = {
@@ -255,10 +278,11 @@ const useUiStore = create((set, get) => ({
               follow_up: {
                 ...(conData.follow_up || {}),
                 date: nextVisitDate || conData?.follow_up?.date || null,
+                ...labFollowUp,
               },
             }
           : nextVisitDate
-            ? { follow_up: { date: nextVisitDate } }
+            ? { follow_up: { date: nextVisitDate, ...labFollowUp } }
             : null,
         examData: Object.keys(examData || {}).length ? examData : null,
         examNotes: examNotes || null,

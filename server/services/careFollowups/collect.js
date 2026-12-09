@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
 import { referralsFromNote } from "../healthray/noteSections.js";
+import { HEALTHRAY_NOTES_SQL } from "../healthray/notesRead.js";
 import {
   ACTIVE_STATUSES,
   BOOKABLE_STATUSES,
@@ -100,6 +101,7 @@ const SOURCES = [
              AND a.appointment_date BETWEEN $1::date AND $2::date
              AND a.id > $3::int
              AND COALESCE(a.status, '') <> 'cancelled'
+             AND ${HEALTHRAY_NOTES_SQL("a")}
              AND a.healthray_clinical_notes ~* '(consult(ation)?[[:space:]]+with|refer(red)?[[:space:]]+to|opinion)'
            ORDER BY a.id LIMIT ${BATCH}`,
     shape: (r, catalog) =>

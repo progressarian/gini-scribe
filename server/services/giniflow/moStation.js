@@ -1082,6 +1082,7 @@ export async function closeWithoutDoctor(
   const result = await finalizeConsult(visitId, actorId, db, {
     closedBySd: true,
     requireNextVisit: true,
+    requireLabPlan: true,
     consultantId: (await visitChief(visitId, db))?.id ?? (await chiefDeskOwner(actorId, db)),
   });
   return { ...result, status: "doctor_done", skippedDoctor: true };

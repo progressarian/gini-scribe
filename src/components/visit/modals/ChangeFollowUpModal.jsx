@@ -1,4 +1,6 @@
 import { memo, useState } from "react";
+import LabPlanField from "../../giniflow/LabPlanField.jsx";
+import { labPlanProblem } from "../../../../shared/followUp.js";
 
 const PRESETS = [
   { label: "Tomorrow", days: 1 },
@@ -19,17 +21,32 @@ const addDays = (n) => {
   return d.toISOString().split("T")[0]; // YYYY-MM-DD
 };
 
-const ChangeFollowUpModal = memo(function ChangeFollowUpModal({ currentDate, onClose, onSubmit }) {
+const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
+  currentDate,
+  currentLabPlan,
+  onClose,
+  onSubmit,
+}) {
   const [date, setDate] = useState(currentDate || "");
+  const [labPlan, setLabPlan] = useState(
+    () => currentLabPlan || { labAtGini: null, labTestDate: "" },
+  );
+  const today = addDays(0);
+  const labProblem = labPlanProblem({ ...labPlan, fromDate: today });
   const [notes, setNotes] = useState("");
   const [selectedPreset, setSelectedPreset] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    if (saving || !date) return;
+    if (saving || !date || labProblem) return;
     setSaving(true);
     try {
-      await onSubmit({ date, notes });
+      await onSubmit({
+        date,
+        notes,
+        labAtGini: labPlan.labAtGini,
+        labTestDate: labPlan.labAtGini ? labPlan.labTestDate : null,
+      });
     } finally {
       setSaving(false);
     }
@@ -89,6 +106,15 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({ currentDate, onC
           <input className="mi" type="date" value={date} onChange={handleDateChange} />
         </div>
         <div className="mf">
+          <LabPlanField
+            value={labPlan}
+            onChange={setLabPlan}
+            fromDate={today}
+            nextVisitDate={date}
+            disabled={saving}
+          />
+        </div>
+        <div className="mf">
           <label className="ml">Notes (optional)</label>
           <textarea
             className="mta"
@@ -102,7 +128,7 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({ currentDate, onC
           <button className="btn" onClick={onClose} disabled={saving}>
             Cancel
           </button>
-          <button className="btn-p" disabled={!date || saving} onClick={handleSave}>
+          <button className="btn-p" disabled={!date || !!labProblem || saving} onClick={handleSave}>
             {saving ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                 <span

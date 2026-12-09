@@ -1,4 +1,4 @@
-import { HOST_CODE_PATTERN } from "../../../../shared/labBridge.js";
+import { HOST_CODE_HINT, HOST_CODE_PATTERN } from "../../../../shared/labBridge.js";
 
 export const MAX_CSV_ROWS = 2000;
 
@@ -10,9 +10,10 @@ const COLUMNS = Object.freeze({
   value_factor: "valueFactor",
   qualitative: "qualitative",
   loinc: "loinc",
+  test_id: "testId",
 });
 
-const REQUIRED = ["host_code", "test_name"];
+const REQUIRED = ["host_code"];
 const YES = new Set(["yes", "y", "true", "1"]);
 const NO = new Set(["", "no", "n", "false", "0"]);
 
@@ -60,6 +61,8 @@ export function parseCodesCsv(text) {
   const [header = [], ...body] = lines;
   const keys = header.map(headerKey);
   const missing = REQUIRED.filter((key) => !keys.includes(key));
+  if (!keys.includes("test_name") && !keys.includes("test_id"))
+    missing.push("test_name or test_id");
   if (missing.length) {
     return {
       problems: [`The first row must name the columns; missing: ${missing.join(", ")}`],
@@ -78,9 +81,11 @@ export function parseCodesCsv(text) {
     const factor = raw.valueFactor ? Number(raw.valueFactor) : 1;
     const qualitative = (raw.qualitative || "").toLowerCase();
     if (!HOST_CODE_PATTERN.test(raw.hostCode || "")) {
-      problems.push(`Line ${line}: host code "${raw.hostCode}" must be 1–20 letters or digits`);
-    } else if (!raw.testName) {
-      problems.push(`Line ${line}: test name is empty`);
+      problems.push(`Line ${line}: "${raw.hostCode}" — ${HOST_CODE_HINT}`);
+    } else if (!raw.testName && !raw.testId) {
+      problems.push(`Line ${line}: give a test name or a test id`);
+    } else if (raw.testId && !/^\d+$/.test(raw.testId)) {
+      problems.push(`Line ${line}: test id "${raw.testId}" must be a number`);
     } else if (!Number.isFinite(factor) || factor <= 0) {
       problems.push(`Line ${line}: value factor "${raw.valueFactor}" must be a number above 0`);
     } else if (!YES.has(qualitative) && !NO.has(qualitative)) {
@@ -89,7 +94,8 @@ export function parseCodesCsv(text) {
       rows.push({
         hostCode: raw.hostCode,
         machineCode: raw.machineCode || null,
-        testName: raw.testName,
+        testName: raw.testName || null,
+        testId: raw.testId || null,
         unit: raw.unit || null,
         valueFactor: factor,
         qualitative: YES.has(qualitative),

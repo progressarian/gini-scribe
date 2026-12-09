@@ -15,6 +15,7 @@ import NewReportsBanner from "../components/NewReportsBanner.jsx";
 import ClinicalReasoningPanel from "../components/ClinicalReasoningPanel.jsx";
 import AudioInput from "../components/AudioInput.jsx";
 import Err from "../components/Err.jsx";
+import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
 import { sa, ts } from "../config/constants.js";
 
 export default function ConsultantPage() {
@@ -701,6 +702,9 @@ export default function ConsultantPage() {
           </span>
         )}
       </div>
+      {(nextVisitDate || conData?.follow_up?.date) && (
+        <ScribeLabPlan nextVisitDate={nextVisitDate} />
+      )}
 
       {conPasteMode && (
         <div

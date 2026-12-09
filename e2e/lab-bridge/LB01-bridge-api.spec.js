@@ -190,6 +190,7 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
       found: true,
       cancelled: false,
       tests: [{ code: "21" }, { code: "820" }],
+      reply: "order",
     });
     expect(JSON.stringify(body)).not.toContain(patient.name);
     expect(
@@ -198,6 +199,7 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
       accession: "NOPE-S",
       found: false,
       tests: [],
+      reply: "no_order",
     });
     expect(
       (await call(ids.other.key, "get", `/orders/${ids.accession}?analyzer=${ids.analyzer}`))
@@ -221,6 +223,20 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
       `UPDATE giniflow_lab_order_tests SET status = 'ordered' WHERE lab_order_id = $1 AND test_name = 'LB01 T4'`,
       [ids.order],
     );
+    const before = (
+      await one(`SELECT sample_status FROM giniflow_lab_orders WHERE id = $1`, [ids.order])
+    ).sample_status;
+    await query(`UPDATE giniflow_lab_orders SET sample_status = 'cancelled' WHERE id = $1`, [
+      ids.order,
+    ]);
+    const cancelled = (
+      await call(ids.lab.key, "get", `/orders/${ids.accession}?analyzer=${ids.analyzer}`)
+    ).body;
+    expect(cancelled).toMatchObject({ found: true, cancelled: true, tests: [], reply: "skip" });
+    await query(`UPDATE giniflow_lab_orders SET sample_status = $2 WHERE id = $1`, [
+      ids.order,
+      before,
+    ]);
   });
 
   test("5. results are accepted once, even when the bridge sends them twice", async () => {

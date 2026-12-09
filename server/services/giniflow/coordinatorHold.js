@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { referralsFromNote } from "../healthray/noteSections.js";
+import { HEALTHRAY_NOTES_SQL } from "../healthray/notesRead.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { ONLINE_VISIT_SQL } from "./rxFollowups.js";
 import { closeCoordinatorStep, insertCoordinatorStep } from "./journey.js";
@@ -54,6 +55,7 @@ const EVIDENCE_SQL = (where) => `
          ARRAY(SELECT a.healthray_clinical_notes FROM appointments a
                 WHERE a.patient_id = v.patient_id AND a.appointment_date = v.visit_date
                   AND a.status IN ('completed', 'seen')
+                  AND ${HEALTHRAY_NOTES_SQL("a")}
                   AND a.healthray_clinical_notes ~* ${REFERRAL_IN_NOTE}) AS notes,
          h.id AS hold_id, h.status AS hold_status, h.sources AS hold_sources
     FROM giniflow_visits v
@@ -265,6 +267,7 @@ const ON_FLOOR_SQL = `
          ARRAY(SELECT a.healthray_clinical_notes FROM appointments a
                 WHERE a.patient_id = v.patient_id AND a.appointment_date = v.visit_date
                   AND a.status IN ('completed', 'seen')
+                  AND ${HEALTHRAY_NOTES_SQL("a")}
                   AND a.healthray_clinical_notes ~* ${REFERRAL_IN_NOTE}) AS notes
     FROM giniflow_coordinator_holds h
     JOIN giniflow_visits v ON v.id = h.visit_id

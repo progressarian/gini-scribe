@@ -166,3 +166,26 @@ export function parseFollowUpInterval(text) {
   if (kind === "year") return { count: String(12 * n), unit: "months" };
   return { count: String(n), unit: `${kind}s` };
 }
+
+export const LAB_PLAN_MESSAGES = {
+  unanswered: "Choose whether the patient will do lab tests at Gini",
+  dateMissing: "Pick the lab test date",
+  datePast: "The lab test date cannot be before this visit",
+  afterNextVisit: "The lab test date is after the next visit — check it is intended",
+};
+
+export function labPlanProblem({ labAtGini, labTestDate, fromDate } = {}) {
+  if (labAtGini !== true && labAtGini !== false) return "unanswered";
+  if (labAtGini === false) return null;
+  const date = clean(labTestDate);
+  if (!date) return "dateMissing";
+  const from = clean(fromDate);
+  if (from && date < from) return "datePast";
+  return null;
+}
+
+export function labPlanWarning({ labAtGini, labTestDate, nextVisitDate } = {}) {
+  const date = clean(labTestDate);
+  const next = clean(nextVisitDate);
+  return labAtGini === true && date && next && date > next ? "afterNextVisit" : null;
+}

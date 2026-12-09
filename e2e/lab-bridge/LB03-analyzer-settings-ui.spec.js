@@ -50,9 +50,10 @@ test.describe.serial("LB03 Settings → Analyzers and Analyzer codes", () => {
 
   test("1. lab staff do not see analyzer setup", async ({ page }) => {
     await loginAs(page, "lab");
-    await page.goto("/settings/lab-analyzers");
+    await page.goto("/settings/lab/bridges");
     await expect(page.getByRole("heading", { name: "Bridges" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Analyzers", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Lab settings" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Lab", exact: true })).toHaveCount(0);
   });
 
   test("2. admin adds a bridge, gets its key once, then adds an analyzer and changes its mode", async ({
@@ -60,7 +61,23 @@ test.describe.serial("LB03 Settings → Analyzers and Analyzer codes", () => {
   }) => {
     await loginAs(page, "admin");
     await page.goto("/settings/lab-analyzers");
-    await expect(page.getByRole("link", { name: "Analyzers", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/lab\/analyzers$/);
+    await expect(page.getByRole("link", { name: "Lab", exact: true })).toBeVisible();
+    const side = page.getByRole("navigation", { name: "Lab settings" });
+    for (const name of [
+      "Label layout",
+      "Sample types",
+      "Reports → sample type",
+      "Analyzers",
+      "Bridges (lab PCs)",
+      "Analyzer models",
+      "Codes & ignored codes",
+      "Code coverage",
+    ]) {
+      await expect(side.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    await side.getByRole("link", { name: "Bridges (lab PCs)" }).click();
+    await expect(page).toHaveURL(/\/settings\/lab\/bridges$/);
 
     const addBridge = page.getByRole("form", { name: "Add bridge" });
     await addBridge.getByRole("button", { name: "+ Add bridge" }).click();
@@ -81,6 +98,7 @@ test.describe.serial("LB03 Settings → Analyzers and Analyzer codes", () => {
     await expect(page.getByLabel("Bridge key")).toHaveCount(0);
     await expect(bridgeRow).toContainText("Issued");
 
+    await side.getByRole("link", { name: "Analyzers", exact: true }).click();
     const add = page.getByRole("form", { name: "Add analyzer", exact: true });
     await add.getByLabel("Name").fill("LB03 e411");
     await pick(page, "Model", "Roche cobas e 411");
@@ -110,19 +128,32 @@ test.describe.serial("LB03 Settings → Analyzers and Analyzer codes", () => {
     page,
   }) => {
     await loginAs(page, "admin");
-    await page.goto("/settings/lab-analyzer-codes");
-    await pick(page, "Analyzer model", /Roche cobas e 411/);
+    await page.goto("/settings/lab/codes");
+    await page
+      .getByRole("group", { name: "Analyzer model" })
+      .getByRole("button", { name: /Roche cobas e 411/ })
+      .click();
 
+    await expect(page.getByText("No codes for cobas e 411 yet.")).toBeVisible();
+    await page.getByRole("button", { name: "+ Add code" }).first().click();
+    await expect(page.getByRole("button", { name: "+ Add code" }).first()).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     const add = page.getByRole("form", { name: "Add analyzer code" });
     await add.getByLabel("Host code").fill("820");
     await add.getByPlaceholder("Search tests by name, e.g. TSH").fill("LB03 TS");
     await add.getByRole("button", { name: /LB03 TSH/ }).click();
-    await add.getByRole("button", { name: "+ Add code" }).click();
+    await add.getByRole("button", { name: "Save code" }).click();
     const codes = page.getByRole("table", { name: "cobas e 411 codes" });
     await expect(codes.getByRole("row", { name: /820/ })).toContainText("LB03 TSH");
 
     const csv =
       "host_code,machine_code,test_name\n820,1820,LB03 TSH\n21,21,LB03 Free T4\n99,99,Nope\n";
+    await expect(page.getByRole("list", { name: "cobas e 411 code summary" })).toContainText(
+      "1 host code",
+    );
+    await page.getByRole("button", { name: "Import CSV" }).click();
     await page
       .locator('input[type="file"]')
       .setInputFiles({ name: "e411.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
@@ -149,8 +180,11 @@ test.describe.serial("LB03 Settings → Analyzers and Analyzer codes", () => {
 
   test("4. retiring a code asks first and says what happens to its results", async ({ page }) => {
     await loginAs(page, "admin");
-    await page.goto("/settings/lab-analyzer-codes");
-    await pick(page, "Analyzer model", /Roche cobas e 411/);
+    await page.goto("/settings/lab/codes");
+    await page
+      .getByRole("group", { name: "Analyzer model" })
+      .getByRole("button", { name: /Roche cobas e 411/ })
+      .click();
     await page.getByRole("button", { name: "Retire code 21" }).click();
     await expect(page.getByText(/will wait in the unmatched list instead/)).toBeVisible();
     await page.getByRole("button", { name: "Retire code", exact: true }).click();

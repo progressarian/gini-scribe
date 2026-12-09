@@ -6,6 +6,7 @@ import {
   LABEL_LIMITS,
   REPRINT_REASON_MAX,
   SAMPLE_SUFFIX_PATTERN,
+  TUBE_HEX_PATTERN,
 } from "../../shared/labLabels.js";
 import { holidayTitleError } from "../../shared/clinicHolidays.js";
 import { CATEGORIES, TRIAGE_FILTERS } from "../../shared/giniflowStatus.js";
@@ -1558,6 +1559,11 @@ export const giniflowCarePlanSchema = z.object({
     .string()
     .max(300, "Keep monitoring instructions under 300 characters")
     .nullish(),
+  labAtGini: z.boolean().nullish(),
+  labTestDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
+    .nullish(),
   source: z.enum(["typed", "voice"]).optional(),
 });
 
@@ -1823,12 +1829,32 @@ export const giniflowConsultEditSaveSchema = z.object({
   reason: z.string().trim().max(300, "Keep the reason under 300 characters").optional(),
 });
 
+export const visitFollowUpSchema = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the follow-up date"),
+    notes: z.string().max(1000).nullish(),
+    labAtGini: z.boolean({ message: "Choose whether the patient will do lab tests at Gini" }),
+    labTestDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the lab test date")
+      .nullish(),
+  })
+  .refine((b) => !b.labAtGini || !!b.labTestDate, {
+    message: "Pick the lab test date",
+    path: ["labTestDate"],
+  });
+
 export const giniflowEditNextVisitSchema = z.object({
   nextVisitDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
     .nullish(),
   nextVisitInterval: z.string().max(40).nullish(),
+  labAtGini: z.boolean().nullish(),
+  labTestDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
+    .nullish(),
 });
 
 // ── Gini Flow · referrals (docs/gini-flow/19-REFERRALS-STATION-PLAN.md §4.2) ─
@@ -2333,6 +2359,12 @@ const labSampleTypeFields = {
     .toUpperCase()
     .regex(SAMPLE_SUFFIX_PATTERN, "Use 1 to 6 capital letters or digits"),
   tubeColour: z.string().trim().max(30).nullish(),
+  tubeHex: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(TUBE_HEX_PATTERN, "Use a colour code like #7B3FA0")
+    .nullish(),
   defaultStickers: z.coerce
     .number()
     .int()
@@ -2387,6 +2419,7 @@ export const labLabelSettingsSchema = z.strictObject({
 export const labLabelAssignSchema = z.strictObject({
   testName: z.string().trim().min(1).max(200),
   sampleTypeId: z.coerce.number().int().positive(),
+  remember: z.boolean().optional(),
 });
 
 export const labLabelPrintSchema = z.strictObject({

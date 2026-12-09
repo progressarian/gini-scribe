@@ -346,7 +346,9 @@ test.describe.serial("LB02 analyzer admin: bridges, analyzers and codes from Set
     });
     expect(status).toBe(200);
     expect(await count()).toBe(before);
-    expect(body.problems).toEqual(['Line 11: host code "bad code" must be 1–20 letters or digits']);
+    expect(body.problems).toEqual([
+      'Line 11: "bad code" — Host code is 1–30 letters, digits or . _ - # % & ( ) ? / + *',
+    ]);
     expect(body.summary).toEqual({ new: 4, changed: 0, unchanged: 1, unmatched: 2, duplicate: 2 });
     expect(body.rows.find((r) => r.hostCode === "51").reason).toMatch(/matches 2 catalogue tests/);
     expect(body.rows.find((r) => r.hostCode === "90")).toMatchObject({
@@ -407,7 +409,7 @@ test.describe.serial("LB02 analyzer admin: bridges, analyzers and codes from Set
   test("9. export gives back a CSV that re-imports unchanged; retiring a code hides it", async () => {
     const exported = await admin("get", `/models/${ids.e411}/codes.csv`);
     expect(exported.body.split("\n")[0]).toBe(
-      "host_code,machine_code,test_name,unit,value_factor,qualitative,loinc",
+      "host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id",
     );
     expect(exported.body).toContain("280,1280,LB02 Cortisol,nmol/L,1,,");
     const plan = (
@@ -424,6 +426,28 @@ test.describe.serial("LB02 analyzer admin: bridges, analyzers and codes from Set
     expect(
       (await admin("get", `/models/${ids.e411}/codes?all=1`)).body.map((c) => c.hostCode),
     ).toContain("21");
+  });
+
+  test("11. a test_id column pins a code to one catalogue test, and a wrong name beside it is flagged", async () => {
+    const csv = [
+      "host_code,test_name,test_id",
+      `DUP1,,${ids["LB02 TSH"]}`,
+      `DUP2,LB02 Cortisol,${ids["LB02 TSH"]}`,
+      "DUP3,,999999999",
+      "NEUT#,LB02 T4,",
+    ].join("\n");
+    const { status, body } = await admin("post", `/models/${ids.e411}/codes/import`, {
+      csv,
+      dryRun: true,
+    });
+    expect(status, JSON.stringify(body)).toBe(200);
+    expect(body.problems).toEqual([]);
+    const byCode = Object.fromEntries(body.rows.map((row) => [row.hostCode, row]));
+    expect(byCode.DUP1).toMatchObject({ action: "new", catalogName: "LB02 TSH" });
+    expect(byCode.DUP2.action).toBe("unmatched");
+    expect(byCode.DUP2.reason).toMatch(/is "LB02 TSH", not "LB02 Cortisol"/);
+    expect(byCode.DUP3.reason).toMatch(/not in the catalogue/);
+    expect(byCode["NEUT#"]).toMatchObject({ action: "new", catalogName: "LB02 T4" });
   });
 
   test("10. test search finds catalogue tests for the code form", async () => {

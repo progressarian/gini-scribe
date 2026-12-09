@@ -3,7 +3,7 @@ import { httpError, inTransaction } from "../billing/transaction.js";
 import { assertFresh, writeLabAudit } from "./audit.js";
 import { barcodeTooLong, readLabelSettings } from "./settings.js";
 
-const COLUMNS = `t.id, t.name, t.suffix, t.healthray_sample_type_id, t.tube_colour,
+const COLUMNS = `t.id, t.name, t.suffix, t.healthray_sample_type_id, t.tube_colour, t.tube_hex,
                  t.default_stickers, t.sort, t.is_active, t.updated_at`;
 
 const shape = (row) => ({
@@ -12,6 +12,7 @@ const shape = (row) => ({
   suffix: row.suffix,
   healthraySampleTypeId: row.healthray_sample_type_id,
   tubeColour: row.tube_colour,
+  tubeHex: row.tube_hex,
   defaultStickers: row.default_stickers,
   sort: row.sort,
   isActive: row.is_active,
@@ -76,9 +77,9 @@ export function createSampleType(input, actorId, db = pool) {
     await refuseDuplicateSuffix(client, input.suffix);
     await refuseTooLong(client, input.suffix);
     const { rows } = await client.query(
-      `INSERT INTO lab_sample_types (name, suffix, tube_colour, default_stickers, sort, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, default_stickers, sort,
+      `INSERT INTO lab_sample_types (name, suffix, tube_colour, default_stickers, sort, updated_by, tube_hex)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, tube_hex, default_stickers, sort,
                  is_active, updated_at`,
       [
         input.name,
@@ -87,6 +88,7 @@ export function createSampleType(input, actorId, db = pool) {
         input.defaultStickers,
         input.sort ?? 0,
         actorId,
+        input.tubeHex ?? null,
       ],
     );
     await writeLabAudit(client, {
@@ -113,9 +115,9 @@ export function updateSampleType(id, input, actorId, db = pool) {
     const { rows } = await client.query(
       `UPDATE lab_sample_types
           SET name = $2, suffix = $3, tube_colour = $4, default_stickers = $5, sort = $6,
-              updated_at = NOW(), updated_by = $7
+              updated_at = NOW(), updated_by = $7, tube_hex = $8
         WHERE id = $1
-        RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, default_stickers, sort,
+        RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, tube_hex, default_stickers, sort,
                   is_active, updated_at`,
       [
         id,
@@ -125,6 +127,7 @@ export function updateSampleType(id, input, actorId, db = pool) {
         input.defaultStickers,
         input.sort ?? current.sort,
         actorId,
+        input.tubeHex ?? null,
       ],
     );
     await writeLabAudit(client, {
@@ -167,7 +170,7 @@ export function setSampleTypeActive(id, { active, expectedUpdatedAt }, actorId, 
     const { rows } = await client.query(
       `UPDATE lab_sample_types SET is_active = $2, updated_at = NOW(), updated_by = $3
         WHERE id = $1
-        RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, default_stickers, sort,
+        RETURNING id, name, suffix, healthray_sample_type_id, tube_colour, tube_hex, default_stickers, sort,
                   is_active, updated_at`,
       [id, active, actorId],
     );

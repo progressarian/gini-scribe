@@ -9,6 +9,7 @@ import {
   parseFollowUpInterval,
 } from "../../../shared/followUp.js";
 import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
+import LabPlanField from "./LabPlanField.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { followUpLoadQuery, useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
 
@@ -64,6 +65,8 @@ export default function NextVisitPicker({
   onMonitoringNoteChange,
   needsAdmission = false,
   onNeedsAdmissionChange,
+  labPlan,
+  onLabPlanChange,
 }) {
   const labelId = useId();
   const queryClient = useQueryClient();
@@ -284,6 +287,15 @@ export default function NextVisitPicker({
           <span className="cp-next-need" role="note">
             Required — set the next visit before you finalize
           </span>
+        )}
+        {onLabPlanChange && (
+          <LabPlanField
+            value={labPlan}
+            onChange={onLabPlanChange}
+            fromDate={from}
+            nextVisitDate={date}
+            disabled={disabled}
+          />
         )}
       </div>
       {onSmbgChange && (

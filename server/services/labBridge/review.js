@@ -7,17 +7,31 @@ import {
   saveResults,
 } from "../giniflow/labResults.js";
 import { reresolveUnmatched } from "./process.js";
+import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE } from "../../../shared/labBridge.js";
 
 const MAX_TUBES = 200;
 
 const RESULT_COLUMNS = `
   r.id, r.accession_no, r.host_code, r.value_text, r.value_numeric, r.comparator, r.unit,
-  r.instrument_flag, r.range_flag, r.ref_range, r.is_critical, r.alarms, r.is_rerun, r.status,
+  r.instrument_flag, r.range_flag, r.ref_range, r.is_critical, r.alarms, r.sample_warnings,
+  r.is_rerun, r.status,
   r.unmatched_reason, r.measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
-  r.lab_test_catalog_id, c.name AS test_name, a.name AS analyzer_name,
+  r.lab_test_catalog_id, c.name AS test_name, a.name AS analyzer_name, a.model_id,
   (SELECT count(*) FROM lab_analyzer_results h
     WHERE h.accession_no = r.accession_no AND h.lab_test_catalog_id = r.lab_test_catalog_id
-      AND h.status = 'superseded') AS earlier_runs`;
+      AND h.status = 'superseded') AS earlier_runs,
+  EXISTS (SELECT 1 FROM lab_analyzer_test_map m
+           WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped`;
+
+export const blockedReason = (row) => {
+  if (MASKED_VALUE.test(row.value_text ?? "")) {
+    return `The analyzer gave no value (${row.value_text}) — rerun the tube or reject this result`;
+  }
+  if (BLOCKING_INSTRUMENT_FLAGS.includes(row.instrument_flag)) {
+    return "The analyzer reported an error on this result — rerun the tube or reject it";
+  }
+  return null;
+};
 
 const resultShape = (row) => ({
   id: Number(row.id),
@@ -32,11 +46,14 @@ const resultShape = (row) => ({
   refRange: row.ref_range,
   critical: row.is_critical,
   alarms: row.alarms,
+  blocked: blockedReason(row),
+  codeMapped: row.code_mapped,
   rerun: row.is_rerun,
   earlierRuns: Number(row.earlier_runs),
   status: row.status,
   reason: row.unmatched_reason,
   analyzerName: row.analyzer_name,
+  modelId: row.model_id,
   measuredAt: row.measured_at,
   receivedAt: row.created_at,
 });
@@ -71,10 +88,15 @@ export async function pendingReview({ analyzerId = null } = {}, db = pool) {
         caseNo: row.lab_case_no,
         labOrderId: row.lab_order_id,
         firstReceivedAt: row.created_at,
+        warnings: [],
         results: [],
       });
     }
-    tubes.get(key).results.push(resultShape(row));
+    const tube = tubes.get(key);
+    tube.results.push(resultShape(row));
+    for (const warning of row.sample_warnings || []) {
+      if (!tube.warnings.includes(warning)) tube.warnings.push(warning);
+    }
   }
   const list = [...tubes.values()];
   return {
@@ -127,6 +149,16 @@ async function loadPending(ids, db) {
       `${notPending.length} of these results ${
         notPending.length === 1 ? "was" : "were"
       } already handled or replaced by a rerun. Reload to see the latest`,
+    );
+  }
+  const blocked = rows.filter((row) => blockedReason(row));
+  if (blocked.length) {
+    const first = blocked[0];
+    throw httpError(
+      409,
+      `${first.test_name} on tube ${first.accession_no}: ${blockedReason(first)}${
+        blocked.length > 1 ? ` (${blocked.length - 1} more like it)` : ""
+      }`,
     );
   }
   return rows;

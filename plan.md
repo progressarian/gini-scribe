@@ -29,7 +29,7 @@ further needs were added:
 ## Ground rules
 
 - Nobody touches the real analyzers until Phase 4; everything before that runs against the simulator.
-- **Everything machine- or label-related is admin data**, managed in Settings → Lab, audited, and soft-deleted only. Code changes are needed only for a brand-new vendor protocol (one driver file).
+- **Everything machine- or label-related is admin data**, managed in Settings → Lab, audited, and soft-deleted only. All of it sits in **one Settings tab, Lab** (`/settings/lab/<section>`), with a side list: Label layout, Sample types, Reports → sample type, Tests → sample type, Analyzers, Bridges, Analyzer models, Codes & ignored codes, Code coverage. The old `/settings/lab-labels`, `/settings/lab-analyzers` and `/settings/lab-analyzer-codes` links redirect there. Code changes are needed only for a brand-new vendor protocol (one driver file).
 - Reuse the existing lab model: `giniflow_lab_orders` / `giniflow_lab_order_tests`, `lab_cases`, `lab_report_catalog` → `lab_report_tests` → `lab_test_catalog`, `lab_test_ranges`, `lab_results`, `giniflow_lab_order_events` and `lab_catalog_audit`.
 - Every DB change is tried on the e2e DB first (`npm run test:e2e:setup`); bulk writes follow the `CLAUDE.md` batch rules.
 - **Queue rules (BullMQ + Valkey):**
@@ -105,7 +105,7 @@ Applied to the e2e DB only; **not applied to production**.
 - [x] `lab_catalog_audit.entity` CHECK extended with `sample_type`, `report_sample_type`, `label_settings`, `bridge`, `analyzer_model`, `analyzer`, `analyzer_map`
 - [x] Tested: it is safe to re-run, and 6 constraint violations are refused
 
-**1.3 Admin: Settings → Sample labels → Sample types**
+**1.3 Admin: Settings → Lab → Sample types**
 
 - [x] `server/services/labLabels/sampleTypes.js` + routes:
   - list, add, edit, turn on/off
@@ -114,7 +114,7 @@ Applied to the e2e DB only; **not applied to production**.
 - [~] Report → sample type is a **matrix on the same Settings page** (reports × types, search, "only reports without a sample type"), not inside the test catalogue editor
 - [x] A suffix that would make `prefix + 5 digits + "-" + suffix` longer than the barcode limit is refused
 
-**1.4 Admin: Settings → Sample labels → Label layout**
+**1.4 Admin: Settings → Lab → Label layout**
 
 - [x] Size (mm), font size, floor case prefix, longest barcode
 - [x] Field checkboxes:
@@ -143,7 +143,8 @@ Applied to the e2e DB only; **not applied to production**.
 
 - [x] `prepareSamples({ kind: "case", caseNo } | { kind: "order", orderId })` groups tests into tubes:
   - **HealthRay cases** use HealthRay's own accessions, matched by `case_report_id`
-  - **Gini orders** go test → report (`labCatalog.reportIdsFor`) → `lab_report_sample_types`
+  - **Gini orders** use the test's own `lab_test_sample_types` first, then test → report (`labCatalog.reportIdsFor`) → `lab_report_sample_types`
+  - [x] Settings → Lab → **Tests → sample type** (280 orderable lab tests; 215 have no report). The print dialog can place a test "next time too" and move a test to another tube (migration `2027-02-27_lab_test_sample_types.sql`, e2e LL03)
   - it is idempotent; a new test adds only the missing tube
   - a cancelled test removes its tube only if that tube was never printed
   - cancelled cases and machine orders are refused
@@ -237,7 +238,7 @@ dependencies**. See `lab-bridge/README.md`.
   - **every manual record parses and rebuilds byte for byte**
 - [x] **2.4 `src/astm/link.js`:** the E1381 state machine over any duplex stream:
   - **Establish:** ENQ/ACK. Busy (NAK, or any non-ACK byte) waits 10 s and retries 6 times.
-  - **Transfer:** a NAK or garbled reply resends the frame, up to 6 retries; 15 s with no reply sends EOT.
+  - **Transfer:** a NAK or garbled reply resends the frame, up to 6 retries; 15 s with no reply sends EOT. The receiving side waits 30 s between frames (the XN-L spec's limit; the cobas tests pass with either).
   - **Receiving:** frame numbers and checksums are checked; a repeat of the last frame is ACKed and dropped; an incomplete message is discarded on timeout or EOT.
   - **Contention:** the host yields and the analyzer retries after 1 s.
   - All timers are configurable.
@@ -278,7 +279,8 @@ dependencies**. See `lab-bridge/README.md`.
       manuals' examples are clean, but real traces may pad IDs or space fields differently
 - [ ] Data-alarm descriptions (manual Table 20) as admin data, so Phase 4 review can show text
       instead of numbers
-- [ ] Sysmex XN-330 and Bio-Rad D-10 drivers, once their specs arrive (4.6)
+- [x] Sysmex XN-330 driver (`drivers/sysmex.js`, simulator `sim/sysmex.js`; see 4.6a)
+- [ ] Bio-Rad D-10 driver, once its spec arrives (4.6)
 
 **Done when:** every manual example round-trips byte for byte and all 8 scenarios pass in CI.
 Done locally; the CI run is pending a push.
@@ -315,13 +317,13 @@ that is ordered on the tube, and goes to the unmatched queue if none or several 
 **3.3 Admin: Settings → Lab → Analyzer codes (3 days)**
 
 - [x] Per-model list: add, edit, retire. Editing a code that already has results retires the old row and creates a new one, so history stays exact
-- [x] **CSV import** (dry run → `lab-map.import` job with progress; runs inline if Valkey is down; name ties prefer the test that is on a report) (`host_code, machine_code, test_name, unit, value_factor, loinc`):
+- [x] **CSV import** (dry run → `lab-map.import` job with progress; runs inline if Valkey is down; name ties prefer the test that is on a report, its own or its parent group's; an optional `test_id` column pins a row to one catalogue test and flags a name that disagrees) (`host_code, machine_code, test_name, unit, value_factor, loinc, test_id`):
   - test names match the catalogue (exact, then canonical, then aliases)
   - a **dry-run preview** shows new / changed / unchanged / unmatched / duplicate rows
   - applied as a `lab-map.import` **BullMQ job** in batches of about 100, with a progress bar in the UI; safe to rerun
   - codes missing from the file are only listed, never removed automatically
 - [x] CSV export; a **coverage view** of reports/parameters that have no code on any active analyzer
-- [x] First load file: `lab-bridge/codes/cobas-e411.csv`, 26 rows, every name checked read-only against production's catalogue. Held: PTH 680/232 (lab to confirm), LH 140 and CrossLaps 670 (no catalogue test yet)
+- [x] First load file: `lab-bridge/codes/cobas-e411.csv`, completed 2026-12-09 from photos of the analyzer's Host Test Code Setting screens: all 27 host codes, 34 rows pinned by `test_id` and checked read-only against production. LH 140 → Leutinizing Hormone, CrossLaps 670 → Beta Cross Laps (ng/ml), PTH 680 and 232 → PTH; T3/T4/TSH also fill the TFT Total report and Vitamin D also fills VITAMIN - D3
 
 **3.4 Bridge auth + API (3.5 days): `server/routes/labBridge.js` → `server/services/labBridge/`**
 
@@ -400,14 +402,48 @@ while building it:
 - [x] **4.3 QC view** (QC sub-tab, per day): separate from patient data, per analyzer, control and day
 - [x] **4.4 Monitoring** (status strip on the tab; `lab-bridge.monitor` raises/clears bell notifications: bridge silent 5 min → `LAB_ANALYZER_CONFIG`, unsent results, results waiting 30 min → `LAB_ANALYZER_REVIEW`; queue dashboard still pending with bull-board): bridge/analyzer status panel; a `lab-bridge.monitor` repeatable job (every minute) raises an alert when the heartbeat is older than 5 min or the outbox is stuck; failed jobs are visible in the queue dashboard
 - [x] **4.5 RBAC:** `LAB_ANALYZER_REVIEW` (lab_admin, admin). Not `lab`: that role is the collection bench and is deliberately barred from writing results (`benchGate` / `resultsGate`); verify writes results, so it belongs to the analyzer bench
+- [x] **4.6a Sysmex XN-L ASTM spec (R315005 Rev 6, received 2026-12-09)** — the other PDF
+      (R315004, the Sysmex "standard" host format) is not used. Built and tested (lab-bridge unit
+      tests 71/71, e2e `LB07` 5/5: simulated XN-330 over real ASTM → bridge API → worker → browser):
+  - **Driver** `sysmex`: Q field 3 `adaptor^position^22-char id^attribute`; order reply carries
+    `^^^^WBC\^^^^RBC…` and report type Q (order) / Y (no order: the analyzer runs its default
+    panel) / X (do not aspirate). Results: O action N/A/Q (A = rerun/reflex, Q = QC), report F/I,
+    R `^^^^PARAM^dilution`, flags L/H/>/A/W/LL/HH/N.
+  - **Barcode errors:** an `ERR…` id or a generated id (attribute A) is never looked up; results
+    from it wait in unmatched with "The analyzer could not read the barcode".
+  - **Sample messages:** IP messages (`Blasts?`, `WBC_Abn_Scattergram`, …), `ACTION_MESSAGE_*`,
+    `Positive_*`, `Error_*` become tube-level "Analyzer warnings" in review (stored as
+    `lab_analyzer_results.sample_warnings`), not results. `SCAT_*` / `DIST_*` image records are
+    dropped.
+  - **Masked values** (`----` error, `++++` out of range) and analyzer flag **A** block verify
+    (disabled checkbox + reason in the UI, 409 on the server); reject or rerun. **W** (low
+    reliability) and **>** (outside linear range) are shown and called out in the verify
+    confirmation.
+  - **Ignored codes** (`lab_analyzer_ignored_codes`, Settings → Lab → Codes & ignored codes, or
+    "Ignore code X" on an unmatched row for `LAB_ANALYZER_CONFIG`): parameters no Scribe test uses
+    are dropped at intake instead of flooding unmatched; ignoring closes the waiting ones; a
+    mapped code cannot be ignored; audited.
+  - **No-order reply per model** (`lab_analyzer_models.no_order_reply`, Settings → Lab → Analyzer models): an
+    unknown tube gets "no order" (Y) by default or "don't sample" (X); a cancelled tube always
+    gets X.
+  - **Host codes** widened to the Sysmex symbols (`NEUT#`, `RDW-CV`, `Blasts/Abn_Lympho?`):
+    `^[A-Za-z0-9._#%&()?/+*-]{1,30}$`.
+  - **Code list** `lab-bridge/codes/sysmex-xn330.csv` (19 CBC/DLC codes pinned by `test_id`
+    because the catalogue has two differentials with the same names; WBC ×1000 to /mm³) and
+    `sysmex-xn330-ignore.txt`. Test ids read from production read-only on 2026-12-09.
+  - **On site:** set the XN-330 host to "ASTM 1381-02/1394-97", TCP with the IPU as client;
+    the bridge listens (default 5000; avoid 192.168.28.x, the IPU's internal range). The analyzer
+    waits up to 20 s for an order reply, so the bridge's 10 s budget holds.
+  - Fixed on the way: rejecting an unmatched result broke the `map_id` check (also affected the
+    existing Reject button); import status could report "completed" with no result.
 - [ ] **4.6 Pre-rollout:**
   - hardware (FTDI ×3 or a 4-port serial-Ethernet box, cables ≤15 m)
   - Roche pinout + e 411 trace log replayed through the parser
-  - Sysmex/Bio-Rad specs received → drivers written
-  - all code lists imported, with the coverage view clean
+  - ~~Sysmex spec received → driver written~~ (done, 4.6a); Bio-Rad spec → driver
+  - all code lists imported (Sysmex: CSV + ignore list ready to load), with the coverage view clean
   - the thermal printer's label stock checked on every analyzer's barcode reader
 - [ ] **4.7 Rollout, one machine at a time:**
-  1. Sysmex (results only)
+  1. Sysmex (results only first; it supports host query, so switch after a clean week)
   2. Roche c 311/e 411 in results-only mode, then host query after a clean week
   3. Bio-Rad
   4. a 2–4 week parallel run, with a daily mismatch report run as a `lab-parallel-run.report` repeatable job (also runnable by hand from `server/scripts/`)
@@ -417,20 +453,22 @@ while building it:
 
 ---
 
+**Setup and rollout guide:** `docs/gini-flow/103-LAB-BRIDGE-SETUP-AND-ROLLOUT.md` — the end-to-end flow, server/Settings/lab PC/analyzer steps, the side-by-side (shadow) parallel run, cutover, rollback and retiring the old way.
+
 ## Open items
 
-| Item                                                                                                        | Owner                   | Blocks                          |
-| ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------- |
-| Valkey service on Railway + its credentials (`VALKEY_URL`, `QUEUE_PREFIX=gini`)                             | You (Railway admin)     | 1.10 (code is ready)            |
-| Go-ahead to run `2027-02-23_lab_sample_labels.sql` on production                                            | You                     | 1.10                            |
-| Report → sample type for Gini orders (Settings, or the backfill script)                                     | Lab team / dev          | 1.10                            |
-| ~~Confirm the `G#####` case number source~~ (done: `patient_case_no`); real names for sample types F, PP, R | Lab team                | 1.10                            |
-| Thermal printer model + 50×25 mm label stock                                                                | Procurement             | 1.10 test print, 4.6            |
-| PTH entry, LOINC, units, ranges                                                                             | Lab team                | 3.3                             |
-| Full e 411 export, c 311, Sysmex, Bio-Rad code lists (any format; we convert to CSV)                        | Ritesh                  | 3.3 / 4.6 (loaded via Settings) |
-| Sysmex ASTM spec, Bio-Rad L20017702                                                                         | Ritesh, via the vendors | 4.6–4.7                         |
-| Analyzer software versions; current LIS on the ports?                                                       | Ritesh                  | 4.7                             |
-| Lab PC (Windows, within 15 m of the Roche machines, network); Roche pinout + trace log                      | Ritesh / Roche engineer | 3.5, 4.6                        |
+| Item                                                                                                         | Owner                   | Blocks                          |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------- | ------------------------------- |
+| Valkey service on Railway + its credentials (`VALKEY_URL`, `QUEUE_PREFIX=gini`)                              | You (Railway admin)     | 1.10 (code is ready)            |
+| Go-ahead to run `2027-02-23_lab_sample_labels.sql` on production                                             | You                     | 1.10                            |
+| Report → sample type for Gini orders (Settings, or the backfill script)                                      | Lab team / dev          | 1.10                            |
+| ~~Confirm the `G#####` case number source~~ (done: `patient_case_no`); real names for sample types F, PP, R  | Lab team                | 1.10                            |
+| Thermal printer model + 50×25 mm label stock                                                                 | Procurement             | 1.10 test print, 4.6            |
+| LOINC, units, ranges                                                                                         | Lab team                | 3.3                             |
+| Full e 411 export, c 311, Bio-Rad code lists (any format; we convert to CSV); lab to confirm the Sysmex list | Ritesh / lab team       | 3.3 / 4.6 (loaded via Settings) |
+| ~~Sysmex ASTM spec~~ (received, 4.6a); Bio-Rad L20017702                                                     | Ritesh, via the vendors | 4.6–4.7                         |
+| Analyzer software versions; current LIS on the ports?                                                        | Ritesh                  | 4.7                             |
+| Lab PC (Windows, within 15 m of the Roche machines, network); Roche pinout + trace log                       | Ritesh / Roche engineer | 3.5, 4.6                        |
 
 ## Risks
 

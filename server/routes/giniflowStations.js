@@ -1394,6 +1394,7 @@ router.post(
           consultantId: await visitRoomId(req, req.params.visitId),
           interactionReason: req.body.interactionReason ?? null,
           doctorDecides: true,
+          requireLabPlan: true,
         }),
       );
     } catch (e) {

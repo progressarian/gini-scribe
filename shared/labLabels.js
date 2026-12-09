@@ -49,6 +49,15 @@ export const LABEL_LIMITS = Object.freeze({
 });
 
 export const SAMPLE_SUFFIX_PATTERN = /^[A-Z0-9]{1,6}$/;
+export const TUBE_HEX_PATTERN = /^#[0-9A-F]{6}$/;
+
+export const tubeHexTyped = (value) => {
+  const digits = String(value || "")
+    .toUpperCase()
+    .replace(/[^0-9A-F]/g, "")
+    .slice(0, 6);
+  return digits ? `#${digits}` : "";
+};
 export const FLOOR_CASE_PREFIX_PATTERN = /^[A-Z]{1,3}$/;
 export const HEALTHRAY_CASE_PREFIX = "G";
 export const FLOOR_CASE_DIGITS = 5;

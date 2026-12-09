@@ -154,3 +154,26 @@
   background: var(--red);
   color: var(--white);
 }
+
+.gf .arv-row--blocked {
+  background: var(--amb-l);
+}
+
+.gf .arv-warnings {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--amb);
+  background: var(--amb-l);
+  font-size: 13px;
+}
+
+.gf .arv-warnings ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.gf .arv-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

@@ -36,12 +36,23 @@ export function buildTestEnv(extra = {}) {
   const env = { ...process.env };
   for (const key of productionEnvKeys()) env[key] = "";
   delete env.RUN_CRON_IN_API;
-  Object.assign(env, e2eValues(), extra);
+  Object.assign(
+    env,
+    e2eValues(),
+    {
+      PORT: String(API_PORT),
+      E2E_API_PORT: String(API_PORT),
+      E2E_WEB_PORT: String(WEB_PORT),
+    },
+    extra,
+  );
   assertTestDatabase(env.DATABASE_URL);
   return env;
 }
 
-export const API_PORT = Number(e2eValues().E2E_API_PORT || 3101);
-export const WEB_PORT = Number(e2eValues().E2E_WEB_PORT || 3100);
+const portFor = (key, fallback) => Number(process.env[key] || e2eValues()[key] || fallback);
+
+export const API_PORT = portFor("E2E_API_PORT", 3101);
+export const WEB_PORT = portFor("E2E_WEB_PORT", 3100);
 export const API_URL = `http://localhost:${API_PORT}`;
 export const WEB_URL = `http://localhost:${WEB_PORT}`;

@@ -66,6 +66,7 @@ import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import TokenChip from "../../components/giniflow/TokenChip";
 import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
+import VisitNotesSection from "../../components/visitNotes/VisitNotesSection";
 import { isUnsavedHistory } from "../../lib/moHistoryDraft.js";
 import DiagnosisTextBox from "../../components/diagnosis/DiagnosisTextBox";
 import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
@@ -866,13 +867,21 @@ export default function MoStationPage() {
     setSelected(visitId);
   };
 
-  const togglePanel = (panel) =>
+  const orderablePanelTests = (panel) => panel.tests.filter((t) => !alreadyOrdered.has(t));
+
+  const isPanelPicked = (panel) =>
+    panel.tests.every((t) => picked.includes(t) || alreadyOrdered.has(t));
+
+  const togglePanel = (panel) => {
+    const orderable = orderablePanelTests(panel);
+    if (orderable.length === 0) return;
     setPicked((prev) => {
-      const all = panel.tests.every((t) => prev.includes(t));
+      const all = orderable.every((t) => prev.includes(t));
       return all
-        ? prev.filter((t) => !panel.tests.includes(t))
-        : [...new Set([...prev, ...panel.tests])];
+        ? prev.filter((t) => !orderable.includes(t))
+        : [...new Set([...prev, ...orderable])];
     });
+  };
 
   const toggleTest = (name) =>
     setPicked((prev) => (prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name]));
@@ -1536,6 +1545,14 @@ export default function MoStationPage() {
                     </div>
                   </div>
 
+                  <VisitNotesSection
+                    key={`visit-notes-${patient.patientId}`}
+                    patientId={patient.patientId}
+                    patientName={patient.name}
+                    variant="mo"
+                    onError={showToast}
+                  />
+
                   <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <div className="dp-sec">
                       <div className="dp-sec-title">Diagnoses</div>
@@ -1796,7 +1813,7 @@ export default function MoStationPage() {
                           <button
                             key={p.key}
                             type="button"
-                            className={`tst-panel${p.tests.every((t) => picked.includes(t)) ? " on" : ""}`}
+                            className={`tst-panel${isPanelPicked(p) ? " on" : ""}`}
                             onClick={() => togglePanel(p)}
                           >
                             <strong>
@@ -1908,7 +1925,7 @@ export default function MoStationPage() {
                               type="button"
                               disabled={dup}
                               title={dup ? "Already ordered and not yet collected" : undefined}
-                              className={`tst-chip${picked.includes(t.name) ? " on" : ""}${dup ? " done" : ""}`}
+                              className={`tst-chip${dup ? " done" : picked.includes(t.name) ? " on" : ""}`}
                               onClick={() => toggleTest(t.name)}
                             >
                               <span className="tst-name">

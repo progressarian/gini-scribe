@@ -34,6 +34,7 @@ import {
 import { extractPrescription } from "../services/healthray/prescriptionExtractor.js";
 import { normalizeTestName } from "../utils/labNormalization.js";
 import { stripFormPrefix, canonicalMedKey } from "../services/medication/normalize.js";
+import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
 const router = Router();
 
@@ -59,7 +60,7 @@ router.post("/sync/patient/:fileNo/resync", async (req, res) => {
            healthray_medications  = '[]'::jsonb,
            updated_at             = NOW()
        WHERE patient_id = $1
-         AND healthray_clinical_notes IS NOT NULL`,
+         AND ${HEALTHRAY_NOTES_SQL("appointments")}`,
       [patientId],
     );
 
@@ -70,7 +71,7 @@ router.post("/sync/patient/:fileNo/resync", async (req, res) => {
       `SELECT id, healthray_id, appointment_date, healthray_clinical_notes
        FROM appointments
        WHERE patient_id = $1
-         AND healthray_clinical_notes IS NOT NULL
+         AND ${HEALTHRAY_NOTES_SQL("appointments")}
          AND LENGTH(healthray_clinical_notes) > 20
        ORDER BY appointment_date DESC NULLS LAST`,
       [patientId],
@@ -1468,7 +1469,7 @@ router.post("/sync/backfill/medicines/opd/:date?", async (req, res) => {
                     (SELECT name FROM patients WHERE id = $1) AS patient_name
              FROM appointments
              WHERE patient_id = $1
-               AND healthray_clinical_notes IS NOT NULL
+               AND ${HEALTHRAY_NOTES_SQL("appointments")}
                AND LENGTH(healthray_clinical_notes) > 20
              ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
             [patient_id],
@@ -1620,7 +1621,7 @@ router.post("/sync/backfill/diagnoses/opd/:date?", async (req, res) => {
                     (SELECT name FROM patients WHERE id = $1) AS patient_name
              FROM appointments
              WHERE patient_id = $1
-               AND healthray_clinical_notes IS NOT NULL
+               AND ${HEALTHRAY_NOTES_SQL("appointments")}
                AND LENGTH(healthray_clinical_notes) > 20
              ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
             [patient_id],
@@ -1702,7 +1703,7 @@ router.post("/sync/backfill/medicines/date/:date?", async (req, res) => {
       `SELECT id, patient_id, healthray_id, appointment_date, healthray_clinical_notes
        FROM appointments
        WHERE appointment_date = $1
-         AND healthray_clinical_notes IS NOT NULL
+         AND ${HEALTHRAY_NOTES_SQL("appointments")}
          AND LENGTH(healthray_clinical_notes) > 20`,
       [date],
     );
@@ -1867,7 +1868,7 @@ router.post("/sync/resync-opd/:date?", async (req, res) => {
                 (SELECT name FROM patients WHERE id = $1) AS patient_name
          FROM appointments
          WHERE patient_id = $1
-           AND healthray_clinical_notes IS NOT NULL
+           AND ${HEALTHRAY_NOTES_SQL("appointments")}
            AND LENGTH(healthray_clinical_notes) > 20
          ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
         [patient_id],
@@ -3531,7 +3532,7 @@ router.get("/sync/audit/patients", async (_req, res) => {
               jsonb_array_length(COALESCE(a.healthray_medications, '[]'::jsonb)) AS meds_count
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
-       WHERE a.healthray_clinical_notes IS NOT NULL
+       WHERE ${HEALTHRAY_NOTES_SQL("a")}
          AND LENGTH(a.healthray_clinical_notes) > 50
          AND (
            a.healthray_diagnoses IS NULL
@@ -3548,7 +3549,7 @@ router.get("/sync/audit/patients", async (_req, res) => {
               jsonb_array_length(COALESCE(a.healthray_medications, '[]'::jsonb)) AS meds_count
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
-       WHERE a.healthray_clinical_notes IS NOT NULL
+       WHERE ${HEALTHRAY_NOTES_SQL("a")}
          AND LENGTH(a.healthray_clinical_notes) > 50
          AND (
            a.healthray_medications IS NULL
@@ -3674,7 +3675,7 @@ router.post("/sync/audit/fix-empty-jsonb", async (req, res) => {
               jsonb_array_length(COALESCE(a.healthray_diagnoses,'[]'::jsonb)) AS dx_count,
               jsonb_array_length(COALESCE(a.healthray_medications,'[]'::jsonb)) AS med_count
        FROM appointments a
-       WHERE a.healthray_clinical_notes IS NOT NULL
+       WHERE ${HEALTHRAY_NOTES_SQL("a")}
          AND LENGTH(a.healthray_clinical_notes) > 50
          AND (${dxCondition} OR ${medCondition})
        ORDER BY a.appointment_date DESC NULLS LAST`,

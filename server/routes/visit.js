@@ -4,7 +4,8 @@ import pool from "../config/db.js";
 import { LIVE_LAB_CASE_SQL } from "../services/giniflow/testsHold.js";
 import { handleError } from "../utils/errorHandler.js";
 import { n, num, t } from "../utils/helpers.js";
-import { normalizeWhenToTake } from "../schemas/index.js";
+import { normalizeWhenToTake, visitFollowUpSchema } from "../schemas/index.js";
+import { validate } from "../middleware/validate.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { sanitizeForStorageKey } from "./documents.js";
 import { getCanonical } from "../utils/labCanonical.js";
@@ -49,6 +50,7 @@ import { datedFollowUp } from "../../shared/followUp.js";
 import { cleanClockTimes } from "../../shared/giniflowMedTiming.js";
 import { syncReferralHold } from "../services/giniflow/coordinatorHold.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
+import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
 const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
@@ -431,7 +433,7 @@ router.get("/visit/:patientId", async (req, res) => {
       pool.query(
         `SELECT healthray_investigations, healthray_follow_up, healthray_advice,
                 follow_up_with, compliance, biomarkers
-         FROM appointments WHERE patient_id=$1 AND healthray_clinical_notes IS NOT NULL
+         FROM appointments WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}
          ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
         [pid],
       ),
@@ -461,7 +463,7 @@ router.get("/visit/:patientId", async (req, res) => {
       // 20. HealthRay sync status (latest synced appointment)
       pool.query(
         `SELECT id, appointment_date, healthray_id, updated_at
-         FROM appointments WHERE patient_id=$1 AND healthray_clinical_notes IS NOT NULL
+         FROM appointments WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}
          ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
         [pid],
       ),
@@ -522,7 +524,7 @@ router.get("/visit/:patientId", async (req, res) => {
           WHERE patient_id=$1 AND biomarkers ? 'followup'
             AND appointment_date >= COALESCE(
                   (SELECT MAX(appointment_date) FROM appointments
-                    WHERE patient_id=$1 AND healthray_clinical_notes IS NOT NULL),
+                    WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}),
                   appointment_date)
           ORDER BY appointment_date DESC NULLS LAST, id DESC
           LIMIT 1`,
@@ -2438,16 +2440,24 @@ router.post("/visit/:patientId/scribe-prescription", async (req, res) => {
 });
 
 // ── PATCH /visit/:patientId/followup — Update follow-up date on latest consultation ──
-router.patch("/visit/:patientId/followup", async (req, res) => {
+router.patch("/visit/:patientId/followup", validate(visitFollowUpSchema), async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
-    const { date, notes } = req.body;
-    if (!date) return res.status(400).json({ error: "date is required" });
-    const followUp = { date, notes: notes || null };
+    const { date, notes, labAtGini, labTestDate } = req.body;
+    const followUp = {
+      date,
+      notes: notes || null,
+      lab_at_gini: labAtGini,
+      ...(labAtGini ? { tests_due_date: labTestDate } : {}),
+    };
     const r = await pool.query(
       `UPDATE consultations
-       SET con_data = jsonb_set(COALESCE(con_data, '{}'::jsonb), '{follow_up}', $1::jsonb),
+       SET con_data = jsonb_set(
+             COALESCE(con_data, '{}'::jsonb),
+             '{follow_up}',
+             COALESCE(con_data->'follow_up', '{}'::jsonb) || $1::jsonb
+           ),
            updated_at = NOW()
        WHERE id = (
          SELECT id FROM consultations WHERE patient_id = $2

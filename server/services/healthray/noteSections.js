@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { HEALTHRAY_NOTES_SQL } from "./notesRead.js";
 
 const lines = (note) =>
   String(note || "")
@@ -91,6 +92,7 @@ export async function healthrayNoteSections(patientId, day, db = pool) {
         WHERE patient_id = $1
           AND appointment_date <= $2::date
           AND length(COALESCE(healthray_clinical_notes, '')) > 20
+          AND ${HEALTHRAY_NOTES_SQL("appointments")}
           AND COALESCE(status, '') <> 'cancelled'
         ORDER BY appointment_date DESC, id DESC
         LIMIT 1`,

@@ -1,0 +1,74 @@
+.labset {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.labset__side {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #dde3ea;
+  border-radius: 8px;
+}
+
+.labset__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.labset__grouptitle {
+  padding: 0 8px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7d90;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.labset__link {
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0e2240;
+  text-decoration: none;
+}
+
+.labset__link:hover {
+  background: #f2f5f8;
+}
+
+.labset__link:focus-visible {
+  outline: 2px solid #009e8c;
+  outline-offset: 1px;
+}
+
+.labset__link--on {
+  background: #e6f6f4;
+  color: #007a6c;
+}
+
+.labset__main {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .labset {
+    grid-template-columns: 1fr;
+  }
+
+  .labset__side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

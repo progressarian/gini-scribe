@@ -577,7 +577,7 @@ export default function MedicineOrderSettingsPage() {
           if (!hasErrors) save.mutate(payload);
         }}
       >
-        <div className="set__tabs mord__tabs" role="tablist" aria-label="Medicine order sections">
+        <div className="mord__tabs" role="tablist" aria-label="Medicine order sections">
           {TABS.map((t) => {
             const count = errorCount[t.key];
             return (
@@ -589,12 +589,17 @@ export default function MedicineOrderSettingsPage() {
                 aria-selected={t.key === tab}
                 aria-controls={`${tabsId}-panel`}
                 tabIndex={t.key === tab ? 0 : -1}
-                className={`set__tab${t.key === tab ? " set__tab--on" : ""}`}
+                className={`mord__tab${t.key === tab ? " mord__tab--on" : ""}`}
                 onClick={() => setParams({ tab: t.key }, { replace: true })}
                 onKeyDown={onTabKey}
               >
                 {t.label}
-                {t.key === "pins" && draft.pins.length > 0 && ` (${draft.pins.length})`}
+                {t.key === "pins" && draft.pins.length > 0 && (
+                  <span className="mord__tabCount">
+                    {draft.pins.length}
+                    <span className="mord__sr"> pinned</span>
+                  </span>
+                )}
                 {count > 0 && (
                   <span className="mord__tabErr">
                     {count} to fix<span className="mord__sr"> in {t.label}</span>

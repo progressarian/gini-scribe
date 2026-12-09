@@ -7,7 +7,7 @@ export async function bridgeConfig(bridgeId, db = pool) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.section, a.transport, a.port, a.host, a.baud, a.data_bits,
             a.parity, a.stop_bits, a.mode,
-            m.code AS model_code, m.driver, m.supports_host_query, m.max_barcode_length,
+            m.code AS model_code, m.driver, m.supports_host_query, m.max_barcode_length, m.no_order_reply,
             m.query_timeout_s,
             COALESCE((SELECT array_agg(t.host_code ORDER BY t.host_code)
                         FROM lab_analyzer_test_map t
@@ -31,6 +31,7 @@ export async function bridgeConfig(bridgeId, db = pool) {
         driver: row.driver,
         maxBarcodeLength: row.max_barcode_length,
         queryTimeoutS: row.query_timeout_s,
+        noOrderReply: row.no_order_reply,
       },
       line: {
         transport: row.transport,

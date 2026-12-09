@@ -44,6 +44,7 @@ import PatientHistorySection from "../components/patientHistory/PatientHistorySe
 import VisitDocsPanel from "../components/visit/VisitDocsPanel";
 import VisitMedCard from "../components/visit/VisitMedCard";
 import VisitLoggedData from "../components/visit/VisitLoggedData";
+import VisitNotesSection from "../components/visitNotes/VisitNotesSection";
 import VisitAIPanel from "../components/visit/VisitAIPanel";
 import VisitEndModal from "../components/visit/VisitEndModal";
 import VisitSummaryPanel from "../components/visit/VisitSummaryPanel";
@@ -75,6 +76,7 @@ import {
   ClinicalExtractionReviewModal,
 } from "../components/visit/modals";
 import { useVisitMutations } from "../hooks/useVisitMutations";
+import { resolveLabPlan } from "../stores/planStore";
 import { printMedCard } from "../components/visit/medCardPrint";
 
 // ── Tab definitions ──
@@ -650,6 +652,7 @@ const TABS = [
   { id: "docs", label: "📁 Docs", badgeKey: "docs" },
   { id: "medcard", label: "💊 Med Card" },
   { id: "logdata", label: "📊 Logged Data" },
+  { id: "notes", label: "📝 Notes" },
 ];
 
 const JUMP_SECTIONS = [
@@ -2177,6 +2180,17 @@ export default function VisitPage() {
           <div className={`panel ${tab === "logdata" ? "on" : ""}`}>
             <VisitLoggedData loggedData={loggedData} />
           </div>
+          <div className={`panel ${tab === "notes" ? "on" : ""}`}>
+            <div className="panel-body">
+              <VisitNotesSection
+                key={dbPatientId}
+                patientId={dbPatientId}
+                patientName={patient?.name}
+                enabled={tab === "notes"}
+                onError={(message) => toast(message, "error")}
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2605,6 +2619,7 @@ export default function VisitPage() {
       {modal?.type === "changeFollowUp" && (
         <ChangeFollowUpModal
           currentDate={consultations[0]?.con_data?.follow_up?.date || ""}
+          currentLabPlan={resolveLabPlan({}, consultations[0]?.con_data)}
           onClose={closeModal}
           onSubmit={async (d) => {
             const r = await mutations.updateFollowUp(d);

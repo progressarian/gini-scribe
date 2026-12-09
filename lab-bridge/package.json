@@ -10,7 +10,8 @@
   "exports": {
     "./astm": "./src/astm/index.js",
     "./drivers": "./src/drivers/index.js",
-    "./sim": "./src/sim/analyzer.js"
+    "./sim": "./src/sim/analyzer.js",
+    "./sim/sysmex": "./src/sim/sysmex.js"
   },
   "bin": {
     "gini-lab-sim": "./src/sim/cli.js"

@@ -15,6 +15,7 @@ const shape = (row) => ({
   machineCode: row.machine_code,
   testId: String(row.lab_test_catalog_id),
   testName: row.test_name,
+  reportNames: row.report_names ?? [],
   unit: row.unit,
   valueFactor: Number(row.value_factor),
   qualitative: row.qualitative,
@@ -41,7 +42,12 @@ const auditView = (row) => ({
 
 const SELECT = `
   SELECT t.*, c.name AS test_name,
-         (SELECT count(*) FROM lab_analyzer_results r WHERE r.map_id = t.id) AS result_count
+         (SELECT count(*) FROM lab_analyzer_results r WHERE r.map_id = t.id) AS result_count,
+         ARRAY(SELECT DISTINCT r.name FROM lab_report_tests rt
+                 JOIN lab_test_catalog p ON p.id = rt.test_id
+                 JOIN lab_report_catalog r ON r.id = rt.report_id AND COALESCE(r.is_active, TRUE)
+                WHERE p.id = c.id OR p.id = c.parent_test_id
+                ORDER BY r.name) AS report_names
     FROM lab_analyzer_test_map t
     JOIN lab_test_catalog c ON c.id = t.lab_test_catalog_id`;
 
@@ -205,7 +211,8 @@ async function matchTests(client, names) {
   if (!wanted.length) return new Map();
   const { rows } = await client.query(
     `SELECT c.id, c.name, c.canonical_name,
-            EXISTS (SELECT 1 FROM lab_report_tests rt WHERE rt.test_id = c.id) AS on_report
+            EXISTS (SELECT 1 FROM lab_report_tests rt
+                     WHERE rt.test_id = c.id OR rt.test_id = c.parent_test_id) AS on_report
        FROM lab_test_catalog c WHERE c.is_active IS NOT FALSE`,
   );
   const index = (key) => {
@@ -251,12 +258,23 @@ export async function planImport(modelId, rows, db = pool) {
   );
   const matches = await matchTests(
     db,
-    rows.map((row) => row.testName),
+    rows.filter((row) => !row.testId).map((row) => row.testName),
   );
+  const pinnedIds = rows.filter((row) => row.testId).map((row) => row.testId);
+  const { rows: pinned } = pinnedIds.length
+    ? await db.query(`SELECT id, name FROM lab_test_catalog WHERE id = ANY($1::bigint[])`, [
+        pinnedIds,
+      ])
+    : { rows: [] };
+  const byId = new Map(pinned.map((row) => [String(row.id), row]));
   const matched = rows.map((row, index) => ({
     row,
     line: index + 2,
-    hits: matches.get(row.testName) || [],
+    hits: row.testId
+      ? byId.has(row.testId)
+        ? [byId.get(row.testId)]
+        : []
+      : matches.get(row.testName) || [],
   }));
   const counts = new Map();
   for (const { row, hits } of matched) {
@@ -266,7 +284,21 @@ export async function planImport(modelId, rows, db = pool) {
   }
   const inFile = new Set();
   const plan = matched.map(({ row, line, hits }) => {
-    const base = { line, hostCode: row.hostCode, testName: row.testName };
+    const base = { line, hostCode: row.hostCode, testName: row.testName || `#${row.testId}` };
+    if (row.testId && !hits.length) {
+      return {
+        ...base,
+        action: "unmatched",
+        reason: `Test id ${row.testId} is not in the catalogue`,
+      };
+    }
+    if (row.testId && row.testName && flatten(row.testName) !== flatten(hits[0].name)) {
+      return {
+        ...base,
+        action: "unmatched",
+        reason: `Test id ${row.testId} is "${hits[0].name}", not "${row.testName}"`,
+      };
+    }
     if (hits.length !== 1) {
       return {
         ...base,
@@ -352,7 +384,7 @@ export async function exportCodes(modelId, db = pool) {
     const text = value === null || value === undefined ? "" : String(value);
     return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
-  const header = "host_code,machine_code,test_name,unit,value_factor,qualitative,loinc";
+  const header = "host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id";
   const lines = codes.map((code) =>
     [
       code.hostCode,
@@ -362,6 +394,7 @@ export async function exportCodes(modelId, db = pool) {
       code.valueFactor,
       code.qualitative ? "yes" : "",
       code.loinc,
+      code.testId,
     ]
       .map(cell)
       .join(","),
@@ -409,9 +442,10 @@ export async function startImport(modelId, rows, actorId, db = pool) {
 
 export async function importStatus(jobId) {
   await queueReady(2000);
-  const job = await queueFor(QUEUES.LAB).getJob(jobId);
+  const queue = queueFor(QUEUES.LAB);
+  const state = await queue.getJobState(jobId);
+  const job = await queue.getJob(jobId);
   if (!job || job.name !== JOBS.LAB_MAP_IMPORT) throw httpError(404, "Import not found");
-  const state = await job.getState();
   return {
     jobId: job.id,
     state,

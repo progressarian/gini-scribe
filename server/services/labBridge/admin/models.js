@@ -15,6 +15,7 @@ const shape = (row) => ({
   supportsHostQuery: row.supports_host_query,
   maxBarcodeLength: row.max_barcode_length,
   queryTimeoutS: row.query_timeout_s,
+  noOrderReply: row.no_order_reply,
   isActive: row.is_active,
   analyzerCount: row.analyzer_count === undefined ? undefined : Number(row.analyzer_count),
   codeCount: row.code_count === undefined ? undefined : Number(row.code_count),
@@ -52,8 +53,9 @@ export function createModel(input, actorId, db = pool) {
     try {
       const { rows } = await client.query(
         `INSERT INTO lab_analyzer_models
-           (code, vendor, name, driver, supports_host_query, max_barcode_length, query_timeout_s)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+           (code, vendor, name, driver, supports_host_query, max_barcode_length, query_timeout_s,
+            no_order_reply)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
         [
           input.code,
           input.vendor,
@@ -62,6 +64,7 @@ export function createModel(input, actorId, db = pool) {
           input.supportsHostQuery,
           input.maxBarcodeLength,
           input.queryTimeoutS,
+          input.noOrderReply,
         ],
       );
       await writeLabAudit(client, {
@@ -85,7 +88,7 @@ export function updateModel(id, input, actorId, db = pool) {
     const { rows } = await client.query(
       `UPDATE lab_analyzer_models
           SET vendor = $2, name = $3, driver = $4, supports_host_query = $5,
-              max_barcode_length = $6, query_timeout_s = $7, updated_at = now()
+              max_barcode_length = $6, query_timeout_s = $7, no_order_reply = $8, updated_at = now()
         WHERE id = $1 RETURNING *`,
       [
         id,
@@ -95,6 +98,7 @@ export function updateModel(id, input, actorId, db = pool) {
         input.supportsHostQuery,
         input.maxBarcodeLength,
         input.queryTimeoutS,
+        input.noOrderReply,
       ],
     );
     if (!input.supportsHostQuery) {

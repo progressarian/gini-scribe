@@ -36,7 +36,7 @@ const draftOf = (code) => ({
 function problemsOf(draft) {
   const problems = {};
   if (!HOST_CODE_PATTERN.test(draft.hostCode)) {
-    problems.hostCode = "Enter the code the analyzer sends, e.g. 820";
+    problems.hostCode = "Enter the code the analyzer sends, e.g. 820 or NEUT#";
   }
   if (!draft.test) problems.test = "Pick the Scribe test this code fills";
   const factor = Number(draft.valueFactor);
@@ -75,45 +75,68 @@ function TestPicker({ value, onChange, error }) {
       </div>
     );
   }
+  const searching = q.trim().length >= 2;
+  const status = !searching
+    ? "Type at least two letters"
+    : isError
+      ? "Could not search the tests. Try again."
+      : isFetching && !tests.length
+        ? "Searching…"
+        : !tests.length
+          ? `No test matches “${q.trim()}”`
+          : "";
   return (
-    <div className="lan-picker" role="group" aria-label="Scribe test">
-      <SearchBox
-        alwaysOpen
-        value={q}
-        onChange={setQ}
-        label="Search tests"
-        placeholder="Search tests by name, e.g. TSH"
-      />
-      {q.trim().length < 2 ? (
-        <small className="flow-muted">Type at least two letters</small>
-      ) : isError ? (
-        <small className="form-field__error">Could not search the tests. Try again.</small>
-      ) : isFetching && !tests.length ? (
-        <small className="flow-muted">Searching…</small>
-      ) : tests.length ? (
-        <ul className="lan-picker__list" aria-label="Matching tests">
-          {tests.map((test) => (
-            <li key={test.id}>
-              <button
-                type="button"
-                className="lan-picker__item"
-                onClick={() => {
-                  onChange(test);
-                  setQ("");
-                }}
-              >
-                <strong>{test.name}</strong>
-                <span className="flow-muted">
-                  {[test.reportName, test.unit].filter(Boolean).join(" · ") || "Not on a report"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <small className="flow-muted">No test matches “{q.trim()}”</small>
-      )}
-      {error ? <small className="form-field__error">{error}</small> : null}
+    <div
+      className="lan-picker"
+      role="group"
+      aria-label="Scribe test"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && q) {
+          e.stopPropagation();
+          setQ("");
+        }
+      }}
+    >
+      <div className="lan-picker__field">
+        <SearchBox
+          alwaysOpen
+          value={q}
+          onChange={setQ}
+          label="Search tests"
+          placeholder="Search tests by name, e.g. TSH"
+        />
+        {searching && !isError && tests.length ? (
+          <ul className="lan-picker__list" aria-label="Matching tests">
+            {tests.map((test) => (
+              <li key={test.id}>
+                <button
+                  type="button"
+                  className="lan-picker__item"
+                  onClick={() => {
+                    onChange(test);
+                    setQ("");
+                  }}
+                >
+                  <strong>{test.name}</strong>
+                  <span className="flow-muted">
+                    {[test.reportName, test.unit].filter(Boolean).join(" · ") || "Not on a report"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <small
+        className={
+          isError && searching
+            ? "form-field__error lan-picker__status"
+            : "flow-muted lan-picker__status"
+        }
+        aria-live="polite"
+      >
+        {error || status}
+      </small>
     </div>
   );
 }
@@ -169,7 +192,7 @@ export default function CodeEditor({ modelId, code, onDone }) {
         >
           <input
             className="jb-assign"
-            maxLength={20}
+            maxLength={30}
             value={draft.hostCode}
             onChange={(e) => setDraft({ ...draft, hostCode: e.target.value.replace(/\s/g, "") })}
           />
@@ -249,7 +272,7 @@ export default function CodeEditor({ modelId, code, onDone }) {
           </button>
         ) : null}
         <button type="submit" className="flow-btn flow-btn-primary" disabled={pending}>
-          {pending ? "Saving…" : code ? "Save code" : "+ Add code"}
+          {pending ? "Saving…" : "Save code"}
         </button>
       </div>
     </form>

@@ -1,27 +1,35 @@
-host_code,machine_code,test_name,unit,value_factor,qualitative,loinc
-21,21,Total T4,,1,,
-50,50,Total T3,,1,,
-70,70,C-Peptide,,1,,
-111,111,Testosterone Total,,1,,
-131,131,Prolactin,,1,,
-190,190,Total P1NP,,1,,
-381,381,S. Ferritin,,1,,
-381,381,FERRITIN SERUM,,1,,
-650,650,INSULIN F,,1,,
-650,650,Insulin Fasting,,1,,
-720,720,Anti-TPO,,1,,
-740,740,DHEAS,,1,,
-890,890,Growth Hormone,,1,,
-280,1280,Cortisol Morning,,1,,
-280,1280,Cortisol Serum Evening,,1,,
-137,1370,Estradiol (E2),,1,,
-410,1410,Vitamin - B12 Level,,1,,
-159,1590,AMH,,1,,
-820,1820,TSH,,1,,
-830,1830,Anti-TSHR,,1,,
-120,2120,Prostate Specific Antigen (PSA)- Total,,1,,
-200,2200,VITAMIN D,,1,,
-300,2300,Thyroglobulin Antibody,,1,,
-340,2340,ACTH (Adrenocorticotropic Hormone),,1,,
-350,2350,FSH,,1,,
-570,2570,Pro B-Type Natriuretic Peptide (Pro BNP),,1,,
+host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id
+21,21,Total T4,,1,,,900000039
+21,21,"Thyroxine, Total (T4)",,1,,,153928
+50,50,Total T3,,1,,,900000037
+50,50,"Triiodothyronine, Total (T3)",,1,,,153929
+70,70,C-Peptide,,1,,,153903
+111,111,Testosterone Total,,1,,,900000017
+131,131,Prolactin,,1,,,900000031
+140,140,Leutinizing Hormone,,1,,,900000006
+190,190,Total P1NP,,1,,,153912
+381,381,S. Ferritin,,1,,,142984
+381,381,FERRITIN SERUM,,1,,,153901
+650,650,INSULIN F,,1,,,347783
+650,650,Insulin Fasting,,1,,,153908
+670,670,Beta Cross Laps (ng/ml),,1,,,900000033
+680,680,PTH (Parathyroid Hormone),,1,,,900000019
+720,720,Anti-TPO,,1,,,900000043
+740,740,DHEAS,,1,,,900000021
+890,890,Growth Hormone,,1,,,900000035
+280,1280,Cortisol Morning,,1,,,900000025
+280,1280,Cortisol Serum Evening,,1,,,900000027
+137,1370,Estradiol (E2),,1,,,900000008
+410,1410,Vitamin - B12 Level,,1,,,142908
+159,1590,AMH,,1,,,900000009
+820,1820,TSH,,1,,,900000041
+820,1820,TSH,,1,,,153930
+830,1830,Anti-TSHR,,1,,,900000023
+120,2120,Prostate Specific Antigen (PSA)- Total,,1,,,900000011
+200,2200,VITAMIN D,,1,,,900000029
+200,2200,S. VITAMIN - D3,,1,,,143152
+300,2300,Thyroglobulin Antibody,,1,,,153771
+232,2320,PTH (Parathyroid Hormone),,1,,,900000019
+340,2340,ACTH (Adrenocorticotropic Hormone),,1,,,900000045
+350,2350,FSH,,1,,,900000015
+570,2570,Pro B-Type Natriuretic Peptide (Pro BNP),,1,,,900000013

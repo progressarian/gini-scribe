@@ -30,6 +30,7 @@ import {
 } from "../services/genieImport.js";
 import { propagateToAllRows } from "./patientAuth.js";
 import { resolveStaffFilter, consultationStaffSql } from "../services/staffFilter.js";
+import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
 // Outbound Genie sync removed (2026-05-01): patients live in exactly one DB
 // (this scribe Postgres OR the Genie Supabase), and the patient app picks the
@@ -386,7 +387,7 @@ router.get("/patients/:id", async (req, res) => {
       pool.query(
         `SELECT healthray_investigations, healthray_follow_up, compliance, biomarkers,
                 follow_up_with
-           FROM appointments WHERE patient_id=$1 AND healthray_clinical_notes IS NOT NULL
+           FROM appointments WHERE patient_id=$1 AND ${HEALTHRAY_NOTES_SQL("appointments")}
            ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
         [id],
       ),

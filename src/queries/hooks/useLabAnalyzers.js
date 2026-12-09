@@ -168,3 +168,27 @@ export const useRejectAnalyzerResults = () =>
   useReviewWrite(({ ids, reason }) => api.post(`${REVIEW}/reject`, { ids, reason }));
 export const useRetryUnmatchedResults = () =>
   useReviewWrite(() => api.post(`${REVIEW}/retry-unmatched`));
+
+export function useIgnoredCodes(modelId) {
+  return useQuery({
+    queryKey: [...LAB_ANALYZERS_KEY, "ignored", modelId],
+    queryFn: async () => (await api.get(`${BASE}/models/${modelId}/ignored`)).data,
+    enabled: Boolean(modelId),
+  });
+}
+
+function useIgnoreWrite(request) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars) => (await request(vars)).data,
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: LAB_ANALYZERS_KEY });
+      queryClient.invalidateQueries({ queryKey: LAB_REVIEW_KEY });
+    },
+  });
+}
+
+export const useIgnoreAnalyzerCodes = () =>
+  useIgnoreWrite(({ modelId, ...body }) => api.post(`${BASE}/models/${modelId}/ignored`, body));
+export const useUnignoreAnalyzerCode = () =>
+  useIgnoreWrite((id) => api.delete(`${BASE}/ignored/${id}`));
