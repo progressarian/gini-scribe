@@ -1567,14 +1567,6 @@ export default function MoStationPage() {
                     </div>
                   </div>
 
-                  <VisitNotesSection
-                    key={`visit-notes-${patient.patientId}`}
-                    patientId={patient.patientId}
-                    patientName={patient.name}
-                    variant="mo"
-                    onError={showToast}
-                  />
-
                   <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <div className="dp-sec">
                       <div className="dp-sec-title">Diagnoses</div>
@@ -1584,7 +1576,17 @@ export default function MoStationPage() {
                         onToast={showToast}
                       />
                     </div>
+                  </fieldset>
 
+                  <VisitNotesSection
+                    key={`visit-notes-${patient.patientId}`}
+                    patientId={patient.patientId}
+                    patientName={patient.name}
+                    variant="mo"
+                    onError={showToast}
+                  />
+
+                  <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <PatientHistorySection
                       key={patient.patientId}
                       patientId={patient.patientId}
