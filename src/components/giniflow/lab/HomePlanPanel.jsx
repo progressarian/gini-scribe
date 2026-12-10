@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Search } from "lucide-react";
 import StationDateFilter from "../StationDateFilter";
 import DatePicker from "../../DatePicker.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
+import ToggleSwitch from "../../ui/ToggleSwitch";
 import { longDay } from "../../billing/counter/CounterDate";
 import HomeCollectDialog from "./HomeCollectDialog";
 import { HistoryDialog, RefuseDialog } from "./HomePlanDialogs";
@@ -28,6 +29,18 @@ const shiftDay = (iso, days) => {
   at.setUTCDate(at.getUTCDate() + days);
   return at.toISOString().slice(0, 10);
 };
+
+const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+const shortDay = (iso) => SHORT_DAY.format(new Date(`${iso}T00:00:00Z`));
+
+const stateOf = (row) =>
+  row.home_collection_refused_at ? "refused" : row.sample?.site ? "collected" : "pending";
 
 const stamp = (iso) =>
   iso
@@ -185,30 +198,45 @@ function Status({ row }) {
 
 function Appointment({ row, date }) {
   const plan = day(row.plan_date);
+  const collectOn = day(row.collection_date);
   const relation = plan === shiftDay(date, 1) ? "Next day" : plan === date ? "Same day" : null;
   return (
-    <>
+    <div>
       <div className="hp-appt">
-        <span>{plan ? longDay(plan) : "—"}</span>
+        <time dateTime={plan || undefined} title={plan ? longDay(plan) : undefined}>
+          {plan ? shortDay(plan) : "—"}
+        </time>
         {relation ? <span className="hp-appt__tag">{relation}</span> : null}
       </div>
       <div className="op-sub">
-        {[row.time_slot ? `Slot ${row.time_slot}` : "", row.doctor].filter(Boolean).join(" · ")}
+        {[row.time_slot, row.doctor].filter(Boolean).join(" · ") || "No slot booked"}
       </div>
-    </>
+      {collectOn ? (
+        <div className="hp-collect-on">
+          Collect <time dateTime={collectOn}>{shortDay(collectOn)}</time>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-function HomePlanRow({ row, date, today, canBill, canAudit, busy, actions }) {
+function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, actions }) {
   const collected = Boolean(row.sample?.site);
   const refused = Boolean(row.home_collection_refused_at);
-  const isToday = date === today;
+  const isToday = date === today && (!searching || day(row.collection_date) <= today);
   const billable = date <= today;
   return (
-    <tr role="row" className={refused ? "is-refused" : undefined}>
+    <tr role="row" className={`hp-row is-${stateOf(row)}`}>
       <td role="cell" data-label="Patient">
         <div className="op-name">{row.name}</div>
-        <div className="op-sub">{[row.file_no, row.phone].filter(Boolean).join(" · ")}</div>
+        <div className="hp-ids">
+          {row.file_no ? <span className="hp-id">{row.file_no}</span> : null}
+          {row.phone ? (
+            <a className="hp-phone" href={`tel:${row.phone}`}>
+              {row.phone}
+            </a>
+          ) : null}
+        </div>
       </td>
       <td role="cell" data-label="Address" className="hp-col-text">
         <EditableText
@@ -224,18 +252,20 @@ function HomePlanRow({ row, date, today, canBill, canAudit, busy, actions }) {
         <Appointment row={row} date={date} />
       </td>
       <td role="cell" data-label="Patient prefers" className="hp-col-date">
-        <DatePicker
-          value={day(row.home_collection_date)}
-          minDate={today}
-          disabled={collected || refused}
-          placeholder="Not set"
-          ariaLabel={`Collection date the patient asked for, ${row.name}`}
-          onChange={(value) => actions.prefer(row, value || null)}
-        />
-        <div className="op-sub">
-          {row.home_collection_date && row.home_collection_date_by
-            ? `Set by ${row.home_collection_date_by} · ${stamp(row.home_collection_date_at)}`
-            : "Collect a day before the appointment"}
+        <div>
+          <DatePicker
+            value={day(row.home_collection_date)}
+            minDate={today}
+            disabled={collected || refused}
+            placeholder="Not set"
+            ariaLabel={`Collection date the patient asked for, ${row.name}`}
+            onChange={(value) => actions.prefer(row, value || null)}
+          />
+          {row.home_collection_date && row.home_collection_date_by ? (
+            <div className="op-sub">
+              Set by {row.home_collection_date_by} · {stamp(row.home_collection_date_at)}
+            </div>
+          ) : null}
         </div>
       </td>
       <td role="cell" data-label="Remark" className="hp-col-text">
@@ -249,72 +279,78 @@ function HomePlanRow({ row, date, today, canBill, canAudit, busy, actions }) {
         />
       </td>
       <td role="cell" data-label="Status">
-        <Status row={row} />
+        <div>
+          <Status row={row} />
+        </div>
       </td>
       <td role="cell" className="op-actions hp-actions">
-        {collected ? (
-          row.home_collected_at ? (
+        <div className="hp-actions__main">
+          {collected ? (
+            row.home_collected_at ? (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                disabled={busy}
+                onClick={() => actions.undoCollect(row)}
+              >
+                Undo collection
+              </button>
+            ) : null
+          ) : (
+            <button
+              type="button"
+              className="st-btn st-btn-grn"
+              disabled={busy || refused || !isToday}
+              title={
+                refused
+                  ? "The patient refused home collection"
+                  : !isToday
+                    ? "Samples are marked collected on the day they are taken"
+                    : undefined
+              }
+              onClick={() => actions.collect(row)}
+            >
+              🏠 Collect
+            </button>
+          )}
+          {canBill ? (
             <button
               type="button"
               className="st-btn st-btn-g"
-              disabled={busy}
-              onClick={() => actions.undoCollect(row)}
+              disabled={busy || !billable}
+              title={billable ? undefined : "A bill can be made on the collection day"}
+              onClick={() => actions.bill(row)}
             >
-              Undo collection
+              Create bill
             </button>
-          ) : null
-        ) : (
-          <button
-            type="button"
-            className="st-btn st-btn-grn"
-            disabled={busy || refused || !isToday}
-            title={
-              refused
-                ? "The patient refused home collection"
-                : !isToday
-                  ? "Samples are marked collected on the day they are taken"
-                  : undefined
-            }
-            onClick={() => actions.collect(row)}
-          >
-            🏠 Collect
-          </button>
-        )}
-        {canBill ? (
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            disabled={busy || !billable}
-            title={billable ? undefined : "A bill can be made on the collection day"}
-            onClick={() => actions.bill(row)}
-          >
-            Create bill
-          </button>
-        ) : null}
-        {collected ? null : refused ? (
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            disabled={busy}
-            onClick={() => actions.withdrawRefusal(row)}
-          >
-            Withdraw refusal
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="st-btn st-btn-red"
-            disabled={busy}
-            onClick={() => actions.refuse(row)}
-          >
-            Refused
-          </button>
-        )}
-        {canAudit ? (
-          <button type="button" className="hp-history-link" onClick={() => actions.history(row)}>
-            History
-          </button>
-        ) : null}
+          ) : null}
+        </div>
+        <div className="hp-actions__more">
+          {collected ? null : refused ? (
+            <button
+              type="button"
+              className="hp-link"
+              disabled={busy}
+              onClick={() => actions.withdrawRefusal(row)}
+            >
+              Withdraw refusal
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="hp-link hp-link--danger"
+              disabled={busy}
+              onClick={() => actions.refuse(row)}
+            >
+              Refused
+            </button>
+          )}
+          {canAudit ? (
+            <button type="button" className="hp-link" onClick={() => actions.history(row)}>
+              History
+            </button>
+          ) : null}
+        </div>
       </td>
     </tr>
   );
@@ -324,6 +360,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
   const [date, setDate] = useState(today);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [sameDay, setSameDay] = useState(false);
   const [collecting, setCollecting] = useState(null);
   const [collectError, setCollectError] = useState(null);
   const [refusing, setRefusing] = useState(null);
@@ -332,7 +369,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
   const [historyFor, setHistoryFor] = useState(null);
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canAudit = hasCapability(role, CAP.ADMIN);
-  const { data, isLoading, isError, refetch } = useHomePlan({ date, q: debounced });
+  const { data, isLoading, isError, refetch } = useHomePlan({ date, q: debounced, sameDay });
   const patch = usePatchHomePlan();
   const setPrefer = useSetHomeCollectionDate();
   const setRefusal = useSetHomeRefusal();
@@ -416,34 +453,74 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
 
   const rows = data?.rows || [];
   const filtered = Boolean(debounced.trim());
+  const searching = Boolean(data?.searching);
+  const counts = rows.reduce((acc, row) => ({ ...acc, [stateOf(row)]: acc[stateOf(row)] + 1 }), {
+    pending: 0,
+    collected: 0,
+    refused: 0,
+  });
 
   return (
     <section className="cx-panel hp-panel" aria-label="Home collections">
-      <p className="op-intro">
-        Samples are collected a day before the appointment. This list shows patients with an
-        appointment on {longDay(shiftDay(date, 1))}, and anyone who asked to be collected on{" "}
-        {longDay(date)}.
-      </p>
-      <div className="op-filters hp-filters">
+      <div className="hp-toolbar">
         <StationDateFilter
+          inline
           date={date === today ? "" : date}
           today={today}
           latest={null}
           label="Collection date"
           onDate={(next) => setDate(next || today)}
         />
-        <input
-          className="op-input"
-          type="search"
-          value={search}
-          placeholder="Search by patient name, UHID or phone"
-          aria-label="Search home collections"
-          onChange={(e) => setSearch(e.target.value)}
-        />
         {date !== today ? (
           <button type="button" className="st-btn st-btn-g" onClick={() => setDate(today)}>
             Back to today
           </button>
+        ) : null}
+        <div className="hp-search">
+          <Search size={14} aria-hidden="true" className="hp-search__icon" />
+          <input
+            className="op-input"
+            type="search"
+            value={search}
+            placeholder="Search by name, UHID or phone — all dates"
+            aria-label="Search home collections by name, UHID or phone across all upcoming dates"
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <ToggleSwitch
+          checked={sameDay}
+          onChange={setSameDay}
+          disabled={filtered}
+          label="Include same-day pending"
+          hint="Also list patients whose appointment is on this date and whose sample is still pending"
+        />
+      </div>
+
+      <div className="hp-context">
+        <p className="hp-context__text">
+          {searching ? (
+            "Search results across all upcoming home collections — check each patient's collection date."
+          ) : (
+            <>
+              Collecting on <strong>{longDay(date)}</strong> for appointments on{" "}
+              {longDay(shiftDay(date, 1))}
+              {sameDay ? ", plus same-day appointments still pending" : ""}, and anyone who asked
+              for this date.
+            </>
+          )}
+        </p>
+        {rows.length ? (
+          <ul className="hp-summary" aria-label="Home collection summary">
+            <li className="hp-summary__item is-pending">
+              <strong>{counts.pending}</strong> Pending
+            </li>
+            <li className="hp-summary__item is-collected">
+              <strong>{counts.collected}</strong> Collected
+            </li>
+            <li className="hp-summary__item is-refused">
+              <strong>{counts.refused}</strong> Refused
+            </li>
+          </ul>
         ) : null}
       </div>
 
@@ -457,10 +534,13 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
           </button>
         </div>
       ) : !rows.length ? (
-        <div className="empty-note">
+        <div className="empty-note hp-empty">
+          <strong className="hp-empty__title">
+            {filtered ? "No matching home collections" : "No home collections"}
+          </strong>
           {filtered
-            ? "No home collections match this search."
-            : `No home collections to make on ${longDay(date)}.`}
+            ? "No upcoming home collections match this name, UHID or phone."
+            : `Nothing to collect on ${longDay(date)}.`}
         </div>
       ) : (
         <div className="ltablewrap">
@@ -506,6 +586,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
                   row={row}
                   date={date}
                   today={today}
+                  searching={searching}
                   canBill={canBill}
                   canAudit={canAudit}
                   busy={busy}

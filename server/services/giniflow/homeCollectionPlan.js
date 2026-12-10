@@ -24,9 +24,51 @@ const istToday = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slic
 const staffName = (alias, col) =>
   `(SELECT COALESCE(${alias}.short_name, ${alias}.name) FROM doctors ${alias} WHERE ${alias}.id = ${col})`;
 
-export async function listHomePlan({ date, q }, db = pool) {
+const DAY_WINDOW = `(
+  a.home_collection_date = $1::date
+  OR a.appointment_date BETWEEN $1::date AND $1::date + 1
+  OR a.preferred_date BETWEEN $1::date AND $1::date + 1
+  OR a.own_follow_up_date BETWEEN $1::date AND $1::date + 1
+)`;
+
+const UPCOMING_WINDOW = `(
+  a.home_collection_date >= $1::date
+  OR a.appointment_date >= $1::date
+  OR a.preferred_date >= $1::date
+  OR a.own_follow_up_date >= $1::date
+)`;
+
+const DAY_ROWS = `(picked.home_collection_date = $1::date
+  OR (picked.home_collection_date IS NULL AND picked.plan_date = $1::date + 1))`;
+
+const SAME_DAY_ROWS = `(picked.home_collection_date IS NULL AND picked.plan_date = $1::date
+  AND picked.sample IS NULL)`;
+
+const UPCOMING_ROWS = `(picked.home_collection_date >= $1::date OR picked.plan_date >= $1::date)`;
+
+const isoDay = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+};
+
+const dayBefore = (iso) => {
+  const at = new Date(`${iso}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() - 1);
+  return at.toISOString().slice(0, 10);
+};
+
+const collectionDateOf = (row) => {
+  const chosen = isoDay(row.home_collection_date);
+  if (chosen) return chosen;
+  const plan = isoDay(row.plan_date);
+  return plan ? dayBefore(plan) : null;
+};
+
+export async function listHomePlan({ date, q, sameDay = false, allDates = false }, db = pool) {
   const sampleSql = BOOKING_HOME_SAMPLE_SQL("a", { reception: await homeSamplesReady(db) });
-  const params = [date];
+  const searching = allDates && Boolean(String(q || "").trim());
+  const params = [searching ? istToday() : date];
   let search = "";
   for (const token of String(q || "")
     .trim()
@@ -75,12 +117,7 @@ export async function listHomePlan({ date, q }, db = pool) {
           AND COALESCE(a.status, '') <> 'cancelled'
           AND NOT COALESCE(p.is_blocked, FALSE)
           ${NOT_REPLACED_CANCEL("a")}
-          AND (
-            a.home_collection_date = $1::date
-            OR a.appointment_date BETWEEN $1::date AND $1::date + 1
-            OR a.preferred_date BETWEEN $1::date AND $1::date + 1
-            OR a.own_follow_up_date BETWEEN $1::date AND $1::date + 1
-          )
+          AND ${searching ? UPCOMING_WINDOW : DAY_WINDOW}
           ${search}
         ORDER BY a.patient_id, a.appointment_date DESC NULLS LAST, a.id DESC
      )
@@ -90,15 +127,18 @@ export async function listHomePlan({ date, q }, db = pool) {
                 AND v.current_status NOT IN ('no_show', 'cancelled')
               ORDER BY v.created_at LIMIT 1) AS visit_id
        FROM picked
-      WHERE picked.home_collection_date = $1::date
-         OR (picked.home_collection_date IS NULL AND picked.plan_date = $1::date + 1)
-         OR (picked.home_collection_date IS NULL AND picked.plan_date = $1::date
-             AND picked.sample IS NULL)
+      WHERE ${searching ? UPCOMING_ROWS : sameDay ? `(${DAY_ROWS} OR ${SAME_DAY_ROWS})` : DAY_ROWS}
       ORDER BY picked.plan_date, picked.time_slot ASC NULLS LAST, picked.name, picked.id
       LIMIT $${params.length}`,
     params,
   );
-  return { date, rows, truncated: rows.length === HOME_PLAN_MAX };
+  return {
+    date,
+    searching,
+    sameDay: !searching && sameDay,
+    rows: rows.map((row) => ({ ...row, collection_date: collectionDateOf(row) })),
+    truncated: rows.length === HOME_PLAN_MAX,
+  };
 }
 
 async function homeBooking(db, appointmentId) {
