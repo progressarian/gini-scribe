@@ -590,7 +590,8 @@ export const ROLE_CAPABILITIES = {
   // OBT outbound call team. The ONLY role without PATIENT_CHART: they phone
   // patients to confirm tomorrow's appointment, which needs identity and phone
   // (PATIENT_READ) but not labs or medications. Documents open to them only
-  // through OBT_OPS on /api/documents, for the /companion capture page. /find and /ghm reach
+  // through OBT_OPS on /api/documents and /api/ai/complete, so the /companion capture page
+  // works end to end (upload, classify, extract, save, delete). /find and /ghm reach
   // them through those pages' own any-of gates, not through RECEPTION_OPS, so
   // /opd and the reception inbox stay closed. Doctor roles (consultant/mo) are
   // intentionally excluded from OBT_OPS.
