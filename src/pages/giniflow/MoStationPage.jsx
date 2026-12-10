@@ -50,7 +50,6 @@ import {
   TEST_URGENCY,
 } from "./consult/testSearch";
 import useAuthStore from "../../stores/authStore";
-import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import LiveBadge from "../../components/giniflow/LiveBadge";
@@ -192,8 +191,8 @@ const GROUPS = [
   { key: "awaitingResults", icon: "🔵", title: "Waiting on results" },
   { key: "missingReports", icon: "🔴", title: "Missing reports", sub: "can't proceed" },
   // Read-only: an MO cannot claim these, because claiming from a pre-vitals
-  // status would skip the vitals station, and another SD's patient is theirs.
-  // Shown rather than hidden so the floor stays legible.
+  // status would skip the vitals station. Shown rather than hidden so the floor
+  // stays legible.
   {
     key: "inPipeline",
     icon: "🔵",
@@ -201,7 +200,12 @@ const GROUPS = [
     sub: "vitals not done yet",
     readOnly: true,
   },
-  { key: "withOtherSd", icon: "👥", title: "With another SD", readOnly: true },
+  {
+    key: "withOtherSd",
+    icon: "👥",
+    title: "With another SD",
+    sub: "opening one moves them to you",
+  },
   { key: "done", icon: "✅", title: "Passed on / closed" },
 ];
 
@@ -231,6 +235,7 @@ function GroupHead({ icon, title, sub, count, open, onToggle, id }) {
 // Lab-track statuses that mean the sample has not been taken yet — the server
 // refuses a repeat of any test still sitting in one of them.
 const UNCOLLECTED = new Set(UNDRAWN_SAMPLE_STATUSES);
+const STILL_WITH_MO = new Set(["with_sd", "vitals_done", "sd_pending"]);
 
 const URGENCY = TEST_URGENCY;
 
@@ -584,7 +589,6 @@ export default function MoStationPage() {
   }, [search]);
 
   const me = useAuthStore((st) => st.currentDoctor);
-  const canViewOthers = hasCapability(me, CAPABILITIES.ADMIN);
   const now = useTick();
   const { date, setDate, today } = useStationDate();
   const { data: queue, isLoading } = useMoQueue(date, term);
@@ -848,12 +852,17 @@ export default function MoStationPage() {
     // Save whatever is in the textarea before the patient changes.
     flushPlan();
     setPinned(false);
-    // Selection follows the claim rather than leading it: a patient already at
-    // another MO's desk is refused, and the panel must not open their plan and
-    // proposals anyway. Take over is the deliberate way in.
+    // Selection follows the claim rather than leading it: opening a patient at
+    // another MO's desk moves them to this desk, and the panel only opens once
+    // the server has recorded that hand-off.
     claimed.current.add(visitId);
+    watching.current.delete(visitId);
     start.mutate(visitId, {
-      onSuccess: () => setSelected(visitId),
+      onSuccess: (r) => {
+        setSelected(visitId);
+        if (r?.takenOverFrom)
+          showToast(`✓ Moved to you from ${r.takenOverFromName || "another MO"}`);
+      },
       onError: (e) => showToast(e?.response?.data?.error || "Could not open this patient"),
     });
   };
@@ -1175,7 +1184,8 @@ export default function MoStationPage() {
                 />
                 <div id={id} hidden={!open}>
                   {rows.map((card) => {
-                    const viewable = g.key === "withOtherSd" && canViewOthers;
+                    const atOtherDesk = g.key === "withOtherSd" && STILL_WITH_MO.has(card.status);
+                    const viewable = g.key === "withOtherSd" && !atOtherDesk;
                     return (
                       <QueueRow
                         key={card.visitId}
@@ -1306,7 +1316,19 @@ export default function MoStationPage() {
                   <p className="mo-viewonly-note" role="status">
                     👁 View only — this is{" "}
                     {viewOnly.sdName ? `${viewOnly.sdName}'s` : "another Chief Endocrinologist's"}{" "}
-                    patient. Nothing can be changed from here.
+                    patient.{" "}
+                    {STILL_WITH_MO.has(viewOnly.status) ? (
+                      <button
+                        type="button"
+                        className="btn-sm"
+                        disabled={start.isPending}
+                        onClick={() => openPatient(viewOnly.visitId)}
+                      >
+                        {start.isPending ? "Opening…" : "Open and move to me"}
+                      </button>
+                    ) : (
+                      "Nothing can be changed from here."
+                    )}
                   </p>
                 )}
                 <div className="mo-viewonly">
