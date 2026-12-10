@@ -336,14 +336,18 @@ export const reportHref = (orderId) =>
 
 const HOME_PLAN_KEY = ["giniflow", "lab", "home-plan"];
 
-export function useHomePlan({ date, q = "" }) {
+export function useHomePlan({ date, q = "", sameDay = false }) {
   const search = q.trim().length >= 2 ? q.trim() : "";
   return useQuery({
-    queryKey: [...HOME_PLAN_KEY, date, search],
+    queryKey: [...HOME_PLAN_KEY, date, search, sameDay],
     queryFn: async () =>
       (
         await api.get("/api/giniflow/stations/lab/home-plan", {
-          params: { date, ...(search ? { q: search } : {}) },
+          params: {
+            date,
+            ...(search ? { q: search, allDates: true } : {}),
+            ...(sameDay ? { sameDay: true } : {}),
+          },
         })
       ).data,
     enabled: Boolean(date),

@@ -1,0 +1,77 @@
+.tgl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3, #475569);
+  background: var(--white, #fff);
+  border: 1px solid var(--bd, #cbd5e1);
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.tgl:hover:not(:disabled) {
+  border-color: var(--blu, #2563eb);
+}
+.tgl:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 2px;
+}
+.tgl.is-on {
+  color: var(--blu, #2563eb);
+  background: var(--blu-l, #eff6ff);
+  border-color: var(--blu-b, #bfdbfe);
+}
+.tgl:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tgl__track {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 18px;
+  background: var(--bd, #cbd5e1);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+.tgl__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  background: var(--white, #fff);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3);
+  transition: transform 0.15s;
+}
+.tgl.is-on .tgl__track {
+  background: var(--blu, #2563eb);
+}
+.tgl.is-on .tgl__knob {
+  transform: translateX(12px);
+}
+.tgl__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tgl,
+  .tgl__track,
+  .tgl__knob {
+    transition: none;
+  }
+}

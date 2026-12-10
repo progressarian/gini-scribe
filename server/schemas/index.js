@@ -1873,6 +1873,14 @@ export const giniflowEditNextVisitSchema = z.object({
 export const homePlanQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date"),
   q: z.string().trim().max(100).optional(),
+  sameDay: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
+  allDates: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 export const homePlanPatchSchema = z
