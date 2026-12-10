@@ -1534,6 +1534,17 @@ export const giniflowHistorySchema = z.object({
   history: z.string().max(4000).nullish(),
 });
 
+const onlineConsultFields = {
+  onlineConsultDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the online consultation date")
+    .nullish(),
+  onlineConsultNote: z
+    .string()
+    .max(300, "Keep the online consultation instructions under 300 characters")
+    .nullish(),
+};
+
 export const giniflowCarePlanSchema = z.object({
   treatment: z.string().max(4000).nullish(),
   lifestyle: z.string().max(4000).nullish(),
@@ -1564,6 +1575,7 @@ export const giniflowCarePlanSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
     .nullish(),
+  ...onlineConsultFields,
   source: z.enum(["typed", "voice"]).optional(),
 });
 
@@ -1855,6 +1867,49 @@ export const giniflowEditNextVisitSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
     .nullish(),
+  ...onlineConsultFields,
+});
+
+export const homePlanQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date"),
+  q: z.string().trim().max(100).optional(),
+});
+
+export const homePlanPatchSchema = z
+  .object({
+    home_collection_note: z
+      .string()
+      .trim()
+      .max(500, "Keep the remark under 500 characters")
+      .optional(),
+    address: z.string().trim().max(500, "Keep the address under 500 characters").optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" });
+
+const HOME_PLAN_DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date");
+
+export const homePlanDateSchema = z.object({ date: HOME_PLAN_DAY.nullable() }).strict();
+
+export const homePlanVisitSchema = z.object({ date: HOME_PLAN_DAY }).strict();
+
+export const homePlanRefusalSchema = z
+  .object({
+    refused: z.boolean(),
+    reason: z.string().trim().max(300, "Keep the reason under 300 characters").optional(),
+  })
+  .strict();
+
+export const homePlanCollectedSchema = z
+  .object({
+    collected: z.boolean(),
+    collectedAt: z.string().max(40).optional(),
+  })
+  .strict();
+
+export const ghmOnlineConsultSchema = z.object({
+  date: onlineConsultFields.onlineConsultDate,
+  note: onlineConsultFields.onlineConsultNote,
 });
 
 // ── Gini Flow · referrals (docs/gini-flow/19-REFERRALS-STATION-PLAN.md §4.2) ─

@@ -1,0 +1,22 @@
+.rx-dates-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 16px;
+  margin: 0 0 8px;
+}
+.rx-dates-list dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3, #475569);
+}
+.rx-dates-list dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink, #0f172a);
+}
+.rx-dates-note {
+  display: block;
+  font-size: 12px;
+  color: var(--ink3, #475569);
+  overflow-wrap: anywhere;
+}

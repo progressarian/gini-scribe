@@ -19,7 +19,15 @@ let searchReqId = 0;
 let _toastFn = null;
 
 // Global toast — callable from stores, components, anywhere
+const ERROR_REPEAT_WINDOW_MS = 15000;
+const recentErrors = new Map();
+
 export const toast = (message, type = "success", duration = 4000, action = null) => {
+  if (type === "error" && typeof message === "string") {
+    const now = Date.now();
+    if (now - (recentErrors.get(message) || 0) < ERROR_REPEAT_WINDOW_MS) return;
+    recentErrors.set(message, now);
+  }
   if (_toastFn) _toastFn(message, type, duration, action);
 };
 

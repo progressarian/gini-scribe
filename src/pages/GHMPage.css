@@ -1011,6 +1011,14 @@ a.pcell__ph:hover {
   font-size: 11px;
   color: #64748b;
 }
+.online-consult-note {
+  display: -webkit-box;
+  max-width: 200px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
 /* ── Buttons ── */
 .btn {
   padding: 7px 14px;
@@ -2467,6 +2475,11 @@ a.pcell__ph:hover {
   border-color: #b7e4d8;
   background: #eefaf6;
   color: #08664f;
+}
+.home-sample-chip.is-refused {
+  border-color: #f3c1c1;
+  background: #fdf1f1;
+  color: #a12727;
 }
 
 .chg-view .summary {

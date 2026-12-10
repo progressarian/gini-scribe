@@ -116,9 +116,32 @@ export const VISIT_HOME_SAMPLE_SQL = (v, { reception = false } = {}) => `(
         LEFT JOIN doctors hd ON hd.id = ha.actor_id
        WHERE ha.action = 'sample_taken' AND ha.collected_at_site IS NOT NULL
          AND hl.case_date = ${v}.visit_date AND hl.patient_id = ${v}.patient_id
+      UNION ALL
+      SELECT 'home', COALESCE(hbd.short_name, hbd.name), hb.home_collected_by, hb.home_collected_at
+        FROM appointments hb
+        LEFT JOIN doctors hbd ON hbd.id = hb.home_collected_by
+       WHERE hb.patient_id = ${v}.patient_id AND hb.home_collection IS TRUE
+         AND hb.home_collected_at IS NOT NULL
+         AND ${v}.visit_date BETWEEN (hb.home_collected_at AT TIME ZONE 'Asia/Kolkata')::date
+                             AND GREATEST(hb.appointment_date,
+                                          (hb.home_collected_at AT TIME ZONE 'Asia/Kolkata')::date)
       ${reception ? RECEPTION_HOME_SAMPLE_SQL(v) : ""}
     ) hs
    ORDER BY hs.at DESC
+   LIMIT 1
+)`;
+
+export const BOOKING_COLLECTED_SQL = (v) => `(
+  SELECT json_build_object('site', 'home', 'by', COALESCE(bcd.short_name, bcd.name),
+                           'at', bc.home_collected_at)
+    FROM appointments bc
+    LEFT JOIN doctors bcd ON bcd.id = bc.home_collected_by
+   WHERE bc.patient_id = ${v}.patient_id AND bc.home_collection IS TRUE
+     AND bc.home_collected_at IS NOT NULL
+     AND ${v}.visit_date BETWEEN (bc.home_collected_at AT TIME ZONE 'Asia/Kolkata')::date
+                         AND GREATEST(bc.appointment_date,
+                                      (bc.home_collected_at AT TIME ZONE 'Asia/Kolkata')::date)
+   ORDER BY bc.home_collected_at DESC
    LIMIT 1
 )`;
 

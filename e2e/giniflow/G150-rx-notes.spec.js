@@ -44,7 +44,7 @@ test.describe.serial("G150 prescription notes", () => {
     await tearDown(ids);
   });
 
-  test("1. the MO station shows Notes above the prescription and no suggest or typed-medicine sections", async ({
+  test("1. the MO station shows Notes after the next-visit plan and no suggest or typed-medicine sections", async ({
     page,
   }) => {
     await loginAs(page, "admin");
@@ -61,7 +61,11 @@ test.describe.serial("G150 prescription notes", () => {
 
     const notesBox = await notes.boundingBox();
     const rxBox = await page.locator("#s-rx").boundingBox();
-    expect(notesBox.y).toBeLessThan(rxBox.y);
+    const planBox = await page.locator(".mo-suggest").boundingBox();
+    const referralBox = await page.locator("#s-rx-referral").boundingBox();
+    expect(notesBox.y).toBeGreaterThan(rxBox.y);
+    expect(notesBox.y).toBeGreaterThan(planBox.y);
+    expect(notesBox.y).toBeLessThan(referralBox.y);
 
     await notes.getByLabel("Notes for the prescription").fill("Review sugar log\nCall if dizzy");
     await expect(notes.getByText("Saved")).toBeVisible();

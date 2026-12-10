@@ -660,3 +660,31 @@ export function useExportStatusChanges() {
     },
   });
 }
+
+export function useSaveOnlineConsult(listKey) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, date, note }) =>
+      (await api.patch(`/api/ghm-appointments/${id}/online-consult`, { date, note })).data,
+    onSuccess: (data, { id }) => {
+      queryClient.setQueryData(listKey, (old) =>
+        old?.pages
+          ? {
+              ...old,
+              pages: old.pages.map((pg) => ({
+                ...pg,
+                data: arr(pg?.data).map((r) =>
+                  r.id === id ? { ...r, online_consult: data.online_consult } : r,
+                ),
+              })),
+            }
+          : old,
+      );
+      queryClient.invalidateQueries({ queryKey: qk.ghm.any.list, refetchType: "none" });
+      queryClient.invalidateQueries({ queryKey: FOLLOW_UP_LOAD_KEY });
+      toast("Online consultation date saved.", "success");
+    },
+    onError: (e) =>
+      toast(e?.response?.data?.error || "Could not save the online consultation date.", "error"),
+  });
+}

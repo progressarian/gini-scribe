@@ -37,8 +37,25 @@ import {
   giniflowArrivalBillSchema,
   giniflowReportReviewSchema,
   homeSampleRecordSchema,
+  homePlanCollectedSchema,
+  homePlanDateSchema,
+  homePlanPatchSchema,
+  homePlanQuerySchema,
+  homePlanRefusalSchema,
+  homePlanVisitSchema,
   labSiteSchema,
 } from "../schemas/index.js";
+import {
+  assertHomeBooking,
+  homePlanHistory,
+  listHomePlan,
+  markCollected,
+  openHomeVisit,
+  setCollectionDate,
+  setRefusal,
+} from "../services/giniflow/homeCollectionPlan.js";
+import { actorOf } from "../services/appointmentHistory.js";
+import { patchGhmAppointment } from "./ghm-appointments.js";
 import { labSiteOf, setLabSite } from "../services/giniflow/labSite.js";
 import { homeSampleHistory, saveHomeSample } from "../services/giniflow/homeSampleRecords.js";
 import { arrivalBillPreview, commitArrivalBill } from "../services/billing/arrivalBill.js";
@@ -322,6 +339,7 @@ import {
   syncLabStepsFromLab,
 } from "../services/giniflow/journey.js";
 import { changeConsultChoice } from "../services/giniflow/consultChoice.js";
+import { saveVisitDates } from "../services/giniflow/visitDates.js";
 import { sendFlowCheckin } from "../services/msg91.js";
 import { syncBillingForVisitId, healthrayBillSteps } from "../services/giniflow/machineSync.js";
 import { cancelTest, removeUnpaidTest } from "../services/giniflow/testCancel.js";
@@ -2438,6 +2456,89 @@ router.post(
 
 const homeReportGate = requireCapability([CAP.GINIFLOW_STATION_LAB_COLLECT, CAP.OPD_SUMMARY]);
 
+const homePlanGate = requireCapability(CAP.GINIFLOW_STATION_LAB_COLLECT);
+
+router.get(
+  "/giniflow/stations/lab/home-plan",
+  homePlanGate,
+  validateQuery(homePlanQuerySchema),
+  async (req, res) => {
+    try {
+      res.json(await listHomePlan(req.query));
+    } catch (e) {
+      handleError(res, e, "Home collection plan");
+    }
+  },
+);
+
+router.patch(
+  "/giniflow/stations/lab/home-plan/:id",
+  homePlanGate,
+  validate(homePlanPatchSchema),
+  async (req, res, next) => {
+    try {
+      await assertHomeBooking(req.params.id);
+      next();
+    } catch (e) {
+      handleError(res, e, "Home collection plan update");
+    }
+  },
+  patchGhmAppointment,
+);
+
+const homePlanAction = (schema, label, run) => [
+  homePlanGate,
+  validate(schema),
+  async (req, res) => {
+    try {
+      res.json(await run(req));
+    } catch (e) {
+      handleError(res, e, label);
+    }
+  },
+];
+
+router.put(
+  "/giniflow/stations/lab/home-plan/:id/collection-date",
+  ...homePlanAction(homePlanDateSchema, "Home collection date", (req) =>
+    setCollectionDate(req.params.id, req.body.date, actorOf(req)),
+  ),
+);
+
+router.put(
+  "/giniflow/stations/lab/home-plan/:id/refusal",
+  ...homePlanAction(homePlanRefusalSchema, "Home collection refusal", (req) =>
+    setRefusal(req.params.id, req.body, actorOf(req)),
+  ),
+);
+
+router.put(
+  "/giniflow/stations/lab/home-plan/:id/collected",
+  ...homePlanAction(homePlanCollectedSchema, "Home sample collected", (req) =>
+    markCollected(req.params.id, req.body, actorOf(req)),
+  ),
+);
+
+router.post(
+  "/giniflow/stations/lab/home-plan/:id/visit",
+  requireCapability(CAP.BILLING_DESK),
+  ...homePlanAction(homePlanVisitSchema, "Home collection bill visit", (req) =>
+    openHomeVisit(req.params.id, req.body.date, actorOf(req)),
+  ),
+);
+
+router.get(
+  "/giniflow/stations/lab/home-plan/:id/history",
+  requireCapability(CAP.ADMIN),
+  async (req, res) => {
+    try {
+      res.json(await homePlanHistory(req.params.id));
+    } catch (e) {
+      handleError(res, e, "Home collection history");
+    }
+  },
+);
+
 router.get(
   "/giniflow/stations/lab/home-collections",
   homeReportGate,
@@ -4009,6 +4110,23 @@ router.post("/giniflow/stations/rx/:visitId/explained", rxGate, async (req, res)
     handleError(res, e, "Gini Flow Rx explained");
   }
 });
+
+router.put(
+  "/giniflow/stations/rx/:visitId/next-visit",
+  rxGate,
+  validate(giniflowEditNextVisitSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await saveVisitDates(req.params.visitId, req.body, {
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow Rx visit dates");
+    }
+  },
+);
 
 router.post("/giniflow/stations/rx/:visitId/echo-handover", rxGate, async (req, res) => {
   try {

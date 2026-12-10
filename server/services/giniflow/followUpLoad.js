@@ -138,9 +138,15 @@ const LOAD_SQL = `
       JOIN giniflow_visits v ON v.id = cp.visit_id
      WHERE cp.next_visit_date BETWEEN $1::date AND $2::date
        AND v.current_status NOT IN ('no_show', 'cancelled')
+    UNION ALL
+    SELECT v.patient_id, v.visit_date, cp.online_consult_date, TRUE, 0
+      FROM giniflow_care_plans cp
+      JOIN giniflow_visits v ON v.id = cp.visit_id
+     WHERE cp.online_consult_date BETWEEN $1::date AND $2::date
+       AND v.current_status NOT IN ('no_show', 'cancelled')
   ),
   live AS (
-    SELECT DISTINCT ON (d.patient_id) d.patient_id, d.due, d.online
+    SELECT DISTINCT ON (d.patient_id, d.online) d.patient_id, d.due, d.online
       FROM dues d
      WHERE d.patient_id IS DISTINCT FROM $3::int
        AND NOT EXISTS (
@@ -155,7 +161,7 @@ const LOAD_SQL = `
             AND later.visit_date > d.set_on
             AND later.visit_date <= ${IST_TODAY}
             AND later.current_status NOT IN ('no_show', 'cancelled'))
-     ORDER BY d.patient_id, d.set_on DESC, d.source_rank
+     ORDER BY d.patient_id, d.online, d.set_on DESC, d.source_rank
   )
   SELECT due::text AS day, count(*)::int AS n FROM live WHERE online = $5 GROUP BY due`;
 

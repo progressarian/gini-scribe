@@ -14,6 +14,7 @@ import { seedDraftOn } from "./prescription.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
+import { ONLINE_CONSULT_SQL, assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
 import {
@@ -646,7 +647,8 @@ export async function getConsult(visitId, db = pool) {
     db.query(
       `SELECT treatment, lifestyle, internal_note, next_visit_date::text AS next_visit_date,
               next_visit_interval, goals, smbg, monitoring_note, needs_admission,
-              lab_at_gini, lab_test_date::text AS lab_test_date, updated_at
+              lab_at_gini, lab_test_date::text AS lab_test_date,
+              ${ONLINE_CONSULT_SQL("giniflow_care_plans")}, updated_at
          FROM giniflow_care_plans WHERE visit_id = $1`,
       [visitId],
     ),
@@ -958,9 +960,11 @@ async function undoClaim(client, visitId, origin) {
 
 export async function saveCarePlan(visitId, plan, actorId = null, db = pool) {
   const nextVisitDate = (await skipOffDaysForVisit(plan.nextVisitDate, visitId, db)) || null;
-  return withFollowUpRoom(db, { visitId, date: nextVisitDate }, (client) =>
-    writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId),
-  );
+  return withFollowUpRoom(db, { visitId, date: nextVisitDate }, async (client) => {
+    const online = onlineConsultOf(plan);
+    if (online) await assertOnlineConsultRoom(client, visitId, online.date);
+    return writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId);
+  });
 }
 
 async function writeCarePlan(db, visitId, plan, actorId) {
@@ -968,9 +972,10 @@ async function writeCarePlan(db, visitId, plan, actorId) {
     `INSERT INTO giniflow_care_plans
        (visit_id, treatment, lifestyle, internal_note, next_visit_date,
         next_visit_interval, goals, source, authored_by, smbg, monitoring_note, needs_admission,
-        lab_at_gini, lab_test_date)
+        lab_at_gini, lab_test_date, online_consult_date, online_consult_note)
      VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false),NULLIF(btrim($11::text), ''),COALESCE($12, false),
-             $13::boolean, CASE WHEN $13::boolean IS FALSE THEN NULL ELSE $14::date END)
+             $13::boolean, CASE WHEN $13::boolean IS FALSE THEN NULL ELSE $14::date END,
+             $16::date, $17::text)
      ON CONFLICT (visit_id) DO UPDATE
         SET treatment = EXCLUDED.treatment,
             lifestyle = EXCLUDED.lifestyle,
@@ -983,6 +988,10 @@ async function writeCarePlan(db, visitId, plan, actorId) {
             lab_at_gini = CASE WHEN $15::boolean THEN $13::boolean ELSE giniflow_care_plans.lab_at_gini END,
             lab_test_date = CASE WHEN NOT $15::boolean THEN giniflow_care_plans.lab_test_date
                                  WHEN $13::boolean IS TRUE THEN $14::date ELSE NULL END,
+            online_consult_date = CASE WHEN $18::boolean THEN $16::date
+                                       ELSE giniflow_care_plans.online_consult_date END,
+            online_consult_note = CASE WHEN $18::boolean THEN $17::text
+                                       ELSE giniflow_care_plans.online_consult_note END,
             monitoring_note = CASE WHEN $11::text IS NULL THEN giniflow_care_plans.monitoring_note
                                    ELSE NULLIF(btrim($11::text), '') END,
             source = EXCLUDED.source,
@@ -1005,6 +1014,9 @@ async function writeCarePlan(db, visitId, plan, actorId) {
       typeof plan.labAtGini === "boolean" ? plan.labAtGini : null,
       plan.labAtGini === true ? plan.labTestDate || null : null,
       plan.labAtGini !== undefined,
+      onlineConsultOf(plan)?.date ?? null,
+      onlineConsultOf(plan)?.note ?? null,
+      !!onlineConsultOf(plan),
     ],
   );
   return rows[0];

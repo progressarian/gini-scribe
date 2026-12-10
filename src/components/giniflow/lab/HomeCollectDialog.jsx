@@ -98,15 +98,17 @@ export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, 
           <button type="button" className="st-btn st-btn-grn" disabled={busy} onClick={markHome}>
             {busy ? "Saving…" : "🏠 Collected at home"}
           </button>
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            disabled={busy || target.unpaid}
-            title={target.unpaid ? "Payment comes first when the patient is at GHM" : undefined}
-            onClick={onGhm}
-          >
-            🏥 Patient came to GHM
-          </button>
+          {onGhm ? (
+            <button
+              type="button"
+              className="st-btn st-btn-g"
+              disabled={busy || target.unpaid}
+              title={target.unpaid ? "Payment comes first when the patient is at GHM" : undefined}
+              onClick={onGhm}
+            >
+              🏥 Patient came to GHM
+            </button>
+          ) : null}
           <button type="button" className="st-btn st-btn-g" disabled={busy} onClick={onClose}>
             Cancel
           </button>

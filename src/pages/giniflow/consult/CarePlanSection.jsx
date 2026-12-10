@@ -42,6 +42,8 @@ export default function CarePlanSection({
     needsAdmission: !!saved.needs_admission,
     labAtGini: saved.lab_at_gini ?? null,
     labTestDate: saved.lab_test_date || "",
+    onlineConsultDate: saved.online_consult_date || "",
+    onlineConsultNote: saved.online_consult_note || "",
     goals: saved.goals?.length ? saved.goals : [emptyGoal()],
   }));
   const [savedAt, setSavedAt] = useState(null);
@@ -55,6 +57,8 @@ export default function CarePlanSection({
     ...plan,
     nextVisitDate: plan.nextVisitDate || null,
     labTestDate: plan.labAtGini ? plan.labTestDate || null : null,
+    onlineConsultDate: plan.onlineConsultDate || null,
+    onlineConsultNote: plan.onlineConsultDate ? plan.onlineConsultNote || null : null,
     goals: plan.goals.filter((g) => g.test.trim() && g.target.trim()),
   };
   const flush = useRef(null);
@@ -78,6 +82,8 @@ export default function CarePlanSection({
       needsAdmission: !!restored.carePlan.needsAdmission,
       labAtGini: restored.carePlan.labAtGini ?? null,
       labTestDate: restored.carePlan.labTestDate || "",
+      onlineConsultDate: restored.carePlan.onlineConsultDate ?? saved.online_consult_date ?? "",
+      onlineConsultNote: restored.carePlan.onlineConsultNote ?? saved.online_consult_note ?? "",
       goals: restored.carePlan.goals?.length ? restored.carePlan.goals : [emptyGoal()],
     });
   }, [restored, readOnly]);
@@ -142,6 +148,12 @@ export default function CarePlanSection({
     dirty.current = true;
     unsent.current = true;
     setPlan((p) => ({ ...p, labAtGini, labTestDate }));
+  };
+
+  const setOnlineConsult = ({ date, note }) => {
+    dirty.current = true;
+    unsent.current = true;
+    setPlan((p) => ({ ...p, onlineConsultDate: date, onlineConsultNote: note }));
   };
 
   const setMonitoringNote = (monitoringNote) => {
@@ -231,6 +243,8 @@ export default function CarePlanSection({
         onNeedsAdmissionChange={setNeedsAdmission}
         labPlan={{ labAtGini: plan.labAtGini, labTestDate: plan.labTestDate }}
         onLabPlanChange={setLabPlan}
+        onlineConsult={{ date: plan.onlineConsultDate, note: plan.onlineConsultNote }}
+        onOnlineConsultChange={setOnlineConsult}
       />
 
       <span className="cp-lab">

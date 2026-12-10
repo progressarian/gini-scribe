@@ -73,7 +73,7 @@ export const PAGE_CAPABILITIES = {
   "/fu-gen": CAP.CLINICAL_WRITE,
   // Companion — separate layout, but the same clinical capture surface. The
   // prefix also covers its /record/:id, /capture/:id, /multi-capture/:id children.
-  "/companion": [CAP.CLINICAL_WRITE, CAP.FLOW_RECEPTION],
+  "/companion": [CAP.CLINICAL_WRITE, CAP.FLOW_RECEPTION, CAP.OBT_OPS],
   // Vitals
   "/vitals": CAP.VITALS,
   // AI tools
@@ -221,7 +221,7 @@ export const PAGE_CAPABILITIES = {
 };
 
 export const ROLE_NAV_ALLOWLIST = {
-  [ROLES.OBT]: ["/obt-dashboard", "/ghm", "/find", "/giniflow/stations"],
+  [ROLES.OBT]: ["/obt-dashboard", "/ghm", "/find", "/companion", "/giniflow/stations"],
   [ROLES.CARE_COORDINATOR]: [
     "/care-followups",
     "/find",

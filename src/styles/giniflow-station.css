@@ -9641,12 +9641,129 @@ body.is-sorting-rows * {
   cursor: default;
 }
 .gf .cp-next-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin: 12px 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
   background: var(--blu-l);
   border: 1px solid var(--blu-b);
   border-left: 4px solid var(--blu);
   border-radius: var(--r-lg);
+}
+.gf .nv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.gf .nv-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.gf .nv-head .cp-next-date {
+  padding: 0;
+  font-size: 14px;
+  text-align: right;
+}
+.gf .nv-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+}
+.gf .nv-main .cp-next-val {
+  min-height: 34px;
+}
+.gf .nv-field .cp-lab {
+  margin-top: 0;
+}
+.gf .nv-extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--blu-b);
+}
+.gf .nv-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--white);
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+}
+.gf .nv-tile.is-alert {
+  background: var(--red-l);
+  border-color: var(--red-b);
+}
+.gf .nv-tile-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink3);
+}
+.gf .nv-tile .lab-plan,
+.gf .nv-tile .online-consult {
+  margin: 0;
+}
+.gf .nv-tile .lab-plan-row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.gf .nv-tile .lab-plan-legend {
+  flex: 1;
+  min-width: 0;
+}
+.gf .nv-tile .lab-plan-switch {
+  flex-shrink: 0;
+  min-height: 24px;
+  font-size: 13px;
+}
+.gf .nv-tile .lab-plan-date {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  margin-top: 6px;
+}
+.gf .nv-tile .lab-plan-date > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.gf .nv-tile .lab-plan > .lab-plan-row {
+  flex-wrap: wrap;
+}
+.gf .nv-tile .lab-plan > .lab-plan-row > .lab-plan-date {
+  flex-basis: 100%;
+}
+.gf .nv-tile .cp-smbg {
+  display: block;
+  min-height: 0;
+  padding: 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gf .nv-tile .cp-smbg input {
+  margin: 0 6px 0 0;
+  vertical-align: -2px;
+}
+.gf .nv-tile .cp-lab {
+  margin-top: 4px;
+}
+@media (max-width: 620px) {
+  .gf .nv-head .cp-next-date {
+    text-align: left;
+  }
+  .gf .nv-extras {
+    grid-template-columns: 1fr;
+  }
 }
 .gf .cp-smbg {
   display: inline-flex;

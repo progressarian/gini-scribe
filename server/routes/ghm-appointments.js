@@ -69,6 +69,13 @@ import { homeSamplesReady } from "../services/giniflow/homeSampleRecords.js";
 import { followBookingTag } from "../services/giniflow/labSite.js";
 import { ghmSlotsFromSchedule } from "../services/giniflow/floorSettings.js";
 import { assertOnlineRoom } from "../services/giniflow/followUpLoad.js";
+import {
+  ONLINE_CONSULT_COL,
+  saveVisitDates,
+  visitIdForAppointment,
+} from "../services/giniflow/visitDates.js";
+import { validate } from "../middleware/validate.js";
+import { ghmOnlineConsultSchema } from "../schemas/index.js";
 import { isOnlineRow } from "../../shared/patientLists.js";
 import { isWithin3VisitType } from "../../shared/slotCapacity.js";
 import {
@@ -1338,6 +1345,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 CASE WHEN a.home_collection IS TRUE
                      THEN COALESCE(${BOOKING_HOME_SAMPLE_SQL("a", homeOpts)}->>'site', 'not_collected') END
                   AS home_sample_status,
+                a.home_collection_refused_at, a.home_collection_refusal_reason,
                 a.patient_category,
                 (SELECT json_build_object('by', l.changed_by, 'at', l.changed_at)
                    FROM appointment_change_log l
@@ -1350,6 +1358,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 COALESCE(a.age, p.age) AS disp_age,
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
+                ${ONLINE_CONSULT_COL("a")} AS online_consult,
                 doctor_off_weekdays(a.doctor_id, a.doctor_name) AS doctor_off_weekdays,
                 doctor_open_dates(a.doctor_id, a.doctor_name)::text[] AS doctor_open_dates,
                 a.appointment_type AS mode_of_appointment,
@@ -2190,8 +2199,35 @@ router.post("/ghm-appointments", async (req, res) => {
   }
 });
 
+router.patch(
+  "/ghm-appointments/:id/online-consult",
+  validate(ghmOnlineConsultSchema),
+  async (req, res) => {
+    try {
+      const holder = await heldByOther(req, req.params.id);
+      if (holder) return res.status(409).json({ error: lockedBy(holder) });
+      const id = Number(req.params.id);
+      const visitId = Number.isInteger(id) && id > 0 ? await visitIdForAppointment(id) : null;
+      if (!visitId) {
+        return res
+          .status(404)
+          .json({ error: "This booking has no Gini Flow visit to set an online consultation on." });
+      }
+      const saved = await saveVisitDates(
+        visitId,
+        { onlineConsultDate: req.body.date ?? null, onlineConsultNote: req.body.note ?? null },
+        { actorId: req.doctor?.doctor_id ?? null },
+      );
+      await noteGhmEdit(id, claimant(req), "online_consult");
+      res.json({ id, online_consult: saved.onlineConsult });
+    } catch (e) {
+      handleError(res, e, "GHM online consultation");
+    }
+  },
+);
+
 // PATCH /api/ghm-appointments/:id — update GHM fields
-router.patch("/ghm-appointments/:id", async (req, res) => {
+export async function patchGhmAppointment(req, res) {
   try {
     const holder = await heldByOther(req, req.params.id);
     if (holder) return res.status(409).json({ error: lockedBy(holder) });
@@ -2235,6 +2271,7 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       "preferred_doctor",
       "preferred_time_slot",
       "home_collection",
+      "home_collection_note",
       "assigned_mo",
       "prescription_explained_by",
       "patient_category",
@@ -2510,6 +2547,7 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
       preferred_doctor: "Preferred Doctor",
       preferred_time_slot: "Time Slot",
       home_collection: "Home Collection",
+      home_collection_note: "Home Collection Remark",
       assigned_mo: "Assigned MO",
       prescription_explained_by: "Prescription Explained By",
       patient_category: "Category",
@@ -2635,7 +2673,9 @@ router.patch("/ghm-appointments/:id", async (req, res) => {
   } catch (e) {
     handleError(res, e, "GHM appointment update");
   }
-});
+}
+
+router.patch("/ghm-appointments/:id", patchGhmAppointment);
 
 // GET /api/appointment-changes?appointment_id=X — doctor change history
 router.get("/appointment-changes", async (req, res) => {

@@ -21,6 +21,10 @@ const NEXT_VISIT_SQL = `
          ${NEEDS_ADMISSION_SQL("v")} AS needs_admission,
          COALESCE(cp.lab_at_gini, (s.value->>'labAtGini')::boolean) AS lab_at_gini,
          COALESCE(cp.lab_test_date::text, NULLIF(s.value->>'labTestDate', '')) AS lab_test_date,
+         CASE WHEN cp.online_consult_date IS NOT NULL THEN cp.online_consult_date::text
+              ELSE NULLIF(s.value->>'onlineConsultDate', '') END AS online_consult_date,
+         CASE WHEN cp.online_consult_date IS NOT NULL THEN NULLIF(btrim(cp.online_consult_note), '')
+              ELSE NULLIF(btrim(s.value->>'onlineConsultNote'), '') END AS online_consult_note,
          ARRAY(
            SELECT t.test_name
              FROM giniflow_lab_orders o
@@ -60,7 +64,8 @@ export async function appointmentNextVisit(appointmentId, db = pool) {
     !row.smbg &&
     !row.monitoring_note &&
     !row.needs_admission &&
-    row.lab_at_gini == null
+    row.lab_at_gini == null &&
+    !row.online_consult_date
   )
     return null;
   return {
@@ -71,5 +76,8 @@ export async function appointmentNextVisit(appointmentId, db = pool) {
     needsAdmission: !!row.needs_admission,
     labAtGini: row.lab_at_gini ?? null,
     labTestDate: row.lab_at_gini ? row.lab_test_date || null : null,
+    onlineConsult: row.online_consult_date
+      ? { date: row.online_consult_date, note: row.online_consult_note || null }
+      : null,
   };
 }

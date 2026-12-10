@@ -112,6 +112,7 @@ import {
   useGhmList,
   useLogCallAttempt,
   usePatchAppointment,
+  useSaveOnlineConsult,
   usePatientByFileNo,
   usePatientsByPhone,
   useReassignAppointment,
@@ -440,6 +441,18 @@ const COLLECTION_OPTIONS = [
 const HOME_SAMPLE_PARAM = { home_pending: "pending", home_collected: "collected" };
 
 function HomeSampleChip({ row }) {
+  if (row.home_collection && row.home_collection_refused_at) {
+    return (
+      <span
+        className="home-sample-chip is-refused"
+        title={row.home_collection_refusal_reason || ""}
+      >
+        <House size={11} aria-hidden="true" />
+        Refused home collection
+        {row.home_collection_refusal_reason ? ` · ${row.home_collection_refusal_reason}` : ""}
+      </span>
+    );
+  }
   if (!row.home_collection || !row.home_sample_status) return null;
   const collected = row.home_sample_status !== "not_collected";
   return (
@@ -3417,6 +3430,7 @@ export default function GHMPage() {
     (id, field, value, extra) => patchMutation.mutate({ id, field, value, extra }),
     [patchMutation],
   );
+  const saveOnlineConsult = useSaveOnlineConsult(listKey);
 
   const overLimit = useOverLimitConfirm();
   const freshSlot = useFreshSlotCheck();
@@ -3508,6 +3522,7 @@ export default function GHMPage() {
   const showCalledBy = false;
   const showCallDate = true;
   const showFollowUpDate = true;
+  const showOnlineConsult = true;
   // Which visit each row is showing. Lookup spans every date, and the Tomorrow
   // and Follow-up tabs mix two kinds of row — an appointment booked on the
   // date, and an older visit whose follow-up falls due on it — which look
@@ -3548,6 +3563,7 @@ export default function GHMPage() {
         showCalledBy && "called_by",
         showCallDate && "call_date",
         showFollowUpDate && "follow_up",
+        showOnlineConsult && "online_consult",
         "preferred_doctor",
         "preferred_date",
         "preferred_time",
@@ -3566,6 +3582,7 @@ export default function GHMPage() {
       showCalledBy,
       showCallDate,
       showFollowUpDate,
+      showOnlineConsult,
     ],
   );
 
@@ -4171,6 +4188,7 @@ export default function GHMPage() {
                           {view === "lookup" ? "Next Visit" : "Follow-up Date"}
                         </th>
                       )}
+                      {showOnlineConsult && <th style={{ minWidth: 170 }}>Online Consultation</th>}
                       <th style={{ width: 180 }}>Preferred Doctor</th>
                       <th style={{ width: 150 }}>Preferred Date</th>
                       <th style={{ width: 195 }}>Time Slot</th>
@@ -4692,6 +4710,46 @@ export default function GHMPage() {
                                     </span>
                                   );
                                 })()}
+                              </td>
+                            )}
+
+                            {showOnlineConsult && (
+                              <td>
+                                {row.online_consult ? (
+                                  <div
+                                    className="fu-cell"
+                                    title={row.online_consult.note || undefined}
+                                  >
+                                    <PreferredDateCell
+                                      label="Online consultation date"
+                                      value={row.online_consult.date || ""}
+                                      patientId={row.patient_id}
+                                      doctor={row.doctor_name}
+                                      mode="online"
+                                      onChange={(v) =>
+                                        saveOnlineConsult.mutate({
+                                          id: row.id,
+                                          date: v || null,
+                                          note: row.online_consult.note || null,
+                                        })
+                                      }
+                                      disabled={rowLocked || saveOnlineConsult.isPending}
+                                      title={lockTitle}
+                                    />
+                                    {row.online_consult.date && row.online_consult.note && (
+                                      <span className="fu-time online-consult-note">
+                                        {row.online_consult.note}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span
+                                    className="muted"
+                                    title="Set from the prescription once the patient has a Gini Flow visit"
+                                  >
+                                    —
+                                  </span>
+                                )}
                               </td>
                             )}
 

@@ -10,6 +10,7 @@ import {
 } from "../../../shared/followUp.js";
 import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
 import LabPlanField from "./LabPlanField.jsx";
+import OnlineConsultField from "./OnlineConsultField.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { followUpLoadQuery, useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
 
@@ -67,6 +68,8 @@ export default function NextVisitPicker({
   onNeedsAdmissionChange,
   labPlan,
   onLabPlanChange,
+  onlineConsult,
+  onOnlineConsultChange,
 }) {
   const labelId = useId();
   const queryClient = useQueryClient();
@@ -168,11 +171,18 @@ export default function NextVisitPicker({
     !!limits?.allowedPerDay &&
     dateCount + 1 > limits.allowedPerDay;
 
+  const hasExtras = !!(
+    onLabPlanChange ||
+    onOnlineConsultChange ||
+    onSmbgChange ||
+    onNeedsAdmissionChange
+  );
+
   return (
-    <div className={`cp-row cp-next-box${missing ? " is-missing" : ""}`}>
-      <div>
-        <span className="cp-lab" id={labelId}>
-          Next visit after
+    <div className={`cp-next-box${missing ? " is-missing" : ""}`}>
+      <div className="nv-head">
+        <span className="nv-title" id={labelId}>
+          Next clinic visit
           {required && (
             <em className="cp-req" aria-hidden="true">
               {" "}
@@ -180,166 +190,195 @@ export default function NextVisitPicker({
             </em>
           )}
         </span>
-        <div className="cp-next" role="group" aria-labelledby={labelId}>
-          <select
-            className="cp-inp"
-            aria-label="Number"
-            disabled={disabled}
-            value={picked.count}
-            onChange={(e) => pick({ ...picked, count: e.target.value })}
-          >
-            <option value="">—</option>
-            {COUNTS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <select
-            className="cp-inp"
-            aria-label="Days, weeks or months"
-            disabled={disabled}
-            value={picked.unit}
-            onChange={(e) => pick({ ...picked, unit: e.target.value })}
-          >
-            <option value="">—</option>
-            {FOLLOW_UP_UNITS.map((u) => (
-              <option key={u} value={u}>
-                {UNIT_LABEL[u]}
-              </option>
-            ))}
-          </select>
-        </div>
+        <output className="cp-next-date nv-date" aria-live="polite">
+          {date ? longDate(date) : "Not set"}
+          {movedOffDay && <em> · moved from {movedFrom}, doctor not available</em>}
+          {date && dateCount !== undefined && (
+            <em> · {plural(dateCount, "other follow-up")} booked</em>
+          )}
+        </output>
       </div>
-      <div>
-        <span className="cp-lab">Next visit date</span>
-        <div className="cp-next-val">
-          <output className="cp-next-date" aria-live="polite">
-            {date ? longDate(date) : "Not set"}
-            {movedOffDay && <em> · moved from {movedFrom}, doctor not available</em>}
-            {date && dateCount !== undefined && (
-              <em> · {plural(dateCount, "other follow-up")} booked</em>
-            )}
-          </output>
-          {!disabled && (
-            <div className="cp-next-cal" ref={calendarRef}>
-              <button
-                type="button"
-                ref={triggerRef}
-                className="btn-sm cp-next-calbtn"
-                aria-expanded={calendarOpen}
-                aria-haspopup="dialog"
-                onClick={toggleCalendar}
-              >
-                Follow-ups by date
-              </button>
-              {calendarOpen && (
-                <FollowUpCalendar
-                  anchorRef={triggerRef}
-                  popoverRef={popoverRef}
-                  value={date || ""}
-                  minDate={firstBookable}
-                  today={today}
-                  view={view}
-                  onViewChange={setView}
-                  counts={month.data?.days}
-                  limits={limits}
-                  offWeekdays={offWeekdays}
-                  openDates={openDates}
-                  loading={month.isFetching && !month.data}
-                  error={month.isError}
-                  onRetry={() => month.refetch()}
-                  onSelect={pickDay}
-                  onClose={closeCalendar}
+
+      <div className="nv-main">
+        <div className="nv-field">
+          <span className="cp-lab" id={`${labelId}-after`}>
+            After
+          </span>
+          <div className="cp-next" role="group" aria-label="Next visit after">
+            <select
+              className="cp-inp"
+              aria-label="Number"
+              disabled={disabled}
+              value={picked.count}
+              onChange={(e) => pick({ ...picked, count: e.target.value })}
+            >
+              <option value="">—</option>
+              {COUNTS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <select
+              className="cp-inp"
+              aria-label="Days, weeks or months"
+              disabled={disabled}
+              value={picked.unit}
+              onChange={(e) => pick({ ...picked, unit: e.target.value })}
+            >
+              <option value="">—</option>
+              {FOLLOW_UP_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {UNIT_LABEL[u]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {!disabled && (
+          <div className="nv-field nv-actions">
+            <span className="cp-lab" aria-hidden="true">
+              Or pick a day
+            </span>
+            <div className="cp-next-val">
+              <div className="cp-next-cal" ref={calendarRef}>
+                <button
+                  type="button"
+                  ref={triggerRef}
+                  className="btn-sm cp-next-calbtn"
+                  aria-expanded={calendarOpen}
+                  aria-haspopup="dialog"
+                  onClick={toggleCalendar}
+                >
+                  Follow-ups by date
+                </button>
+                {calendarOpen && (
+                  <FollowUpCalendar
+                    anchorRef={triggerRef}
+                    popoverRef={popoverRef}
+                    value={date || ""}
+                    minDate={firstBookable}
+                    today={today}
+                    view={view}
+                    onViewChange={setView}
+                    counts={month.data?.days}
+                    limits={limits}
+                    offWeekdays={offWeekdays}
+                    openDates={openDates}
+                    loading={month.isFetching && !month.data}
+                    error={month.isError}
+                    onRetry={() => month.refetch()}
+                    onSelect={pickDay}
+                    onClose={closeCalendar}
+                  />
+                )}
+              </div>
+              {hasValue && (
+                <button
+                  type="button"
+                  className="btn-sm"
+                  aria-label="Clear the next visit"
+                  onClick={clear}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {blocked && (
+        <span className="cp-next-full" role="alert">
+          {longDate(blocked.date)} is full ({plural(blocked.count, "follow-up")}, max {blocked.max}{" "}
+          a day). Pick another date.
+        </span>
+      )}
+      {overAllowed && (
+        <span className="cp-next-over" role="alert">
+          This date already has {plural(dateCount, "follow-up")} — the allowed number is{" "}
+          {limits.allowedPerDay} a day. You can still book it.
+        </span>
+      )}
+      {farOff && (
+        <span className="cp-next-far" role="alert">
+          ⚠ More than 3 months away — check this follow-up is intended
+        </span>
+      )}
+      {missing && (
+        <span className="cp-next-need" role="note">
+          Required — set the next visit before you finalize
+        </span>
+      )}
+
+      {hasExtras && (
+        <div className="nv-extras">
+          {onLabPlanChange && (
+            <div className="nv-tile">
+              <LabPlanField
+                value={labPlan}
+                onChange={onLabPlanChange}
+                fromDate={from}
+                nextVisitDate={date}
+                disabled={disabled}
+              />
+            </div>
+          )}
+          {onOnlineConsultChange && (
+            <div className="nv-tile">
+              <OnlineConsultField
+                value={onlineConsult}
+                onChange={onOnlineConsultChange}
+                fromDate={from}
+                visitId={visitId}
+                disabled={disabled}
+              />
+            </div>
+          )}
+          {onSmbgChange && (
+            <div className="nv-tile">
+              <span className="nv-tile-title">Next visit monitoring</span>
+              <label className="cp-smbg">
+                <input
+                  type="checkbox"
+                  checked={!!smbg}
+                  disabled={disabled}
+                  onChange={(e) => onSmbgChange(e.target.checked)}
                 />
+                SMBG <em>— self-monitoring of blood glucose</em>
+              </label>
+              {onMonitoringNoteChange && smbg && (
+                <>
+                  <label className="cp-lab" htmlFor={`${labelId}-monitoring`}>
+                    Monitoring instructions <em>— optional</em>
+                  </label>
+                  <input
+                    id={`${labelId}-monitoring`}
+                    className="cp-inp"
+                    maxLength={300}
+                    value={monitoringNote || ""}
+                    disabled={disabled}
+                    placeholder="e.g. Check fasting and post-lunch sugar twice a week"
+                    onChange={(e) => onMonitoringNoteChange(e.target.value)}
+                  />
+                </>
               )}
             </div>
           )}
-          {!disabled && hasValue && (
-            <button
-              type="button"
-              className="btn-sm"
-              aria-label="Clear the next visit"
-              onClick={clear}
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        {blocked && (
-          <span className="cp-next-full" role="alert">
-            {longDate(blocked.date)} is full ({plural(blocked.count, "follow-up")}, max{" "}
-            {blocked.max} a day). Pick another date.
-          </span>
-        )}
-        {overAllowed && (
-          <span className="cp-next-over" role="alert">
-            This date already has {plural(dateCount, "follow-up")} — the allowed number is{" "}
-            {limits.allowedPerDay} a day. You can still book it.
-          </span>
-        )}
-        {farOff && (
-          <span className="cp-next-far" role="alert">
-            ⚠ More than 3 months away — check this follow-up is intended
-          </span>
-        )}
-        {missing && (
-          <span className="cp-next-need" role="note">
-            Required — set the next visit before you finalize
-          </span>
-        )}
-        {onLabPlanChange && (
-          <LabPlanField
-            value={labPlan}
-            onChange={onLabPlanChange}
-            fromDate={from}
-            nextVisitDate={date}
-            disabled={disabled}
-          />
-        )}
-      </div>
-      {onSmbgChange && (
-        <div>
-          <span className="cp-lab">Next visit monitoring</span>
-          <label className="cp-smbg">
-            <input
-              type="checkbox"
-              checked={!!smbg}
-              disabled={disabled}
-              onChange={(e) => onSmbgChange(e.target.checked)}
-            />
-            SMBG <em>— self-monitoring of blood glucose</em>
-          </label>
-          {onMonitoringNoteChange && smbg && (
-            <>
-              <label className="cp-lab" htmlFor={`${labelId}-monitoring`}>
-                Monitoring instructions <em>— optional</em>
+          {onNeedsAdmissionChange && (
+            <div className={`nv-tile${needsAdmission ? " is-alert" : ""}`}>
+              <span className="nv-tile-title">Admission</span>
+              <label className="cp-smbg">
+                <input
+                  type="checkbox"
+                  checked={!!needsAdmission}
+                  disabled={disabled}
+                  onChange={(e) => onNeedsAdmissionChange(e.target.checked)}
+                />
+                Needs admission <em>— printed on the prescription for the patient</em>
               </label>
-              <input
-                id={`${labelId}-monitoring`}
-                className="cp-inp"
-                maxLength={300}
-                value={monitoringNote || ""}
-                disabled={disabled}
-                placeholder="e.g. Check fasting and post-lunch sugar twice a week"
-                onChange={(e) => onMonitoringNoteChange(e.target.value)}
-              />
-            </>
+            </div>
           )}
-        </div>
-      )}
-      {onNeedsAdmissionChange && (
-        <div>
-          <span className="cp-lab">Admission</span>
-          <label className="cp-smbg">
-            <input
-              type="checkbox"
-              checked={!!needsAdmission}
-              disabled={disabled}
-              onChange={(e) => onNeedsAdmissionChange(e.target.checked)}
-            />
-            Needs admission <em>— printed on the prescription for the patient</em>
-          </label>
         </div>
       )}
     </div>

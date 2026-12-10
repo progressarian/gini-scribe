@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { chiefDeskOwner } from "../assistedDoctor.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
+import { assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
 
 export const SUGGESTION_FIELDS = ["advice", "treatment", "lifestyle", "goals", "next_visit"];
 const TEXT_FIELDS = ["advice", "treatment", "lifestyle"];
@@ -49,7 +50,21 @@ function cleanValue(field, value) {
     labAtGini && typeof value?.labTestDate === "string" ? value.labTestDate.trim() : "";
   if (labTestDate && !/^\d{4}-\d{2}-\d{2}$/.test(labTestDate))
     throw fail(400, "Choose a valid lab test date");
-  return date || interval || smbg || monitoringNote || needsAdmission || labAtGini !== null
+  const onlineConsultDate =
+    typeof value?.onlineConsultDate === "string" ? value.onlineConsultDate.trim() : "";
+  if (onlineConsultDate && !/^\d{4}-\d{2}-\d{2}$/.test(onlineConsultDate))
+    throw fail(400, "Choose a valid online consultation date");
+  const onlineConsultNote =
+    onlineConsultDate && typeof value?.onlineConsultNote === "string"
+      ? value.onlineConsultNote.trim().slice(0, NOTE_MAX)
+      : "";
+  return date ||
+    interval ||
+    smbg ||
+    monitoringNote ||
+    needsAdmission ||
+    labAtGini !== null ||
+    onlineConsultDate
     ? {
         date: date || null,
         interval: interval || null,
@@ -58,6 +73,8 @@ function cleanValue(field, value) {
         needsAdmission,
         labAtGini,
         labTestDate: labTestDate || null,
+        onlineConsultDate: onlineConsultDate || null,
+        onlineConsultNote: onlineConsultNote || null,
       }
     : null;
 }
@@ -213,12 +230,18 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
   } else {
     const date = (await skipOffDaysForVisit(value.date, visitId, client)) || null;
     await withFollowUpRoom(client, { visitId, date }, () => null);
+    const online = onlineConsultOf(value);
+    if (online) await assertOnlineConsultRoom(client, visitId, online.date);
     await client.query(
       `UPDATE giniflow_care_plans
           SET next_visit_date = $2, next_visit_interval = $3, smbg = $4,
               monitoring_note = $5, needs_admission = $6,
               lab_at_gini = CASE WHEN $9::boolean THEN $7::boolean ELSE lab_at_gini END,
               lab_test_date = CASE WHEN $9::boolean THEN $8::date ELSE lab_test_date END,
+              online_consult_date = CASE WHEN $12::boolean THEN $10::date
+                                         ELSE online_consult_date END,
+              online_consult_note = CASE WHEN $12::boolean THEN $11::text
+                                         ELSE online_consult_note END,
               updated_at = NOW()
         WHERE visit_id = $1`,
       [
@@ -231,6 +254,9 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
         typeof value.labAtGini === "boolean" ? value.labAtGini : null,
         value.labAtGini === true ? value.labTestDate || null : null,
         typeof value.labAtGini === "boolean",
+        online?.date ?? null,
+        online?.note ?? null,
+        !!online,
       ],
     );
   }
