@@ -26,6 +26,11 @@ import {
   SIDE_TRACK_COLUMNS,
   consultStarted,
   VITALS_REST_MINUTES,
+  WAIT_ONLY,
+  CONSULTANT_ONLY,
+  CHIEF_ONLY,
+  BOOKING_STATUSES,
+  TEST_STEP_STATUSES,
 } from "../../../shared/giniflowStatus";
 import {
   useGiniflowBoard,
@@ -105,19 +110,6 @@ const CATEGORY_DOT = {
   in_control: { icon: "✅", label: "HbA1c: In control" },
   no_reports: { icon: "🔵", label: "HbA1c: No reports" },
 };
-
-const WAIT_ONLY = new Set([
-  "checked_in",
-  "vitals_pending",
-  "vitals_done",
-  "doctor_done",
-  "dispensed",
-  "booked",
-  "confirmed",
-]);
-
-const CONSULTANT_ONLY = new Set(["ready_for_doctor", "with_doctor"]);
-const CHIEF_ONLY = new Set(["sd_pending", "with_sd"]);
 
 // How many categories carry an override for one station — the count on the
 // drawer's toggle, so a folded row still says it holds something.
@@ -1017,8 +1009,6 @@ function PatientCard({
 // Columns the manager can rearrange by hand. The lab track is ordered by its own
 // timers rather than by the chain, and "Done today" is a record of what already
 // happened — neither has a queue to arrange.
-const BOOKING_STATUSES = new Set(["booked", "confirmed", "no_show", "cancelled"]);
-
 const ORDERABLE = (key) =>
   key !== "done" && key !== "coordinator" && !SIDE_TRACK_COLUMNS.includes(key);
 
@@ -1461,14 +1451,6 @@ const vitalsNote = (v) => {
 
 const hoursMins = (m) =>
   m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`;
-
-const TEST_STEP_STATUSES = new Set([
-  "payment_wait",
-  "lab_room",
-  "machine_wait",
-  "machine_room",
-  "reports_wait",
-]);
 
 function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
   const { data, isLoading } = useGiniflowTimeline(visitId);
