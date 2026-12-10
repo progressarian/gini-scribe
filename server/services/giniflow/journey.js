@@ -1826,9 +1826,7 @@ export async function reorderSteps(visitId, stepIds, db = pool) {
   return getJourney(visitId, db);
 }
 
-export async function trackByToken(token, db = pool) {
-  const { rows } = await db.query(
-    `SELECT v.id, v.current_status, v.planned_total_min, v.paused_at, p.name,
+const TRACK_SELECT = `SELECT v.id, v.visit_date, v.current_status, v.planned_total_min, v.paused_at, p.name,
             checkin.occurred_at AS checked_in_at
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
@@ -1836,14 +1834,14 @@ export async function trackByToken(token, db = pool) {
          SELECT occurred_at FROM giniflow_visit_events e
           WHERE e.visit_id = v.id AND ${JOURNEY_START_SQL("e.status")}
           ORDER BY occurred_at DESC LIMIT 1
-       ) checkin ON TRUE
-      WHERE v.visit_token = $1`,
-    [token],
-  );
-  const visit = rows[0];
-  if (!visit) return null;
+       ) checkin ON TRUE`;
 
-  const { steps, doneCount, totalCount, currentStep } = await getJourney(visit.id, db);
+// One shape for both doors into a journey: the public tracker link (token) and
+// the signed-in patient app. The public link gets first name + stop names/states
+// only, so nothing in it identifies the patient to someone who found the link;
+// the signed-in app also gets each stop's station and times.
+async function trackView(visit, db, { withStation = false } = {}) {
+  const { steps, doneCount, totalCount, currentStep, nextStep } = await getJourney(visit.id, db);
   const planned = visit.planned_total_min || 0;
   const now = visit.paused_at ? new Date(visit.paused_at).getTime() : Date.now();
   const elapsed = visit.checked_in_at
@@ -1853,12 +1851,47 @@ export async function trackByToken(token, db = pool) {
     first_name: (visit.name || "").split(" ")[0],
     status: visit.current_status,
     current_step: currentStep,
+    next_step: nextStep,
     step_index: currentStep ? doneCount + 1 : doneCount,
+    done_steps: doneCount,
     total_steps: totalCount,
     remaining_min:
       isTerminalStatus(visit.current_status) || ABANDONED.includes(visit.current_status)
         ? 0
         : Math.max(0, planned - elapsed),
-    timeline: steps.map((s) => ({ name: s.name, status: s.status })),
+    timeline: steps.map((s) =>
+      withStation
+        ? {
+            name: s.name,
+            status: s.status,
+            station: s.station || null,
+            started_at: s.startedAt,
+            completed_at: s.completedAt,
+          }
+        : { name: s.name, status: s.status },
+    ),
+  };
+}
+
+export async function trackByToken(token, db = pool) {
+  const { rows } = await db.query(`${TRACK_SELECT} WHERE v.visit_token = $1`, [token]);
+  return rows[0] ? trackView(rows[0], db) : null;
+}
+
+// The patient app's view of today's visit. giniflow_visits is one row per
+// patient per IST day (giniflow_visits_one_per_patient_day), so "today" is a
+// key lookup. Returns null when there is no Gini Flow visit today — the app
+// then falls back to the appointment card.
+export async function trackForPatientToday(patientId, db = pool) {
+  const { rows } = await db.query(
+    `${TRACK_SELECT}
+      WHERE v.patient_id = $1
+        AND v.visit_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date`,
+    [patientId],
+  );
+  if (!rows[0]) return null;
+  return {
+    visit_date: rows[0].visit_date,
+    ...(await trackView(rows[0], db, { withStation: true })),
   };
 }

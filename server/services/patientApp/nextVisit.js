@@ -19,6 +19,7 @@ import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { patientCategory, priceTests } from "./labPricing.js";
 import { activeOffers, couponsFor, daysBetween, pickOffer, publicOffer } from "./appOffers.js";
+import { appointmentNextVisit } from "../giniflow/visitNextVisit.js";
 
 // The pre-visit drawer opens this many days before the visit, so the sample
 // can be collected and the report ready before the patient sees the doctor.
@@ -108,6 +109,46 @@ async function snoozedUntil(patientId, appointmentId, db) {
   return rows[0]?.snoozed_until ?? null;
 }
 
+async function collectionRows(patientId, ids, db) {
+  if (!ids.length) return [];
+  const { rows } = await db.query(
+    `SELECT id, home_collection, home_collection_date::text AS home_collection_date,
+            home_collection_refused_at
+       FROM appointments
+      WHERE patient_id = $1 AND id = ANY($2::int[])`,
+    [patientId, ids],
+  );
+  return rows;
+}
+
+const dayBefore = (iso) => {
+  const at = new Date(`${iso}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() - 1);
+  return at.toISOString().slice(0, 10);
+};
+
+// Lab collection for the app's visit card. Same date rule as the /ghm home
+// collection sheet (homeCollectionPlan.js), with the doctor's Gini Flow lab plan
+// slotted in between: the date the patient asked for ("Patient prefers") wins,
+// then the doctor's "Lab tests at Gini" date, then the day before the visit.
+// Only the booked and last-visit rows are read, so an old booking with home
+// collection ticked can't leak into the current plan.
+export function labCollectionFor({ rows, booked, last, labPlan, visitDate, slot }) {
+  const row =
+    [booked, last]
+      .filter(Boolean)
+      .map((a) => rows.find((r) => r.id === a.id))
+      .find((r) => r?.home_collection) ?? null;
+  const labAtGini = labPlan?.labAtGini === true;
+  if (!row && !labAtGini) return null;
+  const home = !!row && !row.home_collection_refused_at;
+  const patientDate = row?.home_collection_date || null;
+  const doctorDate = labAtGini ? labPlan.labTestDate || null : null;
+  const date = patientDate || doctorDate || (visitDate ? dayBefore(visitDate) : null);
+  const source = patientDate ? "patient" : doctorDate ? "doctor" : date ? "day_before" : null;
+  return { home, date, date_source: source, slot: slot ?? null };
+}
+
 function chooseVisit(booked, last, today) {
   const followUp = last?.follow_up_date ?? null;
   if (booked) {
@@ -162,7 +203,7 @@ export async function nextVisitFor(patientId, db = pool) {
   const daysToVisit = visit ? daysBetween(today, visit.date) : null;
 
   const fallback = new Map(ordered.map((t) => [t.test_name, t.price]));
-  const [quote, existing, snoozed, offers] = await Promise.all([
+  const [quote, existing, snoozed, offers, rows, labPlan] = await Promise.all([
     ordered.length
       ? quoteTests(
           {
@@ -178,7 +219,17 @@ export async function nextVisitFor(patientId, db = pool) {
     openRequest(patientId, appointmentId, last?.visit_date ?? null, db),
     snoozedUntil(patientId, appointmentId, db),
     activeOffers(db, today),
+    collectionRows(patientId, [booked?.id, last?.id].filter(Boolean), db),
+    appointmentNextVisit(last?.id, db),
   ]);
+  const labCollection = labCollectionFor({
+    rows,
+    booked,
+    last,
+    labPlan,
+    visitDate: visit?.date ?? null,
+    slot: visit?.slot ?? null,
+  });
 
   const atHospital = ["checkedin", "in_visit"].includes(booked?.status);
   const inWindow =
@@ -203,6 +254,7 @@ export async function nextVisitFor(patientId, db = pool) {
     existing_request: existing,
     offers: offers.map(publicOffer),
     home_collection_available: true,
+    lab_collection: labCollection,
     nudge: {
       window_days: NUDGE_WINDOW_DAYS,
       show: inWindow && !existing && !snoozed,

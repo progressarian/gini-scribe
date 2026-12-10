@@ -515,3 +515,29 @@ export const TRIAGE_PIPELINE = [
 export const TRIAGE_FILTERS = TRIAGE_PIPELINE.map((s) => s.key);
 
 export const isTriageFilter = (value) => TRIAGE_FILTERS.includes(String(value));
+
+// The Flow Manager timeline's "still to come" rules, shared with the patient
+// app's live visit card so both project the same remaining stops.
+// Pure waiting states the projection never lists as a stop of their own.
+export const WAIT_ONLY = new Set([
+  "checked_in",
+  "vitals_pending",
+  "vitals_done",
+  "doctor_done",
+  "dispensed",
+  "booked",
+  "confirmed",
+]);
+
+export const CONSULTANT_ONLY = new Set(["ready_for_doctor", "with_doctor"]);
+export const CHIEF_ONLY = new Set(["sd_pending", "with_sd"]);
+
+export const BOOKING_STATUSES = new Set(["booked", "confirmed", "no_show", "cancelled"]);
+
+export const TEST_STEP_STATUSES = new Set([
+  "payment_wait",
+  "lab_room",
+  "machine_wait",
+  "machine_room",
+  "reports_wait",
+]);
