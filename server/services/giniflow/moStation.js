@@ -488,6 +488,18 @@ export async function assertOwner(db, visitId, actorId) {
   return owner;
 }
 
+async function reassignToDesk(client, visitId, visit, actorId, deskOwner) {
+  await client.query(
+    `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
+     VALUES ($1, $2, 'mo_sd', $3, $4)`,
+    [visitId, visit.current_status, actorId, { taken_over_from: visit.assigned_sd_id }],
+  );
+  await client.query(
+    `UPDATE giniflow_visits SET assigned_sd_id = $2, updated_at = NOW() WHERE id = $1`,
+    [visitId, deskOwner],
+  );
+}
+
 export async function takeOver(visitId, actorId = null, db = pool) {
   if (!actorId)
     throw Object.assign(new Error("Sign in as an MO to take a patient over"), { status: 403 });
@@ -504,15 +516,7 @@ export async function takeOver(visitId, actorId = null, db = pool) {
       await client.query("COMMIT");
       return { takenOver: false, assignedTo: deskOwner };
     }
-    await client.query(
-      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
-       VALUES ($1, $2, 'mo_sd', $3, $4)`,
-      [visitId, rows[0].current_status, actorId, { taken_over_from: rows[0].assigned_sd_id }],
-    );
-    await client.query(
-      `UPDATE giniflow_visits SET assigned_sd_id = $2, updated_at = NOW() WHERE id = $1`,
-      [visitId, deskOwner],
-    );
+    await reassignToDesk(client, visitId, rows[0], actorId, deskOwner);
     await client.query("COMMIT");
     return { takenOver: true, assignedTo: deskOwner, from: rows[0].assigned_sd_id };
   } catch (e) {
@@ -537,20 +541,6 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
     if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
     const deskOwner = actorId ? await chiefDeskOwner(actorId, client) : null;
 
-    if (
-      actorId &&
-      rows[0].current_status === "with_sd" &&
-      rows[0].assigned_sd_id &&
-      rows[0].assigned_sd_id !== deskOwner
-    ) {
-      throw Object.assign(
-        new Error(
-          `This patient is already with ${rows[0].assigned_sd_name || "another MO"} — they cannot be in two places at once`,
-        ),
-        { status: 409 },
-      );
-    }
-
     const CLAIMABLE = ["vitals_done", "sd_pending"];
     if (CLAIMABLE.includes(rows[0].current_status)) {
       await advanceStatus(client, {
@@ -567,7 +557,19 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
         { status: 409 },
       );
     }
-    if (!rows[0].assigned_sd_id && deskOwner) {
+    const takenOverFrom =
+      deskOwner && rows[0].assigned_sd_id && rows[0].assigned_sd_id !== deskOwner
+        ? rows[0].assigned_sd_id
+        : null;
+    if (takenOverFrom) {
+      await reassignToDesk(
+        client,
+        visitId,
+        { ...rows[0], current_status: "with_sd" },
+        actorId,
+        deskOwner,
+      );
+    } else if (!rows[0].assigned_sd_id && deskOwner) {
       await client.query(`UPDATE giniflow_visits SET assigned_sd_id = $2 WHERE id = $1`, [
         visitId,
         deskOwner,
@@ -577,7 +579,9 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
     await client.query("COMMIT");
     return {
       started: true,
-      assignedTo: rows[0].assigned_sd_id || deskOwner,
+      assignedTo: deskOwner || rows[0].assigned_sd_id,
+      takenOverFrom,
+      takenOverFromName: takenOverFrom ? rows[0].assigned_sd_name : null,
       seeded: seeded.seeded,
     };
   } catch (e) {
