@@ -495,6 +495,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
       floorNextVisit?.labAtGini == null
         ? null
         : { labAtGini: floorNextVisit.labAtGini, labTestDate: floorNextVisit.labTestDate },
+    onlineConsult: floorNextVisit?.onlineConsult ?? null,
     floorTests,
     activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
     latestVitals,

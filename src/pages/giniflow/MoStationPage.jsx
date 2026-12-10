@@ -1743,17 +1743,6 @@ export default function MoStationPage() {
                     </div>
 
                     <div className="dp-sec mo-rx">
-                      <RxTextSection
-                        field="notes"
-                        key={activeId}
-                        visitId={activeId}
-                        station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
-                        onToast={showToast}
-                      />
-                    </div>
-
-                    <div className="dp-sec mo-rx">
                       <RxSection
                         visitId={activeId}
                         station="mo"
@@ -1782,6 +1771,17 @@ export default function MoStationPage() {
                         />
                       </div>
                     )}
+
+                    <div className="dp-sec mo-rx">
+                      <RxTextSection
+                        field="notes"
+                        key={`notes-${activeId}`}
+                        visitId={activeId}
+                        station="mo"
+                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        onToast={showToast}
+                      />
+                    </div>
 
                     <div className="dp-sec mo-rx">
                       <RxTextSection

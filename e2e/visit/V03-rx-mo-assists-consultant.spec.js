@@ -149,6 +149,20 @@ test.describe.serial("V03 MO — prescriptions works only the patients assigned 
     expect((await mo.get("/api/patient-schemes")).status()).toBe(200);
   });
 
+  test("3d. visit notes load for an assigned patient and are refused for anyone else", async () => {
+    const mine = await booking(assisted, { rxMo: RX_MO });
+    const unassigned = await booking(assisted);
+    const colleague = await booking(assisted, { rxMo: OTHER_MO });
+    const own = await mo.get(`/api/visit-notes/${mine.patient}`);
+    expect(own.status(), await own.text()).toBe(200);
+    expect(Array.isArray((await own.json()).notes)).toBe(true);
+    for (const other of [unassigned, colleague]) {
+      const res = await mo.get(`/api/visit-notes/${other.patient}`);
+      expect(res.status()).toBe(403);
+      expect((await res.json()).code).toBe("not_assisted_patient");
+    }
+  });
+
   test("3c. the coordinator assigns and unassigns an MO on the triage board", async () => {
     const coordinator = await apiAs("care_coordinator");
     const v = await booking(assisted);

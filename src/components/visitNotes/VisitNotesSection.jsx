@@ -223,7 +223,9 @@ export default function VisitNotesSection({
       )}
       {query.isError && (
         <div className="vnote-state" role="alert">
-          <p>Unable to load the notes for this patient.</p>
+          <p>
+            {query.error?.response?.data?.error || "Unable to load the notes for this patient."}
+          </p>
           <button type="button" className={look.quiet} onClick={() => query.refetch()}>
             Try again
           </button>

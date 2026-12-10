@@ -36,6 +36,8 @@ function initialValues(byField) {
       needsAdmission: false,
       labAtGini: null,
       labTestDate: "",
+      onlineConsultDate: "",
+      onlineConsultNote: "",
     },
   };
 }
@@ -51,6 +53,8 @@ const toSend = (field, value) => {
       needsAdmission: !!value.needsAdmission,
       labAtGini: value.labAtGini ?? null,
       labTestDate: value.labAtGini ? value.labTestDate || null : null,
+      onlineConsultDate: value.onlineConsultDate || null,
+      onlineConsultNote: value.onlineConsultDate ? value.onlineConsultNote?.trim() || null : null,
     };
   return value;
 };
@@ -275,6 +279,17 @@ export default function ChiefSuggestions({
           labTestDate: values.next_visit.labTestDate || "",
         }}
         onLabPlanChange={(lab) => edit("next_visit", { ...values.next_visit, ...lab })}
+        onlineConsult={{
+          date: values.next_visit.onlineConsultDate || "",
+          note: values.next_visit.onlineConsultNote || "",
+        }}
+        onOnlineConsultChange={({ date, note }) =>
+          edit("next_visit", {
+            ...values.next_visit,
+            onlineConsultDate: date,
+            onlineConsultNote: note,
+          })
+        }
       />
       <Outcome suggestion={byField.next_visit} />
     </div>

@@ -19,6 +19,8 @@ const nextVisitText = (value) =>
     value.smbg && "with SMBG",
     value.needsAdmission && "· needs admission",
     value.smbg && value.monitoringNote && `· monitoring: ${value.monitoringNote}`,
+    value.onlineConsultDate &&
+      `· online consultation ${value.onlineConsultDate}${value.onlineConsultNote ? ` (${value.onlineConsultNote})` : ""}`,
   ]
     .filter(Boolean)
     .join(" ");

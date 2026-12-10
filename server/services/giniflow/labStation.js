@@ -36,6 +36,7 @@ import {
   outstandingOf,
 } from "../../../shared/labPayment.js";
 import {
+  BOOKING_COLLECTED_SQL,
   HOME_COLLECTION_SQL,
   ORDER_COLLECTED_SQL,
   ORDER_HOME_COLLECTED_SQL,
@@ -329,6 +330,7 @@ export async function getLabQueue(
             ${HELD_ORDER_SQL("o")} AS cancel_held,
             ${HOME_COLLECTION_SQL("v")} AS home_collection,
             ${ORDER_COLLECTED_SQL("o")} AS collected_info,
+            ${BOOKING_COLLECTED_SQL("v")} AS booking_collected,
             ${TEAM_NOTE_SQL("o")} AS team_note,
             ${RELEASE_STATE_SQL("o.visit_id")} AS release_request,
             COALESCE((SELECT json_agg(json_build_object('caseNo', lc.case_no, 'tests', lc.test_names)
@@ -510,9 +512,9 @@ export async function getLabQueue(
       collectable: !NEVER_CAME.includes(r.current_status),
       homeCollection: !!r.home_collection,
       homeCollectable,
-      collectedAtSite: collected?.site ?? null,
-      collectedBy: collected?.by ?? null,
-      collectedAt: collected?.at ?? null,
+      collectedAtSite: collected?.site ?? r.booking_collected?.site ?? null,
+      collectedBy: collected?.by ?? r.booking_collected?.by ?? null,
+      collectedAt: collected?.at ?? r.booking_collected?.at ?? null,
     };
   });
 
@@ -707,6 +709,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
             -- day), so bool_or reads it without widening the GROUP BY.
             bool_or(${labOnlyPredicate("v", "$3")}) AS lab_only,
             bool_or(${HOME_COLLECTION_SQL("v")}) AS home_collection,
+            ${BOOKING_COLLECTED_SQL("v")} AS booking_collected,
             ${RELEASE_STATE_SQL("v.id")} AS release_request,
             (SELECT ls.status FROM giniflow_visit_steps ls
               WHERE ls.visit_id = v.id AND ls.step_catalog_id = 'lab_billing') AS lab_billing_status,
@@ -857,12 +860,12 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
         !!r.visit_id &&
         (!room || room === LAB_ROOMS.COLLECTION) &&
         cases.some((c) => !c.cancelHeld && stageIndex(c) < stageIndexOf("drawing")),
-      collectedAtSite: taken?.site ?? null,
+      collectedAtSite: taken?.site ?? r.booking_collected?.site ?? null,
       homePaymentPending:
         taken?.site === "home" && !!r.lab_billing_status && r.lab_billing_status !== "done",
       releaseRequest: taken?.site === "home" ? r.release_request || null : null,
-      collectedBy: taken?.by ?? null,
-      collectedAt: taken ? taken.collectedAt || taken.at : null,
+      collectedBy: taken?.by ?? r.booking_collected?.by ?? null,
+      collectedAt: taken ? taken.collectedAt || taken.at : (r.booking_collected?.at ?? null),
       patientId: r.patient_id,
       name: r.name || "Unnamed patient",
       fileNo: r.file_no,

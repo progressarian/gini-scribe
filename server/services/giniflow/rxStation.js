@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { ONLINE_CONSULT_SQL, onlineConsultView } from "./visitDates.js";
 import { RX_NOTES_WAIT_COLUMNS, RX_NOTES_WAIT_JOIN, notesWaitOf } from "../healthray/notesRead.js";
 import { advanceStatus, budgetColour, returnToQueue } from "./statusEngine.js";
 import { getSlaConfig, budgetLookup, getTestsPlacements } from "./board.js";
@@ -185,10 +186,14 @@ export async function getRxPatient(visitId, db = pool) {
             ${AMENDED_AT_SQL("v")} AS amended_at,
             ${AMENDED_AFTER_EXPLAINED_SQL("v")} AS amended_after_explained,
             ${ONLINE_VISIT_SQL("v")} AS online,
-            ${NEEDS_ADMISSION_SQL("v")} AS needs_admission
+            ${NEEDS_ADMISSION_SQL("v")} AS needs_admission,
+            cpd.next_visit_date::text AS next_visit_date, cpd.next_visit_interval,
+            cpd.lab_at_gini, cpd.lab_test_date::text AS lab_test_date,
+            ${ONLINE_CONSULT_SQL("cpd")}
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
        LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
+       LEFT JOIN giniflow_care_plans cpd ON cpd.visit_id = v.id
        LEFT JOIN LATERAL (
          SELECT id FROM consultations c
           WHERE c.patient_id = v.patient_id AND c.visit_date = v.visit_date
@@ -253,6 +258,13 @@ export async function getRxPatient(visitId, db = pool) {
     amendedAfterExplained: !!v.amended_after_explained,
     online: !!v.online,
     needsAdmission: !!v.needs_admission,
+    visitDates: {
+      nextVisitDate: v.next_visit_date || "",
+      nextVisitInterval: v.next_visit_interval || "",
+      labAtGini: v.lab_at_gini ?? null,
+      labTestDate: v.lab_test_date || "",
+      onlineConsult: onlineConsultView(v),
+    },
     followups,
     coordinator: holds.get(v.visit_id) ?? null,
     card,

@@ -28,8 +28,12 @@ export function ToastProvider({ children }) {
       {toasts.length > 0 && (
         <div className="toast-container">
           {toasts.map((t) => (
-            <div key={t.id} className={`toast toast--${t.type}`}>
-              <span className="toast__icon">
+            <div
+              key={t.id}
+              className={`toast toast--${t.type}`}
+              role={t.type === "error" ? "alert" : "status"}
+            >
+              <span className="toast__icon" aria-hidden="true">
                 {t.type === "error" ? "❌" : t.type === "warn" ? "⚠️" : "✅"}
               </span>
               <span className={`toast__message toast__message--${t.type}`}>
@@ -48,6 +52,7 @@ export function ToastProvider({ children }) {
                 )}
               </span>
               <button
+                type="button"
                 onClick={() => dismiss(t.id)}
                 className="toast__dismiss"
                 aria-label="Dismiss notification"

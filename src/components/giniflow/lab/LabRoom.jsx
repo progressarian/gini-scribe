@@ -28,6 +28,8 @@ import "../../../pages/giniflow/MachineStationPage.css";
 import CancelledTestsPanel from "../CancelledTestsPanel";
 import { useCancelledTests } from "../../../queries/hooks/useGiniflowCancelled";
 import OutsidePendingPanel from "./OutsidePendingPanel";
+import HomePlanPanel from "./HomePlanPanel";
+import HomePlanBill, { useHomeBill } from "./HomePlanBill";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabSiteControl from "../LabSiteControl";
 import useDismiss from "./useDismiss";
@@ -527,6 +529,7 @@ function LabDetailPane({
   onCancelAll,
   canCancelTest,
   onHomeCollect,
+  onBill,
   canManageReport,
   onReplaceReport,
   onRemoveReport,
@@ -605,6 +608,15 @@ function LabDetailPane({
         <div className="dp-scroll">
           <div className="dp-inner">
             {order.visitId && <LabSiteControl visitId={order.visitId} />}
+            {order.visitId && order.homeCollection && onBill ? (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                onClick={() => onBill(order.visitId)}
+              >
+                Create bill
+              </button>
+            ) : null}
             {order.homeCollected && !order.paid ? (
               <ReleaseRequestPanel
                 visitId={order.visitId}
@@ -1142,6 +1154,7 @@ function HealthrayCasePane({
   onCancelCaseTest,
   canCancelTest,
   onHomeCollect,
+  onBill,
   onPrintLabels,
   onToast,
   busy,
@@ -1202,6 +1215,15 @@ function HealthrayCasePane({
         <div className="dp-scroll">
           <div className="dp-inner">
             {row.visitId && <LabSiteControl visitId={row.visitId} />}
+            {row.visitId && row.homeCollection && onBill ? (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                onClick={() => onBill(row.visitId, date)}
+              >
+                Create bill
+              </button>
+            ) : null}
             {row.homePaymentPending ? (
               <ReleaseRequestPanel
                 visitId={row.visitId}
@@ -1629,7 +1651,13 @@ export default function LabRoom({ room = null }) {
   const printBlob = usePrintBlob();
   const [params, setParams] = useSearchParams();
   const asked = params.get("view");
-  const view = ["cancelled", "outside", "releases", "analyzer"].includes(asked) ? asked : "queue";
+  const role = useAuthStore((st) => st.currentDoctor?.role);
+  const canHomePlan = hasCapability(role, CAP.GINIFLOW_STATION_LAB_COLLECT);
+  const canBill = hasCapability(role, CAP.BILLING_DESK);
+  const homeBill = useHomeBill();
+  const billing = canBill && Boolean(homeBill.visitId || homeBill.billId);
+  const views = ["cancelled", "outside", "releases", "analyzer", ...(canHomePlan ? ["home"] : [])];
+  const view = views.includes(asked) ? asked : "queue";
   const setView = (next) =>
     setParams(
       (current) => {
@@ -2177,15 +2205,19 @@ export default function LabRoom({ room = null }) {
           {rooming.title} · {longDay(date || today)}
         </span>
         <div className="rr">
-          <input
-            className="rail-search"
-            type="search"
-            value={search}
-            placeholder="Search name, file no, test…"
-            aria-label={`Search lab patients ${onDay(date)}`}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <StationDateFilter date={date} today={today} onDate={setDate} inline />
+          {view === "home" ? null : (
+            <>
+              <input
+                className="rail-search"
+                type="search"
+                value={search}
+                placeholder="Search name, file no, test…"
+                aria-label={`Search lab patients ${onDay(date)}`}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <StationDateFilter date={date} today={today} onDate={setDate} inline />
+            </>
+          )}
           <LiveBadge live={live} className="tr-live" />
           <a className="rbtn" href="/giniflow/stations">
             ← Stations
@@ -2194,480 +2226,517 @@ export default function LabRoom({ room = null }) {
       </div>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
-      <div className="scroll">
-        <div className="inner">
-          <div className="st-tabs lab-tabs" role="tablist" aria-label="Lab work">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "queue"}
-              className={`st-tab${view === "queue" ? " on" : ""}`}
-              onClick={() => setView("queue")}
-            >
-              Today&apos;s queue
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "outside"}
-              className={`st-tab${view === "outside" ? " on" : ""}`}
-              onClick={() => setView("outside")}
-            >
-              📮 Outside reports pending <span className="st-tab-n">{outsideCount ?? "…"}</span>
-            </button>
+      {billing ? (
+        <HomePlanBill bill={homeBill} />
+      ) : (
+        <div className="scroll">
+          <div className="inner">
+            <div className="st-tabs lab-tabs" role="tablist" aria-label="Lab work">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "queue"}
+                className={`st-tab${view === "queue" ? " on" : ""}`}
+                onClick={() => setView("queue")}
+              >
+                Today&apos;s queue
+              </button>
+              {canHomePlan ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "home"}
+                  className={`st-tab${view === "home" ? " on" : ""}`}
+                  onClick={() => setView("home")}
+                >
+                  🏠 Home collection
+                </button>
+              ) : null}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "outside"}
+                className={`st-tab${view === "outside" ? " on" : ""}`}
+                onClick={() => setView("outside")}
+              >
+                📮 Outside reports pending <span className="st-tab-n">{outsideCount ?? "…"}</span>
+              </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "cancelled"}
-              className={`st-tab${view === "cancelled" ? " on" : ""}`}
-              onClick={() => setView("cancelled")}
-            >
-              Cancelled <span className="st-tab-n">{cancelledCount ?? "…"}</span>
-            </button>
-            {canSeeReleases ? (
               <button
                 type="button"
                 role="tab"
-                aria-selected={view === "releases"}
-                className={`st-tab${view === "releases" ? " on" : ""}`}
-                onClick={() => setView("releases")}
+                aria-selected={view === "cancelled"}
+                className={`st-tab${view === "cancelled" ? " on" : ""}`}
+                onClick={() => setView("cancelled")}
               >
-                🔓 Report release <span className="st-tab-n">{releaseWaiting ?? "…"}</span>
+                Cancelled <span className="st-tab-n">{cancelledCount ?? "…"}</span>
               </button>
-            ) : null}
-            {canReviewAnalyzers ? (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "analyzer"}
-                className={`st-tab${view === "analyzer" ? " on" : ""}`}
-                onClick={() => setView("analyzer")}
-              >
-                🧪 Analyzer results <span className="st-tab-n">{analyzerWaiting ?? "…"}</span>
-                {analyzerCounts?.critical ? (
-                  <span className="st-tab-n arv-tab-crit">{analyzerCounts.critical} critical</span>
-                ) : null}
-              </button>
-            ) : null}
-          </div>
-          {view === "outside" ? (
-            <OutsidePendingPanel
-              onToast={showToast}
-              canSend={room !== "processing"}
-              canRemove={canRemoveOutside}
-              onViewReport={(row) =>
-                setViewingDoc({
-                  id: row.docId,
-                  title: `Outside lab report — ${row.patient.name}`,
-                  doc_type: "lab_report",
-                })
-              }
-            />
-          ) : view === "analyzer" && canReviewAnalyzers ? (
-            <AnalyzerReviewPanel onToast={showToast} canIgnore={canIgnoreAnalyzerCodes} />
-          ) : view === "releases" && canSeeReleases ? (
-            <ReportReleasesPage live={false} canDecide={canDecideReleases} />
-          ) : view === "cancelled" ? (
-            <CancelledTestsPanel
-              station="lab"
-              canRestore={canCancelTest}
-              onToast={showToast}
-              inTab
-            />
-          ) : (
-            <>
-              <div className="stats stats--compact">
-                {visibleRungs(inRoom).map((r) => (
-                  <div className="stat" key={r.key}>
-                    <div className="sv" style={{ color: STAT_COLOUR[r.key] }}>
-                      {counts[r.bucket] ?? 0}
-                    </div>
-                    <div>
-                      <div className="sl">{r.statLabel}</div>
-                      <div className="ss">{r.statSub}</div>
-                    </div>
-                  </div>
-                ))}
-                {showHome && (
-                  <>
-                    <div className="stat">
-                      <div className="sv" style={{ color: "var(--tl)" }}>
-                        {homeCounts.homeCollected}
+              {canSeeReleases ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "releases"}
+                  className={`st-tab${view === "releases" ? " on" : ""}`}
+                  onClick={() => setView("releases")}
+                >
+                  🔓 Report release <span className="st-tab-n">{releaseWaiting ?? "…"}</span>
+                </button>
+              ) : null}
+              {canReviewAnalyzers ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "analyzer"}
+                  className={`st-tab${view === "analyzer" ? " on" : ""}`}
+                  onClick={() => setView("analyzer")}
+                >
+                  🧪 Analyzer results <span className="st-tab-n">{analyzerWaiting ?? "…"}</span>
+                  {analyzerCounts?.critical ? (
+                    <span className="st-tab-n arv-tab-crit">
+                      {analyzerCounts.critical} critical
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+            </div>
+            {view === "home" ? (
+              <HomePlanPanel
+                today={today}
+                canBill={canBill}
+                onBill={homeBill.open}
+                onToast={showToast}
+              />
+            ) : view === "outside" ? (
+              <OutsidePendingPanel
+                onToast={showToast}
+                canSend={room !== "processing"}
+                canRemove={canRemoveOutside}
+                onViewReport={(row) =>
+                  setViewingDoc({
+                    id: row.docId,
+                    title: `Outside lab report — ${row.patient.name}`,
+                    doc_type: "lab_report",
+                  })
+                }
+              />
+            ) : view === "analyzer" && canReviewAnalyzers ? (
+              <AnalyzerReviewPanel onToast={showToast} canIgnore={canIgnoreAnalyzerCodes} />
+            ) : view === "releases" && canSeeReleases ? (
+              <ReportReleasesPage live={false} canDecide={canDecideReleases} />
+            ) : view === "cancelled" ? (
+              <CancelledTestsPanel
+                station="lab"
+                canRestore={canCancelTest}
+                onToast={showToast}
+                inTab
+              />
+            ) : (
+              <>
+                <div className="stats stats--compact">
+                  {visibleRungs(inRoom).map((r) => (
+                    <div className="stat" key={r.key}>
+                      <div className="sv" style={{ color: STAT_COLOUR[r.key] }}>
+                        {counts[r.bucket] ?? 0}
                       </div>
                       <div>
-                        <div className="sl">🏠 Home collected</div>
-                        <div className="ss">today</div>
+                        <div className="sl">{r.statLabel}</div>
+                        <div className="ss">{r.statSub}</div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className="stat"
-                      aria-pressed={homeOnly}
-                      onClick={() => {
-                        setHomeOnly(!homeOnly);
-                        setFilter("all");
-                      }}
-                    >
-                      <div className="sv" style={{ color: "var(--tl)" }}>
-                        {homeCounts.homePending}
-                      </div>
-                      <div>
-                        <div className="sl">🏠 Home pending</div>
-                        <div className="ss">
-                          {homeOnly ? "showing — tap for all" : "tap to show"}
+                  ))}
+                  {showHome && (
+                    <>
+                      <div className="stat">
+                        <div className="sv" style={{ color: "var(--tl)" }}>
+                          {homeCounts.homeCollected}
+                        </div>
+                        <div>
+                          <div className="sl">🏠 Home collected</div>
+                          <div className="ss">today</div>
                         </div>
                       </div>
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <p className="stats-note">
-                Counted by case. A patient with several samples appears once per case here, and once
-                by name in the columns below.
-              </p>
-
-              <div className="workflow-note lab-note">
-                <span className="wn-ico">⚡</span>
-                <span>
-                  <strong>Workflow:</strong> When you upload a report → the patient's status on the
-                  MO and SD dashboard changes to <strong>"Results ready"</strong> automatically. MO
-                  sees it in real time.
-                </span>
-              </div>
-
-              {isLoading && <div className="empty-note">Loading…</div>}
-
-              {!isLoading && homeOnly && showHome && (
-                <section aria-label="Home collections not collected yet">
-                  <div className="grp-lbl">
-                    🏠 Home collection — sample not collected yet
-                    <span className="grp-split">{homeOrders.length + homeRows.length}</span>
-                  </div>
-                  {!homeOrders.length && !homeRows.length && (
-                    <div className="empty-note">
-                      Every home-collection sample for today is marked.{" "}
                       <button
                         type="button"
-                        className="sq-clearfilter"
-                        onClick={() => setHomeOnly(false)}
+                        className="stat"
+                        aria-pressed={homeOnly}
+                        onClick={() => {
+                          setHomeOnly(!homeOnly);
+                          setFilter("all");
+                        }}
                       >
-                        Show all
+                        <div className="sv" style={{ color: "var(--tl)" }}>
+                          {homeCounts.homePending}
+                        </div>
+                        <div>
+                          <div className="sl">🏠 Home pending</div>
+                          <div className="ss">
+                            {homeOnly ? "showing — tap for all" : "tap to show"}
+                          </div>
+                        </div>
                       </button>
-                    </div>
+                    </>
                   )}
-                  <div className="pt-list">
-                    {homeOrders.map((order) => (
-                      <LabCard
-                        key={`home-${order.orderId}`}
-                        order={order}
-                        group={FIRST_GROUP}
-                        onAdvance={onAdvance}
-                        onUpload={onUpload}
-                        onOpen={(o) => setOpenOrderId(o.orderId)}
-                        onHomeCollect={openHomeForOrder}
-                        busy={advance.isPending || upload.isPending}
-                      />
-                    ))}
-                    {homeRows.map((row) => (
-                      <HealthrayCard
-                        key={`home-${caseRowKey(row)}`}
-                        row={row}
-                        onOpen={() => setOpenCaseId(caseRowKey(row))}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
+                </div>
 
-              {!isLoading && !(homeOnly && showHome) && (
-                <div
-                  className="sq-filters sq-filters--page"
-                  role="group"
-                  aria-label="Filter the lab queue"
-                >
-                  <button
-                    type="button"
-                    className={filter === "all" ? "on" : ""}
-                    aria-pressed={filter === "all"}
-                    onClick={() => setFilter("all")}
+                <p className="stats-note">
+                  Counted by case. A patient with several samples appears once per case here, and
+                  once by name in the columns below.
+                </p>
+
+                <div className="workflow-note lab-note">
+                  <span className="wn-ico">⚡</span>
+                  <span>
+                    <strong>Workflow:</strong> When you upload a report → the patient's status on
+                    the MO and SD dashboard changes to <strong>"Results ready"</strong>{" "}
+                    automatically. MO sees it in real time.
+                  </span>
+                </div>
+
+                {isLoading && <div className="empty-note">Loading…</div>}
+
+                {!isLoading && homeOnly && showHome && (
+                  <section aria-label="Home collections not collected yet">
+                    <div className="grp-lbl">
+                      🏠 Home collection — sample not collected yet
+                      <span className="grp-split">{homeOrders.length + homeRows.length}</span>
+                    </div>
+                    {!homeOrders.length && !homeRows.length && (
+                      <div className="empty-note">
+                        Every home-collection sample for today is marked.{" "}
+                        <button
+                          type="button"
+                          className="sq-clearfilter"
+                          onClick={() => setHomeOnly(false)}
+                        >
+                          Show all
+                        </button>
+                      </div>
+                    )}
+                    <div className="pt-list">
+                      {homeOrders.map((order) => (
+                        <LabCard
+                          key={`home-${order.orderId}`}
+                          order={order}
+                          group={FIRST_GROUP}
+                          onAdvance={onAdvance}
+                          onUpload={onUpload}
+                          onOpen={(o) => setOpenOrderId(o.orderId)}
+                          onHomeCollect={openHomeForOrder}
+                          busy={advance.isPending || upload.isPending}
+                        />
+                      ))}
+                      {homeRows.map((row) => (
+                        <HealthrayCard
+                          key={`home-${caseRowKey(row)}`}
+                          row={row}
+                          onOpen={() => setOpenCaseId(caseRowKey(row))}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {!isLoading && !(homeOnly && showHome) && (
+                  <div
+                    className="sq-filters sq-filters--page"
+                    role="group"
+                    aria-label="Filter the lab queue"
                   >
-                    All
-                    <span className="sq-fcount">{visibleTotal}</span>
-                  </button>
-                  {/* A chip for a stage nobody is in filters to an empty page, so it
+                    <button
+                      type="button"
+                      className={filter === "all" ? "on" : ""}
+                      aria-pressed={filter === "all"}
+                      onClick={() => setFilter("all")}
+                    >
+                      All
+                      <span className="sq-fcount">{visibleTotal}</span>
+                    </button>
+                    {/* A chip for a stage nobody is in filters to an empty page, so it
                   is left out until it has somebody — except the one currently
                   selected, which has to stay for the way back to All. */}
-                  {LAB_FILTERS.filter((f) => filterCounts[f.key] || filter === f.key).map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      className={filter === f.key ? "on" : ""}
-                      aria-pressed={filter === f.key}
-                      onClick={() => setFilter(filter === f.key ? "all" : f.key)}
-                    >
-                      {f.label}
-                      <span className="sq-fcount">{filterCounts[f.key]}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+                    {LAB_FILTERS.filter((f) => filterCounts[f.key] || filter === f.key).map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={filter === f.key ? "on" : ""}
+                        aria-pressed={filter === f.key}
+                        onClick={() => setFilter(filter === f.key ? "all" : f.key)}
+                      >
+                        {f.label}
+                        <span className="sq-fcount">{filterCounts[f.key]}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-              {!isLoading &&
-                !(homeOnly && showHome) &&
-                MID_GROUPS.some((g) => filter === "all" || filter === g.key) && (
-                  <div className="lab-running">
-                    {MID_GROUPS.filter((g) => filter === "all" || filter === g.key).map((group) => {
-                      const orders = data?.[group.key] || [];
-                      const cases = healthray.filter(
-                        (r) => r.stage.key === GROUP_TO_STAGE[group.key],
-                      );
-                      const total = orders.length + cases.length;
-                      const open = openStages[group.key] ?? total > 0;
-                      return (
-                        <div key={group.key}>
-                          <h2 className="sq-gh">
-                            <button
-                              type="button"
-                              className="sq-toggle"
-                              aria-expanded={open}
-                              aria-controls={`lab-stage-${group.key}`}
-                              onClick={() => setOpenStages((v) => ({ ...v, [group.key]: !open }))}
-                            >
-                              <span className={`sq-chev${open ? " open" : ""}`} aria-hidden="true">
-                                ▸
-                              </span>
-                              {group.label}
-                              <span className="sq-count">
-                                {orders.length} Gini · {cases.length} hospital
-                              </span>
-                            </button>
-                          </h2>
-                          <div id={`lab-stage-${group.key}`} hidden={!open}>
-                            {!total ? (
-                              <div className="empty-note">—</div>
-                            ) : (
+                {!isLoading &&
+                  !(homeOnly && showHome) &&
+                  MID_GROUPS.some((g) => filter === "all" || filter === g.key) && (
+                    <div className="lab-running">
+                      {MID_GROUPS.filter((g) => filter === "all" || filter === g.key).map(
+                        (group) => {
+                          const orders = data?.[group.key] || [];
+                          const cases = healthray.filter(
+                            (r) => r.stage.key === GROUP_TO_STAGE[group.key],
+                          );
+                          const total = orders.length + cases.length;
+                          const open = openStages[group.key] ?? total > 0;
+                          return (
+                            <div key={group.key}>
+                              <h2 className="sq-gh">
+                                <button
+                                  type="button"
+                                  className="sq-toggle"
+                                  aria-expanded={open}
+                                  aria-controls={`lab-stage-${group.key}`}
+                                  onClick={() =>
+                                    setOpenStages((v) => ({ ...v, [group.key]: !open }))
+                                  }
+                                >
+                                  <span
+                                    className={`sq-chev${open ? " open" : ""}`}
+                                    aria-hidden="true"
+                                  >
+                                    ▸
+                                  </span>
+                                  {group.label}
+                                  <span className="sq-count">
+                                    {orders.length} Gini · {cases.length} hospital
+                                  </span>
+                                </button>
+                              </h2>
+                              <div id={`lab-stage-${group.key}`} hidden={!open}>
+                                {!total ? (
+                                  <div className="empty-note">—</div>
+                                ) : (
+                                  <div className="pt-list">
+                                    {[
+                                      ...cases.map((row) => ({ source: "healthray", row })),
+                                      ...orders.map((row) => ({ source: "giniflow", row })),
+                                    ]
+                                      .sort(byTimeAsc)
+                                      .map((r) =>
+                                        r.source === "healthray" ? (
+                                          <HealthrayCard
+                                            key={`hr-${caseRowKey(r.row)}`}
+                                            row={r.row}
+                                            onOpen={() => setOpenCaseId(caseRowKey(r.row))}
+                                            readOnly={cannotBeWorked(r.row)}
+                                          />
+                                        ) : (
+                                          <LabCard
+                                            key={r.row.orderId}
+                                            order={r.row}
+                                            group={group}
+                                            onAdvance={onAdvance}
+                                            onUpload={onUpload}
+                                            onOpen={(o) => setOpenOrderId(o.orderId)}
+                                            onHomeCollect={openHomeForOrder}
+                                            busy={advance.isPending || upload.isPending}
+                                          />
+                                        ),
+                                      )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        },
+                      )}
+                    </div>
+                  )}
+
+                {!isLoading &&
+                  !(homeOnly && showHome) &&
+                  (filter === "all" ||
+                    isEntryFilter(filter) ||
+                    filter === LAST_GROUP.filterKey) && (
+                    <div className={`ar-split${filter === "all" ? "" : " ar-split--one"}`}>
+                      {(filter === "all" || isEntryFilter(filter)) && (
+                        <div className="ar-col">
+                          <div className="grp-lbl">
+                            {rooming.firstLabel}
+                            <span className="grp-split">{toCall.length}</span>
+                          </div>
+                          {!toCall.length && <div className="empty-note">{rooming.firstEmpty}</div>}
+                          <div className="pt-list">
+                            {toCall.map((r) =>
+                              r.source === "giniflow" ? (
+                                <LabCard
+                                  key={`g-${r.row.orderId}`}
+                                  order={r.row}
+                                  group={FIRST_GROUP}
+                                  onAdvance={onAdvance}
+                                  onUpload={onUpload}
+                                  onOpen={(o) => setOpenOrderId(o.orderId)}
+                                  onHomeCollect={openHomeForOrder}
+                                  busy={advance.isPending || upload.isPending}
+                                />
+                              ) : (
+                                <HealthrayCard
+                                  key={`h-${caseRowKey(r.row)}`}
+                                  row={r.row}
+                                  onOpen={() => setOpenCaseId(caseRowKey(r.row))}
+                                />
+                              ),
+                            )}
+                          </div>
+
+                          {UNREACHABLE_GROUPS.map((g) => {
+                            const rows = unreachable.filter((r) => g.holds(r.row));
+                            if (!rows.length) return null;
+                            return (
+                              <div key={g.key}>
+                                <div className="grp-lbl grp-sub">
+                                  {g.label}
+                                  <span className="grp-split">{rows.length}</span>
+                                </div>
+                                <div className="grp-hint">{g.hint}</div>
+                                <div className="pt-list">
+                                  {rows.map((r) => (
+                                    <HealthrayCard
+                                      key={`u-${caseRowKey(r.row)}`}
+                                      row={r.row}
+                                      onOpen={() => setOpenCaseId(caseRowKey(r.row))}
+                                      readOnly
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {!!awaiting.length && (
+                            <div>
+                              <div className="grp-lbl grp-sub">
+                                🧾 Here for samples — no case registered
+                                <span className="grp-split">{awaiting.length}</span>
+                              </div>
+                              <div className="grp-hint">
+                                Booked for the test alone, but nothing has been registered in
+                                HealthRay and no test was ordered here — so there is nothing to
+                                collect against yet. They join the queue above the moment either
+                                exists.
+                              </div>
                               <div className="pt-list">
-                                {[
-                                  ...cases.map((row) => ({ source: "healthray", row })),
-                                  ...orders.map((row) => ({ source: "giniflow", row })),
-                                ]
-                                  .sort(byTimeAsc)
-                                  .map((r) =>
-                                    r.source === "healthray" ? (
-                                      <HealthrayCard
-                                        key={`hr-${caseRowKey(r.row)}`}
-                                        row={r.row}
-                                        onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                        readOnly={cannotBeWorked(r.row)}
-                                      />
-                                    ) : (
+                                {awaiting.map((row) => (
+                                  <AwaitingCard key={row.key} row={row} />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {(filter === "all" || filter === LAST_GROUP.filterKey) && (
+                        <div className="ar-col">
+                          {/* A heading over nothing, above a list of everything the
+                        bench did today, reads as a broken screen. It appears
+                        when it has samples to name and stays away otherwise. */}
+                          {!!doneTotal && (
+                            <div className="grp-lbl grp-lbl-sp">
+                              {rooming.lastLabel}
+                              <span className="grp-split">{doneTotal}</span>
+                            </div>
+                          )}
+                          {!doneTotal && !doneHere.length && (
+                            <div className="empty-note">{rooming.lastEmpty}</div>
+                          )}
+                          {doneSplit.map((part) => {
+                            const rows = doneRows.filter(part.holds);
+                            if (!rows.length) return null;
+                            return (
+                              <div key={part.key}>
+                                <div className="grp-lbl grp-sub">
+                                  {part.label}
+                                  <span className="grp-split">{rows.length}</span>
+                                </div>
+                                <div className="grp-hint">{part.hint}</div>
+                                <div className="pt-list">
+                                  {rows.map((r) =>
+                                    r.source === "giniflow" ? (
                                       <LabCard
-                                        key={r.row.orderId}
+                                        key={`dg-${r.row.orderId}`}
                                         order={r.row}
-                                        group={group}
+                                        group={LAST_GROUP}
                                         onAdvance={onAdvance}
                                         onUpload={onUpload}
                                         onOpen={(o) => setOpenOrderId(o.orderId)}
                                         onHomeCollect={openHomeForOrder}
                                         busy={advance.isPending || upload.isPending}
                                       />
+                                    ) : (
+                                      <HealthrayCard
+                                        key={`dh-${caseRowKey(r.row)}`}
+                                        row={r.row}
+                                        onOpen={() => setOpenCaseId(caseRowKey(r.row))}
+                                      />
                                     ),
                                   )}
+                                </div>
                               </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                            );
+                          })}
 
-              {!isLoading &&
-                !(homeOnly && showHome) &&
-                (filter === "all" || isEntryFilter(filter) || filter === LAST_GROUP.filterKey) && (
-                  <div className={`ar-split${filter === "all" ? "" : " ar-split--one"}`}>
-                    {(filter === "all" || isEntryFilter(filter)) && (
-                      <div className="ar-col">
-                        <div className="grp-lbl">
-                          {rooming.firstLabel}
-                          <span className="grp-split">{toCall.length}</span>
-                        </div>
-                        {!toCall.length && <div className="empty-note">{rooming.firstEmpty}</div>}
-                        <div className="pt-list">
-                          {toCall.map((r) =>
-                            r.source === "giniflow" ? (
-                              <LabCard
-                                key={`g-${r.row.orderId}`}
-                                order={r.row}
-                                group={FIRST_GROUP}
-                                onAdvance={onAdvance}
-                                onUpload={onUpload}
-                                onOpen={(o) => setOpenOrderId(o.orderId)}
-                                onHomeCollect={openHomeForOrder}
-                                busy={advance.isPending || upload.isPending}
-                              />
-                            ) : (
-                              <HealthrayCard
-                                key={`h-${caseRowKey(r.row)}`}
-                                row={r.row}
-                                onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                              />
-                            ),
-                          )}
-                        </div>
-
-                        {UNREACHABLE_GROUPS.map((g) => {
-                          const rows = unreachable.filter((r) => g.holds(r.row));
-                          if (!rows.length) return null;
-                          return (
-                            <div key={g.key}>
-                              <div className="grp-lbl grp-sub">
-                                {g.label}
-                                <span className="grp-split">{rows.length}</span>
-                              </div>
-                              <div className="grp-hint">{g.hint}</div>
-                              <div className="pt-list">
-                                {rows.map((r) => (
-                                  <HealthrayCard
-                                    key={`u-${caseRowKey(r.row)}`}
-                                    row={r.row}
-                                    onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                    readOnly
-                                  />
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-
-                        {!!awaiting.length && (
-                          <div>
-                            <div className="grp-lbl grp-sub">
-                              🧾 Here for samples — no case registered
-                              <span className="grp-split">{awaiting.length}</span>
-                            </div>
-                            <div className="grp-hint">
-                              Booked for the test alone, but nothing has been registered in
-                              HealthRay and no test was ordered here — so there is nothing to
-                              collect against yet. They join the queue above the moment either
-                              exists.
-                            </div>
-                            <div className="pt-list">
-                              {awaiting.map((row) => (
-                                <AwaitingCard key={row.key} row={row} />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {(filter === "all" || filter === LAST_GROUP.filterKey) && (
-                      <div className="ar-col">
-                        {/* A heading over nothing, above a list of everything the
-                        bench did today, reads as a broken screen. It appears
-                        when it has samples to name and stays away otherwise. */}
-                        {!!doneTotal && (
-                          <div className="grp-lbl grp-lbl-sp">
-                            {rooming.lastLabel}
-                            <span className="grp-split">{doneTotal}</span>
-                          </div>
-                        )}
-                        {!doneTotal && !doneHere.length && (
-                          <div className="empty-note">{rooming.lastEmpty}</div>
-                        )}
-                        {doneSplit.map((part) => {
-                          const rows = doneRows.filter(part.holds);
-                          if (!rows.length) return null;
-                          return (
-                            <div key={part.key}>
-                              <div className="grp-lbl grp-sub">
-                                {part.label}
-                                <span className="grp-split">{rows.length}</span>
-                              </div>
-                              <div className="grp-hint">{part.hint}</div>
-                              <div className="pt-list">
-                                {rows.map((r) =>
-                                  r.source === "giniflow" ? (
-                                    <LabCard
-                                      key={`dg-${r.row.orderId}`}
-                                      order={r.row}
-                                      group={LAST_GROUP}
-                                      onAdvance={onAdvance}
-                                      onUpload={onUpload}
-                                      onOpen={(o) => setOpenOrderId(o.orderId)}
-                                      onHomeCollect={openHomeForOrder}
-                                      busy={advance.isPending || upload.isPending}
-                                    />
-                                  ) : (
-                                    <HealthrayCard
-                                      key={`dh-${caseRowKey(r.row)}`}
-                                      row={r.row}
-                                      onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                    />
-                                  ),
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-
-                        {/* The day's record for this bench. The lists above are work
+                          {/* The day's record for this bench. The lists above are work
                         in progress and empty themselves as the next room takes
                         each sample over, so without this the collection room
                         finishes a forty-tube day showing nothing it did. */}
-                        {!!doneHere.length && (
-                          <div>
-                            <div className="grp-lbl grp-sub">
-                              ✅ Done here today — with the lab now
-                              <span className="grp-split">{doneHere.length}</span>
+                          {!!doneHere.length && (
+                            <div>
+                              <div className="grp-lbl grp-sub">
+                                ✅ Done here today — with the lab now
+                                <span className="grp-split">{doneHere.length}</span>
+                              </div>
+                              <div className="grp-hint">
+                                Collected and sent from this bench. The lab room has them — nothing
+                                here is waiting on you.
+                              </div>
+                              <div className="pt-list">
+                                {doneHere.map((row) => (
+                                  <DoneHereCard key={row.key} row={row} />
+                                ))}
+                              </div>
                             </div>
-                            <div className="grp-hint">
-                              Collected and sent from this bench. The lab room has them — nothing
-                              here is waiting on you.
-                            </div>
-                            <div className="pt-list">
-                              {doneHere.map((row) => (
-                                <DoneHereCard key={row.key} row={row} />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                {/* A filter can land on a section that today has nobody in it, and an
+              empty page with no explanation reads as a fault rather than as an
+              empty filter. */}
+                {!isLoading && filter !== "all" && !filterCounts[filter] && (
+                  <div className="empty-note">
+                    Nobody in {LAB_FILTERS.find((f) => f.key === filter)?.label || "this group"}
+                    {term ? ` matching “${search.trim()}”` : ""}.{" "}
+                    <button
+                      type="button"
+                      className="sq-clearfilter"
+                      onClick={() => setFilter("all")}
+                    >
+                      Show all
+                    </button>
                   </div>
                 )}
 
-              {/* A filter can land on a section that today has nobody in it, and an
-              empty page with no explanation reads as a fault rather than as an
-              empty filter. */}
-              {!isLoading && filter !== "all" && !filterCounts[filter] && (
-                <div className="empty-note">
-                  Nobody in {LAB_FILTERS.find((f) => f.key === filter)?.label || "this group"}
-                  {term ? ` matching “${search.trim()}”` : ""}.{" "}
-                  <button type="button" className="sq-clearfilter" onClick={() => setFilter("all")}>
-                    Show all
-                  </button>
-                </div>
-              )}
+                {!isLoading && term && !visibleTotal && !doneHere.length && !awaiting.length && (
+                  <div className="empty-note">Nobody matches “{search.trim()}”.</div>
+                )}
 
-              {!isLoading && term && !visibleTotal && !doneHere.length && !awaiting.length && (
-                <div className="empty-note">Nobody matches “{search.trim()}”.</div>
-              )}
-
-              {!isLoading && !term && !unifiedTotal && (
-                <div className="empty-note">
-                  No lab work today — neither a Gini Flow order nor a hospital-lab case. A patient
-                  lands here the moment tests are ordered on the Chief Endocrinologist station, or
-                  the hospital lab registers a case of their own.
-                </div>
-              )}
-            </>
-          )}
+                {!isLoading && !term && !unifiedTotal && (
+                  <div className="empty-note">
+                    No lab work today — neither a Gini Flow order nor a hospital-lab case. A patient
+                    lands here the moment tests are ordered on the Chief Endocrinologist station, or
+                    the hospital lab registers a case of their own.
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {viewingDoc && <PdfViewerModal doc={viewingDoc} onClose={() => setViewingDoc(null)} />}
 
@@ -2694,6 +2763,7 @@ export default function LabRoom({ room = null }) {
         onCancelCaseTest={onCancelCaseTest}
         canCancelTest={canCancelTest}
         onHomeCollect={openHomeForCase}
+        onBill={canBill ? homeBill.open : null}
         onPrintLabels={(caseNo) => setLabelsFor({ kind: "case", caseNo })}
         onToast={showToast}
         date={data?.date}
@@ -2718,6 +2788,7 @@ export default function LabRoom({ room = null }) {
         onCancelAll={onCancelAll}
         canCancelTest={canCancelTest}
         onHomeCollect={openHomeForOrder}
+        onBill={canBill ? homeBill.open : null}
         canManageReport={canFileReport}
         onReplaceReport={onReplaceReport}
         onRemoveReport={onRemoveReport}

@@ -33,6 +33,7 @@ import StationDateFilter, {
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import RxVisitDates from "../../components/giniflow/RxVisitDates";
 
 const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
 
@@ -257,6 +258,7 @@ function Pane({
   reissuing,
   returning,
   busy,
+  onToast,
 }) {
   const { data, isLoading } = useRxPatient(visitId);
   const paneRef = useRef(null);
@@ -433,6 +435,17 @@ function Pane({
                 <p className="dp-hint">{data.counselling.hindi}</p>
                 <p className="dp-hint">{data.counselling.english}</p>
               </div>
+            )}
+
+            {data && (
+              <RxVisitDates
+                key={visitId}
+                visitId={visitId}
+                fromDate={data.visitDate}
+                dates={data.visitDates}
+                readOnly={readOnly}
+                onToast={onToast}
+              />
             )}
 
             {data?.card?.groups?.length > 0 && (
@@ -1040,6 +1053,7 @@ export default function RxStationPage() {
         reissuing={reissue.isPending}
         returning={returnToQueue.isPending}
         busy={explained.isPending}
+        onToast={setToast}
       />
 
       {viewing && (

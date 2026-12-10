@@ -170,3 +170,16 @@ export async function fetchPrintableRx(visitId) {
   }
   throw new Error("The prescription is still being prepared — try Print Rx again in a minute");
 }
+
+export function useSaveRxVisitDates(visitId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body) =>
+      (await api.put(`/api/giniflow/stations/rx/${visitId}/next-visit`, body)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "rx", "patient", visitId] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "follow-up-load"] });
+      queryClient.invalidateQueries({ queryKey: ["ghm", "list"] });
+    },
+  });
+}

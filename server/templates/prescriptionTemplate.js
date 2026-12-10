@@ -633,6 +633,7 @@ function buildPrescriptionHtml(data = {}) {
     monitoringNote = null,
     needsAdmission = false,
     labPlan = null,
+    onlineConsult = null,
     activeMeds = [],
     latestVitals = {},
     prevVitals = {},
@@ -1109,8 +1110,19 @@ function buildPrescriptionHtml(data = {}) {
         )
       : "";
   const labText = /^\d{4}-\d{2}-\d{2}$/.test(labTestDate) ? `on ${dmyDate(labTestDate)}` : "";
+  const onlineConsultDate = String(onlineConsult?.date || "").slice(0, 10);
+  const onlineConsultText = /^\d{4}-\d{2}-\d{2}$/.test(onlineConsultDate)
+    ? [`on ${dmyDate(onlineConsultDate)}`, String(onlineConsult?.note || "").trim()]
+        .filter(Boolean)
+        .join(" — ")
+    : "";
   const showNextVisit =
-    nextVisitDate || testNames.length > 0 || followUpNote || monitoringText || labText;
+    nextVisitDate ||
+    testNames.length > 0 ||
+    followUpNote ||
+    monitoringText ||
+    labText ||
+    onlineConsultText;
   const followUpWithTests = testNames.length ? ` with ${testNames.join(", ")}` : "";
   const nextVisitHtml = showNextVisit
     ? `<div class="rx-fu">
@@ -1127,6 +1139,7 @@ function buildPrescriptionHtml(data = {}) {
         ${followUpNote ? `<div class="rx-fu-note"><b>Instructions:</b> ${escape(followUpNote)}</div>` : ""}
         ${monitoringText ? `<div class="rx-fu-note"><b>Monitoring:</b> ${escape(monitoringText)}</div>` : ""}
         ${labText ? `<div class="rx-fu-note"><b>Lab tests at Gini:</b> ${escape(labText)}</div>` : ""}
+        ${onlineConsultText ? `<div class="rx-fu-note"><b>Online consultation:</b> ${escape(onlineConsultText)}</div>` : ""}
       </div>`
     : "";
 

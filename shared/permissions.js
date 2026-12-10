@@ -390,6 +390,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_BOARD,
     C.GINIFLOW_STATION_LAB,
     C.GINIFLOW_STATION_LAB_COLLECT,
+    C.BILLING_DESK,
     C.GINIFLOW_TEST_CANCEL,
     C.LAB_REPORT_RELEASE_REQUEST,
   ],
@@ -415,6 +416,7 @@ export const ROLE_CAPABILITIES = {
     // out of half of it.
     C.GINIFLOW_STATION_LAB_COLLECT,
     C.GINIFLOW_STATION_LAB_PROCESS,
+    C.BILLING_DESK,
     C.GINIFLOW_TEST_CANCEL,
     C.LAB_TEST_CATALOG,
     C.LAB_ANALYZER_CONFIG,
@@ -491,6 +493,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_BOARD,
     C.GINIFLOW_STATION_LAB,
     C.GINIFLOW_STATION_LAB_COLLECT,
+    C.BILLING_DESK,
     C.GINIFLOW_TEST_CANCEL,
   ],
   [ROLES.RECEPTION]: RECEPTION_CAPABILITIES,
@@ -537,6 +540,7 @@ export const ROLE_CAPABILITIES = {
     // results out onto a chart, which is the lab's own accountability and
     // belongs to lab_admin alone.
     C.GINIFLOW_STATION_LAB_COLLECT,
+    C.BILLING_DESK,
     C.GINIFLOW_STATION_MO,
     C.GINIFLOW_TRIAGE,
     C.GINIFLOW_STATION_RX,
@@ -585,7 +589,8 @@ export const ROLE_CAPABILITIES = {
   ],
   // OBT outbound call team. The ONLY role without PATIENT_CHART: they phone
   // patients to confirm tomorrow's appointment, which needs identity and phone
-  // (PATIENT_READ) but not labs, medications or documents. /find and /ghm reach
+  // (PATIENT_READ) but not labs or medications. Documents open to them only
+  // through OBT_OPS on /api/documents, for the /companion capture page. /find and /ghm reach
   // them through those pages' own any-of gates, not through RECEPTION_OPS, so
   // /opd and the reception inbox stay closed. Doctor roles (consultant/mo) are
   // intentionally excluded from OBT_OPS.

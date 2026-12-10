@@ -27,6 +27,7 @@ export default function PreferredDateCell({
   disabled,
   title,
   onChange,
+  label = "Preferred date",
 }) {
   const queryClient = useQueryClient();
   const today = todayIst();
@@ -100,7 +101,7 @@ export default function PreferredDateCell({
         className={`pref-date__btn${day ? "" : " is-empty"}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Preferred date: ${day ? shortDate(day) : "not set"}. Show ${noun}s booked per date`}
+        aria-label={`${label}: ${day ? shortDate(day) : "not set"}. Show ${noun}s booked per date`}
         disabled={disabled}
         title={title}
         onClick={toggle}
@@ -112,7 +113,7 @@ export default function PreferredDateCell({
         <button
           type="button"
           className="pref-date__clear"
-          aria-label="Clear preferred date"
+          aria-label={`Clear ${label.toLowerCase()}`}
           title="Clear"
           onClick={clear}
         >

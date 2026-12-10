@@ -13,13 +13,20 @@ const PICKER_STYLE = {
   background: "transparent",
 };
 
-export default function StationDateFilter({ date, today, onDate, inline = false }) {
+export default function StationDateFilter({
+  date,
+  today,
+  onDate,
+  inline = false,
+  latest = today,
+  label = "Queue date",
+}) {
   const shown = date || today;
   return (
     <div
       className={`sd-filter${inline ? " sd-filter--inline" : ""}${date ? " is-past" : ""}`}
       role="group"
-      aria-label="Queue date"
+      aria-label={label}
     >
       <button
         type="button"
@@ -34,9 +41,9 @@ export default function StationDateFilter({ date, today, onDate, inline = false 
         <DatePicker
           value={shown}
           onChange={(day) => day && onDate(day)}
-          maxDate={today}
+          maxDate={latest ?? undefined}
           clearable={false}
-          ariaLabel="Queue date"
+          ariaLabel={label}
           yearNav
           style={PICKER_STYLE}
         />
@@ -46,7 +53,7 @@ export default function StationDateFilter({ date, today, onDate, inline = false 
         className="sd-filter__step"
         aria-label="Next day"
         title="Next day"
-        disabled={shown >= today}
+        disabled={Boolean(latest) && shown >= latest}
         onClick={() => onDate(shiftDay(shown, 1))}
       >
         <ChevronRight size={14} aria-hidden="true" />

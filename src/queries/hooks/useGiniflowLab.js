@@ -333,3 +333,74 @@ export const reportHref = (orderId) =>
   `${API_URL}/api/giniflow/stations/lab/${orderId}/report.file?token=${encodeURIComponent(
     localStorage.getItem("gini_auth_token") || "",
   )}`;
+
+const HOME_PLAN_KEY = ["giniflow", "lab", "home-plan"];
+
+export function useHomePlan({ date, q = "" }) {
+  const search = q.trim().length >= 2 ? q.trim() : "";
+  return useQuery({
+    queryKey: [...HOME_PLAN_KEY, date, search],
+    queryFn: async () =>
+      (
+        await api.get("/api/giniflow/stations/lab/home-plan", {
+          params: { date, ...(search ? { q: search } : {}) },
+        })
+      ).data,
+    enabled: Boolean(date),
+    refetchInterval: pollInterval,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev) => prev,
+  });
+}
+
+const useHomePlanMutation = (send) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: HOME_PLAN_KEY });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab", "queue"] });
+    },
+  });
+};
+
+const homePlanUrl = (id, action = "") =>
+  `/api/giniflow/stations/lab/home-plan/${id}${action ? `/${action}` : ""}`;
+
+export const usePatchHomePlan = () =>
+  useHomePlanMutation(async ({ id, ...fields }) => (await api.patch(homePlanUrl(id), fields)).data);
+
+export const useSetHomeCollectionDate = () =>
+  useHomePlanMutation(
+    async ({ id, date }) => (await api.put(homePlanUrl(id, "collection-date"), { date })).data,
+  );
+
+export const useSetHomeRefusal = () =>
+  useHomePlanMutation(
+    async ({ id, refused, reason }) =>
+      (await api.put(homePlanUrl(id, "refusal"), { refused, ...(reason ? { reason } : {}) })).data,
+  );
+
+export const useMarkHomeCollected = () =>
+  useHomePlanMutation(
+    async ({ id, collected, collectedAt }) =>
+      (
+        await api.put(homePlanUrl(id, "collected"), {
+          collected,
+          ...(collectedAt ? { collectedAt } : {}),
+        })
+      ).data,
+  );
+
+export const useOpenHomeVisit = () =>
+  useHomePlanMutation(
+    async ({ id, date }) => (await api.post(homePlanUrl(id, "visit"), { date })).data,
+  );
+
+export function useHomePlanHistory(id, enabled) {
+  return useQuery({
+    queryKey: [...HOME_PLAN_KEY, "history", id],
+    queryFn: async () => (await api.get(homePlanUrl(id, "history"))).data,
+    enabled: Boolean(id) && enabled,
+  });
+}

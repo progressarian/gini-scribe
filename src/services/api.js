@@ -60,6 +60,48 @@ export function notifyIfBlocked(body) {
   return true;
 }
 
+function errorToastMessage(err) {
+  const status = err.response?.status;
+  const body = err.response?.data;
+  if (!err.response) return "Can't reach the server. Check your connection and try again.";
+  if (status >= 500) {
+    const what = typeof body?.context === "string" && body.context.trim();
+    return `${what ? `${what}: something` : "Something"} went wrong on the server. Please try again — if it keeps happening, contact an administrator.`;
+  }
+  const message = typeof body?.error === "string" ? body.error : body?.message;
+  return typeof message === "string" && message.trim()
+    ? message.trim()
+    : "The request could not be completed. Please try again.";
+}
+
+function notifyApiError(err) {
+  if (axios.isCancel(err) || err.code === "ERR_CANCELED") return;
+  if (err.config?.silentError) return;
+  const status = err.response?.status;
+  if (status === 401) return;
+  if (status === 409 && err.response?.data?.reason === "patient_blocked") return;
+  if (err.config?.responseType === "blob" && err.response?.data instanceof Blob) {
+    err.response.data
+      .text()
+      .then((text) => {
+        try {
+          return JSON.parse(text);
+        } catch {
+          return null;
+        }
+      })
+      .then((body) =>
+        showApiError(errorToastMessage({ ...err, response: { ...err.response, data: body } })),
+      );
+    return;
+  }
+  showApiError(errorToastMessage(err));
+}
+
+function showApiError(message) {
+  import("../stores/uiStore.js").then((m) => m.toast(message, "error", 6000));
+}
+
 // Exported so authStore.js's proactive refresh timer can call it directly —
 // see the note there for why a failed proactive refresh can't just swallow
 // the error the way this file's own reactive 401 path used to.
@@ -109,6 +151,7 @@ api.interceptors.response.use(
       }
       forceLogout();
     }
+    notifyApiError(err);
     return Promise.reject(err);
   },
 );
