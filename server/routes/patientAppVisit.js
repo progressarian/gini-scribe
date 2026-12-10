@@ -14,6 +14,8 @@ import {
 } from "../services/patientApp/nextVisit.js";
 import { patientCategory, searchLabCatalog } from "../services/patientApp/labPricing.js";
 import { labStatusFor } from "../services/patientApp/labStatus.js";
+import { trackForPatientToday } from "../services/giniflow/journey.js";
+import { visitFlowForPatientToday } from "../services/patientApp/visitFlow.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
 import pool from "../config/db.js";
@@ -34,6 +36,23 @@ router.get("/patient/app/next-visit/:patientId", async (req, res) => {
     res.json(await nextVisitFor(id));
   } catch (e) {
     sendError(res, e, "Patient next visit");
+  }
+});
+
+// Today's Gini Flow journey (the stops the desk sets on /giniflow/manager), so
+// the patient sees where they are and what comes next without asking anyone.
+// `journey: null` when they have no Gini Flow visit today.
+router.get("/patient/app/visit-journey/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const [journey, flow] = await Promise.all([
+      trackForPatientToday(id),
+      visitFlowForPatientToday(id),
+    ]);
+    res.json({ journey: journey && { ...journey, flow } });
+  } catch (e) {
+    sendError(res, e, "Patient visit journey");
   }
 });
 
