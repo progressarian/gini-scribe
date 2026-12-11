@@ -1,3 +1,9 @@
+import {
+  oneDoctorImport,
+  oneDoctorVisit,
+  twoDoctorVisit,
+} from "../services/giniflow/consultGuard.js";
+import { privateChart } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
@@ -186,7 +192,7 @@ pool
   .catch(() => {});
 
 // GET /api/visit/:patientId — comprehensive visit-page data
-router.get("/visit/:patientId", async (req, res) => {
+router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   // Optional ?appointment_id=<id> tells us exactly which OPD appointment
@@ -1321,7 +1327,7 @@ router.delete("/visit/:patientId/diagnosis/:id", async (req, res) => {
 });
 
 // ── POST /visit/:patientId/medication — Add medication (upsert) ──
-router.post("/visit/:patientId/medication", async (req, res) => {
+router.post("/visit/:patientId/medication", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
@@ -1497,7 +1503,7 @@ router.post("/visit/:patientId/medication", async (req, res) => {
 });
 
 // ── PATCH /visit/:patientId/medication/:id — Edit medication ──
-router.patch("/visit/:patientId/medication/:id", async (req, res) => {
+router.patch("/visit/:patientId/medication/:id", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   const rawId = String(req.params.id || "");
   if (!pid) return res.status(400).json({ error: "Invalid IDs" });
@@ -1755,7 +1761,7 @@ router.patch("/visit/:patientId/medication/:id", async (req, res) => {
 });
 
 // ── PATCH /visit/:patientId/medication/:id/stop — Stop medication ──
-router.patch("/visit/:patientId/medication/:id/stop", async (req, res) => {
+router.patch("/visit/:patientId/medication/:id/stop", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   const rawId = String(req.params.id || "");
   if (!pid) return res.status(400).json({ error: "Invalid IDs" });
@@ -1861,7 +1867,7 @@ router.patch("/visit/:patientId/medication/:id/stop", async (req, res) => {
 // the doctor can decide whether to merge — otherwise the partial unique
 // index on (patient_id, UPPER(COALESCE(pharmacy_match, name))) WHERE is_active
 // would reject the UPDATE.
-router.patch("/visit/:patientId/medication/:id/restart", async (req, res) => {
+router.patch("/visit/:patientId/medication/:id/restart", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   const mid = Number(req.params.id);
   if (!pid || !mid) return res.status(400).json({ error: "Invalid IDs" });
@@ -1987,7 +1993,7 @@ router.patch("/visit/:patientId/medication/:id/restart", async (req, res) => {
 });
 
 // ── DELETE /visit/:patientId/medication/:id — Delete medication permanently ──
-router.delete("/visit/:patientId/medication/:id", async (req, res) => {
+router.delete("/visit/:patientId/medication/:id", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   const rawId = String(req.params.id || "");
   if (!pid) return res.status(400).json({ error: "Invalid IDs" });
@@ -2326,7 +2332,7 @@ router.patch("/visit/:patientId/investigations", async (req, res) => {
 // as a "prescription" document tagged source='scribe'. Called from the paste-
 // notes review modal AFTER the doctor confirms which items to apply, so the PDF
 // reflects what was actually accepted (not the raw AI guess).
-router.post("/visit/:patientId/scribe-prescription", async (req, res) => {
+router.post("/visit/:patientId/scribe-prescription", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
@@ -2432,19 +2438,23 @@ router.post("/visit/:patientId/scribe-prescription", async (req, res) => {
 });
 
 // ── PATCH /visit/:patientId/followup — Update follow-up date on latest consultation ──
-router.patch("/visit/:patientId/followup", validate(visitFollowUpSchema), async (req, res) => {
-  const pid = Number(req.params.patientId);
-  if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
-  try {
-    const { date, notes, labAtGini, labTestDate } = req.body;
-    const followUp = {
-      date,
-      notes: notes || null,
-      lab_at_gini: labAtGini,
-      ...(labAtGini ? { tests_due_date: labTestDate } : {}),
-    };
-    const r = await pool.query(
-      `UPDATE consultations
+router.patch(
+  "/visit/:patientId/followup",
+  oneDoctorVisit,
+  validate(visitFollowUpSchema),
+  async (req, res) => {
+    const pid = Number(req.params.patientId);
+    if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
+    try {
+      const { date, notes, labAtGini, labTestDate } = req.body;
+      const followUp = {
+        date,
+        notes: notes || null,
+        lab_at_gini: labAtGini,
+        ...(labAtGini ? { tests_due_date: labTestDate } : {}),
+      };
+      const r = await pool.query(
+        `UPDATE consultations
        SET con_data = jsonb_set(
              COALESCE(con_data, '{}'::jsonb),
              '{follow_up}',
@@ -2455,24 +2465,25 @@ router.patch("/visit/:patientId/followup", validate(visitFollowUpSchema), async 
          SELECT id FROM consultations WHERE patient_id = $2
          ORDER BY visit_date DESC, created_at DESC LIMIT 1
        ) RETURNING *`,
-      [JSON.stringify(followUp), pid],
-    );
-    if (!r.rows[0]) return res.status(404).json({ error: "No consultation found" });
-    syncAppointmentToGenie(pid, pool).catch((e) =>
-      console.warn("[Visit] Appointment push skipped:", e.message),
-    );
-    res.json(r.rows[0]);
-  } catch (e) {
-    handleError(res, e, "Update follow-up");
-  }
-});
+        [JSON.stringify(followUp), pid],
+      );
+      if (!r.rows[0]) return res.status(404).json({ error: "No consultation found" });
+      syncAppointmentToGenie(pid, pool).catch((e) =>
+        console.warn("[Visit] Appointment push skipped:", e.message),
+      );
+      res.json(r.rows[0]);
+    } catch (e) {
+      handleError(res, e, "Update follow-up");
+    }
+  },
+);
 
 // ── PATCH /visit/:patientId/follow-up-with — set/clear FOLLOW UP WITH text ──
 // Free-text patient instructions for the next visit (fasting / tests to bring
 // / preparations). Lives on consultations.con_data.follow_up_with so the
 // /visit page can show + edit + print it, and the patient's Genie Care tab
 // can mirror it on the upcoming appointment.
-router.patch("/visit/:patientId/follow-up-with", async (req, res) => {
+router.patch("/visit/:patientId/follow-up-with", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
@@ -2875,7 +2886,7 @@ router.post("/visit/:patientId/patient-summary", async (req, res) => {
 });
 
 // PATCH /visit/:patientId/doctor-note — save doctor's note
-router.patch("/visit/:patientId/doctor-note", async (req, res) => {
+router.patch("/visit/:patientId/doctor-note", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   const { note, appointment_id } = req.body;
@@ -2933,7 +2944,7 @@ router.post("/visit/:patientId/parse-text", async (req, res) => {
 // (Genie pushes / markMedicationVisitStatus / scribe-prescription PDF /
 // summary cache invalidation) fire once at the end rather than per row, which
 // is the whole point of the bulk endpoint.
-router.post("/visit/:patientId/clinical-bulk", async (req, res) => {
+router.post("/visit/:patientId/clinical-bulk", oneDoctorImport, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
 
@@ -3356,6 +3367,9 @@ router.patch("/visit/:patientId/medications/reconcile", async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
+    if (await twoDoctorVisit(pool, pid)) {
+      return res.json({ stopped: 0, skipped: "two-doctor-visit" });
+    }
     // Guard: only run the sweep when the latest consultation actually has a
     // prescription — i.e. meds attached OR clinical notes (con_data). An
     // empty/just-opened visit must not deactivate prior meds.
@@ -3725,7 +3739,7 @@ router.delete("/visit/:patientId/goal/:id", async (req, res) => {
 // same visitPayload the client uses for the Rx preview, uploads it to Supabase
 // storage, and saves a `documents` row tagged source='visit' so the patient
 // record (and Genie app) shows the finalised prescription.
-router.post("/visit/:patientId/complete", async (req, res) => {
+router.post("/visit/:patientId/complete", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {
@@ -3749,7 +3763,7 @@ router.post("/visit/:patientId/complete", async (req, res) => {
 });
 
 // ── POST /visit/:patientId/prescription/regenerate — rebuild auto-generated Rx ──
-router.post("/visit/:patientId/prescription/regenerate", async (req, res) => {
+router.post("/visit/:patientId/prescription/regenerate", oneDoctorVisit, async (req, res) => {
   const pid = Number(req.params.patientId);
   if (!pid) return res.status(400).json({ error: "Invalid patient ID" });
   try {

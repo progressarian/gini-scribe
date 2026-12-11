@@ -48,6 +48,7 @@ import {
   paise,
   rupeesFromPaise,
 } from "../../../shared/labPayment.js";
+import { twoConsultSql } from "./visitConsults.js";
 import { directConsultSql, sqlKey } from "../../../shared/directConsult.js";
 import { ORDERED_AFTER_CONSULT_SQL } from "../billing/afterConsult.js";
 import { HELD_ORDER_SQL } from "./cancelHold.js";
@@ -894,6 +895,7 @@ export const ARRIVAL_SELECT = `
          ${QUEUE_TOKEN_SQL("v", "adoc")} AS token_no,
          COALESCE(asd.short_name, asd.name) AS assigned_sd_name,
          COALESCE(adoc.short_name, adoc.name) AS assigned_doctor_name,
+         ${twoConsultSql("v")} AS two_consults,
          (${directConsultSql("ap.doctor_name")} OR COALESCE(adoc.direct_consult, FALSE))
            AS direct_consult,
          ARRAY(
@@ -1046,7 +1048,8 @@ export const shapeArrival = (r, now) => ({
   assignedDoctorId: r.assigned_doctor_id || null,
   assignedDoctorName: r.assigned_doctor_name || null,
   token: r.token_no ?? null,
-  consultsDirect: r.direct_consult,
+  consultsDirect: r.direct_consult && !r.two_consults,
+  twoConsults: !!r.two_consults,
   otherDoctors: r.other_doctors || [],
   samplesOnly: !!r.lab_only,
   awaitsAppointment: r.awaits_appointment

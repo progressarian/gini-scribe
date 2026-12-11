@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite } from "./consultScope.js";
+import { itemKey, keysHeldByOther } from "./consultMedicines.js";
 import { stripFormPrefix, canonicalMedKey } from "../medication/normalize.js";
 import {
   SLOT_ORDER,
@@ -11,6 +13,7 @@ import {
   adoptChartOrder,
   CHART_ORDER_SQL,
   orderChartMedicines,
+  rxOrderManual,
 } from "../medication/rxOrder.js";
 
 export const TIMING_CATEGORIES = [
@@ -71,10 +74,12 @@ const withStock = async (items, db) => {
 
 export async function getDraft(visitId, db = pool) {
   const { rows: visit } = await db.query(
-    `SELECT patient_id, current_status, rx_order_manual FROM giniflow_visits WHERE id = $1`,
+    `SELECT patient_id, current_status, visit_date::text AS visit_date
+       FROM giniflow_visits WHERE id = $1`,
     [visitId],
   );
   if (!visit.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  const key = await consultKey(db, visitId);
 
   const [
     { rows: items },
@@ -94,7 +99,7 @@ export async function getDraft(visitId, db = pool) {
                 OR EXISTS (SELECT 1 FROM pharmacy_bill_med_outcomes o
                             WHERE o.medication_id = giniflow_rx_items.source_medication_id)
               ) AS pharmacy_history
-         FROM giniflow_rx_items WHERE visit_id = $1 ORDER BY sort_order, created_at`,
+         FROM giniflow_rx_items WHERE visit_id = $1${key.only()} ORDER BY sort_order, created_at`,
       [visitId],
     ),
     db.query(
@@ -103,7 +108,7 @@ export async function getDraft(visitId, db = pool) {
               m.form, m.drug_class, m.clinical_note, m.med_group, m.when_to_take, m.sort_order,
               m.change_type, hold.hold_until, hold.resume_on::text AS resume_on,
               hold.hold_reason
-         FROM medications m
+         FROM ${key.chart} m
          ${LAST_HOLD_JOIN}
         WHERE m.patient_id = $1 AND m.is_active = true AND m.external_doctor IS NULL
         ORDER BY ${CHART_ORDER_SQL}`,
@@ -128,8 +133,9 @@ export async function getDraft(visitId, db = pool) {
       `SELECT name AS medicine_name, stopped_date::text AS stopped_on, stop_reason, prescriber
          FROM medications
         WHERE patient_id = $1 AND is_active = false
+          AND ($2::date IS NULL OR stopped_date < $2::date)
         ORDER BY stopped_date DESC NULLS LAST LIMIT 12`,
-      [visit[0].patient_id],
+      [visit[0].patient_id, key.id ? visit[0].visit_date : null],
     ),
   ]);
 
@@ -144,7 +150,7 @@ export async function getDraft(visitId, db = pool) {
     lastUpdated: lastUpdatedRows[0]?.last_updated || null,
     stopped: stoppedRows,
     started: items.length > 0,
-    orderManual: !!visit[0].rx_order_manual,
+    orderManual: await rxOrderManual(visitId, db),
   };
 }
 
@@ -180,23 +186,24 @@ export const SEEDED_SLOTS = `COALESCE(
 )`;
 
 export async function seedDraftOn(client, visitId) {
+  const key = await consultKeyToWrite(client, visitId);
   const { rows: existing } = await client.query(
-    `SELECT count(*)::int AS n FROM giniflow_rx_items WHERE visit_id = $1`,
+    `SELECT count(*)::int AS n FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`,
     [visitId],
   );
   if (existing[0].n > 0) return { seeded: 0, reason: "draft already started" };
 
   const { rows } = await client.query(
     `INSERT INTO giniflow_rx_items
-         (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
+         (visit_id${key.column}, source_medication_id, medicine_name, pharmacy_match, composition, dose,
           frequency, timing, timing_category, timing_categories, time_of_day, times_of_day,
           route, form, drug_class, reason, change_type, sort_order)
-       SELECT $1, m.id, m.name, m.pharmacy_match, m.composition, m.dose,
-              m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
+       SELECT $1${key.value}, (SELECT live.id FROM medications live WHERE live.id = m.id),
+              m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
               m.time_of_day, m.times_of_day, m.route, m.form,
               m.drug_class, m.clinical_note, 'continued',
               row_number() OVER (ORDER BY ${CHART_ORDER_SQL})
-         FROM medications m
+         FROM ${key.chart} m
          JOIN giniflow_visits v ON v.id = $1
         WHERE m.patient_id = v.patient_id AND m.is_active = true AND m.external_doctor IS NULL
        RETURNING id`,
@@ -284,10 +291,11 @@ export async function decideItem(itemId, { status, note = null }, actorId = null
 }
 
 export async function approvePendingItems(client, visitId, actorId = null) {
+  const key = await consultKeyToWrite(client, visitId);
   const { rowCount } = await client.query(
     `UPDATE giniflow_rx_items
         SET approval_status = 'approved', decided_by = $2, decided_at = NOW(), updated_at = NOW()
-      WHERE visit_id = $1 AND approval_status = 'pending'`,
+      WHERE visit_id = $1${key.only()} AND approval_status = 'pending'`,
     [visitId, actorId],
   );
   return rowCount;
@@ -297,10 +305,11 @@ export async function addItem(visitId, item, db = pool) {
   const n = normaliseItem(item);
   const proposedBy = item.proposedBy ?? null;
   const approvalStatus = proposedBy ? "pending" : null;
+  const key = await consultKeyToWrite(db, visitId);
 
   const { rows: clash } = await db.query(
     `SELECT id, medicine_name, change_type FROM giniflow_rx_items
-      WHERE visit_id = $1 AND change_type <> 'stopped'
+      WHERE visit_id = $1${key.only()} AND change_type <> 'stopped'
         AND UPPER(COALESCE(pharmacy_match, medicine_name)) = UPPER($2)
       LIMIT 1`,
     [visitId, n.pharmacyMatch || n.name],
@@ -316,13 +325,14 @@ export async function addItem(visitId, item, db = pool) {
 
   const { rows } = await db.query(
     `INSERT INTO giniflow_rx_items
-       (visit_id, source_medication_id, medicine_name, pharmacy_match, composition, dose,
+       (visit_id${key.column}, source_medication_id, medicine_name, pharmacy_match, composition, dose,
         previous_dose, frequency, timing, timing_category, timing_categories, time_of_day,
         route, form, duration, reason, patient_instruction, change_type, drug_class,
         proposed_by, approval_status, times_of_day, sort_order)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$21::text[],$11::time,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+     VALUES ($1${key.value},$2,$3,$4,$5,$6,$7,$8,$9,$10,$21::text[],$11::time,$12,$13,$14,$15,$16,$17,$18,$19,$20,
              $22::text[],
-             COALESCE((SELECT MAX(sort_order) + 1 FROM giniflow_rx_items WHERE visit_id = $1), 1))
+             COALESCE((SELECT MAX(sort_order) + 1 FROM giniflow_rx_items
+                        WHERE visit_id = $1${key.only()}), 1))
      RETURNING ${ITEM_COLUMNS}`,
     [
       visitId,
@@ -432,7 +442,8 @@ export async function deleteItemPermanently(itemId, actorId = null, db = pool) {
   try {
     await client.query("BEGIN");
     const { rows } = await client.query(
-      `SELECT i.id, i.visit_id, i.medicine_name, m.id AS medication_id, v.patient_id
+      `SELECT i.id, i.visit_id, i.medicine_name, i.pharmacy_match, m.id AS medication_id,
+              v.patient_id, to_jsonb(i)->>'consult_id' AS consult_id
          FROM giniflow_rx_items i
          JOIN giniflow_visits v ON v.id = i.visit_id
          LEFT JOIN medications m
@@ -442,7 +453,9 @@ export async function deleteItemPermanently(itemId, actorId = null, db = pool) {
       [itemId],
     );
     if (!rows.length) throw Object.assign(new Error("Draft row not found"), { status: 404 });
-    const { medication_id: medicationId, visit_id: visitId, patient_id: patientId } = rows[0];
+    const { visit_id: visitId, patient_id: patientId, consult_id: consultId } = rows[0];
+    const held = await keysHeldByOther(client, visitId, consultId);
+    const medicationId = held.has(itemKey(rows[0])) ? null : rows[0].medication_id;
 
     await client.query(`DELETE FROM giniflow_rx_items WHERE id = $1`, [itemId]);
     if (medicationId) {
@@ -489,7 +502,10 @@ export async function pauseItem(
             resume_on = CASE
               WHEN $3 = 'date' THEN CURRENT_DATE + ($2::int * 7)
               WHEN $3 = 'next_visit' THEN (SELECT cp.next_visit_date FROM giniflow_care_plans cp
-                                             WHERE cp.visit_id = i.visit_id)
+                                             WHERE cp.visit_id = i.visit_id
+                                               AND (to_jsonb(cp)->>'consult_id')
+                                                   IS NOT DISTINCT FROM (to_jsonb(i)->>'consult_id')
+                                             LIMIT 1)
               END,
             updated_at = NOW()
       WHERE i.id = $1 RETURNING ${ITEM_COLUMNS}`,

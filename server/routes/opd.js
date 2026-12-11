@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
+import { oneDoctorFinish, oneDoctorPrep } from "../services/giniflow/consultGuard.js";
+import { privateDocumentList } from "../services/giniflow/consultPrivacy.js";
 import { LIVE_LAB_CASE_SQL } from "../services/giniflow/testsHold.js";
 import { handleError } from "../utils/errorHandler.js";
 import {
@@ -812,7 +814,7 @@ router.get("/opd/appointments-range", async (req, res) => {
 });
 
 // ── GET /api/opd/patient-docs/:patientId — OPD-uploaded documents ────────────
-router.get("/opd/patient-docs/:patientId", async (req, res) => {
+router.get("/opd/patient-docs/:patientId", privateDocumentList("patientId"), async (req, res) => {
   try {
     // Clean up orphan pending docs (doc row exists but file never made it
     // to storage because the user refreshed mid-upload). Same rule as
@@ -830,7 +832,8 @@ router.get("/opd/patient-docs/:patientId", async (req, res) => {
       .catch(() => {});
 
     const { rows } = await pool.query(
-      `SELECT id, doc_type, title, file_name, doc_date, source, notes, storage_path, extracted_data, created_at
+      `SELECT id, doc_type, title, file_name, doc_date, source, notes, storage_path, extracted_data,
+              consultation_id, created_at
          FROM documents
         WHERE patient_id = $1
         ORDER BY created_at DESC`,
@@ -961,7 +964,7 @@ router.post(
 
 // ── PATCH /api/appointments/:id — status / category / doctor ─────────────────
 // When status → "seen", creates a consultation and links all OPD data
-router.patch("/appointments/:id", async (req, res) => {
+router.patch("/appointments/:id", oneDoctorFinish, async (req, res) => {
   const client = await pool.connect();
   try {
     const { status, category, doctor_name } = req.body;
@@ -1317,7 +1320,7 @@ router.post("/appointments/:id/biomarkers", async (req, res) => {
 });
 
 // ── POST /api/appointments/:id/compliance ─────────────────────────────────────
-router.post("/appointments/:id/compliance", async (req, res) => {
+router.post("/appointments/:id/compliance", oneDoctorPrep, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

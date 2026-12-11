@@ -21,7 +21,7 @@ export default function ConsultChoiceControl({ visitId, steps, visitStatus, pati
   }, [doctorsList, fetchDoctorsList]);
   const doctor = (doctorsList || []).find((d) => d.id === patient.assignedDoctorId);
   const current = consultChoiceOf(steps);
-  if (!doctor?.chief_step || patient.consultsDirect || !current) return null;
+  if (!doctor?.chief_step || patient.consultsDirect || patient.twoConsults || !current) return null;
 
   const change = async (choice) => {
     setDone("");

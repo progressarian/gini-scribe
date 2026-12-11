@@ -1,3 +1,4 @@
+import { privateChart } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
@@ -306,7 +307,7 @@ router.get("/patients/genie-lookup", async (req, res) => {
   }
 });
 
-router.get("/patients/:id", async (req, res) => {
+router.get("/patients/:id", privateChart("id"), async (req, res) => {
   cleanOrphanDocsForPatient(req.params.id).catch(() => {});
   try {
     const { id } = req.params;

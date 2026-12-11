@@ -283,7 +283,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const onlineChoice = visitType?.for_online
     ? onlineConsultChoice(!arrival.consultsDirect && bookedDoctor?.chief_step === true)
     : null;
-  const planChoice = onlineChoice || consultChoice;
+  const planChoice = onlineChoice || (arrival.twoConsults ? "both" : consultChoice);
   // Answers to the template's conditions. Only the keys this type's template
   // actually uses ever appear, and every one starts true: the journey a desk
   // sees on open is the journey they saw before this gate existed, and saying
@@ -468,7 +468,11 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   );
   const choiceKeepsConsult = (choice) => consultSteps.some((p) => keepsForChoice(p, choice));
   const showConsultChoice =
-    seesChiefOnly && !visitType?.for_online && !samplesOnly && consultSteps.length > 0;
+    seesChiefOnly &&
+    !arrival.twoConsults &&
+    !visitType?.for_online &&
+    !samplesOnly &&
+    consultSteps.length > 0;
 
   useEffect(() => {
     if (consultChoice !== "both" && consultSteps.length && !choiceKeepsConsult(consultChoice))
@@ -692,6 +696,13 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
             )}
             {billNote(bill, billLoading) && (
               <div className="dp-hint">{billNote(bill, billLoading)}</div>
+            )}
+            {arrival.twoConsults && !visitType?.for_online && !samplesOnly && (
+              <div className="dp-hint" role="status">
+                Booked with two doctors today: {arrival.assignedDoctorName}
+                {arrival.otherDoctors?.length ? ` and ${arrival.otherDoctors.join(", ")}` : ""}.
+                Both consultations are on this journey.
+              </div>
             )}
             {showConsultChoice && (
               <ConsultTypePicker

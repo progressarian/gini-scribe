@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { consultKey } from "./consultScope.js";
+import { consultsOf, statusForSide } from "./visitConsults.js";
 import {
   applyPatientRxParameterOrder,
   buildRxParameterTable,
@@ -32,11 +34,20 @@ async function visitContext(db, visitId, station = "doctor", editorId = null) {
     [visitId],
   );
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  const key = await consultKey(db, visitId);
+  const pair = await consultsOf(db, visitId);
+  const consult = pair?.[key.side];
+  if (consult) {
+    rows[0].editing_by = consult.editing_by;
+    rows[0].appointment_id = consult.appointment_id ?? rows[0].appointment_id;
+    rows[0].current_status = statusForSide(rows[0].current_status, pair, key.side);
+  }
   const editing =
     editorId != null &&
     rows[0].editing_by != null &&
     Number(rows[0].editing_by) === Number(editorId);
-  const finalized = LOCKED_STATUSES.includes(rows[0].current_status) && !editing;
+  const finalized =
+    (consult?.status === "done" || LOCKED_STATUSES.includes(rows[0].current_status)) && !editing;
   const notWithChief = station === "mo" && rows[0].current_status !== CHIEF_STATUS && !editing;
   return { ...rows[0], finalized, notWithChief, locked: finalized || notWithChief };
 }

@@ -2,6 +2,15 @@ import pool from "../../config/db.js";
 import { firstDateWithRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { advanceStatus } from "./statusEngine.js";
+import { finishConsultIn } from "./consultFinish.js";
+import { assertSideMayStart, consultsOf } from "./visitConsults.js";
+import { atSide, consultKey, consultKeyToWrite, currentSide } from "./consultScope.js";
+import {
+  itemKey,
+  keepStartingMedicines,
+  keysHeldByOther,
+  saveConsultMedicines,
+} from "./consultMedicines.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
 import { referralsForVisit, generateLetter } from "./referralsStation.js";
@@ -24,13 +33,14 @@ const DOCTOR_FINALIZE_FROM = [
 ];
 
 export async function pendingProposalCount(visitId, db = pool) {
+  const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT (SELECT count(*) FROM giniflow_rx_proposals
-              WHERE visit_id = $1 AND status = 'proposed')
+              WHERE visit_id = $1${key.only()} AND status = 'proposed')
           + (SELECT count(*) FROM giniflow_rx_items
-              WHERE visit_id = $1 AND approval_status = 'pending')
+              WHERE visit_id = $1${key.only()} AND approval_status = 'pending')
           + (SELECT count(*) FROM giniflow_plan_suggestions
-              WHERE visit_id = $1 AND status = 'proposed') AS n`,
+              WHERE visit_id = $1${key.only()} AND status = 'proposed') AS n`,
     [visitId],
   );
   return Number(rows[0].n);
@@ -58,12 +68,13 @@ const conflictValue = (column, replace) =>
 
 export async function writeMedicines(
   client,
-  { patientId, consultationId, visitDate, items, replace = false },
+  { patientId, consultationId, visitDate, items, replace = false, heldByOther = new Set() },
 ) {
   // ── 2. Medicines ─────────────────────────────────────────────────────────
-  const stopped = items.filter((i) => i.change_type === "stopped");
+  const held = (i) => heldByOther.has(itemKey(i));
+  const stopped = items.filter((i) => i.change_type === "stopped" && !held(i));
   const active = items.filter((i) => DISPENSABLE.includes(i.change_type));
-  const paused = items.filter((i) => i.change_type === "paused");
+  const paused = items.filter((i) => i.change_type === "paused" && !held(i));
   if (stopped.length) {
     await client.query(
       `DELETE FROM medications old
@@ -190,9 +201,10 @@ export async function writeMedicines(
 }
 
 async function labPlanProblemFor(client, visitId, visitDate) {
+  const key = await consultKey(client, visitId);
   const { rows } = await client.query(
     `SELECT lab_at_gini, lab_test_date::text AS lab_test_date
-       FROM giniflow_care_plans WHERE visit_id = $1`,
+       FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`,
     [visitId],
   );
   return labPlanProblem({
@@ -202,10 +214,26 @@ async function labPlanProblemFor(client, visitId, visitDate) {
   });
 }
 
-export async function finalizeConsult(
+async function finalizingSide(db, visitId, { closedBySd, prescriberId }) {
+  if (closedBySd) return "chief";
+  const pair = await consultsOf(db, visitId);
+  if (pair?.chief.doctor_id === prescriberId) return "chief";
+  return pair ? (currentSide() ?? "sd") : "sd";
+}
+
+export async function finalizeConsult(visitId, actorId = null, db = pool, options = {}) {
+  const side = await finalizingSide(db, visitId, {
+    closedBySd: options.closedBySd,
+    prescriberId: options.consultantId ?? actorId,
+  });
+  return atSide(side, () => finalizeSide(side, visitId, actorId, db, options));
+}
+
+async function finalizeSide(
+  side,
   visitId,
-  actorId = null,
-  db = pool,
+  actorId,
+  db,
   {
     closedBySd = false,
     requireNextVisit = false,
@@ -236,6 +264,14 @@ export async function finalizeConsult(
     ) {
       throw Object.assign(new Error("This consultation is already finalized"), { status: 409 });
     }
+
+    const pair = await consultsOf(client, visitId);
+    const prescriberId = consultantId ?? actorId;
+    const key = await consultKeyToWrite(client, visitId, side);
+    assertSideMayStart(visit.current_status, pair, side);
+    const consult = pair?.[side] ?? null;
+    const signedBy = consult?.doctor_id ?? prescriberId;
+    const appointmentId = consult?.appointment_id ?? visit.appointment_id;
 
     const allowed = closedBySd
       ? ["with_sd"]
@@ -277,7 +313,7 @@ export async function finalizeConsult(
 
     if (requireNextVisit) {
       const { rows: plan } = await client.query(
-        `SELECT next_visit_date FROM giniflow_care_plans WHERE visit_id = $1`,
+        `SELECT next_visit_date FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`,
         [visitId],
       );
       if (!plan[0]?.next_visit_date) {
@@ -299,7 +335,8 @@ export async function finalizeConsult(
     }
 
     const { rows: items } = await client.query(
-      `SELECT * FROM giniflow_rx_items WHERE visit_id = $1 ORDER BY sort_order, created_at`,
+      `SELECT * FROM giniflow_rx_items
+        WHERE visit_id = $1${key.only()} ORDER BY sort_order, created_at`,
       [visitId],
     );
 
@@ -310,44 +347,59 @@ export async function finalizeConsult(
       [
         visit.patient_id,
         visit.visit_date,
-        consultantId ?? actorId,
-        consultantId && consultantId !== actorId ? actorId : null,
+        signedBy,
+        signedBy && signedBy !== actorId ? actorId : null,
       ],
     );
     const consultationId = consultRows[0].id;
 
+    if (key.id) {
+      await keepStartingMedicines(client, visitId);
+      await saveConsultMedicines(client, { visitId, consultId: key.id, items });
+    }
     const { active, stopped, paused } = await writeMedicines(client, {
       patientId: visit.patient_id,
       consultationId,
       visitDate: visit.visit_date,
       items,
+      heldByOther: await keysHeldByOther(client, visitId, key.id),
     });
 
     // ── 4. Status ────────────────────────────────────────────────────────────
     const actorRole = closedBySd ? "mo_sd" : "doctor";
-    await advanceStatus(client, {
+    const { remaining } = await finishConsultIn(client, {
       visitId,
-      toStatus: "doctor_done",
+      side,
+      source: "scribe",
       actorRole,
       actorId,
-      allowSkip: closedBySd || doctorDecides,
-      meta: {
-        source: "consult_finalize",
-        consultation_id: consultationId,
-        medicines: active.length,
-        stopped: stopped.length,
-        ...(closedBySd ? { closed_by_sd: true } : {}),
-      },
+      consultationId,
     });
-    await advanceStatus(client, {
-      visitId,
-      toStatus: "rx_pending",
-      actorRole,
-      actorId,
-      meta: { source: "consult_finalize", ...(closedBySd ? { closed_by_sd: true } : {}) },
-    });
+    if (!remaining) {
+      await advanceStatus(client, {
+        visitId,
+        toStatus: "doctor_done",
+        actorRole,
+        actorId,
+        allowSkip: closedBySd || doctorDecides,
+        meta: {
+          source: "consult_finalize",
+          consultation_id: consultationId,
+          medicines: active.length,
+          stopped: stopped.length,
+          ...(closedBySd ? { closed_by_sd: true } : {}),
+        },
+      });
+      await advanceStatus(client, {
+        visitId,
+        toStatus: "rx_pending",
+        actorRole,
+        actorId,
+        meta: { source: "consult_finalize", ...(closedBySd ? { closed_by_sd: true } : {}) },
+      });
+    }
 
-    await client.query(`DELETE FROM giniflow_rx_items WHERE visit_id = $1`, [visitId]);
+    await client.query(`DELETE FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`, [visitId]);
 
     await client.query("COMMIT");
 
@@ -367,11 +419,11 @@ export async function finalizeConsult(
       )
       .catch((e) => console.warn("[giniflow finalize] referral letters failed:", e?.message));
 
-    buildVisitPayloadFromDb(patientId, { appointmentId: visit.appointment_id })
+    buildVisitPayloadFromDb(patientId, { appointmentId })
       .then((payload) => {
         if (!payload) return null;
         return savePrescriptionForVisit(patientId, payload, {
-          appointmentId: visit.appointment_id,
+          appointmentId,
           consultationId,
           source: "visit",
         });
@@ -384,6 +436,7 @@ export async function finalizeConsult(
       medicines: active.length,
       stopped: stopped.length,
       paused: paused.length,
+      nextDoctor: remaining?.name ?? null,
     };
   } catch (e) {
     await client.query("ROLLBACK");
@@ -394,11 +447,13 @@ export async function finalizeConsult(
 }
 
 export async function fastPathFinalize(visitId, actorId = null, db = pool, { consultantId } = {}) {
+  const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT v.category, v.current_status,
             (SELECT count(*)::int FROM giniflow_rx_items i
-              WHERE i.visit_id = v.id AND i.change_type <> 'stopped') AS medicines,
-            (SELECT next_visit_date FROM giniflow_care_plans c WHERE c.visit_id = v.id)
+              WHERE i.visit_id = v.id${key.only("i")} AND i.change_type <> 'stopped') AS medicines,
+            (SELECT next_visit_date FROM giniflow_care_plans c
+              WHERE c.visit_id = v.id${key.only("c")} LIMIT 1)
               AS next_visit_date
        FROM giniflow_visits v WHERE v.id = $1`,
     [visitId],
@@ -461,9 +516,10 @@ export async function fastPathFinalize(visitId, actorId = null, db = pool, { con
 }
 
 export async function finalizePreview(visitId, db = pool) {
+  const key = await consultKey(db, visitId);
   const { rows: items } = await db.query(
     `SELECT medicine_name, change_type, pharmacy_match FROM giniflow_rx_items
-      WHERE visit_id = $1 ORDER BY sort_order`,
+      WHERE visit_id = $1${key.only()} ORDER BY sort_order`,
     [visitId],
   );
   const { rows: orders } = await db.query(
@@ -479,14 +535,14 @@ export async function finalizePreview(visitId, db = pool) {
     `SELECT i.medicine_name FROM giniflow_rx_items r
        JOIN pharmacy_inventory i
          ON UPPER(i.medicine_name) = UPPER(COALESCE(r.pharmacy_match, r.medicine_name))
-      WHERE r.visit_id = $1 AND i.stock_qty = 0`,
+      WHERE r.visit_id = $1${key.only("r")} AND i.stock_qty = 0`,
     [visitId],
   );
 
   const { rows: plan } = await db.query(
     `SELECT next_visit_date::text AS next_visit_date, lab_at_gini,
             lab_test_date::text AS lab_test_date
-       FROM giniflow_care_plans WHERE visit_id = $1`,
+       FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`,
     [visitId],
   );
 
@@ -523,22 +579,23 @@ export async function finalizePreview(visitId, db = pool) {
 export async function finalizeCheck(visitId, db = pool) {
   const { rows: visit } = await db.query(`SELECT 1 FROM giniflow_visits WHERE id = $1`, [visitId]);
   if (!visit.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+  const key = await consultKey(db, visitId);
   const [preview, { rows }] = await Promise.all([
     finalizePreview(visitId, db),
     db.query(
       `SELECT
          (SELECT count(*)::int FROM giniflow_rx_proposals
-           WHERE visit_id = $1 AND status = 'proposed') AS rx_proposals,
+           WHERE visit_id = $1${key.only()} AND status = 'proposed') AS rx_proposals,
          (SELECT count(*)::int FROM giniflow_rx_items
-           WHERE visit_id = $1 AND approval_status = 'pending') AS rx_rows,
+           WHERE visit_id = $1${key.only()} AND approval_status = 'pending') AS rx_rows,
          ARRAY(SELECT field FROM giniflow_plan_suggestions
-                WHERE visit_id = $1 AND status = 'proposed' AND field <> 'next_visit'
+                WHERE visit_id = $1${key.only()} AND status = 'proposed' AND field <> 'next_visit'
                 ORDER BY field) AS suggestions,
          (SELECT value ->> 'date' FROM giniflow_plan_suggestions
-           WHERE visit_id = $1 AND status = 'proposed' AND field = 'next_visit'
+           WHERE visit_id = $1${key.only()} AND status = 'proposed' AND field = 'next_visit'
            ORDER BY created_at DESC LIMIT 1) AS suggested_next_visit,
          (SELECT value FROM giniflow_plan_suggestions
-           WHERE visit_id = $1 AND status = 'proposed' AND field = 'next_visit'
+           WHERE visit_id = $1${key.only()} AND status = 'proposed' AND field = 'next_visit'
            ORDER BY created_at DESC LIMIT 1) AS suggested_plan`,
       [visitId],
     ),

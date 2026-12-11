@@ -17,6 +17,7 @@ import {
   BOOKING_STATUSES,
   TEST_STEP_STATUSES,
 } from "../../../shared/giniflowStatus.js";
+import { consultsOf } from "../giniflow/visitConsults.js";
 import { getSlaConfig } from "../giniflow/board.js";
 import { getVisitTimeline } from "../giniflow/visitTimeline.js";
 
@@ -92,7 +93,10 @@ function stepRow(step, all, now) {
   };
 }
 
-function stillToCome(data, steps, budgetFor) {
+const chiefStillWaiting = (pair, status) =>
+  pair?.chief.status === "waiting" && ["ready_for_doctor", "with_doctor"].includes(status);
+
+function stillToCome(data, steps, budgetFor, pair) {
   const visit = data.visit;
   const journeyStops = (data.journeySteps || [])
     .filter((s) => s.status !== "skipped")
@@ -150,13 +154,20 @@ function stillToCome(data, steps, budgetFor) {
   const reports = data.reportsPending
     ? [{ key: "reports_pending", label: STATUS_LABEL.results_received, budget_min: null }]
     : [];
-  return [...beforeNow, ...reports, ...chiefReview, ...projected].map(
+  const otherDoctor = chiefStillWaiting(pair, visit.current_status)
+    ? [{ key: "with_sd", label: STATUS_LABEL.with_sd, budget_min: budgetFor("with_sd") }]
+    : [];
+  return [...beforeNow, ...reports, ...chiefReview, ...otherDoctor, ...projected].map(
     ({ key, label, budget_min }) => ({ key, label, budget_min }),
   );
 }
 
 export async function visitFlowFor(visitId) {
-  const [data, sla] = await Promise.all([getVisitTimeline(visitId), getSlaConfig()]);
+  const [data, sla, pair] = await Promise.all([
+    getVisitTimeline(visitId),
+    getSlaConfig(),
+    consultsOf(pool, visitId),
+  ]);
   if (!data) return null;
   const now = new Date(data.serverTime).getTime();
   const visit = data.visit;
@@ -201,7 +212,7 @@ export async function visitFlowFor(visitId) {
       at: s.enteredAt,
     })),
     steps: rows,
-    to_come: finished ? [] : stillToCome(data, steps, budgetFor),
+    to_come: finished ? [] : stillToCome(data, steps, budgetFor, pair),
   };
 }
 

@@ -85,6 +85,16 @@ function ReasonNote({ item, saved, required, disabled, onSave, onCancel }) {
   );
 }
 
+const prescribersText = (prescribers) =>
+  prescribers.length === 1
+    ? prescribers[0].doctorName
+    : `Both doctors — ${prescribers
+        .map(
+          (p) =>
+            `${p.doctorName}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
+        )
+        .join(" | ")}`;
+
 export default function RxPrescriptionPanel({ data, bill, busy, openPicker }) {
   const save = useSaveRxOutcomes();
   const request = useRequestRxMedicine();
@@ -199,6 +209,9 @@ export default function RxPrescriptionPanel({ data, bill, busy, openPicker }) {
                     <td data-label="Prescribed">
                       <span className="phs-item">{item.medicine_name}</span>
                       <span className="phs-meta">{rxText(item)}</span>
+                      {item.prescribed_by?.length ? (
+                        <span className="phs-meta">{prescribersText(item.prescribed_by)}</span>
+                      ) : null}
                       {item.last_given_on ? (
                         <span className="phs-meta prx-rx__last">
                           <History size={12} aria-hidden="true" />

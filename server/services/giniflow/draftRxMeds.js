@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { visitForAppointment } from "./consultScope.js";
 
 export const DISPENSABLE = ["continued", "changed", "new"];
 
@@ -7,7 +8,7 @@ const keyOf = (name, pharmacyMatch) =>
     .trim()
     .toUpperCase();
 
-const draftFields = (item) => ({
+export const draftFields = (item) => ({
   name: item.medicine_name,
   pharmacy_match: item.pharmacy_match,
   composition: item.composition,
@@ -29,15 +30,15 @@ const withoutEmpty = (fields) =>
   Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null && v !== ""));
 
 export async function appointmentRxItems(appointmentId, db = pool) {
-  if (!appointmentId) return [];
+  const visit = await visitForAppointment(db, appointmentId);
+  if (!visit) return [];
   const { rows } = await db.query(
     `SELECT i.medicine_name, i.pharmacy_match, i.change_type, i.hold_until,
             i.resume_on::text AS resume_on
        FROM giniflow_rx_items i
-       JOIN giniflow_visits v ON v.id = i.visit_id
-      WHERE v.appointment_id = $1
+      WHERE i.visit_id = $1${visit.key.only("i")}
       ORDER BY i.sort_order, i.created_at`,
-    [appointmentId],
+    [visit.visitId],
   );
   return rows;
 }

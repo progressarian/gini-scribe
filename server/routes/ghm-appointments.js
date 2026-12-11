@@ -1,3 +1,4 @@
+import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { holdIfOverLimit } from "../services/slots/capacityGuard.js";
@@ -73,7 +74,7 @@ import { assertOnlineRoom } from "../services/giniflow/followUpLoad.js";
 import {
   ONLINE_CONSULT_COL,
   saveVisitDates,
-  visitIdForAppointment,
+  visitOfAppointment,
 } from "../services/giniflow/visitDates.js";
 import { validate } from "../middleware/validate.js";
 import { ghmOnlineConsultSchema } from "../schemas/index.js";
@@ -2264,16 +2265,18 @@ router.patch(
       const holder = await heldByOther(req, req.params.id);
       if (holder) return res.status(409).json({ error: lockedBy(holder) });
       const id = Number(req.params.id);
-      const visitId = Number.isInteger(id) && id > 0 ? await visitIdForAppointment(id) : null;
-      if (!visitId) {
+      const visit = Number.isInteger(id) && id > 0 ? await visitOfAppointment(id) : null;
+      if (!visit) {
         return res
           .status(404)
           .json({ error: "This booking has no Gini Flow visit to set an online consultation on." });
       }
-      const saved = await saveVisitDates(
-        visitId,
-        { onlineConsultDate: req.body.date ?? null, onlineConsultNote: req.body.note ?? null },
-        { actorId: req.doctor?.doctor_id ?? null },
+      const saved = await atSide(visit.key.side, () =>
+        saveVisitDates(
+          visit.visitId,
+          { onlineConsultDate: req.body.date ?? null, onlineConsultNote: req.body.note ?? null },
+          { actorId: req.doctor?.doctor_id ?? null },
+        ),
       );
       await noteGhmEdit(id, claimant(req), "online_consult");
       res.json({ id, online_consult: saved.onlineConsult });

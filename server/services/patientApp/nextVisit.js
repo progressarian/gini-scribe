@@ -19,6 +19,7 @@ import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { patientCategory, priceTests } from "./labPricing.js";
 import { activeOffers, couponsFor, daysBetween, pickOffer, publicOffer } from "./appOffers.js";
+import { doctorPrescriptions, nextVisitsOf, soonestNextVisit } from "./doctorPrescriptions.js";
 import { appointmentNextVisit } from "../giniflow/visitNextVisit.js";
 
 // The pre-visit drawer opens this many days before the visit, so the sample
@@ -161,6 +162,17 @@ export function labCollectionFor({ rows, booked, last, labPlan, visitDate, slot 
   };
 }
 
+function lastOfTwoDoctors(last, nextVisits, today) {
+  const soonest = soonestNextVisit(nextVisits, today);
+  if (!last || soonest?.visit_date !== last.visit_date) return last;
+  return {
+    ...last,
+    id: soonest.appointment_id ?? last.id,
+    doctor_name: soonest.doctor.name,
+    follow_up_date: soonest.date,
+  };
+}
+
 function chooseVisit(booked, last, today) {
   const followUp = last?.follow_up_date ?? null;
   if (booked) {
@@ -205,11 +217,14 @@ export async function quoteTests(
 
 export async function nextVisitFor(patientId, db = pool) {
   const today = indiaToday();
-  const [booked, last, ordered] = await Promise.all([
+  const [booked, lastSeen, ordered, prescriptions] = await Promise.all([
     bookedAppointment(patientId, db),
     lastVisit(patientId, db),
     orderedForNextVisit(patientId, db),
+    doctorPrescriptions(patientId, db),
   ]);
+  const nextVisits = nextVisitsOf(prescriptions);
+  const last = lastOfTwoDoctors(lastSeen, nextVisits, today);
   const visit = chooseVisit(booked, last, today);
   const appointmentId = booked?.id ?? last?.id ?? null;
   const daysToVisit = visit ? daysBetween(today, visit.date) : null;
@@ -261,6 +276,7 @@ export async function nextVisitFor(patientId, db = pool) {
       days_to_visit: daysToVisit,
       overdue: daysToVisit != null && daysToVisit < 0,
     },
+    next_visits: nextVisits,
     last_visit_date: last?.visit_date ?? null,
     ordered_tests: quote,
     existing_request: existing,

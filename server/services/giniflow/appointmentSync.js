@@ -27,6 +27,21 @@ import { LIVE_LAB_CASE_SQL, TESTS_HOLD_SQL, testsOpenInScribe } from "./testsHol
 import { canReadBill, syncBillingForVisitId } from "./machineSync.js";
 import { directConsultSql } from "../../../shared/directConsult.js";
 import { reassignConsultant } from "./reassign.js";
+import { keepBothConsultStops } from "./consultChoice.js";
+import {
+  clearEchoReferrals,
+  echoDoctorConsultsSql,
+  openPairVisits,
+  syncConsultsSafely,
+  twoConsultSql,
+} from "./visitConsults.js";
+import {
+  closeDroppedConsults,
+  finishConsultIn,
+  moveToRemainingDoctor,
+  perDoctorAppointments,
+} from "./consultFinish.js";
+import { bringBackForSecondDoctor } from "./lateConsult.js";
 import { sweepLateTestExits } from "./lateTests.js";
 import { syncDayHolds } from "./coordinatorHold.js";
 import { finishSyncLease, takeSyncLease } from "./syncLease.js";
@@ -446,7 +461,8 @@ async function followAppointmentDoctors(client, day, db) {
         AND v.assigned_doctor_id IS NOT NULL
         AND v.assigned_doctor_id <> doc.id
         AND v.current_status = ANY($3::text[])
-        AND NOT ${directConsultSql("a.doctor_name")}`,
+        AND NOT ${directConsultSql("a.doctor_name")}
+        AND NOT ${twoConsultSql("v")}`,
     [day, LAB_ONLY_DOCTOR, BEFORE_CONSULT],
   );
   let followed = 0;
@@ -459,6 +475,21 @@ async function followAppointmentDoctors(client, day, db) {
     }
   }
   return followed;
+}
+
+async function keepBothStopsFor(client, day) {
+  let changed = 0;
+  for (const visitId of await openPairVisits(client, day)) {
+    try {
+      await client.query("BEGIN");
+      if (await keepBothConsultStops(client, visitId)) changed++;
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK");
+      console.error(`giniflow appointment sync: both consults ${visitId}: ${e.message}`);
+    }
+  }
+  return changed;
 }
 
 export async function syncAppointmentsToFlow({ date = null, db = pool, reuseRecent = true } = {}) {
@@ -529,7 +560,8 @@ async function syncDay(day, db) {
           AND NOT EXISTS (
                 SELECT 1 FROM patients p WHERE p.id = a.patient_id AND p.is_blocked
               )
-          AND NOT (COALESCE(v.echo_referral, FALSE) AND ${directConsultSql("a.doctor_name")})
+          AND NOT ((COALESCE(v.echo_referral, FALSE) OR (v.id IS NOT NULL AND ${twoConsultSql("v")}))
+                   AND ${directConsultSql("a.doctor_name")})
         ORDER BY a.patient_id,
                  CASE a.status
                    WHEN 'completed' THEN 4
@@ -563,12 +595,14 @@ async function syncDay(day, db) {
       )
     ).rowCount;
 
+    result.echoCleared = (await clearEchoReferrals(client, day)).rowCount;
     result.echoReferrals = (
       await client.query(
         `UPDATE giniflow_visits v
             SET echo_referral = TRUE, updated_at = NOW()
           WHERE v.visit_date = $1::date
             AND NOT v.echo_referral
+            AND NOT ${echoDoctorConsultsSql("v")}
             AND EXISTS (
                   SELECT 1 FROM appointments k
                    WHERE k.patient_id = v.patient_id AND k.appointment_date = v.visit_date
@@ -638,6 +672,11 @@ async function syncDay(day, db) {
       [day, LAB_ONLY_DOCTOR],
     );
     result.assigned = assigned.rowCount;
+    result.consults = await syncConsultsSafely({ day }, client);
+    result.consultsDropped = await closeDroppedConsults(client, day);
+    result.consultsReturned = await bringBackForSecondDoctor(client, day);
+    result.movedToRemaining = await moveToRemainingDoctor(client, day);
+    result.bothStops = await keepBothStopsFor(client, day);
     result.followedDoctor = await followAppointmentDoctors(client, day, db);
 
     result.vitalsObserved = manualFloor() ? 0 : await observeHealthrayVitals(client, day);
@@ -658,7 +697,7 @@ async function syncDay(day, db) {
       if (recheck.done && recheck.day < day) billRechecks.delete(visitId);
     }
 
-    for (const appt of appts) {
+    for (const appt of await perDoctorAppointments(client, appts)) {
       let target = onlineTarget(appt, healthrayTarget(appt.status, HEALTHRAY_STATUS_TO_CHAIN));
       if (!target) {
         result.skipped++;
@@ -792,6 +831,20 @@ async function syncDay(day, db) {
           await client.query("COMMIT");
           result.heldForTests++;
           continue;
+        }
+
+        if (appt.finishes) {
+          const { remaining } = await finishConsultIn(client, {
+            visitId,
+            side: appt.finishes,
+            source: "healthray",
+          });
+          if (remaining) {
+            await client.query("COMMIT");
+            result.advanced++;
+            result.advancedIds.push(visitId);
+            continue;
+          }
         }
 
         let effective = target;

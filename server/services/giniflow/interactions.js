@@ -1,5 +1,9 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite } from "./consultScope.js";
+import { itemKey, otherDoctorMedicines } from "./consultMedicines.js";
 import { splitClasses, ruleKey, brandToken } from "../../../shared/giniflowInteractions.js";
+
+const OTHER_DOCTOR = "another doctor today";
 
 export async function resolveClasses(names, db = pool) {
   const wanted = [...new Set(names.map((n) => (n || "").trim()).filter(Boolean))];
@@ -100,6 +104,7 @@ export async function checkCombinedList(meds, db = pool) {
     for (let j = i + 1; j < expanded.length; j++) {
       const a = expanded[i];
       const b = expanded[j];
+      if (a.source === OTHER_DOCTOR && b.source === OTHER_DOCTOR) continue;
       for (const ca of a.classes) {
         for (const cb of b.classes) {
           if (ca === cb) continue;
@@ -122,11 +127,22 @@ export async function checkCombinedList(meds, db = pool) {
     status: unchecked.length ? "partial" : expanded.length ? "checked" : "empty",
   };
 }
+const withoutOtherDoctor = (result, hidden) => {
+  const unchecked = result.unchecked.filter((name) => !hidden.has(name));
+  return {
+    ...result,
+    unchecked,
+    total: result.total - hidden.size,
+    checked: result.total - hidden.size - unchecked.length,
+  };
+};
+
 export async function checkVisit(visitId, db = pool) {
+  const key = await consultKey(db, visitId);
   const [{ rows: items }, { rows: external }, { rows: acks }] = await Promise.all([
     db.query(
-      `SELECT medicine_name, drug_class FROM giniflow_rx_items
-        WHERE visit_id = $1 AND change_type <> 'stopped'`,
+      `SELECT medicine_name, pharmacy_match, drug_class FROM giniflow_rx_items
+        WHERE visit_id = $1${key.only()} AND change_type <> 'stopped'`,
       [visitId],
     ),
     db.query(
@@ -137,10 +153,16 @@ export async function checkVisit(visitId, db = pool) {
       [visitId],
     ),
     db.query(
-      `SELECT rule_key, reason, acked_at FROM giniflow_interaction_acks WHERE visit_id = $1`,
+      `SELECT rule_key, reason, acked_at FROM giniflow_interaction_acks
+        WHERE visit_id = $1${key.only()}`,
       [visitId],
     ),
   ]);
+
+  const own = new Set(items.map(itemKey));
+  const others = (await otherDoctorMedicines(db, visitId, key.id)).filter(
+    (i) => !own.has(itemKey(i)),
+  );
 
   const meds = [
     ...items.map((i) => ({
@@ -153,9 +175,17 @@ export async function checkVisit(visitId, db = pool) {
       drugClass: e.drug_class,
       source: e.external_doctor ? `outside — ${e.external_doctor}` : "outside",
     })),
+    ...others.map((i) => ({
+      name: i.medicine_name,
+      drugClass: i.drug_class,
+      source: OTHER_DOCTOR,
+    })),
   ];
 
-  const result = await checkCombinedList(meds, db);
+  const result = withoutOtherDoctor(
+    await checkCombinedList(meds, db),
+    new Set(others.map((i) => i.medicine_name)),
+  );
   const ackBy = new Map(acks.map((a) => [a.rule_key, a]));
   const withAcks = (list) =>
     list.map((f) => ({
@@ -188,10 +218,11 @@ export async function acknowledge(visitId, { ruleKey: key, reason }, actorId = n
       status: 409,
     });
   }
+  const consult = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_interaction_acks (visit_id, rule_key, severity, medicines, reason, acked_by)
-     VALUES ($1,$2,$3,$4,$5,$6)
-     ON CONFLICT (visit_id, rule_key)
+    `INSERT INTO giniflow_interaction_acks (visit_id${consult.column}, rule_key, severity, medicines, reason, acked_by)
+     VALUES ($1${consult.value},$2,$3,$4,$5,$6)
+     ON CONFLICT (visit_id${consult.column}, rule_key)
        DO UPDATE SET reason = EXCLUDED.reason, acked_by = EXCLUDED.acked_by, acked_at = NOW()
      RETURNING rule_key, reason, acked_at`,
     [visitId, key, finding.severity, finding.medicines, clean, actorId],

@@ -9,28 +9,49 @@ import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
 export default function PrintRxButton({
   visitId,
   patientName,
+  doctor,
   label = "Print Rx",
   className = "st-btn",
   onToast,
 }) {
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const [printing, setPrinting] = useState(false);
+  const [doctors, setDoctors] = useState([]);
   const printBlob = usePrintBlob();
 
   if (!visitId || !hasCapability(role, CAPABILITIES.GINIFLOW_PRINT_RX)) return null;
 
-  const print = async () => {
+  const print = async (chosen) => {
     if (printing) return;
     setPrinting(true);
     try {
-      const blob = await fetchPrintableRx(visitId);
+      const blob = await fetchPrintableRx(visitId, chosen);
       printBlob(blob, `Prescription — ${patientName || "patient"}`);
     } catch (e) {
+      if (e?.reason === "choose_doctor") return setDoctors(e.doctors || []);
       onToast?.(e?.message || "The prescription could not be opened");
     } finally {
       setPrinting(false);
     }
   };
+
+  if (doctors.length) {
+    return (
+      <span role="group" aria-label={`Print ${patientName || "the patient"}'s prescriptions`}>
+        {doctors.map((d) => (
+          <button
+            key={d.side}
+            type="button"
+            className={className}
+            disabled={printing}
+            onClick={() => print(d.side)}
+          >
+            <Ico as={Printer} size={13} /> {d.doctorName}
+          </button>
+        ))}
+      </span>
+    );
+  }
 
   return (
     <button
@@ -38,7 +59,7 @@ export default function PrintRxButton({
       className={className}
       disabled={printing}
       aria-label={`Print ${patientName || "the patient"}'s prescription`}
-      onClick={print}
+      onClick={() => print(doctor)}
     >
       <Ico as={Printer} size={13} /> {printing ? "Preparing…" : label}
     </button>

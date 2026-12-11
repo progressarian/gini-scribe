@@ -229,8 +229,8 @@ export default function DoctorConsultPage() {
   const openPrint = async () => {
     setPrintState({ phase: "preparing" });
     try {
-      await fetchPrintableRx(visitId);
-      setPrintState({ phase: "ready", url: printRxHref(visitId) });
+      await fetchPrintableRx(visitId, "sd");
+      setPrintState({ phase: "ready", url: printRxHref(visitId, "sd") });
     } catch (e) {
       setPrintState(null);
       showToast(e.message || "The prescription could not be opened");
@@ -575,6 +575,7 @@ export default function DoctorConsultPage() {
           {!consult.finalized && (
             <PrintRxButton
               visitId={visitId}
+              doctor="sd"
               patientName={consult.name}
               label="Print draft"
               className="cnav-act"
@@ -747,7 +748,9 @@ export default function DoctorConsultPage() {
               onToast={showToast}
               onDone={(r, { print } = {}) => {
                 showToast(
-                  `✓ Finalized — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy`,
+                  r.nextDoctor
+                    ? `✓ Finalized — the patient now goes to ${r.nextDoctor}`
+                    : `✓ Finalized — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy`,
                 );
                 showFinalized();
                 if (print) openPrint();

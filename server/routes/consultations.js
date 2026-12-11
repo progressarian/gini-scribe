@@ -1,3 +1,9 @@
+import {
+  oneDoctorHistory,
+  twoDoctorVisit,
+  TWO_DOCTOR_REFUSAL,
+} from "../services/giniflow/consultGuard.js";
+import { privateConsultation } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
@@ -92,6 +98,11 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
           detail: blockDetail(blockRow, req.doctor?.role),
         });
       }
+    }
+
+    if (existing && (await twoDoctorVisit(client, existing.id))) {
+      await client.query("ROLLBACK");
+      return res.status(409).json(TWO_DOCTOR_REFUSAL);
     }
 
     if (existing) {
@@ -580,7 +591,7 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
 });
 
 // Get single consultation
-router.get("/consultations/:id", async (req, res) => {
+router.get("/consultations/:id", privateConsultation, async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT c.*, p.name as patient_name, p.age, p.sex, p.phone, p.file_no
@@ -595,6 +606,7 @@ router.get("/consultations/:id", async (req, res) => {
 });
 
 // History import
+router.post("/patients/:id/history", oneDoctorHistory);
 router.post("/patients/:id/history", validate(historyCreateSchema), async (req, res) => {
   const client = await pool.connect();
   try {

@@ -1,3 +1,4 @@
+import { consultKey } from "./consultScope.js";
 import pool from "../../config/db.js";
 import { parseClaudeJson } from "../extraction.js";
 import { getTestPanels } from "./moStation.js";
@@ -37,11 +38,12 @@ export async function extractPlan(visitId, planText, db = pool) {
     throw Object.assign(new Error("AI is not configured on this server"), { status: 503 });
   }
 
+  const key = await consultKey(db, visitId);
   const [{ panels, tests }, { rows: meds }] = await Promise.all([
     getTestPanels(db),
     db.query(
       `SELECT m.name, m.dose, m.frequency
-         FROM medications m
+         FROM ${key.chart} m
          JOIN giniflow_visits v ON v.patient_id = m.patient_id
         WHERE v.id = $1 AND m.is_active = true
         ORDER BY m.name`,

@@ -240,9 +240,11 @@ function QueueCard({ card, now, group, onOpen, showConsultant }) {
             ? "in room"
             : group === "done" || earlier
               ? card.statusLabel
-              : missing
-                ? "blocked"
-                : "waiting"}
+              : card.otherDoctor
+                ? card.otherDoctor
+                : missing
+                  ? "blocked"
+                  : "waiting"}
         </span>
       </div>
     </a>

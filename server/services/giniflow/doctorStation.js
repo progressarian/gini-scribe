@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { hiddenFromDoctor, withoutHidden } from "./consultPrivacy.js";
+import { consultKey, consultKeyToWrite } from "./consultScope.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { advanceStatus, budgetColour, returnToQueue, IST_TODAY } from "./statusEngine.js";
 import { getSlaConfig, budgetMap, budgetLookup } from "./board.js";
@@ -28,6 +30,14 @@ import { busyElsewhere, busyStations } from "./stationLock.js";
 import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import { rxHidesHistory } from "../rxHistorySetting.js";
 import { visitsOn } from "./leftAt.js";
+import { SEES_CHIEF_AND_CONSULTANT_SQL } from "./journey.js";
+import {
+  assertSideMayStart,
+  consultsForVisits,
+  consultsOf,
+  otherDoctorNote,
+  statusForSide,
+} from "./visitConsults.js";
 
 const QUEUE_STATUSES = [
   "checked_in",
@@ -307,30 +317,35 @@ export async function getDoctorQueue(
   const raw = typeof q === "string" && q.trim() ? q.trim() : null;
   const term = raw ? raw.replace(/[%_\\]/g, "\\$&") : null;
 
-  const [{ rows }, sla, { rows: durations }, { rows: secondRows }, { rows: earlierRows }] =
-    await Promise.all([
-      db
-        .query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR])
-        .then(async (res) => {
-          if (!rxMoId) return res;
-          const { rows: assigned } = await db.query(
-            `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
-            [visitDate, rxMoId],
-          );
-          const ids = new Set(assigned.map((r) => r.id));
-          return {
-            ...res,
-            rows: res.rows.filter(
-              (r) =>
-                ids.has(r.id) &&
-                (!excludeConsultantId ||
-                  (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
-            ),
-          };
-        }),
-      getSlaConfig(db),
-      db.query(
-        `SELECT v.assigned_doctor_id,
+  const [
+    { rows: visitRows },
+    sla,
+    { rows: durations },
+    { rows: bookedAgain },
+    { rows: earlierRows },
+  ] = await Promise.all([
+    db
+      .query(QUEUE_SQL(visitsOn(visitDate)), [visitDate, QUEUE_STATUSES, term, LAB_ONLY_DOCTOR])
+      .then(async (res) => {
+        if (!rxMoId) return res;
+        const { rows: assigned } = await db.query(
+          `SELECT id FROM giniflow_visits WHERE visit_date = $1::date AND rx_mo_id = $2`,
+          [visitDate, rxMoId],
+        );
+        const ids = new Set(assigned.map((r) => r.id));
+        return {
+          ...res,
+          rows: res.rows.filter(
+            (r) =>
+              ids.has(r.id) &&
+              (!excludeConsultantId ||
+                (r.assigned_doctor_id ?? r.assigned_sd_id) !== excludeConsultantId),
+          ),
+        };
+      }),
+    getSlaConfig(db),
+    db.query(
+      `SELECT v.id, v.assigned_doctor_id,
               EXTRACT(EPOCH FROM (next_ev.occurred_at - e.occurred_at)) / 60 AS minutes
          FROM giniflow_visit_events e
          JOIN giniflow_visits v ON v.id = e.visit_id
@@ -341,20 +356,41 @@ export async function getDoctorQueue(
             ORDER BY n.occurred_at, n.id LIMIT 1
          ) next_ev ON TRUE
         WHERE v.visit_date = $1::date AND e.status = 'with_doctor'`,
-        [visitDate],
-      ),
-      doctorId && scope !== "all"
-        ? db.query(SECOND_CONSULT_SQL, [visitDate, doctorId])
-        : Promise.resolve({ rows: [] }),
-      rxMoId
-        ? Promise.resolve({ rows: [] })
-        : db.query(EARLIER_SQL, [
-            visitDate,
-            [...DONE_STATUSES, "abandoned", "back_for_tests"],
-            scope === "all" ? null : doctorId,
-            term,
-          ]),
-    ]);
+      [visitDate],
+    ),
+    doctorId && scope !== "all"
+      ? db.query(SECOND_CONSULT_SQL, [visitDate, doctorId])
+      : Promise.resolve({ rows: [] }),
+    rxMoId
+      ? Promise.resolve({ rows: [] })
+      : db.query(EARLIER_SQL, [
+          visitDate,
+          [...DONE_STATUSES, "abandoned", "back_for_tests"],
+          scope === "all" ? null : doctorId,
+          term,
+        ]),
+  ]);
+  const pairs = await consultsForVisits(
+    db,
+    visitRows.map((r) => r.id),
+  );
+  const pairBookings = new Set(
+    [...pairs.values()].flatMap((p) => [p.chief.appointment_id, p.sd.appointment_id]),
+  );
+  const secondRows = bookedAgain.filter((r) => !pairBookings.has(r.appointment_id));
+  const rows = visitRows
+    .filter((r) => !excludeConsultantId || pairs.get(r.id)?.chief.doctor_id !== excludeConsultantId)
+    .map((r) => {
+      const pair = pairs.get(r.id);
+      if (!pair) return r;
+      return {
+        ...r,
+        other_doctor: otherDoctorNote(r.current_status, pair, "sd"),
+        current_status: statusForSide(r.current_status, pair, "sd"),
+        assigned_doctor_id: pair.sd.doctor_id,
+        doctor_name: pair.sd.doctor_name,
+      };
+    });
   const budgetFor = budgetLookup(sla);
   const budgets = budgetMap(sla);
   const mine = (r) => !r.assigned_doctor_id || !doctorId || r.assigned_doctor_id === doctorId;
@@ -373,7 +409,12 @@ export async function getDoctorQueue(
     total: 0,
   };
   const completedDurations = durations
-    .filter((d) => (!doctorId || scope === "all" ? true : d.assigned_doctor_id === doctorId))
+    .filter(
+      (d) =>
+        !doctorId ||
+        scope === "all" ||
+        (pairs.get(d.id)?.sd.doctor_id ?? d.assigned_doctor_id) === doctorId,
+    )
     .map((d) => Math.max(0, Math.round(Number(d.minutes))))
     .filter((m) => Number.isFinite(m));
 
@@ -422,7 +463,8 @@ export async function getDoctorQueue(
       priorityReason: row.priority_reason,
       blockedReason: row.blocked_reason,
       status: row.current_status,
-      statusLabel: STATUS_LABEL[row.current_status] || row.current_status,
+      statusLabel: row.other_doctor || STATUS_LABEL[row.current_status] || row.current_status,
+      otherDoctor: row.other_doctor ?? null,
       sdName: row.sd_name,
       doctorName: row.doctor_name,
       statusSince: row.status_since ? new Date(row.status_since).toISOString() : null,
@@ -565,6 +607,25 @@ export async function getConsult(visitId, db = pool) {
   );
   if (!rows.length) return null;
   const v = rows[0];
+  const pair = await consultsOf(db, v.id);
+  const key = await consultKey(db, v.id, "sd");
+  const hidden = await hiddenFromDoctor(db, v.patient_id, pair?.sd.doctor_id);
+  if (pair) {
+    v.current_status = statusForSide(v.current_status, pair, "sd");
+    v.assigned_doctor_id = pair.sd.doctor_id;
+    v.doctor_name = pair.sd.doctor_name;
+    Object.assign(v, {
+      appointment_id: pair.sd.appointment_id ?? v.appointment_id,
+      appointment_doctor_name: pair.sd.doctor_full_name,
+      assigned_sd_id: null,
+      finalized_by: pair.sd.finalized_by,
+      scribe_rx: pair.sd.finalized_source === "scribe",
+      editing_by: pair.sd.editing_by,
+      editing_name: pair.sd.editing_name,
+      editing_since: pair.sd.editing_since,
+      amended_at: pair.sd.amended_at,
+    });
+  }
 
   const [
     { rows: history },
@@ -594,7 +655,7 @@ export async function getConsult(visitId, db = pool) {
       `SELECT n.plan, n.source, n.updated_at, d.short_name AS author
          FROM giniflow_sd_notes n
          LEFT JOIN doctors d ON d.id = n.authored_by
-        WHERE n.visit_id = $1`,
+        WHERE n.visit_id = $1${key.only("n")}`,
       [visitId],
     ),
     db.query(
@@ -602,7 +663,7 @@ export async function getConsult(visitId, db = pool) {
               r.status, r.decided_at, d.short_name AS proposed_by_name
          FROM giniflow_rx_proposals r
          LEFT JOIN doctors d ON d.id = r.proposed_by
-        WHERE r.visit_id = $1 ORDER BY r.created_at`,
+        WHERE r.visit_id = $1${key.only("r")} ORDER BY r.created_at`,
       [visitId],
     ),
     db.query(
@@ -639,7 +700,8 @@ export async function getConsult(visitId, db = pool) {
       [v.patient_id],
     ),
     db.query(
-      `SELECT id, doc_type, title, doc_date, created_at, file_name, mime_type
+      `SELECT id, doc_type, title, doc_date, created_at, file_name, mime_type, source, notes,
+              consultation_id
          FROM documents WHERE patient_id = $1
         ORDER BY COALESCE(doc_date, created_at::date) DESC LIMIT 30`,
       [v.patient_id],
@@ -649,7 +711,7 @@ export async function getConsult(visitId, db = pool) {
               next_visit_interval, goals, smbg, monitoring_note, needs_admission,
               lab_at_gini, lab_test_date::text AS lab_test_date,
               ${ONLINE_CONSULT_SQL("giniflow_care_plans")}, updated_at
-         FROM giniflow_care_plans WHERE visit_id = $1`,
+         FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`,
       [visitId],
     ),
     db.query(
@@ -730,7 +792,7 @@ export async function getConsult(visitId, db = pool) {
     },
     diagnoses,
     labs,
-    reports,
+    reports: withoutHidden(reports, hidden),
     vitals,
     lastVitals,
     biomarkerHistory: history
@@ -763,18 +825,19 @@ export async function getTrend(patientId, marker, db = pool) {
 }
 export async function visitConsultantId(visitId, db = pool) {
   const { rows } = await db.query(
-    `SELECT COALESCE(v.assigned_doctor_id, a.doctor_id) AS consultant_id
+    `SELECT v.id, COALESCE(v.assigned_doctor_id, a.doctor_id) AS consultant_id
        FROM giniflow_visits v
        LEFT JOIN appointments a ON a.id = v.appointment_id
       WHERE v.id::text = $1`,
     [String(visitId)],
   );
-  return rows[0]?.consultant_id ?? null;
+  if (!rows.length) return null;
+  return (await consultsOf(db, rows[0].id))?.sd.doctor_id ?? rows[0].consultant_id ?? null;
 }
 
 export async function visitOwnership(visitId, doctorId, db = pool) {
   const { rows } = await db.query(
-    `SELECT v.assigned_doctor_id, COALESCE(d.short_name, d.name) AS doctor_name,
+    `SELECT v.id, v.assigned_doctor_id, COALESCE(d.short_name, d.name) AS doctor_name,
             (to_jsonb(v)->>'editing_by')::int AS editing_by
        FROM giniflow_visits v
        LEFT JOIN doctors d ON d.id = v.assigned_doctor_id
@@ -782,13 +845,19 @@ export async function visitOwnership(visitId, doctorId, db = pool) {
     [visitId],
   );
   if (!rows.length) return { found: false, readOnly: false, ownerName: null };
-  const assigned = rows[0].assigned_doctor_id;
+  return ownershipFor(rows[0], await consultsOf(db, rows[0].id), doctorId);
+}
+
+const ownershipFor = (row, pair, doctorId) => {
+  const owner = pair?.sd.doctor_id ?? row.assigned_doctor_id;
+  const editingBy = pair ? pair.sd.editing_by : row.editing_by;
   return {
     found: true,
-    readOnly: !!assigned && !!doctorId && assigned !== doctorId && rows[0].editing_by !== doctorId,
-    ownerName: rows[0].doctor_name,
+    twoConsults: !!pair,
+    readOnly: !!owner && !!doctorId && owner !== doctorId && editingBy !== doctorId,
+    ownerName: pair?.sd.doctor_name ?? row.doctor_name,
   };
-}
+};
 
 export async function rowOwnership(table, rowId, doctorId, db = pool) {
   const { rows } = await db.query(
@@ -801,13 +870,26 @@ export async function rowOwnership(table, rowId, doctorId, db = pool) {
     [rowId],
   );
   if (!rows.length) return { found: false, readOnly: false, ownerName: null };
-  const assigned = rows[0].assigned_doctor_id;
-  return {
-    found: true,
-    readOnly: !!assigned && !!doctorId && assigned !== doctorId && rows[0].editing_by !== doctorId,
-    ownerName: rows[0].doctor_name,
-  };
+  return ownershipFor(rows[0], await consultsOf(db, rows[0].visit_id), doctorId);
 }
+
+async function refuseChiefAtConsultantStop(client, visitId, doctorId) {
+  if (!doctorId) return;
+  const { rows } = await client.query(
+    `SELECT COALESCE(d.short_name, d.name) AS name FROM doctors d
+      WHERE d.id = $2 AND d.chief_step AND ${SEES_CHIEF_AND_CONSULTANT_SQL("$1")}`,
+    [visitId, doctorId],
+  );
+  if (rows.length) {
+    throw Object.assign(
+      new Error(
+        `${rows[0].name} sees this patient at the Chief Endocrinologist station — the SD consultation is with the other consultant`,
+      ),
+      { status: 409 },
+    );
+  }
+}
+
 export async function startConsult(
   visitId,
   actorId = null,
@@ -826,16 +908,16 @@ export async function startConsult(
       [visitId],
     );
     if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+    await refuseChiefAtConsultantStop(client, visitId, roomId);
+    const pair = await consultsOf(client, visitId);
+    assertSideMayStart(rows[0].current_status, pair, "sd");
+    const ownerId = pair?.sd.doctor_id ?? rows[0].assigned_doctor_id;
+    const ownerName = pair?.sd.doctor_name ?? rows[0].assigned_doctor_name;
 
-    if (
-      roomId &&
-      rows[0].current_status === "with_doctor" &&
-      rows[0].assigned_doctor_id &&
-      rows[0].assigned_doctor_id !== roomId
-    ) {
+    if (roomId && rows[0].current_status === "with_doctor" && ownerId && ownerId !== roomId) {
       throw Object.assign(
         new Error(
-          `This patient is already in ${rows[0].assigned_doctor_name || "another consultant"}'s room — they cannot be in two places at once`,
+          `This patient is already in ${ownerName || "another consultant"}'s room — they cannot be in two places at once`,
         ),
         { status: 409 },
       );
@@ -843,16 +925,22 @@ export async function startConsult(
 
     if (roomId && !byRxMo) {
       const { rows: busy } = await client.query(
-        `SELECT v.id, p.name FROM giniflow_visits v
+        `SELECT v.id, p.name, v.assigned_doctor_id FROM giniflow_visits v
            JOIN patients p ON p.id = v.patient_id
           WHERE v.visit_date = $1::date AND v.current_status = 'with_doctor'
-            AND v.assigned_doctor_id = $2 AND v.id <> $3
-          LIMIT 1`,
-        [rows[0].visit_date, roomId, visitId],
+            AND v.id <> $2`,
+        [rows[0].visit_date, visitId],
       );
-      if (busy.length) {
+      const inRooms = await consultsForVisits(
+        client,
+        busy.map((b) => b.id),
+      );
+      const mine = busy.find(
+        (b) => (inRooms.get(b.id)?.sd.doctor_id ?? b.assigned_doctor_id) === roomId,
+      );
+      if (mine) {
         throw Object.assign(
-          new Error(`${busy[0].name} is already in the room — finish or release them first`),
+          new Error(`${mine.name} is already in the room — finish or release them first`),
           { status: 409 },
         );
       }
@@ -947,12 +1035,13 @@ async function undoClaim(client, visitId, origin) {
     [visitId, passed, origin.since],
   );
   if (CHAIN.indexOf(origin.status) >= CHAIN.indexOf("ready_for_doctor")) return;
+  const key = await consultKey(client, visitId, "sd");
   await client.query(
     `DELETE FROM giniflow_rx_items
-      WHERE visit_id = $1
+      WHERE visit_id = $1${key.only()}
         AND NOT EXISTS (
           SELECT 1 FROM giniflow_rx_items
-           WHERE visit_id = $1
+           WHERE visit_id = $1${key.only()}
              AND (change_type <> 'continued' OR updated_at <> created_at OR created_at < $2))`,
     [visitId, origin.since],
   );
@@ -968,15 +1057,16 @@ export async function saveCarePlan(visitId, plan, actorId = null, db = pool) {
 }
 
 async function writeCarePlan(db, visitId, plan, actorId) {
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
     `INSERT INTO giniflow_care_plans
-       (visit_id, treatment, lifestyle, internal_note, next_visit_date,
+       (visit_id${key.column}, treatment, lifestyle, internal_note, next_visit_date,
         next_visit_interval, goals, source, authored_by, smbg, monitoring_note, needs_admission,
         lab_at_gini, lab_test_date, online_consult_date, online_consult_note)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false),NULLIF(btrim($11::text), ''),COALESCE($12, false),
+     VALUES ($1${key.value},$2,$3,$4,$5,$6,$7::jsonb,$8,$9,COALESCE($10, false),NULLIF(btrim($11::text), ''),COALESCE($12, false),
              $13::boolean, CASE WHEN $13::boolean IS FALSE THEN NULL ELSE $14::date END,
              $16::date, $17::text)
-     ON CONFLICT (visit_id) DO UPDATE
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
         SET treatment = EXCLUDED.treatment,
             lifestyle = EXCLUDED.lifestyle,
             internal_note = EXCLUDED.internal_note,

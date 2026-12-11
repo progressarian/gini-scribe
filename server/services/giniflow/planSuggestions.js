@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite, keyForConsult } from "./consultScope.js";
 import { chiefDeskOwner } from "../assistedDoctor.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
@@ -92,26 +93,27 @@ const shape = (row) => ({
   note: row.decision_note ?? null,
 });
 
-const LIST_SQL = `
+const listSql = ({ only }) => `
   SELECT DISTINCT ON (s.field) s.*, COALESCE(pd.short_name, pd.name) AS proposed_by_name,
          COALESCE(dd.short_name, dd.name) AS decided_by_name
     FROM giniflow_plan_suggestions s
     LEFT JOIN doctors pd ON pd.id = s.proposed_by
     LEFT JOIN doctors dd ON dd.id = s.decided_by
-   WHERE s.visit_id = $1 AND s.status <> 'withdrawn'
+   WHERE s.visit_id = $1${only("s")} AND s.status <> 'withdrawn'
    ORDER BY s.field, s.updated_at DESC`;
 
 export async function listSuggestions(visitId, db = pool) {
-  const { rows } = await db.query(LIST_SQL, [visitId]);
+  const { rows } = await db.query(listSql(await consultKey(db, visitId)), [visitId]);
   return rows
     .map(shape)
     .sort((a, b) => SUGGESTION_FIELDS.indexOf(a.field) - SUGGESTION_FIELDS.indexOf(b.field));
 }
 
 export async function pendingSuggestionCount(visitId, db = pool) {
+  const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT count(*)::int AS n FROM giniflow_plan_suggestions
-      WHERE visit_id = $1 AND status = 'proposed'`,
+      WHERE visit_id = $1${key.only()} AND status = 'proposed'`,
     [visitId],
   );
   return rows[0].n;
@@ -157,9 +159,10 @@ export async function saveSuggestion(
     ) {
       throw fail(403, "Another Chief Endocrinologist has this patient");
     }
+    const key = await consultKeyToWrite(client, visitId);
     const { rows: decided } = await client.query(
       `SELECT status FROM giniflow_plan_suggestions
-        WHERE visit_id = $1 AND field = $2 AND status IN ('accepted', 'edited', 'dismissed')
+        WHERE visit_id = $1${key.only()} AND field = $2 AND status IN ('accepted', 'edited', 'dismissed')
         LIMIT 1`,
       [visitId, field],
     );
@@ -167,7 +170,7 @@ export async function saveSuggestion(
     if (clean === null) {
       await client.query(
         `UPDATE giniflow_plan_suggestions SET status = 'withdrawn', updated_at = NOW()
-          WHERE visit_id = $1 AND field = $2 AND status = 'proposed'`,
+          WHERE visit_id = $1${key.only()} AND field = $2 AND status = 'proposed'`,
         [visitId, field],
       );
       return null;
@@ -175,14 +178,14 @@ export async function saveSuggestion(
     const { rows: updated } = await client.query(
       `UPDATE giniflow_plan_suggestions
           SET value = $3::jsonb, proposed_by = COALESCE($4, proposed_by), updated_at = NOW()
-        WHERE visit_id = $1 AND field = $2 AND status = 'proposed'
+        WHERE visit_id = $1${key.only()} AND field = $2 AND status = 'proposed'
         RETURNING *`,
       [visitId, field, JSON.stringify(clean), actorId],
     );
     if (updated.length) return shape(updated[0]);
     const { rows } = await client.query(
-      `INSERT INTO giniflow_plan_suggestions (visit_id, field, value, proposed_by)
-       VALUES ($1, $2, $3::jsonb, $4) RETURNING *`,
+      `INSERT INTO giniflow_plan_suggestions (visit_id${key.column}, field, value, proposed_by)
+       VALUES ($1${key.value}, $2, $3::jsonb, $4) RETURNING *`,
       [visitId, field, JSON.stringify(clean), actorId],
     );
     return shape(rows[0]);
@@ -202,21 +205,22 @@ const appendLines = (existing, added) => {
   return [...have, ...fresh].join("\n") || null;
 };
 
-async function applyToCarePlan(client, visitId, field, value, actorId) {
+async function applyToCarePlan(client, visitId, key, field, value, actorId) {
   await client.query(
-    `INSERT INTO giniflow_care_plans (visit_id, authored_by) VALUES ($1, $2)
-     ON CONFLICT (visit_id) DO NOTHING`,
+    `INSERT INTO giniflow_care_plans (visit_id${key.column}, authored_by) VALUES ($1${key.value}, $2)
+     ON CONFLICT (visit_id${key.column}) DO NOTHING`,
     [visitId, actorId],
   );
   const { rows } = await client.query(
     `SELECT advice, treatment, lifestyle, goals FROM giniflow_care_plans
-      WHERE visit_id = $1 FOR UPDATE`,
+      WHERE visit_id = $1${key.only()} FOR UPDATE`,
     [visitId],
   );
   const plan = rows[0];
   if (TEXT_FIELDS.includes(field)) {
     await client.query(
-      `UPDATE giniflow_care_plans SET ${field} = $2, updated_at = NOW() WHERE visit_id = $1`,
+      `UPDATE giniflow_care_plans SET ${field} = $2, updated_at = NOW()
+        WHERE visit_id = $1${key.only()}`,
       [visitId, appendLines(plan[field], value)],
     );
   } else if (field === "goals") {
@@ -224,7 +228,8 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
     const keys = new Set(have.map(goalKey));
     const merged = [...have, ...value.filter((g) => !keys.has(goalKey(g)))];
     await client.query(
-      `UPDATE giniflow_care_plans SET goals = $2::jsonb, updated_at = NOW() WHERE visit_id = $1`,
+      `UPDATE giniflow_care_plans SET goals = $2::jsonb, updated_at = NOW()
+        WHERE visit_id = $1${key.only()}`,
       [visitId, JSON.stringify(merged)],
     );
   } else {
@@ -243,7 +248,7 @@ async function applyToCarePlan(client, visitId, field, value, actorId) {
               online_consult_note = CASE WHEN $12::boolean THEN $11::text
                                          ELSE online_consult_note END,
               updated_at = NOW()
-        WHERE visit_id = $1`,
+        WHERE visit_id = $1${key.only()}`,
       [
         visitId,
         date,
@@ -278,7 +283,10 @@ export async function decideSuggestion(suggestionId, decision, actorId = null, d
     const value = status === "edited" ? cleanValue(row.field, decision.value) : row.value;
     if (status === "edited" && value === null) throw fail(400, "The edited suggestion is empty");
     if (status !== "dismissed") {
-      await applyToCarePlan(client, row.visit_id, row.field, value, actorId);
+      const key = row.consult_id
+        ? keyForConsult(row.consult_id)
+        : await consultKeyToWrite(client, row.visit_id);
+      await applyToCarePlan(client, row.visit_id, key, row.field, value, actorId);
     }
     const { rows: saved } = await client.query(
       `UPDATE giniflow_plan_suggestions
@@ -292,20 +300,21 @@ export async function decideSuggestion(suggestionId, decision, actorId = null, d
 }
 
 export async function applyChiefSuggestions(client, visitId, actorId = null) {
+  const key = await consultKeyToWrite(client, visitId);
   const { rows } = await client.query(
     `UPDATE giniflow_plan_suggestions
         SET status = 'accepted', decided_by = $2, decided_at = NOW(), updated_at = NOW()
-      WHERE visit_id = $1 AND status = 'proposed'
+      WHERE visit_id = $1${key.only()} AND status = 'proposed'
       RETURNING field, value`,
     [visitId, actorId],
   );
   for (const { field, value } of rows) {
     if (value === null) continue;
     if (field === "next_visit" && !value?.date) continue;
-    await applyToCarePlan(client, visitId, field, value, actorId);
+    await applyToCarePlan(client, visitId, key, field, value, actorId);
   }
   const { rows: plan } = await client.query(
-    `SELECT next_visit_date FROM giniflow_care_plans WHERE visit_id = $1`,
+    `SELECT next_visit_date FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`,
     [visitId],
   );
   if (!plan[0]?.next_visit_date) {
