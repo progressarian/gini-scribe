@@ -120,6 +120,38 @@ export async function insertLabCase({
   }
 }
 
+// insertLabCase keeps the first copy of a case for good, usually taken minutes
+// after it was booked, so a sample drawn later stayed "Pending" here all day.
+// The list sync already holds the current row; copy only where the sample has
+// got to. `reported_on` is left out on purpose: the bench files its own results,
+// and setting it here would move cases the lab has not finished.
+export const REFRESH_SAMPLE_SQL = `
+  UPDATE lab_cases lc
+     SET raw_list_json = lc.raw_list_json || u.sample
+    FROM jsonb_to_recordset($1::jsonb) AS u(case_no text, sample jsonb)
+   WHERE lc.case_no = u.case_no
+     AND jsonb_typeof(lc.raw_list_json) = 'object'
+     AND NOT lc.raw_list_json @> u.sample`;
+
+export function sampleUpdates(listRows) {
+  return (listRows ?? []).flatMap((row) => {
+    const sample = {};
+    for (const key of ["phlebotomy_status", "collected_on", "received_on"]) {
+      if (row?.[key]) sample[key] = row[key];
+    }
+    return row?.case_no && Object.keys(sample).length
+      ? [{ case_no: String(row.case_no), sample }]
+      : [];
+  });
+}
+
+export async function refreshLabCaseSamples(listRows) {
+  const updates = sampleUpdates(listRows);
+  if (!updates.length) return 0;
+  const { rowCount } = await pool.query(REFRESH_SAMPLE_SQL, [JSON.stringify(updates)]);
+  return rowCount;
+}
+
 // ── Update case after detail fetch + lab_results written ────────────────────
 export async function markLabCaseSynced(caseNo, { patientId, appointmentId, rawDetailJson }) {
   const summary = rawDetailJson ? extractInvestigationSummary(rawDetailJson) : null;
