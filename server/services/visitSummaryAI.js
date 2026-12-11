@@ -1,5 +1,4 @@
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = "claude-sonnet-4-6";
+import { MODELS, callAnthropic, textOf } from "./ai/anthropic.js";
 
 const SYSTEM_PROMPT = `You are a junior endocrinology resident giving a verbal pre-visit handoff to your senior consultant just before they walk in to see the patient. Speak the way a junior doctor actually briefs a senior — flowing clinical prose, respectful, concise.
 
@@ -136,45 +135,25 @@ function buildContext(data) {
 }
 
 export async function generateVisitSummary(data) {
-  if (!ANTHROPIC_KEY) {
-    throw new Error("ANTHROPIC_API_KEY not configured on server");
-  }
   const ctx = buildContext(data);
   const patientName = ctx.patient?.name || "the patient";
   const userMsg = [
     `Here is the visit data as JSON:`,
     ``,
-    JSON.stringify(ctx, null, 2),
+    JSON.stringify(ctx),
     ``,
     `Write the pre-visit clinical handoff now, following the system-prompt structure exactly.`,
     `The very first words of your output MUST be the patient's full name: "${patientName}".`,
     `Begin: "${patientName} is a ..." — do not begin with anything else.`,
   ].join("\n");
 
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 900,
-      temperature: 0.3,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: userMsg }],
-    }),
+  const message = await callAnthropic("visit_summary", {
+    model: MODELS.sonnet,
+    max_tokens: 1300,
+    system: SYSTEM_PROMPT,
+    messages: [{ role: "user", content: userMsg }],
   });
-  if (!resp.ok) {
-    const body = await resp.text().catch(() => "");
-    throw new Error(`Claude API ${resp.status}: ${body.slice(0, 200)}`);
-  }
-  const j = await resp.json();
-  const text = (j.content || [])
-    .map((c) => c.text || "")
-    .join("")
-    .trim();
+  const text = textOf(message).trim();
   if (!text) throw new Error("Empty response from Claude");
   return text;
 }

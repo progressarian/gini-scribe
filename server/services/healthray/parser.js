@@ -19,6 +19,8 @@ const MED_ROUTES = [
 ];
 const { error } = createLogger("HealthRay Sync");
 
+import { MODELS, cachedSystem, logAiUsage, thinkingOff } from "../ai/anthropic.js";
+
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const anthropic = ANTHROPIC_KEY ? new Anthropic({ apiKey: ANTHROPIC_KEY }) : null;
 
@@ -913,27 +915,15 @@ export async function readPrescriptionNotes(rawText, visitDate = null) {
 
   try {
     const response = await anthropic.messages.parse({
-      model: "claude-haiku-4-5",
-      max_tokens: 12000,
-      temperature: 0,
-      system: [
-        {
-          type: "text",
-          text: PRESCRIPTION_EXTRACTION_PROMPT,
-          cache_control: { type: "ephemeral" },
-        },
-      ],
+      model: MODELS.haiku,
+      ...thinkingOff(MODELS.haiku),
+      max_tokens: 16000,
+      system: cachedSystem(PRESCRIPTION_EXTRACTION_PROMPT),
       messages: [{ role: "user", content: userContent }],
       output_config: { format: zodOutputFormat(PrescriptionSchema) },
     });
 
-    if (response?.usage) {
-      const u = response.usage;
-      console.log(
-        `[healthray-parse usage] in=${u.input_tokens} out=${u.output_tokens} ` +
-          `cache_write=${u.cache_creation_input_tokens || 0} cache_read=${u.cache_read_input_tokens || 0}`,
-      );
-    }
+    logAiUsage("healthray_notes", response);
 
     return { parsed: normalizeFollowUp(response.parsed_output, visitDate), apiError: false };
   } catch (e) {
@@ -950,12 +940,10 @@ export function buildHealthrayParseRequest(rawText, visitDate = null) {
   const clean = stripPageFurniture(rawText);
   const userContent = visitDate ? `Visit date: ${visitDate}\n\n${clean}` : clean;
   return {
-    model: "claude-haiku-4-5",
-    max_tokens: 12000,
-    temperature: 0,
-    system: [
-      { type: "text", text: PRESCRIPTION_EXTRACTION_PROMPT, cache_control: { type: "ephemeral" } },
-    ],
+    model: MODELS.haiku,
+    ...thinkingOff(MODELS.haiku),
+    max_tokens: 16000,
+    system: cachedSystem(PRESCRIPTION_EXTRACTION_PROMPT),
     messages: [{ role: "user", content: userContent }],
     output_config: { format: zodOutputFormat(PrescriptionSchema) },
   };

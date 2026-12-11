@@ -1,5 +1,6 @@
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
-const RETRYABLE_HTTP = new Set([408, 425, 429, 500, 502, 503, 504]);
+import { MODELS, callAnthropic, textOf } from "./ai/anthropic.js";
+import { fileBlock } from "./ai/images.js";
+
 const BACKOFF_MS = [2000, 5000, 10_000];
 const TIMEOUT_MS = 180_000;
 
@@ -145,50 +146,24 @@ export async function downloadFile(url) {
 // Call Claude Messages API once. On failure throws an Error with
 // `status` / `retryable` so the outer loop can decide to retry.
 async function callClaudeOnce({ base64, mediaType, prompt, maxTokens, signal }) {
-  if (!ANTHROPIC_KEY) {
-    const err = new Error("ANTHROPIC_API_KEY not configured on server");
-    err.retryable = false;
-    throw err;
-  }
-
-  const block =
-    mediaType === "application/pdf"
-      ? {
-          type: "document",
-          source: { type: "base64", media_type: "application/pdf", data: base64 },
-        }
-      : { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
-
-  const headers = {
-    "Content-Type": "application/json",
-    "x-api-key": ANTHROPIC_KEY,
-    "anthropic-version": "2023-06-01",
-  };
-  if (mediaType === "application/pdf") headers["anthropic-beta"] = "pdfs-2024-09-25";
-
-  const body = {
-    model: "claude-sonnet-4-6",
-    max_tokens: maxTokens,
-    messages: [{ role: "user", content: [block, { type: "text", text: prompt }] }],
-  };
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal,
-  });
-
-  if (!resp.ok) {
-    const txt = await resp.text().catch(() => "");
-    const err = new Error(`Anthropic ${resp.status}: ${txt.slice(0, 200)}`);
-    err.status = resp.status;
-    err.retryable = RETRYABLE_HTTP.has(resp.status);
-    throw err;
-  }
-
-  const data = await resp.json();
-  const text = (data.content || []).map((c) => c.text || "").join("");
+  const message = await callAnthropic(
+    "document_extract",
+    {
+      model: MODELS.sonnet,
+      max_tokens: maxTokens,
+      messages: [
+        {
+          role: "user",
+          content: [
+            await fileBlock(base64, mediaType),
+            { type: "text", text: `${prompt}\n\nWrite the JSON on a single line.` },
+          ],
+        },
+      ],
+    },
+    { signal },
+  );
+  const text = textOf(message);
   const parsed = parseClaudeJson(text);
   if (parsed.error) {
     const err = new Error(`Parse failed: ${parsed.error}`);
@@ -198,9 +173,11 @@ async function callClaudeOnce({ base64, mediaType, prompt, maxTokens, signal }) 
   return parsed.data;
 }
 
+export const isExtractableType = (docType) => docType !== "referral";
+
 export async function extractWithRetry({ base64, mediaType, docType, attempts = 3 }) {
   const prompt = pickPrompt(docType);
-  const maxTokens = docType === "prescription" ? 3000 : 16_000;
+  const maxTokens = docType === "prescription" ? 4500 : 22_000;
 
   let lastErr = null;
   for (let i = 0; i < attempts; i++) {
@@ -228,7 +205,7 @@ export async function extractWithRetry({ base64, mediaType, docType, attempts = 
       clearTimeout(timer);
       lastErr = e;
       const retryable = e.name === "AbortError" || e.retryable !== false;
-      if (!retryable || i === attempts - 1) break;
+      if (!retryable || i === attempts - 1 || (e.thinResult && i >= 1)) break;
       await sleep(BACKOFF_MS[Math.min(i, BACKOFF_MS.length - 1)]);
     }
   }
@@ -236,7 +213,7 @@ export async function extractWithRetry({ base64, mediaType, docType, attempts = 
     lastErr?.name === "AbortError"
       ? `Claude timeout after ${Math.round(TIMEOUT_MS / 1000)}s`
       : lastErr?.thinResult
-        ? "Claude returned incomplete data after 3 attempts — try re-uploading a clearer scan"
+        ? "Claude returned incomplete data — try re-uploading a clearer scan"
         : lastErr?.message || "Extraction failed";
   const outErr = new Error(msg);
   outErr.attempts = attempts;

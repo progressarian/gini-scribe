@@ -34,7 +34,7 @@ import {
   extractPrescription,
   extractFromFile,
 } from "../services/healthray/prescriptionExtractor.js";
-import { extractWithRetry, detectMediaType } from "../services/extraction.js";
+import { isExtractableType, extractWithRetry, detectMediaType } from "../services/extraction.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
 import {
   stripFormPrefix,
@@ -440,9 +440,11 @@ router.post("/documents/:id/upload-file", validate(fileUploadSchema), async (req
         [storagePath, mediaType, fileName || null, docId],
       );
       // Kick off server-side extraction for hospital patients
-      runServerExtraction(docId, { skipIfNotPending: true }).catch((err) => {
-        console.error(`[upload-file] Background extraction for doc ${docId} crashed:`, err);
-      });
+      if (!req.body.clientExtracts && isExtractableType(docType)) {
+        runServerExtraction(docId, { skipIfNotPending: true }).catch((err) => {
+          console.error(`[upload-file] Background extraction for doc ${docId} crashed:`, err);
+        });
+      }
       syncDocumentsToGenie(patientId, pool).catch((e) =>
         console.warn("[upload-file] Genie doc push skipped:", e.message),
       );

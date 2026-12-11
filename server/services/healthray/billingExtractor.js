@@ -2,9 +2,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 
+import { MODELS, logAiUsage, thinkingOff } from "../ai/anthropic.js";
 import { createLogger } from "../logger.js";
 import { isNurseRapidTest } from "../../../shared/nurseTests.js";
-const { log, error } = createLogger("Billing Extract");
+const { error } = createLogger("Billing Extract");
 
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const anthropic = ANTHROPIC_KEY ? new Anthropic({ apiKey: ANTHROPIC_KEY }) : null;
@@ -67,9 +68,9 @@ export async function parseBillingPdfWithAi(
   try {
     const response = await anthropic.messages.parse(
       {
-        model: "claude-haiku-4-5",
-        max_tokens: 4000,
-        temperature: 0,
+        model: MODELS.haiku,
+        ...thinkingOff(MODELS.haiku),
+        max_tokens: 5500,
         system: [
           { type: "text", text: BILLING_EXTRACTION_PROMPT, cache_control: { type: "ephemeral" } },
         ],
@@ -89,10 +90,7 @@ export async function parseBillingPdfWithAi(
       },
       { signal },
     );
-    if (response?.usage) {
-      const u = response.usage;
-      log("usage", `in=${u.input_tokens} out=${u.output_tokens}`);
-    }
+    logAiUsage("scanned_bill", response);
     return response.parsed_output ?? null;
   } catch (e) {
     error("parse", e?.message || String(e));

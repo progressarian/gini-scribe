@@ -1,25 +1,24 @@
 import pool from "../../config/db.js";
 import { createLogger } from "../logger.js";
+import { MODELS, aiConfigured, callAnthropic, textOf, thinkingOff } from "../ai/anthropic.js";
 import { BATCH_ENABLED, enqueue } from "../batch/batchQueue.js";
 
 const { log: info, error } = createLogger("CommonSideEffectsAI");
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const SYSTEM_PROMPT = `You are a clinical pharmacology assistant. You will be given a single medication (brand name and optional composition). Return its common side effects by calling the "report_common_side_effects" tool exactly once.
 
 COMMON SIDE EFFECTS — populate the "common_side_effects" array with at MOST 3 entries describing the most clinically relevant common side effects of that drug (use general medical knowledge of the drug — these are the well-known common side effects the patient should be aware of). Each entry has: name (short label, e.g. "Stomach upset / loose stools"), desc (one short patient-friendly line, e.g. "Take with food. Extended-release form helps."), severity ("common" for the typical mild ones, "uncommon" for less frequent, "warn" for rare-but-serious things the patient should seek help for — at most one "warn" entry). Order by importance: most common first. If the drug is a generic supplement / multivitamin / non-pharmacological item with no notable side effects, return []. Do NOT exceed 3 entries. Keep desc under 90 characters.
 
-Do not produce any text output — only the tool call.`;
+Return only the JSON object.`;
 
-const SIDE_EFFECTS_TOOL = {
-  name: "report_common_side_effects",
-  description:
-    "Report up to 3 common side effects for the given medication, in patient-friendly language.",
-  input_schema: {
+const SIDE_EFFECTS_TOOL_NAME = "report_common_side_effects";
+
+const SIDE_EFFECTS_FORMAT = {
+  type: "json_schema",
+  schema: {
     type: "object",
     properties: {
       common_side_effects: {
         type: "array",
-        maxItems: 3,
         items: {
           type: "object",
           properties: {
@@ -83,12 +82,11 @@ function sanitizeEntries(arr) {
 
 export function buildSideEffectsRequest({ name, composition }) {
   return {
-    model: "claude-sonnet-4-6",
-    max_tokens: 600,
-    temperature: 0,
+    model: MODELS.sonnet,
+    ...thinkingOff(MODELS.sonnet),
+    max_tokens: 900,
     system: SYSTEM_PROMPT,
-    tools: [SIDE_EFFECTS_TOOL],
-    tool_choice: { type: "tool", name: SIDE_EFFECTS_TOOL.name },
+    output_config: { format: SIDE_EFFECTS_FORMAT },
     messages: [{ role: "user", content: buildUserMessage({ name, composition }) }],
   };
 }
@@ -96,35 +94,27 @@ export function buildSideEffectsRequest({ name, composition }) {
 // ── Extract + sanitize the side-effects array from a Messages response ───────
 function effectsFromMessage(data) {
   const toolUse = (data?.content || []).find(
-    (c) => c.type === "tool_use" && c.name === SIDE_EFFECTS_TOOL.name,
+    (c) => c.type === "tool_use" && c.name === SIDE_EFFECTS_TOOL_NAME,
   );
-  if (!toolUse || !toolUse.input) return null;
-  return sanitizeEntries(toolUse.input.common_side_effects);
+  if (toolUse?.input) return sanitizeEntries(toolUse.input.common_side_effects);
+  try {
+    return sanitizeEntries(JSON.parse(textOf(data)).common_side_effects);
+  } catch {
+    return null;
+  }
 }
 
 // ── Call Claude to generate side effects for one medication ─────────────────
 export async function generateCommonSideEffects({ name, composition } = {}) {
-  if (!ANTHROPIC_KEY) return null;
+  if (!aiConfigured()) return null;
   if (!name || !String(name).trim()) return null;
 
   try {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify(buildSideEffectsRequest({ name, composition })),
-    });
-
-    if (!resp.ok) {
-      error("generate", `Claude API error: ${resp.status}`);
-      return null;
-    }
-
-    const data = await resp.json();
-    return effectsFromMessage(data);
+    const message = await callAnthropic(
+      "side_effects",
+      buildSideEffectsRequest({ name, composition }),
+    );
+    return effectsFromMessage(message);
   } catch (e) {
     error("generate", "failed:", e.message);
     return null;

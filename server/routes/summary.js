@@ -1,4 +1,12 @@
 import { Router } from "express";
+import {
+  MODELS,
+  aiConfigured,
+  cachedSystem,
+  callAnthropic,
+  textOf,
+} from "../services/ai/anthropic.js";
+import { recallReply, rememberReply } from "../services/ai/replyCache.js";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { runSummaryRules } from "../services/summaryRules.js";
@@ -15,7 +23,6 @@ const router = Router();
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 
 // In-memory single-flight: while a summary is being generated for a given
 // (patient, appointment) key, concurrent requests await the same promise
@@ -346,7 +353,7 @@ function fmtDiagnoses(diagnoses) {
 }
 
 async function generateAiBrief(patient, diagnoses, alerts, labHistory, ctx = {}) {
-  if (!ANTHROPIC_KEY) {
+  if (!aiConfigured()) {
     console.warn("[summary AI] ANTHROPIC_API_KEY not set — skipping narrative");
     return { error: "ANTHROPIC_API_KEY not configured on server" };
   }
@@ -446,31 +453,18 @@ async function _generateAiBriefInner(
       : `Generate the clinical briefing as described in the system prompt. Return only valid JSON with fields narrative, red_alerts, amber_alerts, green_notes. The "narrative" string MUST begin with the patient's full name "${fullName}" — start the narrative literally with: "${fullName} is a ...". When labs or vitals have changed meaningfully vs. previous, surface that in the narrative and the appropriate zone with exact numbers and delta. Cross-reference active medications against diagnoses to flag protocol gaps (e.g. nephropathy without ACE/ARB, CAD without statin/aspirin) and stopped high-weight drugs against their corresponding biomarker trends.`,
   ].join("\n");
 
-  try {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 2000,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userContent }],
-      }),
-    });
+  const known = ctx.reuse ? recallReply("clinical_summary", userContent) : null;
+  if (known) return known;
 
-    if (!resp.ok) {
-      const body = await resp.text().catch(() => "");
-      const reason = `Anthropic API ${resp.status}: ${body.slice(0, 200)}`;
-      console.error(`[summary AI attempt=${attemptLabel}] ${reason}`);
-      return { error: reason };
-    }
-    const data = await resp.json();
+  try {
+    const data = await callAnthropic("clinical_summary", {
+      model: MODELS.sonnet,
+      max_tokens: 2700,
+      system: cachedSystem(SYSTEM_PROMPT),
+      messages: [{ role: "user", content: userContent }],
+    });
     const stopReason = data.stop_reason || "";
-    let text = (data.content || []).map((c) => c.text || "").join("");
+    let text = textOf(data);
     text = text
       .replace(/```json\s*/g, "")
       .replace(/```\s*/g, "")
@@ -489,12 +483,14 @@ async function _generateAiBriefInner(
         console.error(`[summary AI attempt=${attemptLabel}] ${reason}`);
         return { error: reason };
       }
-      return {
+      const brief = {
         narrative,
         red: (parsed.red_alerts || []).slice(0, 3),
         amber: (parsed.amber_alerts || []).slice(0, 3),
         green: (parsed.green_notes || []).slice(0, 3),
       };
+      rememberReply("clinical_summary", userContent, brief);
+      return brief;
     }
     // ── Last-resort recovery ──
     // Strict JSON parse failed (almost always: the model emitted an unescaped
@@ -517,7 +513,7 @@ async function _generateAiBriefInner(
     console.error(`[summary AI attempt=${attemptLabel}] raw text:`, text.slice(0, 600));
     return { error: reason };
   } catch (err) {
-    const reason = `Network/runtime error: ${err?.message || String(err)}`;
+    const reason = err?.message || String(err);
     console.error(`[summary AI attempt=${attemptLabel}] ${reason}`);
     return { error: reason };
   }
@@ -908,6 +904,7 @@ router.get("/patients/:id/summary", async (req, res) => {
       visitsLast7d,
       visitsLast30d,
       isFrequentVisitor,
+      reuse: !forceRegen,
     });
 
     const generatedAt = new Date().toISOString();

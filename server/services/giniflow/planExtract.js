@@ -1,8 +1,7 @@
 import pool from "../../config/db.js";
 import { parseClaudeJson } from "../extraction.js";
 import { getTestPanels } from "./moStation.js";
-
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
+import { MODELS, aiConfigured, cachedSystem, callAnthropic, textOf } from "../ai/anthropic.js";
 
 const SYSTEM = `You are a parser for a hospital's OPD software. You are given a medical officer's own free-text plan for one patient, a catalogue of orderable tests, and that patient's active medicines.
 
@@ -34,7 +33,7 @@ export async function extractPlan(visitId, planText, db = pool) {
       status: 400,
     });
   }
-  if (!ANTHROPIC_KEY) {
+  if (!aiConfigured()) {
     throw Object.assign(new Error("AI is not configured on this server"), { status: 503 });
   }
 
@@ -54,40 +53,31 @@ export async function extractPlan(visitId, planText, db = pool) {
   const panelLines = panels.map((p) => `${p.label}: ${(p.tests || []).join(", ")}`);
   const medLines = meds.map((m) => `${m.name} — ${m.dose || "?"} ${m.frequency || ""}`.trim());
 
-  const userText = [
+  const system = [
+    SYSTEM,
     `CATALOGUE (use these exact names):\n${catalogue.join(", ")}`,
     `PANELS:\n${panelLines.join("\n")}`,
+  ].join("\n\n");
+
+  const userText = [
     `PATIENT'S ACTIVE MEDICINES:\n${medLines.length ? medLines.join("\n") : "(none on record)"}`,
     `THE MEDICAL OFFICER'S PLAN:\n${plan.slice(0, MAX_PLAN_CHARS)}`,
   ].join("\n\n");
 
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1200,
-      system: SYSTEM,
+  const message = await callAnthropic(
+    "flow_plan",
+    {
+      model: MODELS.haiku,
+      max_tokens: 1700,
+      system: cachedSystem(system),
       messages: [{ role: "user", content: userText }],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  }).catch((e) => {
+    },
+    { signal: AbortSignal.timeout(20_000) },
+  ).catch((e) => {
     throw Object.assign(new Error(`Could not reach the AI service: ${e.message}`), { status: 502 });
   });
 
-  if (!resp.ok) {
-    const body = await resp.text();
-    throw Object.assign(new Error(`AI request failed (${resp.status}): ${body.slice(0, 160)}`), {
-      status: 502,
-    });
-  }
-
-  const json = await resp.json();
-  const { data, error } = parseClaudeJson(json?.content?.[0]?.text || "");
+  const { data, error } = parseClaudeJson(textOf(message));
   if (error || !data) {
     throw Object.assign(new Error("Could not read the AI's answer — try again"), { status: 502 });
   }

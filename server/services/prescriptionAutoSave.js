@@ -7,6 +7,7 @@ import { generatePrescriptionPdf, buildPrescriptionFileName } from "./prescripti
 import { getCanonical } from "../utils/labCanonical.js";
 import { computeCarePhase } from "../utils/carePhase.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
+import { savePatientSummaryText } from "./summaryCache.js";
 import { generatePatientSummary } from "./patientSummaryAI.js";
 import { datedFollowUp, followUpDueDate } from "../../shared/followUp.js";
 import { borrowedFollowUp } from "./ghmDayWindow.js";
@@ -160,18 +161,13 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
 
   if (!data.visitSummaryText) {
     try {
-      const summaryResult = await generatePatientSummary(data);
+      const summaryResult = await generatePatientSummary(data, { reuse: true });
       data = { ...data, visitSummaryText: summaryResult.body };
       // Persist back to appointments so future fetches see it.
       if (appointmentId) {
-        pool
-          .query("UPDATE appointments SET post_visit_summary=$1 WHERE id=$2", [
-            JSON.stringify(summaryResult.body),
-            appointmentId,
-          ])
-          .catch((e) =>
-            console.warn("[prescriptionAutoSave] post_visit_summary update skipped:", e.message),
-          );
+        savePatientSummaryText(appointmentId, summaryResult.body).catch((e) =>
+          console.warn("[prescriptionAutoSave] post_visit_summary update skipped:", e.message),
+        );
       }
     } catch (summaryErr) {
       console.warn("[prescriptionAutoSave] Summary generation skipped:", summaryErr.message);

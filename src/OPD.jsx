@@ -1845,7 +1845,7 @@ function BiomarkersTab({ appt, onSave, onContinue, showToast }) {
         if (doc.id) {
           await apiFetch(`/api/documents/${doc.id}/upload-file`, {
             method: "POST",
-            body: JSON.stringify({ base64, mediaType, fileName: file.name }),
+            body: JSON.stringify({ base64, mediaType, fileName: file.name, clientExtracts: true }),
           });
           uploadedDocId = doc.id;
         }
@@ -3155,7 +3155,7 @@ function ComplianceTab({ appt, onSave, onContinue, showToast }) {
         if (doc.id) {
           await apiFetch(`/api/documents/${doc.id}/upload-file`, {
             method: "POST",
-            body: JSON.stringify({ base64, mediaType, fileName: file.name }),
+            body: JSON.stringify({ base64, mediaType, fileName: file.name, clientExtracts: true }),
           });
           uploadedDocId = doc.id;
         }

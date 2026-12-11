@@ -373,6 +373,7 @@ const useCompanionStore = create((set, get) => ({
           base64: currentCapture.base64,
           mediaType: currentCapture.mediaType || "image/jpeg",
           fileName: currentCapture.fileName || `capture_${Date.now()}.jpg`,
+          clientExtracts: true,
         });
       } catch (uploadErr) {
         console.warn("Upload failed (doc still created):", uploadErr);
@@ -1013,6 +1014,7 @@ const useCompanionStore = create((set, get) => ({
             base64: item.base64,
             mediaType: item.mediaType || "image/jpeg",
             fileName: item.fileName || `capture_${Date.now()}.jpg`,
+            clientExtracts: true,
           });
         } catch (e) {
           console.warn(`Upload failed for ${item.fileName}:`, e);

@@ -3,8 +3,8 @@ import { parseClaudeJson } from "../extraction.js";
 import { searchMedicines } from "./prescription.js";
 import { stripFormPrefix } from "../../../src/lib/medName.js";
 import { WHEN_TO_TAKE_SLOT, MED_SLOT_KEYS } from "../../../shared/giniflowMedTiming.js";
+import { MODELS, aiConfigured, callAnthropic, textOf } from "../ai/anthropic.js";
 
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const MAX_PASTE_CHARS = 6000;
 const MAX_LINES = 40;
 
@@ -232,33 +232,29 @@ Rules, all of them strict:
 - A line you DID read items from must NOT also appear in "unreadable". One sentence naming two medicines is two items and nothing unreadable.`;
 
 async function askModel(lines, activeMeds) {
-  if (!ANTHROPIC_KEY || !lines.length) return { items: [], unreadable: lines };
+  if (!aiConfigured() || !lines.length) return { items: [], unreadable: lines };
 
   const userText = [
     `PATIENT'S ACTIVE MEDICINES:\n${activeMeds.length ? activeMeds.join("\n") : "(none on record)"}`,
     `LINES TO READ:\n${lines.join("\n")}`,
   ].join("\n\n");
 
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1500,
-      system: SYSTEM,
-      messages: [{ role: "user", content: userText }],
-    }),
-    signal: AbortSignal.timeout(20_000),
-  }).catch(() => null);
-
-  if (!resp?.ok) return { items: [], unreadable: lines, modelFailed: true };
-
-  const json = await resp.json().catch(() => null);
-  const { data } = parseClaudeJson(json?.content?.[0]?.text || "");
+  let data = null;
+  try {
+    const message = await callAnthropic(
+      "flow_rx_paste",
+      {
+        model: MODELS.haiku,
+        max_tokens: 2000,
+        system: SYSTEM,
+        messages: [{ role: "user", content: userText }],
+      },
+      { signal: AbortSignal.timeout(20_000) },
+    );
+    data = parseClaudeJson(textOf(message)).data;
+  } catch {
+    return { items: [], unreadable: lines, modelFailed: true };
+  }
   if (!data) return { items: [], unreadable: lines, modelFailed: true };
 
   const items = (data.items || [])

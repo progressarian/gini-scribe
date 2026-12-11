@@ -23,6 +23,8 @@ import {
   withAppointmentRxContext,
   todaysAppointmentId,
 } from "../services/prescriptionAutoSave.js";
+import { MODELS, aiConfigured, callAnthropic, textOf } from "../services/ai/anthropic.js";
+import { fileBlock } from "../services/ai/images.js";
 import { generateVisitSummary } from "../services/visitSummaryAI.js";
 import { generatePatientSummary } from "../services/patientSummaryAI.js";
 import {
@@ -2068,36 +2070,22 @@ CRITICAL RULES:
 - result: numeric value. result_text: only if result is non-numeric (e.g. "Positive", "Reactive").`;
 
 async function autoExtractLab(docId, patientId, base64, mediaType, docDate) {
-  const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
-  if (!ANTHROPIC_KEY) return;
+  if (!aiConfigured()) return;
   try {
-    const block =
-      mediaType === "application/pdf"
-        ? {
-            type: "document",
-            source: { type: "base64", media_type: "application/pdf", data: base64 },
-          }
-        : { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
-
-    const headers = {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    };
-    if (mediaType === "application/pdf") headers["anthropic-beta"] = "pdfs-2024-09-25";
-
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 8000,
-        messages: [{ role: "user", content: [block, { type: "text", text: LAB_PROMPT }] }],
-      }),
+    const message = await callAnthropic("visit_lab_extract", {
+      model: MODELS.sonnet,
+      max_tokens: 11000,
+      messages: [
+        {
+          role: "user",
+          content: [
+            await fileBlock(base64, mediaType),
+            { type: "text", text: `${LAB_PROMPT}\n\nWrite the JSON on a single line.` },
+          ],
+        },
+      ],
     });
-    if (!resp.ok) return;
-    const data = await resp.json();
-    const text = (data.content || []).map((c) => c.text || "").join("");
+    const text = textOf(message);
     if (!text) return;
 
     // Parse JSON from AI response

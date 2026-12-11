@@ -1,5 +1,4 @@
 import { Router } from "express";
-import sharp from "sharp";
 import pool from "../config/db.js";
 import {
   AGENT_TOOLS,
@@ -13,140 +12,51 @@ import {
   appendTurn,
   buildOutgoingMessages,
 } from "../services/agent/conversations.js";
+import {
+  MODELS,
+  aiConfigured,
+  cachedSystem,
+  callAnthropic,
+  clientStatus,
+  textOf,
+  withoutThinking,
+} from "../services/ai/anthropic.js";
+import { compressMessagesImages } from "../services/ai/images.js";
 import { stripFormPrefix } from "../services/medication/normalize.js";
 
 const router = Router();
 
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const OPENAI_KEY = process.env.OPENAI_API_KEY;
 const DEEPGRAM_KEY = process.env.DEEPGRAM_API_KEY;
-
-// Anthropic rejects base64 image payloads above 5 MB per image. Stay below that
-// with headroom for JSON/transport overhead.
-const MAX_IMAGE_BASE64_BYTES = 4.5 * 1024 * 1024;
-
-async function compressImageSource(source) {
-  if (!source || source.type !== "base64" || typeof source.data !== "string") return source;
-  if (!source.media_type?.startsWith("image/")) return source;
-
-  const currentBase64Bytes = Buffer.byteLength(source.data, "utf8");
-  if (currentBase64Bytes <= MAX_IMAGE_BASE64_BYTES) return source;
-
-  const inputBuffer = Buffer.from(source.data, "base64");
-
-  const attempts = [
-    { maxDim: 2400, quality: 80 },
-    { maxDim: 2000, quality: 75 },
-    { maxDim: 1600, quality: 70 },
-    { maxDim: 1280, quality: 65 },
-    { maxDim: 1024, quality: 60 },
-  ];
-
-  for (const { maxDim, quality } of attempts) {
-    try {
-      const outBuffer = await sharp(inputBuffer, { failOn: "none" })
-        .rotate()
-        .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality, mozjpeg: true })
-        .toBuffer();
-
-      const outBase64 = outBuffer.toString("base64");
-      if (Buffer.byteLength(outBase64, "utf8") <= MAX_IMAGE_BASE64_BYTES) {
-        return { type: "base64", media_type: "image/jpeg", data: outBase64 };
-      }
-    } catch (err) {
-      console.error("sharp compress failed:", err.message);
-      break;
-    }
-  }
-
-  // Final fallback: aggressive downscale
-  try {
-    const outBuffer = await sharp(inputBuffer, { failOn: "none" })
-      .rotate()
-      .resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 50, mozjpeg: true })
-      .toBuffer();
-    return { type: "base64", media_type: "image/jpeg", data: outBuffer.toString("base64") };
-  } catch (err) {
-    console.error("sharp final compress failed:", err.message);
-    return source;
-  }
-}
-
-async function compressMessagesImages(messages) {
-  return Promise.all(
-    messages.map(async (m) => {
-      if (!m || !Array.isArray(m.content)) return m;
-      const newContent = await Promise.all(
-        m.content.map(async (c) => {
-          if (c?.type !== "image") return c;
-          const newSource = await compressImageSource(c.source);
-          return newSource === c.source ? c : { ...c, source: newSource };
-        }),
-      );
-      return { ...m, content: newContent };
-    }),
-  );
-}
 
 // ─── POST /api/ai/complete ───────────────────────────────────────────
 // Generic Claude proxy. Accepts the same shape as the Anthropic Messages API.
 // Body: { messages, system?, model?, maxTokens? }
 router.post("/ai/complete", async (req, res) => {
-  if (!ANTHROPIC_KEY)
+  if (!aiConfigured())
     return res.status(503).json({ error: "Anthropic API key not configured on server" });
 
   const { messages, system, model, maxTokens } = req.body;
   if (!messages || !Array.isArray(messages))
     return res.status(400).json({ error: "messages array is required" });
 
-  const anthropicModel = model === "sonnet" ? "claude-sonnet-4-6" : "claude-haiku-4-5-20251001";
+  const anthropicModel = model === "sonnet" ? MODELS.sonnet : MODELS.haiku;
 
   try {
     const compressedMessages = await compressMessagesImages(messages);
 
     const body = {
       model: anthropicModel,
-      max_tokens: maxTokens || 8000,
+      max_tokens: Math.ceil((maxTokens || 8000) * 1.35),
       messages: compressedMessages,
     };
     if (system) body.system = system;
 
-    const hasPdf = messages.some((m) =>
-      (Array.isArray(m.content) ? m.content : []).some(
-        (c) => c.type === "document" && c.source?.media_type === "application/pdf",
-      ),
-    );
-
-    const headers = {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    };
-    if (hasPdf) headers["anthropic-beta"] = "pdfs-2024-09-25";
-
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    });
-
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => "");
-      return res
-        .status(resp.status)
-        .json({ error: `Anthropic ${resp.status}: ${errText.slice(0, 200)}` });
-    }
-
-    const data = await resp.json();
-    if (data.error) return res.status(502).json({ error: data.error.message });
-
-    const text = (data.content || []).map((c) => c.text || "").join("");
-    res.json({ text });
+    const message = await callAnthropic("ai_complete", body);
+    res.json({ text: textOf(message) });
   } catch (err) {
     console.error("AI complete error:", err.message);
-    res.status(500).json({ error: err.message });
+    res.status(clientStatus(err)).json({ error: err.message });
   }
 });
 
@@ -444,7 +354,7 @@ async function persistTurnIfCheckpoint(poolRef, convRow, userBlock, turnBlocks) 
 }
 
 router.post("/ai/agent", async (req, res) => {
-  if (!ANTHROPIC_KEY)
+  if (!aiConfigured())
     return res.status(503).json({ error: "Anthropic API key not configured on server" });
 
   // Two accepted body shapes:
@@ -521,7 +431,7 @@ router.post("/ai/agent", async (req, res) => {
     }
   }
 
-  const anthropicModel = model === "sonnet" ? "claude-sonnet-4-6" : "claude-haiku-4-5-20251001";
+  const anthropicModel = model === "sonnet" ? MODELS.sonnet : MODELS.haiku;
 
   // Hydrate the thread (or create one) when using the checkpoint path.
   let convRow = null;
@@ -595,62 +505,29 @@ router.post("/ai/agent", async (req, res) => {
 
   try {
     for (let turn = 0; turn < 5; turn++) {
-      const hasPdf = conversation.some((m) =>
-        (Array.isArray(m.content) ? m.content : []).some(
-          (c) => c?.type === "document" && c?.source?.media_type === "application/pdf",
-        ),
-      );
-      const agentHeaders = {
-        "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_KEY,
-        "anthropic-version": "2023-06-01",
-      };
-      if (hasPdf) agentHeaders["anthropic-beta"] = "pdfs-2024-09-25";
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: agentHeaders,
-        body: JSON.stringify({
+      let data;
+      try {
+        data = await callAnthropic("gini_agent", {
           model: anthropicModel,
-          max_tokens: 1500,
-          // Cache the static tools + system prefix. The breakpoint on the last
-          // (only) system block caches both `tools` and `system` together (render
-          // order is tools → system), so the large static prefix is re-read at
-          // ~0.1x cost on every turn of the loop and on rapid follow-up messages.
-          // AGENT_SYSTEM_PROMPT and AGENT_TOOLS are module-level constants, so the
-          // cached prefix is byte-identical across all requests in a process.
-          system: [
-            { type: "text", text: AGENT_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
-          ],
+          max_tokens: 2000,
+          system: cachedSystem(AGENT_SYSTEM_PROMPT),
           tools: AGENT_TOOLS,
           messages: conversation,
-        }),
-      });
-
-      if (!resp.ok) {
-        const errText = await resp.text().catch(() => "");
-        // Strip HTML (Cloudflare error pages) so the client never shows raw markup.
-        const isHtml = errText.trim().startsWith("<");
-        const clean = isHtml
-          ? `Anthropic service temporarily unavailable (${resp.status}). Please try again in a moment.`
-          : `Anthropic ${resp.status}: ${errText.slice(0, 200)}`;
-        return res.status(resp.status >= 500 ? 503 : resp.status).json({ error: clean });
+        });
+      } catch (err) {
+        if (!err.status) throw err;
+        return res
+          .status(err.status >= 500 ? 503 : clientStatus(err))
+          .json({ error: `${err.message}. Please try again in a moment.` });
       }
-      const data = await resp.json();
-      if (data?.usage) {
-        const u = data.usage;
-        console.log(
-          `[agent usage] model=${anthropicModel} in=${u.input_tokens} out=${u.output_tokens} ` +
-            `cache_write=${u.cache_creation_input_tokens || 0} cache_read=${u.cache_read_input_tokens || 0}`,
-        );
-      }
-      if (data.error) return res.status(502).json({ error: data.error.message });
 
       const blocks = Array.isArray(data.content) ? data.content : [];
       // Append the assistant turn to the conversation so any subsequent
       // tool_result references it.
       const assistantBlock = { role: "assistant", content: blocks };
       conversation.push(assistantBlock);
-      turnBlocksToPersist.push(assistantBlock);
+      const keptBlocks = withoutThinking(blocks);
+      if (keptBlocks.length) turnBlocksToPersist.push({ role: "assistant", content: keptBlocks });
 
       const toolUses = blocks.filter((b) => b.type === "tool_use");
       const rawText = blocks
@@ -801,7 +678,11 @@ router.post("/ai/agent", async (req, res) => {
           turnBlocksToPersist,
         );
         return res.json({
-          text: rawText || "(no response)",
+          text:
+            rawText ||
+            (data.stop_reason === "refusal"
+              ? "I can't help with that here. Please ask your doctor or the clinic."
+              : "(no response)"),
           structured: {
             message: rawText,
             intent: "chat",

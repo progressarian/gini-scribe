@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { MODELS, logAiUsage } from "../ai/anthropic.js";
 import pool from "../../config/db.js";
 import { formulaAsNames, formulaInputs } from "../../../shared/labFormula.js";
 import { assertFormulaFits, formulaFieldsOf } from "./write.js";
@@ -52,7 +53,7 @@ export async function formulaFromText(
   try {
     response = await ai.messages.parse(
       {
-        model: "claude-opus-5-5",
+        model: MODELS.opus,
         max_tokens: 4000,
         system: SYSTEM,
         output_config: { effort: "medium", format: zodOutputFormat(Answer) },
@@ -71,6 +72,7 @@ export async function formulaFromText(
     if (e instanceof Anthropic.APIError) throw fail(502, "The AI could not be reached — try again");
     throw e;
   }
+  logAiUsage("lab_formula", response);
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw fail(422, "The AI could not read that — try other words or use the buttons");
   }
