@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { CalendarCheck, Phone, X } from "lucide-react";
 import Dropdown from "../../components/ui/Dropdown.jsx";
+import RequestIcon from "./RequestIcon.jsx";
 import { OWNERS, STATUSES } from "./sampleRequests.js";
 
 const TABS = [
@@ -51,9 +52,13 @@ export default function RequestDetail({ request, onUpdate, onClose }) {
   return (
     <aside className="preq-detail" aria-label={`Request ${request.id}`}>
       <header className="preq-detail__head">
-        <div>
+        <RequestIcon kind={request.kind} />
+        <div className="preq-detail__title">
           <h2>{request.service}</h2>
-          <p>Request {request.id}</p>
+          <p>Req ID: {request.id}</p>
+          <span className={`preq-status preq-status--${request.status}`}>
+            {STATUSES.find((s) => s.value === request.status).label}
+          </span>
         </div>
         <button type="button" className="preq-close" onClick={onClose} aria-label="Close request">
           <X size={18} aria-hidden="true" />
@@ -84,21 +89,34 @@ export default function RequestDetail({ request, onUpdate, onClose }) {
       >
         {tab === "details" && (
           <>
-            <h3>Patient</h3>
+            <h3>Patient (My Gini)</h3>
             <dl>
               <Fact label="Name">{request.patient}</Fact>
+              <Fact label="Age, sex">{request.about}</Fact>
               <Fact label="File no.">{request.fileNo}</Fact>
               <Fact label="Phone">{request.phone}</Fact>
               <Fact label="Consent">{request.consent}</Fact>
             </dl>
-            <h3>Request</h3>
+            <h3>Request information</h3>
             <dl>
-              <Fact label="Summary">{request.summary}</Fact>
+              <Fact label="Service">{request.service}</Fact>
+              <Fact label="Concern">{request.summary}</Fact>
+              <Fact label="Requested on">{request.requestedOn}</Fact>
+              <Fact label="Location">{request.facility}</Fact>
+              <Fact label="Priority">{request.urgency}</Fact>
               <Fact label="Source">{request.source}</Fact>
               <Fact label="Preferred date">{request.preferred}</Fact>
               <Fact label="Provider">{request.provider}</Fact>
               <Fact label="Price">{request.quote || "Not quoted yet"}</Fact>
-              <Fact label="Response time">{request.sla}</Fact>
+            </dl>
+            <h3>Assignment and timeline</h3>
+            <dl>
+              <Fact label="Assigned to">{request.owner}</Fact>
+              <Fact label="Respond by">
+                <span className={request.overdue ? "preq-urgent" : undefined}>
+                  {request.deadline} ({request.sla})
+                </span>
+              </Fact>
             </dl>
             {!closed && (
               <form className="preq-form" onSubmit={sendQuote}>
@@ -160,35 +178,52 @@ export default function RequestDetail({ request, onUpdate, onClose }) {
       </div>
 
       <footer className="preq-actions">
-        <div className="preq-field">
-          <span>Assigned to</span>
-          <Dropdown
-            value={request.owner || ""}
-            placeholder="Unassigned"
-            ariaLabel="Assigned to"
-            options={OWNERS.map((o) => ({ value: o, label: o }))}
-            onChange={(owner) =>
-              log(`Assigned to ${owner}`, {
-                owner,
-                status: request.status === "new" ? "assigned" : request.status,
-              })
-            }
-          />
-        </div>
-        <div className="preq-field">
-          <span>Status</span>
-          <Dropdown
-            value={request.status}
-            ariaLabel="Status"
-            options={STATUSES}
-            onChange={setStatus}
-          />
-        </div>
         {!closed && (
           <div className="preq-buttons">
-            <button type="button" className="preq-btn" onClick={() => log("Patient contacted")}>
-              Contact patient
+            <button
+              type="button"
+              className="preq-btn preq-btn--primary"
+              onClick={() => log("Patient contacted")}
+            >
+              <Phone size={16} aria-hidden="true" /> Contact patient
             </button>
+            <button
+              type="button"
+              className="preq-btn"
+              disabled={request.status === "confirmed"}
+              onClick={() => setStatus("confirmed")}
+            >
+              <CalendarCheck size={16} aria-hidden="true" /> Confirm booking
+            </button>
+          </div>
+        )}
+        <div className="preq-fields">
+          <div className="preq-field">
+            <span>Assigned to</span>
+            <Dropdown
+              value={request.owner}
+              ariaLabel="Assigned to"
+              options={OWNERS.map((o) => ({ value: o, label: o }))}
+              onChange={(owner) =>
+                log(`Assigned to ${owner}`, {
+                  owner,
+                  status: request.status === "new" ? "assigned" : request.status,
+                })
+              }
+            />
+          </div>
+          <div className="preq-field">
+            <span>Change status</span>
+            <Dropdown
+              value={request.status}
+              ariaLabel="Change status"
+              options={STATUSES}
+              onChange={setStatus}
+            />
+          </div>
+        </div>
+        {!closed && (
+          <div className="preq-buttons preq-buttons--three">
             <button
               type="button"
               className="preq-btn"
@@ -199,17 +234,14 @@ export default function RequestDetail({ request, onUpdate, onClose }) {
             <button
               type="button"
               className="preq-btn"
-              onClick={() => log("Escalated to clinical lead")}
+              onClick={() =>
+                log("Escalated to clinical team", { owner: "Clinical team", urgency: "Urgent" })
+              }
             >
               Escalate
             </button>
-            <button
-              type="button"
-              className="preq-btn preq-btn--primary"
-              disabled={request.status === "confirmed"}
-              onClick={() => setStatus("confirmed")}
-            >
-              Confirm
+            <button type="button" className="preq-btn" onClick={() => setStatus("completed")}>
+              Close
             </button>
           </div>
         )}

@@ -9,10 +9,27 @@ export const STATUSES = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-export const OWNERS = ["Care desk", "Lab desk", "Pharmacy desk"];
+export const OWNERS = ["Concierge desk", "OPD desk", "Lab desk", "Pharmacy desk", "Clinical team"];
+
+export const FACILITIES = ["Gini Advanced Care Hospital", "Partner"];
+
+// Which desk a request goes to, per the brief: lab, pharmacy, OPD, concierge, clinical.
+export const ROUTING = {
+  Therapy: "Concierge desk",
+  Scan: "Concierge desk",
+  "Blood test": "Lab desk",
+  Doctor: "OPD desk",
+  Pharmacy: "Pharmacy desk",
+  Diet: "Concierge desk",
+  Camp: "Concierge desk",
+  "Clinical concern": "Clinical team",
+};
 
 const base = {
-  facility: "Gini Mohali",
+  facility: "Gini Advanced Care Hospital",
+  about: "49 yrs, female",
+  requestedOn: "11 Dec 2026, 9:10 am",
+  deadline: "11 Dec 2026, 5:00 pm",
   preferred: "16 Dec 2026",
   quote: null,
   consent: "Contact sharing agreed in the app",
@@ -31,7 +48,7 @@ export const SAMPLE_REQUESTS = [
     phone: "00000 00001",
     status: "new",
     urgency: "Urgent",
-    owner: null,
+    owner: "Concierge desk",
     source: "Ask Gini",
     ageHours: 3,
     sla: "Overdue by 1h",
@@ -50,7 +67,7 @@ export const SAMPLE_REQUESTS = [
     phone: "00000 00002",
     status: "assigned",
     urgency: "Routine",
-    owner: "Care desk",
+    owner: "Concierge desk",
     source: "Care task",
     ageHours: 5,
     sla: "Due in 2h",
@@ -58,7 +75,7 @@ export const SAMPLE_REQUESTS = [
     summary: "Advised at the last visit. To be done before 23 Dec.",
     documents: ["Prescription, 8 Oct 2026"],
     audit: [
-      { at: "11 Dec, 8:05 am", text: "Assigned to Care desk" },
+      { at: "11 Dec, 8:05 am", text: "Assigned to Concierge desk" },
       { at: "11 Dec, 7:40 am", text: "Request received from a care task" },
     ],
   },
@@ -91,7 +108,8 @@ export const SAMPLE_REQUESTS = [
     phone: "00000 00004",
     status: "awaiting_provider",
     urgency: "Urgent",
-    owner: "Care desk",
+    owner: "OPD desk",
+    facility: "Partner",
     source: "Care task",
     ageHours: 20,
     sla: "Due in 4h",
@@ -127,7 +145,7 @@ export const SAMPLE_REQUESTS = [
     phone: "00000 00006",
     status: "completed",
     urgency: "Routine",
-    owner: "Care desk",
+    owner: "Concierge desk",
     source: "Campaign",
     ageHours: 96,
     sla: "Closed",
