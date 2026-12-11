@@ -1,7 +1,7 @@
+import { MODELS, cachedSystem, callAnthropic, textOf } from "./ai/anthropic.js";
+import { recallReply, rememberReply } from "./ai/replyCache.js";
 import { pickNextVisit } from "../../shared/followUp.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = "claude-sonnet-4-6";
 
 const SYSTEM_PROMPT = `You are writing a short visit recap for the PATIENT to read in their app and on their printed prescription. Your reader is the patient — not a doctor. The greeting is written in the voice of THEIR DOCTOR speaking to them — warm, reassuring, professional, and respectful (the way a senior physician addresses their patient).
 
@@ -264,39 +264,24 @@ function firstName(name) {
   return tokens[0] || "";
 }
 
-export async function generatePatientSummary(data) {
-  if (!ANTHROPIC_KEY) {
-    throw new Error("ANTHROPIC_API_KEY not configured on server");
-  }
+export async function generatePatientSummary(data, { reuse = false } = {}) {
   const ctx = buildContext(data);
   const fname = firstName(ctx.patient?.name);
-  const userMsg = `Here is the visit data as JSON:\n\n${JSON.stringify(ctx, null, 2)}\n\nReturn the JSON object now (heading_greeting, heading_accent, body).\n\nThe patient's first name is "${fname}". Use this exact name in the greeting — do NOT use "Mr.", "Mrs.", "Ms.", "Dr." or any other honorific as the name. The greeting must be in the doctor's voice (warm, professional, reassuring) and end with "${fname} ji,". The heading_accent must be an empty string.`;
+  const userMsg = `Here is the visit data as JSON:\n\n${JSON.stringify(ctx)}\n\nReturn the JSON object now (heading_greeting, heading_accent, body).\n\nThe patient's first name is "${fname}". Use this exact name in the greeting — do NOT use "Mr.", "Mrs.", "Ms.", "Dr." or any other honorific as the name. The greeting must be in the doctor's voice (warm, professional, reassuring) and end with "${fname} ji,". The heading_accent must be an empty string.`;
 
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 700,
-      temperature: 0.7,
-      system: SYSTEM_PROMPT,
+  const known = reuse ? recallReply("patient_summary", userMsg) : null;
+  let text = known;
+  if (!text) {
+    const message = await callAnthropic("patient_summary", {
+      model: MODELS.sonnet,
+      max_tokens: 1000,
+      system: cachedSystem(SYSTEM_PROMPT),
       messages: [{ role: "user", content: userMsg }],
-    }),
-  });
-  if (!resp.ok) {
-    const body = await resp.text().catch(() => "");
-    throw new Error(`Claude API ${resp.status}: ${body.slice(0, 200)}`);
+    });
+    text = textOf(message).trim();
   }
-  const j = await resp.json();
-  const text = (j.content || [])
-    .map((c) => c.text || "")
-    .join("")
-    .trim();
   if (!text) throw new Error("Empty response from Claude");
+  if (!known) rememberReply("patient_summary", userMsg, text);
 
   const parsed = tryParseJson(text);
   const body =

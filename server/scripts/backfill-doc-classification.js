@@ -15,8 +15,8 @@
  * and never re-bills a document.
  *
  * COST: one Claude call per document. Roughly 6,000 documents pending at the
- * time of writing. Model defaults to claude-haiku-4-5; override with
- * DOC_CLASSIFIER_MODEL if you want a stronger (and more expensive) model.
+ * time of writing. Uses MODELS.haiku (claude-haiku-5-5); override with
+ * AI_MODEL_HAIKU if you want a stronger (and more expensive) model.
  *
  * PACING: --source picks where files are fetched from. `supabase` docs are
  * already cached and free to read. `healthray` docs need a download from

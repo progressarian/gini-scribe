@@ -1,4 +1,13 @@
 import { Router } from "express";
+import {
+  MODELS,
+  aiConfigured,
+  cachedSystem,
+  callAnthropic,
+  textOf,
+} from "../services/ai/anthropic.js";
+import { recallReply, rememberReply } from "../services/ai/replyCache.js";
+import { saveVisitNarrative } from "../services/summaryCache.js";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
@@ -14,7 +23,6 @@ const router = Router();
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 
 // Single-flight map (see server/routes/summary.js for rationale).
 const inFlight = new Map();
@@ -234,7 +242,7 @@ async function _generatePostVisitNarrativeInner(
   },
   attemptLabel = "1",
 ) {
-  if (!ANTHROPIC_KEY) return null;
+  if (!aiConfigured()) return null;
 
   const m = Math.max(0, Math.floor(Number(ctx.monthsWithGini) || 0));
   const d = Math.max(0, Math.floor(Number(ctx.daysWithGini) || 0));
@@ -298,30 +306,18 @@ async function _generatePostVisitNarrativeInner(
     `Generate the post-visit clinical brief as a JSON object { "narrative": "..." } using the two-paragraph structure from the system prompt. Use exact numbers from above; do not invent values. Only list currently active medications. Every diagnosis you mention must inline EVERY qualifier present above (since-year, AOO, grade/marker, severity, status, trend, complication type) verbatim.`,
   ].join("\n");
 
+  const known = ctx.reuse ? recallReply("post_visit_summary", userContent) : null;
+  if (known) return known;
+
   try {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1500,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userContent }],
-      }),
+    const data = await callAnthropic("post_visit_summary", {
+      model: MODELS.sonnet,
+      max_tokens: 2000,
+      system: cachedSystem(SYSTEM_PROMPT),
+      messages: [{ role: "user", content: userContent }],
     });
-    if (!resp.ok) {
-      const body = await resp.text().catch(() => "");
-      const reason = `Anthropic API ${resp.status}: ${body.slice(0, 200)}`;
-      console.error(`[post-visit AI attempt=${attemptLabel}] ${reason}`);
-      return { error: reason };
-    }
-    const data = await resp.json();
     const stopReason = data.stop_reason || "";
-    let text = (data.content || []).map((c) => c.text || "").join("");
+    let text = textOf(data);
     text = text
       .replace(/```json\s*/g, "")
       .replace(/```\s*/g, "")
@@ -337,6 +333,7 @@ async function _generatePostVisitNarrativeInner(
       if (!narrative) {
         return { error: `Parsed JSON but "narrative" field was empty or non-string` };
       }
+      rememberReply("post_visit_summary", userContent, narrative);
       return narrative;
     }
     // Last-resort recovery — extract narrative by regex when strict JSON
@@ -356,7 +353,7 @@ async function _generatePostVisitNarrativeInner(
     console.error(`[post-visit AI attempt=${attemptLabel}] raw text:`, text.slice(0, 600));
     return { error: reason };
   } catch (err) {
-    const reason = `Network/runtime error: ${err?.message || String(err)}`;
+    const reason = err?.message || String(err);
     console.error(`[post-visit AI attempt=${attemptLabel}] ${reason}`);
     return { error: reason };
   }
@@ -513,21 +510,10 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
       const cachedOk = !!(cached && cached.narrative);
       if (cached && cachedOk) {
         console.log(`[post-visit] HIT  patient=${pid} appt=${apptId} (cached)`);
-        return res.json({ ready: true, ...cached, cached: true });
+        const { body: _patientText, ...narrativePayload } = cached;
+        return res.json({ ready: true, ...narrativePayload, cached: true });
       }
-      if (cached && !cachedOk) {
-        console.warn(
-          `[post-visit] STALE-NULL patient=${pid} appt=${apptId} — discarding broken cached row, regenerating`,
-        );
-        await pool
-          .query(
-            `UPDATE appointments SET post_visit_summary=NULL, post_visit_summary_generated_at=NULL WHERE id=$1`,
-            [apptId],
-          )
-          .catch(() => {});
-      } else {
-        console.log(`[post-visit] MISS patient=${pid} appt=${apptId} — generating`);
-      }
+      console.log(`[post-visit] MISS patient=${pid} appt=${apptId} — generating`);
     } else if (forceRegen) {
       console.log(`[post-visit] REGEN patient=${pid} appt=${apptId} — bypassing cache`);
     } else {
@@ -746,7 +732,7 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
       recentChanges: recentChangesR.rows.filter((m) => !m.parent_medication_id),
       vitals: mergedVitals,
       prep,
-      ctx: { totalVisits, monthsWithGini, daysWithGini, carePhase },
+      ctx: { totalVisits, monthsWithGini, daysWithGini, carePhase, reuse: !forceRegen },
       doctorNote,
       followUpRelative,
       followUpNotes,
@@ -784,12 +770,7 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
     const narrativeOk = !!(narrative && String(narrative).trim());
     if (apptId && narrativeOk) {
       try {
-        const updR = await pool.query(
-          `UPDATE appointments
-           SET post_visit_summary=$1, post_visit_summary_generated_at=$2
-           WHERE id=$3`,
-          [JSON.stringify(payload), generatedAt, apptId],
-        );
+        const updR = await saveVisitNarrative(apptId, payload, generatedAt);
         console.log(
           `[post-visit] SAVED patient=${pid} appt=${apptId} rowsUpdated=${updR.rowCount}`,
         );

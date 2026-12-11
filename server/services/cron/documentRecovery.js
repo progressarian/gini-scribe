@@ -15,14 +15,14 @@
 //       uses. The helper's skipIfNotPending check keeps us safe even if
 //       another run already started.
 //
-// Runs every 3 minutes. Grace window is 3 min for orphans and 2 min for
+// Runs every 3 minutes. Grace window is 3 min for orphans and 5 min for
 // stuck-with-file so in-flight uploads/extractions aren't disturbed.
 
 import pool from "../../config/db.js";
 import { runServerExtraction } from "../../routes/documents.js";
 
 const ORPHAN_GRACE_MIN = 3;
-const STUCK_GRACE_MIN = 2;
+const STUCK_GRACE_MIN = 5;
 
 export async function runDocumentRecovery() {
   let orphansDeleted = 0;

@@ -14,11 +14,11 @@
 // Handlers live with their domain logic; see services/batch/handlers.js.
 
 import pool from "../../config/db.js";
+import { aiConfigured, anthropicHeaders, logAiUsage } from "../ai/anthropic.js";
 import { createLogger } from "../logger.js";
 
 const { log, error } = createLogger("BatchQueue");
 
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 // On by default. Set AI_BATCH_ENABLED=false to disable (the emergency brake):
 // any value other than the exact string "false" keeps batching enabled.
 export const BATCH_ENABLED = process.env.AI_BATCH_ENABLED !== "false";
@@ -28,14 +28,6 @@ export const BATCH_ENABLED = process.env.AI_BATCH_ENABLED !== "false";
 const MAX_PER_SUBMIT = 1000;
 // Delete completed/failed rows older than this so the table doesn't grow forever.
 const RETENTION_DAYS = 7;
-
-function anthropicHeaders() {
-  return {
-    "Content-Type": "application/json",
-    "x-api-key": ANTHROPIC_KEY,
-    "anthropic-version": "2023-06-01",
-  };
-}
 
 // ── Enqueue one request ─────────────────────────────────────────────────────
 // `dedupKey` (optional) prevents re-queuing the same unit of work while a prior
@@ -160,6 +152,8 @@ async function applyOne(jobId, result, handlers) {
     return;
   }
 
+  logAiUsage(`${job.job_type}_batch`, result.message);
+
   const handler = handlers[job.job_type];
   if (typeof handler !== "function") {
     await pool.query(
@@ -202,7 +196,7 @@ let inFlight = false;
 
 // ── Cron entry point: submit pending + poll submitted ───────────────────────
 export async function processBatchQueue(handlers) {
-  if (!BATCH_ENABLED || !ANTHROPIC_KEY) return;
+  if (!BATCH_ENABLED || !aiConfigured()) return;
   if (inFlight) return; // never overlap runs
   inFlight = true;
   try {

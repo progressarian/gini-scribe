@@ -8,6 +8,7 @@ import {
   saveRxParameterOverrides,
 } from "../rxParameterTable.js";
 import { buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
+import { savePatientSummaryText } from "../summaryCache.js";
 import { generatePatientSummary } from "../patientSummaryAI.js";
 
 const LOCKED_STATUSES = [
@@ -142,9 +143,6 @@ export async function generateStationVisitSummary(visitId, db = pool, { station 
     appointmentId: visit.appointment_id,
   });
   const { body } = await generatePatientSummary(payload);
-  await db.query(`UPDATE appointments SET post_visit_summary = $1 WHERE id = $2`, [
-    JSON.stringify(body),
-    visit.appointment_id,
-  ]);
+  await savePatientSummaryText(visit.appointment_id, body, db);
   return { text: body, canGenerate: !visit.notWithChief };
 }

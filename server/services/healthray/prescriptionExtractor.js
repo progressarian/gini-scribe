@@ -1,8 +1,6 @@
-import { createLogger } from "../logger.js";
+import { MODELS, cachedSystem, callAnthropic, textOf } from "../ai/anthropic.js";
+import { fileBlock } from "../ai/images.js";
 import { CLINICAL_EXTRACTION_PROMPT, repairAndParseJSON } from "./parser.js";
-const { error } = createLogger("PrescriptionExtract");
-
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 
 function detectMediaType(buffer) {
   const b = new Uint8Array(buffer.slice(0, 8));
@@ -14,18 +12,6 @@ function detectMediaType(buffer) {
   if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46) return "image/webp";
 
   return "image/jpeg";
-}
-
-function buildClaudeBlock(base64Data, buffer) {
-  const mediaType = detectMediaType(buffer);
-
-  if (mediaType === "application/pdf") {
-    return {
-      type: "document",
-      source: { type: "base64", media_type: "application/pdf", data: base64Data },
-    };
-  }
-  return { type: "image", source: { type: "base64", media_type: mediaType, data: base64Data } };
 }
 
 export async function downloadFile(url) {
@@ -43,51 +29,24 @@ export async function downloadFile(url) {
 }
 
 export async function extractFromFile(base64, buffer) {
-  if (!ANTHROPIC_KEY) throw new Error("ANTHROPIC_API_KEY not configured");
-
-  const claudeRes = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-sonnet-4-6",
-      max_tokens: 24000,
-      temperature: 0,
-      system: [
-        { type: "text", text: CLINICAL_EXTRACTION_PROMPT, cache_control: { type: "ephemeral" } },
-      ],
-      messages: [
-        {
-          role: "user",
-          content: [
-            buildClaudeBlock(base64, buffer),
-            {
-              type: "text",
-              text: "Parse the clinical content of this prescription into the unified JSON schema described in the system prompt. Treat the prescription image/PDF as the clinical note — apply all the same section/date/diagnosis/medication rules.",
-            },
-          ],
-        },
-      ],
-    }),
+  const message = await callAnthropic("scanned_rx", {
+    model: MODELS.sonnet,
+    max_tokens: 24000,
+    system: cachedSystem(CLINICAL_EXTRACTION_PROMPT),
+    messages: [
+      {
+        role: "user",
+        content: [
+          await fileBlock(base64, detectMediaType(buffer)),
+          {
+            type: "text",
+            text: "Parse the clinical content of this prescription into the unified JSON schema described in the system prompt. Treat the prescription image/PDF as the clinical note — apply all the same section/date/diagnosis/medication rules.",
+          },
+        ],
+      },
+    ],
   });
-
-  if (!claudeRes.ok) {
-    const body = await claudeRes.json().catch(() => ({}));
-    throw new Error(`Claude ${claudeRes.status}: ${body.error?.message || "unknown error"}`);
-  }
-
-  const data = await claudeRes.json();
-  if (data?.usage) {
-    const u = data.usage;
-    console.log(
-      `[prescription-extract usage] in=${u.input_tokens} out=${u.output_tokens} ` +
-        `cache_write=${u.cache_creation_input_tokens || 0} cache_read=${u.cache_read_input_tokens || 0}`,
-    );
-  }
-  const text = (data.content || []).map((c) => c.text || "").join("");
+  const text = textOf(message);
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) throw new Error("Claude returned no JSON");
 

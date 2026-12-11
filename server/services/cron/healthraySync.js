@@ -428,6 +428,13 @@ async function reextractLastPrescription(patientId, ctx) {
         ext = null;
       }
     }
+    const alreadyRead =
+      ext?._reextractedAt && (ext.medications?.length > 0 || ext.diagnoses?.length > 0);
+    if (alreadyRead) {
+      log("ReExtract", `${ctx}: patient=${patientId} doc=${doc.id} skipped — already read`);
+      return;
+    }
+
     const lastTs = ext?._reextractedAt ? Date.parse(ext._reextractedAt) : 0;
     if (lastTs && Date.now() - lastTs < 24 * 60 * 60 * 1000) {
       log(
@@ -1427,7 +1434,9 @@ export async function backfillPatientOpd(
   if (!patientId) return { status: "no_notes" };
 
   const { rows } = await pool.query(
-    `SELECT id, healthray_id, appointment_date, healthray_clinical_notes, opd_backfilled_at
+    `SELECT id, healthray_id, appointment_date, healthray_clinical_notes, opd_backfilled_at,
+            to_jsonb(appointments)->>'notes_read_status' AS notes_read_status,
+            to_jsonb(appointments)->>'notes_read_hash' AS notes_read_hash
        FROM appointments
       WHERE patient_id = $1
         AND ${HEALTHRAY_NOTES_SQL("appointments")}
@@ -1439,7 +1448,10 @@ export async function backfillPatientOpd(
   if (!rows[0]) return { status: "no_notes" };
   const appt = rows[0];
 
-  if (!force && appt.opd_backfilled_at) {
+  const readUnchanged =
+    appt.notes_read_status === "read" &&
+    appt.notes_read_hash === notesHash(appt.healthray_clinical_notes);
+  if (!force && (appt.opd_backfilled_at || readUnchanged)) {
     return { status: "skipped", apptId: appt.id };
   }
 

@@ -7,7 +7,7 @@
 // folded into `checkpoint_summary`
 // (an LLM-written paragraph) so per-turn token cost stays bounded.
 
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
+import { MODELS, aiConfigured, callAnthropic, textOf } from "../ai/anthropic.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuidPatient = (id) => typeof id === "string" && UUID_RE.test(id);
@@ -174,7 +174,7 @@ function isOrphanToolResult(block) {
 // previous summary is fed in too so context accumulates instead of
 // resetting.
 async function refreshSummary(previousSummary, rotatedBlocks) {
-  if (!ANTHROPIC_KEY) return previousSummary;
+  if (!aiConfigured()) return previousSummary;
 
   const transcript = rotatedBlocks
     .map((b) => {
@@ -203,23 +203,13 @@ async function refreshSummary(previousSummary, rotatedBlocks) {
       : "") +
     `Older turns that were just rotated out of the live window:\n${transcript}\n\nWrite the refreshed summary now.`;
 
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": ANTHROPIC_KEY,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 400,
-      system,
-      messages: [{ role: "user", content: userText }],
-    }),
+  const message = await callAnthropic("agent_checkpoint", {
+    model: MODELS.haiku,
+    max_tokens: 600,
+    system,
+    messages: [{ role: "user", content: userText }],
   });
-  if (!resp.ok) throw new Error(`summary http ${resp.status}`);
-  const data = await resp.json();
-  return ((data.content || []).map((c) => c.text || "").join("") || "").trim() || previousSummary;
+  return textOf(message).trim() || previousSummary;
 }
 
 // ── Build the per-turn Messages array for Anthropic ───────────────────

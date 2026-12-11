@@ -1,9 +1,8 @@
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
+import { MODELS, aiConfigured, callAnthropic, textOf } from "./ai/anthropic.js";
+import { fileBlock } from "./ai/images.js";
+
 const TIMEOUT_MS = 60_000;
 const BACKOFF_MS = [2000, 5000];
-const RETRYABLE_HTTP = new Set([408, 425, 429, 500, 502, 503, 504]);
-
-const MODEL = process.env.DOC_CLASSIFIER_MODEL || "claude-haiku-4-5";
 
 export const CLASSIFIER_TYPES = [
   "blood",
@@ -66,41 +65,21 @@ function parseJson(text) {
 }
 
 async function callOnce({ base64, mediaType, signal }) {
-  const block =
-    mediaType === "application/pdf"
-      ? {
-          type: "document",
-          source: { type: "base64", media_type: "application/pdf", data: base64 },
-        }
-      : { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } };
-
-  const headers = {
-    "Content-Type": "application/json",
-    "x-api-key": ANTHROPIC_KEY,
-    "anthropic-version": "2023-06-01",
-  };
-
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 300,
-      messages: [{ role: "user", content: [block, { type: "text", text: CLASSIFY_PROMPT }] }],
-    }),
-    signal,
-  });
-
-  if (!resp.ok) {
-    const txt = await resp.text().catch(() => "");
-    const err = new Error(`Anthropic ${resp.status}: ${txt.slice(0, 200)}`);
-    err.status = resp.status;
-    err.retryable = RETRYABLE_HTTP.has(resp.status);
-    throw err;
-  }
-
-  const data = await resp.json();
-  const text = (data.content || []).map((c) => c.text || "").join("");
+  const message = await callAnthropic(
+    "document_classify",
+    {
+      model: MODELS.haiku,
+      max_tokens: 400,
+      messages: [
+        {
+          role: "user",
+          content: [await fileBlock(base64, mediaType), { type: "text", text: CLASSIFY_PROMPT }],
+        },
+      ],
+    },
+    { signal },
+  );
+  const text = textOf(message);
   const parsed = parseJson(text);
   if (!parsed) {
     const err = new Error(`Classification parse failed. Raw: ${String(text).slice(0, 200)}`);
@@ -111,7 +90,7 @@ async function callOnce({ base64, mediaType, signal }) {
 }
 
 export async function classifyDocumentFile({ base64, mediaType, attempts = 3 }) {
-  if (!ANTHROPIC_KEY) return { data: null, error: "ANTHROPIC_API_KEY not configured on server" };
+  if (!aiConfigured()) return { data: null, error: "ANTHROPIC_API_KEY not configured on server" };
   if (!base64) return { data: null, error: "No file content to classify" };
 
   let lastErr = null;

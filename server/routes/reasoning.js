@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
+import { MODELS } from "../services/ai/anthropic.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -218,7 +219,6 @@ router.post(
         doctor_id,
         doctor_name,
         ai_rx_analysis,
-        ai_model,
         agreement_level,
         feedback_text,
         correct_approach,
@@ -237,7 +237,7 @@ router.post(
           doctor_id || null,
           doctor_name,
           ai_rx_analysis,
-          ai_model || "claude-sonnet-4.5",
+          MODELS.sonnet,
           agreement_level,
           feedback_text,
           correct_approach,

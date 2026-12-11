@@ -350,6 +350,7 @@ export const fileUploadSchema = z.object({
   base64: z.string({ required_error: "base64 data is required" }).min(1),
   mediaType: z.string().optional(),
   fileName: z.string({ required_error: "fileName is required" }).min(1),
+  clientExtracts: z.boolean().optional(),
 });
 
 // ---- Appointments ----

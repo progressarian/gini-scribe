@@ -301,7 +301,6 @@ Example: [{"type":"warning","category":"Medication","text":"No statin prescribed
         doctor_id: currentDoctor?.id || null,
         doctor_name: conName || currentDoctor?.name || "",
         ai_rx_analysis: JSON.stringify(rxReview),
-        ai_model: "claude-sonnet-4.5",
         agreement_level: rxFbAgreement,
         feedback_text: rxFbText,
         correct_approach: rxFbCorrect,
