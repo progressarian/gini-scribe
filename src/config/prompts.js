@@ -1,4 +1,5 @@
 import { GINI_BRANDS } from "./constants.js";
+import { DAY_FIRST_RULE } from "../../shared/reportDate.js";
 
 export const MO_PROMPT = `You are a clinical documentation assistant for Gini Advanced Care Hospital, Mohali.
 Structure the MO's verbal summary into JSON. Output ONLY valid JSON. No backticks.
@@ -54,10 +55,12 @@ CRITICAL MEDICATION RULES:
    Fill titration based on consultant's instructions. If not specified, use standard protocols.`;
 
 export const LAB_PROMPT = `Extract ALL test results from this lab report image. Return ONLY valid JSON, no backticks.
-{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","collection_date":"YYYY-MM-DD or null","patient_on_report":{"name":"","age":"","sex":"","patient_id":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
+{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","report_date_printed":"exactly as printed or null","collection_date":"YYYY-MM-DD or null","collection_date_printed":"exactly as printed or null","patient_on_report":{"name":"","age":"","sex":"","patient_id":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
 CRITICAL RULES:
 - Extract EVERY test result on the report without exception, even if there are more than 50 tests. Do not skip or truncate.
 - report_date: MUST extract the date tests were performed/collected/reported. Look for "Date:", "Report Date:", "Sample Date:", "Collection Date:" in the header. Format as YYYY-MM-DD.
+${DAY_FIRST_RULE}
+- report_date_printed / collection_date_printed: copy the date characters exactly as printed on the report, never reformatted.
 - lab_name: Extract the laboratory/hospital name from the report header.
 - test_name: Use SHORT STANDARD names. Map to these canonical names when applicable:
   HbA1c, FBS, PPBS, Fasting Insulin, C-Peptide, Mean Plasma Glucose, RBS, Fructosamine,
@@ -84,6 +87,7 @@ export const IMAGING_PROMPT = `Extract findings from this medical imaging/diagno
   "impression":"overall summary string",
   "recommendations":"string or null"
 }
+${DAY_FIRST_RULE}
 EXTRACTION RULES BY TYPE:
 - DEXA: T-score (spine, hip, femoral neck), BMD values, Z-score \u2192 flag osteoporosis/osteopenia
 - X-Ray: findings, fractures, alignment, soft tissue, joint space
@@ -134,6 +138,7 @@ Return ONLY valid JSON, no backticks.
   "follow_up":"string or null"
 }
 RULES:
+${DAY_FIRST_RULE}
 - Diagnosis IDs: dm2,dm1,htn,cad,ckd,hypo,obesity,dyslipidemia,asthma,copd,pcos,oa,ra,liver,stroke,epilepsy,depression,anxiety,gerd,ibs
 - Status: "Controlled","Uncontrolled","New" based on context
 - MEDICINE: Use EXACT brand names from prescription, capitalize properly
@@ -152,6 +157,7 @@ export const REPORT_EXTRACT_PROMPT = `Extract ALL test results from this medical
   "tests":[{"test_name":"HbA1c","result":8.2,"unit":"%","flag":"HIGH","ref_range":"4.0-6.5","critical":false}]
 }
 RULES:
+${DAY_FIRST_RULE}
 - flag: "HIGH" if above range, "LOW" if below, null if normal
 - critical: true if dangerously out of range (e.g., K+ >6, glucose >400, creatinine >5)
 - Include ALL tests found, even basic ones
