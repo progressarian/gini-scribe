@@ -18,6 +18,7 @@ import {
   ownFu,
   dayWindowWhere,
   NOT_REPLACED_CANCEL,
+  cancelledBooking,
   replacedBookingDoctor,
   callStatusToday,
   isLatestFollowUpVisit,
@@ -1062,14 +1063,73 @@ const BOOKING_LAPSED = (a) =>
 
 const ATTENDED_STATUSES = `'{"seen","completed","checkedin","in_visit","in-progress"}'::text[]`;
 
-const CANCELLED_ROW = (a) =>
-  `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR COALESCE(${a}.call_status, '') = 'cancelled')`;
+const CANCELLED_ROW = cancelledBooking;
+
+const SHOWN_FOLLOW_UP = (a) => `COALESCE(
+                  ${ownFu(a)},
+                  (SELECT prev.follow_up_date
+                   FROM appointments prev
+                   WHERE prev.file_no = ${a}.file_no
+                     AND prev.file_no IS NOT NULL
+                     AND prev.follow_up_date IS NOT NULL
+                     AND prev.appointment_date <= ${a}.appointment_date
+                     AND prev.follow_up_date >= ${a}.appointment_date
+                   ORDER BY prev.appointment_date DESC NULLS LAST
+                   LIMIT 1)
+                )`;
+
+const SHOWN_PREFERRED = (a) =>
+  `(SELECT ${latestPlan("date", a)} FROM (SELECT 1) AS one ${latestPlanJoin(a)})`;
+
+const DUE_ON_DAY = (a, d) =>
+  `(COALESCE(COALESCE(${SHOWN_PREFERRED(a)}, ${SHOWN_FOLLOW_UP(a)}, ${a}.appointment_date) = ${d}, FALSE)
+    AND NOT COALESCE(${a}.preferred_date IS NULL AND ${a}.call_reschedule_date > ${d}, FALSE))`;
+
+const MOVED_PAST_DAY = (a, d) =>
+  `COALESCE(COALESCE(${a}.preferred_date, ${a}.call_reschedule_date) > ${d}, FALSE)`;
+
+const SAME_PATIENT = (o, a) => `(${o}.patient_id = ${a}.patient_id OR ${o}.file_no = ${a}.file_no)`;
+
+const WAS_BOOKED = (a, d) =>
+  `(COALESCE(${a}.booking_status, '') = 'booked'
+    OR EXISTS (
+      SELECT 1 FROM appointments sib
+       WHERE ${SAME_PATIENT("sib", a)}
+         AND sib.id <> ${a}.id
+         AND sib.booking_status = 'booked'
+         AND (sib.preferred_date = ${d} OR sib.appointment_date = ${d}))
+    OR EXISTS (
+      SELECT 1 FROM appointments kept
+        JOIN appointment_change_log kl ON kl.appointment_id = kept.id
+       WHERE ${SAME_PATIENT("kept", a)}
+         AND kl.field = 'booking_status'
+         AND kl.old_value = 'booked'
+         AND kl.changed_by = 'Visit completed'
+         AND (kl.changed_at AT TIME ZONE 'Asia/Kolkata')::date = ${d}))`;
+
+const CAME_ON_DAY = (a, d) =>
+  `COALESCE(${a}.appointment_date = ${d} AND LOWER(${a}.status) = ANY(${ATTENDED_STATUSES}), FALSE)`;
+
+const BARE_NAME = (value) =>
+  `NULLIF(regexp_replace(
+     regexp_replace(lower(${value}), '^\\s*(mr|mrs|ms|miss|dr|master|baby|smt)[.\\s]+', ''),
+     '[^a-z]', '', 'g'), '')`;
+
+const STILL_DUE = (a, d, dayList) => (dayList ? DUE_ON_DAY(a, d) : `NOT ${MOVED_PAST_DAY(a, d)}`);
+
+const NOT_ARRIVED = (a, d) =>
+  `(NOT ${CANCELLED_ROW(a)} AND NOT COALESCE(${a}.appointment_date = ${d} AND LOWER(${a}.status) IN ('seen', 'completed', 'in_visit', 'checkedin', 'prepped', 'no_show'), FALSE))`;
 
 const SUMMARY_BUCKETS = {
   came: (a) => `${a}.show_no_show = 'Show'`,
   no_show: (a) => `${a}.show_no_show = 'No Show'`,
-  pending_show: (a, cs, d) =>
-    `NOT COALESCE(${a}.appointment_date = ${d} AND LOWER(${a}.status) IN ('seen', 'completed', 'in_visit', 'checkedin', 'prepped', 'no_show'), FALSE)`,
+  pending_show: (a, cs, d, dayList) => `(${NOT_ARRIVED(a, d)} AND ${STILL_DUE(a, d, dayList)})`,
+  pending_booked: (a, cs, d, dayList) =>
+    `(${a}.booking_status = 'booked' AND ${SUMMARY_BUCKETS.pending_show(a, cs, d, dayList)})`,
+  pending_not_connected: (a, cs, d, dayList) =>
+    `(COALESCE(${a}.booking_status, '') IN ('', 'not_connected') AND ${SUMMARY_BUCKETS.pending_show(a, cs, d, dayList)})`,
+  pending_rescheduled: (a, cs, d, dayList) =>
+    `(${NOT_ARRIVED(a, d)} AND NOT (COALESCE(${a}.booking_status, '') IN ('', 'booked', 'not_connected') AND ${STILL_DUE(a, d, dayList)}))`,
   not_called: (a, cs, d) =>
     `(CASE WHEN ${d}::date = ${IST_TODAY}
            THEN (${cs} IS NULL OR ${cs} IN ('', 'pending'))
@@ -1079,6 +1139,7 @@ const SUMMARY_BUCKETS = {
   not_picked: (a, cs) => `${cs} = 'not_picked'`,
   unreachable: (a, cs) => `${cs} = ANY(${pgArray(UNREACHABLE_STATUSES)})`,
   rescheduled: (a, cs) => `${cs} = 'rescheduled'`,
+  new_patient: (a, cs, d) => `NOT ${SUMMARY_BUCKETS.follow_up(a, cs, d)}`,
   follow_up: (a, cs, d) =>
     `((${a}.visit_type IS NOT NULL AND LOWER(${a}.visit_type) NOT LIKE 'new%') OR COALESCE(${a}.appointment_date < ${d}, FALSE))`,
   home_collection: (a) => `${a}.home_collection`,
@@ -1086,7 +1147,8 @@ const SUMMARY_BUCKETS = {
     `(NOT ${CANCELLED_ROW(a)} AND CASE WHEN ${a}.preferred_date IS NOT NULL
           THEN ${livePreferredOn(a, d)}
           ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END
-      AND ${BOOKED_FOR_DAY(a, d)})`,
+      AND ${BOOKED_FOR_DAY(a, d)} AND ${WAS_BOOKED(a, d)})`,
+  walk_in: (a, cs, d) => `(${CAME_ON_DAY(a, d)} AND NOT ${WAS_BOOKED(a, d)})`,
   // "Booked" means the patient HAS an appointment on this date — the sheet
   // booking itself counts, not only the ones a caller marked by hand. Keying it
   // on booking_status alone put 55 of 2 Sep's 59 confirmed appointments in the
@@ -1099,6 +1161,7 @@ const SUMMARY_BUCKETS = {
   // summing to the day's total.
   booked: (a, cs, d) => `(${BOOKED_ON_DAY(a, d)} OR ${BOOKED_FOR(a, d)})`,
   not_booked: (a, cs, d) => NOT_BOOKED(a, d),
+  not_booked_active: (a, cs, d) => `(${NOT_BOOKED(a, d)} AND NOT ${CANCELLED_ROW(a)})`,
   cancelled: (a) => CANCELLED_ROW(a),
   // One summary column per scheme. Built at import time from the seed, which is
   // why it is still the seed and not the table: `summaryCols` emits a fixed
@@ -1139,32 +1202,32 @@ const summaryBucketList = (v) =>
     ),
   );
 
-const bucketWhere = (name, a, callStat = null, dateParam = "$1") => {
+const bucketWhere = (name, a, callStat = null, dateParam = "$1", dayList = false) => {
   if (Object.hasOwn(SUMMARY_BUCKETS, name)) {
-    return SUMMARY_BUCKETS[name](a, callStat || `${a}.call_status`, dateParam);
+    return SUMMARY_BUCKETS[name](a, callStat || `${a}.call_status`, dateParam, dayList);
   }
   const m = CAT_BUCKET_RE.exec(name);
   if (m) return `${a}.patient_category = '${m[1]}'`;
   throw Object.assign(new Error(`Unknown bucket: ${name}`), { status: 400 });
 };
 
-const bucketsWhere = (names, a, callStat = null, dateParam = "$1") =>
-  names.map((name) => bucketWhere(name, a, callStat, dateParam)).join(" AND ");
+const bucketsWhere = (names, a, callStat = null, dateParam = "$1", dayList = false) =>
+  names.map((name) => bucketWhere(name, a, callStat, dateParam, dayList)).join(" AND ");
 
-const summaryCols = (a, callStat = null, dateParam = "$1", buckets = []) => {
+const summaryCols = (a, callStat = null, dateParam = "$1", buckets = [], dayList = false) => {
   const cs = callStat || `${a}.call_status`;
   const otherGroups = (name) => buckets.filter((b) => bucketGroup(b) !== bucketGroup(name));
   const scoped = (name, cond) => {
     const others = otherGroups(name);
-    return others.length ? `${cond} AND ${bucketsWhere(others, a, cs, dateParam)}` : cond;
+    return others.length ? `${cond} AND ${bucketsWhere(others, a, cs, dateParam, dayList)}` : cond;
   };
   return `
   COUNT(*)::int AS total,
-  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam)})::int AS filtered,` : ""}
+  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam, dayList)})::int AS filtered,` : ""}
   ${Object.entries(SUMMARY_BUCKETS)
     .map(
       ([name, cond]) =>
-        `COUNT(*) FILTER (WHERE ${scoped(name, cond(a, cs, dateParam))})::int AS ${name}`,
+        `COUNT(*) FILTER (WHERE ${scoped(name, cond(a, cs, dateParam, dayList))})::int AS ${name}`,
     )
     .join(",\n  ")}`;
 };
@@ -1523,7 +1586,7 @@ router.get("/ghm-appointments", async (req, res) => {
                     ${callStatusToday("a")} AS call_status,
                     a.show_no_show, a.visit_type, a.home_collection, a.patient_category,
                     a.appointment_date, a.booking_status, a.preferred_date, a.status,
-                    a.patient_id, a.time_slot, a.reporting_time_slot, a.preferred_time_slot,
+                    a.call_reschedule_date, a.patient_id, a.time_slot, a.reporting_time_slot, a.preferred_time_slot,
                     a.follow_up_date, a.biomarkers, a.healthray_follow_up,
                     a.doctor_id, a.doctor_name
              FROM appointments a
@@ -1627,6 +1690,8 @@ router.get("/ghm-appointments", async (req, res) => {
     const dayRef = allUpcoming ? "a.appointment_date" : "$1";
     if (allUpcoming) params[0] = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
+    const dayList = !allUpcoming && req.query.booked !== "today";
+
     let where;
     let orderBy = `ORDER BY a.time_slot ASC NULLS LAST, a.created_at ASC, a.id ASC`;
     // if (mode === "followup") {
@@ -1695,12 +1760,12 @@ router.get("/ghm-appointments", async (req, res) => {
     const idsCond = onlyIds.length ? ` AND a.id = ANY($${params.length + 3}::int[])` : "";
     const rowWhere =
       (buckets.length
-        ? `${where} AND ${bucketsWhere(buckets, "a", callStatusToday("a"), dayRef)}`
+        ? `${where} AND ${bucketsWhere(buckets, "a", callStatusToday("a"), dayRef, dayList)}`
         : where) + idsCond;
 
     const [countR, dataR] = await Promise.all([
       pool.query(
-        `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets)} FROM appointments a ${where}`,
+        `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets, dayList)} FROM appointments a ${where}`,
         params,
       ),
       pool.query(
@@ -1726,18 +1791,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 --      follow-up that already passed before this appointment is
                 --      stale (e.g. an upcoming/unseen visit would otherwise show a
                 --      months-old follow-up date).
-                COALESCE(
-                  ${ownFu("a")},
-                  (SELECT prev.follow_up_date
-                   FROM appointments prev
-                   WHERE prev.file_no = a.file_no
-                     AND prev.file_no IS NOT NULL
-                     AND prev.follow_up_date IS NOT NULL
-                     AND prev.appointment_date <= a.appointment_date
-                     AND prev.follow_up_date >= a.appointment_date
-                   ORDER BY prev.appointment_date DESC NULLS LAST
-                   LIMIT 1)
-                ) AS follow_up_date
+                ${SHOWN_FOLLOW_UP("a")} AS follow_up_date
          ${joins}
          ${rowWhere}
          ${orderBy}
@@ -1840,8 +1894,11 @@ router.post("/ghm-appointments", async (req, res) => {
     if (!patient_id && phone && !forceNewPatient) {
       const pr = await pool.query(
         `SELECT id, file_no FROM patients WHERE phone=$1 OR $1 = ANY(alt_phone)
-          ORDER BY COALESCE(is_blocked, false), id LIMIT 1`,
-        [phone],
+          ORDER BY COALESCE(is_blocked, false),
+                   COALESCE(NULLIF(file_no, '') IS NOT NULL
+                            AND ${BARE_NAME("name")} = ${BARE_NAME("$2::text")}, false) DESC,
+                   id LIMIT 1`,
+        [phone, patient_name || null],
       );
       if (pr.rows[0]) {
         patient_id = pr.rows[0].id;

@@ -166,8 +166,8 @@ export const upcomingBookingElsewhere = (a = "a") => `CASE
        AND ${NOT_LAB_ONLY("b")}
   ) END`;
 
-const cancelledBooking = (a) =>
-  `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR COALESCE(${a}.call_status, '') = 'cancelled')`;
+export const cancelledBooking = (a) =>
+  `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR (COALESCE(${a}.call_status, '') = 'cancelled' AND COALESCE(${a}.booking_status, '') <> 'booked'))`;
 
 const sameDayBooking = (a, other) =>
   `${other}.file_no = ${a}.file_no AND ${other}.appointment_date = ${a}.appointment_date AND ${other}.id <> ${a}.id`;

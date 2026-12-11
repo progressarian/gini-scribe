@@ -677,12 +677,26 @@ const compactDetails = (row) =>
 // count. Total is the cleared state rather than a bucket of its own.
 const APPT_PILLS = [
   { bucket: "", key: "total", label: "Total", color: "" },
-  { bucket: "pending_show", key: "pending_show", label: "Pending", color: "gray" },
   { bucket: "follow_up", key: "follow_up", label: "Follow-up", color: "amber" },
-  { bucket: "coming_today", key: "coming_today", label: "Coming Today", color: "blue" },
+  { bucket: "new_patient", key: "new_patient", label: "New", color: "teal" },
+  { bucket: "coming_today", key: "coming_today", label: "Confirmed", color: "blue" },
+  { bucket: "walk_in", key: "walk_in", label: "Walk-in", color: "teal", todayOnly: true },
+  { bucket: "pending_booked", key: "pending_booked", label: "Pending (Booked)", color: "orange" },
+  {
+    bucket: "pending_not_connected",
+    key: "pending_not_connected",
+    label: "Pending (Not Connected)",
+    color: "gray",
+  },
+  {
+    bucket: "pending_rescheduled",
+    key: "pending_rescheduled",
+    label: "Rescheduled",
+    color: "purple",
+  },
   { bucket: "home_collection", key: "home_collection", label: "Home Collection", color: "purple" },
   { bucket: "booked", key: "booked", label: "Booked", color: "green" },
-  { bucket: "not_booked", key: "not_booked", label: "Not Booked", color: "red" },
+  { bucket: "not_booked_active", key: "not_booked_active", label: "Not Booked", color: "red" },
   { bucket: "cancelled", key: "cancelled", label: "Cancelled", color: "gray" },
 ];
 
@@ -694,26 +708,24 @@ const CALL_PILLS = [
   { bucket: "rescheduled", key: "rescheduled", label: "Rescheduled", color: "blue" },
 ];
 
-const CATEGORY_PILLS = PATIENT_CATEGORIES.filter((c) => c.value).map((c) => ({
-  bucket: `cat_${c.value}`,
-  key: `cat_${c.value}`,
-  label: c.label,
-  color: c.color,
-  category: c.value,
-}));
-
 const pillSection = (bucket) =>
-  bucket.startsWith("cat_")
-    ? "category"
-    : CALL_PILLS.some((p) => p.bucket === bucket)
-      ? "calling"
-      : "appointment";
+  CALL_PILLS.some((p) => p.bucket === bucket) ? "calling" : "appointment";
+
+const pillVisible = (bucket, isTodayList) =>
+  isTodayList
+    ? pillSection(bucket) !== "calling"
+    : !APPT_PILLS.some((p) => p.bucket === bucket && p.todayOnly);
 
 const pillList = (filter) => (filter ? filter.split(",") : []);
 
+const knownPills = (filter) =>
+  pillList(filter)
+    .filter((b) => [...APPT_PILLS, ...CALL_PILLS].some((p) => p.bucket === b))
+    .join(",");
+
 const pillFileLabel = (filter) =>
   pillList(filter)
-    .map((b) => [...APPT_PILLS, ...CALL_PILLS, ...CATEGORY_PILLS].find((p) => p.bucket === b))
+    .map((b) => [...APPT_PILLS, ...CALL_PILLS].find((p) => p.bucket === b))
     .filter(Boolean)
     .map((p) =>
       p.label
@@ -728,13 +740,12 @@ const togglePill = (filter, bucket) => {
   return [...kept, ...(pillList(filter).includes(bucket) ? [] : [bucket])].join(",");
 };
 
-function Pill({ pill, count, active, onSelect, title }) {
+function Pill({ pill, count, active, onSelect }) {
   return (
     <button
       type="button"
       className={`spill${pill.color ? ` spill--${pill.color}` : ""} spill--btn${active ? " is-on" : ""}`}
       aria-pressed={active}
-      title={title}
       onClick={() => onSelect(active ? "" : pill.bucket)}
     >
       {count} {pill.label}
@@ -742,7 +753,7 @@ function Pill({ pill, count, active, onSelect, title }) {
   );
 }
 
-function PillGroup({ label, pills, summary, filter, onFilter, titleFor }) {
+function PillGroup({ label, pills, summary, filter, onFilter }) {
   return (
     <div className="summary__group">
       <div className="summary__label">{label}</div>
@@ -754,7 +765,6 @@ function PillGroup({ label, pills, summary, filter, onFilter, titleFor }) {
             count={summary[p.key] || 0}
             active={p.bucket ? pillList(filter).includes(p.bucket) : !filter}
             onSelect={() => onFilter(p.bucket ? togglePill(filter, p.bucket) : "")}
-            title={titleFor ? titleFor(p) : undefined}
           />
         ))}
       </div>
@@ -762,43 +772,25 @@ function PillGroup({ label, pills, summary, filter, onFilter, titleFor }) {
   );
 }
 
-function Summary({ summary, categories, filter, onFilter }) {
-  // The category pill counts the same rows the list holds, so clicking it lands
-  // on that many rows. The day-wide tally — every appointment booked on the
-  // date, filters ignored — stays available on hover.
-  const categoryTitle = (p) => {
-    const day = categories?.[p.category]?.count;
-    const scope = day == null ? "" : ` · ${day} across the whole day`;
-    return `${summary[p.key] || 0} ${p.label} in this list${scope}`;
-  };
-
+function Summary({ summary, filter, onFilter, isTodayList }) {
   return (
-    <div className="summary">
+    <div className={`summary${isTodayList ? " summary--large" : ""}`}>
       <PillGroup
         label="Appointments"
-        pills={APPT_PILLS}
+        pills={APPT_PILLS.filter((p) => isTodayList || !p.todayOnly)}
         summary={summary}
         filter={filter}
         onFilter={onFilter}
       />
-      <div className="summary__sep" />
-      <PillGroup
-        label="Calling"
-        pills={CALL_PILLS}
-        summary={summary}
-        filter={filter}
-        onFilter={onFilter}
-      />
-      {categories && (
+      {!isTodayList && (
         <>
           <div className="summary__sep" />
           <PillGroup
-            label="Categories"
-            pills={CATEGORY_PILLS}
+            label="Calling"
+            pills={CALL_PILLS}
             summary={summary}
             filter={filter}
             onFilter={onFilter}
-            titleFor={categoryTitle}
           />
         </>
       )}
@@ -3036,13 +3028,14 @@ export default function GHMPage() {
   const [modeFilter, setModeFilter] = useState(searchParams.get("appt_mode") || "all");
   const [callsFilter, setCallsFilter] = useState(searchParams.get("calls") || defaultCallsFilter);
   const [divideOpen, setDivideOpen] = useState(false);
-  const [pillFilter, setPillFilter] = useState(searchParams.get("pill") || "");
+  const [pillFilter, setPillFilter] = useState(() => knownPills(searchParams.get("pill")));
   const [missedFrom, setMissedFrom] = useState(searchParams.get("from") || missedRange(7).from);
   const [missedTo, setMissedTo] = useState(searchParams.get("to") || missedRange(7).to);
   const [missRisk, setMissRisk] = useState(searchParams.get("risk") || "");
   const [missSort, setMissSort] = useState(searchParams.get("sort") || "");
   const isMissed = view === "missed";
   const isChanges = view === "changes";
+  const isTodayList = view === "by_date" && date === todayStr();
   const [compact, setCompact] = useState(searchParams.get("rows") === "compact");
   const [fullscreen, setFullscreen] = useState(false);
   // Debounced copy of `search` — drives the date-independent Patient Lookup fetch
@@ -3119,6 +3112,14 @@ export default function GHMPage() {
     missSort,
     setSearchParams,
   ]);
+
+  useEffect(() => {
+    setPillFilter((prev) =>
+      pillList(prev)
+        .filter((b) => pillVisible(b, isTodayList))
+        .join(","),
+    );
+  }, [isTodayList]);
 
   useEffect(() => {
     storeTab(view);
@@ -4033,9 +4034,9 @@ export default function GHMPage() {
             {!isMissed && (showRows || pillFilter) && (
               <Summary
                 summary={summary}
-                categories={categoryCounts}
                 filter={pillFilter}
                 onFilter={setPillFilter}
+                isTodayList={isTodayList}
               />
             )}
 

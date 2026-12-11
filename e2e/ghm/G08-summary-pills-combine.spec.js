@@ -176,18 +176,24 @@ test.describe("GHM: a Calling pill combines with Booked", () => {
     }
   });
 
-  test("9. Pending lists only patients who have not arrived on that date", async () => {
-    const [arrived, waiting] = [await buildPatient(), await buildPatient()];
+  test("9. Pending lists only patients who have not arrived on that date and are not cancelled", async () => {
+    const [arrived, waiting, gone] = [
+      await buildPatient(),
+      await buildPatient(),
+      await buildPatient(),
+    ];
     try {
       await appointmentToday(arrived, null, "checkedin");
       await appointmentToday(waiting);
+      await appointmentToday(gone, null, "cancelled");
       const r = await list("pending_show");
       const ids = r.data.map((row) => row.patient_id);
       expect(ids).toContain(waiting.id);
       expect(ids).not.toContain(arrived.id);
+      expect(ids).not.toContain(gone.id);
       expect(r.total).toBe(r.summary.pending_show);
     } finally {
-      const ids = [arrived.id, waiting.id];
+      const ids = [arrived.id, waiting.id, gone.id];
       await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
       await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
     }
@@ -210,6 +216,279 @@ test.describe("GHM: a Calling pill combines with Booked", () => {
     } finally {
       await query(`DELETE FROM appointments WHERE patient_id = $1`, [back.id]);
       await query(`DELETE FROM patients WHERE id = $1`, [back.id]);
+    }
+  });
+
+  test("11. the Not Booked pill leaves out cancelled patients", async () => {
+    const [open, gone] = [await buildPatient(), await buildPatient()];
+    try {
+      for (const [p, booking] of [
+        [open, null],
+        [gone, "cancelled"],
+      ]) {
+        await query(
+          `INSERT INTO appointments
+             (patient_id, file_no, patient_name, phone, doctor_name, appointment_date,
+              status, visit_type, booking_status)
+           VALUES ($1, $2, $3, $4, 'Dr E2E Banshali', (NOW() AT TIME ZONE 'Asia/Kolkata')::date,
+                   'scheduled', 'Follow-Up', $5)`,
+          [p.id, p.file_no, p.name, p.phone, booking],
+        );
+      }
+      const all = (await list("not_booked")).data.map((row) => row.patient_id);
+      expect(all).toEqual(expect.arrayContaining([open.id, gone.id]));
+      const r = await list("not_booked_active");
+      const ids = r.data.map((row) => row.patient_id);
+      expect(ids).toContain(open.id);
+      expect(ids).not.toContain(gone.id);
+      expect(r.total).toBe(r.summary.not_booked_active);
+    } finally {
+      const ids = [open.id, gone.id];
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("12. New lists first-time patients and, with Follow-up, adds up to the total", async () => {
+    const fresh = await buildPatient();
+    try {
+      await appointmentToday(fresh);
+      await query(`UPDATE appointments SET visit_type = 'New Patient' WHERE patient_id = $1`, [
+        fresh.id,
+      ]);
+      const r = await list("new_patient");
+      const ids = r.data.map((row) => row.patient_id);
+      expect(ids).toContain(fresh.id);
+      expect(ids).not.toContain(patients[1].id);
+      expect(r.total).toBe(r.summary.new_patient);
+      expect(r.summary.new_patient + r.summary.follow_up).toBe(r.summary.total);
+    } finally {
+      await query(`DELETE FROM appointments WHERE patient_id = $1`, [fresh.id]);
+      await query(`DELETE FROM patients WHERE id = $1`, [fresh.id]);
+    }
+  });
+
+  test("13. Pending leaves out a patient rescheduled to a later date, not one rescheduled to today", async () => {
+    const made = [];
+    for (let i = 0; i < 3; i++) made.push(await buildPatient());
+    const [viaPreferred, viaCall, toToday] = made;
+    const today = `(NOW() AT TIME ZONE 'Asia/Kolkata')::date`;
+    try {
+      for (const p of made) await appointmentToday(p);
+      await query(`UPDATE appointments SET preferred_date = ${today} + 5 WHERE patient_id = $1`, [
+        viaPreferred.id,
+      ]);
+      await query(
+        `UPDATE appointments SET call_status = 'rescheduled', call_reschedule_date = ${today} + 5
+          WHERE patient_id = $1`,
+        [viaCall.id],
+      );
+      await query(
+        `UPDATE appointments SET call_status = 'rescheduled', call_reschedule_date = ${today}
+          WHERE patient_id = $1`,
+        [toToday.id],
+      );
+      const r = await list("pending_show");
+      const ids = r.data.map((row) => row.patient_id);
+      expect(ids).toContain(toToday.id);
+      expect(ids).not.toContain(viaPreferred.id);
+      expect(ids).not.toContain(viaCall.id);
+      expect(r.total).toBe(r.summary.pending_show);
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("14. the Pending pill still works in patient lookup", async () => {
+    const res = await admin.get(
+      `/api/ghm-appointments?date=${date}&limit=50&page=1&calls=all&mode=lookup&q=${encodeURIComponent(patients[1].file_no)}&bucket=pending_show`,
+    );
+    expect(res.status()).toBe(200);
+    expect((await res.json()).data.map((row) => row.patient_id)).toContain(patients[1].id);
+  });
+
+  test("15. Pending shows preferred date today, else follow-up today, never past or future", async () => {
+    const made = [];
+    for (let i = 0; i < 5; i++) made.push(await buildPatient());
+    const [prefToday, prefPast, fuToday, fuFuture, newToday] = made;
+    const add = (p, dayOffset, status, pref, fu) =>
+      query(
+        `INSERT INTO appointments
+           (patient_id, file_no, patient_name, phone, doctor_name, appointment_date,
+            status, visit_type, preferred_date, follow_up_date, own_follow_up_date)
+         VALUES ($1, $2, $3, $4, 'Dr E2E Banshali', $5::date + $6::int, $7, 'Follow-Up',
+                 $5::date + $8::int, $5::date + $9::int, $5::date + $9::int)`,
+        [p.id, p.file_no, p.name, p.phone, date, dayOffset, status, pref, fu],
+      );
+    try {
+      await add(prefToday, -30, "completed", 0, 3);
+      await add(prefPast, -30, "completed", -2, 0);
+      await add(fuToday, -30, "completed", null, 0);
+      await add(fuFuture, 0, "scheduled", null, 6);
+      await add(newToday, 0, "scheduled", null, null);
+      const r = await list("pending_show");
+      const ids = r.data.map((row) => row.patient_id);
+      for (const p of [prefToday, fuToday, newToday]) expect(ids).toContain(p.id);
+      for (const p of [prefPast, fuFuture]) expect(ids).not.toContain(p.id);
+      for (const row of r.data) {
+        const due = row.preferred_date || row.follow_up_date || row.appointment_date;
+        expect(String(due).slice(0, 10)).toBe(date);
+      }
+      expect(r.total).toBe(r.summary.pending_show);
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("16. Pending splits into booked and empty / not connected", async () => {
+    const made = [];
+    for (let i = 0; i < 5; i++) made.push(await buildPatient());
+    const [booked, empty, notConnected, cameBooked, cancelled] = made;
+    const add = async (p, booking, status = "scheduled") => {
+      await appointmentToday(p, null, status);
+      await query(`UPDATE appointments SET booking_status = $2 WHERE patient_id = $1`, [
+        p.id,
+        booking,
+      ]);
+    };
+    try {
+      await add(booked, "booked");
+      await add(empty, null);
+      await add(notConnected, "not_connected");
+      await add(cameBooked, "booked", "checkedin");
+      await add(cancelled, "cancelled");
+      const mine = new Set(made.map((p) => p.id));
+      for (const [bucket, want] of [
+        ["pending_booked", [booked.id]],
+        ["pending_not_connected", [empty.id, notConnected.id]],
+      ]) {
+        const r = await list(bucket);
+        const ids = r.data.map((row) => row.patient_id).filter((id) => mine.has(id));
+        expect(ids.sort()).toEqual(want.sort());
+        expect(r.total).toBe(r.summary[bucket]);
+      }
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("17. Rescheduled holds everyone else still to come, so the three add up", async () => {
+    const made = [];
+    for (let i = 0; i < 6; i++) made.push(await buildPatient());
+    const [booked, empty, marked, moved, came, cancelled] = made;
+    const add = async (p, booking, status = "scheduled") => {
+      await appointmentToday(p, null, status);
+      await query(`UPDATE appointments SET booking_status = $2 WHERE patient_id = $1`, [
+        p.id,
+        booking,
+      ]);
+    };
+    try {
+      await add(booked, "booked");
+      await add(empty, null);
+      await add(marked, "rescheduled");
+      await add(moved, "booked");
+      await query(`UPDATE appointments SET preferred_date = $2::date + 5 WHERE patient_id = $1`, [
+        moved.id,
+        date,
+      ]);
+      await add(came, "rescheduled", "checkedin");
+      await add(cancelled, "cancelled");
+      const mine = new Set(made.map((p) => p.id));
+      const r = await list("pending_rescheduled");
+      const ids = r.data.map((row) => row.patient_id).filter((id) => mine.has(id));
+      expect(ids.sort()).toEqual([marked.id, moved.id].sort());
+      expect(r.total).toBe(r.summary.pending_rescheduled);
+      const everyone = await list("");
+      const arrived = ["seen", "completed", "in_visit", "checkedin", "prepped", "no_show"];
+      const open = everyone.data.filter(
+        (row) =>
+          ![row.status, row.booking_status, row.call_status_any].includes("cancelled") &&
+          !(
+            String(row.appointment_date).slice(0, 10) === date &&
+            arrived.includes(String(row.status).toLowerCase())
+          ),
+      );
+      const s = everyone.summary;
+      expect(s.pending_booked + s.pending_not_connected + s.pending_rescheduled).toBe(open.length);
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("18. a rebooked patient with an old Cancelled call status is not in Cancelled", async () => {
+    const [rebooked, gone] = [await buildPatient(), await buildPatient()];
+    try {
+      await appointmentToday(rebooked, "cancelled");
+      await query(`UPDATE appointments SET booking_status = 'booked' WHERE patient_id = $1`, [
+        rebooked.id,
+      ]);
+      await appointmentToday(gone, "cancelled");
+      const idsIn = async (bucket) => (await list(bucket)).data.map((row) => row.patient_id);
+      const cancelled = await idsIn("cancelled");
+      expect(cancelled).toContain(gone.id);
+      expect(cancelled).not.toContain(rebooked.id);
+      expect(await idsIn("pending_booked")).toContain(rebooked.id);
+      expect(await idsIn("coming_today")).toContain(rebooked.id);
+    } finally {
+      const ids = [rebooked.id, gone.id];
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
+    }
+  });
+
+  test("19. today splits into Confirmed (booked) and Walk-in (came without a booking)", async () => {
+    const made = [];
+    for (let i = 0; i < 6; i++) made.push(await buildPatient());
+    const [booked, unbooked, cameBooked, walkIn, sibling, done] = made;
+    const mark = (p) =>
+      query(`UPDATE appointments SET booking_status = 'booked' WHERE patient_id = $1`, [p.id]);
+    try {
+      await appointmentToday(booked);
+      await mark(booked);
+      await appointmentToday(unbooked);
+      await appointmentToday(cameBooked, null, "checkedin");
+      await mark(cameBooked);
+      await appointmentToday(walkIn, null, "checkedin");
+      await appointmentToday(sibling, null, "checkedin");
+      await query(
+        `INSERT INTO appointments
+           (patient_id, file_no, patient_name, phone, doctor_name, appointment_date, status,
+            visit_type, booking_status, preferred_date, preferred_time_slot)
+         VALUES ($1, $2, $3, $4, 'Dr E2E Banshali', $5::date - 30, 'completed', 'Follow-Up',
+                 'booked', $5::date, '11 AM to 12 PM')`,
+        [sibling.id, sibling.file_no, sibling.name, sibling.phone, date],
+      );
+      await appointmentToday(done);
+      await mark(done);
+      await query(`UPDATE appointments SET status = 'completed' WHERE patient_id = $1`, [done.id]);
+      const mine = new Set(made.map((p) => p.id));
+      const idsIn = async (bucket) => {
+        const r = await list(bucket);
+        expect(r.total).toBe(r.summary[bucket]);
+        return r.data.map((row) => row.patient_id).filter((id) => mine.has(id));
+      };
+      expect((await idsIn("coming_today")).sort()).toEqual(
+        [booked.id, cameBooked.id, sibling.id, done.id].sort(),
+      );
+      expect(await idsIn("walk_in")).toEqual([walkIn.id]);
+    } finally {
+      const ids = made.map((p) => p.id);
+      await query(
+        `DELETE FROM appointment_change_log WHERE appointment_id IN
+           (SELECT id FROM appointments WHERE patient_id = ANY($1::int[]))`,
+        [ids],
+      );
+      await query(`DELETE FROM appointments WHERE patient_id = ANY($1::int[])`, [ids]);
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [ids]);
     }
   });
 });

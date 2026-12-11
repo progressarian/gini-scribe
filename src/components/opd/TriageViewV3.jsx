@@ -33,8 +33,6 @@ const FB = "'Inter',system-ui,sans-serif";
 const FD = "'Instrument Serif',serif";
 const FM = "'DM Mono',monospace";
 
-// Shimmer keyframes — shared id with TriageView so we only inject once even
-// when both pages are mounted in a session.
 if (typeof document !== "undefined" && !document.getElementById("triage-shim-kf")) {
   const s = document.createElement("style");
   s.id = "triage-shim-kf";
