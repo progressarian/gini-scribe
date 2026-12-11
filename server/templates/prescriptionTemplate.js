@@ -8,6 +8,7 @@ import { MED_CATEGORIES, detectMedCategory } from "../config/medicationCategorie
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { followUpDueDate, pickNextVisit, skipOffDays } from "../../shared/followUp.js";
 import { toLocal10 } from "../../shared/phone.js";
+import { groupTestNames } from "../../shared/testGroups.js";
 import { formatTime } from "../../shared/slotTemplates.js";
 import { summariseExam, summariseHistory } from "../../shared/newPatientWorkup.js";
 import { DEFAULT_HOSPITAL, normalizeHospital } from "../services/prescriptionFooter.js";
@@ -1123,7 +1124,7 @@ function buildPrescriptionHtml(data = {}) {
     monitoringText ||
     labText ||
     onlineConsultText;
-  const followUpWithTests = testNames.length ? ` with ${testNames.join(", ")}` : "";
+  const followUpWithTests = testNames.length ? ` with ${groupTestNames(testNames).join(", ")}` : "";
   const nextVisitHtml = showNextVisit
     ? `<div class="rx-fu">
         <div class="rx-fu-caps">${escape(
@@ -1208,7 +1209,9 @@ function buildPrescriptionHtml(data = {}) {
         ? `<div class="rx-summary-block rx-summary-block--tests">
              <div class="rx-summary-tests">
                <div class="rx-summary-tests-title">Investigations ordered</div>
-               <div class="rx-summary-tests-list">${orderedTests.map((t) => `<span class="rx-summary-test-chip">${escape(typeof t === "string" ? t : t.name || t.test || String(t))}</span>`).join("")}</div>
+               <div class="rx-summary-tests-list">${groupTestNames(orderedTests.map(testName))
+                 .map((name) => `<span class="rx-summary-test-chip">${escape(name)}</span>`)
+                 .join("")}</div>
              </div>
            </div>`
         : ""
