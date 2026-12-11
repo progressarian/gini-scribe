@@ -16,6 +16,7 @@ import { patientCategory, searchLabCatalog } from "../services/patientApp/labPri
 import { labStatusFor } from "../services/patientApp/labStatus.js";
 import { trackForPatientToday } from "../services/giniflow/journey.js";
 import { visitFlowForPatientToday } from "../services/patientApp/visitFlow.js";
+import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
 import pool from "../config/db.js";
@@ -53,6 +54,33 @@ router.get("/patient/app/visit-journey/:patientId", async (req, res) => {
     res.json({ journey: journey && { ...journey, flow } });
   } catch (e) {
     sendError(res, e, "Patient visit journey");
+  }
+});
+
+// HEAD answers "is there one?" without rendering; Express would otherwise run
+// the GET handler, and the render, twice for every open.
+router.head("/patient/app/prescription/:patientId/:day", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    await issuedPrescription(id, req.params.day);
+    res.set("Content-Type", "application/pdf").end();
+  } catch (e) {
+    sendError(res, e, "Patient prescription check");
+  }
+});
+
+router.get("/patient/app/prescription/:patientId/:day", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const file = await prescriptionFile(id, req.params.day);
+    res.set("Content-Type", file.contentType);
+    res.set("Content-Disposition", `inline; filename="Prescription-${req.params.day}.pdf"`);
+    res.set("Cache-Control", "private, no-store");
+    res.send(file.bytes);
+  } catch (e) {
+    sendError(res, e, "Patient prescription");
   }
 });
 

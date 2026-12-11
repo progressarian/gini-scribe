@@ -3,7 +3,7 @@ import { IST_TODAY } from "./statusEngine.js";
 
 const PAST_PRESCRIPTION_LIMIT = 20;
 const VISIT_PRESCRIPTION_LIMIT = 100;
-const ISSUED_RX_SOURCES = ["visit", "scribe", "healthray"];
+export const ISSUED_RX_SOURCES = ["visit", "scribe", "healthray"];
 
 const PAST_PRESCRIPTIONS_SQL = `
   SELECT latest.*
@@ -46,7 +46,7 @@ export async function findPastPrescriptions(q, { doctorId, isAdmin = false }, db
   }));
 }
 
-const RX_DAY = `COALESCE(d.doc_date, (d.created_at AT TIME ZONE 'Asia/Kolkata')::date)`;
+export const RX_DAY = `COALESCE(d.doc_date, (d.created_at AT TIME ZONE 'Asia/Kolkata')::date)`;
 
 const VISIT_PRESCRIPTIONS_SQL = `
   SELECT d.id, ${RX_DAY}::text AS rx_date, d.source, d.title,
