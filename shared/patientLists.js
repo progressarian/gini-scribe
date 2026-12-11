@@ -17,7 +17,7 @@ export const isNewVisitType = (visitType) =>
 export const isCancelledRow = (row) =>
   row?.status === "cancelled" ||
   row?.booking_status === "cancelled" ||
-  row?.call_status_any === "cancelled";
+  (row?.call_status_any === "cancelled" && row?.booking_status !== "booked");
 
 export const isEarlierVisitDue = (row, date) =>
   !!date &&

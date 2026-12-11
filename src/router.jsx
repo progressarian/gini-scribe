@@ -107,6 +107,10 @@ const OPD = lazyWithRetry(() => import("./OPD"));
 const VisitPage = lazyWithRetry(() => import("./pages/VisitPage"));
 const GHMPage = lazyWithRetry(() => import("./pages/GHMPage"));
 const OBTDashboardPage = lazyWithRetry(() => import("./pages/OBTDashboardPage"));
+// Layout review with sample data. Development only, so it never reaches a production build.
+const PatientRequestsPage = import.meta.env.DEV
+  ? lazyWithRetry(() => import("./pages/requests/PatientRequestsPage"))
+  : null;
 const CareFollowupsPage = lazyWithRetry(() => import("./pages/care/CareFollowupsPage"));
 const DoctorManagementPage = lazyWithRetry(() => import("./pages/DoctorManagementPage"));
 const PatientBlocklistPage = lazyWithRetry(() => import("./pages/PatientBlocklistPage"));
@@ -199,6 +203,10 @@ const router = createBrowserRouter([
   { path: "/visit/:token", element: lazyEl(PatientJourneyPage) },
   // Public lab report link (WhatsApp / push) — opaque token, minimal payload.
   { path: "/r/:token", element: lazyEl(ReportLinkPage) },
+
+  ...(import.meta.env.DEV
+    ? [{ path: "/dev/patient-requests", element: lazyEl(PatientRequestsPage) }]
+    : []),
 
   // Protected routes (require login)
   {

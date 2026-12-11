@@ -28,7 +28,6 @@ import RegistrationIdentityFields, {
 import LiveDashboard from "./components/opd/LiveDashboard.jsx";
 import CohortDashboard from "./components/opd/CohortDashboard.jsx";
 import OpdRangeReport from "./components/opd/OpdRangeReport.jsx";
-import TriageView from "./components/opd/TriageView.jsx";
 import TriageViewV3 from "./components/opd/TriageViewV3.jsx";
 import DocStatusPill from "./components/ui/DocStatusPill.jsx";
 import ConfirmModal from "./components/ui/ConfirmModal.jsx";
@@ -7134,7 +7133,6 @@ export default function OPD() {
     schedule: "list",
     dashboard: "dashboard",
     cohort: "cohort",
-    triage: "triage",
     "triage-v3": "triage-v3",
     "new-appt": "new-appt",
     excel: "excel",
@@ -7143,7 +7141,6 @@ export default function OPD() {
     list: "schedule",
     dashboard: "dashboard",
     cohort: "cohort",
-    triage: "triage",
     "triage-v3": "triage-v3",
     "new-appt": "new-appt",
     excel: "excel",
@@ -7537,7 +7534,6 @@ export default function OPD() {
               ["list", "📋 Schedule"],
               ["dashboard", "📊 Live Dashboard"],
               ["cohort", "🧭 All-Time Outcomes"],
-              ["triage", "🔴🟡✅ Triage"],
               ["triage-v3", "🧪 Triage v3"],
               ["new-appt", "➕ New Appointment"],
               ["excel", "📊 Import Excel"],
@@ -7936,37 +7932,6 @@ export default function OPD() {
                   </div>
                 </div>
               )}
-            </div>
-          ) : view === "triage" ? (
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                background: BG,
-                overflow: "auto",
-              }}
-            >
-              <TriageView
-                appointments={appointments}
-                doctors={doctors}
-                date={date}
-                onDateChange={setDate}
-                onRefresh={() => apptsQuery.refetch()}
-                isFetching={apptsQuery.isFetching}
-                isPending={apptsQuery.isPending}
-                updatedAt={apptsQuery.dataUpdatedAt}
-                onUpdateAppt={updateCategoryOrDoctor}
-                onSelectAppt={(a) => {
-                  setSearchQ("");
-                  setFilterStatus("all");
-                  setFilterDoc("all");
-                  setFilterCat("all");
-                  setSelAppt(a);
-                  setActiveTab("overview");
-                  setView("list");
-                }}
-              />
             </div>
           ) : view === "triage-v3" ? (
             <div

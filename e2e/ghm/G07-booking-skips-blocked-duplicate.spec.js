@@ -53,6 +53,27 @@ test.describe("booking by phone when the phone also has a blocked duplicate", ()
     expect((await res.json()).patient_id).toBe(kept.id);
   });
 
+  test("a booking by phone picks the same-named record that has a UHID", async () => {
+    await query(`UPDATE patients SET is_blocked = FALSE, file_no = NULL, name = $2 WHERE id = $1`, [
+      duplicate.id,
+      `Mr. ${kept.name}`,
+    ]);
+    const res = await book();
+    expect(res.status()).toBe(201);
+    const row = await res.json();
+    expect(row.patient_id).toBe(kept.id);
+    expect(row.file_no).toBe(kept.file_no);
+  });
+
+  test("a booking for another name on that phone keeps the first record", async () => {
+    await query(`UPDATE patients SET is_blocked = FALSE, file_no = NULL WHERE id = $1`, [
+      duplicate.id,
+    ]);
+    const res = await book({ patient_name: "Someone Elsewhere" });
+    expect(res.status()).toBe(201);
+    expect((await res.json()).patient_id).toBe(duplicate.id);
+  });
+
   test("a walk-in by phone is not refused", async () => {
     const res = await api.post("/api/walkins", {
       data: { walkin_date: await istDay(1), patient_name: kept.name, contact_number: phone },
