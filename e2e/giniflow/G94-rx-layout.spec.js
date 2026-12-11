@@ -66,12 +66,12 @@ test.describe("G94 prescription layout", () => {
     expect(html).not.toContain(SUMMARY);
     expect(html).not.toMatch(/Visit summary/i);
     at(html, "Investigations ordered");
-    at(html, ">Lipids<");
+    at(html, ">Lipid Profile<");
   });
 
   test("1b. investigations ordered leaves out the tests for the next visit", () => {
     const chips = (html) => [...html.matchAll(/rx-summary-test-chip">([^<]*)</g)].map((m) => m[1]);
-    expect(chips(base())).toEqual(["Lipids"]);
+    expect(chips(base())).toEqual(["Lipid Profile"]);
 
     const healthray = base({
       consultations: [],

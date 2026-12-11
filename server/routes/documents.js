@@ -17,6 +17,7 @@ import { n, safeJson } from "../utils/helpers.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getLabCanonical } from "../utils/labCanonical.js";
 import { parseLabDateChecked, isFutureISO, todayISO } from "../utils/labDate.js";
+import { withDayFirstDates } from "../../shared/reportDate.js";
 import { NOTE_LAB_SOURCES } from "../services/lab/labSources.js";
 import { validate } from "../middleware/validate.js";
 import { documentCreateSchema, fileUploadSchema, normalizeWhenToTake } from "../schemas/index.js";
@@ -845,7 +846,14 @@ router.patch("/documents/:id", async (req, res) => {
   try {
     await client.query("BEGIN");
 
-    const { extracted_data, notes, doc_type, title } = req.body;
+    const { notes, doc_type, title } = req.body;
+    let { extracted_data } = req.body;
+    if (extracted_data?.report_date || extracted_data?.collection_date) {
+      const { rows: dated } = await client.query(`SELECT doc_date FROM documents WHERE id = $1`, [
+        req.params.id,
+      ]);
+      extracted_data = withDayFirstDates(extracted_data, dated[0]?.doc_date);
+    }
     const sets = [];
     const vals = [req.params.id];
     let idx = 2;
@@ -1276,7 +1284,7 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
     let extracted, attempts;
     try {
       const result = await extractWithRetry({ base64, mediaType, docType: doc.doc_type });
-      extracted = result.data;
+      extracted = withDayFirstDates(result.data, doc.doc_date);
       attempts = result.attempts;
     } catch (e) {
       const failPayload = {

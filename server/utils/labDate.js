@@ -1,3 +1,5 @@
+import { dayFirstISO, looksDayFirst } from "../../shared/reportDate.js";
+
 export function todayISO() {
   return new Date().toISOString().split("T")[0];
 }
@@ -14,14 +16,7 @@ function resolveISO(raw) {
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
-  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-  if (dmy) {
-    let [, dd, mm, yy] = dmy;
-    if (yy.length === 2) yy = (parseInt(yy, 10) > 50 ? "19" : "20") + yy;
-    const iso = `${yy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
-    const d = new Date(iso);
-    return isNaN(d.getTime()) ? null : iso;
-  }
+  if (looksDayFirst(s)) return dayFirstISO(s);
 
   const cleaned = s.replace(/(\d+)(st|nd|rd|th)/gi, "$1");
   const d = new Date(cleaned);
