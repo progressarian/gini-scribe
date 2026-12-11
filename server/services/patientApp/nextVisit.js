@@ -113,7 +113,7 @@ async function collectionRows(patientId, ids, db) {
   if (!ids.length) return [];
   const { rows } = await db.query(
     `SELECT id, home_collection, home_collection_date::text AS home_collection_date,
-            home_collection_refused_at
+            home_collection_refused_at, home_collected_at
        FROM appointments
       WHERE patient_id = $1 AND id = ANY($2::int[])`,
     [patientId, ids],
@@ -146,7 +146,19 @@ export function labCollectionFor({ rows, booked, last, labPlan, visitDate, slot 
   const doctorDate = labAtGini ? labPlan.labTestDate || null : null;
   const date = patientDate || doctorDate || (visitDate ? dayBefore(visitDate) : null);
   const source = patientDate ? "patient" : doctorDate ? "doctor" : date ? "day_before" : null;
-  return { home, date, date_source: source, slot: slot ?? null };
+  // On the last visit's row an older collection belongs to that visit, not to
+  // the plan for the next one.
+  const takenAt = row?.home_collected_at ? new Date(row.home_collected_at) : null;
+  const forThisPlan =
+    takenAt &&
+    (row.id === booked?.id || takenAt.toISOString().slice(0, 10) > (last?.visit_date ?? ""));
+  return {
+    home,
+    date,
+    date_source: source,
+    slot: slot ?? null,
+    collected_at: home && forThisPlan ? takenAt.toISOString() : null,
+  };
 }
 
 function chooseVisit(booked, last, today) {
