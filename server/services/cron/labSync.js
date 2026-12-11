@@ -12,6 +12,7 @@ import {
 import {
   ensureLabCasesTable,
   insertLabCase,
+  refreshLabCaseSamples,
   markLabCaseSynced,
   linkLabCasePatient,
   getPendingLabCases,
@@ -239,6 +240,12 @@ export async function runLabSync(dateStr, { listOnly = false } = {}) {
       return 0;
     });
     if (nowCancelled) log("Cancel", `${nowCancelled} case(s) cancelled in HealthRay`);
+
+    const samplesMoved = await refreshLabCaseSamples(newCases).catch((e) => {
+      log("Sample", `could not refresh sample status: ${e.message}`);
+      return 0;
+    });
+    if (samplesMoved) log("Sample", `${samplesMoved} case(s) moved on in HealthRay`);
 
     log(
       "Fetch",
