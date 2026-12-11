@@ -1,4 +1,7 @@
 import pool from "../../config/db.js";
+import { currentSide } from "./consultScope.js";
+import { hiddenFromDoctor, isHiddenDocument } from "./consultPrivacy.js";
+import { consultsOf } from "./visitConsults.js";
 import { IST_TODAY } from "./statusEngine.js";
 
 const PAST_PRESCRIPTION_LIMIT = 20;
@@ -49,7 +52,7 @@ export async function findPastPrescriptions(q, { doctorId, isAdmin = false }, db
 export const RX_DAY = `COALESCE(d.doc_date, (d.created_at AT TIME ZONE 'Asia/Kolkata')::date)`;
 
 const VISIT_PRESCRIPTIONS_SQL = `
-  SELECT d.id, ${RX_DAY}::text AS rx_date, d.source, d.title,
+  SELECT d.id, d.patient_id, d.doc_type, d.notes, d.consultation_id, ${RX_DAY}::text AS rx_date, d.source, d.title,
          COALESCE(
            NULLIF(btrim(d.extracted_data->'doctor'->>'name'), ''),
            NULLIF(btrim(c.con_name), ''),
@@ -75,7 +78,10 @@ const VISIT_PRESCRIPTIONS_SQL = `
 
 export async function listPreviousPrescriptions(visitId, db = pool) {
   const { rows } = await db.query(VISIT_PRESCRIPTIONS_SQL, [visitId, ISSUED_RX_SOURCES]);
-  return rows.map((r) => ({
+  const own = (await consultsOf(db, visitId))?.[currentSide()];
+  const hidden = await hiddenFromDoctor(db, rows[0]?.patient_id, own?.doctor_id);
+  const shown = rows.filter((r) => !isHiddenDocument({ ...r, doc_date: r.rx_date }, hidden));
+  return shown.map((r) => ({
     id: r.id,
     date: r.rx_date,
     source: r.source,

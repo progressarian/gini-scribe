@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
 
 const KNOWN_LIMIT = 500;
 
@@ -35,22 +36,23 @@ export async function appointmentComplaints(patientId, appointmentId, db = pool)
 }
 
 export async function appointmentHistory(appointmentId, db = pool) {
-  if (!appointmentId) return null;
+  const visit = await visitForAppointment(db, appointmentId);
+  if (!visit) return null;
   const { rows } = await db
     .query(
-      `SELECT cp.history FROM giniflow_visits v
-         JOIN giniflow_care_plans cp ON cp.visit_id = v.id
-        WHERE v.appointment_id = $1
+      `SELECT cp.history FROM giniflow_care_plans cp
+        WHERE cp.visit_id = $1${visit.key.only("cp")}
         LIMIT 1`,
-      [appointmentId],
+      [visit.visitId],
     )
     .catch(() => ({ rows: [] }));
   return rows[0]?.history?.trim() || null;
 }
 
 async function visitHistory(visitId, db) {
+  const key = await consultKey(db, visitId);
   const { rows } = await db
-    .query(`SELECT history FROM giniflow_care_plans WHERE visit_id = $1`, [visitId])
+    .query(`SELECT history FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`, [visitId])
     .catch(() => ({ rows: [] }));
   return rows[0]?.history ?? "";
 }
@@ -58,10 +60,11 @@ async function visitHistory(visitId, db) {
 export async function saveVisitHistory(visitId, history, actorId = null, db = pool) {
   await visitAppointment(visitId, db);
   const text = String(history ?? "").trim() || null;
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_care_plans (visit_id, history, authored_by)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (visit_id) DO UPDATE
+    `INSERT INTO giniflow_care_plans (visit_id${key.column}, history, authored_by)
+     VALUES ($1${key.value}, $2, $3)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
         SET history = EXCLUDED.history,
             authored_by = COALESCE(giniflow_care_plans.authored_by, EXCLUDED.authored_by),
             updated_at = NOW()

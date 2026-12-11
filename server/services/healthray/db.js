@@ -14,6 +14,8 @@ import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
 import { notesReadFor, HEALTHRAY_NOTES_SQL, SCRIBE_NOTES_SQL } from "./notesRead.js";
 import { normalizeWhenToTake } from "../../schemas/index.js";
+import { keepStartingMedicines, keysHeldByOther } from "../giniflow/consultMedicines.js";
+import { healthrayConsult, ownMedicines, saveHealthrayMedicines } from "./consultSync.js";
 async function saveRxAfterSeen(patientId, appointmentId, consultationId) {
   if (!patientId) return;
   if (appointmentId) {
@@ -1487,10 +1489,12 @@ export async function syncStoppedMedications(
   currentMeds = [],
 ) {
   if (!patientId || !stoppedMeds || stoppedMeds.length === 0) return;
-  if (await scribeOwnsMedicines(patientId, healthrayId)) return;
-  const currentMatchKeys = new Set(
-    currentMeds.map((m) => normalizeMedName(m.name || "")).filter(Boolean),
-  );
+  const consult = await healthrayConsult(pool, patientId, healthrayId);
+  if (await scribeOwnsMedicines(patientId, healthrayId, null, consult)) return;
+  const currentMatchKeys = new Set([
+    ...currentMeds.map((m) => normalizeMedName(m.name || "")).filter(Boolean),
+    ...(await heldByOtherDoctor(consult)),
+  ]);
 
   for (const med of stoppedMeds) {
     if (!med.name) continue;
@@ -1569,7 +1573,11 @@ async function newerHealthrayVisitExists(patientId, healthrayId, apptDate) {
   return rows.length > 0;
 }
 
-async function scribeOwnsMedicines(patientId, healthrayId, apptDate = null) {
+const heldByOtherDoctor = async (consult) =>
+  consult ? keysHeldByOther(pool, consult.visit_id, consult.id) : new Set();
+
+async function scribeOwnsMedicines(patientId, healthrayId, apptDate = null, consult = null) {
+  if (consult) return consult.status === "done" && consult.finalized_source === "scribe";
   const { rows } = await pool.query(
     `SELECT 1 FROM giniflow_visit_events e
        JOIN giniflow_visits v ON v.id = e.visit_id
@@ -1592,7 +1600,12 @@ async function scribeOwnsMedicines(patientId, healthrayId, apptDate = null) {
 
 export async function syncMedications(patientId, healthrayId, apptDate, meds) {
   if (!patientId || meds.length === 0) return;
-  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate)) return;
+  const consult = await healthrayConsult(pool, patientId, healthrayId);
+  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate, consult)) return;
+  if (consult) {
+    await keepStartingMedicines(pool, consult.visit_id);
+    await saveHealthrayMedicines(pool, consult, meds);
+  }
   if (await newerHealthrayVisitExists(patientId, healthrayId, apptDate)) {
     log(
       "syncMedications",
@@ -1924,7 +1937,9 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
     }
   }
 
-  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate)) return;
+  const consult = await healthrayConsult(pool, patientId, healthrayId);
+  if (await scribeOwnsMedicines(patientId, healthrayId, apptDate, consult)) return;
+  const heldKeys = [...(await heldByOtherDoctor(consult))];
   if (await newerHealthrayVisitExists(patientId, healthrayId, apptDate)) {
     log(
       "stopStaleHealthrayMeds",
@@ -1960,6 +1975,7 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
               WHERE patient_id = $1
                 AND is_active = true
                 AND (notes IS NULL OR notes NOT LIKE 'healthray:' || $2 || '%')
+                AND UPPER(COALESCE(pharmacy_match, name)) <> ALL ($3::text[])
             ))
            OR
            -- (B) duplicate active rows per canonical — keep only the lowest id
@@ -1974,7 +1990,7 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
               GROUP BY UPPER(COALESCE(pharmacy_match, name))
             ))
          )`,
-      [patientId, String(healthrayId)],
+      [patientId, String(healthrayId), heldKeys],
     )
     .catch((e) =>
       error(
@@ -1992,6 +2008,7 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
            updated_at = NOW()
        WHERE patient_id = $1
          AND is_active = true
+         AND UPPER(COALESCE(pharmacy_match, name)) <> ALL ($5::text[])
          AND (
            -- not tagged with this prescription's healthray id …
            (notes IS NULL OR notes NOT LIKE 'healthray:' || $2 || '%')
@@ -2001,7 +2018,7 @@ export async function stopStaleHealthrayMeds(patientId, healthrayId, apptDate, c
            OR ($4::text[] IS NOT NULL
                AND UPPER(COALESCE(pharmacy_match, name)) <> ALL ($4::text[]))
          )`,
-      [patientId, String(healthrayId), apptDate, keepKeys.size ? [...keepKeys] : null],
+      [patientId, String(healthrayId), apptDate, keepKeys.size ? [...keepKeys] : null, heldKeys],
     )
     .catch((e) =>
       error(
@@ -2445,9 +2462,11 @@ export async function markAppointmentAsSeen(appointmentId, finalStatus = "seen")
        WHERE patient_id = $1 AND is_active != false ORDER BY created_at DESC`,
       [appt.patient_id],
     );
-    const opdMeds = liveMedsR.rows;
+    const consult = await healthrayConsult(client, appt.patient_id, appt.healthray_id);
+    const own = consult ? await ownMedicines(client, consult) : null;
+    const opdMeds = own?.current ?? liveMedsR.rows;
     const opdDiags = liveDiagsR.rows;
-    const opdStopped = liveStoppedR.rows;
+    const opdStopped = own?.stopped ?? liveStoppedR.rows;
 
     // Build con_transcript from OPD prescription documents
     const rxDocs = await client.query(
@@ -2552,17 +2571,27 @@ export async function markAppointmentAsSeen(appointmentId, finalStatus = "seen")
     });
     const transcriptArg = conTranscript || null;
     const docName = appt.doctor_name || null;
+    const otherConsultation = consult?.other_consultation_id ?? null;
     const existingConRes = await client.query(
       `SELECT id FROM consultations
         WHERE patient_id = $1
           AND visit_date::date = ($2::timestamptz)::date
+          AND ($3::int IS NULL OR id = $3)
+          AND ($4::text IS NULL OR $3::int IS NOT NULL
+               OR (id IS DISTINCT FROM $5::int AND lower(btrim(con_name)) = lower(btrim($4))))
         ORDER BY
           (COALESCE(length(mo_data::text),0) + COALESCE(length(con_data::text),0)
            + COALESCE(length(mo_transcript),0) + COALESCE(length(con_transcript),0)
            + COALESCE(length(quick_transcript),0)) DESC,
           created_at DESC, id DESC
         LIMIT 1`,
-      [appt.patient_id, appt.appointment_date],
+      [
+        appt.patient_id,
+        appt.appointment_date,
+        consult?.consultation_id ?? null,
+        consult ? docName : null,
+        otherConsultation,
+      ],
     );
 
     let consultationId;
@@ -2588,6 +2617,12 @@ export async function markAppointmentAsSeen(appointmentId, finalStatus = "seen")
         [appt.patient_id, appt.appointment_date, docName, moData, conData, transcriptArg],
       );
       consultationId = insRes.rows[0].id;
+    }
+    if (consult && !consult.consultation_id) {
+      await client.query(
+        `UPDATE giniflow_visit_consults SET consultation_id = $2, updated_at = NOW() WHERE id = $1`,
+        [consult.id, consultationId],
+      );
     }
     // Link all patient records to this consultation
     await client.query(
@@ -2623,8 +2658,16 @@ export async function markAppointmentAsSeen(appointmentId, finalStatus = "seen")
     );
     await client.query(
       `UPDATE documents SET consultation_id = $1
-       WHERE patient_id = $2 AND consultation_id IS NULL AND created_at > $3`,
-      [consultationId, appt.patient_id, appt.checked_in_at || appt.created_at],
+       WHERE patient_id = $2 AND consultation_id IS NULL AND created_at > $3
+         AND ($4::text IS NULL
+              OR doc_type IS DISTINCT FROM 'prescription'
+              OR notes ~ ('healthray_appt:' || $4 || '(\\||$)'))`,
+      [
+        consultationId,
+        appt.patient_id,
+        appt.checked_in_at || appt.created_at,
+        consult ? String(appt.healthray_id) : null,
+      ],
     );
 
     // Store consultation_id and sync live data back to JSONB

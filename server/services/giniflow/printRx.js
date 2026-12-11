@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { consultKey, currentSide } from "./consultScope.js";
+import { consultsOf } from "./visitConsults.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
 import { generatePrescriptionPdf } from "../prescriptionHtmlPdf.js";
 import {
@@ -22,6 +24,7 @@ const RX_FOR_VISIT_SQL = `
     LEFT JOIN LATERAL (
       SELECT id FROM consultations c
        WHERE c.patient_id = v.patient_id AND c.visit_date = v.visit_date
+         AND ($2::int IS NULL OR c.id = $2)
        ORDER BY id DESC LIMIT 1
     ) cons ON TRUE
     LEFT JOIN LATERAL (
@@ -40,11 +43,76 @@ const RX_FOR_VISIT_SQL = `
     ${RX_NOTES_WAIT_JOIN("v")}
    WHERE v.id = $1`;
 
-export async function getPrintableRx(visitId, db = pool) {
-  const { rows } = await db.query(RX_FOR_VISIT_SQL, [visitId]);
+const NO_CONSULTATION = 0;
+
+async function ownConsult(visitId, db) {
+  const key = await consultKey(db, visitId);
+  return { key, consult: (await consultsOf(db, visitId))?.[key.side] ?? null };
+}
+
+const ownConsultationId = (consult) =>
+  consult ? (consult.consultation_id ?? NO_CONSULTATION) : null;
+
+async function medicinesSavedAt(consultId, db) {
+  const { rows } = await db.query(
+    `SELECT max(created_at) AS at FROM giniflow_consult_rx_items WHERE consult_id = $1`,
+    [consultId],
+  );
+  return rows[0].at;
+}
+
+export async function assertDoctorChosen(visitId, db) {
+  if (currentSide()) return;
+  const pair = await consultsOf(db, visitId);
+  if (!pair) return;
+  throw Object.assign(
+    new Error("Two doctors prescribed for this patient — choose whose prescription to open"),
+    {
+      status: 409,
+      reason: "choose_doctor",
+      doctors: ["chief", "sd"].map((side) => ({ side, doctorName: pair[side].doctor_name })),
+    },
+  );
+}
+
+const isStale = (r) =>
+  r.doc_source === "visit" &&
+  !!r.last_change &&
+  !!r.rendered_at &&
+  new Date(r.last_change) > new Date(r.rendered_at);
+
+export function printStateOf(r) {
+  const rxDraft = !r.consultation_id || r.editing_by != null;
+  const rxStale = !rxDraft && isStale(r);
+  return {
+    consultationId: r.consultation_id,
+    documentId: r.document_id,
+    rxDraft,
+    rxStale,
+    rxFromHealthray: r.doc_source === "healthray",
+    canPrint: rxDraft || (!!r.document_id && !rxStale),
+  };
+}
+
+export async function rxForVisit(visitId, db) {
+  const { key, consult } = await ownConsult(visitId, db);
+  const { rows } = await db.query(RX_FOR_VISIT_SQL, [visitId, ownConsultationId(consult)]);
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-  const r = rows[0];
-  const fallback = healthrayFallback(r);
+  return {
+    ...rows[0],
+    key,
+    consult,
+    ...(consult && {
+      appointment_id: consult.appointment_id ?? rows[0].appointment_id,
+      editing_by: consult.editing_by,
+      last_change: await medicinesSavedAt(consult.id, db),
+    }),
+  };
+}
+
+export async function getPrintableRx(visitId, db = pool) {
+  const r = await rxForVisit(visitId, db);
+  const fallback = r.consult ? null : healthrayFallback(r);
   if (fallback) return fallback;
 
   if (!r.consultation_id || r.editing_by != null) return { ...r, draft: true };
@@ -54,12 +122,7 @@ export async function getPrintableRx(visitId, db = pool) {
       reason: "not_ready",
     });
   }
-  if (
-    r.doc_source === "visit" &&
-    r.last_change &&
-    r.rendered_at &&
-    new Date(r.last_change) > new Date(r.rendered_at)
-  ) {
+  if (isStale(r)) {
     throw Object.assign(new Error("The prescription changed after this copy was made"), {
       status: 409,
       reason: "stale",
@@ -78,7 +141,8 @@ async function buildDraftRxFile(r, db) {
   const [payload, { rows: items }] = await Promise.all([
     buildVisitPayloadFromDb(r.patient_id, { appointmentId: r.appointment_id }),
     db.query(
-      `SELECT * FROM giniflow_rx_items WHERE visit_id = $1 ORDER BY sort_order, created_at`,
+      `SELECT * FROM giniflow_rx_items
+        WHERE visit_id = $1${r.key.only()} ORDER BY sort_order, created_at`,
       [r.visit_id],
     ),
   ]);
@@ -100,12 +164,11 @@ async function buildDraftRxFile(r, db) {
 }
 
 export async function previewRxFile(visitId, db = pool) {
-  const { rows } = await db.query(RX_FOR_VISIT_SQL, [visitId]);
-  if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-  return buildDraftRxFile(rows[0], db);
+  return buildDraftRxFile(await rxForVisit(visitId, db), db);
 }
 
 export async function fetchRxFile(visitId, db = pool) {
+  await assertDoctorChosen(visitId, db);
   const r = await getPrintableRx(visitId, db);
   if (r.draft) return buildDraftRxFile(r, db);
 
@@ -139,23 +202,27 @@ export async function fetchRxFile(visitId, db = pool) {
 }
 
 export async function regenerateRx(visitId, db = pool) {
+  await assertDoctorChosen(visitId, db);
+  const { consult } = await ownConsult(visitId, db);
   const { rows } = await db.query(
     `SELECT v.patient_id, v.appointment_id, cons.id AS consultation_id
        FROM giniflow_visits v
        LEFT JOIN LATERAL (
          SELECT id FROM consultations c
           WHERE c.patient_id = v.patient_id AND c.visit_date = v.visit_date
+            AND ($2::int IS NULL OR c.id = $2)
           ORDER BY id DESC LIMIT 1
        ) cons ON TRUE
       WHERE v.id = $1`,
-    [visitId],
+    [visitId, ownConsultationId(consult)],
   );
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
   const {
     patient_id: pid,
-    appointment_id: appointmentId,
+    appointment_id: visitAppointmentId,
     consultation_id: consultationId,
   } = rows[0];
+  const appointmentId = consult?.appointment_id ?? visitAppointmentId;
 
   if (!consultationId) {
     throw Object.assign(new Error("This visit has no consultation to re-issue from"), {

@@ -32,6 +32,26 @@ const doseLine = (m) =>
     .filter(Boolean)
     .join(" · ");
 
+const prescriberLine = (m) =>
+  m.prescribedBy?.length ? m.prescribedBy.map((p) => p.doctorName).join(" and ") : "Gini Health";
+
+function TwoDoctorNote({ medicine }) {
+  if (!(medicine.prescribedBy?.length > 1)) return null;
+  if (!medicine.doseDiffers)
+    return <div className="mm-instr">Prescribed by both doctors — dispense it once</div>;
+  return (
+    <div className="mm-warn mm-warn-out">
+      ⚠ Both doctors prescribed this differently — check with them before dispensing:{" "}
+      {medicine.prescribedBy
+        .map(
+          (p) =>
+            `${p.doctorName}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
+        )
+        .join(" | ")}
+    </div>
+  );
+}
+
 function StockChip({ stock }) {
   // Absent, not "in stock": a row with no inventory entry is unknown, and a
   // false in-stock sends a patient to a counter that cannot serve them.
@@ -88,7 +108,7 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
               ]
                 .filter(Boolean)
                 .join(" · ")}`
-            : "Prescribed by: Gini Health"}
+            : `Prescribed by: ${prescriberLine(medicine)}`}
           {medicine.external && medicine.condition && (
             <div className="mm-ext-for">For {medicine.condition}</div>
           )}
@@ -97,6 +117,7 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
         {/* A checked interaction. Its own line and its own colour because it is
             the reason anybody records an outside medicine at all — and it is
             never generated, so an unchecked pair simply shows nothing. */}
+        <TwoDoctorNote medicine={medicine} />
         {medicine.interactionFlag && (
           <div className="mm-warn mm-warn-out">⚠ {medicine.interactionFlag}</div>
         )}

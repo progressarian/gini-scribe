@@ -1,4 +1,7 @@
 import pool from "../../config/db.js";
+import { consultKey } from "./consultScope.js";
+import { consultsOf } from "./visitConsults.js";
+import { assertDoctorChosen } from "./printRx.js";
 import { buildCard } from "./medicineCard.js";
 import { renderHtmlToPdf } from "../prescriptionHtmlPdf.js";
 import { getPrescriptionLogo } from "../prescriptionLogo.js";
@@ -241,19 +244,22 @@ export function buildMedicineCardHtml({
 }
 
 export async function generateMedicineCardPdf(visitId, db = pool) {
+  await assertDoctorChosen(visitId, db);
+  const key = await consultKey(db, visitId);
+  const consult = (await consultsOf(db, visitId))?.[key.side];
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.age, p.sex, p.file_no, a.doctor_name,
             CASE WHEN ${ownFu("a")} > v.visit_date THEN ${ownFu("a")}::text END AS next_visit
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
-       LEFT JOIN appointments a ON a.id = v.appointment_id
+       LEFT JOIN appointments a ON a.id = COALESCE($2::int, v.appointment_id)
       WHERE v.id = $1`,
-    [visitId],
+    [visitId, consult?.appointment_id ?? null],
   );
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
   const patient = rows[0];
   const [card, logo, footer] = await Promise.all([
-    buildCard(patient.id, db),
+    buildCard(patient.id, db, { visitId }),
     getPrescriptionLogo(),
     getPrescriptionFooter(),
   ]);
