@@ -1,13 +1,17 @@
+import { DAY_FIRST_RULE } from "../../shared/reportDate.js";
+
 const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
 const RETRYABLE_HTTP = new Set([408, 425, 429, 500, 502, 503, 504]);
 const BACKOFF_MS = [2000, 5000, 10_000];
 const TIMEOUT_MS = 180_000;
 
 export const LAB_PROMPT = `Extract ALL test results from this lab report image. Return ONLY valid JSON, no backticks.
-{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","collection_date":"YYYY-MM-DD or null","patient_on_report":{"name":"","age":"","sex":"","patient_id":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
+{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","report_date_printed":"exactly as printed or null","collection_date":"YYYY-MM-DD or null","collection_date_printed":"exactly as printed or null","patient_on_report":{"name":"","age":"","sex":"","patient_id":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
 CRITICAL RULES:
 - Extract EVERY test result on the report without exception, even if there are more than 50 tests. Do not skip or truncate.
 - report_date: MUST extract the date tests were performed/collected/reported. Look for "Date:", "Report Date:", "Sample Date:", "Collection Date:" in the header. Format as YYYY-MM-DD. A lab report date can NEVER be in the future — if the year you read looks later than the current year, you have misread a digit; re-read it carefully (e.g. a "6" misread as an "8"). Do NOT output a future date.
+${DAY_FIRST_RULE}
+- report_date_printed / collection_date_printed: copy the date characters exactly as printed on the report, never reformatted.
 - lab_name: Extract the laboratory/hospital name from the report header.
 - test_name: Use SHORT STANDARD names. Map to these canonical names when applicable:
   HbA1c, FBS, PPBS, Fasting Insulin, C-Peptide, Mean Plasma Glucose, RBS, Fructosamine,
@@ -34,6 +38,7 @@ export const IMAGING_PROMPT = `Extract findings from this medical imaging/diagno
   "impression":"overall summary string",
   "recommendations":"string or null"
 }
+${DAY_FIRST_RULE}
 EXTRACTION RULES BY TYPE:
 - DEXA: T-score (spine, hip, femoral neck), BMD values, Z-score → flag osteoporosis/osteopenia
 - X-Ray: findings, fractures, alignment, soft tissue, joint space
@@ -64,6 +69,7 @@ Return ONLY valid JSON, no backticks.
   "follow_up_with":"string or null"
 }
 RULES:
+${DAY_FIRST_RULE}
 - patient_on_report.name: extract the patient/recipient name written on the prescription (English/Roman script). Used to detect a name-mismatch when patients upload someone else's prescription by mistake. Leave empty string if not visible.
 - Diagnosis IDs: dm2,dm1,htn,cad,ckd,hypo,obesity,dyslipidemia,asthma,copd,pcos,oa,ra,liver,stroke,epilepsy,depression,anxiety,gerd,ibs
 - Status: "Controlled","Uncontrolled","New" based on context

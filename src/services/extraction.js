@@ -1,5 +1,6 @@
 import api from "./api.js";
 import { LAB_PROMPT, IMAGING_PROMPT, RX_EXTRACT_PROMPT } from "../config/prompts.js";
+import { withDayFirstDates } from "../../shared/reportDate.js";
 import { compressBase64Image } from "./imageCompress.js";
 import { compressBase64Pdf } from "./pdfCompress.js";
 
@@ -141,7 +142,7 @@ async function runWithRetry(label, buildRequest, { timeoutMs, attempts = 3, kind
         err.thinResult = true;
         throw err;
       }
-      return { data: parsed.data, error: null, attempts: i + 1 };
+      return { data: withDayFirstDates(parsed.data), error: null, attempts: i + 1 };
     } catch (e) {
       clearTimeout(timer);
       lastErr = e;

@@ -48,6 +48,7 @@ import { enrichMedWithDays } from "../services/medication/daysOfWeek.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { datedFollowUp } from "../../shared/followUp.js";
 import { cleanClockTimes } from "../../shared/giniflowMedTiming.js";
+import { DAY_FIRST_RULE, withDayFirstDates } from "../../shared/reportDate.js";
 import { syncReferralHold } from "../services/giniflow/coordinatorHold.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
 import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
@@ -2046,10 +2047,12 @@ router.post("/visit/:patientId/referral", async (req, res) => {
 
 // ── Lab report auto-extraction (fire-and-forget after upload) ──
 const LAB_PROMPT = `Extract ALL test results from this lab report image. Return ONLY valid JSON, no backticks.
-{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","collection_date":"YYYY-MM-DD or null","patient_on_report":{"name":"","age":"","sex":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
+{"lab_name":"name of laboratory/hospital that performed tests","report_date":"YYYY-MM-DD","report_date_printed":"exactly as printed or null","collection_date":"YYYY-MM-DD or null","collection_date_printed":"exactly as printed or null","patient_on_report":{"name":"","age":"","sex":""},"panels":[{"panel_name":"Panel","tests":[{"test_name":"","result":0.0,"result_text":null,"unit":"","flag":null,"ref_range":""}]}]}
 CRITICAL RULES:
 - Extract EVERY test result on the report without exception, even if there are more than 50 tests. Do not skip or truncate.
 - report_date: MUST extract the date tests were performed/collected/reported. Look for "Date:", "Report Date:", "Sample Date:", "Collection Date:" in the header. Format as YYYY-MM-DD.
+${DAY_FIRST_RULE}
+- report_date_printed / collection_date_printed: copy the date characters exactly as printed on the report, never reformatted.
 - lab_name: Extract the laboratory/hospital name from the report header.
 - test_name: Use SHORT STANDARD names. Map to these canonical names when applicable:
   HbA1c, FBS, PPBS, Fasting Insulin, C-Peptide, Mean Plasma Glucose, RBS, Fructosamine,
@@ -2120,6 +2123,7 @@ async function autoExtractLab(docId, patientId, base64, mediaType, docDate) {
       }
     }
     if (!extracted?.panels) return;
+    extracted = withDayFirstDates(extracted, docDate);
 
     // Save extracted_data to document
     await pool.query(`UPDATE documents SET extracted_data = $1::jsonb WHERE id = $2`, [
