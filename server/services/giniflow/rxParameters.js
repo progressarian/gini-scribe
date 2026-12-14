@@ -10,6 +10,7 @@ import {
   saveRxParameterOverrides,
 } from "../rxParameterTable.js";
 import { buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
+import { recordTableVitals } from "./tableVitals.js";
 import { savePatientSummaryText } from "../summaryCache.js";
 import { generatePatientSummary } from "../patientSummaryAI.js";
 
@@ -110,6 +111,18 @@ export async function saveStationRxParameters(
     rows,
     actor,
   });
+  if (station === "mo") {
+    await recordTableVitals(
+      {
+        visitId,
+        patientId: visit.patient_id,
+        visitDate: visit.visit_date,
+        rows,
+        actorId: editorId,
+      },
+      db,
+    );
+  }
   return getStationRxParameters(visitId, db, { station, editorId });
 }
 

@@ -47,6 +47,7 @@ import { CATEGORY_VALUES } from "../../shared/patientCategories.js";
 import { changesRange, listStatusChanges } from "../services/ghmChanges.js";
 import { isOffDay } from "../../shared/followUp.js";
 import { offDaysFor } from "../services/slots/profileRules.js";
+import { confirmationsReady } from "../services/patientApp/visitConfirmations.js";
 import { listSchemes, isKnownScheme } from "../services/patientSchemes.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
 import { resolveAppointmentId, opensLead } from "../services/ghmLead.js";
@@ -1121,9 +1122,10 @@ const BARE_NAME = (value) =>
      '[^a-z]', '', 'g'), '')`;
 
 // A patient whose follow-up fell on this day but whose date has since moved to a
-// later day (by the desk or an approved app request). They are counted under the
-// Rescheduled pill only: the day's list and every other pill leave them out, so
-// callers don't work a patient who is already booked for another date.
+// later day (by the desk or an approved app request). They stay in the day's full
+// list marked Rescheduled, but every filter except Rescheduled leaves them out —
+// they are not coming that day, so they don't belong in any worklist for it.
+// Scheme filters are a patient attribute, not a worklist, so they keep them.
 const MOVED_AWAY = (a, d) =>
   `(${NOT_ARRIVED(a, d)}
     AND COALESCE(${a}.appointment_date <> ${d}, TRUE)
@@ -1136,8 +1138,12 @@ const SHOWS_MOVED = "pending_rescheduled";
 // rather than repeating MOVED_AWAY inside every pill's count.
 const MOVED_COLUMN = "ghm_moved_away";
 
+const filtersOutMoved = (name) => name !== SHOWS_MOVED && !CAT_BUCKET_RE.test(name);
+
 const hideMovedFrom = (buckets, a, d, dayList) =>
-  dayList && !buckets.includes(SHOWS_MOVED) ? ` AND NOT ${MOVED_AWAY(a, d)}` : "";
+  dayList && buckets.some(filtersOutMoved) && !buckets.includes(SHOWS_MOVED)
+    ? ` AND NOT ${MOVED_AWAY(a, d)}`
+    : "";
 
 const STILL_DUE = (a, d, dayList) => (dayList ? DUE_ON_DAY(a, d) : `NOT ${MOVED_PAST_DAY(a, d)}`);
 
@@ -1247,10 +1253,11 @@ const summaryCols = (a, callStat = null, dateParam = "$1", buckets = [], dayList
   };
   const moved = dayList ? `${a}.${MOVED_COLUMN}` : null;
   const shown = (name, cond) =>
-    moved && name !== SHOWS_MOVED ? `(${cond}) AND NOT ${moved}` : cond;
+    moved && filtersOutMoved(name) ? `(${cond}) AND NOT ${moved}` : cond;
+  const hideInFiltered = moved && buckets.some(filtersOutMoved) && !buckets.includes(SHOWS_MOVED);
   return `
-  COUNT(*) FILTER (WHERE ${moved ? `NOT ${moved}` : "TRUE"})::int AS total,
-  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam, dayList)}${moved && !buckets.includes(SHOWS_MOVED) ? ` AND NOT ${moved}` : ""})::int AS filtered,` : ""}
+  COUNT(*)::int AS total,
+  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam, dayList)}${hideInFiltered ? ` AND NOT ${moved}` : ""})::int AS filtered,` : ""}
   ${Object.entries(SUMMARY_BUCKETS)
     .map(
       ([name, cond]) =>
@@ -1792,6 +1799,7 @@ router.get("/ghm-appointments", async (req, res) => {
       hideMovedFrom(buckets, "a", dayRef, dayList) +
       idsCond;
 
+    const appConfirmations = await confirmationsReady().catch(() => false);
     const [countR, dataR] = await Promise.all([
       pool.query(
         `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets, dayList)}
@@ -1803,6 +1811,13 @@ router.get("/ghm-appointments", async (req, res) => {
                 a.call_status AS call_status_any,
                 ${callStatusToday("a")} AS call_status,
                 (${livePreferredOn("a", dayRef)} AND a.appointment_date <> ${dayRef}) AS via_preferred,
+                ${dayList ? MOVED_AWAY("a", dayRef) : "FALSE"} AS moved_away,
+                ${
+                  appConfirmations
+                    ? `(SELECT c.confirmed_at FROM app_visit_confirmations c
+                         WHERE c.patient_id = a.patient_id AND c.visit_date = ${dayRef})`
+                    : "NULL::timestamptz"
+                } AS app_confirmed_at,
                 -- The row IS an appointment on this date, so the patient is
                 -- booked whether or not anyone ticked the dropdown.
                 (${BOOKED_ON_DAY("a", dayRef)} OR ${BOOKED_FOR("a", dayRef)}) AS is_booked,

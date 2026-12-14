@@ -4391,6 +4391,23 @@ export default function GHMPage() {
                                           : `Doctor changed from ${row.replaced_doctor}`}
                                     </span>
                                   )}
+                                  {row.app_confirmed_at && !row.moved_away && (
+                                    <span
+                                      className="app-confirmed-tag"
+                                      title={`Patient tapped Confirm in the My Gini app on ${fmtDateTime(row.app_confirmed_at)}. Call to reconfirm closer to the day.`}
+                                    >
+                                      ✓ Confirmed in app · {fmtDateTime(row.app_confirmed_at)}
+                                    </span>
+                                  )}
+                                  {row.moved_away && (
+                                    <span
+                                      className="moved-tag"
+                                      title={`Moved to ${prettyDate(row.booked_on || row.booked_for_date)} — not coming on this day, so filters leave this patient out`}
+                                    >
+                                      Rescheduled →{" "}
+                                      {prettyDate(row.booked_on || row.booked_for_date)}
+                                    </span>
+                                  )}
                                   {row.booked_on && (
                                     <span
                                       className="booked-tag"

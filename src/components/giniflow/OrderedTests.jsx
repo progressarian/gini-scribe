@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CancelTestControl from "./CancelTestControl";
 import TeamNote from "./TeamNote";
 import TeamNoteInput from "./TeamNoteInput";
@@ -28,8 +28,26 @@ const lockedReason = (order) =>
     ? "already being processed, so it cannot be cancelled here"
     : "paid — reception cancels these";
 
-function OrderNote({ order, readOnly, saveNote, onToast }) {
+function OrderNote({ order, readOnly, saveNote, onToast, autoSaveMs }) {
   const [draft, setDraft] = useState(null);
+  const lastSent = useRef(null);
+  const sendRef = useRef(null);
+  sendRef.current = (text) =>
+    saveNote.mutate(
+      { orderId: order.id, note: text },
+      { onError: (err) => onToast(err?.response?.data?.error || "The note was not saved") },
+    );
+  const savedText = order.team_note?.text || "";
+  useEffect(() => {
+    if (!autoSaveMs || draft === null) return undefined;
+    const text = draft.trim();
+    if (text === savedText.trim() || text === lastSent.current) return undefined;
+    const timer = setTimeout(() => {
+      lastSent.current = text;
+      sendRef.current(text);
+    }, autoSaveMs);
+    return () => clearTimeout(timer);
+  }, [autoSaveMs, draft, savedText]);
 
   const save = (e) => {
     e.preventDefault();
@@ -133,6 +151,7 @@ export default function OrderedTests({
   nextVisitDate = null,
   allowToday = true,
   freshIds = [],
+  autoSaveMs = null,
 }) {
   const [moving, setMoving] = useState(null);
   const listed = (orders || []).filter((o) => o.tests.length);
@@ -218,7 +237,13 @@ export default function OrderedTests({
                 )}
               </div>
             ))}
-            <OrderNote order={order} readOnly={readOnly} saveNote={saveNote} onToast={onToast} />
+            <OrderNote
+              order={order}
+              readOnly={readOnly}
+              saveNote={saveNote}
+              onToast={onToast}
+              autoSaveMs={autoSaveMs}
+            />
           </div>
         );
       })}

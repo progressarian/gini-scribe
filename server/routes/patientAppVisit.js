@@ -21,6 +21,7 @@ import {
   createDateRequest,
   latestForPatient,
 } from "../services/patientApp/dateRequests.js";
+import { confirmVisit } from "../services/patientApp/visitConfirmations.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
@@ -29,6 +30,7 @@ import { resolveDocumentUrl } from "./documents.js";
 import {
   appDateRequestSchema,
   appLabNudgeSchema,
+  appVisitConfirmSchema,
   appLabOrderSchema,
   appLabQuoteSchema,
 } from "../schemas/index.js";
@@ -105,6 +107,20 @@ router.post("/patient/app/date-requests", validate(appDateRequestSchema), async 
     sendError(res, e, "Patient date change request");
   }
 });
+
+router.post(
+  "/patient/app/visit-confirmations",
+  validate(appVisitConfirmSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.body.patientId);
+      if (!id) return;
+      res.status(201).json(await confirmVisit(id));
+    } catch (e) {
+      sendError(res, e, "Patient visit confirmation");
+    }
+  },
+);
 
 router.get("/patient/app/date-requests/:patientId", async (req, res) => {
   try {

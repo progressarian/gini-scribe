@@ -2380,6 +2380,10 @@ export const appLabOrderSchema = z
     { message: "Home collection needs a full address", path: ["address_house"] },
   );
 
+export const appVisitConfirmSchema = z.strictObject({
+  patientId: z.number().int().positive(),
+});
+
 export const appDateRequestSchema = z.strictObject({
   patientId: z.number().int().positive(),
   kind: z.enum(["visit", "lab"]),
