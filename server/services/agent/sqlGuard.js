@@ -99,7 +99,15 @@ const FORBIDDEN_KEYWORDS = [
   // catch them early for a clearer error.
   "for\\s+update",
   "for\\s+share",
+  "[a-z_]*_to_xml[a-z_]*",
+  "dblink[a-z_]*",
+  "lo_[a-z_]+",
+  "set_config",
+  "current_setting",
+  "lateral",
 ];
+
+const DOCTOR_LOOKUP_COLUMNS = "id, name, short_name, specialty";
 
 const MAX_SQL_LEN = 4000;
 
@@ -134,6 +142,43 @@ function extractCteNames(sql) {
     ctes.add(m[1].toLowerCase());
   }
   return ctes;
+}
+
+function cteDefinitions(sql) {
+  const lead = sql.match(/^\s*with\s+(recursive\s+)?/i);
+  if (!lead) return { recursive: false, ctes: [] };
+  const ctes = [];
+  const re = /(?:^\s*with\s+(?:recursive\s+)?|,\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s+as\s*\(/gi;
+  let m;
+  while ((m = re.exec(sql)) !== null) {
+    let depth = 1;
+    let i = re.lastIndex;
+    while (i < sql.length && depth > 0) {
+      if (sql[i] === "(") depth += 1;
+      else if (sql[i] === ")") depth -= 1;
+      i += 1;
+    }
+    ctes.push({ name: m[1].toLowerCase(), body: sql.slice(re.lastIndex, i - 1) });
+    re.lastIndex = i;
+  }
+  return { recursive: Boolean(lead[1]), ctes };
+}
+
+function validateCtes(sql) {
+  const { recursive, ctes } = cteDefinitions(sql);
+  const earlier = new Set();
+  for (const { name, body } of ctes) {
+    if (ALLOWED_TABLES.has(name)) return `CTE name must not shadow a table: ${name}`;
+    const re = /\b(?:from|join)\s+([a-zA-Z_][a-zA-Z0-9_]*)/gi;
+    let m;
+    while ((m = re.exec(body)) !== null) {
+      const ref = m[1].toLowerCase();
+      const ok = ALLOWED_TABLES.has(ref) || earlier.has(ref) || (recursive && ref === name);
+      if (!ok) return `Table not allowed inside CTE ${name}: ${ref}`;
+    }
+    earlier.add(name);
+  }
+  return null;
 }
 
 function extractReferencedTables(sql) {
@@ -203,6 +248,17 @@ export function validatePatientSql(rawSql) {
       return { ok: false, error: `Forbidden column reference: ${col}` };
     }
   }
+
+  if (sql.includes('"')) {
+    return { ok: false, error: "Quoted identifiers are not allowed." };
+  }
+
+  if (/\bfrom\s+[a-z_][a-z0-9_]*(?:\s+(?:as\s+)?[a-z_][a-z0-9_]*)?\s*,/i.test(sql)) {
+    return { ok: false, error: "Comma joins are not allowed — use an explicit JOIN ... ON." };
+  }
+
+  const cteError = validateCtes(sql);
+  if (cteError) return { ok: false, error: cteError };
 
   // 7. Every FROM/JOIN target must be in the whitelist.
   const referenced = extractReferencedTables(sql);
@@ -339,3 +395,25 @@ Notes:
  - The carry-forward dedup on appointments.biomarkers (HealthRay duplicates a value across later visits) is non-trivial in SQL — for canonical lab history with that dedup applied, call get_full_patient_context instead and read labs.latest / labs.history.
  - Care phase + biomarker priority (computeCarePhase / deriveBiomarkerPriorityStatus) are not exposed to SQL; refer the patient to the /visit page for that view, or read the inputs (HbA1c trend + BP + visit count) yourself.
 `.trim();
+
+function scopedSource(table) {
+  if (PATIENT_SCOPED_TABLES.has(table)) {
+    return `SELECT * FROM public.${table} WHERE patient_id = $1`;
+  }
+  if (table === "medication_refill_request_items") {
+    return "SELECT * FROM public.medication_refill_request_items WHERE refill_request_id IN (SELECT id FROM public.medication_refill_requests WHERE patient_id = $1)";
+  }
+  if (table === "doctors") {
+    return `SELECT ${DOCTOR_LOOKUP_COLUMNS} FROM public.doctors`;
+  }
+  return null;
+}
+
+export function scopePatientSql(sql) {
+  const tables = [...extractReferencedTables(sql)].filter((t) => ALLOWED_TABLES.has(t));
+  const ctes = tables.map((t) => `${t} AS (${scopedSource(t)})`).join(",\n");
+  if (!ctes) return sql;
+  const lead = sql.match(/^\s*with\s+(recursive\s+)?/i);
+  if (!lead) return `WITH ${ctes}\n${sql}`;
+  return `WITH ${lead[1] || ""}${ctes},\n${sql.slice(lead[0].length)}`;
+}

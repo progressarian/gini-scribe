@@ -20,9 +20,7 @@ router.post("/extract", async (req, res) => {
     return res.json({ ok: true, result: result });
   } catch (err) {
     console.error("[extract] failure:", err);
-    return res
-      .status(500)
-      .json({ ok: false, error: err?.message || "Extraction failed", stack: err?.stack });
+    return res.status(500).json({ ok: false, error: "Extraction failed" });
   }
 });
 

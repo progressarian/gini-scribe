@@ -2,7 +2,7 @@ import { LAB_MAP } from "../../routes/opd.js";
 import { getCanonical } from "../../utils/labCanonical.js";
 import { sortDiagnoses } from "../../utils/diagnosisSort.js";
 import { sortMedications } from "../../utils/medicationSort.js";
-import { validatePatientSql, SCHEMA_HINT } from "./sqlGuard.js";
+import { validatePatientSql, scopePatientSql, SCHEMA_HINT } from "./sqlGuard.js";
 import { getGenieDb } from "../genieImport.js";
 
 const UUID_RE_T = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1763,9 +1763,9 @@ async function runPatientSql(pool, patientId, sql) {
   try {
     await client.query("BEGIN");
     await client.query("SET LOCAL TRANSACTION READ ONLY");
-    // await client.query("SET LOCAL statement_timeout = '5s'");
+    await client.query("SET LOCAL statement_timeout = '10s'");
     await client.query("SET LOCAL lock_timeout = '2s'");
-    const result = await client.query({ text: sql, values: [patientId] });
+    const result = await client.query({ text: scopePatientSql(sql), values: [patientId] });
     await client.query("ROLLBACK");
 
     const rows = Array.isArray(result.rows) ? result.rows : [];

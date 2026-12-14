@@ -13,7 +13,7 @@ import {
   refreshTokenSchema,
 } from "../schemas/index.js";
 import { resetDoctorPin } from "../services/doctorPin.js";
-import { loginLimiter } from "../middleware/rateLimit.js";
+import { loginLimiter, pinAccountLimiter } from "../middleware/rateLimit.js";
 import { requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES, normalizeRole, ROLES } from "../../shared/permissions.js";
 import { assistedDoctorOf, clearAssistedCache, hasRxMos } from "../services/assistedDoctor.js";
@@ -86,7 +86,9 @@ router.get("/doctors", async (req, res) => {
 });
 
 // Login with PIN (bcrypt) — rate limited: 5 failed attempts per 15 min per IP
-router.post("/auth/login", loginLimiter, validate(loginSchema), async (req, res) => {
+const loginGuards = [loginLimiter, pinAccountLimiter];
+
+router.post("/auth/login", loginGuards, validate(loginSchema), async (req, res) => {
   try {
     const { doctor_id, pin } = req.body;
     const doc = await pool.query("SELECT * FROM doctors WHERE id=$1 AND is_active=true", [

@@ -65,7 +65,7 @@ const PUBLIC_PATHS = [
   "/api/patient/auth/refresh",
 ];
 
-const PUBLIC_PREFIXES = ["/api/sync/debug/", "/api/sync/backfill/", "/api/lab-bridge/"];
+const PUBLIC_PREFIXES = ["/api/lab-bridge/"];
 
 const PUBLIC_PATTERNS = [
   /^\/api\/patients\/[^/]+\/care-team$/,
@@ -219,6 +219,8 @@ const ROUTE_CAPABILITIES = [
   ["/api/patient", CAP.PATIENT_READ],
   ["/api/push-tokens", CAP.PATIENT_READ],
   ["/api/extract", CAP.CLINICAL_WRITE],
+  ["/api/sync", CAP.ADMIN],
+  ["/api/sync/healthray/force", CAP.RECEPTION_OPS],
   // Pharmacy counter worklist (docs/medicines-management/).
   ["/api/pharmacy", CAP.MED_COLLECTION],
   ["/api/pharmacy/stock", CAP.PHARMACY_STOCK_VIEW],
