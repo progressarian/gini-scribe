@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
+import AppDateFlag from "../components/requests/AppDateFlag";
+import { setFromApp, useAppDateRequests } from "../queries/hooks/useDateRequests";
 import {
   ArrowRight,
   ArrowUp,
@@ -3243,6 +3245,7 @@ export default function GHMPage() {
 
   const pages = listEnabled ? listQuery.data?.pages || [] : [];
   const rows = useMemo(() => pages.flatMap((pg) => safeArr(pg?.data)), [pages]);
+  const appDateAsks = useAppDateRequests("visit");
   const summary = pages[0]?.summary || {};
   const total = pages[0]?.total || 0;
   const loading = listEnabled && listQuery.isPending;
@@ -4784,6 +4787,10 @@ export default function GHMPage() {
                                 onChange={(v) => changePreferredDate(row, v)}
                                 disabled={rowLocked}
                                 title={lockTitle}
+                              />
+                              <AppDateFlag
+                                pending={appDateAsks.pending.get(row.id)}
+                                approved={row.preferred_date && setFromApp(row.preferred_set_by)}
                               />
                             </td>
 

@@ -10783,3 +10783,9 @@ body.is-sorting-rows * {
     max-height: none;
   }
 }
+
+.lab-requests__lead {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: #475569;
+}

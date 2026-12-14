@@ -156,6 +156,8 @@ export function labCollectionFor({ rows, booked, last, labPlan, visitDate, slot 
     home,
     date,
     date_source: source,
+    appointment_id: row?.id ?? null,
+    plan_appointment_id: last?.id ?? null,
     slot: slot ?? null,
     collected_at: home && forThisPlan ? takenAt.toISOString() : null,
   };

@@ -13,7 +13,17 @@ export function useApprovalAccess() {
   const tests = hasCapability(doctor, CAP.GINIFLOW_TEST_CANCEL_DECIDE);
   const bookings = hasCapability(doctor, CAP.BOOKING_APPROVE);
   const releases = hasCapability(doctor, CAP.LAB_REPORT_RELEASE_DECIDE);
-  return { desk, tests, bookings, releases, any: desk || tests || bookings || releases };
+  const dates =
+    hasCapability(doctor, CAP.APP_DATE_VISIT_DECIDE) ||
+    hasCapability(doctor, CAP.APP_DATE_LAB_DECIDE);
+  return {
+    desk,
+    tests,
+    bookings,
+    releases,
+    dates,
+    any: desk || tests || bookings || releases || dates,
+  };
 }
 
 export function useApprovalsWaiting() {
@@ -30,13 +40,15 @@ export function useApprovalsWaiting() {
   const tests = data?.testCancellations ?? 0;
   const bookings = data?.bookingApprovals ?? 0;
   const releases = data?.reportReleases ?? 0;
+  const dates = data?.dateChanges ?? 0;
   return {
     ...access,
     deskCount: desk,
     testsCount: tests,
     bookingsCount: bookings,
     releasesCount: releases,
-    total: desk + tests + bookings + releases,
+    datesCount: dates,
+    total: desk + tests + bookings + releases + dates,
     loaded: !!data,
   };
 }
