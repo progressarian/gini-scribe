@@ -102,3 +102,18 @@
   gap: 8px;
   font-weight: 600;
 }
+
+.dcr-search .sbox {
+  width: 100%;
+}
+
+.docmgmt.dcr .dcr-search input.sbox__input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 32px;
+  padding-right: 30px;
+}
+
+.dcr-service .doc-dd__btn {
+  min-height: 36px;
+}

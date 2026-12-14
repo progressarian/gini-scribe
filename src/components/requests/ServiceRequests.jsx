@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import api from "../../services/api";
 import queryClient from "../../queries/client";
@@ -7,6 +7,9 @@ import { APPROVALS_WAITING_KEY } from "../../queries/hooks/useApprovals";
 import { useGhmDoctors } from "../../queries/hooks/useGhm";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
+import BookRequestForm from "./BookRequestForm";
+import Dropdown from "../ui/Dropdown";
+import SearchBox from "../ui/SearchBox";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
 
@@ -46,11 +49,13 @@ const STATUSES = [
 const VISIT_TYPES = ["Follow-Up", "New Patient", "Investigation", "OPD"];
 const DEFAULT_TYPE = { doctor: "Follow-Up", test: "Investigation", therapy: "OPD" };
 
-const statusLabel = (r) =>
+const statusLabel = (r, lab) =>
   r.status === "accepted"
     ? r.new_date
       ? "Date change asked"
-      : "Booked on /ghm"
+      : lab
+        ? "Accepted"
+        : "Booked on /ghm"
     : r.status === "pending"
       ? "New request"
       : r.status === "declined"
@@ -74,8 +79,8 @@ const emptyBooking = (r) => ({
   allow_duplicate: false,
 });
 
-export default function ServiceRequests() {
-  const formId = useId();
+export default function ServiceRequests({ team = "desk" }) {
+  const lab = team === "lab";
   const [status, setStatus] = useState("pending");
   const [service, setService] = useState("");
   const [q, setQ] = useState("");
@@ -84,13 +89,15 @@ export default function ServiceRequests() {
   const [acceptError, setAcceptError] = useState(null);
   const [declining, setDeclining] = useState(null);
   const [note, setNote] = useState("");
-  const doctors = useGhmDoctors();
+  const doctors = useGhmDoctors({ enabled: !lab });
 
   const params = {
     ...(status !== "all" ? { status } : {}),
     ...(service ? { service } : {}),
     ...(q.trim().length >= 2 ? { q: q.trim() } : {}),
+    ...(lab ? { team } : {}),
   };
+  const columns = lab ? 5 : 6;
   const list = useQuery({
     queryKey: qk.serviceRequests.list(params),
     queryFn: async () => (await api.get("/api/service-requests", { params })).data,
@@ -120,7 +127,11 @@ export default function ServiceRequests() {
     mutationFn: ({ r, body }) => api.post(`/api/service-requests/${r.id}/accept`, body),
     onSuccess: (_res, { r }) => {
       setAccepting(null);
-      done(`${r.patient_name}: ${r.service_name} booked on /ghm for ${longDate(r.requested_date)}`);
+      done(
+        lab
+          ? `${r.patient_name}: ${r.service_name} accepted for ${longDate(r.requested_date)}`
+          : `${r.patient_name}: ${r.service_name} booked on /ghm for ${longDate(r.requested_date)}`,
+      );
     },
     onError: (e) => {
       setAcceptError({
@@ -138,7 +149,7 @@ export default function ServiceRequests() {
       setNote("");
       done(
         action === "approve-change"
-          ? `${r.patient_name}: /ghm booking moved to ${longDate(r.new_date)}`
+          ? `${r.patient_name}: ${lab ? "date" : "/ghm booking"} moved to ${longDate(r.new_date)}`
           : action === "decline-change"
             ? `${r.patient_name} told the date stays ${longDate(r.requested_date)}`
             : `${r.patient_name} told the request can't be booked`,
@@ -149,6 +160,13 @@ export default function ServiceRequests() {
   const busy = accept.isPending || decide.isPending;
 
   const submitAccept = () => {
+    if (lab) {
+      accept.mutate({
+        r: accepting,
+        body: booking.note.trim() ? { note: booking.note.trim() } : {},
+      });
+      return;
+    }
     const body = {
       visit_type: booking.visit_type,
       allow_duplicate: booking.allow_duplicate,
@@ -176,26 +194,25 @@ export default function ServiceRequests() {
             </button>
           ))}
         </div>
-        <label className="dcr-select">
-          <span className="docmgmt-visually-hidden">Service</span>
-          <select value={service} onChange={(e) => setService(e.target.value)}>
-            <option value="">All services</option>
-            {services.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="docmgmt-search dcr-search">
-          <span className="docmgmt-visually-hidden">Search patients</span>
-          <input
-            type="search"
+        <Dropdown
+          className="dcr-service"
+          ariaLabel="Service"
+          value={service}
+          options={[
+            { value: "", label: "All services" },
+            ...services.map((sv) => ({ value: String(sv.id), label: sv.name })),
+          ]}
+          onChange={setService}
+        />
+        <div className="dcr-search">
+          <SearchBox
+            alwaysOpen
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
+            label="Search patients"
             placeholder="Search name, file no or phone"
           />
-        </label>
+        </div>
       </div>
 
       <div className="docmgmt-panel">
@@ -206,21 +223,21 @@ export default function ServiceRequests() {
               <th scope="col">Service</th>
               <th scope="col">Date asked for</th>
               <th scope="col">Requested on</th>
-              <th scope="col">On /ghm</th>
+              {!lab && <th scope="col">On /ghm</th>}
               <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
             {list.isLoading && (
               <tr>
-                <td colSpan="6" className="docmgmt-empty">
+                <td colSpan={columns} className="docmgmt-empty">
                   Loading…
                 </td>
               </tr>
             )}
             {list.isError && (
               <tr>
-                <td colSpan="6" className="docmgmt-empty" role="alert">
+                <td colSpan={columns} className="docmgmt-empty" role="alert">
                   Could not load the requests.{" "}
                   <button
                     type="button"
@@ -234,7 +251,7 @@ export default function ServiceRequests() {
             )}
             {list.isSuccess && rows.length === 0 && (
               <tr>
-                <td colSpan="6" className="docmgmt-empty">
+                <td colSpan={columns} className="docmgmt-empty">
                   {status === "pending"
                     ? "Nothing waiting. Bookings patients ask for in the app appear here."
                     : "No requests match."}
@@ -266,23 +283,25 @@ export default function ServiceRequests() {
                   )}
                 </td>
                 <td>{stamp(r.created_at)}</td>
-                <td>
-                  {r.appointment_id ? (
-                    <>
-                      {longDate(r.booked_date)}
-                      <small>
-                        {" "}
-                        · {r.doctor_name || "Doctor not set"}
-                        {r.time_slot ? ` · ${r.time_slot}` : " · No slot yet"}
-                      </small>
-                      {r.booking_status === "cancelled" && (
-                        <small className="docmgmt-reasonline">Booking cancelled on /ghm</small>
-                      )}
-                    </>
-                  ) : (
-                    <small>Not booked</small>
-                  )}
-                </td>
+                {!lab && (
+                  <td>
+                    {r.appointment_id ? (
+                      <>
+                        {longDate(r.booked_date)}
+                        <small>
+                          {" "}
+                          · {r.doctor_name || "Doctor not set"}
+                          {r.time_slot ? ` · ${r.time_slot}` : " · No slot yet"}
+                        </small>
+                        {r.booking_status === "cancelled" && (
+                          <small className="docmgmt-reasonline">Booking cancelled on /ghm</small>
+                        )}
+                      </>
+                    ) : (
+                      <small>Not booked</small>
+                    )}
+                  </td>
+                )}
                 <td className="docmgmt-cell-action">
                   {r.status === "pending" ? (
                     <div className="docmgmt-rowactions">
@@ -290,10 +309,10 @@ export default function ServiceRequests() {
                         type="button"
                         className="docmgmt-primary docmgmt-small"
                         disabled={busy}
-                        aria-label={`Accept and book ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
+                        aria-label={`${lab ? "Accept" : "Accept and book"} ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
                         onClick={() => openAccept(r)}
                       >
-                        Accept &amp; book
+                        {lab ? "Accept" : "Accept & book"}
                       </button>
                       <button
                         type="button"
@@ -315,7 +334,11 @@ export default function ServiceRequests() {
                         className="docmgmt-primary docmgmt-small"
                         disabled={busy}
                         aria-label={`Move ${r.patient_name}'s booking to ${longDate(r.new_date)}`}
-                        title="Moves the booking on /ghm to the new day"
+                        title={
+                          lab
+                            ? "Moves the request to the new day"
+                            : "Moves the booking on /ghm to the new day"
+                        }
                         onClick={() => decide.mutate({ r, action: "approve-change" })}
                       >
                         {decide.isPending && decide.variables?.r.id === r.id
@@ -338,7 +361,7 @@ export default function ServiceRequests() {
                   ) : (
                     <>
                       <span className={`docmgmt-vstatus docmgmt-vstatus--${statusTone(r)}`}>
-                        {statusLabel(r)}
+                        {statusLabel(r, lab)}
                       </span>
                       <small>
                         {" "}
@@ -362,82 +385,27 @@ export default function ServiceRequests() {
       <ConfirmModal
         open={!!accepting}
         variant="primary"
-        title={accepting ? `Book ${accepting.service_name} for ${accepting.patient_name}` : ""}
+        title={
+          accepting
+            ? `${lab ? "Accept" : "Book"} ${accepting.service_name} for ${accepting.patient_name}`
+            : ""
+        }
+        width={560}
         message={
           accepting && (
-            <div className="docmgmt-confirmbody">
-              <p>
-                Books it on /ghm for <strong>{longDate(accepting.requested_date)}</strong>, the day
-                the patient asked for. Fill in what you know; the rest can be settled when you call.
-              </p>
-              <label className="docmgmt-reason">
-                Doctor (optional)
-                <input
-                  list={`${formId}-doctors`}
-                  value={booking.doctor_name}
-                  maxLength={120}
-                  onChange={(e) => setBooking((b) => ({ ...b, doctor_name: e.target.value }))}
-                  placeholder={`Leave empty to book as "${accepting.service_name}"`}
-                />
-                <datalist id={`${formId}-doctors`}>
-                  {(doctors.data ?? []).map((d) => (
-                    <option key={d} value={d} />
-                  ))}
-                </datalist>
-              </label>
-              <label className="docmgmt-reason">
-                Time slot (optional)
-                <input
-                  value={booking.time_slot}
-                  maxLength={40}
-                  onChange={(e) => setBooking((b) => ({ ...b, time_slot: e.target.value }))}
-                  placeholder="e.g. 10 AM to 11 AM"
-                />
-              </label>
-              <label className="docmgmt-reason">
-                Visit type
-                <select
-                  value={booking.visit_type}
-                  onChange={(e) => setBooking((b) => ({ ...b, visit_type: e.target.value }))}
-                >
-                  {VISIT_TYPES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="docmgmt-reason">
-                Note for /ghm (optional)
-                <textarea
-                  rows={2}
-                  maxLength={300}
-                  value={booking.note}
-                  onChange={(e) => setBooking((b) => ({ ...b, note: e.target.value }))}
-                  placeholder="e.g. Bring old reports"
-                />
-              </label>
-              {acceptError && (
-                <p className="docmgmt-reasonline" role="alert">
-                  {acceptError.message}
-                </p>
-              )}
-              {acceptError?.code === "duplicate_booking" && (
-                <label className="dcr-check">
-                  <input
-                    type="checkbox"
-                    checked={booking.allow_duplicate}
-                    onChange={(e) =>
-                      setBooking((b) => ({ ...b, allow_duplicate: e.target.checked }))
-                    }
-                  />
-                  Book even if already booked that day
-                </label>
-              )}
-            </div>
+            <BookRequestForm
+              lab={lab}
+              request={accepting}
+              booking={booking}
+              onChange={setBooking}
+              doctors={doctors.data ?? []}
+              visitTypes={VISIT_TYPES}
+              longDate={longDate}
+              error={acceptError}
+            />
           )
         }
-        confirmLabel="Accept & book"
+        confirmLabel={lab ? "Accept" : "Accept & book"}
         cancelLabel="Cancel"
         busy={accept.isPending}
         onConfirm={submitAccept}

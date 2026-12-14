@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PrintLabelsDialog from "../../labLabels/PrintLabelsDialog";
 import usePrintBlob from "../../../hooks/usePrintBlob";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
   useLabQueue,
@@ -30,6 +30,8 @@ import { useCancelledTests } from "../../../queries/hooks/useGiniflowCancelled";
 import OutsidePendingPanel from "./OutsidePendingPanel";
 import HomePlanPanel from "./HomePlanPanel";
 import DateChangeRequests from "../../requests/DateChangeRequests";
+import ServiceRequests from "../../requests/ServiceRequests";
+import LabAppRequests from "../../requests/LabAppRequests";
 import HomePlanBill, { useHomeBill } from "./HomePlanBill";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabSiteControl from "../LabSiteControl";
@@ -2329,16 +2331,27 @@ export default function LabRoom({ room = null }) {
             </div>
             {view === "requests" ? (
               <section className="lab-requests" aria-label="Lab requests from the app">
+                <h3 className="lab-requests__title">Lab tests patients booked in the app</h3>
                 <p className="lab-requests__lead">
-                  Lab dates patients asked to change in the app. Approving moves the home collection
-                  date or the doctor&apos;s “Lab tests at Gini” date.{" "}
-                  <Link to="/lab-requests">Tests patients booked in the app →</Link>
+                  The day the patient picked is shown with each request. Approving a home collection
+                  adds the patient to Home for that day.
+                </p>
+                <LabAppRequests />
+                <h3 className="lab-requests__title">Lab date changes asked in the app</h3>
+                <p className="lab-requests__lead">
+                  Approving moves the home collection date or the doctor&apos;s “Lab tests at Gini”
+                  date.
                 </p>
                 <DateChangeRequests only="lab" />
+                <h3 className="lab-requests__title">
+                  Scans and tests patients asked for in the app
+                </h3>
+                <ServiceRequests team="lab" />
               </section>
             ) : view === "home" ? (
               <HomePlanPanel
                 today={today}
+                initialDate={params.get("date")}
                 canBill={canBill}
                 onBill={homeBill.open}
                 onToast={showToast}

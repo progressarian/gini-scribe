@@ -20,6 +20,10 @@ export const qk = {
     all: ["service-requests"],
     list: (params) => ["service-requests", "list", params],
   },
+  labAppRequests: {
+    all: ["lab-app-requests"],
+    list: (params) => ["lab-app-requests", "list", params],
+  },
   bookingApprovals: {
     all: ["booking-approvals"],
     latest: (ids) => ["booking-approvals", "latest", ids.join(",")],

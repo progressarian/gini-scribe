@@ -28,8 +28,9 @@ const NO_APPOINTMENT_MSG =
 // between. Beyond this the desk should search by name or File No instead.
 export const PHONE_MATCH_LIMIT = 10;
 
-export function useGhmDoctors() {
+export function useGhmDoctors({ enabled = true } = {}) {
   return useQuery({
+    enabled,
     queryKey: qk.ghm.doctors(),
     queryFn: async () => {
       const { data } = await api.get("/api/ghm-appointments/doctors");

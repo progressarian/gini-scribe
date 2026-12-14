@@ -3,7 +3,7 @@
 // tree (it portals to body). Kept simple on purpose — no focus trap — because it's
 // only used for click-initiated deletes that are dismissable with
 // Escape / backdrop click.
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 // `message` takes a node, so a dialog that needs to collect something (a
@@ -25,7 +25,9 @@ export default function ConfirmModal({
   secondaryLabel,
   onSecondary,
   focusConfirm = false,
+  width = 420,
 }) {
+  const pressedBackdrop = useRef(false);
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
@@ -46,7 +48,14 @@ export default function ConfirmModal({
       role="dialog"
       aria-modal="true"
       data-popover-layer=""
-      onClick={onCancel}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === e.currentTarget;
+      }}
+      onPointerUp={(e) => {
+        const closes = pressedBackdrop.current && e.target === e.currentTarget;
+        pressedBackdrop.current = false;
+        if (closes) onCancel?.();
+      }}
       style={{
         position: "fixed",
         inset: 0,
@@ -64,7 +73,7 @@ export default function ConfirmModal({
           background: "#fff",
           borderRadius: 12,
           padding: "22px 22px 18px",
-          maxWidth: 420,
+          maxWidth: width,
           width: "100%",
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
           fontFamily: "inherit",
