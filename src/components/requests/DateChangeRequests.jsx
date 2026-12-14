@@ -44,6 +44,7 @@ const STATUSES = [
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Not approved" },
+  { key: "cancelled", label: "Withdrawn" },
   { key: "all", label: "All" },
 ];
 
@@ -272,7 +273,7 @@ export default function DateChangeRequests({ only = null }) {
                           ? "Approved · from app"
                           : r.status === "rejected"
                             ? "Not approved"
-                            : "Cancelled by patient"}
+                            : "Withdrawn by patient"}
                       </span>
                       <small>
                         {" "}

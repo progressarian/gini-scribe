@@ -178,7 +178,7 @@ test.describe("G94 prescription layout", () => {
     expect(html).not.toContain(">17.3<");
   });
 
-  test("1c. diagnoses print one row each, deduped, in consistent case, primary first", () => {
+  test("1c. diagnoses print as plain lines, deduped, in consistent case, without status", () => {
     const html = base({
       activeDx: [
         {
@@ -194,16 +194,15 @@ test.describe("G94 prescription layout", () => {
         { diagnosis_id: "gmi", label: "SGLT2 INDUCED GMI", status: "Present", notes: "TOLERABLE" },
       ],
     });
-    const names = [...html.matchAll(/class="rx-dx-name">([^<]*)</g)].map((m) => m[1]);
-    expect(names).toEqual([
-      "Type 2 DM",
+    const block = html.match(/<div class="rx-dx-text">([^<]*)<\/div>/)[1];
+    expect(block.split("\n")).toEqual([
+      "Type 2 DM, Since 2017",
       "Dual Adiposity",
       "Left Side Perianal Abscess",
-      "SGLT2 Induced GMI",
+      "SGLT2 Induced GMI, Tolerable",
     ]);
-    expect(html).not.toContain("rx-dx--primary");
-    expect(html).toContain('<span class="rx-dx-meta">Since 2017</span>');
-    expect(html).toContain('<span class="rx-dx-meta">Tolerable</span>');
+    expect(html).not.toContain("rx-dx-badge");
+    expect(html).not.toContain(">Present<");
   });
 
   test("2. the parameter table comes after diagnoses, trends come last", () => {

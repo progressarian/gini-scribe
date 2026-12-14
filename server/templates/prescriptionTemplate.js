@@ -267,21 +267,6 @@ const recordedHistory = (patient, diagnoses) => {
   return [who, ...dated].filter(Boolean).join(" · ");
 };
 
-const STATUS_BADGE = {
-  controlled: { bg: "#edfcf0", color: "#15803d", label: "Controlled" },
-  improving: { bg: "#fef6e6", color: "#d97a0a", label: "Improving" },
-  uncontrolled: { bg: "#fdf0f0", color: "#d94f4f", label: "Uncontrolled" },
-  review: { bg: "#fef6e6", color: "#d97a0a", label: "Review" },
-  monitoring: { bg: "#eff6ff", color: "#2563eb", label: "Monitoring" },
-  stable: { bg: "#edfcf0", color: "#15803d", label: "Stable" },
-  resolved: { bg: "#edfcf0", color: "#15803d", label: "Resolved" },
-  active: { bg: "#fef6e6", color: "#d97a0a", label: "Active" },
-};
-const statusBadge = (status) => {
-  const key = String(status || "").toLowerCase();
-  return STATUS_BADGE[key] || { bg: "#f0f4f7", color: "#3d4f63", label: status || "" };
-};
-
 const valueColor = (val, goal, lowerBetter = true) => {
   if (val == null || goal == null) return "#1a2332";
   const v = Number(val);
@@ -496,22 +481,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-section-title{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:8px;margin-top:18px;padding-bottom:5px;border-bottom:1px solid var(--bd);break-inside:avoid;break-after:avoid}
 .rx-med-cat{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.08em;background:#f5f7fa;padding:4px 8px;border-left:3px solid var(--tl);margin:10px 0 2px}
 .rx-med-cat-count{font-size:var(--fs-label);font-weight:600;color:var(--ink3);text-transform:none;letter-spacing:0}
-.rx-dx{display:flex;gap:10px;align-items:flex-start;padding:5px 8px 5px 0;border-bottom:1px solid var(--bd);break-inside:avoid}
-.rx-dx:last-child{border-bottom:none}
-.rx-dx-num{font-family:var(--fm);font-size:var(--fs-meta);color:var(--ink3);flex-shrink:0;min-width:22px;padding-top:1px}
-.rx-dx-body{flex:1;min-width:0}
-.rx-dx-name{font-size:var(--fs-name);font-weight:600;color:var(--ink);line-height:1.35}
-.rx-dx-meta{font-weight:400;font-size:var(--fs-meta);color:var(--ink3);margin-left:6px}
-.rx-dx-detail{font-size:var(--fs-meta);color:var(--ink3);margin-top:2px;line-height:1.45}
-.rx-dx-sep{color:var(--bd2);margin:0 6px}
-.rx-dx-badge{flex-shrink:0;font-size:var(--fs-label);font-weight:700;padding:2px 8px;border-radius:4px;margin-top:1px;text-transform:uppercase;letter-spacing:.04em}
-.rx-dx-bio{font-size:var(--fs-meta);color:var(--ink2);font-weight:500}
-.rx-dx-bio b{color:var(--ink);font-weight:700}
-.rx-dx-bio .arrow-up{color:#dc2626;font-weight:700}
-.rx-dx-bio .arrow-down{color:#16a34a;font-weight:700}
 .rx-dx-text{font-size:var(--fs-name);font-weight:600;color:var(--ink);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-.rx-dx-bio .arrow-flat{color:#6b7280;font-weight:700}
-.rx-dx-bio .meta{color:var(--ink3)}
 
 .rx-goals-block{break-inside:avoid}
 .rx-goals{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;break-inside:avoid}
@@ -761,138 +731,8 @@ function buildPrescriptionHtml(data = {}) {
   if (doctor.designation) credLines.push(escape(doctor.designation));
   const docCredHtml = credLines.join("<br>");
 
-  const findBioHistory = (names, limit = 6) => {
-    if (!labResults?.length) return [];
-    const out = [];
-    for (const l of labResults) {
-      if (l.result == null) continue;
-      const cn = String(l.canonical_name || "").toLowerCase();
-      const tn = String(l.test_name || "").toLowerCase();
-      if (names.some((n) => cn === n.toLowerCase() || tn === n.toLowerCase())) {
-        const v = parseFloat(l.result);
-        if (!Number.isNaN(v)) out.push({ value: v, date: l.test_date });
-      }
-      if (out.length >= limit) break;
-    }
-    return out;
-  };
-  const fmtNum = (v) => {
-    if (v == null || Number.isNaN(Number(v))) return String(v ?? "");
-    const n = Number(v);
-    if (Number.isInteger(n)) return String(n);
-    return Number(n.toFixed(1)).toString();
-  };
-  const renderBio = (label, unit, curr, first, target, lowerIsBetter = true) => {
-    const cur = Number(curr);
-    let arrowHtml = "";
-    let metaParts = [];
-    if (first != null && !Number.isNaN(Number(first))) {
-      const f = Number(first);
-      const diff = cur - f;
-      const pct = Math.abs(diff / (f || 1)) * 100;
-      if (pct < 3) {
-        arrowHtml = `<span class="arrow-flat">→</span>`;
-      } else {
-        const improving = lowerIsBetter ? diff < 0 : diff > 0;
-        const arrow = improving ? "↓" : "↑";
-        arrowHtml = `<span class="${improving ? "arrow-down" : "arrow-up"}">${arrow}</span>`;
-      }
-      metaParts.push(`${arrowHtml} from ${escape(fmtNum(f))}${escape(unit)}`);
-    }
-    if (target) metaParts.push(`target ${escape(target)}`);
-    const meta = metaParts.length ? ` <span class="meta">(${metaParts.join(" · ")})</span>` : "";
-    return `<span class="rx-dx-bio"><b>${escape(label)} ${escape(fmtNum(cur))}${escape(unit)}</b>${meta}</span>`;
-  };
-
-  const latestParam = (key) =>
-    (data.rxParameters?.rows || [])
-      .find((r) => r.key === key)
-      ?.values?.filter((v) => v != null && v !== "")
-      .at(-1) ?? null;
-
-  const bioTagFor = (dx) => {
-    const id = String(dx.diagnosis_id || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-    const lbl = String(dx.label || "").toLowerCase();
-    const text = `${id} ${lbl}`;
-    const tags = [];
-    const oldestOf = (h) => (h.length >= 2 ? h[h.length - 1].value : null);
-
-    if (text.includes("dm2") || text.includes("dm1") || text.includes("diabetes")) {
-      const h = findBioHistory(["HbA1c", "Glycated Hemoglobin", "A1c", "HBA1C"]);
-      const f = findBioHistory(["FBS", "Fasting Glucose", "Fasting Blood Sugar", "FPG"]);
-      if (h.length > 0) {
-        tags.push(renderBio("HbA1c", "%", h[0].value, oldestOf(h), "≤ 7%", true));
-      }
-      if (f.length > 0) {
-        tags.push(renderBio("FPG", " mg/dL", f[0].value, oldestOf(f), "≤ 130 mg/dL", true));
-      }
-      if (tags.length) return tags;
-    }
-    if (text.includes("nephropathy")) {
-      const h = findBioHistory(["UACR", "Urine ACR"]);
-      if (h.length > 0) {
-        return [renderBio("UACR", " mg/g", h[0].value, oldestOf(h), "< 30 mg/g", true)];
-      }
-    }
-    if (text.includes("htn") || text.includes("hypertension")) {
-      const sys = latestVitals?.bp_sys || latestVitals?.bpSys;
-      const dia = latestVitals?.bp_dia || latestVitals?.bpDia;
-      if (sys) {
-        return [
-          `<span class="rx-dx-bio"><b>BP ${escape(sys)}/${escape(dia || "?")} mmHg</b> <span class="meta">(target ≤ 130/80)</span></span>`,
-        ];
-      }
-    }
-    if (text.includes("lipid") || text.includes("dyslipid") || text.includes("cholesterol")) {
-      const h = findBioHistory(["LDL", "LDL Cholesterol", "LDL-C", "LDL CHOLESTEROL-DIRECT"]);
-      if (h.length > 0) {
-        return [renderBio("LDL", " mg/dL", h[0].value, oldestOf(h), "≤ 100 mg/dL", true)];
-      }
-    }
-    if (text.includes("thyroid") || text.includes("hashimoto") || text.includes("graves")) {
-      const h = findBioHistory(["TSH", "Thyroid Stimulating Hormone"]);
-      if (h.length > 0) {
-        return [renderBio("TSH", " mIU/L", h[0].value, oldestOf(h), "0.5–4.5 mIU/L", true)];
-      }
-    }
-    if (text.includes("obesity") || text.includes("adiposity") || text.includes("bmi")) {
-      const bmi = latestVitals?.bmi || latestParam("bmi");
-      const wt = latestVitals?.weight;
-      if (bmi) {
-        tags.push(
-          `<span class="rx-dx-bio"><b>BMI ${escape(fmtNum(bmi))}</b> <span class="meta">(target &lt; 25)</span></span>`,
-        );
-      }
-      const wc = latestVitals?.waist || latestParam("waist");
-      if (wc) tags.push(`<span class="rx-dx-bio"><b>WC ${escape(fmtNum(wc))} cm</b></span>`);
-      else if (wt) tags.push(`<span class="rx-dx-bio"><b>${escape(fmtNum(wt))} kg</b></span>`);
-      if (tags.length) return tags;
-    }
-    if (text.includes("nafld") || text.includes("masld") || text.includes("fatty liver")) {
-      const alt = findBioHistory(["ALT", "SGPT"]);
-      if (alt.length > 0) {
-        return [renderBio("ALT", " U/L", alt[0].value, oldestOf(alt), "≤ 40 U/L", true)];
-      }
-    }
-    if (text.includes("ckd") || text.includes("kidney")) {
-      const eg = findBioHistory(["eGFR", "Estimated GFR"]);
-      const cr = findBioHistory(["Creatinine", "Serum Creatinine"]);
-      if (eg.length > 0) {
-        tags.push(renderBio("eGFR", " mL/min", eg[0].value, oldestOf(eg), "≥ 60 mL/min", false));
-      }
-      if (cr.length > 0) {
-        tags.push(renderBio("Cr", " mg/dL", cr[0].value, oldestOf(cr), null, true));
-      }
-      if (tags.length) return tags;
-    }
-    return null;
-  };
-
   const dxHtml = activeDx
-    .map((d, i) => {
-      const badge = statusBadge(d.status);
+    .map((d) => {
       const metaParts = [];
       if (d.since_year) metaParts.push(`Since ${escape(d.since_year)}`);
       if (d.age_of_onset) metaParts.push(`Age of onset: ${escape(d.age_of_onset)} yrs`);
@@ -900,31 +740,16 @@ function buildPrescriptionHtml(data = {}) {
       if (cleanedNotes) metaParts.push(escape(dxCase(cleanedNotes)));
       const cleanedDetail = cleanNote(d.detail);
       if (cleanedDetail) metaParts.push(escape(dxCase(cleanedDetail)));
-      const meta = uniqueParts(metaParts);
-      const metaHtml = meta.length ? `<span class="rx-dx-meta">${meta.join(" · ")}</span>` : "";
-      const bios = bioTagFor(d) || [];
-      const bioLine = bios.join('<span class="rx-dx-sep">·</span>');
-      return `
-        <div class="rx-dx">
-          <div class="rx-dx-num">${i + 1}.</div>
-          <div class="rx-dx-body">
-            <div class="rx-dx-name">${escape(dxCase(d.label || d.diagnosis_id || ""))}${metaHtml}</div>
-            ${bioLine ? `<div class="rx-dx-detail">${bioLine}</div>` : ""}
-          </div>
-          ${
-            d.status
-              ? `<span class="rx-dx-badge" style="background:${badge.bg};color:${badge.color}">${escape(badge.label)}</span>`
-              : ""
-          }
-        </div>`;
+      const name = escape(dxCase(d.label || d.diagnosis_id || ""));
+      return [name, ...uniqueParts(metaParts)].join(", ");
     })
-    .join("");
+    .join("\n");
 
   const writtenDx = String(diagnosisText || "").trim() ? String(diagnosisText).trimEnd() : null;
   const dxBody = writtenDx
     ? `<div class="rx-dx-text">${encodeHtml(writtenDx)}</div>`
     : activeDx.length > 0
-      ? `<div class="rx-dx-list">${dxHtml}</div>`
+      ? `<div class="rx-dx-text">${dxHtml}</div>`
       : "";
   const diagnosisSection = dxBody ? `<div class="rx-section-title">Diagnosis</div>${dxBody}` : "";
 

@@ -146,8 +146,10 @@ test.describe.serial("V07 visit notes tab — list and per-visit prescription pr
     const text = await pdfText(await res.body());
     expect(text).toContain(fx.patient.name);
     expect(text).toContain(OLD_MED);
-    expect(text).toMatch(/1\. Type 2 DM Since 2015, AOO 40 years/);
-    expect(text).toMatch(/2\. Neuropathy PRESENT/);
+    expect(text).toMatch(
+      /DIAGNOSIS Type 2 DM, Since 2015, AOO 40 years Neuropathy CLINICAL HISTORY/,
+    );
+    expect(text).not.toMatch(/PRESENT/);
     expect(text).not.toMatch(/\bCAD\b/);
     expect(text).not.toContain(CURRENT_MED);
     expect(text).toMatch(/12\s*Jan(uary)?\s*2026/i);
