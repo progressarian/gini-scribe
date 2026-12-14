@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cleanAmount } from "../../utils/amountInput.js";
+import ConfirmModal from "../ui/ConfirmModal.jsx";
 import {
   NOTE_REQUIRED_CANCEL_REASON,
   REFUND_REASON,
@@ -19,8 +20,11 @@ export default function CancelTestControl({
   label = null,
   detail = null,
   reasons = TEST_CANCEL_REASONS,
+  sampleTaken = false,
+  patient = null,
 }) {
   const [form, setForm] = useState(null);
+  const [confirming, setConfirming] = useState(false);
   const noteRef = useRef(null);
   const reason = form?.reason;
 
@@ -54,9 +58,8 @@ export default function CancelTestControl({
       cases: f.cases.includes(caseNo) ? f.cases.filter((c) => c !== caseNo) : [...f.cases, caseNo],
     }));
 
-  const submit = (e) => {
-    e.preventDefault();
-    if (!ready || busy) return;
+  const send = () => {
+    setConfirming(false);
     onCancel(
       {
         reason: form.reason,
@@ -72,6 +75,13 @@ export default function CancelTestControl({
       },
       () => setForm(null),
     );
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!ready || busy) return;
+    if (sampleTaken) setConfirming(true);
+    else send();
   };
 
   return (
@@ -136,6 +146,34 @@ export default function CancelTestControl({
       <button className="st-btn st-btn-g" type="button" onClick={() => setForm(null)}>
         Back
       </button>
+      <ConfirmModal
+        open={confirming}
+        title="Sample already taken"
+        message={
+          <>
+            The sample for <strong>{what}</strong>
+            {patient ? (
+              <>
+                {" "}
+                of <strong>{patient}</strong>
+              </>
+            ) : null}{" "}
+            has already been taken. Cancelling removes the test from this visit and the sample will
+            not be tested
+            {showAmount
+              ? refund > 0
+                ? `; ${rupees(refund)} will be refunded`
+                : `; ${rupees(amount)} comes off the bill`
+              : ""}
+            . Do you still want to cancel it?
+          </>
+        }
+        confirmLabel={`Yes, cancel ${what}`}
+        cancelLabel="Keep test"
+        busy={busy}
+        onConfirm={send}
+        onCancel={() => setConfirming(false)}
+      />
     </form>
   );
 }

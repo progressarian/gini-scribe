@@ -14,6 +14,7 @@ import { isNurseRapidTest } from "../../../shared/nurseTests.js";
 import { autoCancelMode, cancelTestIn } from "./testCancel.js";
 import { writeAudit } from "../billing/audit.js";
 import { refundCancelledTest } from "../billing/billingRequests.js";
+import { getMachines } from "./machineCatalog.js";
 
 export const BILL_MAX_AGE_MIN = Number(process.env.SCRIBE_BILL_MAX_AGE_MIN || 60);
 export const NO_BILL_MAX_AGE_MIN = Number(process.env.SCRIBE_NO_BILL_MAX_AGE_MIN || 20);
@@ -33,13 +34,23 @@ const shape = (row) =>
       }
     : null;
 
+export const asMachineLines = (items, machines) =>
+  (items || []).map((i) =>
+    i.category === "lab" && machinesOnBillLine(machines, i.desc).length
+      ? { ...i, category: "machine" }
+      : i,
+  );
+
+const withMachineLines = async (bill, db) =>
+  bill ? { ...bill, items: asMachineLines(bill.items, await getMachines(db)) } : bill;
+
 export async function storedBill(patientId, date, db = pool) {
   const { rows } = await db.query(
     `SELECT status, items, invoice_no, read_at FROM giniflow_patient_bills
       WHERE patient_id = $1 AND bill_date = $2::date`,
     [patientId, date],
   );
-  return shape(rows[0]);
+  return withMachineLines(shape(rows[0]), db);
 }
 
 const itemKey = (i) =>
@@ -112,7 +123,11 @@ export async function readPatientBill(
     date,
     wholeDay: true,
   })?.billing;
-  const items = mergeBillItems(stored?.items, billing?.items);
+  const machines = await getMachines(db);
+  const items = asMachineLines(
+    mergeBillItems(stored?.items, asMachineLines(billing?.items, machines)),
+    machines,
+  );
   const billed = !!billing || stored?.status === "billed";
   const { rows } = await db.query(
     `INSERT INTO giniflow_patient_bills (patient_id, bill_date, status, items, invoice_no, read_at)

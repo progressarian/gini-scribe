@@ -674,8 +674,8 @@ export async function orderedNotBilledForVisit(visitId, db = pool) {
 
 export async function orderedTestsForVisit(visitId, db = pool) {
   const { rows } = await db.query(
-    `SELECT o.id AS order_id, t.id AS test_id, t.test_name, o.payment_status, o.sample_status,
-            d.name AS ordered_by,
+    `SELECT o.id AS order_id, t.id AS test_id, t.test_name, o.kind, o.payment_status,
+            o.sample_status, d.name AS ordered_by,
             to_char(o.created_at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS ordered_at
        FROM giniflow_lab_orders o
        JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
@@ -689,6 +689,7 @@ export async function orderedTestsForVisit(visitId, db = pool) {
     orderId: row.order_id,
     testId: row.test_id,
     name: row.test_name,
+    kind: row.kind,
     paymentStatus: row.payment_status,
     sampleStatus: row.sample_status,
     orderedBy: row.ordered_by ?? null,

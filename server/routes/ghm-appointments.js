@@ -861,6 +861,7 @@ router.post("/ghm-appointments/last-visit", async (req, res) => {
           WHERE a.patient_id = ANY($1::int[])
             AND a.status = ANY(${ATTENDED_STATUSES})
             AND a.appointment_date < COALESCE($2::date, ${IST_TODAY} + 1)
+            AND (a.appointment_date < ${IST_TODAY} OR a.status = ANY(${FINISHED_STATUSES}))
             AND ${NOT_LAB_ONLY("a")}
          UNION ALL
          SELECT c.patient_id, c.visit_date::date
@@ -877,6 +878,7 @@ router.post("/ghm-appointments/last-visit", async (req, res) => {
           WHERE a.patient_id = ANY($1::int[])
             AND a.status = ANY(${ATTENDED_STATUSES})
             AND a.appointment_date < COALESCE($2::date, ${IST_TODAY} + 1)
+            AND (a.appointment_date < ${IST_TODAY} OR a.status = ANY(${FINISHED_STATUSES}))
             AND NOT ${NOT_LAB_ONLY("a")}
           GROUP BY a.patient_id
        ),
@@ -1063,6 +1065,7 @@ const BOOKING_LAPSED = (a) =>
          AND ${NOT_LAB_ONLY("kept")}))`;
 
 const ATTENDED_STATUSES = `'{"seen","completed","checkedin","in_visit","in-progress"}'::text[]`;
+const FINISHED_STATUSES = `'{"seen","completed"}'::text[]`;
 
 const CANCELLED_ROW = cancelledBooking;
 

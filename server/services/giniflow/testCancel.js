@@ -33,7 +33,7 @@ import {
   getTestsHold,
 } from "./testsHold.js";
 import { healthrayCaseTestNames, placeTestsBeforeDoctors, syncLabStepsFromLab } from "./journey.js";
-import { billLineRef, isLiveBillItem } from "./patientBill.js";
+import { asMachineLines, billLineRef, isLiveBillItem } from "./patientBill.js";
 import { isNurseRapidTest } from "../../../shared/nurseTests.js";
 
 const SYNC_REASON_VALUES = SYNC_CANCEL_REASONS.map((r) => r.value);
@@ -117,7 +117,8 @@ async function storedBillItems(client, patientId, date) {
     `SELECT status, items FROM giniflow_patient_bills WHERE patient_id = $1 AND bill_date = $2::date`,
     [patientId, date],
   );
-  return rows[0] || null;
+  if (!rows[0]) return null;
+  return { ...rows[0], items: asMachineLines(rows[0].items, await getMachines(client)) };
 }
 
 function billLineForTest(bill, machines, { kind, testName, machineId }) {
