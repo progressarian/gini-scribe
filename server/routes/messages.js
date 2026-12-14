@@ -359,13 +359,13 @@ async function ensureGenieLinkForScribePatient(rawId) {
   const asInt = parseInt(s, 10);
   if (Number.isFinite(asInt) && String(asInt) === s) {
     const { rows } = await pool.query(
-      "SELECT id, name, phone, mobile, dob, sex, gender, blood_group, uhid, file_no FROM patients WHERE id = $1",
+      "SELECT id, name, phone, dob, sex, blood_group, file_no FROM patients WHERE id = $1",
       [asInt],
     );
     patient = rows[0] || null;
   } else {
     const { rows } = await pool.query(
-      "SELECT id, name, phone, mobile, dob, sex, gender, blood_group, uhid, file_no FROM patients WHERE file_no = $1 LIMIT 1",
+      "SELECT id, name, phone, dob, sex, blood_group, file_no FROM patients WHERE file_no = $1 LIMIT 1",
       [s],
     );
     patient = rows[0] || null;
