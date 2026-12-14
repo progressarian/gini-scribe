@@ -7,7 +7,7 @@ import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
 import { unsentEntries } from "../../lib/finalizeChecklist.js";
 import RxPreviewButton from "../../components/giniflow/RxPreviewButton";
-import { DEFAULT_URGENCY, readDraft, sameDraft } from "../../lib/moDraft.js";
+import { AUTOSAVE_MS, DEFAULT_URGENCY, readDraft, sameDraft } from "../../lib/moDraft.js";
 import {
   useMoQueue,
   useMoPatient,
@@ -808,7 +808,7 @@ export default function MoStationPage() {
     await dx.save();
   };
 
-  const saveWorkup = async () => {
+  const saveWorkup = async ({ auto = false } = {}) => {
     const source = pendingSave.current?.source || "typed";
     clearTimeout(saveTimer.current);
     pendingSave.current = null;
@@ -820,9 +820,10 @@ export default function MoStationPage() {
         saveDraft.mutateAsync({ visitId: activeId, draft: workupDraft }),
         pendingParams?.run(),
       ]);
-      showToast("✓ Saved — you can continue this workup later");
+      if (!auto) showToast("✓ Saved — you can continue this workup later");
     } catch (e) {
-      showToast(e?.response?.data?.error || e?.message || "Could not save. Please try again.");
+      const reason = e?.response?.data?.error || e?.message || "Could not save. Please try again.";
+      showToast(auto ? `Autosave failed: ${reason}` : reason);
     } finally {
       setSaving(false);
     }
@@ -1066,6 +1067,31 @@ export default function MoStationPage() {
     orderTests.isPending ||
     release.isPending ||
     takeOver.isPending;
+
+  const canEditWorkup =
+    !!patient &&
+    !viewOnly &&
+    !rxLocked &&
+    (patient.status === "with_sd" || !!patient.edit?.editingMine);
+  const workupKey = JSON.stringify(workupDraft);
+  const saveWorkupRef = useRef(saveWorkup);
+  saveWorkupRef.current = saveWorkup;
+  useEffect(() => {
+    if (!canEditWorkup || !unsaved || saving || busy || dx.stale) return undefined;
+    const timer = setTimeout(() => saveWorkupRef.current({ auto: true }), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [
+    canEditWorkup,
+    unsaved,
+    saving,
+    busy,
+    dx.stale,
+    activeId,
+    plan,
+    workupKey,
+    pendingParams,
+    dx.text,
+  ]);
 
   // A test already ordered and not yet collected must not be orderable again —
   // the server refuses it, and the chip says why before the MO taps it.
@@ -1598,6 +1624,7 @@ export default function MoStationPage() {
                       draft={historyDrafts[patient.patientId] ?? null}
                       onDraftChange={setHistoryDraft}
                       onSaved={() => showToast(`✓ History saved for ${patient.name}`)}
+                      autoSaveMs={AUTOSAVE_MS}
                     />
 
                     {activeMeds.length > 0 && (
@@ -2054,7 +2081,7 @@ export default function MoStationPage() {
                       type="button"
                       className="st-btn st-btn-g"
                       disabled={saving || busy}
-                      onClick={saveWorkup}
+                      onClick={() => saveWorkup()}
                     >
                       {saving ? "Saving…" : "💾 Save"}
                     </button>

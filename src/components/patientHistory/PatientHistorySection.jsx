@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import useAuthStore from "../../stores/authStore";
 import { useMoHistory, useSaveMoHistory } from "../../queries/hooks/useMoHistory";
 import { draftFrom, isUnsavedHistory, rebaseDraft } from "../../lib/moHistoryDraft";
@@ -74,20 +74,53 @@ export default function PatientHistorySection({
   draft = null,
   onDraftChange,
   onSaved,
+  autoSaveMs = null,
   id = "s-patient-history",
 }) {
   const me = useAuthStore((s) => s.currentDoctor);
   const canRead = hasCapability(me, CAPABILITIES.PATIENT_CHART);
   const canWrite = editable && hasCapability(me, CAPABILITIES.GINIFLOW_STATION_MO);
   const query = useMoHistory(patientId, enabled && canRead);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const save = useSaveMoHistory({
-    onSaved: (savedFor) => {
+    onSaved: (savedFor, history, { auto }) => {
+      if (auto && draftRef.current) {
+        onDraftChange?.(savedFor, rebaseDraft(draftRef.current, history?.versions?.[0]));
+        return;
+      }
       onDraftChange?.(savedFor, null);
       onSaved?.();
     },
   });
   const inputId = useId();
   const look = LOOKS[variant];
+
+  const latestVersion = query.data?.versions?.[0];
+  const autoSaveBody = draft?.text.trim() ?? "";
+  const canAutoSave =
+    !!autoSaveMs &&
+    canWrite &&
+    !!draft &&
+    isUnsavedHistory(draft) &&
+    (latestVersion?.id ?? 0) === draft.baseVersionId &&
+    autoSaveBody !== (latestVersion?.body ?? "") &&
+    !save.isPending &&
+    !(save.isError && save.variables?.body === autoSaveBody);
+  useEffect(() => {
+    if (!canAutoSave) return undefined;
+    const timer = setTimeout(
+      () =>
+        save.mutate({
+          patientId,
+          body: autoSaveBody,
+          baseVersionId: draftRef.current.baseVersionId,
+          auto: true,
+        }),
+      autoSaveMs,
+    );
+    return () => clearTimeout(timer);
+  }, [canAutoSave, autoSaveBody, autoSaveMs, patientId]);
 
   if (!canRead) return null;
 
@@ -167,7 +200,7 @@ export default function PatientHistorySection({
             rows={6}
             maxLength={MO_HISTORY_MAX}
             value={draft.text}
-            disabled={save.isPending}
+            disabled={save.isPending && !save.variables?.auto}
             autoFocus={draft.text === draft.baseText}
             onChange={(e) => change({ ...draft, text: e.target.value })}
           />
