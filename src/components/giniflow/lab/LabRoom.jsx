@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PrintLabelsDialog from "../../labLabels/PrintLabelsDialog";
 import usePrintBlob from "../../../hooks/usePrintBlob";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
   useLabQueue,
@@ -29,6 +29,7 @@ import CancelledTestsPanel from "../CancelledTestsPanel";
 import { useCancelledTests } from "../../../queries/hooks/useGiniflowCancelled";
 import OutsidePendingPanel from "./OutsidePendingPanel";
 import HomePlanPanel from "./HomePlanPanel";
+import DateChangeRequests from "../../requests/DateChangeRequests";
 import HomePlanBill, { useHomeBill } from "./HomePlanBill";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabSiteControl from "../LabSiteControl";
@@ -1654,9 +1655,17 @@ export default function LabRoom({ room = null }) {
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canHomePlan = hasCapability(role, CAP.GINIFLOW_STATION_LAB_COLLECT);
   const canBill = hasCapability(role, CAP.BILLING_DESK);
+  const canLabRequests = hasCapability(role, CAP.APP_DATE_LAB_DECIDE);
   const homeBill = useHomeBill();
   const billing = canBill && Boolean(homeBill.visitId || homeBill.billId);
-  const views = ["cancelled", "outside", "releases", "analyzer", ...(canHomePlan ? ["home"] : [])];
+  const views = [
+    "cancelled",
+    "outside",
+    "releases",
+    "analyzer",
+    ...(canHomePlan ? ["home"] : []),
+    ...(canLabRequests ? ["requests"] : []),
+  ];
   const view = views.includes(asked) ? asked : "queue";
   const setView = (next) =>
     setParams(
@@ -2252,6 +2261,17 @@ export default function LabRoom({ room = null }) {
                   🏠 Home collection
                 </button>
               ) : null}
+              {canLabRequests ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "requests"}
+                  className={`st-tab${view === "requests" ? " on" : ""}`}
+                  onClick={() => setView("requests")}
+                >
+                  📅 Lab requests
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="tab"
@@ -2299,7 +2319,16 @@ export default function LabRoom({ room = null }) {
                 </button>
               ) : null}
             </div>
-            {view === "home" ? (
+            {view === "requests" ? (
+              <section className="lab-requests" aria-label="Lab requests from the app">
+                <p className="lab-requests__lead">
+                  Lab dates patients asked to change in the app. Approving moves the home collection
+                  date or the doctor&apos;s “Lab tests at Gini” date.{" "}
+                  <Link to="/lab-requests">Tests patients booked in the app →</Link>
+                </p>
+                <DateChangeRequests only="lab" />
+              </section>
+            ) : view === "home" ? (
               <HomePlanPanel
                 today={today}
                 canBill={canBill}

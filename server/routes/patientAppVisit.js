@@ -16,12 +16,22 @@ import { patientCategory, searchLabCatalog } from "../services/patientApp/labPri
 import { labStatusFor } from "../services/patientApp/labStatus.js";
 import { trackForPatientToday } from "../services/giniflow/journey.js";
 import { visitFlowForPatientToday } from "../services/patientApp/visitFlow.js";
+import {
+  cancelDateRequest,
+  createDateRequest,
+  latestForPatient,
+} from "../services/patientApp/dateRequests.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
 import pool from "../config/db.js";
 import { resolveDocumentUrl } from "./documents.js";
-import { appLabNudgeSchema, appLabOrderSchema, appLabQuoteSchema } from "../schemas/index.js";
+import {
+  appDateRequestSchema,
+  appLabNudgeSchema,
+  appLabOrderSchema,
+  appLabQuoteSchema,
+} from "../schemas/index.js";
 
 const router = Router();
 
@@ -81,6 +91,40 @@ router.get("/patient/app/prescription/:patientId/:day", async (req, res) => {
     res.send(file.bytes);
   } catch (e) {
     sendError(res, e, "Patient prescription");
+  }
+});
+
+// "Change date" from the app. Staff decide on /desk-requests or the lab's
+// requests page; the app reads the newest answer for each kind back here.
+router.post("/patient/app/date-requests", validate(appDateRequestSchema), async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.body.patientId);
+    if (!id) return;
+    res.status(201).json(await createDateRequest(id, { kind: req.body.kind, date: req.body.date }));
+  } catch (e) {
+    sendError(res, e, "Patient date change request");
+  }
+});
+
+router.get("/patient/app/date-requests/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await latestForPatient(id));
+  } catch (e) {
+    sendError(res, e, "Patient date change requests");
+  }
+});
+
+router.post("/patient/app/date-requests/:patientId/:id/cancel", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const requestId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(requestId)) return res.status(400).json({ error: "Invalid request" });
+    res.json(await cancelDateRequest(id, requestId));
+  } catch (e) {
+    sendError(res, e, "Cancel date change request");
   }
 });
 

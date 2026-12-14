@@ -18,6 +18,8 @@ import {
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions.js";
 import { homeSampleText } from "../../../../shared/homeCollection.js";
+import AppDateFlag from "../../requests/AppDateFlag";
+import { useAppDateRequests } from "../../../queries/hooks/useDateRequests";
 import "./HomePlanPanel.css";
 
 const errorText = (e, fallback) => e?.response?.data?.error || fallback;
@@ -220,7 +222,7 @@ function Appointment({ row, date }) {
   );
 }
 
-function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, actions }) {
+function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, actions, appDates }) {
   const collected = Boolean(row.sample?.site);
   const refused = Boolean(row.home_collection_refused_at);
   const isToday = date === today && (!searching || day(row.collection_date) <= today);
@@ -266,6 +268,14 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
               Set by {row.home_collection_date_by} · {stamp(row.home_collection_date_at)}
             </div>
           ) : null}
+          <AppDateFlag
+            pending={collected || refused ? null : appDates.pending.get(row.patient_id)}
+            approved={
+              !!row.home_collection_date &&
+              appDates.approved.get(row.patient_id)?.requested_date ===
+                day(row.home_collection_date)
+            }
+          />
         </div>
       </td>
       <td role="cell" data-label="Remark" className="hp-col-text">
@@ -358,6 +368,7 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
 
 export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
   const [date, setDate] = useState(today);
+  const appDates = useAppDateRequests("lab", "patient_id");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [sameDay, setSameDay] = useState(false);
@@ -591,6 +602,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
                   canAudit={canAudit}
                   busy={busy}
                   actions={actions}
+                  appDates={appDates}
                 />
               ))}
             </tbody>

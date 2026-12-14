@@ -180,6 +180,10 @@ export const CAPABILITIES = {
   GINIFLOW_TEST_CANCEL_DECIDE: "GINIFLOW_TEST_CANCEL_DECIDE",
   LAB_REPORT_RELEASE_REQUEST: "LAB_REPORT_RELEASE_REQUEST",
   LAB_REPORT_RELEASE_DECIDE: "LAB_REPORT_RELEASE_DECIDE",
+  // Date changes patients ask for in the app: a visit moves the preferred date
+  // on /ghm, so it belongs to whoever runs /ghm; a lab date belongs to the lab.
+  APP_DATE_VISIT_DECIDE: "APP_DATE_VISIT_DECIDE",
+  APP_DATE_LAB_DECIDE: "APP_DATE_LAB_DECIDE",
   GINIFLOW_OUTSIDE_REMOVE: "GINIFLOW_OUTSIDE_REMOVE",
   GINIFLOW_STATION_DOCTOR: "GINIFLOW_STATION_DOCTOR", // the consultant's queue and consult screen
   GINIFLOW_MO_CLOSE: "GINIFLOW_MO_CLOSE", // end a visit without the consultant, prescription and all
@@ -255,6 +259,7 @@ const RECEPTION_CAPABILITIES = [
   C.LAB_REQUESTS,
   C.REFILLS,
   C.RECEPTION_OPS,
+  C.APP_DATE_VISIT_DECIDE,
   C.MED_COLLECTION,
   C.FLOW_RECEPTION,
   C.FLOW_COORDINATOR,
@@ -424,6 +429,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_OUTSIDE_REMOVE,
     C.LAB_REPORT_RELEASE_REQUEST,
     C.LAB_REPORT_RELEASE_DECIDE,
+    C.APP_DATE_LAB_DECIDE,
   ],
   // The machine room — ABI, VPT, Fundus, TMT and ECG. Modelled on the lab role,
   // because the shape of the job is the same: one desk, one queue, reports that
@@ -519,6 +525,7 @@ export const ROLE_CAPABILITIES = {
     C.PATIENT_CHART,
     C.AI_TOOLS,
     C.RECEPTION_OPS,
+    C.APP_DATE_VISIT_DECIDE,
     C.FLOW_RECEPTION,
     C.FLOW_COORDINATOR,
     C.FLOW_BOARD,
@@ -601,7 +608,7 @@ export const ROLE_CAPABILITIES = {
   // No PATIENT_READ or PATIENT_CHART — the station's own endpoints carry
   // everything the screen shows, so the chart never has to open here.
   [ROLES.RX]: [C.GINIFLOW_VIEW, C.GINIFLOW_STATION_RX, C.GINIFLOW_END_VISIT, C.GINIFLOW_PRINT_RX],
-  [ROLES.OBT]: [C.PATIENT_READ, C.OBT_OPS],
+  [ROLES.OBT]: [C.PATIENT_READ, C.OBT_OPS, C.APP_DATE_VISIT_DECIDE],
   [ROLES.CARE_COORDINATOR]: [
     C.PATIENT_READ,
     C.CARE_FOLLOWUPS,
