@@ -4399,6 +4399,22 @@ export default function GHMPage() {
                                       ✓ Confirmed in app · {fmtDateTime(row.app_confirmed_at)}
                                     </span>
                                   )}
+                                  {row.app_service && (
+                                    <span
+                                      className="app-service-tag"
+                                      title={`Booked from the patient's My Gini request for ${row.app_service.service}. Call to confirm before the day.`}
+                                    >
+                                      From app · {row.app_service.service}
+                                    </span>
+                                  )}
+                                  {row.app_service?.new_date && (
+                                    <span
+                                      className="dcr-flag dcr-flag--pending"
+                                      title="Decide it in Desk requests → App bookings"
+                                    >
+                                      Patient asked for {prettyDate(row.app_service.new_date)} · app
+                                    </span>
+                                  )}
                                   {row.moved_away && (
                                     <span
                                       className="moved-tag"

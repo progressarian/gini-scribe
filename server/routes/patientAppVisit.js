@@ -22,6 +22,12 @@ import {
   latestForPatient,
 } from "../services/patientApp/dateRequests.js";
 import { confirmVisit } from "../services/patientApp/visitConfirmations.js";
+import {
+  cancelServiceRequest,
+  changeServiceDate,
+  createServiceRequest,
+  listForPatient as serviceRequestsFor,
+} from "../services/patientApp/serviceRequests.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
@@ -29,6 +35,8 @@ import pool from "../config/db.js";
 import { resolveDocumentUrl } from "./documents.js";
 import {
   appDateRequestSchema,
+  appServiceDateSchema,
+  appServiceRequestSchema,
   appLabNudgeSchema,
   appVisitConfirmSchema,
   appLabOrderSchema,
@@ -129,6 +137,71 @@ router.get("/patient/app/date-requests/:patientId", async (req, res) => {
     res.json(await latestForPatient(id));
   } catch (e) {
     sendError(res, e, "Patient date change requests");
+  }
+});
+
+// "Request booking" for a doctor, scan or therapy. Staff accept it on
+// /desk-requests, which books it on /ghm; the app lists every request here.
+router.post(
+  "/patient/app/service-requests",
+  validate(appServiceRequestSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.body.patientId);
+      if (!id) return;
+      res
+        .status(201)
+        .json(
+          await createServiceRequest(id, { serviceId: req.body.serviceId, date: req.body.date }),
+        );
+    } catch (e) {
+      sendError(res, e, "Patient service request");
+    }
+  },
+);
+
+router.get("/patient/app/service-requests/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await serviceRequestsFor(id));
+  } catch (e) {
+    sendError(res, e, "Patient service requests");
+  }
+});
+
+const requestIdOf = (req, res) => {
+  const requestId = Number.parseInt(req.params.id, 10);
+  if (Number.isInteger(requestId) && requestId > 0) return requestId;
+  res.status(400).json({ error: "Invalid request" });
+  return null;
+};
+
+router.post(
+  "/patient/app/service-requests/:patientId/:id/date",
+  validate(appServiceDateSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.params.patientId);
+      if (!id) return;
+      const requestId = requestIdOf(req, res);
+      if (!requestId) return;
+      res.json(await changeServiceDate(id, requestId, req.body.date));
+    } catch (e) {
+      sendError(res, e, "Change service request date");
+    }
+  },
+);
+
+router.post("/patient/app/service-requests/:patientId/:id/cancel", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const requestId = requestIdOf(req, res);
+    if (!requestId) return;
+    res.json(await cancelServiceRequest(id, requestId));
+  } catch (e) {
+    sendError(res, e, "Withdraw service request");
   }
 });
 

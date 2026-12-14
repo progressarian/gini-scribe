@@ -134,6 +134,8 @@ const ROUTE_CAPABILITIES = [
     ],
   ],
   ["/api/date-requests", [CAP.APP_DATE_VISIT_DECIDE, CAP.APP_DATE_LAB_DECIDE]],
+  // App service requests are booked on /ghm, so the /ghm visit deciders own them.
+  ["/api/service-requests", CAP.APP_DATE_VISIT_DECIDE],
   ["/api/home-stats", null],
   ["/api/reports", CAP.ANALYTICS],
   ["/api/reports/opd", CAP.OPD_SUMMARY],

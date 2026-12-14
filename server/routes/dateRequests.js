@@ -6,6 +6,7 @@ import { handleError } from "../utils/errorHandler.js";
 import { actorOf } from "../services/appointmentHistory.js";
 import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js";
 import { patchGhmAppointment } from "./ghm-appointments.js";
+import { runHandler } from "../utils/runHandler.js";
 import {
   applyLabDate,
   claimForDecision,
@@ -58,26 +59,7 @@ function moveVisitPreferredDate(req, request) {
     body: { preferred_date: request.requested_day },
     doctor: { ...req.doctor, short_name: actor.name, doctor_name: actor.name },
   };
-  return new Promise((resolve, reject) => {
-    const ghmRes = {
-      statusCode: 200,
-      status(code) {
-        this.statusCode = code;
-        return this;
-      },
-      json(body) {
-        if (this.statusCode >= 400) {
-          reject(
-            Object.assign(new Error(body?.error || "Could not move the date"), {
-              status: this.statusCode,
-            }),
-          );
-        } else resolve(body);
-        return this;
-      },
-    };
-    patchGhmAppointment(ghmReq, ghmRes).catch(reject);
-  });
+  return runHandler(patchGhmAppointment, ghmReq);
 }
 
 router.get("/date-requests", async (req, res) => {

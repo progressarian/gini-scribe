@@ -5,6 +5,7 @@ import TestCancellationsPage from "../../pages/billing/TestCancellationsPage";
 import BookingApprovalsPage from "../../pages/BookingApprovalsPage";
 import ReportReleasesPage from "../../pages/billing/ReportReleasesPage";
 import DateChangeRequests from "../requests/DateChangeRequests";
+import ServiceRequests from "../requests/ServiceRequests";
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import { useApprovalsWaiting } from "../../queries/hooks/useApprovals";
 import { useRequestFilters } from "./RequestFilters";
@@ -17,6 +18,7 @@ export const INBOX_TABS = {
   bookings: { key: "bookings", label: "Booking limits" },
   releases: { key: "releases", label: "Report release" },
   dates: { key: "dates", label: "Date changes (app)" },
+  services: { key: "services", label: "App bookings" },
 };
 
 export default function DeskRequestsInbox({ param = "tab", live = true, defaultStatus }) {
@@ -32,6 +34,7 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
     waiting.bookings && { ...INBOX_TABS.bookings, count: waiting.bookingsCount },
     waiting.releases && { ...INBOX_TABS.releases, count: waiting.releasesCount },
     waiting.dates && { ...INBOX_TABS.dates, count: waiting.datesCount },
+    waiting.services && { ...INBOX_TABS.services, count: waiting.servicesCount },
   ].filter(Boolean);
   if (!tabs.length) return null;
   const requested = params.get(param);
@@ -62,6 +65,8 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
   const page =
     current.key === INBOX_TABS.dates.key ? (
       <DateChangeRequests />
+    ) : current.key === INBOX_TABS.services.key ? (
+      <ServiceRequests />
     ) : current.key === INBOX_TABS.bookings.key ? (
       <BookingApprovalsPage />
     ) : current.key === INBOX_TABS.releases.key ? (
