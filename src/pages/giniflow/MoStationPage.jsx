@@ -197,7 +197,7 @@ const GROUPS = [
     key: "inPipeline",
     icon: "🔵",
     title: "In pipeline",
-    sub: "vitals not done yet",
+    sub: "not ready for you yet",
     readOnly: true,
   },
   {
@@ -407,6 +407,7 @@ function QueueRow({ card, active, onOpen, readOnly, viewOnly, now }) {
         <TokenChip token={card.token} className="si-token" />
         <RecentConsultChip recent={card.recentConsult} />
         {viewOnly && <span className="si-viewonly">View only</span>}
+        {card.otherDoctor && <span className="si-viewonly">{card.otherDoctor}</span>}
       </div>
       <RowDetail card={card} now={now} />
     </>
@@ -1041,11 +1042,13 @@ export default function MoStationPage() {
     close.mutate(
       { visitId: activeId, interactionReason },
       {
-        onSuccess: () => {
+        onSuccess: (r) => {
           showToast(
-            chiefName
-              ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
-              : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
+            r?.nextDoctor
+              ? `✓ ${patient.name} — prescription finalized, now goes to ${r.nextDoctor}`
+              : chiefName
+                ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
+                : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
           );
           setConfirm(null);
           setSelected(null);
@@ -2126,6 +2129,7 @@ export default function MoStationPage() {
                 )}
                 <PrintRxButton
                   visitId={activeId}
+                  doctor="chief"
                   patientName={patient.name}
                   className="st-btn st-btn-ghost"
                   onToast={showToast}

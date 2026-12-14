@@ -1764,6 +1764,21 @@
   color: var(--ink3);
   margin-bottom: 8px;
 }
+.gf .rx-doctor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.gf .rx-doctor + .rx-doctor {
+  padding-top: 12px;
+  border-top: 2px solid var(--bd);
+}
+.gf .rx-doctor__name {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
 .gf .dp-report-acts {
   display: flex;
   flex-wrap: wrap;

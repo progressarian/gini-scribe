@@ -4,6 +4,11 @@ import { httpError, inTransaction } from "../billing/transaction.js";
 import { raiseNotification } from "../notifications.js";
 import { handoverBlockFor } from "../giniflow/pharmacyStation.js";
 import { DUE_SQL } from "./billDue.js";
+import {
+  doctorNamesByVisit,
+  sectionsByDoctor,
+  visitPrescriptions,
+} from "../giniflow/visitPrescriptions.js";
 import { getBillPatient } from "./billPatients.js";
 import { medicineKeysOf, stockByKey } from "./billPrescription.js";
 import { getPharmacySettings } from "./settings.js";
@@ -108,12 +113,17 @@ export async function listPrescriptionQueue(
   ]);
   const counts = { ready: 0, coming: 0, done: 0 };
   for (const t of tally) counts[t.category] = t.n;
+  const doctors = await doctorNamesByVisit(
+    db,
+    rows.map((r) => r.visit_id),
+  );
   return {
     date,
     total: rows[0]?.total_rows ?? 0,
     categories: { ...counts, all: counts.ready + counts.coming + counts.done },
     rows: rows.map(({ total_rows, ...row }) => ({
       ...row,
+      doctor_name: doctors.get(row.visit_id) ?? row.doctor_name,
       status_label: row.current_status
         ? (STATUS_LABEL[row.current_status] ?? row.current_status)
         : "Not on Gini Flow today",
@@ -142,6 +152,17 @@ async function loadMedications(db, patientId, date) {
     [patientId, date],
   );
   return rows;
+}
+
+async function prescribersOf(db, visitId, patientId, medications) {
+  const prescriptions = visitId ? await visitPrescriptions({ visitId, patientId }, db) : [];
+  if (!prescriptions.length) return new Map();
+  const groups = [{ medicines: medications.map((m) => ({ medicationId: m.medication_id })) }];
+  return new Map(
+    sectionsByDoctor(groups, prescriptions)
+      .flatMap((section) => section.medicines)
+      .map((m) => [m.medicationId, m.prescribedBy]),
+  );
 }
 
 async function draftFor(db, patientId, date) {
@@ -190,6 +211,10 @@ export async function prescriptionPatient(patientId, { date = today() } = {}, db
         [patientId, date],
       )
       .then((r) => r.rows[0]?.doctor_name ?? null),
+  ]);
+  const [doctors, prescribers] = await Promise.all([
+    doctorNamesByVisit(db, [visit?.id]),
+    prescribersOf(db, visit?.id, patientId, medications),
   ]);
   const byKey = await stockByKey(
     [...new Set(medications.flatMap((m) => medicineKeysOf(m.pharmacy_match, m.name)))],
@@ -245,7 +270,7 @@ export async function prescriptionPatient(patientId, { date = today() } = {}, db
       ...visit,
       status_label: STATUS_LABEL[visit.current_status] ?? visit.current_status,
     },
-    doctor_name: doctor,
+    doctor_name: doctors.get(visit?.id) ?? doctor,
     marking_blocked: block,
     near_expiry_warn_days: settings.near_expiry_warn_days,
     draft_bill_id: draftId,
@@ -255,6 +280,7 @@ export async function prescriptionPatient(patientId, { date = today() } = {}, db
     items: matched.map(({ m, medicine }) => ({
       medication_id: m.medication_id,
       medicine_name: m.name,
+      prescribed_by: prescribers.get(m.medication_id) ?? [],
       composition: m.composition,
       dose: m.dose,
       frequency: m.frequency,

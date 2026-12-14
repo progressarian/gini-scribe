@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { consultsOf } from "./visitConsults.js";
+import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
 import { assertOnlineRoom, withFollowUpRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
@@ -13,7 +15,7 @@ export const ONLINE_CONSULT_COL = (appointment) => `(
     FROM giniflow_visits gv
     LEFT JOIN giniflow_care_plans cp ON cp.visit_id = gv.id
    WHERE gv.appointment_id = ${appointment}.id
-   ORDER BY gv.visit_date DESC, gv.created_at DESC
+   ORDER BY gv.visit_date DESC, gv.created_at DESC, cp.online_consult_date NULLS LAST
    LIMIT 1)`;
 
 export function onlineConsultOf({ onlineConsultDate, onlineConsultNote } = {}) {
@@ -30,10 +32,11 @@ export const onlineConsultView = (row) => ({
 
 export async function assertOnlineConsultRoom(db, visitId, date) {
   if (!date) return;
+  const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT v.patient_id, cp.online_consult_date::text AS saved
        FROM giniflow_visits v
-       LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id
+       LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id${key.only("cp")}
       WHERE v.id = $1`,
     [visitId],
   );
@@ -50,12 +53,13 @@ export async function writeVisitDates(client, visitId, body = {}, actorId = null
     : null;
   if (nextSent) await withFollowUpRoom(client, { visitId, date: nextDate }, () => null);
   if (online) await assertOnlineConsultRoom(client, visitId, online.date);
+  const key = await consultKeyToWrite(client, visitId);
   const { rows } = await client.query(
     `INSERT INTO giniflow_care_plans
-       (visit_id, next_visit_date, next_visit_interval, authored_by, lab_at_gini, lab_test_date,
+       (visit_id${key.column}, next_visit_date, next_visit_interval, authored_by, lab_at_gini, lab_test_date,
         online_consult_date, online_consult_note)
-     VALUES ($1, $2, $3, $4, $5::boolean, $6::date, $8::date, $9)
-     ON CONFLICT (visit_id) DO UPDATE
+     VALUES ($1${key.value}, $2, $3, $4, $5::boolean, $6::date, $8::date, $9)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
         SET next_visit_date = CASE WHEN $10::boolean THEN EXCLUDED.next_visit_date
                                    ELSE giniflow_care_plans.next_visit_date END,
             next_visit_interval = CASE WHEN $10::boolean THEN EXCLUDED.next_visit_interval
@@ -100,7 +104,14 @@ async function finalizedVisit(db, visitId) {
     [visitId],
   );
   if (!rows.length) throw fail(404, "Visit not found");
-  return rows[0];
+  const key = await consultKeyToWrite(db, visitId);
+  const consult = (await consultsOf(db, visitId))?.[key.side];
+  if (!consult) return rows[0];
+  return {
+    ...rows[0],
+    appointment_id: consult.appointment_id ?? rows[0].appointment_id,
+    consultation_id: consult.consultation_id,
+  };
 }
 
 function reissuePrescription(visit) {
@@ -144,11 +155,5 @@ export async function saveVisitDates(visitId, body, { actorId = null } = {}, db 
   };
 }
 
-export async function visitIdForAppointment(appointmentId, db = pool) {
-  const { rows } = await db.query(
-    `SELECT id FROM giniflow_visits WHERE appointment_id = $1
-      ORDER BY visit_date DESC, created_at DESC LIMIT 1`,
-    [appointmentId],
-  );
-  return rows[0]?.id ?? null;
-}
+export const visitOfAppointment = (appointmentId, db = pool) =>
+  visitForAppointment(db, appointmentId);

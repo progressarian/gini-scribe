@@ -1,10 +1,11 @@
 import { Router } from "express";
 import pool from "../config/db.js";
+import { privateOutcomes } from "../services/giniflow/consultPrivacy.js";
 import { handleError } from "../utils/errorHandler.js";
 
 const router = Router();
 
-router.get("/patients/:id/outcomes", async (req, res) => {
+router.get("/patients/:id/outcomes", privateOutcomes("id"), async (req, res) => {
   try {
     const id = req.params.id;
     const { period } = req.query;
@@ -133,6 +134,7 @@ router.get("/patients/:id/outcomes", async (req, res) => {
     // so the timeline lines up with the actual prescription/appointment date, not sync time.
     const medTimeline = await pool.query(
       `SELECT m.name, m.dose, m.frequency, m.timing, m.when_to_take, m.is_active, m.is_new, m.started_date,
+              m.stopped_date, m.external_doctor,
               COALESCE(c.visit_date, m.started_date, m.created_at::date) AS visit_date,
               m.pharmacy_match, m.source
        FROM medications m LEFT JOIN consultations c ON c.id = m.consultation_id

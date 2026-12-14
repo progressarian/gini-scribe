@@ -3,6 +3,7 @@ import { advanceStatus, budgetColour } from "./statusEngine.js";
 import { pharmacyWaitsForRx } from "../../../shared/manualFloor.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
 import { buildCard } from "./medicineCard.js";
+import { doctorNamesByVisit, sectionsByDoctor, visitPrescriptions } from "./visitPrescriptions.js";
 import { buildCounsellingNote } from "./counsellingNote.js";
 import {
   appointmentFor,
@@ -184,6 +185,11 @@ export async function getPharmacyQueue(
     ]),
   ]);
 
+  const doctors = await doctorNamesByVisit(
+    db,
+    [...waiting, ...finished].map((r) => r.id),
+  );
+
   const card = (r) => {
     const names = r.names || [];
     const low = r.low_stock ?? 0;
@@ -198,7 +204,7 @@ export async function getPharmacyQueue(
       recentConsult: r.recent_consult ?? null,
       status: r.current_status,
       blockedReason: rxBlock(r.current_status),
-      doctor: r.doctor_name,
+      doctor: doctors.get(r.id) ?? r.doctor_name,
       priority: r.priority || "normal",
       priorityReason: r.priority_reason,
       appointmentTime: r.appointment_time,
@@ -353,7 +359,9 @@ async function loadVisit(visitId, db = pool) {
       WHERE v.id = $1`,
     [visitId],
   );
-  return rows[0] || null;
+  if (!rows.length) return null;
+  const doctors = await doctorNamesByVisit(db, [visitId]);
+  return { ...rows[0], doctor_name: doctors.get(visitId) ?? rows[0].doctor_name };
 }
 export async function stoppedToday(patientId, visitDate, db) {
   const { rows } = await db.query(
@@ -403,10 +411,11 @@ export async function getPharmacyPatient(visitId, db = pool) {
   const visit = await loadVisit(visitId, db);
   if (!visit) return null;
 
-  const [card, collections, stopped] = await Promise.all([
-    buildCard(visit.patient_id, db),
+  const [card, collections, stopped, prescriptions] = await Promise.all([
+    buildCard(visit.patient_id, db, { visitId }),
     collectionsFor(visit.patient_id, visit.visit_date, db),
     stoppedToday(visit.patient_id, visit.visit_date, db),
+    visitPrescriptions({ visitId, patientId: visit.patient_id }, db),
   ]);
 
   const all = card.groups.flatMap((g) => g.medicines);
@@ -429,7 +438,8 @@ export async function getPharmacyPatient(visitId, db = pool) {
     };
   };
 
-  const groups = card.groups.map((g) => ({ ...g, medicines: g.medicines.map(withState) }));
+  const shown = prescriptions.length ? sectionsByDoctor(card.groups, prescriptions) : card.groups;
+  const groups = shown.map((g) => ({ ...g, medicines: g.medicines.map(withState) }));
   const medicines = groups.flatMap((g) => g.medicines);
   const gini = medicines.filter((m) => m.dispensable);
 
@@ -457,6 +467,11 @@ export async function getPharmacyPatient(visitId, db = pool) {
     finished: DONE_STATUSES.includes(visit.current_status),
     counselling: buildCounsellingNote([...all, ...stopped]),
     stopped,
+    prescriptions: prescriptions.map(({ side, doctorName, canPrint }) => ({
+      side,
+      doctorName,
+      canPrint,
+    })),
     stockWarnings: medicines.map((m) => m.warning).filter(Boolean),
     card: { groups, counts: card.counts },
     totals: {

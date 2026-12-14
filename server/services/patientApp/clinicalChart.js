@@ -29,6 +29,7 @@
 import pool from "../../config/db.js";
 import { CHART_ORDER_SQL, orderChartMedicines } from "../medication/rxOrder.js";
 import { LAST_HOLD_JOIN } from "../giniflow/prescription.js";
+import { doctorPrescriptions, withPrescribers } from "./doctorPrescriptions.js";
 import { buildCard } from "../giniflow/medicineCard.js";
 import { buildRxParameterTable, getRxParameterDefaults } from "../rxParameterTable.js";
 
@@ -71,6 +72,7 @@ export async function patientClinicalChart(patientId, db = pool) {
     { rows: labs },
     card,
     parameters,
+    prescriptions,
   ] = await Promise.all([
     db.query(
       `SELECT * FROM diagnoses
@@ -111,13 +113,15 @@ export async function patientClinicalChart(patientId, db = pool) {
     ),
     buildCard(patientId, db),
     parameterTable(patientId, db),
+    doctorPrescriptions(patientId, db),
   ]);
 
   const ordered = await orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name })));
   return {
     patientId: Number(patientId),
     conditions: diagnoses,
-    medications: [...ordered, ...external],
+    medications: withPrescribers([...ordered, ...external], prescriptions),
+    prescriptions,
     stoppedMedications: stopped,
     vitals,
     labs,

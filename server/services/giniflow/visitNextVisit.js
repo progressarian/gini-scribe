@@ -1,24 +1,26 @@
 import pool from "../../config/db.js";
+import { visitForAppointment } from "./consultScope.js";
 
 const SMBG_TEST = "SMBG";
 
-export const NEEDS_ADMISSION_SQL = (visit) => `(
-  COALESCE((SELECT cp.needs_admission FROM giniflow_care_plans cp WHERE cp.visit_id = ${visit}.id), false)
+export const NEEDS_ADMISSION_SQL = (visit, only = () => "") => `(
+  COALESCE((SELECT bool_or(cp.needs_admission) FROM giniflow_care_plans cp
+             WHERE cp.visit_id = ${visit}.id${only("cp")}), false)
   OR COALESCE((
     SELECT (ps.value->>'needsAdmission')::boolean FROM giniflow_plan_suggestions ps
-     WHERE ps.visit_id = ${visit}.id AND ps.field = 'next_visit' AND ps.status = 'proposed'
+     WHERE ps.visit_id = ${visit}.id${only("ps")} AND ps.field = 'next_visit' AND ps.status = 'proposed'
      ORDER BY ps.updated_at DESC LIMIT 1
   ), false)
 )`;
 
-const NEXT_VISIT_SQL = `
+const nextVisitSql = ({ only }) => `
   SELECT COALESCE(cp.next_visit_date::text, s.value->>'date') AS date,
          COALESCE(NULLIF(btrim(cp.next_visit_interval), ''),
                   NULLIF(btrim(s.value->>'interval'), '')) AS timing,
          (COALESCE(cp.smbg, false) OR COALESCE((s.value->>'smbg')::boolean, false)) AS smbg,
          COALESCE(NULLIF(btrim(cp.monitoring_note), ''),
                   NULLIF(btrim(s.value->>'monitoringNote'), '')) AS monitoring_note,
-         ${NEEDS_ADMISSION_SQL("v")} AS needs_admission,
+         ${NEEDS_ADMISSION_SQL("v", only)} AS needs_admission,
          COALESCE(cp.lab_at_gini, (s.value->>'labAtGini')::boolean) AS lab_at_gini,
          COALESCE(cp.lab_test_date::text, NULLIF(s.value->>'labTestDate', '')) AS lab_test_date,
          CASE WHEN cp.online_consult_date IS NOT NULL THEN cp.online_consult_date::text
@@ -33,14 +35,13 @@ const NEXT_VISIT_SQL = `
             ORDER BY o.created_at, t.test_name
          ) AS tests
     FROM giniflow_visits v
-    LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id
+    LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id${only("cp")}
     LEFT JOIN LATERAL (
       SELECT ps.value FROM giniflow_plan_suggestions ps
-       WHERE ps.visit_id = v.id AND ps.field = 'next_visit' AND ps.status = 'proposed'
+       WHERE ps.visit_id = v.id${only("ps")} AND ps.field = 'next_visit' AND ps.status = 'proposed'
        ORDER BY ps.updated_at DESC LIMIT 1
     ) s ON TRUE
-   WHERE v.appointment_id = $1
-   ORDER BY v.created_at DESC
+   WHERE v.id = $1
    LIMIT 1`;
 
 export function withSmbg(tests, smbg) {
@@ -52,8 +53,11 @@ export function withSmbg(tests, smbg) {
 }
 
 export async function appointmentNextVisit(appointmentId, db = pool) {
-  if (!appointmentId) return null;
-  const { rows } = await db.query(NEXT_VISIT_SQL, [appointmentId]).catch(() => ({ rows: [] }));
+  const visit = await visitForAppointment(db, appointmentId);
+  if (!visit) return null;
+  const { rows } = await db
+    .query(nextVisitSql(visit.key), [visit.visitId])
+    .catch(() => ({ rows: [] }));
   const row = rows[0];
   if (!row) return null;
   const tests = [...new Set((row.tests || []).map((t) => String(t).trim()).filter(Boolean))];

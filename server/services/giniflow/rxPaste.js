@@ -1,3 +1,4 @@
+import { consultKey } from "./consultScope.js";
 import pool from "../../config/db.js";
 import { parseClaudeJson } from "../extraction.js";
 import { searchMedicines } from "./prescription.js";
@@ -341,9 +342,10 @@ export async function parsePaste(visitId, text, db = pool) {
     else leftover.push(line);
   }
 
+  const key = await consultKey(db, visitId);
   const { rows: meds } = await db.query(
     `SELECT m.name, m.dose, m.frequency
-       FROM medications m
+       FROM ${key.chart} m
        JOIN giniflow_visits v ON v.patient_id = m.patient_id
       WHERE v.id = $1 AND m.is_active = true
       ORDER BY m.name`,

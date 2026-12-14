@@ -1,3 +1,5 @@
+import { pairPrescription } from "../services/giniflow/consultGuard.js";
+import { privateConsultation, privateDocument } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import { createRequire } from "module";
 import { notifyReportReadyQuietly } from "../services/patientApp/reportLinks.js";
@@ -27,6 +29,7 @@ import {
   syncDiagnoses,
   syncSymptoms,
   syncStoppedMedications,
+  syncMedications,
   syncLabResults,
   syncBiomarkersFromLatestLabs,
   syncVitals,
@@ -340,7 +343,7 @@ router.post("/patients/:id/documents", validate(documentCreateSchema), async (re
 });
 
 // Get specific document
-router.get("/documents/:id", async (req, res) => {
+router.get("/documents/:id", privateDocument, async (req, res) => {
   try {
     const docId = req.params.id;
     if (UUID_DOC_RE.test(docId)) {
@@ -711,7 +714,7 @@ async function resolveDocumentUrl(docId) {
 }
 
 // Get signed URL to view/download a file
-router.get("/documents/:id/file-url", async (req, res) => {
+router.get("/documents/:id/file-url", privateDocument, async (req, res) => {
   try {
     const result = await resolveDocumentUrl(req.params.id);
     if (result.error) return res.status(result.status).json({ error: result.error });
@@ -722,7 +725,7 @@ router.get("/documents/:id/file-url", async (req, res) => {
 });
 
 // Stream document file — proxies through backend (avoids CORS, always fresh URL)
-router.get("/documents/:id/stream", async (req, res) => {
+router.get("/documents/:id/stream", privateDocument, async (req, res) => {
   try {
     const result = await resolveDocumentUrl(req.params.id);
     if (result.error) return res.status(result.status).json({ error: result.error });
@@ -779,7 +782,7 @@ router.get("/documents/:id/stream", async (req, res) => {
 });
 
 // Get prescription for a consultation (for reprinting)
-router.get("/consultations/:id/prescription", async (req, res) => {
+router.get("/consultations/:id/prescription", privateConsultation, async (req, res) => {
   try {
     const doc = await pool.query(
       "SELECT * FROM documents WHERE consultation_id=$1 AND doc_type='prescription' ORDER BY created_at DESC LIMIT 1",
@@ -972,7 +975,7 @@ router.patch("/documents/:id", async (req, res) => {
     }
 
     // ── Sync extracted prescription data (diagnoses + medications) ──
-    if (doc.patient_id && extracted_data?.medications) {
+    if (doc.patient_id && extracted_data?.medications && !(await pairPrescription(client, doc))) {
       // Add document_id columns to medications if not yet there
       await client
         .query(`ALTER TABLE medications ADD COLUMN IF NOT EXISTS document_id INTEGER`)
@@ -1193,7 +1196,7 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
 
   try {
     const { rows } = await pool.query(
-      `SELECT id, patient_id, doc_type, file_url, storage_path, mime_type, file_name, doc_date, source, extracted_data
+      `SELECT id, patient_id, doc_type, file_url, storage_path, mime_type, file_name, doc_date, source, notes, extracted_data
        FROM documents WHERE id = $1`,
       [docId],
     );
@@ -1414,7 +1417,7 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
       }
 
       const insertedMedIds = [];
-      if (doc.patient_id && extracted?.medications) {
+      if (doc.patient_id && extracted?.medications && !(await pairPrescription(client, doc))) {
         await client.query(`DELETE FROM medications WHERE document_id = $1`, [doc.id]);
         const rxDate =
           extracted.visit_date ||
@@ -1606,7 +1609,7 @@ async function runPrescriptionExtraction(docId) {
   if (!docId) return { error: "Valid document ID required", status: 400 };
 
   const { rows } = await pool.query(
-    `SELECT id, patient_id, doc_type, file_url, doc_date FROM documents WHERE id = $1`,
+    `SELECT id, patient_id, doc_type, file_url, doc_date, notes FROM documents WHERE id = $1`,
     [docId],
   );
   if (!rows[0]) return { error: "Document not found", status: 404 };
@@ -1684,7 +1687,9 @@ async function runPrescriptionExtraction(docId) {
       latestConsId = consRows[0]?.id || null;
     }
 
-    if (doc.patient_id && extracted.follow_up) {
+    const pair = await pairPrescription(client, doc);
+
+    if (doc.patient_id && extracted.follow_up && !pair) {
       await syncFollowUpToAppointment(client, doc.patient_id, extracted.follow_up, rxDate);
     }
 
@@ -1730,7 +1735,7 @@ async function runPrescriptionExtraction(docId) {
         ? extracted.stopped_medications
         : [];
 
-    if (doc.patient_id && (prescriptionMeds.length > 0 || prevMeds.length > 0)) {
+    if (doc.patient_id && !pair && (prescriptionMeds.length > 0 || prevMeds.length > 0)) {
       await client.query(`DELETE FROM medications WHERE document_id = $1`, [docId]);
 
       const join = (a, b) => {
@@ -1995,12 +2000,17 @@ async function runPrescriptionExtraction(docId) {
         await syncDiagnoses(doc.patient_id, scopeId, extracted.diagnoses || [], {
           sweepStale: true,
         });
-        await syncStoppedMedications(
-          doc.patient_id,
-          scopeId,
-          extracted.previous_medications || extracted.stopped_medications || [],
-          extracted.medications || [],
-        );
+        if (pair?.healthrayId) {
+          await syncMedications(doc.patient_id, pair.healthrayId, rxDate, prescriptionMeds);
+        }
+        if (!pair || pair.healthrayId) {
+          await syncStoppedMedications(
+            doc.patient_id,
+            pair?.healthrayId ?? scopeId,
+            extracted.previous_medications || extracted.stopped_medications || [],
+            extracted.medications || [],
+          );
+        }
         await syncLabResults(doc.patient_id, apptId, rxDate, extracted.labs || []);
 
         // Vitals — pick the dated entry matching rxDate (unified schema is an array).
@@ -2107,7 +2117,7 @@ router.get("/companion/mismatch-reviews", async (req, res) => {
 });
 
 // Delete a document and its file from storage
-router.delete("/documents/:id", async (req, res) => {
+router.delete("/documents/:id", privateDocument, async (req, res) => {
   try {
     const doc = await pool.query("SELECT * FROM documents WHERE id=$1", [req.params.id]);
     if (!doc.rows[0]) return res.status(404).json({ error: "Not found" });

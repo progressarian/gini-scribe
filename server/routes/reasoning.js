@@ -2,6 +2,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { MODELS } from "../services/ai/anthropic.js";
+import { privateConsultation } from "../services/giniflow/consultPrivacy.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -120,7 +121,7 @@ router.put("/reasoning/:id", validate(reasoningUpdateSchema), async (req, res) =
 });
 
 // Get reasoning for a consultation
-router.get("/consultations/:id/reasoning", async (req, res) => {
+router.get("/consultations/:id/reasoning", privateConsultation, async (req, res) => {
   try {
     const r = await pool.query(
       "SELECT * FROM clinical_reasoning WHERE consultation_id=$1 ORDER BY created_at DESC",
@@ -256,7 +257,7 @@ router.post(
 );
 
 // Get Rx feedback for a consultation
-router.get("/consultations/:id/rx-feedback", async (req, res) => {
+router.get("/consultations/:id/rx-feedback", privateConsultation, async (req, res) => {
   try {
     const r = await pool.query(
       "SELECT * FROM rx_review_feedback WHERE consultation_id=$1 ORDER BY created_at DESC",

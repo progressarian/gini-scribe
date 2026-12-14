@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
 import { assertVisit } from "./visitAdvice.js";
 
 const SUGGESTION_LIMIT = 50;
@@ -38,8 +39,11 @@ async function suggestionsFor(column, db) {
 export async function getVisitRxText(visitId, field, db = pool) {
   const { column, suggest } = fieldOf(field);
   await assertVisit(visitId, db);
+  const key = await consultKey(db, visitId);
   const [{ rows }, suggestions] = await Promise.all([
-    db.query(`SELECT ${column} AS text FROM giniflow_care_plans WHERE visit_id = $1`, [visitId]),
+    db.query(`SELECT ${column} AS text FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`, [
+      visitId,
+    ]),
     suggest ? suggestionsFor(column, db) : [],
   ]);
   return { text: rows[0]?.text ?? "", suggestions };
@@ -49,10 +53,11 @@ export async function saveVisitRxText(visitId, field, text, actorId = null, db =
   const { column } = fieldOf(field);
   await assertVisit(visitId, db);
   const value = String(text ?? "").trim() || null;
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_care_plans (visit_id, ${column}, authored_by)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (visit_id) DO UPDATE
+    `INSERT INTO giniflow_care_plans (visit_id${key.column}, ${column}, authored_by)
+     VALUES ($1${key.value}, $2, $3)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
         SET ${column} = EXCLUDED.${column},
             authored_by = COALESCE(giniflow_care_plans.authored_by, EXCLUDED.authored_by),
             updated_at = NOW()
@@ -63,17 +68,17 @@ export async function saveVisitRxText(visitId, field, text, actorId = null, db =
 }
 
 export async function appointmentRxText(appointmentId, db = pool) {
-  if (!appointmentId) return {};
+  const visit = await visitForAppointment(db, appointmentId);
+  if (!visit) return {};
   const columns = Object.entries(RX_TEXT_FIELDS)
     .map(([field, { column }]) => `cp.${column} AS ${field}`)
     .join(", ");
   const { rows } = await db
     .query(
-      `SELECT ${columns} FROM giniflow_visits v
-         JOIN giniflow_care_plans cp ON cp.visit_id = v.id
-        WHERE v.appointment_id = $1
+      `SELECT ${columns} FROM giniflow_care_plans cp
+        WHERE cp.visit_id = $1${visit.key.only("cp")}
         LIMIT 1`,
-      [appointmentId],
+      [visit.visitId],
     )
     .catch(() => ({ rows: [] }));
   const row = rows[0] || {};

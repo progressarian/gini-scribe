@@ -6,7 +6,7 @@ import "./RxVisitDates.css";
 
 const shown = (iso) => (iso ? fmtDate(iso) : "Not set");
 
-export default function RxVisitDates({ visitId, fromDate, dates, readOnly, onToast }) {
+export default function RxVisitDates({ visitId, doctor, fromDate, dates, readOnly, onToast }) {
   const [editing, setEditing] = useState(false);
   const online = dates?.onlineConsult || { date: "", note: "" };
 
@@ -18,6 +18,7 @@ export default function RxVisitDates({ visitId, fromDate, dates, readOnly, onToa
           fromDate={fromDate}
           required={false}
           title="📅 Change next visit & dates"
+          doctor={doctor}
           useSave={useSaveRxVisitDates}
           onToast={onToast}
           saved={{

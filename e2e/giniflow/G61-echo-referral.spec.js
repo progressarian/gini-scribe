@@ -23,7 +23,7 @@ async function patientWith(label, { referral = true } = {}) {
   const made = await extraVisit(ids, label, { healthray: false });
   await query(`UPDATE appointments SET doctor_name = $2, status = 'checkedin' WHERE id = $1`, [
     made.appointment,
-    referral ? CONSULTANTS.banshali.name : KATYAL,
+    referral ? CONSULTANTS.beant.name : KATYAL,
   ]);
   if (referral) {
     made.katyal = (
@@ -96,7 +96,7 @@ test.describe.serial("G61 an echo referral: echo, report at Rx, vitals, referrin
     const row = await visitRow(made.visit);
     expect(row.echo_referral).toBe(true);
     expect(row.appointment_id).toBe(made.appointment);
-    expect(row.assigned_doctor_id).toBe(CONSULTANTS.banshali.id);
+    expect(row.assigned_doctor_id).toBe(CONSULTANTS.beant.id);
   });
 
   test("2. a patient booked only with Dr Katyal is not an echo referral", async () => {

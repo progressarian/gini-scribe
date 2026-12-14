@@ -13,6 +13,14 @@ import {
   TERMINAL_STATUSES,
 } from "../../../shared/giniflowStatus.js";
 import { reopenForTests } from "./lateTests.js";
+import {
+  bookedConsultant,
+  syncConsultsSafely,
+  trackConsultRoom,
+  twoConsultSql,
+  unfinishedStatuses,
+} from "./visitConsults.js";
+import { keepBothConsultStops } from "./consultChoice.js";
 import { advanceStatus, reopenResultsForNewOrder } from "./statusEngine.js";
 import {
   labOnlyJourney,
@@ -125,9 +133,9 @@ export async function planSkips(db, visitId, chainStatuses) {
   return !!rows[0]?.planned && !rows[0].has_stop;
 }
 
-export const VISIT_DIRECT_CONSULT_SQL = `(${directConsultSql(
+export const VISIT_DIRECT_CONSULT_SQL = `(NOT ${twoConsultSql("v")} AND (${directConsultSql(
   "(SELECT ba.doctor_name FROM appointments ba WHERE ba.id = v.appointment_id)",
-)} OR EXISTS (SELECT 1 FROM doctors dd WHERE dd.id = v.assigned_doctor_id AND dd.direct_consult))`;
+)} OR EXISTS (SELECT 1 FROM doctors dd WHERE dd.id = v.assigned_doctor_id AND dd.direct_consult)))`;
 
 export async function bookedWithOtherDoctors(db, visitId) {
   const { rows } = await db.query(
@@ -147,13 +155,37 @@ export async function bookedWithOtherDoctors(db, visitId) {
   return !!rows[0]?.booked;
 }
 
+export const SEES_CHIEF_AND_CONSULTANT_SQL = (visitId) => `(
+  SELECT count(DISTINCT bs.chain_status) = 2 FROM giniflow_visit_steps bs
+   WHERE bs.visit_id = ${visitId} AND bs.status <> 'skipped'
+     AND bs.chain_status IN ('with_sd', 'with_doctor'))`;
+
+export async function keepChiefOffConsultantStop(client, visitId) {
+  const { rows } = await client.query(
+    `SELECT s.id FROM giniflow_visit_steps s
+       JOIN giniflow_visits v ON v.id = s.visit_id
+       LEFT JOIN doctors d ON d.id::text = s.assigned_staff_id
+      WHERE s.visit_id = $1 AND s.chain_status = 'with_doctor' AND s.status = 'pending'
+        AND ${SEES_CHIEF_AND_CONSULTANT_SQL("$1")}
+        AND (COALESCE(d.chief_step, FALSE) OR ${twoConsultSql("v")})`,
+    [visitId],
+  );
+  if (!rows.length) return;
+  const consultant = await bookedConsultant(client, visitId);
+  await client.query(
+    `UPDATE giniflow_visit_steps SET assigned_staff_id = $2, assigned_staff_name = $3
+      WHERE id = ANY($1::uuid[])`,
+    [rows.map((r) => r.id), consultant ? String(consultant.id) : null, consultant?.name ?? null],
+  );
+}
+
 export const chiefConsultChoice = (withOthers) => (withOthers ? "both" : "chief");
 
 export const PLAN_STOP = { vitals: ["with_vitals"], chief: ["with_sd"], doctor: ["with_doctor"] };
 
 async function consultantChiefStep(db, visitId) {
   const { rows } = await db.query(
-    `SELECT d.chief_step
+    `SELECT (d.chief_step OR ${twoConsultSql("v")}) AS chief_step
        FROM giniflow_visits v
        LEFT JOIN appointments a ON a.id = v.appointment_id
        JOIN doctors d ON d.id = COALESCE(
@@ -721,6 +753,7 @@ export async function checkInWithJourney(visitId, choices, db = pool) {
     await client.query("BEGIN");
     const { alreadyHere, alreadyPlanned, raised } = await checkInIn(client, visitId, choices);
     await client.query("COMMIT");
+    await syncConsultsSafely({ visitId }, db);
     if (!alreadyHere) await draftAtCheckIn(visitId, { actorId: choices.actorId ?? null }, db);
     const journey = await getJourney(visitId, db);
     const { rows } = await db.query(
@@ -831,6 +864,7 @@ export async function arriveForAppointment(visitId, choices, db = pool) {
     await client.query("BEGIN");
     const { raised, added } = await arriveForAppointmentIn(client, visitId, choices);
     await client.query("COMMIT");
+    await syncConsultsSafely({ visitId }, db);
     await draftAtCheckIn(visitId, { actorId: choices.actorId ?? null }, db);
     return { ...(await getJourney(visitId, db)), raised, added };
   } catch (e) {
@@ -863,6 +897,8 @@ async function settlePlanIn(
     assigned.rows.find((r) => r.chain_status === status)?.staff_id ?? null;
   const doctorId = forColumn("with_doctor") ?? (await consultantPicked(client, askedSteps));
 
+  await keepChiefOffConsultantStop(client, visitId);
+
   const token = await uniqueToken(client);
   const planned = steps.reduce((sum, s) => sum + clampMinutes(s.minutes), 0);
   await client.query(
@@ -889,6 +925,7 @@ async function settlePlanIn(
       doctorId,
     ],
   );
+  await keepBothConsultStops(client, visitId, { actorId });
   await requireConsultant(client, visitId);
   const { rows: nowAt } = await client.query(
     `SELECT current_status FROM giniflow_visits WHERE id = $1`,
@@ -1116,6 +1153,7 @@ export async function ensurePlan(visitId, db = pool) {
         WHERE id = $1`,
       [visitId, visitTypeId, plan.reduce((sum, s) => sum + s.minutes, 0)],
     );
+    await keepChiefOffConsultantStop(client, visitId);
     await syncFromStatus(client, visitId, visit.current_status);
     await insertLabStepsIfHealthrayCase(client, visitId);
     await addSkippedLabLeg(client, visitId);
@@ -1156,7 +1194,9 @@ export async function syncFromStatus(client, visitId, toStatus, meta = null) {
   if (!isChainStatus(toStatus)) return;
 
   const reached = chainIndex(toStatus);
-  const behind = CHAIN.filter((s) => chainIndex(s) < reached);
+  await trackConsultRoom(client, visitId, toStatus);
+  const notSeenYet = await unfinishedStatuses(client, visitId);
+  const behind = CHAIN.filter((s) => chainIndex(s) < reached && !notSeenYet.includes(s));
   if (behind.length) {
     const evidenced = counterEnded ? await evidencedStatuses(client, visitId, behind) : behind;
     if (evidenced.length) {

@@ -1,3 +1,5 @@
+import { hiddenFromDoctor, withoutHidden } from "./consultPrivacy.js";
+import { atSide, consultKey, consultKeyToWrite } from "./consultScope.js";
 import pool from "../../config/db.js";
 import { chiefDeskOwner, visitChief } from "../assistedDoctor.js";
 import { TEAM_NOTE_SQL, cleanTeamNote, writeTeamNote } from "./orderNotes.js";
@@ -9,7 +11,12 @@ import { finalizeConsult } from "./finalize.js";
 import { acknowledgeBlocking } from "./interactions.js";
 import { applyChiefSuggestions } from "./planSuggestions.js";
 import { seedDraftOn, approvePendingItems } from "./prescription.js";
-import { advanceStatus, budgetColour, reopenResultsForNewOrder } from "./statusEngine.js";
+import {
+  advanceStatus,
+  budgetColour,
+  reopenResultsForNewOrder,
+  returnToQueue,
+} from "./statusEngine.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
 import {
   catalogBasePriceSql,
@@ -42,6 +49,14 @@ import {
   patientSearchParams,
 } from "./stepSql.js";
 import { visitsOn } from "./leftAt.js";
+import {
+  assertSideMayStart,
+  consultsForVisits,
+  consultsOf,
+  otherDoctorNote,
+  statusForSide,
+  trackConsultRoom,
+} from "./visitConsults.js";
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
@@ -62,6 +77,7 @@ const QUEUE_STATUSES = [
   "sd_pending",
   "with_sd",
   "ready_for_doctor",
+  "with_doctor",
   "doctor_done",
   "rx_pending",
   "with_rx",
@@ -134,8 +150,9 @@ const QUEUE_SQL = (visits) => `
              ARRAY[${LAB_STAGE_ORDER_SQL}],
              o.sample_status) LIMIT 1) AS lab_stage,
          ${OPEN_LAB_CASES_SQL} AS open_cases,
-         (SELECT reports_outcome FROM giniflow_sd_notes n WHERE n.visit_id = v.id)
-           AS reports_outcome,
+         (SELECT n.reports_outcome FROM giniflow_sd_notes n
+           WHERE n.visit_id = v.id AND n.reports_outcome IS NOT NULL
+           ORDER BY n.reports_reviewed_at DESC NULLS LAST LIMIT 1) AS reports_outcome,
          -- Search runs here, not in the browser, for two reasons: the queue the
          -- MO can see is only part of the day, and a phone number is never sent
          -- to the client at all, so it is unsearchable anywhere else. Digits are
@@ -218,7 +235,7 @@ export async function getMoQueue(
   { rxMoId = null, chiefId = null } = {},
 ) {
   const { raw, term, digits } = patientSearchParams(q);
-  const [{ rows }, sla] = await Promise.all([
+  const [{ rows: visitRows }, sla] = await Promise.all([
     db.query(QUEUE_SQL(visitsOn(visitDate)), [
       visitDate,
       rxMoId ? [...QUEUE_STATUSES, ...LEFT_THE_DOCTOR] : QUEUE_STATUSES,
@@ -229,6 +246,22 @@ export async function getMoQueue(
     getSlaConfig(db),
   ]);
   const budgetFor = budgetLookup(sla);
+  const pairs = await consultsForVisits(
+    db,
+    visitRows.map((r) => r.id),
+  );
+  const rows = visitRows
+    .filter((r) => r.current_status !== "with_doctor" || pairs.has(r.id))
+    .map((r) => {
+      const pair = pairs.get(r.id);
+      if (!pair) return r;
+      return {
+        ...r,
+        other_doctor: otherDoctorNote(r.current_status, pair, "chief"),
+        current_status: statusForSide(r.current_status, pair, "chief"),
+        assigned_doctor_id: pair.chief.doctor_id,
+      };
+    });
 
   const groups = {
     withMe: [],
@@ -258,6 +291,7 @@ export async function getMoQueue(
       stability: r.stability ? { state: r.stability, reasons: r.stability_reasons || [] } : null,
       recentConsult: r.recent_consult ?? null,
       status: r.current_status,
+      otherDoctor: r.other_doctor ?? null,
       resultsStatus: r.results_status,
       sdName: r.sd_name,
       assignedSdId: r.assigned_sd_id,
@@ -309,6 +343,18 @@ export async function getMoQueue(
   };
 }
 
+async function useOwnAppointment(db, visit, appointmentId) {
+  const { rows } = await db.query(
+    `SELECT id, opd_medications, biomarkers->>'followup' AS followup
+       FROM appointments WHERE id = $1`,
+    [appointmentId],
+  );
+  const own = rows[0];
+  visit.appointment_id = own?.id ?? visit.appointment_id;
+  visit.opd_medications = own?.opd_medications ?? null;
+  visit.biomarkers = { ...visit.biomarkers, followup: own?.followup ?? null };
+}
+
 // The brief an MO reads before writing a plan.
 export async function getMoPatient(visitId, db = pool) {
   const { rows } = await db.query(
@@ -340,6 +386,11 @@ export async function getMoPatient(visitId, db = pool) {
   );
   if (!rows.length) return null;
   const v = rows[0];
+  const pair = await consultsOf(db, v.id);
+  v.current_status = statusForSide(v.current_status, pair, "chief");
+  if (pair) await useOwnAppointment(db, v, pair.chief.appointment_id);
+  const hidden = await hiddenFromDoctor(db, v.patient_id, pair?.chief.doctor_id);
+  const key = await consultKey(db, v.id);
 
   const [
     vitals,
@@ -366,12 +417,12 @@ export async function getMoPatient(visitId, db = pool) {
       `SELECT plan, source, updated_at, reports_outcome, reports_reviewed_at, reports_review_note,
               to_jsonb(n) -> 'workup_draft' AS workup_draft,
               to_jsonb(n) ->> 'workup_draft_at' AS workup_draft_at
-         FROM giniflow_sd_notes n WHERE visit_id = $1`,
+         FROM giniflow_sd_notes n WHERE visit_id = $1${key.only()}`,
       [visitId],
     ),
     db.query(
       `SELECT id, medicine_name, from_dose, to_dose, reason, change_type, status
-           FROM giniflow_rx_proposals WHERE visit_id = $1 ORDER BY created_at`,
+           FROM giniflow_rx_proposals WHERE visit_id = $1${key.only()} ORDER BY created_at`,
       [visitId],
     ),
     db.query(
@@ -403,7 +454,8 @@ export async function getMoPatient(visitId, db = pool) {
       [visitId],
     ),
     db.query(
-      `SELECT id, doc_type, title, doc_date, created_at, file_name, mime_type
+      `SELECT id, doc_type, title, doc_date, created_at, file_name, mime_type, source, notes,
+              consultation_id
          FROM documents WHERE patient_id = $1
         ORDER BY COALESCE(doc_date, created_at::date) DESC, created_at DESC LIMIT 30`,
       [v.patient_id],
@@ -457,7 +509,7 @@ export async function getMoPatient(visitId, db = pool) {
       ? chartDiagnoses.filter((d) => !d.removed_at)
       : v.opd_diagnoses || [],
     medications: v.opd_medications || null,
-    reports,
+    reports: withoutHidden(reports, hidden),
     plan: notes[0]?.plan ?? "",
     planUpdatedAt: notes[0]?.updated_at ?? null,
     draft: notes[0]?.workup_draft ?? null,
@@ -527,6 +579,16 @@ export async function takeOver(visitId, actorId = null, db = pool) {
   }
 }
 
+function refuseConsultantAtChiefDesk(pair, deskOwner) {
+  if (!pair || pair.sd.doctor_id !== deskOwner) return;
+  throw Object.assign(
+    new Error(
+      `${pair.sd.doctor_name} sees this patient at the consultant station — the Chief step is with ${pair.chief.doctor_name}`,
+    ),
+    { status: 409 },
+  );
+}
+
 export async function startWorkup(visitId, actorId = null, db = pool) {
   const client = await db.connect();
   try {
@@ -540,6 +602,19 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
     );
     if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
     const deskOwner = actorId ? await chiefDeskOwner(actorId, client) : null;
+    const pair = await consultsOf(client, visitId);
+    refuseConsultantAtChiefDesk(pair, deskOwner);
+    assertSideMayStart(rows[0].current_status, pair, "chief");
+    if (pair && rows[0].current_status === "ready_for_doctor") {
+      await returnToQueue(client, {
+        visitId,
+        toStatus: "sd_pending",
+        actorRole: "mo_sd",
+        actorId,
+        meta: { source: "chief_before_consultant" },
+      });
+      rows[0].current_status = "sd_pending";
+    }
 
     const CLAIMABLE = ["vitals_done", "sd_pending"];
     if (CLAIMABLE.includes(rows[0].current_status)) {
@@ -594,10 +669,11 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
 
 export async function savePlan(visitId, { plan, source = "typed", actorId = null }, db = pool) {
   await assertOwner(db, visitId, actorId);
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_sd_notes (visit_id, plan, source, authored_by)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (visit_id) DO UPDATE
+    `INSERT INTO giniflow_sd_notes (visit_id${key.column}, plan, source, authored_by)
+     VALUES ($1${key.value}, $2, $3, $4)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
        SET plan = EXCLUDED.plan, source = EXCLUDED.source,
            authored_by = COALESCE(EXCLUDED.authored_by, giniflow_sd_notes.authored_by),
            updated_at = NOW()
@@ -609,10 +685,11 @@ export async function savePlan(visitId, { plan, source = "typed", actorId = null
 
 export async function saveWorkupDraft(visitId, { draft, actorId = null }, db = pool) {
   await assertOwner(db, visitId, actorId);
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_sd_notes (visit_id, workup_draft, workup_draft_at, workup_draft_by)
-     VALUES ($1, $2, NOW(), $3)
-     ON CONFLICT (visit_id) DO UPDATE
+    `INSERT INTO giniflow_sd_notes (visit_id${key.column}, workup_draft, workup_draft_at, workup_draft_by)
+     VALUES ($1${key.value}, $2, NOW(), $3)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
        SET workup_draft = EXCLUDED.workup_draft,
            workup_draft_at = EXCLUDED.workup_draft_at,
            workup_draft_by = EXCLUDED.workup_draft_by
@@ -623,10 +700,11 @@ export async function saveWorkupDraft(visitId, { draft, actorId = null }, db = p
 }
 
 export async function addProposal(visitId, proposal, db = pool) {
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
     `INSERT INTO giniflow_rx_proposals
-       (visit_id, medicine_name, from_dose, to_dose, reason, change_type, proposed_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
+       (visit_id${key.column}, medicine_name, from_dose, to_dose, reason, change_type, proposed_by)
+     VALUES ($1${key.value},$2,$3,$4,$5,$6,$7)
      RETURNING id, medicine_name, from_dose, to_dose, reason, change_type, status`,
     [
       visitId,
@@ -790,7 +868,8 @@ export async function orderTestsIn(
     throw Object.assign(new Error("No tests selected"), { status: 400 });
   }
 
-  if (!byReception) await assertOwner(client, visitId, actorId);
+  const bySecondDoctor = (await consultsOf(client, visitId))?.sd.doctor_id === actorId;
+  if (!byReception && !bySecondDoctor) await assertOwner(client, visitId, actorId);
 
   const { rows: visitRows } = await client.query(
     `SELECT v.current_status,
@@ -910,6 +989,7 @@ export async function orderTestsIn(
         WHERE id = $1`,
       [visitId],
     );
+    await trackConsultRoom(client, visitId, "sd_pending");
     sentToLab = true;
   } else if (urgency === "today" && current === "with_doctor" && visitRows[0].direct_consult) {
     await client.query(
@@ -922,6 +1002,7 @@ export async function orderTestsIn(
         WHERE id = $1`,
       [visitId],
     );
+    await trackConsultRoom(client, visitId, "ready_for_doctor");
     sentToLab = true;
   }
   const afterExit =
@@ -972,9 +1053,11 @@ export async function releaseWorkup(visitId, actorId = null, db = pool) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    const key = await consultKey(client, visitId, "chief");
     const { rows } = await client.query(
       `SELECT v.current_status, v.assigned_sd_id,
-              (SELECT plan FROM giniflow_sd_notes n WHERE n.visit_id = v.id) AS plan
+              (SELECT n.plan FROM giniflow_sd_notes n
+                WHERE n.visit_id = v.id${key.only("n")} LIMIT 1) AS plan
          FROM giniflow_visits v WHERE v.id = $1 FOR UPDATE`,
       [visitId],
     );
@@ -1003,6 +1086,7 @@ export async function releaseWorkup(visitId, actorId = null, db = pool) {
         WHERE id = $1`,
       [visitId],
     );
+    await trackConsultRoom(client, visitId, "sd_pending");
     await client.query("COMMIT");
     return { released: true, status: "sd_pending" };
   } catch (e) {
@@ -1043,12 +1127,10 @@ export async function readyForDoctor(visitId, actorId = null, db = pool) {
   }
 }
 
-export async function closeWithoutDoctor(
-  visitId,
-  actorId = null,
-  db = pool,
-  { interactionReason = null } = {},
-) {
+export const closeWithoutDoctor = (visitId, actorId = null, db = pool, options = {}) =>
+  atSide("chief", () => closeAtChiefDesk(visitId, actorId, db, options));
+
+async function closeAtChiefDesk(visitId, actorId, db, { interactionReason = null }) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -1058,12 +1140,17 @@ export async function closeWithoutDoctor(
       [visitId],
     );
     if (!rowCount) throw Object.assign(new Error("Visit not found"), { status: 404 });
+    refuseConsultantAtChiefDesk(
+      await consultsOf(client, visitId),
+      await chiefDeskOwner(actorId, client),
+    );
     await applyChiefSuggestions(client, visitId, actorId);
     await approvePendingItems(client, visitId, actorId);
     if (interactionReason) await acknowledgeBlocking(visitId, interactionReason, actorId, client);
     const { rows: openSuggestions } = await client.query(
       `SELECT medicine_name FROM giniflow_rx_proposals
-        WHERE visit_id = $1 AND status = 'proposed' ORDER BY created_at`,
+        WHERE visit_id = $1${(await consultKey(client, visitId)).only()}
+          AND status = 'proposed' ORDER BY created_at`,
       [visitId],
     );
     if (openSuggestions.length) {
@@ -1089,7 +1176,11 @@ export async function closeWithoutDoctor(
     requireLabPlan: true,
     consultantId: (await visitChief(visitId, db))?.id ?? (await chiefDeskOwner(actorId, db)),
   });
-  return { ...result, status: "doctor_done", skippedDoctor: true };
+  return {
+    ...result,
+    status: result.nextDoctor ? "ready_for_doctor" : "doctor_done",
+    skippedDoctor: !result.nextDoctor,
+  };
 }
 
 export async function reviewReports(visitId, { outcome, note = null, actorId = null }, db = pool) {
@@ -1111,11 +1202,12 @@ export async function reviewReports(visitId, { outcome, note = null, actorId = n
       });
     }
 
+    const key = await consultKeyToWrite(client, visitId);
     await client.query(
-      `INSERT INTO giniflow_sd_notes (visit_id, reports_reviewed_at, reports_reviewed_by,
+      `INSERT INTO giniflow_sd_notes (visit_id${key.column}, reports_reviewed_at, reports_reviewed_by,
                                       reports_outcome, reports_review_note)
-       VALUES ($1, NOW(), $2, $3, $4)
-       ON CONFLICT (visit_id) DO UPDATE
+       VALUES ($1${key.value}, NOW(), $2, $3, $4)
+       ON CONFLICT (visit_id${key.column}) DO UPDATE
          SET reports_reviewed_at  = NOW(),
              reports_reviewed_by  = EXCLUDED.reports_reviewed_by,
              reports_outcome      = EXCLUDED.reports_outcome,

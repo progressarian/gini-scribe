@@ -4,6 +4,13 @@ import { RX_NOTES_WAIT_COLUMNS, RX_NOTES_WAIT_JOIN, notesWaitOf } from "../healt
 import { advanceStatus, budgetColour, returnToQueue } from "./statusEngine.js";
 import { getSlaConfig, budgetLookup, getTestsPlacements } from "./board.js";
 import { buildCard } from "./medicineCard.js";
+import {
+  doctorNamesByVisit,
+  latestAmendment,
+  prescriptionStatesByVisit,
+  visitPrescriptions,
+} from "./visitPrescriptions.js";
+import { consultKey } from "./consultScope.js";
 import { buildCounsellingNote } from "./counsellingNote.js";
 import { stoppedToday } from "./pharmacyStation.js";
 import { STATUS_LABEL, WAIT_SINCE_SQL, slaKeyForStatus } from "../../../shared/giniflowStatus.js";
@@ -134,6 +141,31 @@ const toRow = (row, budgetFor, now) => {
   };
 };
 
+const withPrescriptions = (row, states, names) => {
+  const prescriptions = states.get(row.visitId);
+  if (!prescriptions) return { ...row, prescriptions: [] };
+  return {
+    ...row,
+    doctorName: names.get(row.visitId) ?? row.doctorName,
+    prescriptions,
+    canPrint: prescriptions.some((p) => p.canPrint),
+    rxDraft: prescriptions.every((p) => p.rxDraft),
+    rxStale: prescriptions.some((p) => p.rxStale),
+    rxFromHealthray: false,
+    notesWait: null,
+    amendedAt: latestAmendment(prescriptions) ?? row.amendedAt,
+  };
+};
+
+export async function attachPrescriptions(rows, db = pool) {
+  const ids = rows.map((r) => r.visitId);
+  const [states, names] = await Promise.all([
+    prescriptionStatesByVisit(db, ids),
+    doctorNamesByVisit(db, ids),
+  ]);
+  return rows.map((row) => withPrescriptions(row, states, names));
+}
+
 export async function getRxQueue(visitDate, q = null, now = new Date(), db = pool) {
   const search = q && String(q).trim().length >= 2 ? String(q).trim() : null;
 
@@ -156,21 +188,28 @@ export async function getRxQueue(visitDate, q = null, now = new Date(), db = poo
     open.map((r) => r.visit_id),
     now,
   );
-  const rows = open.map((r) => ({
-    ...toRow(r, budgetFor, now),
-    coordinator: holds.get(r.visit_id) ?? null,
-  }));
+  const rows = await attachPrescriptions(
+    open.map((r) => ({
+      ...toRow(r, budgetFor, now),
+      coordinator: holds.get(r.visit_id) ?? null,
+    })),
+    db,
+  );
   return {
     echoHandovers,
     atDesk: rows.filter((r) => r.status === "with_rx"),
     waiting: rows
       .filter((r) => r.status !== "with_rx")
       .sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)),
-    explained: done.map((r) => toRow(r, budgetFor, now)),
+    explained: await attachPrescriptions(
+      done.map((r) => toRow(r, budgetFor, now)),
+      db,
+    ),
   };
 }
 
 export async function getRxPatient(visitId, db = pool) {
+  const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.patient_id, v.current_status, v.visit_date::text AS visit_date,
             p.name, p.file_no, p.age, p.sex, p.phone,
@@ -193,7 +232,7 @@ export async function getRxPatient(visitId, db = pool) {
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
        LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
-       LEFT JOIN giniflow_care_plans cpd ON cpd.visit_id = v.id
+       LEFT JOIN giniflow_care_plans cpd ON cpd.visit_id = v.id${key.only("cpd")}
        LEFT JOIN LATERAL (
          SELECT id FROM consultations c
           WHERE c.patient_id = v.patient_id AND c.visit_date = v.visit_date
@@ -225,15 +264,19 @@ export async function getRxPatient(visitId, db = pool) {
     });
   }
 
-  const card = await buildCard(v.patient_id, db);
+  const card = await buildCard(v.patient_id, db, { visitId: v.visit_id });
   const active = card.groups.flatMap((g) => g.medicines);
+  const prescriptions = await visitPrescriptions(
+    { visitId: v.visit_id, patientId: v.patient_id },
+    db,
+  );
   const [stopped, followups, holds] = await Promise.all([
-    stoppedToday(v.patient_id, v.visit_date, db),
+    prescriptions.length ? [] : stoppedToday(v.patient_id, v.visit_date, db),
     getRxFollowups(v.visit_id, db),
     holdsForVisits(db, [v.visit_id]),
   ]);
 
-  return {
+  const patient = {
     visitId: v.visit_id,
     patientId: v.patient_id,
     name: v.name,
@@ -271,6 +314,9 @@ export async function getRxPatient(visitId, db = pool) {
     stopped,
     counselling: buildCounsellingNote([...active, ...stopped]),
   };
+  if (!prescriptions.length) return { ...patient, prescriptions };
+  const [row] = await attachPrescriptions([patient], db);
+  return { ...row, prescriptions, counselling: null };
 }
 
 export async function startRxExplain(visitId, actorId = null, db = pool) {

@@ -1,8 +1,17 @@
+import {
+  atSide,
+  consultOfRow,
+  currentSide,
+  stationSide,
+} from "../services/giniflow/consultScope.js";
+import { consultsOf } from "../services/giniflow/visitConsults.js";
+import { refuseOtherDoctor } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { requireCapability } from "../middleware/auth.js";
 import {
+  attachPrescriptions,
   getRxQueue,
   getRxPatient,
   startRxExplain,
@@ -383,6 +392,8 @@ import { reopenSweptVisit } from "../services/giniflow/leftAt.js";
 
 const router = Router();
 
+router.use(stationSide);
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REOPEN_ON_WRITE = {
@@ -409,6 +420,57 @@ router.param("visitId", async (req, _res, next, visitId) => {
     next(e);
   }
 });
+
+const STATION_PATH = /^\/giniflow\/stations\/(doctor|mo)\//;
+
+const RX_DESK_PATH = /^\/giniflow\/stations\/rx\//;
+const SIDES = ["chief", "sd"];
+
+const rxRefusal = (res, e) =>
+  res
+    .status(e.status || 409)
+    .json({ error: e.message, reason: e.reason, ...(e.doctors && { doctors: e.doctors }) });
+
+const viewerSide = async (req, visitId) => {
+  if (!UUID_RE.test(visitId || "") || overridesOwnership(req)) return null;
+  const pair = await consultsOf(pool, visitId);
+  return SIDES.find((side) => pair?.[side].doctor_id === roomDoctorId(req)) ?? null;
+};
+
+const keepToOwnConsult = async (req, res, next, visitId) => {
+  const side = await viewerSide(req, visitId);
+  if (!side) {
+    const asked = RX_DESK_PATH.test(req.path) ? SIDES.find((s) => s === req.query.doctor) : null;
+    return asked ? atSide(asked, next) : next();
+  }
+  if (STATION_PATH.test(req.path) && side !== currentSide()) return refuseOtherDoctor(res);
+  return atSide(side, next);
+};
+
+router.param("visitId", (req, res, next, visitId) =>
+  keepToOwnConsult(req, res, next, visitId).catch(next),
+);
+
+const ROW_TABLE = [
+  [/\/prescription\/items\//, "giniflow_rx_items", "itemId"],
+  [/\/stations\/(?:doctor|mo)\/proposals\//, "giniflow_rx_proposals", "id"],
+  [/\/stations\/doctor\/suggestions\//, "giniflow_plan_suggestions", "id"],
+];
+
+const keepToOwnRow = (param) => (req, res, next, rowId) => {
+  const table = ROW_TABLE.find(([path, , key]) => key === param && path.test(req.path))?.[1];
+  if (!table || !STATION_PATH.test(req.path) || !UUID_RE.test(rowId)) return next();
+  consultOfRow(pool, table, rowId)
+    .then((row) => {
+      if (!row) return next();
+      if (row.side && row.side !== currentSide()) return refuseOtherDoctor(res);
+      return keepToOwnConsult(req, res, next, row.visitId);
+    })
+    .catch(next);
+};
+
+router.param("itemId", keepToOwnRow("itemId"));
+router.param("id", keepToOwnRow("id"));
 
 const istToday = async () =>
   (await pool.query(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0].d;
@@ -550,12 +612,13 @@ const visitRoomId = async (req, visitId) =>
   req.rxMoId ? ((await visitConsultantId(visitId)) ?? roomDoctorId(req)) : roomDoctorId(req);
 
 const requireOwnVisit = async (req, res, next) => {
-  if (overridesOwnership(req) || req.rxMoId) return next();
+  if (overridesOwnership(req)) return next();
   try {
-    const { found, readOnly, ownerName } = await visitOwnership(
+    const { found, readOnly, ownerName, twoConsults } = await visitOwnership(
       req.params.visitId,
       roomDoctorId(req),
     );
+    if (req.rxMoId && !twoConsults) return next();
     if (!found) return res.status(404).json({ error: "Visit not found" });
     if (readOnly)
       return res.status(403).json({
@@ -570,13 +633,14 @@ const requireOwnVisit = async (req, res, next) => {
 
 // Same rule for the row-keyed endpoints, which carry no :visitId of their own.
 const requireOwnRow = (table, param) => async (req, res, next) => {
-  if (overridesOwnership(req) || req.rxMoId) return next();
+  if (overridesOwnership(req)) return next();
   try {
-    const { found, readOnly, ownerName } = await rowOwnership(
+    const { found, readOnly, ownerName, twoConsults } = await rowOwnership(
       table,
       req.params[param],
       roomDoctorId(req),
     );
+    if (req.rxMoId && !twoConsults) return next();
     if (!found) return res.status(404).json({ error: "Not found" });
     if (readOnly)
       return res.status(403).json({
@@ -821,6 +885,8 @@ router.get("/giniflow/stations/doctor/:visitId", doctorGate, async (req, res) =>
     // refuses its writes can never disagree about who owns this patient.
     const room = await visitRoomId(req, req.params.visitId);
     const owned = await visitOwnership(req.params.visitId, room);
+    if (owned.twoConsults && req.rxMoId)
+      owned.readOnly = (await visitOwnership(req.params.visitId, roomDoctorId(req))).readOnly;
     const admin = overridesOwnership(req);
     const mine = [req.doctor?.doctor_id, room].filter((id) => id != null).map(Number);
     const isMine = (id) => id != null && mine.includes(Number(id));
@@ -1366,7 +1432,7 @@ router.get("/giniflow/stations/doctor/:visitId/medicine-card.pdf", doctorGate, a
 router.get("/giniflow/stations/doctor/:visitId/medicine-card", doctorGate, async (req, res) => {
   try {
     const draft = await getDraft(req.params.visitId);
-    res.json(await buildCard(draft.patientId));
+    res.json(await buildCard(draft.patientId, undefined, { visitId: req.params.visitId }));
   } catch (e) {
     doctorError(res, e, "Gini Flow medicine card");
   }
@@ -4044,7 +4110,7 @@ router.get(
       res.json({
         date,
         ...(await getRxQueue(date, req.query.q ?? null)),
-        notTaken: await getRxNotTaken(date, req.query.q ?? null),
+        notTaken: await attachPrescriptions(await getRxNotTaken(date, req.query.q ?? null)),
         serverTime: new Date().toISOString(),
       });
     } catch (e) {
@@ -4140,7 +4206,7 @@ router.post("/giniflow/stations/rx/:visitId/reissue", printRxGate, async (req, r
   try {
     res.json(await regenerateRx(req.params.visitId));
   } catch (e) {
-    if (e.reason) return res.status(e.status || 409).json({ error: e.message, reason: e.reason });
+    if (e.reason) return rxRefusal(res, e);
     handleError(res, e, "Gini Flow reissue prescription");
   }
 });
@@ -4153,7 +4219,7 @@ router.get("/giniflow/stations/rx/:visitId/print", printRxGate, async (req, res)
     res.set("Cache-Control", file.draft ? "no-store" : "private, max-age=60");
     res.send(file.bytes);
   } catch (e) {
-    if (e.reason) return res.status(e.status || 409).json({ error: e.message, reason: e.reason });
+    if (e.reason) return rxRefusal(res, e);
     handleError(res, e, "Gini Flow print prescription");
   }
 });
@@ -4166,7 +4232,7 @@ router.get("/giniflow/stations/rx/:visitId/medicine-card.pdf", printRxGate, asyn
     res.set("Cache-Control", "no-store");
     res.send(Buffer.from(pdf));
   } catch (e) {
-    if (e.reason) return res.status(e.status || 409).json({ error: e.message, reason: e.reason });
+    if (e.reason) return rxRefusal(res, e);
     handleError(res, e, "Gini Flow Rx counter medicine card");
   }
 });

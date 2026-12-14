@@ -75,6 +75,7 @@ import {
   PasteBiomarkersModal,
   ClinicalExtractionReviewModal,
 } from "../components/visit/modals";
+import { isTwoDoctorRefusal, refusalOr } from "../lib/twoDoctorRefusal";
 import { useVisitMutations } from "../hooks/useVisitMutations";
 import { resolveLabPlan } from "../stores/planStore";
 import { printMedCard } from "../components/visit/medCardPrint";
@@ -786,8 +787,8 @@ export default function VisitPage() {
             note,
             appointment_id: opdApptId || null,
           });
-        } catch {
-          // silent fail — note will retry on next keystroke
+        } catch (e) {
+          if (isTwoDoctorRefusal(e)) toast(refusalOr(e), "error");
         }
       }, 1200);
     },
@@ -809,6 +810,7 @@ export default function VisitPage() {
         await api.patch(`/api/visit/${dbPatientId}/follow-up-with`, { text });
         await visitQuery.refetch();
       } catch (e) {
+        if (isTwoDoctorRefusal(e)) toast(refusalOr(e), "error");
         console.warn("[VisitPage] follow_up_with save failed:", e?.message);
       }
     },
@@ -1380,8 +1382,8 @@ export default function VisitPage() {
       try {
         await api.patch(`/api/appointments/${apptId}`, { status: "seen" });
         setApptStatus("seen");
-      } catch {
-        // non-critical — OPD will still show correct state on refresh
+      } catch (e) {
+        if (isTwoDoctorRefusal(e)) return toast(refusalOr(e), "error");
       }
     }
 
@@ -1394,6 +1396,7 @@ export default function VisitPage() {
         );
         toast(`Prescription saved: ${saved?.file_name || "PDF"}`, "success");
       } catch (e) {
+        if (isTwoDoctorRefusal(e)) return toast(refusalOr(e), "error");
         console.warn("[Visit] Save prescription on complete failed:", e?.message);
         toast("Couldn't save prescription PDF — visit still completed.", "warn");
       }
@@ -2562,7 +2565,7 @@ export default function VisitPage() {
                 failed = Array.isArray(data?.failed) ? data.failed : [];
               } catch (e) {
                 console.error("Bulk clinical save failed:", e?.message);
-                failed = ["entire batch — network error"];
+                failed = [refusalOr(e, "entire batch — network error")];
               }
 
               if (counts.labs > 0) {

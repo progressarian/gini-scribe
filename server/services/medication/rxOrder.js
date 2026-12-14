@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite } from "../giniflow/consultScope.js";
 import { inTransaction, httpError } from "../billing/transaction.js";
 import { DEFAULT_CATEGORY } from "../../config/medicationCategories.js";
 import { getRxOrderRules, isGenericCategory } from "./rxOrderRules.js";
@@ -85,25 +86,32 @@ const renumber = (db, ids) =>
     [ids],
   );
 
-const itemsForOrdering = (db, visitId) =>
+const orderOwner = (key, visitId) =>
+  key.id
+    ? { table: "giniflow_visit_consults", id: key.id }
+    : { table: "giniflow_visits", id: visitId };
+
+const setOrderManual = (db, owner, manual) =>
+  db.query(`UPDATE ${owner.table} SET rx_order_manual = $2 WHERE id = $1`, [owner.id, manual]);
+
+const itemsForOrdering = (db, visitId, key) =>
   db.query(
     `SELECT i.id, i.medicine_name, i.pharmacy_match, i.composition, i.drug_class,
             i.change_type, m.med_group
        FROM giniflow_rx_items i
        LEFT JOIN medications m ON m.id = i.source_medication_id
-      WHERE i.visit_id = $1
+      WHERE i.visit_id = $1${key.only("i")}
       ORDER BY i.sort_order, i.created_at`,
     [visitId],
   );
 
 export async function applyStandardOrder(db, visitId, { force = false } = {}) {
-  if (!force) {
-    const { rows } = await db.query(`SELECT rx_order_manual FROM giniflow_visits WHERE id = $1`, [
-      visitId,
-    ]);
-    if (rows[0]?.rx_order_manual) return { applied: false };
-  }
-  const [rules, { rows }] = await Promise.all([getRxOrderRules(), itemsForOrdering(db, visitId)]);
+  if (!force && (await rxOrderManual(visitId, db))) return { applied: false };
+  const key = await consultKeyToWrite(db, visitId);
+  const [rules, { rows }] = await Promise.all([
+    getRxOrderRules(),
+    itemsForOrdering(db, visitId, key),
+  ]);
   await renumber(
     db,
     sortByStandardOrder(rows, rules).map((r) => r.id),
@@ -121,8 +129,9 @@ export async function moveRxItem(itemId, { direction, toItemId } = {}, db = pool
     if (!found.length) throw httpError(404, "Row not found");
     const visitId = found[0].visit_id;
     await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
+    const key = await consultKeyToWrite(client, visitId);
     const { rows } = await client.query(
-      `SELECT id FROM giniflow_rx_items WHERE visit_id = $1 ORDER BY sort_order, created_at`,
+      `SELECT id FROM giniflow_rx_items WHERE visit_id = $1${key.only()} ORDER BY sort_order, created_at`,
       [visitId],
     );
     const ids = rows.map((r) => r.id);
@@ -132,25 +141,23 @@ export async function moveRxItem(itemId, { direction, toItemId } = {}, db = pool
     if (to < 0 || to >= ids.length || to === from) return { visitId, moved: false };
     ids.splice(to, 0, ...ids.splice(from, 1));
     await renumber(client, ids);
-    await client.query(`UPDATE giniflow_visits SET rx_order_manual = TRUE WHERE id = $1`, [
-      visitId,
-    ]);
+    await setOrderManual(client, orderOwner(key, visitId), true);
     return { visitId, moved: true };
   }, db);
 }
 
 export async function resetRxOrder(visitId, db = pool) {
   return inTransaction(async (client) => {
-    await client.query(`UPDATE giniflow_visits SET rx_order_manual = FALSE WHERE id = $1`, [
-      visitId,
-    ]);
+    const key = await consultKeyToWrite(client, visitId);
+    await setOrderManual(client, orderOwner(key, visitId), false);
     return applyStandardOrder(client, visitId, { force: true });
   }, db);
 }
 
 export async function rxOrderManual(visitId, db = pool) {
-  const { rows } = await db.query(`SELECT rx_order_manual FROM giniflow_visits WHERE id = $1`, [
-    visitId,
+  const owner = orderOwner(await consultKey(db, visitId), visitId);
+  const { rows } = await db.query(`SELECT rx_order_manual FROM ${owner.table} WHERE id = $1`, [
+    owner.id,
   ]);
   return !!rows[0]?.rx_order_manual;
 }
@@ -196,14 +203,15 @@ export async function saveChartOrder(db, patientId, items) {
 }
 
 export async function adoptChartOrder(db, visitId, { force = false } = {}) {
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
     `SELECT EXISTS (
        SELECT 1 FROM giniflow_rx_items i
          JOIN medications m ON m.id = i.source_medication_id
-        WHERE i.visit_id = $1 AND m.sort_order > 0) AS arranged`,
+        WHERE i.visit_id = $1${key.only("i")} AND m.sort_order > 0) AS arranged`,
     [visitId],
   );
   if (!rows[0].arranged) return applyStandardOrder(db, visitId, { force });
-  await db.query(`UPDATE giniflow_visits SET rx_order_manual = TRUE WHERE id = $1`, [visitId]);
+  await setOrderManual(db, orderOwner(key, visitId), true);
   return { applied: false, arranged: true };
 }

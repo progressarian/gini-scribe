@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import api from "../services/api";
 import { toast } from "../stores/uiStore";
+import { refusalOr } from "../lib/twoDoctorRefusal";
 
 export function useVisitMutations(patientId, refreshData, appointmentId) {
   const extra = appointmentId ? { appointment_id: appointmentId } : {};
@@ -72,8 +73,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         if (!opts.silent) toast("Medication added", "success");
         if (!opts.skipRefresh) await refreshData();
         return { success: true };
-      } catch {
-        if (!opts.silent) toast("Failed to add medication", "error");
+      } catch (err) {
+        if (!opts.silent) toast(refusalOr(err, "Failed to add medication"), "error");
         return { success: false };
       }
     },
@@ -87,8 +88,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         toast("Medication updated", "success");
         await refreshData();
         return { success: true };
-      } catch {
-        toast("Failed to update medication", "error");
+      } catch (err) {
+        toast(refusalOr(err, "Failed to update medication"), "error");
         return { success: false };
       }
     },
@@ -107,8 +108,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         toast("Moved to active", "success");
         await refreshData();
         return { success: true };
-      } catch {
-        toast("Failed to move medication to active", "error");
+      } catch (err) {
+        toast(refusalOr(err, "Failed to move medication to active"), "error");
         return { success: false };
       }
     },
@@ -122,8 +123,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         if (!opts.silent) toast("Medication stopped", "success");
         if (!opts.skipRefresh) await refreshData();
         return { success: true };
-      } catch {
-        if (!opts.silent) toast("Failed to stop medication", "error");
+      } catch (err) {
+        if (!opts.silent) toast(refusalOr(err, "Failed to stop medication"), "error");
         return { success: false };
       }
     },
@@ -151,7 +152,7 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         const status = err?.response?.status;
         const msg =
           status === 409
-            ? "An active prescription with this name already exists"
+            ? refusalOr(err, "An active prescription with this name already exists")
             : "Failed to restart medication";
         if (!opts.silent) toast(msg, "error");
         return { success: false, status };
@@ -167,8 +168,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         toast("Medication deleted", "success");
         await refreshData();
         return { success: true };
-      } catch {
-        toast("Failed to delete medication", "error");
+      } catch (err) {
+        toast(refusalOr(err, "Failed to delete medication"), "error");
         return { success: false };
       }
     },
@@ -255,8 +256,8 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         toast("Follow-up date updated", "success");
         await refreshData();
         return { success: true };
-      } catch {
-        toast("Failed to update follow-up date", "error");
+      } catch (err) {
+        toast(refusalOr(err, "Failed to update follow-up date"), "error");
         return { success: false };
       }
     },

@@ -1,3 +1,4 @@
+export { IST_TODAY } from "./istDay.js";
 import {
   JOURNEY_START_SQL,
   JOURNEY_START_STATUSES,
@@ -28,14 +29,13 @@ import { TESTS_HOLD_SQL, mayLeaveWithTestsOpen, testsOptional } from "./testsHol
 import { assertStationFree } from "./stationLock.js";
 
 import { skipsChiefStop, syncFromStatus } from "./journey.js";
+import { assertConsultsAllow } from "./visitConsults.js";
 import { assertCoordinatorDone, syncHoldIn } from "./coordinatorHold.js";
 import { ARRIVED_FOR_APPOINTMENT, LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CONSULT_STATUSES } from "../../../shared/labOnly.js";
 import { FLOOR_DONE_LAB_STATUSES } from "../../../shared/labStages.js";
 import { MACHINE_RUNGS } from "../../../shared/machineStages.js";
 import pool from "../../config/db.js";
-
-export const IST_TODAY = `(NOW() AT TIME ZONE 'Asia/Kolkata')::date`;
 
 const HOLD_ARRIVAL_STATUSES = ["doctor_done", "rx_pending"];
 
@@ -206,6 +206,7 @@ export async function advanceStatus(
     await assertReportsAreIn(client, visitId, toStatus, meta);
     await assertCoordinatorDone(client, visitId, toStatus);
   }
+  await assertConsultsAllow(client, visitId, fromStatus, toStatus);
   await assertSyncLeavesTestsAlone(client, visitId, toStatus, meta);
   await assertNoExitWithTestsOpen(client, visitId, toStatus, actorRole);
   const skipping =
@@ -283,13 +284,13 @@ export async function advanceStatus(
 }
 export async function returnToQueue(
   client,
-  { visitId, toStatus, actorRole = "system", actorId = null, meta = {} },
+  { visitId, toStatus, actorRole = "system", actorId = null, meta = {}, released = true },
 ) {
   const event = await client.query(
     `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, meta)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, status, actor_role, occurred_at, meta`,
-    [visitId, toStatus, actorRole, actorId, { ...meta, released: true }],
+    [visitId, toStatus, actorRole, actorId, released ? { ...meta, released: true } : meta],
   );
   await client.query(
     `UPDATE giniflow_visits

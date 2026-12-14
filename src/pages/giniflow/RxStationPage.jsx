@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   useRxQueue,
   useHandOverEchoReport,
@@ -33,6 +33,8 @@ import StationDateFilter, {
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import MedicineGroup from "../../components/giniflow/MedicineGroup";
+import DoctorPrescription from "../../components/giniflow/DoctorPrescription";
 import RxVisitDates from "../../components/giniflow/RxVisitDates";
 
 const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
@@ -204,40 +206,44 @@ function QueueRow({ row, active, onPick }) {
   );
 }
 
-const CHANGE_BADGE = {
-  new: { tone: "b-blu", label: "New" },
-  changed: { tone: "b-amb", label: "Changed" },
-  paused: { tone: "b-amb", label: "On hold" },
-  stopped: { tone: "b-red", label: "Stopped" },
-};
+const printKey = (visitId, kind, doctor) => [visitId, kind, doctor].filter(Boolean).join(":");
 
-function MedicineGroup({ group }) {
-  return (
-    <div className="hr-case-block">
-      <div className="hr-case-top">
-        <span className="badge b-ink">{group.label || group.key}</span>
-        <span className="sp sp-process">{group.medicines.length}</span>
-      </div>
-      {group.medicines.map((m) => (
-        <div className="test-row" key={m.medicationId || m.name}>
-          <div className="tr-name">
-            {m.name}
-            {m.external && <span className="badge b-ink"> Ext</span>}
-            <div className="pc-meta">
-              {[m.dose, m.frequency, (m.whenToTake || []).join(", ")].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-          {CHANGE_BADGE[m.changeType] && (
-            <div className="tr-status">
-              <span className={`badge ${CHANGE_BADGE[m.changeType].tone}`}>
-                {CHANGE_BADGE[m.changeType].label}
-              </span>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+function RowDocuments({ row, printing, onPrint, onDownload }) {
+  const copies = row.prescriptions?.length
+    ? row.prescriptions.filter((p) => p.canPrint)
+    : row.canPrint
+      ? [{ side: undefined, doctorName: "" }]
+      : [];
+  return copies.map(({ side, doctorName }) => {
+    const of = doctorName ? ` — ${doctorName}` : "";
+    const name = doctorName ? `${row.name} (${doctorName})` : row.name;
+    return (
+      <Fragment key={side || "rx"}>
+        <button
+          type="button"
+          className="st-btn"
+          aria-label={`Print ${row.name}'s prescription${of}`}
+          disabled={!!printing}
+          onClick={() => onPrint(row.visitId, name, "rx", side)}
+        >
+          {printing === printKey(row.visitId, "rx", side) ? "🖨 Preparing…" : `🖨 Print${of}`}
+        </button>
+        {onDownload && (
+          <button
+            type="button"
+            className="st-btn"
+            aria-label={`Download ${row.name}'s prescription${of}`}
+            disabled={!!printing}
+            onClick={() => onDownload(row.visitId, name, side)}
+          >
+            {printing === printKey(row.visitId, "download", side)
+              ? "⬇ Preparing…"
+              : `⬇ Download${of}`}
+          </button>
+        )}
+      </Fragment>
+    );
+  });
 }
 
 function Pane({
@@ -273,6 +279,8 @@ function Pane({
     visitLabel: visitLabel(data.visitDate, today),
   };
   const wa = data && whatsappHref(data.phone, data.name);
+  const prescriptions = data?.prescriptions || [];
+  const twoDoctors = prescriptions.length > 0;
   if (!visitId) return null;
 
   return (
@@ -343,91 +351,123 @@ function Pane({
             </div>
           )}
           {data?.notesWait && <NotesWait wait={data.notesWait} />}
-          <div className="dp-acts rx-pane__acts">
-            {data?.canPrint ? (
-              <>
-                <button
-                  type="button"
-                  className="st-btn"
-                  onClick={() => onView(visitId, data.name, data.rxFromHealthray)}
-                >
-                  {data.rxFromHealthray
-                    ? "View HealthRay Rx"
-                    : data.rxDraft
-                      ? "View draft"
-                      : "View prescription"}
-                </button>
-                <button
-                  type="button"
-                  className="st-btn st-btn-grn"
-                  disabled={!!printing}
-                  onClick={() => onPrint(visitId, data.name, "rx")}
-                >
-                  {printing === `${visitId}:rx`
-                    ? "🖨 Preparing…"
-                    : data.rxFromHealthray
-                      ? "🖨 Print HealthRay Rx"
+          {twoDoctors && (
+            <div className="dp-hint" role="status">
+              <strong>Two doctors saw this patient</strong> — explain and print each doctor&apos;s
+              prescription below.
+            </div>
+          )}
+          {!twoDoctors && (
+            <div className="dp-acts rx-pane__acts">
+              {data?.canPrint ? (
+                <>
+                  <button
+                    type="button"
+                    className="st-btn"
+                    onClick={() => onView(visitId, data.name, data.rxFromHealthray)}
+                  >
+                    {data.rxFromHealthray
+                      ? "View HealthRay Rx"
                       : data.rxDraft
-                        ? "🖨 Print draft"
-                        : "🖨 Print prescription"}
-                </button>
-              </>
-            ) : (
-              /* No printable copy is two situations and only one of them had a
+                        ? "View draft"
+                        : "View prescription"}
+                  </button>
+                  <button
+                    type="button"
+                    className="st-btn st-btn-grn"
+                    disabled={!!printing}
+                    onClick={() => onPrint(visitId, data.name, "rx")}
+                  >
+                    {printing === `${visitId}:rx`
+                      ? "🖨 Preparing…"
+                      : data.rxFromHealthray
+                        ? "🖨 Print HealthRay Rx"
+                        : data.rxDraft
+                          ? "🖨 Print draft"
+                          : "🖨 Print prescription"}
+                  </button>
+                </>
+              ) : (
+                /* No printable copy is two situations and only one of them had a
                  way out. A stale copy offered "re-issue"; a missing one read
                  "🖨 Preparing…", disabled, with nothing the desk could do but
                  wait for a file that in some cases never arrives. Both are the
                  same fix — build it from the consultation — so both offer it. */
-              <button
-                type="button"
-                className="st-btn"
-                disabled={!data || reissuing}
-                title={
-                  data?.rxStale
-                    ? "The prescription changed after this copy was made — re-issue it"
-                    : "No printable copy yet — build one from the consultation"
-                }
-                onClick={() => onReissue(visitId)}
-              >
-                {reissuing
-                  ? "↻ Working…"
-                  : data?.rxStale
-                    ? "↻ Re-issue prescription"
-                    : "🖨 Generate prescription"}
-              </button>
-            )}
-            {data && (
-              <>
                 <button
                   type="button"
                   className="st-btn"
-                  disabled={!data.card?.counts?.total}
+                  disabled={!data || reissuing}
                   title={
-                    data.card?.counts?.total
-                      ? "The patient's medicines by time of day, to take home with the prescription"
-                      : "No medicines on the card"
+                    data?.rxStale
+                      ? "The prescription changed after this copy was made — re-issue it"
+                      : "No printable copy yet — build one from the consultation"
                   }
-                  onClick={() => onView(visitId, data.name, false, "card")}
+                  onClick={() => onReissue(visitId)}
                 >
-                  View medicine card
+                  {reissuing
+                    ? "↻ Working…"
+                    : data?.rxStale
+                      ? "↻ Re-issue prescription"
+                      : "🖨 Generate prescription"}
                 </button>
-                <button
-                  type="button"
-                  className="st-btn"
-                  disabled={!data.card?.counts?.total || !!printing}
-                  title={data.card?.counts?.total ? undefined : "No medicines on the card"}
-                  onClick={() => onPrint(visitId, data.name, "card")}
-                >
-                  {printing === `${visitId}:card` ? "🖨 Preparing…" : "🖨 Print medicine card"}
-                </button>
-              </>
-            )}
-          </div>
+              )}
+              {data && (
+                <>
+                  <button
+                    type="button"
+                    className="st-btn"
+                    disabled={!data.card?.counts?.total}
+                    title={
+                      data.card?.counts?.total
+                        ? "The patient's medicines by time of day, to take home with the prescription"
+                        : "No medicines on the card"
+                    }
+                    onClick={() => onView(visitId, data.name, false, "card")}
+                  >
+                    View medicine card
+                  </button>
+                  <button
+                    type="button"
+                    className="st-btn"
+                    disabled={!data.card?.counts?.total || !!printing}
+                    title={data.card?.counts?.total ? undefined : "No medicines on the card"}
+                    onClick={() => onPrint(visitId, data.name, "card")}
+                  >
+                    {printing === `${visitId}:card` ? "🖨 Preparing…" : "🖨 Print medicine card"}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="dp-scroll">
           <div className="dp-inner">
             {isLoading && <div className="empty-note">Loading…</div>}
+
+            {prescriptions.map((prescription) => (
+              <DoctorPrescription
+                key={prescription.side}
+                prescription={prescription}
+                visitId={visitId}
+                fromDate={data.visitDate}
+                readOnly={readOnly}
+                printing={
+                  printing?.startsWith(`${visitId}:`)
+                    ? printing.slice(visitId.length + 1)
+                    : printing
+                }
+                reissuing={reissuing}
+                onView={(p, kind) =>
+                  onView(visitId, `${data.name} (${p.doctorName})`, p.rxFromHealthray, kind, p.side)
+                }
+                onPrint={(p, kind) =>
+                  onPrint(visitId, `${data.name} (${p.doctorName})`, kind, p.side)
+                }
+                onReissue={(p) => onReissue(visitId, p.side)}
+                onToast={onToast}
+              />
+            ))}
 
             {data?.counselling?.hasChanges && (
               <div className="dp-sec">
@@ -437,7 +477,7 @@ function Pane({
               </div>
             )}
 
-            {data && (
+            {data && !twoDoctors && (
               <RxVisitDates
                 key={visitId}
                 visitId={visitId}
@@ -448,7 +488,7 @@ function Pane({
               />
             )}
 
-            {data?.card?.groups?.length > 0 && (
+            {!twoDoctors && data?.card?.groups?.length > 0 && (
               <div className="dp-sec">
                 <div className="dp-sec-title">Medicine card</div>
                 <div className="dp-hint">
@@ -605,9 +645,9 @@ export default function RxStationPage() {
   const reissue = useReissueRx();
   const handOver = useHandOverEchoReport();
 
-  const onReissue = (visitId) =>
+  const onReissue = (visitId, doctor) =>
     reissue.mutate(
-      { visitId },
+      { visitId, doctor },
       {
         onSuccess: () => setToast("✓ Prescription ready — it is current now"),
         onError: (e) => setToast(e?.response?.data?.error || "Could not build the prescription"),
@@ -642,10 +682,11 @@ export default function RxStationPage() {
       },
     );
 
-  const fetchDocument = async (visitId, kind, verb) => {
+  const fetchDocument = async (visitId, kind, verb, doctor) => {
     const what = kind === "card" ? "medicine card" : "prescription";
+    const hrefOf = kind === "card" ? medicineCardHref : printRxHref;
     try {
-      const res = await fetch(kind === "card" ? medicineCardHref(visitId) : printRxHref(visitId), {
+      const res = await fetch(hrefOf(visitId, doctor), {
         signal: AbortSignal.timeout(DOCUMENT_TIMEOUT_MS),
       });
       if (!res.ok) {
@@ -664,12 +705,12 @@ export default function RxStationPage() {
     }
   };
 
-  const onPrint = async (visitId, name, kind) => {
+  const onPrint = async (visitId, name, kind, doctor) => {
     if (printing) return;
     const label = `${kind === "card" ? "Medicine card" : "Prescription"} — ${name || "patient"}`;
-    setPrinting(`${visitId}:${kind}`);
+    setPrinting(printKey(visitId, kind, doctor));
     try {
-      const blob = await fetchDocument(visitId, kind, "print");
+      const blob = await fetchDocument(visitId, kind, "print", doctor);
       if (!blob) return;
       if (printUrl.current) URL.revokeObjectURL(printUrl.current);
       printUrl.current = URL.createObjectURL(blob);
@@ -679,11 +720,11 @@ export default function RxStationPage() {
     }
   };
 
-  const onDownload = async (visitId, name) => {
+  const onDownload = async (visitId, name, doctor) => {
     if (printing) return;
-    setPrinting(`${visitId}:download`);
+    setPrinting(printKey(visitId, "download", doctor));
     try {
-      const blob = await fetchDocument(visitId, "rx", "download");
+      const blob = await fetchDocument(visitId, "rx", "download", doctor);
       if (!blob) return;
       const extension = blob.type.startsWith("image/") ? blob.type.split("/")[1] : "pdf";
       const href = URL.createObjectURL(blob);
@@ -927,28 +968,12 @@ export default function RxStationPage() {
                       >
                         Open
                       </button>
-                      {r.canPrint && (
-                        <>
-                          <button
-                            type="button"
-                            className="st-btn"
-                            aria-label={`Print ${r.name}'s prescription`}
-                            disabled={!!printing}
-                            onClick={() => onPrint(r.visitId, r.name, "rx")}
-                          >
-                            {printing === `${r.visitId}:rx` ? "🖨 Preparing…" : "🖨 Print"}
-                          </button>
-                          <button
-                            type="button"
-                            className="st-btn"
-                            aria-label={`Download ${r.name}'s prescription`}
-                            disabled={!!printing}
-                            onClick={() => onDownload(r.visitId, r.name)}
-                          >
-                            {printing === `${r.visitId}:download` ? "⬇ Preparing…" : "⬇ Download"}
-                          </button>
-                        </>
-                      )}
+                      <RowDocuments
+                        row={r}
+                        printing={printing}
+                        onPrint={onPrint}
+                        onDownload={onDownload}
+                      />
                       {wa && (
                         <a
                           className="st-btn"
@@ -1014,17 +1039,7 @@ export default function RxStationPage() {
                     >
                       Open
                     </button>
-                    {r.canPrint && (
-                      <button
-                        type="button"
-                        className="st-btn"
-                        aria-label={`Print ${r.name}'s prescription`}
-                        disabled={!!printing}
-                        onClick={() => onPrint(r.visitId, r.name, "rx")}
-                      >
-                        {printing === `${r.visitId}:rx` ? "🖨 Preparing…" : "🖨 Print"}
-                      </button>
-                    )}
+                    <RowDocuments row={r} printing={printing} onPrint={onPrint} />
                   </div>
                 </div>
               ))}
@@ -1041,8 +1056,8 @@ export default function RxStationPage() {
         onExplained={onExplained}
         canEndVisit={canEndVisit}
         onEndVisit={onEndVisit}
-        onView={(visitId, name, fromHealthray, kind = "rx") =>
-          setViewing({ visitId, name, fromHealthray, kind })
+        onView={(visitId, name, fromHealthray, kind = "rx", doctor = null) =>
+          setViewing({ visitId, name, fromHealthray, kind, doctor })
         }
         onPrint={onPrint}
         printing={printing}
@@ -1061,13 +1076,13 @@ export default function RxStationPage() {
           src={
             viewing.kind === "card"
               ? {
-                  url: medicineCardHref(viewing.visitId),
+                  url: medicineCardHref(viewing.visitId, viewing.doctor),
                   mimeType: "application/pdf",
                   fileName: `Medicine card — ${viewing.name || "patient"}`,
                   title: `Medicine card — ${viewing.name || "patient"}`,
                 }
               : {
-                  url: printRxHref(viewing.visitId),
+                  url: printRxHref(viewing.visitId, viewing.doctor),
                   mimeType: "application/pdf",
                   fileName: `Prescription — ${viewing.name || "patient"}`,
                   title: `${viewing.fromHealthray ? "HealthRay prescription" : "Prescription"} — ${

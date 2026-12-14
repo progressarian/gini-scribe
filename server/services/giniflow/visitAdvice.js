@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
 
 const COMMON_LIMIT = 60;
 const RAW_LIMIT = 600;
@@ -70,9 +71,10 @@ export async function assertVisit(visitId, db) {
 
 export async function getVisitAdvice(visitId, db = pool) {
   await assertVisit(visitId, db);
+  const key = await consultKey(db, visitId);
   const [{ rows }, common] = await Promise.all([
     db
-      .query(`SELECT advice FROM giniflow_care_plans WHERE visit_id = $1`, [visitId])
+      .query(`SELECT advice FROM giniflow_care_plans WHERE visit_id = $1${key.only()}`, [visitId])
       .catch(() => ({ rows: [] })),
     commonAdvice(db),
   ]);
@@ -82,10 +84,11 @@ export async function getVisitAdvice(visitId, db = pool) {
 export async function saveVisitAdvice(visitId, advice, actorId = null, db = pool) {
   await assertVisit(visitId, db);
   const text = String(advice ?? "").trim() || null;
+  const key = await consultKeyToWrite(db, visitId);
   const { rows } = await db.query(
-    `INSERT INTO giniflow_care_plans (visit_id, advice, authored_by)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (visit_id) DO UPDATE
+    `INSERT INTO giniflow_care_plans (visit_id${key.column}, advice, authored_by)
+     VALUES ($1${key.value}, $2, $3)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE
         SET advice = EXCLUDED.advice,
             authored_by = COALESCE(giniflow_care_plans.authored_by, EXCLUDED.authored_by),
             updated_at = NOW()
@@ -96,14 +99,14 @@ export async function saveVisitAdvice(visitId, advice, actorId = null, db = pool
 }
 
 export async function appointmentAdvice(appointmentId, db = pool) {
-  if (!appointmentId) return null;
+  const visit = await visitForAppointment(db, appointmentId);
+  if (!visit) return null;
   const { rows } = await db
     .query(
-      `SELECT cp.advice FROM giniflow_visits v
-         JOIN giniflow_care_plans cp ON cp.visit_id = v.id
-        WHERE v.appointment_id = $1
+      `SELECT cp.advice FROM giniflow_care_plans cp
+        WHERE cp.visit_id = $1${visit.key.only("cp")}
         LIMIT 1`,
-      [appointmentId],
+      [visit.visitId],
     )
     .catch(() => ({ rows: [] }));
   return rows[0]?.advice?.trim() || null;

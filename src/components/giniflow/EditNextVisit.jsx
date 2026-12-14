@@ -15,6 +15,7 @@ const bodyOf = (value) => ({
 
 export default function EditNextVisit({
   visitId,
+  doctor,
   fromDate,
   saved,
   onToast,
@@ -22,7 +23,7 @@ export default function EditNextVisit({
   title = "📅 Next visit",
   required = true,
 }) {
-  const save = useSave(visitId);
+  const save = useSave(visitId, doctor);
   const [value, setValue] = useState(saved);
   const pending = useRef(false);
   const latest = useRef(saved);

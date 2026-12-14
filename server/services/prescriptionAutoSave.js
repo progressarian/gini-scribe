@@ -12,6 +12,7 @@ import { generatePatientSummary } from "./patientSummaryAI.js";
 import { datedFollowUp, followUpDueDate } from "../../shared/followUp.js";
 import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
+import { chartForAppointment, otherConsultOf } from "./giniflow/consultMedicines.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
 import { appointmentRxText } from "./giniflow/visitRxText.js";
 import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
@@ -366,7 +367,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     ),
     pool.query(`SELECT * FROM goals WHERE patient_id=$1 ORDER BY status, created_at DESC`, [pid]),
     pool.query(
-      `SELECT appointment_date, biomarkers, healthray_follow_up, healthray_investigations,
+      `SELECT id, appointment_date, biomarkers, healthray_follow_up, healthray_investigations,
               follow_up_with
          FROM appointments
           WHERE patient_id=$1
@@ -386,6 +387,12 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
 
   const patient = patientR.rows[0];
   if (!patient) return null;
+  const other = await otherConsultOf(pool, appointmentId);
+  if (other) {
+    consultationsR.rows = consultationsR.rows.filter((c) => c.id !== other.consultation_id);
+    followupApptR.rows = followupApptR.rows.filter((a) => a.id !== other.appointment_id);
+  }
+  const chart = await chartForAppointment(appointmentId, activeMedsR.rows);
   const appt = apptR.rows[0] || null;
   const [complaints, history, advice, rxText, floorNextVisit, stationRxItems, floorTests] =
     await Promise.all([
@@ -493,7 +500,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
         : { labAtGini: floorNextVisit.labAtGini, labTestDate: floorNextVisit.labTestDate },
     onlineConsult: floorNextVisit?.onlineConsult ?? null,
     floorTests,
-    activeMeds: withStationOrder(activeMedsR.rows, stationRxItems),
+    activeMeds: withStationOrder(chart, stationRxItems),
     latestVitals,
     prevVitals,
     labResults: labsR.rows,

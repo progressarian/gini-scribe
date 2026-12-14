@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { consultKey } from "./consultScope.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { NOT_LAB_ONLY, borrowedFollowUp, preferredSuperseded } from "../ghmDayWindow.js";
 import { isOffDay } from "../../../shared/followUp.js";
@@ -244,10 +245,11 @@ export async function assertOnlineRoom(db, { date, patientId }) {
 async function assertRoom(client, visitId, date) {
   const { maxPerDay } = await getFollowUpLimits(client);
   if (!maxPerDay || !date) return;
+  const key = await consultKey(client, visitId);
   const { rows } = await client.query(
     `SELECT v.patient_id, cp.next_visit_date::text AS saved
        FROM giniflow_visits v
-       LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id
+       LEFT JOIN giniflow_care_plans cp ON cp.visit_id = v.id${key.only("cp")}
       WHERE v.id = $1`,
     [visitId],
   );
