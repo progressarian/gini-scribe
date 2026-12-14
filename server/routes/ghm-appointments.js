@@ -58,6 +58,7 @@ import {
   syncSheetBooking,
 } from "../services/ghmSheetBooking.js";
 import { canAssignSlots } from "../services/obtAssignments.js";
+import { bookingMoveFor, releaseMovedFloorVisit } from "../services/ghmBookingMove.js";
 import {
   missedCte,
   historyCte,
@@ -109,7 +110,7 @@ const FEES = {
 // message — a review inside 3 days of the paid visit carries no fee.
 const isFreeVisitType = isWithin3VisitType;
 
-function buildWhatsappMessage({
+export function buildWhatsappMessage({
   patient_name,
   doctor_name,
   appointment_date,
@@ -2444,6 +2445,12 @@ export async function patchGhmAppointment(req, res) {
       req.body.alt_phone = alts.value;
     }
 
+    const bookingMove = await bookingMoveFor(id, req.body);
+    if (bookingMove) {
+      Object.assign(req.body, bookingMove);
+      for (const key of Object.keys(bookingMove)) sentKeys.add(key);
+    }
+
     if (
       String(req.body.preferred_time_slot || "").trim() &&
       !("time_slot" in req.body) &&
@@ -2723,6 +2730,13 @@ export async function patchGhmAppointment(req, res) {
         actor: req.doctor,
         reason: req.body.over_limit_reason,
       });
+    if (bookingMove) {
+      try {
+        await releaseMovedFloorVisit(id, before.appointment_date, bookingMove.appointment_date);
+      } catch (e) {
+        console.error(`[GHM] floor visit release failed for appointment ${id}:`, e.message);
+      }
+    }
     if (touchesSheetBooking) {
       try {
         const bookingId = await syncSheetBooking(id, actor, { wasLive: sheetWasLive });

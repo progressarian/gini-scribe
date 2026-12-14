@@ -172,12 +172,6 @@ app.use((error, req, res, next) => {
   res.status(error.status || error.statusCode || 400).json({ error: message });
 });
 
-// Sync routes (no auth — internal/admin)
-app.use("/api", syncRoutes);
-
-// Extraction route (no auth — internal/testing)
-app.use("/api", extractRoutes);
-
 app.use(authMiddleware);
 app.use(requireAuth);
 app.use(assistedPatientGuard);
@@ -189,6 +183,8 @@ app.use("/api", userLimiter);
 
 // Routes
 app.use("/api", authRoutes);
+app.use("/api", syncRoutes);
+app.use("/api", extractRoutes);
 app.use("/api", patientAuthRoutes);
 app.use("/api", patientAppRoutes);
 app.use("/api", patientAppVisitRoutes);

@@ -759,8 +759,11 @@ router.post("/patients/:patientId/chat-attachments/sign-url", async (req, res) =
     }
     const { patientId } = req.params;
     const path = String(req.body?.path || "");
-    const expected = new RegExp(`^patients/${patientId}/chat/[0-9a-f-]+/.+`);
-    if (!expected.test(path)) {
+    const prefix = `patients/${patientId}/chat/`;
+    const rest = path.startsWith(prefix) ? path.slice(prefix.length) : "";
+    const safeId = /^[A-Za-z0-9_-]+$/.test(patientId);
+    const validRest = /^[0-9a-f-]+\/[^/]+$/.test(rest) && !rest.includes("..");
+    if (!safeId || !validRest) {
       return res.status(400).json({ error: "Path does not match this patient's chat folder" });
     }
     const url = await genie.signChatAttachmentUrl(path, 300);

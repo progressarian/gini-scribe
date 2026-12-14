@@ -220,6 +220,11 @@ const ROUTE_CASES = [
   ["/api/pharmacy/batches/list", "obt", false],
   ["/api/extract", "mo", true],
   ["/api/extract", "lab", false],
+  ["/api/sync/debug/patient/1", "reception", false],
+  ["/api/sync/backfill/x", "mo", false],
+  ["/api/sync/debug/patient/1", "admin", true],
+  ["/api/sync/healthray/force", "reception", true],
+  ["/api/sync/healthray/force", "lab", false],
   ["/api/availability/day", "reception", true],
   ["/api/availability/day", "pharmacy", false],
   ["/api/doctors/7/profile", "reception", true],
@@ -324,6 +329,9 @@ const AUTH_CASES = [
   ["/api/flow/track/abc123/verify", undefined, "allow"],
   ["/api/flow/visits", undefined, 403], // flow is otherwise doctor-only
   ["/api/admin/backfill-healthray-docs", undefined, 401],
+  ["/api/sync/debug/patient/1", undefined, 403],
+  ["/api/sync/backfill/x", undefined, 403],
+  ["/api/extract", undefined, 403],
   ["/api/health", undefined, "allow"],
   ["/api/doctors", undefined, "allow"], // login picker stays public
   ["/api/billing/bills", undefined, 403],
