@@ -7,6 +7,7 @@ import pool from "../../config/db.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 
 export const STATUSES = ["pending", "accepted", "declined", "cancelled"];
+export const TEAMS = ["desk", "lab"];
 const MAX_DAYS_AHEAD = 90;
 const LIST_LIMIT = 300;
 const PATIENT_LIMIT = 50;
@@ -31,6 +32,14 @@ export const SERVICES = {
   diet: { name: "Dietitian", category: "therapy" },
   homecare: { name: "Home care", category: "therapy" },
 };
+
+export const teamOf = (category) => (category === "test" ? "lab" : "desk");
+const TEAM_SQL = "CASE WHEN r.category = 'test' THEN 'lab' ELSE 'desk' END";
+
+export const servicesFor = (team) =>
+  Object.entries(SERVICES)
+    .filter(([, s]) => teamOf(s.category) === team)
+    .map(([id, s]) => ({ id, ...s }));
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -166,6 +175,7 @@ const STAFF_SQL = `
           OR ($1 = 'change' AND r.status = 'accepted' AND r.new_date IS NOT NULL)
           OR r.status = $1)
      AND ($2::text IS NULL OR r.service_id = $2)
+     AND ${TEAM_SQL} = $4
      AND ($3::text IS NULL
           OR p.name ILIKE '%' || $3 || '%'
           OR p.file_no ILIKE '%' || $3 || '%'
@@ -174,20 +184,26 @@ const STAFF_SQL = `
             r.requested_date, r.created_at DESC
    LIMIT ${LIST_LIMIT}`;
 
-export async function listServiceRequests({ status = null, service = null, q = null }, db = pool) {
+export async function listServiceRequests(
+  { status = null, service = null, q = null, team = "desk" },
+  db = pool,
+) {
   const search = typeof q === "string" && q.trim().length >= 2 ? q.trim().slice(0, 60) : null;
   const { rows } = await db.query(STAFF_SQL, [
     STATUSES.includes(status) || status === "change" ? status : null,
     SERVICES[service] ? service : null,
     search,
+    TEAMS.includes(team) ? team : "desk",
   ]);
   return rows;
 }
 
-export async function countWaiting(db = pool) {
+export async function countWaiting(teams = ["desk"], db = pool) {
   const { rows } = await db.query(
-    `SELECT COUNT(*)::int AS n FROM app_service_requests
-      WHERE status = 'pending' OR (status = 'accepted' AND new_date IS NOT NULL)`,
+    `SELECT COUNT(*)::int AS n FROM app_service_requests r
+      WHERE (r.status = 'pending' OR (r.status = 'accepted' AND r.new_date IS NOT NULL))
+        AND ${TEAM_SQL} = ANY($1)`,
+    [teams],
   );
   return rows[0].n;
 }

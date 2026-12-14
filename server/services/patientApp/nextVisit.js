@@ -21,6 +21,7 @@ import { patientCategory, priceTests } from "./labPricing.js";
 import { activeOffers, couponsFor, daysBetween, pickOffer, publicOffer } from "./appOffers.js";
 import { doctorPrescriptions, nextVisitsOf, soonestNextVisit } from "./doctorPrescriptions.js";
 import { appointmentNextVisit } from "../giniflow/visitNextVisit.js";
+import { checkCollectionDate } from "./labAppRequests.js";
 
 // The pre-visit drawer opens this many days before the visit, so the sample
 // can be collected and the report ready before the patient sees the doctor.
@@ -325,6 +326,8 @@ export async function placeLabOrder(patientId, input, db = pool) {
     visitDate = next.appointment.date;
     doctorTests = new Set((next.ordered_tests?.items ?? []).map((i) => i.test_name));
   }
+  if (input.preferred_collection_date)
+    checkCollectionDate(input.preferred_collection_date, { visitDate });
   const quote = await quoteTests(
     { patientId, appointmentId, tests: input.tests, visitDate, offerId: input.offer_id ?? null },
     db,

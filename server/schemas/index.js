@@ -2408,6 +2408,15 @@ export const serviceAcceptSchema = z.strictObject({
   allow_duplicate: z.boolean().optional(),
 });
 
+export const labAppApproveSchema = z.strictObject({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date")
+    .optional(),
+  note: z.string().max(300).optional(),
+  allow_duplicate: z.boolean().optional(),
+});
+
 export const serviceDecisionSchema = z.strictObject({
   note: z.string().trim().min(1, "Tell the patient why").max(300),
 });

@@ -366,8 +366,12 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
   );
 }
 
-export default function HomePlanPanel({ today, canBill, onBill, onToast }) {
-  const [date, setDate] = useState(today);
+const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || "");
+
+// initialDate lets a link open the plan on one day, as the lab's Requests view
+// does after approving a home collection from the app.
+export default function HomePlanPanel({ today, canBill, onBill, onToast, initialDate = null }) {
+  const [date, setDate] = useState(isDay(initialDate) ? initialDate : today);
   const appDates = useAppDateRequests("lab", "patient_id");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
