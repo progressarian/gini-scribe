@@ -125,7 +125,9 @@ export async function createDateRequest(patientId, { kind, date }, db = pool) {
   try {
     await client.query("BEGIN");
     await client.query(
-      `UPDATE app_date_requests SET status = 'cancelled'
+      `UPDATE app_date_requests
+          SET status = 'cancelled', decided_at = now(),
+              review_note = 'Patient asked for another date'
         WHERE patient_id = $1 AND kind = $2 AND status = 'pending'`,
       [patientId, kind],
     );
@@ -156,23 +158,42 @@ export async function createDateRequest(patientId, { kind, date }, db = pool) {
 
 // The newest request of each kind, so the app can show "waiting", "approved"
 // or "not approved" on the card it was made from.
-export async function latestForPatient(patientId, db = pool) {
-  const { rows } = await db.query(
-    `SELECT DISTINCT ON (kind) ${PATIENT_COLUMNS}
-       FROM app_date_requests
-      WHERE patient_id = $1 AND status <> 'cancelled'
-      ORDER BY kind, created_at DESC`,
-    [patientId],
+// The app greys out the doctor's off days in its picker, so it gets the same
+// rules checkRequestedDate applies; a lookup failure falls back to Sundays only
+// and the server check still has the final say.
+async function visitOffDays(patientId, db) {
+  const next = await nextVisitFor(patientId, db);
+  const { offWeekdays, openDates } = await offDaysFor(
+    { doctorName: next.appointment?.doctor_name || null },
+    db,
   );
+  return { weekdays: offWeekdays, open_dates: openDates };
+}
+
+// Cancelled rows are kept in the pick so a withdrawn request clears the
+// patient's card instead of resurfacing an older answer.
+export async function latestForPatient(patientId, db = pool) {
+  const [{ rows }, offDays] = await Promise.all([
+    db.query(
+      `SELECT DISTINCT ON (kind) ${PATIENT_COLUMNS}
+         FROM app_date_requests
+        WHERE patient_id = $1
+        ORDER BY kind, created_at DESC, id DESC`,
+      [patientId],
+    ),
+    visitOffDays(patientId, db).catch(() => ({ weekdays: [0], open_dates: [] })),
+  ]);
   return {
     visit: rows.find((r) => r.kind === "visit") ?? null,
     lab: rows.find((r) => r.kind === "lab") ?? null,
+    visit_off_days: offDays,
   };
 }
 
 export async function cancelDateRequest(patientId, id, db = pool) {
   const { rows } = await db.query(
-    `UPDATE app_date_requests SET status = 'cancelled'
+    `UPDATE app_date_requests
+        SET status = 'cancelled', decided_at = now()
       WHERE id = $1 AND patient_id = $2 AND status = 'pending'
       RETURNING id`,
     [id, patientId],
