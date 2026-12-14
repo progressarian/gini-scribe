@@ -654,6 +654,8 @@ function LabDetailPane({
                       cases={order.tests.length === 1 ? order.cancellableCases : []}
                       amount={t.price}
                       refund={refundOnTestCancel(order, t.price)}
+                      sampleTaken={order.cancelStage === CANCEL_STAGE.request}
+                      patient={order.name}
                       onCancel={(body, done) => onCancelTest(order, t, body, done)}
                     />
                   )}
@@ -685,6 +687,8 @@ function LabDetailPane({
                       cases={order.cancellableCases}
                       amount={order.amountTotal}
                       refund={refundOnTestCancel(order, order.amountTotal)}
+                      sampleTaken={order.cancelStage === CANCEL_STAGE.request}
+                      patient={order.name}
                       onCancel={(body, done) => onCancelAll(order, body, done)}
                     />
                   )}
@@ -1302,6 +1306,8 @@ function HealthrayCasePane({
                           <CancelTestControl
                             what={t}
                             busy={busy}
+                            sampleTaken={c.cancelStage === CANCEL_STAGE.request}
+                            patient={row.name}
                             onCancel={(body, done) => onCancelCaseTest(row, c, t, body, done)}
                           />
                         )}
@@ -1351,6 +1357,8 @@ function HealthrayCasePane({
                         what={`case ${c.caseNo}`}
                         full
                         busy={busy}
+                        sampleTaken={c.cancelStage === CANCEL_STAGE.request}
+                        patient={row.name}
                         onCancel={(body, done) => onCancelCase(row, c, body, done)}
                       />
                     )}

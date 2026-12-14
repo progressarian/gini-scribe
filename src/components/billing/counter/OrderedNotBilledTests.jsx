@@ -4,6 +4,7 @@ import { useCancelReceptionTest } from "../../../queries/hooks/useGiniflowRecept
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
 import { cancelledText } from "../../../lib/testCancelText.js";
+import { CANCEL_STAGE, orderCancelStage } from "../../../../shared/testCancelStages.js";
 import { errorOf, rupees } from "../format";
 
 function whyNotBilled({ bill_no: billNo, due }) {
@@ -22,6 +23,9 @@ function cancelCalls(targets, ordered) {
     return whole ? [{ orderId }] : picked.map((test) => ({ orderId, testId: test.testId }));
   });
 }
+
+const sampleTaken = (tests) =>
+  tests.some((test) => orderCancelStage(test) === CANCEL_STAGE.request);
 
 export default function OrderedNotBilledTests({ tests, ordered = [], patientName, onChanged }) {
   const role = useAuthStore((state) => state.currentDoctor?.role);
@@ -83,6 +87,8 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
                 <CancelTestControl
                   what={entry.test}
                   busy={cancel.isPending}
+                  sampleTaken={sampleTaken(live)}
+                  patient={patientName}
                   onCancel={(body, done) => run(live, entry.test, body, done)}
                 />
               )}
@@ -95,6 +101,8 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
           what={`all ${tests.length} tests`}
           label={`Cancel all ${tests.length} tests`}
           busy={cancel.isPending}
+          sampleTaken={sampleTaken(everyLive)}
+          patient={patientName}
           onCancel={(body, done) => run(everyLive, `All ${tests.length} tests`, body, done)}
         />
       )}
