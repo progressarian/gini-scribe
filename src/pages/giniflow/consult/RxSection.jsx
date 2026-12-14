@@ -28,6 +28,7 @@ import Dropdown from "../../../components/ui/Dropdown";
 import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import useSortableRows from "../../../hooks/useSortableRows";
+import { AUTOSAVE_MS } from "../../../lib/moDraft.js";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
@@ -226,8 +227,8 @@ function MedicineTypeField({ value, onChange }) {
   );
 }
 
-function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
-  const [form, setForm] = useState({
+function RowEditor({ item, onSave, onAutoSave, onCancel, onPause, onStop }) {
+  const [form, setForm] = useState(() => ({
     dose: item.dose || "",
     frequency: item.frequency || "",
     timingCategories: timingsOf(item),
@@ -237,12 +238,29 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
     patientInstruction: item.patient_instruction || "",
     route: item.route || "Oral",
     form: medicineTypeFor({ form: item.form, name: item.medicine_name }),
-  });
+  }));
   const [stopping, setStopping] = useState(false);
   const [holdFor, setHoldFor] = useState("2");
   const [holdReason, setHoldReason] = useState("");
   const [stopReason, setStopReason] = useState("");
   const set = (f) => (e) => setForm((p) => ({ ...p, [f]: e.target.value }));
+  const patchOf = (value) => ({
+    ...value,
+    timingCategories: value.timingCategories,
+    timesOfDay: cleanTimes(value.timesOfDay),
+  });
+  const lastSent = useRef(JSON.stringify(form));
+  const formKey = JSON.stringify(form);
+  const autoSaveRef = useRef(onAutoSave);
+  autoSaveRef.current = onAutoSave;
+  useEffect(() => {
+    if (!autoSaveRef.current || formKey === lastSent.current) return undefined;
+    const timer = setTimeout(() => {
+      lastSent.current = formKey;
+      autoSaveRef.current(patchOf(JSON.parse(formKey)));
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [formKey]);
 
   return (
     <div className="rx-edit">
@@ -332,17 +350,7 @@ function RowEditor({ item, onSave, onCancel, onPause, onStop }) {
         </div>
       ) : (
         <div className="rx-acts">
-          <button
-            type="button"
-            className="btn-sm on"
-            onClick={() =>
-              onSave({
-                ...form,
-                timingCategories: form.timingCategories,
-                timesOfDay: cleanTimes(form.timesOfDay),
-              })
-            }
-          >
+          <button type="button" className="btn-sm on" onClick={() => onSave(patchOf(form))}>
             Save
           </button>
           <button type="button" className="btn-sm" onClick={onCancel}>
@@ -1385,6 +1393,11 @@ export default function RxSection({
                   update.mutate({ itemId: item.id, ...patch }, { onError: fail });
                   setEditing(null);
                 }}
+                onAutoSave={
+                  station === "mo"
+                    ? (patch) => update.mutate({ itemId: item.id, ...patch }, { onError: fail })
+                    : undefined
+                }
                 onCancel={() => setEditing(null)}
                 onPause={(hold) => {
                   pause.mutate({ itemId: item.id, ...hold }, { onError: fail });

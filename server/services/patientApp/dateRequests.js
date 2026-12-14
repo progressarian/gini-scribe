@@ -12,6 +12,7 @@ import { setCollectionDate } from "../giniflow/homeCollectionPlan.js";
 import { offDaysFor } from "../slots/profileRules.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { nextVisitFor } from "./nextVisit.js";
+import { confirmationFor } from "./visitConfirmations.js";
 
 export const KINDS = ["visit", "lab"];
 export const STATUSES = ["pending", "approved", "rejected", "cancelled"];
@@ -161,19 +162,25 @@ export async function createDateRequest(patientId, { kind, date }, db = pool) {
 // The app greys out the doctor's off days in its picker, so it gets the same
 // rules checkRequestedDate applies; a lookup failure falls back to Sundays only
 // and the server check still has the final say.
-async function visitOffDays(patientId, db) {
-  const next = await nextVisitFor(patientId, db);
+async function visitOffDays(next, db) {
   const { offWeekdays, openDates } = await offDaysFor(
-    { doctorName: next.appointment?.doctor_name || null },
+    { doctorName: next?.appointment?.doctor_name || null },
     db,
   );
   return { weekdays: offWeekdays, open_dates: openDates };
 }
 
+// The app's "Confirm visit" state lives here too, so a patient who confirmed on
+// one phone sees it on another. Missing before its migration has run, hence the
+// catch: the rest of the answer must still reach the app.
+const visitConfirmation = (patientId, next, db) =>
+  confirmationFor(patientId, next?.appointment?.date, db).catch(() => null);
+
 // Cancelled rows are kept in the pick so a withdrawn request clears the
 // patient's card instead of resurfacing an older answer.
 export async function latestForPatient(patientId, db = pool) {
-  const [{ rows }, offDays] = await Promise.all([
+  const next = await nextVisitFor(patientId, db).catch(() => null);
+  const [{ rows }, offDays, confirmation] = await Promise.all([
     db.query(
       `SELECT DISTINCT ON (kind) ${PATIENT_COLUMNS}
          FROM app_date_requests
@@ -181,12 +188,14 @@ export async function latestForPatient(patientId, db = pool) {
         ORDER BY kind, created_at DESC, id DESC`,
       [patientId],
     ),
-    visitOffDays(patientId, db).catch(() => ({ weekdays: [0], open_dates: [] })),
+    visitOffDays(next, db).catch(() => ({ weekdays: [0], open_dates: [] })),
+    visitConfirmation(patientId, next, db),
   ]);
   return {
     visit: rows.find((r) => r.kind === "visit") ?? null,
     lab: rows.find((r) => r.kind === "lab") ?? null,
     visit_off_days: offDays,
+    visit_confirmation: confirmation,
   };
 }
 

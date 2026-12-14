@@ -2043,6 +2043,7 @@ export default function MoStationPage() {
                         patient={{ name: patient.name, fileNo: patient.fileNo }}
                         nextVisitDate={patient.nextVisitDate}
                         freshIds={freshOrderIds}
+                        autoSaveMs={AUTOSAVE_MS}
                       />
                     </div>
 

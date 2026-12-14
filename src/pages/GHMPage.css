@@ -1992,7 +1992,9 @@ a.pcell__ph:hover {
 }
 
 .booked-tag,
-.cancel-tag {
+.cancel-tag,
+.moved-tag,
+.app-confirmed-tag {
   display: inline-block;
   margin-left: 6px;
   font-size: 10px;
@@ -2019,6 +2021,21 @@ a.pcell__ph:hover {
   color: #15803d;
   background: #dcfce7;
   border: 1px solid #bbf7d0;
+}
+
+/* The patient confirmed this day's visit in the app; the time helps callers plan the reconfirm call. */
+.app-confirmed-tag {
+  color: #0f766e;
+  background: #ccfbf1;
+  border: 1px solid #99f6e4;
+  white-space: nowrap;
+}
+
+/* Due this day but moved to a later date: listed for context, filtered out of every worklist. */
+.moved-tag {
+  color: #6d28d9;
+  background: #ede9fe;
+  border: 1px solid #ddd6fe;
 }
 
 .cancel-tag {
