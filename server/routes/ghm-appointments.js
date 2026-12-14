@@ -1120,6 +1120,25 @@ const BARE_NAME = (value) =>
      regexp_replace(lower(${value}), '^\\s*(mr|mrs|ms|miss|dr|master|baby|smt)[.\\s]+', ''),
      '[^a-z]', '', 'g'), '')`;
 
+// A patient whose follow-up fell on this day but whose date has since moved to a
+// later day (by the desk or an approved app request). They are counted under the
+// Rescheduled pill only: the day's list and every other pill leave them out, so
+// callers don't work a patient who is already booked for another date.
+const MOVED_AWAY = (a, d) =>
+  `(${NOT_ARRIVED(a, d)}
+    AND COALESCE(${a}.appointment_date <> ${d}, TRUE)
+    AND NOT ${livePreferredOn(a, d)}
+    AND ${MOVED_PAST_DAY(a, d)})`;
+
+const SHOWS_MOVED = "pending_rescheduled";
+
+// The day summary works it out once per row in a subquery, as this column,
+// rather than repeating MOVED_AWAY inside every pill's count.
+const MOVED_COLUMN = "ghm_moved_away";
+
+const hideMovedFrom = (buckets, a, d, dayList) =>
+  dayList && !buckets.includes(SHOWS_MOVED) ? ` AND NOT ${MOVED_AWAY(a, d)}` : "";
+
 const STILL_DUE = (a, d, dayList) => (dayList ? DUE_ON_DAY(a, d) : `NOT ${MOVED_PAST_DAY(a, d)}`);
 
 const NOT_ARRIVED = (a, d) =>
@@ -1226,13 +1245,16 @@ const summaryCols = (a, callStat = null, dateParam = "$1", buckets = [], dayList
     const others = otherGroups(name);
     return others.length ? `${cond} AND ${bucketsWhere(others, a, cs, dateParam, dayList)}` : cond;
   };
+  const moved = dayList ? `${a}.${MOVED_COLUMN}` : null;
+  const shown = (name, cond) =>
+    moved && name !== SHOWS_MOVED ? `(${cond}) AND NOT ${moved}` : cond;
   return `
-  COUNT(*)::int AS total,
-  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam, dayList)})::int AS filtered,` : ""}
+  COUNT(*) FILTER (WHERE ${moved ? `NOT ${moved}` : "TRUE"})::int AS total,
+  ${buckets.length ? `COUNT(*) FILTER (WHERE ${bucketsWhere(buckets, a, cs, dateParam, dayList)}${moved && !buckets.includes(SHOWS_MOVED) ? ` AND NOT ${moved}` : ""})::int AS filtered,` : ""}
   ${Object.entries(SUMMARY_BUCKETS)
     .map(
       ([name, cond]) =>
-        `COUNT(*) FILTER (WHERE ${scoped(name, cond(a, cs, dateParam, dayList))})::int AS ${name}`,
+        `COUNT(*) FILTER (WHERE ${shown(name, scoped(name, cond(a, cs, dateParam, dayList)))})::int AS ${name}`,
     )
     .join(",\n  ")}`;
 };
@@ -1766,11 +1788,14 @@ router.get("/ghm-appointments", async (req, res) => {
     const rowWhere =
       (buckets.length
         ? `${where} AND ${bucketsWhere(buckets, "a", callStatusToday("a"), dayRef, dayList)}`
-        : where) + idsCond;
+        : where) +
+      hideMovedFrom(buckets, "a", dayRef, dayList) +
+      idsCond;
 
     const [countR, dataR] = await Promise.all([
       pool.query(
-        `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets, dayList)} FROM appointments a ${where}`,
+        `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets, dayList)}
+           FROM ${dayList ? `(SELECT a.*, ${MOVED_AWAY("a", dayRef)} AS ${MOVED_COLUMN} FROM appointments a ${where}) a` : `appointments a ${where}`}`,
         params,
       ),
       pool.query(

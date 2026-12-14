@@ -17,9 +17,9 @@ export function useSaveMoHistory({ onSaved } = {}) {
   return useMutation({
     mutationFn: async ({ patientId, body, baseVersionId }) =>
       (await api.post(historyUrl(patientId), { body, baseVersionId })).data,
-    onSuccess: (history, { patientId }) => {
-      queryClient.setQueryData(historyKey(patientId), history);
-      onSaved?.(patientId);
+    onSuccess: (history, variables) => {
+      queryClient.setQueryData(historyKey(variables.patientId), history);
+      onSaved?.(variables.patientId, history, variables);
     },
     onError: (_error, { patientId }) =>
       queryClient.invalidateQueries({ queryKey: historyKey(patientId) }),

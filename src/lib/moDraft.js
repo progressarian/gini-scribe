@@ -2,6 +2,7 @@ import { DX_STATUS_OPTS } from "../components/visit/helpers";
 
 export const EMPTY_DIAGNOSIS = { name: "", status: "" };
 export const DEFAULT_URGENCY = "today";
+export const AUTOSAVE_MS = 10000;
 
 const readDiagnosis = (saved) => {
   const diagnosis = { ...EMPTY_DIAGNOSIS, ...saved };
