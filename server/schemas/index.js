@@ -2390,6 +2390,28 @@ export const appDateRequestSchema = z.strictObject({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
 });
 
+export const appServiceRequestSchema = z.strictObject({
+  patientId: z.number().int().positive(),
+  serviceId: z.string().min(1).max(40),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+});
+
+export const appServiceDateSchema = z.strictObject({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+});
+
+export const serviceAcceptSchema = z.strictObject({
+  doctor_name: z.string().max(120).optional(),
+  time_slot: z.string().max(40).optional(),
+  visit_type: z.enum(["New Patient", "Follow-Up", "Investigation", "OPD"]).optional(),
+  note: z.string().max(300).optional(),
+  allow_duplicate: z.boolean().optional(),
+});
+
+export const serviceDecisionSchema = z.strictObject({
+  note: z.string().trim().min(1, "Tell the patient why").max(300),
+});
+
 export const appLabNudgeSchema = z.strictObject({
   patientId: z.number().int().positive(),
   appointmentId: z.number().int().positive(),

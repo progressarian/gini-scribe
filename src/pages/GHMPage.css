@@ -1994,7 +1994,8 @@ a.pcell__ph:hover {
 .booked-tag,
 .cancel-tag,
 .moved-tag,
-.app-confirmed-tag {
+.app-confirmed-tag,
+.app-service-tag {
   display: inline-block;
   margin-left: 6px;
   font-size: 10px;
@@ -2028,6 +2029,14 @@ a.pcell__ph:hover {
   color: #0f766e;
   background: #ccfbf1;
   border: 1px solid #99f6e4;
+  white-space: nowrap;
+}
+
+/* Booked from a patient's request in the app, so the team calls to confirm it first. */
+.app-service-tag {
+  color: #6d28d9;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
   white-space: nowrap;
 }
 

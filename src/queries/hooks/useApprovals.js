@@ -16,13 +16,15 @@ export function useApprovalAccess() {
   const dates =
     hasCapability(doctor, CAP.APP_DATE_VISIT_DECIDE) ||
     hasCapability(doctor, CAP.APP_DATE_LAB_DECIDE);
+  const services = hasCapability(doctor, CAP.APP_DATE_VISIT_DECIDE);
   return {
     desk,
     tests,
     bookings,
     releases,
     dates,
-    any: desk || tests || bookings || releases || dates,
+    services,
+    any: desk || tests || bookings || releases || dates || services,
   };
 }
 
@@ -41,6 +43,7 @@ export function useApprovalsWaiting() {
   const bookings = data?.bookingApprovals ?? 0;
   const releases = data?.reportReleases ?? 0;
   const dates = data?.dateChanges ?? 0;
+  const services = data?.serviceRequests ?? 0;
   return {
     ...access,
     deskCount: desk,
@@ -48,7 +51,8 @@ export function useApprovalsWaiting() {
     bookingsCount: bookings,
     releasesCount: releases,
     datesCount: dates,
-    total: desk + tests + bookings + releases + dates,
+    servicesCount: services,
+    total: desk + tests + bookings + releases + dates + services,
     loaded: !!data,
   };
 }

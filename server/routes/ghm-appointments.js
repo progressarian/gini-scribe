@@ -48,6 +48,7 @@ import { changesRange, listStatusChanges } from "../services/ghmChanges.js";
 import { isOffDay } from "../../shared/followUp.js";
 import { offDaysFor } from "../services/slots/profileRules.js";
 import { confirmationsReady } from "../services/patientApp/visitConfirmations.js";
+import { serviceRequestsReady } from "../services/patientApp/serviceRequests.js";
 import { listSchemes, isKnownScheme } from "../services/patientSchemes.js";
 import { slotDoctorKey, slotStartHour } from "../../shared/slotHour.js";
 import { resolveAppointmentId, opensLead } from "../services/ghmLead.js";
@@ -1800,6 +1801,7 @@ router.get("/ghm-appointments", async (req, res) => {
       idsCond;
 
     const appConfirmations = await confirmationsReady().catch(() => false);
+    const appServices = await serviceRequestsReady().catch(() => false);
     const [countR, dataR] = await Promise.all([
       pool.query(
         `SELECT ${summaryCols("a", callStatusToday("a"), dayRef, buckets, dayList)}
@@ -1818,6 +1820,17 @@ router.get("/ghm-appointments", async (req, res) => {
                          WHERE c.patient_id = a.patient_id AND c.visit_date = ${dayRef})`
                     : "NULL::timestamptz"
                 } AS app_confirmed_at,
+                -- Booked from a patient's app request: which service, and any
+                -- new day they have asked for since, so the caller knows first.
+                ${
+                  appServices
+                    ? `(SELECT json_build_object('service', r.service_name,
+                                                 'new_date', r.new_date::text)
+                          FROM app_service_requests r
+                         WHERE r.appointment_id = a.id AND r.status = 'accepted'
+                         ORDER BY r.id DESC LIMIT 1)`
+                    : "NULL::json"
+                } AS app_service,
                 -- The row IS an appointment on this date, so the patient is
                 -- booked whether or not anyone ticked the dropdown.
                 (${BOOKED_ON_DAY("a", dayRef)} OR ${BOOKED_FOR("a", dayRef)}) AS is_booked,
@@ -1862,7 +1875,10 @@ router.get("/ghm-appointments", async (req, res) => {
 });
 
 // POST /api/ghm-appointments — create with full GHM fields + auto WhatsApp
-router.post("/ghm-appointments", async (req, res) => {
+// Exported so an accepted app service request books through this exact path:
+// the same blocklist, duplicate, availability and scheme-cap checks, change log
+// and slot count as a booking made by hand.
+export async function createGhmAppointment(req, res) {
   try {
     const {
       patient_name,
@@ -1904,6 +1920,9 @@ router.post("/ghm-appointments", async (req, res) => {
     if (
       !isOnlineRow({ appointment_type }) &&
       !String(time_slot || "").trim() &&
+      // A patient's app request can be booked before a slot is known: the team
+      // calls to settle it. Set on the server only, never read from the body.
+      !req.appServiceRequest &&
       (await canAssignSlots(req.doctor))
     )
       return res.status(400).json({ error: "Select a time slot before booking." });
@@ -2299,7 +2318,9 @@ router.post("/ghm-appointments", async (req, res) => {
   } catch (e) {
     handleError(res, e, "GHM appointment create");
   }
-});
+}
+
+router.post("/ghm-appointments", createGhmAppointment);
 
 router.patch(
   "/ghm-appointments/:id/online-consult",
