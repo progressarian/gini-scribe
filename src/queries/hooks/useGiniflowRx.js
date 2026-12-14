@@ -96,24 +96,28 @@ export function useAddRxFollowupMany() {
   });
 }
 
+const ofDoctor = (doctor) => (doctor ? { params: { doctor } } : {});
+
 export function useReissueRx() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ visitId }) =>
-      (await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`)).data,
+    mutationFn: async ({ visitId, doctor }) =>
+      (await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, null, ofDoctor(doctor))).data,
     onSuccess: () => invalidate(queryClient),
   });
 }
 
-export const medicineCardHref = (visitId) =>
+const doctorQuery = (doctor) => (doctor ? `&doctor=${doctor}` : "");
+
+export const medicineCardHref = (visitId, doctor) =>
   `${API_URL}/api/giniflow/stations/rx/${visitId}/medicine-card.pdf?token=${encodeURIComponent(
     localStorage.getItem("gini_auth_token") || "",
-  )}`;
+  )}${doctorQuery(doctor)}`;
 
-export const printRxHref = (visitId) =>
+export const printRxHref = (visitId, doctor) =>
   `${API_URL}/api/giniflow/stations/rx/${visitId}/print?token=${encodeURIComponent(
     localStorage.getItem("gini_auth_token") || "",
-  )}`;
+  )}${doctorQuery(doctor)}`;
 
 // Ending a visit that never reaches a dispense — about nine in ten do not. The
 // counter is where the visit actually ends, so the two people standing at it can
@@ -144,11 +148,12 @@ export async function rxErrorOf(error) {
   return data || {};
 }
 
-export async function fetchPrintableRx(visitId) {
+export async function fetchPrintableRx(visitId, doctor) {
   let reissued = false;
   for (let attempt = 0; attempt < RX_READY_TRIES; attempt += 1) {
     try {
       const { data } = await api.get(`/api/giniflow/stations/rx/${visitId}/print`, {
+        ...ofDoctor(doctor),
         responseType: "blob",
       });
       return data;
@@ -156,7 +161,7 @@ export async function fetchPrintableRx(visitId) {
       const body = await rxErrorOf(error);
       if (body.reason === "stale" && !reissued) {
         reissued = true;
-        await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`);
+        await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, null, ofDoctor(doctor));
         continue;
       }
       if (body.reason === "not_ready") {
@@ -165,17 +170,19 @@ export async function fetchPrintableRx(visitId) {
       }
       throw Object.assign(new Error(body.error || "The prescription could not be opened"), {
         reason: body.reason,
+        doctors: body.doctors,
       });
     }
   }
   throw new Error("The prescription is still being prepared — try Print Rx again in a minute");
 }
 
-export function useSaveRxVisitDates(visitId) {
+export function useSaveRxVisitDates(visitId, doctor) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body) =>
-      (await api.put(`/api/giniflow/stations/rx/${visitId}/next-visit`, body)).data,
+      (await api.put(`/api/giniflow/stations/rx/${visitId}/next-visit`, body, ofDoctor(doctor)))
+        .data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "rx", "patient", visitId] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "follow-up-load"] });

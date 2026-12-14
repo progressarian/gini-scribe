@@ -1,4 +1,6 @@
 import pool from "../../config/db.js";
+import { consultKey } from "./consultScope.js";
+import { chartForConsult } from "./consultMedicines.js";
 import {
   MED_SLOTS,
   SLOT_ORDER,
@@ -34,8 +36,8 @@ const timeLabel = (t) => {
   return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
 };
 
-export async function buildCard(patientId, db = pool) {
-  const { rows } = await db.query(
+export async function buildCard(patientId, db = pool, { visitId = null } = {}) {
+  const { rows: chart } = await db.query(
     `SELECT m.id, m.name, m.composition, m.dose, m.previous_dose, m.frequency, m.timing,
             m.timing_category, m.time_of_day::text AS time_of_day, m.external_doctor,
             m.external_specialty, m.external_hospital, m.external_condition, m.interaction_flag,
@@ -49,6 +51,9 @@ export async function buildCard(patientId, db = pool) {
       ORDER BY m.time_of_day NULLS LAST, m.name`,
     [patientId],
   );
+
+  const consultId = visitId ? (await consultKey(db, visitId)).id : null;
+  const rows = await chartForConsult(db, consultId, chart);
 
   const entries = rows.map((m) => ({
     medicationId: m.id,

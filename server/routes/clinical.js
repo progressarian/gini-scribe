@@ -1,5 +1,6 @@
 import { Router } from "express";
 import pool from "../config/db.js";
+import { privateMedicineList } from "../services/giniflow/consultPrivacy.js";
 import { n, num } from "../utils/helpers.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getCanonical } from "../utils/labCanonical.js";
@@ -107,7 +108,7 @@ router.post("/patients/:id/labs", validate(labCreateSchema), async (req, res) =>
 });
 
 // Get medications
-router.get("/patients/:id/medications", async (req, res) => {
+router.get("/patients/:id/medications", privateMedicineList("id"), async (req, res) => {
   try {
     const { active } = req.query;
     const where = active === "true" ? "AND is_active=TRUE" : "";

@@ -412,6 +412,9 @@ function QueueCard({ card, now, onOpen, done }) {
   );
 }
 
+const rxCopiesOf = (data) =>
+  data.prescriptions?.length ? data.prescriptions : [{ side: undefined, doctorName: "" }];
+
 function PharmacyPane({ visitId, onClose, onToast }) {
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canPrintRx = hasCapability(role, CAPABILITIES.GINIFLOW_PRINT_RX);
@@ -547,16 +550,19 @@ function PharmacyPane({ visitId, onClose, onToast }) {
             <button className="rbtn" onClick={onClose}>
               ← Back
             </button>
-            {canPrintRx && data?.visitId && (
-              <PdfButton
-                className="rbtn"
-                href={printRxHref(data.visitId)}
-                title={`Prescription — ${data.name || "patient"}`}
-                fileName={`Prescription — ${data.name || "patient"}.pdf`}
-              >
-                🖨 Print Rx
-              </PdfButton>
-            )}
+            {canPrintRx &&
+              data?.visitId &&
+              rxCopiesOf(data).map(({ side, doctorName }) => (
+                <PdfButton
+                  key={side || "rx"}
+                  className="rbtn"
+                  href={printRxHref(data.visitId, side)}
+                  title={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}`}
+                  fileName={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}.pdf`}
+                >
+                  🖨 Print Rx{doctorName ? ` — ${doctorName}` : ""}
+                </PdfButton>
+              ))}
             {canBill && data?.visitId && (
               <button className="rbtn" disabled={createBill.isPending} onClick={onBill}>
                 🧾 {createBill.isPending ? "Opening bill…" : "Pharmacy bill"}

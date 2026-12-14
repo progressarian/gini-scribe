@@ -10,9 +10,11 @@ import {
   chiefConsultChoice,
   defaultPlan,
   getJourney,
+  keepChiefOffConsultantStop,
   VISIT_DIRECT_CONSULT_SQL,
 } from "./journey.js";
 import { advanceStatus, returnToQueue } from "./statusEngine.js";
+import { twoConsultSql } from "./visitConsults.js";
 import { chainIndex, isChainStatus } from "../../../shared/giniflowStatus.js";
 
 export const CONSULT_TYPE_CHANGED = "consult_type_changed";
@@ -26,6 +28,7 @@ async function lockVisit(client, visitId) {
             COALESCE(d.short_name, d.name) AS doctor_name,
             COALESCE(d.chief_step, FALSE) AS chief_step,
             ${VISIT_DIRECT_CONSULT_SQL} AS direct_consult,
+            ${twoConsultSql("v")} AS two_consults,
             COALESCE(t.for_online, FALSE) AS online
        FROM giniflow_visits v
        LEFT JOIN doctors d ON d.id = v.assigned_doctor_id
@@ -173,6 +176,7 @@ async function swapConsultStops(client, visitId, visit, steps, choice) {
         WHERE visit_id = $1 AND chain_status = 'with_doctor' AND status = 'pending'`,
       [visitId, String(visit.assigned_doctor_id), visit.doctor_name],
     );
+  await keepChiefOffConsultantStop(client, visitId);
 
   const minutes = (list) => list.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
   const removedLive = removed.filter((s) => s.status !== "skipped");
@@ -208,7 +212,12 @@ async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRo
       400,
       "Online visits follow the consultant's own setting and cannot be changed here.",
     );
-  if (!visit.chief_step || visit.direct_consult)
+  if (visit.two_consults && choice !== "both")
+    throw refuse(
+      409,
+      "This patient is booked with the Chief and another consultant today, so both steps stay.",
+    );
+  if (!visit.two_consults && (!visit.chief_step || visit.direct_consult))
     throw refuse(
       400,
       `${visit.doctor_name || "This consultant"}'s patients do not have a Chief Endocrinologist step to choose.`,
@@ -240,11 +249,32 @@ async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRo
 const CHIEF_WAITS = ["vitals_done", "sd_pending"];
 
 const choiceForConsultant = async (client, visitId, visit, from) => {
+  if (visit.two_consults) return "both";
   if (!visit.chief_step || visit.direct_consult) return "consultant";
   if (from === "both" || from === "chief") return from;
   if (visit.online) return "chief";
   return chiefConsultChoice(await bookedWithOtherDoctors(client, visitId));
 };
+
+export async function keepBothConsultStops(client, visitId, { actorId = null } = {}) {
+  const visit = await lockVisit(client, visitId);
+  if (!visit.two_consults || !visit.visit_type_id) return false;
+  const { steps } = await getJourney(visitId, client);
+  const from = consultChoiceOf(steps);
+  if (!from || from === "both") {
+    await keepChiefOffConsultantStop(client, visitId);
+    return false;
+  }
+  const { removed, added } = await swapConsultStops(client, visitId, visit, steps, "both");
+  if (!added.length) return false;
+  await auditConsultChange(
+    client,
+    visitId,
+    { from, to: "both", reason: "booked_with_two_consultants", removed, added },
+    actorId,
+  );
+  return true;
+}
 
 export async function routeToConsultantIn(client, visitId, { actorId = null } = {}) {
   const visit = await lockVisit(client, visitId);
@@ -266,6 +296,7 @@ export async function routeToConsultantIn(client, visitId, { actorId = null } = 
           WHERE visit_id = $1 AND chain_status = 'with_doctor' AND status = 'pending'`,
         [visitId, String(visit.assigned_doctor_id), visit.doctor_name],
       );
+    await keepChiefOffConsultantStop(client, visitId);
     return null;
   }
 

@@ -1,3 +1,4 @@
+import { consultKeyToWrite } from "./consultScope.js";
 import pool from "../../config/db.js";
 import { syncAppointmentsToFlow } from "./appointmentSync.js";
 import { autoCategoriseDay } from "./triage.js";
@@ -828,18 +829,19 @@ async function seedConsultFor(
     ],
   );
 
+  const key = await consultKeyToWrite(client, visitId);
   await client.query(
-    `INSERT INTO giniflow_sd_notes (visit_id, plan, source, authored_by)
-     VALUES ($1, $2, 'typed', $3)
-     ON CONFLICT (visit_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = NOW()`,
+    `INSERT INTO giniflow_sd_notes (visit_id${key.column}, plan, source, authored_by)
+     VALUES ($1${key.value}, $2, 'typed', $3)
+     ON CONFLICT (visit_id${key.column}) DO UPDATE SET plan = EXCLUDED.plan, updated_at = NOW()`,
     [visitId, profile.plan, sdId],
   );
 
   for (const [name, from, to, reason, changeType] of profile.proposals) {
     await client.query(
-      `INSERT INTO giniflow_rx_proposals (visit_id, medicine_name, from_dose, to_dose, reason,
+      `INSERT INTO giniflow_rx_proposals (visit_id${key.column}, medicine_name, from_dose, to_dose, reason,
                                           change_type, proposed_by, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'proposed')`,
+       VALUES ($1${key.value}, $2, $3, $4, $5, $6, $7, 'proposed')`,
       [visitId, name, from, to, reason, changeType, sdId],
     );
   }

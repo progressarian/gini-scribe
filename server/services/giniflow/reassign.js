@@ -1,10 +1,11 @@
 import pool from "../../config/db.js";
 import { chainIndex, consultStarted, isChainStatus } from "../../../shared/giniflowStatus.js";
-import { consultSide } from "../../../shared/directConsult.js";
+import { consultSide, sqlKey } from "../../../shared/directConsult.js";
 import { isLabOnlyDoctor } from "../../../shared/labOnly.js";
 import { logFieldChanges } from "../appointmentHistory.js";
 import { advanceStatus } from "./statusEngine.js";
 import { routeToConsultantIn } from "./consultChoice.js";
+import { consultPair, consultsOf, syncConsultsSafely } from "./visitConsults.js";
 import { consultantChangedIn, consultFeeDifference } from "../billing/consultantChange.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 
@@ -82,6 +83,46 @@ async function skipChiefStepsIn(client, visit) {
   }
 }
 
+async function reassignInPair(client, visit, pair, to, ctx) {
+  const inPair = [pair.chief_id, pair.sd_id].includes(to.id);
+  if (!inPair) {
+    await refuseFinished(client, visit.id, pair.sd_appointment_id);
+    if (to.chief_step)
+      throw httpError(409, `This patient is already booked with ${pair.chief_name} today`);
+    if (await bookedToday(client, visit.id, to.id))
+      throw httpError(409, `This patient is already booked with ${to.short_name} today`);
+    await moveAppointmentIn(client, pair.sd_appointment_id, to.id, ctx);
+  }
+  if (inPair || visit.assigned_doctor_id === pair.sd_id) {
+    await client.query(
+      `UPDATE giniflow_visits SET assigned_doctor_id = $2, updated_at = NOW() WHERE id = $1`,
+      [visit.id, to.id],
+    );
+  }
+  await routeToConsultantIn(client, visit.id, { actorId: ctx?.actorId ?? null });
+}
+
+async function refuseFinished(client, visitId, appointmentId) {
+  const consults = await consultsOf(client, visitId);
+  const done = Object.values(consults ?? {}).find(
+    (c) => c.appointment_id === appointmentId && c.status === "done",
+  );
+  if (done) throw httpError(409, `${done.doctor_name} has already finished with this patient`);
+}
+
+async function bookedToday(client, visitId, doctorId) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+       SELECT 1 FROM giniflow_visits v
+         JOIN appointments a ON a.patient_id = v.patient_id AND a.appointment_date = v.visit_date
+          AND a.status NOT IN ('cancelled', 'no_show')
+         JOIN doctors d ON d.id = $2 AND ${sqlKey("d.name")} = ${sqlKey("a.doctor_name")}
+        WHERE v.id = $1) AS booked`,
+    [visitId, doctorId],
+  );
+  return rows[0].booked;
+}
+
 export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   const { rows } = await client.query(VISIT_SQL, [visitId]);
   if (!rows.length) throw httpError(404, "No such visit");
@@ -93,6 +134,11 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
       409,
       `${visit.current_name || "The consultant"} has already started this consult, so the patient can't be moved`,
     );
+  }
+  const pair = await consultPair(client, visit.id);
+  if (pair) {
+    await reassignInPair(client, visit, pair, to, ctx);
+    return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing: null };
   }
   await client.query(
     `UPDATE giniflow_visits SET assigned_doctor_id = $2, updated_at = NOW() WHERE id = $1`,
@@ -124,8 +170,39 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing };
 }
 
-export const reassignConsultant = (visitId, doctorId, ctx, db = pool) =>
-  inTransaction((client) => reassignConsultantIn(client, visitId, doctorId, ctx), db);
+export async function reassignConsultant(visitId, doctorId, ctx, db = pool) {
+  const moved = await inTransaction(
+    (client) => reassignConsultantIn(client, visitId, doctorId, ctx),
+    db,
+  );
+  await syncConsultsSafely({ visitId }, db);
+  return moved;
+}
+
+async function movePairAppointmentIn(client, visitId, appointmentId, doctorId, ctx) {
+  const { rows } = await client.query(
+    `SELECT v.assigned_doctor_id, v.current_status, d.id AS booked_doctor_id
+       FROM giniflow_visits v
+       JOIN appointments a ON a.id = $2
+       LEFT JOIN doctors d ON ${sqlKey("d.name")} = ${sqlKey("a.doctor_name")}
+      WHERE v.id = $1`,
+    [visitId, appointmentId],
+  );
+  const { assigned_doctor_id: assigned, booked_doctor_id: booked, current_status } = rows[0];
+  if (consultStarted(current_status))
+    throw httpError(409, "A doctor has already started seeing this patient");
+  await refuseFinished(client, visitId, appointmentId);
+  if (booked !== doctorId && (await bookedToday(client, visitId, doctorId)))
+    throw httpError(409, "This patient already has a booking with that consultant today");
+  await moveAppointmentIn(client, appointmentId, doctorId, ctx);
+  if (assigned && assigned === booked)
+    await client.query(
+      `UPDATE giniflow_visits SET assigned_doctor_id = $2, updated_at = NOW() WHERE id = $1`,
+      [visitId, doctorId],
+    );
+  await routeToConsultantIn(client, visitId, { actorId: ctx?.actorId ?? null });
+  return { billing: null };
+}
 
 async function visitOfAppointment(db, appointmentId) {
   const { rows } = await db.query(
@@ -160,20 +237,26 @@ async function moveAppointmentIn(client, appointmentId, doctorId, ctx) {
 }
 
 export async function reassignAppointment(appointmentId, doctorId, ctx, db = pool) {
-  return inTransaction(async (client) => {
+  const result = await inTransaction(async (client) => {
     const visitId = await visitOfAppointment(client, appointmentId);
+    const pair = visitId ? await consultPair(client, visitId) : null;
     const moved = visitId
-      ? await reassignConsultantIn(client, visitId, doctorId, ctx)
+      ? pair
+        ? await movePairAppointmentIn(client, visitId, appointmentId, doctorId, ctx)
+        : await reassignConsultantIn(client, visitId, doctorId, ctx)
       : (await moveAppointmentIn(client, appointmentId, doctorId, ctx), { billing: null });
     const { rows } = await client.query(`SELECT * FROM appointments WHERE id = $1`, [
       appointmentId,
     ]);
     return { appointment: rows[0], visitId, billing: moved.billing };
   }, db);
+  if (result.visitId) await syncConsultsSafely({ visitId: result.visitId }, db);
+  return result;
 }
 
 export async function appointmentConsultFee(appointmentId, doctorId, ctx, db = pool) {
   const visitId = await visitOfAppointment(db, appointmentId);
   if (!visitId) return { bill_state: "none", visit: false };
+  if (await consultPair(db, visitId)) return { bill_state: "none", visit: true };
   return { ...(await consultFeeDifference(visitId, doctorId, ctx, db)), visit: true };
 }
