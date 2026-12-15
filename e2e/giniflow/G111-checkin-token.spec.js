@@ -50,7 +50,7 @@ async function openCheckIn(page, name) {
   await page
     .locator(".ar-row")
     .filter({ hasText: name })
-    .getByRole("button", { name: "✓ Arrived" })
+    .getByRole("button", { name: "Arrived" })
     .click();
   return page.getByRole("dialog", { name: "Check in" });
 }
@@ -131,5 +131,18 @@ test.describe.serial("G111 token assigned at check-in", () => {
 
     const panel = await openCheckIn(page, booked.name);
     await expect(panel.getByRole("textbox", { name: "Token number" })).toHaveValue("4");
+  });
+
+  test("3. an emergency is checked in with token 0", async ({ page }) => {
+    const booked = await seedBooked("Emergency");
+    const panel = await openCheckIn(page, booked.name);
+    await panel.getByRole("textbox", { name: "Token number" }).fill("0");
+    await panel.locator(".ci-token").screenshot({ path: "e2e/.artifacts/G111-token-zero.png" });
+    await panel.getByRole("button", { name: /^Check in/ }).click();
+    await expect
+      .poll(() =>
+        one(`SELECT current_status, token_no FROM giniflow_visits WHERE id = $1`, [booked.id]),
+      )
+      .toEqual({ current_status: "checked_in", token_no: 0 });
   });
 });

@@ -68,7 +68,7 @@ export function labelLines({ sample, patient, context, fields: fieldList, printe
     } else if (key === LABEL_FIELD.HEALTH_ID) {
       push(key, patient.healthId && `Health ID: ${patient.healthId}`);
     } else if (key === LABEL_FIELD.TOKEN_NO) {
-      push(key, context.tokenNo && `Token: ${context.tokenNo}`);
+      push(key, context.tokenNo != null && `Token: ${context.tokenNo}`);
     } else if (key === LABEL_FIELD.SAMPLE_TYPE) {
       push(key, sample.sampleType.name.toUpperCase());
     } else if (key === LABEL_FIELD.TUBE_TESTS) {

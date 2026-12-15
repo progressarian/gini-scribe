@@ -1,6 +1,6 @@
-import { CHAIN, TERMINAL_STATUSES } from "./giniflowStatus.js";
+import { CHAIN, EMERGENCY_TOKEN, TERMINAL_STATUSES } from "./giniflowStatus.js";
 
-export const TOKEN_MIN = 1;
+export const TOKEN_MIN = EMERGENCY_TOKEN;
 export const TOKEN_MAX = 9999;
 
 export const parseToken = (text) => {

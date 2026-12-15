@@ -421,7 +421,16 @@ export const canDropInColumn = (card, columnKey) => {
   return isChainStatus(card.status) && chainIndex(to) > chainIndex(card.status);
 };
 
+export const EMERGENCY_TOKEN = 0;
+
+export const isEmergencyToken = (token) => token === EMERGENCY_TOKEN;
+
+export const compareEmergency = (a, b) =>
+  Number(isEmergencyToken(b.token)) - Number(isEmergencyToken(a.token));
+
 export const compareQueue = (a, b) => {
+  const byEmergency = compareEmergency(a, b);
+  if (byEmergency !== 0) return byEmergency;
   const ap = a.queuePosition ?? null;
   const bp = b.queuePosition ?? null;
   if (ap !== null && bp !== null && ap !== bp) return ap - bp;

@@ -177,8 +177,8 @@ test.describe.serial("G110 Chief Endocrinologist token queue", () => {
   });
 
   test("5. invalid input and a consultant without the token queue are refused", async () => {
-    const zero = await setToken(reception, t5.id, 0);
-    expect(zero.status()).toBe(400);
+    const negative = await setToken(reception, t5.id, -1);
+    expect(negative.status()).toBe(400);
     const fraction = await setToken(reception, t5.id, 2.5);
     expect(fraction.status()).toBe(400);
     const other = await setToken(reception, rahul.id, 4);
@@ -195,7 +195,6 @@ test.describe.serial("G110 Chief Endocrinologist token queue", () => {
     await page.goto("/giniflow/tokens");
     await expect(page.getByRole("heading", { name: "Chief Endocrinologist tokens" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Search patients" }).click();
     await page.getByPlaceholder("Search by patient name, UHID or phone").fill(tag);
     const input = page.getByRole("textbox", { name: `Token for ${none.name}` });
     await expect(input).toBeVisible();
@@ -223,10 +222,10 @@ test.describe.serial("G110 Chief Endocrinologist token queue", () => {
     );
     const tab = page.getByRole("region", { name: "Chief Endocrinologist tokens" });
     await expect(tab).toBeVisible();
-    await expect(tab.getByRole("button", { name: "Day: Today" })).toBeVisible();
+    await expect(tab.getByLabel("Day", { exact: true })).toBeVisible();
 
     await page.goto("/giniflow/manager");
-    await page.getByRole("button", { name: "🎫 Chief tokens" }).click();
+    await page.getByRole("button", { name: "Chief tokens" }).click();
     const drawer = page.getByRole("dialog", { name: "Chief Endocrinologist tokens" });
     await expect(drawer).toBeVisible();
     await expect(
@@ -236,7 +235,45 @@ test.describe.serial("G110 Chief Endocrinologist token queue", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("8. a booking for a later day appears before its visit exists and takes a token", async () => {
+  test("8. token 0 is an emergency: top of every queue and highlighted on the board", async ({
+    page,
+  }) => {
+    await query(`UPDATE giniflow_visits SET queue_position = 1 WHERE id = $1`, [t2early.id]);
+    expect((await setToken(reception, t2early.id, 1)).status()).toBe(200);
+    expect((await setToken(reception, t5.id, 0)).status()).toBe(200);
+    expect((await chiefColumn())[0].id).toBe(t5.id);
+
+    const list = await (
+      await reception.get("/api/giniflow/tokens", { params: { date: day, q: tag } })
+    ).json();
+    expect(list.rows[0]).toMatchObject({ visitId: t5.id, token: 0, position: 1 });
+
+    await loginAs(page, "reception");
+    await page.goto("/giniflow/tokens");
+    const row = page.locator(".tq-row--emergency").filter({ hasText: t5.name });
+    await expect(row).toContainText("Emergency");
+    await page.screenshot({ path: "e2e/.artifacts/G110-emergency-list.png" });
+
+    await page.goto("/giniflow/manager");
+    const card = page.locator(`[data-card-id="${t5.id}"]`);
+    await expect(card).toHaveClass(/pc-emergency/);
+    await expect(card).toContainText("Emergency · Token 0");
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "e2e/.artifacts/G110-emergency-board.png" });
+
+    await query(
+      `UPDATE giniflow_visits SET current_status = 'ready_for_doctor' WHERE id = ANY($1::uuid[])`,
+      [[t5.id, t2early.id]],
+    );
+    const board = await (
+      await reception.get("/api/giniflow/board", { params: { date: day } })
+    ).json();
+    const column = board.columns.find((c) => c.cards.some((x) => x.id === t5.id));
+    expect(column.key).not.toBe("sd");
+    expect(column.cards[0].id).toBe(t5.id);
+  });
+
+  test("9. a booking for a later day appears before its visit exists and takes a token", async () => {
     const later = (await one(`SELECT ($1::date + 3)::text AS d`, [day])).d;
     const name = `G110 Later ${tag}`;
     const fileNo = `G110Later-${tag}`;

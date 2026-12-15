@@ -1039,6 +1039,14 @@
 .gf .pc.pri-high {
   border-left: 3px solid var(--amb);
 }
+.gf .pc.pc-emergency {
+  background: var(--red-l);
+  border: 1px solid var(--red);
+  border-left-width: 4px;
+}
+.gf .pc.pc-emergency .pc-id {
+  flex-wrap: wrap;
+}
 /* The manual queue number, shown only on cards that were actually placed by
    hand — otherwise every card would carry a number that means nothing. */
 .gf .pc-pos {
