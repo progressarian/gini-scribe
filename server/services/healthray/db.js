@@ -446,6 +446,14 @@ function personLooksSame(existing, incomingName, incomingSex) {
   return ta.some((t) => setB.has(t)); // share at least one name token
 }
 
+export function sharesGivenName(existing, incomingName, incomingSex) {
+  if (isSameNamedPerson(existing, incomingName, incomingSex)) return true;
+  if (existing.sex && incomingSex && existing.sex !== incomingSex) return false;
+  const [existingGiven] = normName(existing.name).split(" ");
+  const [incomingGiven] = normName(incomingName).split(" ");
+  return existingGiven.length > 1 && existingGiven === incomingGiven;
+}
+
 async function matchIdentitylessByPhone(phone, name, sex) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (digits.length < 10) return null;
@@ -460,7 +468,7 @@ async function matchIdentitylessByPhone(phone, name, sex) {
     [local10],
   );
   const alike = rows.filter((row) =>
-    personLooksSame({ name: row.name, sex: row.sex === "Other" ? null : row.sex }, name, sex),
+    sharesGivenName({ name: row.name, sex: row.sex === "Other" ? null : row.sex }, name, sex),
   );
   if (alike.length === 1) return alike[0].id;
   const sameName = alike.filter((row) => joinedName(row.name) === joinedName(name));
