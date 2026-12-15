@@ -53,6 +53,12 @@ const BINARY_EXTENSIONS = new Set([
   "eot",
   "otf",
 ]);
+const REVIEWED_WINDOWS_FILES = new Set([
+  "lab-bridge/src/bridge/serial-port.ps1",
+  "lab-bridge/windows/GiniLabBridge.cs",
+  "lab-bridge/windows/installer.nsi",
+  "lab-bridge/windows/service.ps1",
+]);
 const ALLOWED_NO_EXTENSION = new Set(["Dockerfile", "Procfile", "LICENSE"]);
 const LIFECYCLE_SCRIPTS = [
   "preinstall",
@@ -121,7 +127,9 @@ function checkFile({ file, content }, report) {
   const base = path.basename(file);
   const binary = isBinary(content);
 
-  if (!KNOWN_EXTENSIONS.has(ext)) report(file, 0, `unrecognised file type ".${ext}"`);
+  const reviewed = REVIEWED_WINDOWS_FILES.has(file);
+
+  if (!KNOWN_EXTENSIONS.has(ext) && !reviewed) report(file, 0, `unrecognised file type ".${ext}"`);
   if (ext === "" && !ALLOWED_NO_EXTENSION.has(base) && !file.startsWith(".husky/") && !binary) {
     report(file, 0, "extensionless file in the repo; scripts must have a .js/.mjs/.sh extension");
   }
@@ -132,7 +140,10 @@ function checkFile({ file, content }, report) {
   ) {
     report(file, 0, `.${ext} file contains JavaScript`);
   }
-  if (binary) return;
+  if (binary) {
+    if (reviewed) report(file, 0, "is no longer a text file");
+    return;
+  }
 
   const text = content.toString();
   KNOWN_INDICATORS.forEach((pattern) => {
@@ -140,7 +151,7 @@ function checkFile({ file, content }, report) {
       report(file, 0, `matches a known malware indicator (${pattern.source})`);
   });
 
-  if (!CODE_EXTENSIONS.has(ext)) return;
+  if (!CODE_EXTENSIONS.has(ext) && !reviewed) return;
   if (base === "package-lock.json" || base.endsWith(".min.js")) return;
 
   text.split("\n").forEach((line, index) => {
