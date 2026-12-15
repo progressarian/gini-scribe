@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { TESTS_DUE } from "../../../shared/testsDue.js";
 import { machineFor, machinesOnBillLine } from "../../../shared/machineStages.js";
 import { isLiveBillItem } from "./patientBill.js";
+import { getBookedWithoutVisit } from "./bookedForDay.js";
 import { getMachines } from "./machineCatalog.js";
 import { orderTests } from "./moStation.js";
 import { ONLINE_VISIT_SQL } from "./rxFollowups.js";
@@ -324,17 +325,20 @@ export async function getBillTestsDue(visitId, db = pool) {
 }
 
 export async function getDayTestsDue(visitDate, db = pool) {
-  const { rows: visits } = await db.query(
+  const { rows: onFloor } = await db.query(
     `SELECT ${VISIT_COLUMNS("v")}, v.current_status AS status,
             v.appointment_time::text AS appointment_time,
-            p.name, p.file_no, p.phone
+            p.name, p.file_no, p.phone, COALESCE(doc.name, a.doctor_name) AS doctor
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
+       LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
+       LEFT JOIN appointments a ON a.id = v.appointment_id
       WHERE v.visit_date = $1::date
         AND v.current_status NOT IN (${NOT_COMING.map((s) => `'${s}'`).join(", ")})
         AND NOT COALESCE(p.is_blocked, FALSE)`,
     [visitDate],
   );
+  const visits = [...onFloor, ...(await getBookedWithoutVisit(visitDate, db))];
   const due = await dueForVisits(db, visits);
   const withDue = visits.filter((v) => due.get(String(v.id))?.length);
   const onBill = withDue.length
@@ -346,11 +350,12 @@ export async function getDayTestsDue(visitDate, db = pool) {
     : new Map();
   const patients = withDue
     .map((v) => ({
-      visitId: v.id,
+      visitId: v.booking_only ? null : v.id,
       patientId: v.patient_id,
       name: v.name,
       fileNo: v.file_no,
       phone: v.phone,
+      doctor: v.doctor || null,
       status: v.status,
       slot: v.appointment_time ? v.appointment_time.slice(0, 5) : null,
       due: notOnBill(due.get(String(v.id)), onBill.get(String(v.id))).map(

@@ -39,6 +39,7 @@ import { trackByToken } from "../services/giniflow/journey.js";
 import { getVisitTimeline } from "../services/giniflow/visitTimeline.js";
 import { getFlowReport } from "../services/giniflow/reports.js";
 import { getDayTestsDue } from "../services/giniflow/testsDue.js";
+import { exportDayTestsDue } from "../services/giniflow/testsDueExport.js";
 
 const router = Router();
 
@@ -215,6 +216,26 @@ router.get(
       res.json(await getDayTestsDue(await resolveDate(req.query.date)));
     } catch (e) {
       handleError(res, e, "Gini Flow tests due today");
+    }
+  },
+);
+
+router.get(
+  "/giniflow/tests-due/export.xlsx",
+  requireCapability(CAP.GINIFLOW_BOARD),
+  validateQuery(giniflowDateQuerySchema),
+  async (req, res) => {
+    try {
+      const { buffer, fileName } = await exportDayTestsDue(await resolveDate(req.query.date));
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+      res.setHeader("Cache-Control", "no-store");
+      res.send(Buffer.from(buffer));
+    } catch (e) {
+      handleError(res, e, "Gini Flow tests due export");
     }
   },
 );

@@ -1666,6 +1666,35 @@
 .gf .drawer.td-drawer.open {
   right: 0;
 }
+.gf .td-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bd);
+  flex-shrink: 0;
+}
+.gf .td-tools .rbtn:focus-visible {
+  outline: 2px solid var(--tl);
+  outline-offset: 1px;
+}
+.gf .td-tools .rbtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.gf .td-tools .sd-filter {
+  width: 200px;
+}
+.gf .td-download {
+  margin-left: auto;
+}
+.gf .td-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--red);
+}
 .gf .td-body {
   flex: 1;
   min-height: 0;
