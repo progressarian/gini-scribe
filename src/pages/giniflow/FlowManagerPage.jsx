@@ -61,10 +61,12 @@ import { dayClock } from "../../lib/giniflowTime";
 import useDebounced from "../../hooks/useDebounced";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import StationDateFilter from "../../components/giniflow/StationDateFilter";
 import TokenChip from "../../components/giniflow/TokenChip";
 import TokenQueue from "../../components/giniflow/TokenQueue";
 import AnchoredPopover from "../../components/ui/AnchoredPopover";
 import { lastDoneText } from "../../lib/testsDueText.js";
+import { downloadFile } from "../../lib/downloadBlob.js";
 import {
   Activity,
   ArrowLeft,
@@ -73,6 +75,7 @@ import {
   ChartColumn,
   Check,
   Circle,
+  Download,
   CreditCard,
   Droplet,
   EllipsisVertical,
@@ -1215,10 +1218,36 @@ function TokenDrawer({ open, date, onClose }) {
   );
 }
 
-function TestsDueDrawer({ open, data, isLoading, isError, onClose }) {
+function TestsDueDrawer({ open, boardDate, today, onClose }) {
   const panelRef = useRef(null);
   useDismissable(open, onClose, panelRef);
+  const [date, setDate] = useState(boardDate);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setDate(boardDate);
+    setDownloadError("");
+  }, [open, boardDate]);
+  const query = useGiniflowTestsDue(date === today ? null : date, open);
+  const data = query.data?.date === date ? query.data : null;
+  const isError = query.isError && !data;
   const patients = data?.patients || [];
+
+  const download = async () => {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      await downloadFile(
+        `/api/giniflow/tests-due/export.xlsx?date=${date}`,
+        `tests-due-${date}.xlsx`,
+      );
+    } catch {
+      setDownloadError("Could not download the Excel file. Try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
   return (
     <div
       className={`drawer td-drawer${open ? " open" : ""}`}
@@ -1231,7 +1260,8 @@ function TestsDueDrawer({ open, data, isLoading, isError, onClose }) {
       <div className="dr-hd tq-drawer__hd">
         <div>
           <div className="dr-title" id="td-drawer-title">
-            Tests due — {patients.length} {patients.length === 1 ? "patient" : "patients"}
+            Tests due
+            {data && ` — ${patients.length} ${patients.length === 1 ? "patient" : "patients"}`}
           </div>
           <div className="dr-sub">
             VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk
@@ -1242,20 +1272,53 @@ function TestsDueDrawer({ open, data, isLoading, isError, onClose }) {
           Close
         </button>
       </div>
+      <div className="td-tools">
+        <StationDateFilter
+          date={date === today ? null : date}
+          today={today}
+          latest={null}
+          label="Visit date"
+          inline
+          onDate={(day) => {
+            setDownloadError("");
+            setDate(day);
+          }}
+        />
+        {date !== today && (
+          <button type="button" className="rbtn" onClick={() => setDate(today)}>
+            Today
+          </button>
+        )}
+        <button
+          type="button"
+          className="rbtn td-download"
+          disabled={!patients.length || downloading}
+          onClick={download}
+        >
+          <Ico icon={Download} size={13} /> {downloading ? "Downloading…" : "Download Excel"}
+        </button>
+        {downloadError && (
+          <p className="td-error" role="alert">
+            {downloadError}
+          </p>
+        )}
+      </div>
       <div className="dr-body td-body">
-        {open && isLoading && !data && <p className="td-empty">Loading tests due…</p>}
-        {open && isError && !data && (
+        {open && !data && !isError && <p className="td-empty">Loading tests due…</p>}
+        {open && isError && (
           <p className="td-empty" role="alert">
             Could not load the tests due. They load again in two minutes.
           </p>
         )}
         {open && data && !patients.length && (
-          <p className="td-empty">No patient today has a VPT, ABI, Fundus or Echo due.</p>
+          <p className="td-empty">
+            No patient booked for this date has a VPT, ABI, Fundus or Echo due.
+          </p>
         )}
         {open && patients.length > 0 && (
           <ul className="td-list">
             {patients.map((patient) => (
-              <li key={patient.visitId} className="td-row">
+              <li key={patient.visitId || patient.patientId} className="td-row">
                 <div className="td-row__head">
                   <span className="td-slot">{patient.slot || "—"}</span>
                   <span className="td-name">{patient.name}</span>
@@ -1271,6 +1334,7 @@ function TestsDueDrawer({ open, data, isLoading, isError, onClose }) {
                       <a href={`tel:${patient.phone}`}>{patient.phone}</a>
                     </>
                   ) : null}
+                  {patient.doctor ? ` · ${patient.doctor}` : null}
                 </div>
                 <ul className="td-tests">
                   {patient.due.map((test) => (
@@ -2599,9 +2663,8 @@ export default function FlowManagerPage() {
       {testsDueOpen && <div className="drawer-backdrop" onClick={() => setTestsDueOpen(false)} />}
       <TestsDueDrawer
         open={testsDueOpen}
-        data={testsDueQuery.data}
-        isLoading={testsDueQuery.isLoading}
-        isError={testsDueQuery.isError}
+        boardDate={date || istDay}
+        today={istDay}
         onClose={() => setTestsDueOpen(false)}
       />
       {canToken && (
