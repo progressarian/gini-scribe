@@ -1,5 +1,10 @@
 import { skipsChiefStop } from "./journey.js";
-import { AUTO_LAB_BILLING_SQL, CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
+import {
+  AUTO_LAB_BILLING_SQL,
+  CHECKED_IN_SQL,
+  RECENT_CONSULT_SQL,
+  PRIOR_VISITS_SQL,
+} from "./stepSql.js";
 import pool from "../../config/db.js";
 import { advanceStatus, returnToQueue, budgetColour, IST_TODAY } from "./statusEngine.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
@@ -81,11 +86,7 @@ const QUEUE_SQL = (visits) => `
        WHERE e.visit_id = v.id AND ${WAIT_SINCE_SQL("e", "v")}
        ORDER BY occurred_at DESC, id DESC LIMIT 1
     ) last_ev ON TRUE
-    LEFT JOIN LATERAL (
-      SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-       WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
     LEFT JOIN LATERAL (
       SELECT a.biomarkers FROM appointments a WHERE a.id = v.appointment_id
     ) bio ON TRUE
@@ -369,11 +370,7 @@ export async function getVitalsPatient(visitId, db = pool) {
           WHERE e.visit_id = v.id AND ${JOURNEY_START_SQL("e.status")}
           ORDER BY occurred_at DESC LIMIT 1
        ) arrived ON TRUE
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-          WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-            AND pa.status = 'completed'
-       ) seq ON TRUE
+       CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
       WHERE v.id = $1`,
     [visitId],
   );

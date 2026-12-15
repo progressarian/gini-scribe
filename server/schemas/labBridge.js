@@ -36,6 +36,7 @@ export const labBridgeResultsSchema = z.object({
     .string()
     .regex(IDEMPOTENCY_KEY_PATTERN, "Idempotency key is 8–128 safe characters"),
   analyzerId: z.number().int().positive(),
+  listenOnly: z.boolean().default(false),
   sample: z.object({
     sampleId: z.string().trim().min(1).max(40),
     qc: z.boolean(),
@@ -57,6 +58,7 @@ export const labBridgeHeartbeatSchema = z.object({
         id: z.number().int().positive(),
         linkState: z.enum(LINK_STATES),
         lastMessageAt: z.string().datetime({ offset: true }).nullable().optional(),
+        discarded: z.number().int().min(0).default(0),
       }),
     )
     .max(50),
@@ -102,6 +104,13 @@ export const labAnalyzerSaveSchema = z
     expectedUpdatedAt: stamp.optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.mode === ANALYZER_MODE.LISTEN && value.transport !== TRANSPORT.SERIAL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["mode"],
+        message: "Listen only needs a serial tap cable",
+      });
+    }
     if (value.transport === TRANSPORT.SERIAL) {
       for (const key of ["baud", "dataBits", "parity", "stopBits"]) {
         if (value[key] === null || value[key] === undefined) {

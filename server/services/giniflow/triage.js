@@ -17,7 +17,7 @@ import { IST_TODAY } from "./statusEngine.js";
 import { columnReady } from "../slots/readiness.js";
 import { applyTrendBiomarkers, loadTrendSources } from "../opdBiomarkers.js";
 import { reassignConsultant } from "./reassign.js";
-import { RECENT_CONSULT_SQL } from "./stepSql.js";
+import { RECENT_CONSULT_SQL, PRIOR_VISITS_SQL } from "./stepSql.js";
 import { STABILITY_RECENT_MONTHS, stabilityOf } from "../../../shared/biomarkerClassify.js";
 
 // The day BEFORE the day: are the reports in, what do the numbers say, who
@@ -291,15 +291,7 @@ const DAY_SQL = `
     LEFT JOIN doctors rxm    ON rxm.id    = v.rx_mo_id
     LEFT JOIN doctors setter ON setter.id = v.category_set_by
     LEFT JOIN appointments a ON a.id = v.appointment_id
-    LEFT JOIN LATERAL (
-      -- The patient's real visit sequence: giniflow_visits alone would always
-      -- say 1, exactly as the board's own query notes.
-      SELECT COUNT(*)::int + 1 AS visit_number
-        FROM appointments pa
-       WHERE pa.patient_id = v.patient_id
-         AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
     LEFT JOIN LATERAL (
       -- The previous reading the "rising / improving" test needs. The same
       -- lookup the consult screen does, so both compare against the same visit.

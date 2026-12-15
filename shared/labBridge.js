@@ -1,5 +1,6 @@
 export const ANALYZER_MODE = Object.freeze({
   OFF: "off",
+  LISTEN: "listen",
   RESULTS_ONLY: "results_only",
   HOST_QUERY: "host_query",
 });
@@ -7,9 +8,14 @@ export const ANALYZER_MODE = Object.freeze({
 export const ANALYZER_MODE_OPTIONS = Object.freeze([
   { value: ANALYZER_MODE.OFF, label: "Off", hint: "The bridge leaves the line closed" },
   {
+    value: ANALYZER_MODE.LISTEN,
+    label: "Listen only (testing)",
+    hint: "Hears a copy on a tap cable and never replies. Values are view only",
+  },
+  {
     value: ANALYZER_MODE.RESULTS_ONLY,
     label: "Results only",
-    hint: "Results come in; orders are typed on the analyzer",
+    hint: "Scribe is the only program on this line. Results come in; orders are typed on the analyzer",
   },
   {
     value: ANALYZER_MODE.HOST_QUERY,
@@ -47,6 +53,14 @@ export const RESULT_STATUS = Object.freeze({
   VERIFIED: "verified",
   REJECTED: "rejected",
   UNMATCHED: "unmatched",
+  OBSERVED: "observed",
+});
+
+export const COMPARISON = Object.freeze({
+  MATCH: "match",
+  DIFFERENT: "different",
+  WAITING: "waiting",
+  NOT_MATCHED: "not_matched",
 });
 
 export const BRIDGE_KEY_HEADER = "x-bridge-key";

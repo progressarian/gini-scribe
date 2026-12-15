@@ -347,6 +347,8 @@ that is ordered on the tube, and goes to the unmatched queue if none or several 
 
 **3.5 Lab Bridge service on the lab PC (8 days)**
 
+**Status (2026-12-15): built in `lab-bridge/src/bridge/`, with no npm dependencies. Differences from the list below: results wait in an outbox of files instead of SQLite, Windows serial goes through PowerShell, a startup task replaces NSSM, and a failed live order lookup is answered "no order" because the order cache is not built yet. Listen only mode and setup: `docs/gini-flow/105-LAB-BRIDGE-LISTEN-ONLY.md`.**
+
 - [ ] The local config holds only the Scribe URL + bridge key. The analyzer list is **pulled from Scribe** every 1–2 minutes, with a cached copy for starting while offline
 - [ ] **Hot reload** on a `config_version` change: open, close or restart only the analyzers that changed, never cutting a transfer mid-message. An unknown driver is skipped and reported, not a crash
 - [ ] Transports (serialport, TCP); `mode` respected

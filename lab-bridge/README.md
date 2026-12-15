@@ -2,8 +2,7 @@
 
 Connects the lab analyzers to Gini Scribe. It speaks ASTM E1381 (link layer) and E1394 (records)
 to each analyzer, asks Scribe which tests a tube needs, and sends the results back. The plan is in
-the repo-root `plan.md`; this package is Phase 2 (protocol library and simulator). The bridge
-service that runs on the lab PC is Phase 3.
+the repo-root `plan.md`; setup on the lab PC is in `docs/gini-flow/105-LAB-BRIDGE-LISTEN-ONLY.md`.
 
 It has no npm dependencies.
 
@@ -19,10 +18,30 @@ npm test
 | `src/astm/frame.js`   | Checksum; build, split (240 bytes, ETB/ETX) and read frames; frame numbers 1–7 then 0                  |
 | `src/astm/records.js` | Delimiters from the H record; fields, components, repeats, escapes; message tree                       |
 | `src/astm/link.js`    | E1381 state machine over any duplex stream: ENQ/ACK/NAK/EOT, 15 s timeouts, 6 retries, contention      |
+| `src/astm/tap.js`     | Listen-only receiver: reads the analyzer's side of a conversation and never sends                      |
+| `src/bridge/`         | The program that runs on the lab PC                                                                    |
 | `src/drivers/`        | Driver registry. `cobas` serves the c 311 and e 411 ("cobas type" host format)                         |
 | `src/host/session.js` | Host side: answers queries within a time limit, drops replies the analyzer cancelled, hands results on |
 | `src/sim/`            | Simulated analyzer, an in-memory cable that can corrupt bytes or be unplugged, and a CLI               |
 | `test/fixtures/`      | The Roche manuals' worked examples, used for byte-for-byte checks                                      |
+
+## Bridge program
+
+`src/bridge/cli.js` has three commands: `ports` and `check` open no port, `run` starts the bridge.
+`config.json` (written by the Windows app) holds the Scribe address, the key, `allowedPorts` and
+`mode`; everything else comes from Scribe every minute. `mode` is `read_only` by default, which turns
+every analyzer into a listener whatever Scribe says; `full` follows Scribe.
+
+- **Listen only** uses `src/astm/tap.js`, which has no way to send. **Results only** and
+  **Host query** use `AstmLink`, which replies to the analyzer.
+- Every adjustable value is listed once in `src/bridge/settings.js` with its default and limits; the
+  Windows app builds its Settings tab from `cli.js settings`. `src/bridge/lineOverrides.js` holds the
+  connection values changed on the PC.
+- Results are saved in `data/outbox` before they are sent, and kept until Scribe accepts them.
+- On Windows the COM port is opened by `serial-port.ps1` (built-in .NET); on Linux by `socat`.
+- `node scripts/package-windows.mjs` builds `dist/GiniLabBridge-Setup-<version>.exe` with Docker:
+  the window (`windows/GiniLabBridge.cs`), the startup task (`windows/service.ps1`) and the
+  installer (`windows/installer.nsi`).
 
 ## Driver contract
 

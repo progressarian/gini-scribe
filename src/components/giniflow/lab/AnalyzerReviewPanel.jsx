@@ -10,6 +10,9 @@ import {
   useRetryUnmatchedResults,
   useVerifyAnalyzerResults,
 } from "../../../queries/hooks/useLabAnalyzers";
+import { ANALYZER_MODE } from "../../../../shared/labBridge";
+import AnalyzerTestingView from "./AnalyzerTestingView";
+import { istToday, time, valueText } from "./analyzerDisplay";
 import "./AnalyzerReviewPanel.css";
 
 const FLAG = {
@@ -39,18 +42,6 @@ const LINK = {
   off: "Line closed",
 };
 
-const time = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "—";
-
-const valueText = (r) => `${r.comparator || ""}${r.value ?? "—"}`;
-const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 const errorOf = (e, fallback) => e?.response?.data?.error || fallback;
 
 function FlagPill({ result }) {
@@ -329,15 +320,22 @@ function BenchStatus() {
   return (
     <ul className="arv-bench" aria-label="Analyzer connections">
       {bench.map((a) => {
-        const ok = a.bridgeOnline && a.linkState === "connected";
+        const listening = a.mode === ANALYZER_MODE.LISTEN;
+        const ok =
+          a.bridgeOnline &&
+          (a.linkState === "connected" || (listening && a.linkState === "listening"));
+        const state = listening && ok ? "Listening only (testing)" : LINK[a.linkState];
         return (
           <li key={a.id} className={ok ? "arv-bench--ok" : "arv-bench--bad"}>
             <strong>{a.name}</strong>
-            <span>
-              {a.bridgeOnline ? LINK[a.linkState] || "No report yet" : `${a.bridgeName} offline`}
-            </span>
+            <span>{a.bridgeOnline ? state || "No report yet" : `${a.bridgeName} offline`}</span>
             <span className="arv-muted">Last result: {time(a.lastMessageAt)}</span>
             {a.unsent ? <span className="arv-alarm">{a.unsent} could not be sent</span> : null}
+            {a.missed ? (
+              <span className="arv-alarm">
+                {a.missed} message{a.missed === 1 ? "" : "s"} missed since the bridge started
+              </span>
+            ) : null}
           </li>
         );
       })}
@@ -516,8 +514,19 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         >
           QC
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "testing"}
+          className={`st-tab${mode === "testing" ? " on" : ""}`}
+          onClick={() => setMode("testing")}
+        >
+          Testing
+        </button>
       </div>
-      {mode === "qc" ? (
+      {mode === "testing" ? (
+        <AnalyzerTestingView busy={busy} onRetry={onRetry} />
+      ) : mode === "qc" ? (
         <QcView />
       ) : isLoading ? (
         <div className="empty-note">Loading analyzer results…</div>

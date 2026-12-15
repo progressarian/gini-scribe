@@ -13,6 +13,7 @@ import {
   retryUnmatched,
   verifyResults,
 } from "../services/labBridge/review.js";
+import { testingResults } from "../services/labBridge/testing.js";
 
 const router = express.Router();
 const BASE = "/lab-analyzer-review";
@@ -67,14 +68,19 @@ router.post(
   route("Analyzer retry", () => retryUnmatched()),
 );
 
+const dayAndAnalyzer = (req) => ({
+  analyzerId: optionalId(req.query.analyzer),
+  date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || "") ? req.query.date : istToday(),
+});
+
 router.get(
   `${BASE}/qc`,
-  route("Analyzer QC", (req) =>
-    qcResults({
-      analyzerId: optionalId(req.query.analyzer),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || "") ? req.query.date : istToday(),
-    }),
-  ),
+  route("Analyzer QC", (req) => qcResults(dayAndAnalyzer(req))),
+);
+
+router.get(
+  `${BASE}/testing`,
+  route("Analyzer testing", (req) => testingResults(dayAndAnalyzer(req))),
 );
 
 export default router;

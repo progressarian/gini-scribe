@@ -1,3 +1,4 @@
+import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { WITHIN3_VISIT_TYPE } from "../../../shared/slotCapacity.js";
 
 export const AUTO_LAB_BILLING_SQL = (step) =>
@@ -91,3 +92,18 @@ export const RECENT_CONSULT_SQL = (v) =>
         FROM appointments ba
        WHERE ba.id = ${v}.appointment_id
          AND LOWER(BTRIM(COALESCE(ba.visit_type, ''))) = '${WITHIN3_VISIT_TYPE}'))`;
+
+export const PRIOR_VISITS_SQL = (v) => `
+  (SELECT COUNT(*)::int
+     FROM (SELECT pc.visit_date::date AS day
+             FROM consultations pc
+            WHERE pc.patient_id = ${v}.patient_id
+              AND pc.visit_date < ${v}.visit_date
+              AND COALESCE(pc.visit_type, '') <> 'LAB'
+            UNION
+           SELECT pa.appointment_date::date
+             FROM appointments pa
+            WHERE pa.patient_id = ${v}.patient_id
+              AND pa.appointment_date < ${v}.visit_date
+              AND pa.status IN ('completed', 'seen')
+              AND COALESCE(pa.doctor_name, '') <> '${LAB_ONLY_DOCTOR}') prior_days)`;

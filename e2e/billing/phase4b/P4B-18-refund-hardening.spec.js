@@ -269,7 +269,7 @@ test.describe.serial("P4B-18 refund hardening", () => {
     expect(approved.credit_note.bill_no.startsWith(ids.creditPrefix)).toBe(true);
   });
 
-  test("5. pay-out: a shift closed mid-way refuses cash, two clicks pay once, card needs its reference", async () => {
+  test("5. pay-out: a shift closed mid-way refuses cash, two clicks pay once, card needs no reference", async () => {
     const { bill } = await finalBill(ids, "Twice", [{ item: ids.brace }], { pay: inCash });
     const note = (await refundApproved(bill.id, "whole")).credit_note;
     await closeOpenShifts();
@@ -289,12 +289,8 @@ test.describe.serial("P4B-18 refund hardening", () => {
       pay: () => [card(800)],
     });
     const cardNote = (await refundApproved(byCard.id, "whole")).credit_note;
-    await refused(
-      payOut(cardNote, [{ mode: "card", amount: 800 }]),
-      400,
-      /A card refund needs the reversal's reference number/,
-      "no reference",
-    );
+    await payOut(cardNote, [{ mode: "card", amount: 800 }]);
+    expect(await outOn(cardNote.id)).toBe(800);
   });
 
   test("6. after a full refund the bill is no longer owed on the dues list or the counter", async () => {

@@ -4,7 +4,6 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { one, query } from "../helpers/db.mjs";
 import { financialYearOf } from "../../shared/billingVocab.js";
 import { assertTestDatabase } from "../setup/guard.mjs";
-import { pickOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -262,18 +261,13 @@ test.describe("PH30 pharmacy counter bills", () => {
     expect(short.status()).toBe(409);
     expect((await short.json()).error).toContain("₹26.00 is still to be collected");
 
-    const noRef = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/finalise`, {
-      data: { version: bill.version, payments: [{ mode: "upi", amount: 86, upi_app: "paytm" }] },
-    });
-    expect(noRef.status()).toBe(400);
-
     const before = { later: await units(later), soon: await units(soon), pen: await units(strips) };
     const done = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/finalise`, {
       data: {
         version: bill.version,
         payments: [
           { mode: "cash", amount: 60 },
-          { mode: "upi", amount: 26, reference: "UPI123", upi_app: "paytm" },
+          { mode: "upi", amount: 26, reference: null },
         ],
       },
     });
@@ -286,6 +280,7 @@ test.describe("PH30 pharmacy counter bills", () => {
       ["cash", "60.00"],
       ["upi", "26.00"],
     ]);
+    expect(bill.payments.map((p) => p.reference)).toEqual([null, null]);
     for (const p of bill.payments) expect(p.receipt_no).toMatch(/^PHR/);
 
     expect(await units(later)).toBe(before.later - 10);
@@ -467,14 +462,13 @@ test.describe("PH30 pharmacy counter bills", () => {
     await page.getByRole("button", { name: "Split payment" }).click();
     const upi = page.getByRole("group", { name: "Payment 2" });
     await expect(upi.getByLabel("Amount (₹)")).toHaveValue("48.00");
-    await pickOption(upi, "UPI app", "BharatPe (QR)");
-    await upi.getByLabel("Reference").fill("UTR778899");
+    await expect(upi.getByLabel("Reference (optional)")).toHaveValue("");
     await expect(page.getByText("Payments match the bill total")).toBeVisible();
 
     await page.getByRole("button", { name: "Finalise and collect ₹98.00" }).click();
     const confirm = page.getByRole("dialog").filter({ hasText: "Finalise this bill?" });
     await expect(confirm).toContainText("Cash ₹50.00");
-    await expect(confirm).toContainText("UPI ₹48.00 (UTR778899)");
+    await expect(confirm).toContainText("UPI ₹48.00");
     await confirm.getByRole("button", { name: "Finalise bill" }).click();
 
     await expect(page.getByRole("heading", { name: /Bill PH/ })).toBeVisible();

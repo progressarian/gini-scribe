@@ -150,6 +150,19 @@ export function useAnalyzerQc({ analyzerId, date }) {
   });
 }
 
+export function useAnalyzerTesting({ analyzerId, date }) {
+  return useQuery({
+    queryKey: [...LAB_REVIEW_KEY, "testing", analyzerId || "all", date],
+    queryFn: async () =>
+      (
+        await api.get(`${REVIEW}/testing`, {
+          params: { date, ...(analyzerId ? { analyzer: analyzerId } : {}) },
+        })
+      ).data,
+    refetchInterval: REVIEW_REFRESH_MS,
+  });
+}
+
 function useReviewWrite(request) {
   const queryClient = useQueryClient();
   return useMutation({

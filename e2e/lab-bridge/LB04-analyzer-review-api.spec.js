@@ -25,7 +25,7 @@ async function upload(sampleId, entries, extra = {}) {
       sample: {
         sampleId,
         qc: false,
-        reportedAt: "2026-12-09T11:00:00",
+        reportedAt: `${new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)}T11:00:00`,
         results: entries.map(([code, value, more = {}]) => ({
           code,
           value,

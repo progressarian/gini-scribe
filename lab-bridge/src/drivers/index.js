@@ -1,3 +1,4 @@
+import { createBioradDriver } from "./biorad.js";
 import { createCobasDriver } from "./cobas.js";
 import { createSysmexDriver } from "./sysmex.js";
 
@@ -30,6 +31,7 @@ export const listDrivers = () => [...factories.keys()];
 
 registerDriver("cobas", createCobasDriver);
 registerDriver("sysmex", createSysmexDriver);
+registerDriver("biorad", createBioradDriver);
 
 export { MESSAGE_KIND, astmTimestamp } from "./cobas.js";
 export { ORDER_REPLY } from "./sysmex.js";

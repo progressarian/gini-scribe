@@ -10,7 +10,11 @@ export async function recordHeartbeat(bridgeId, beat, db = pool) {
       bridgeId,
       beat.version,
       beat.drivers,
-      { configVersion: beat.configVersion, outbox: beat.outbox ?? null },
+      {
+        configVersion: beat.configVersion,
+        outbox: beat.outbox ?? null,
+        discarded: Object.fromEntries(beat.analyzers.map((a) => [a.id, a.discarded])),
+      },
     ],
   );
   if (beat.analyzers.length) {
