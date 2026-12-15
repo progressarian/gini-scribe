@@ -45,6 +45,7 @@ import {
   QUEUE_TOKEN_SQL,
   FIRST_CHECK_IN_SQL,
   RECENT_CONSULT_SQL,
+  PRIOR_VISITS_SQL,
 } from "./stepSql.js";
 import { holdsForVisits } from "./coordinatorHold.js";
 import { journeyProgress } from "../../../shared/journeyOrder.js";
@@ -288,15 +289,7 @@ const BOARD_SQL = `
     -- for a patient with an ECG and an X-Ray still to do is a different answer
     -- (29-RECEPTION-JOURNEY-PLAN.md).
     LEFT JOIN LATERAL (${JOURNEY_STEPS_SQL("v")}) jr ON TRUE
-    LEFT JOIN LATERAL (
-      -- The patient's real visit sequence. giniflow_visits alone would always
-      -- say 1 — it has no history before today (GF-05).
-      SELECT COUNT(*)::int + 1 AS visit_number
-        FROM appointments pa
-       WHERE pa.patient_id = v.patient_id
-         AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
     LEFT JOIN LATERAL (
       -- The LAST check-in, not the first. A patient who steps out for lunch is
       -- re-checked in on HealthRay when they come back, and the total is meant

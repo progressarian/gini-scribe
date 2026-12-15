@@ -11,7 +11,12 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { advanceStatus, IST_TODAY } from "./statusEngine.js";
 import { syncLabStepsFromLab, suggestVisitType } from "./journey.js";
-import { JOURNEY_STEPS_SQL, QUEUE_TOKEN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
+import {
+  JOURNEY_STEPS_SQL,
+  QUEUE_TOKEN_SQL,
+  RECENT_CONSULT_SQL,
+  PRIOR_VISITS_SQL,
+} from "./stepSql.js";
 import { journeyProgress } from "../../../shared/journeyOrder.js";
 import { PHONE_DIGITS, toLocal10 } from "../../../shared/phone.js";
 import { searchDayVisits } from "./board.js";
@@ -935,15 +940,7 @@ export const ARRIVAL_SELECT = `
     -- 90-minute ETA against the 120 they actually need. A row in the
     -- appointments table IS a booking; a genuine walk-in arrives through the
     -- walk-in panel, which says so for itself.
-    LEFT JOIN LATERAL (
-      -- Completed visits only, the same rule the board's visit_number uses
-      -- (GF-05): a cancelled booking is not a visit the patient made, and
-      -- counting it would greet a first-timer as a follow-up.
-      SELECT COUNT(*)::int AS prior FROM appointments pa
-       WHERE pa.patient_id = v.patient_id
-         AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} AS prior) seq
     CROSS JOIN LATERAL (
       SELECT CASE
                WHEN ap.visit_type ~* '(follow|f/?u|review)' THEN TRUE

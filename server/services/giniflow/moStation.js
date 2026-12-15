@@ -47,6 +47,7 @@ import {
   QUEUE_TOKEN_SQL,
   RECENT_CONSULT_SQL,
   patientSearchParams,
+  PRIOR_VISITS_SQL,
 } from "./stepSql.js";
 import { visitsOn } from "./leftAt.js";
 import {
@@ -163,11 +164,7 @@ const QUEUE_SQL = (visits) => `
     LEFT JOIN doctors sd ON sd.id = v.assigned_sd_id
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
     LEFT JOIN appointments a ON a.id = v.appointment_id
-    LEFT JOIN LATERAL (
-      SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-       WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
     LEFT JOIN LATERAL (
       SELECT occurred_at FROM giniflow_visit_events e
        WHERE e.visit_id = v.id AND e.status = 'checked_in' ORDER BY occurred_at LIMIT 1
@@ -372,11 +369,7 @@ export async function getMoPatient(visitId, db = pool) {
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
        LEFT JOIN appointments a ON a.id = v.appointment_id
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-          WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-            AND pa.status = 'completed'
-       ) seq ON TRUE
+       CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
        LEFT JOIN LATERAL (
          SELECT occurred_at FROM giniflow_visit_events e
           WHERE e.visit_id = v.id AND e.status = 'checked_in' ORDER BY occurred_at LIMIT 1

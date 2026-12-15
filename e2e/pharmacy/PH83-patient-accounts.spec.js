@@ -129,10 +129,18 @@ test.describe("PH83 deposits, write-offs and the patient ledger", () => {
       [patient.id],
     );
     expect(payment.receipt_no).toMatch(/^PHR/);
-    const noRef = await pharmacist.post(`/api/pharmacy/accounts/${patient.id}/deposits`, {
+    const other = (
+      await (
+        await pharmacist.post("/api/pharmacy/bills/patients", {
+          data: { name: `${TAG} No Reference`, phone: `87${String(Date.now()).slice(-8)}` },
+        })
+      ).json()
+    ).patient;
+    const noRef = await pharmacist.post(`/api/pharmacy/accounts/${other.id}/deposits`, {
       data: { mode: "card", amount: 10 },
     });
-    expect(noRef.status()).toBe(400);
+    expect(noRef.status(), await noRef.text()).toBe(201);
+    expect((await noRef.json()).balance).toBe("10.00");
   });
 
   test("a bill is paid partly from the deposit, never more than what is left", async () => {

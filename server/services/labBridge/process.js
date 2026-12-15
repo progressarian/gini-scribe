@@ -1,10 +1,13 @@
 import pool from "../../config/db.js";
 import { inTransaction } from "../billing/transaction.js";
 import { catalogRowsFor, catalogTestsByIds } from "../giniflow/labCatalog.js";
+import { prepareSamples } from "../labLabels/samples.js";
+import { RESULT_STATUS } from "../../../shared/labBridge.js";
 
 const MAX_ATTEMPTS = 5;
 const SWEEP_AFTER = "2 minutes";
 const BATCH = 100;
+const OBSERVED_RETRY = "2 days";
 
 export function rangeFlag(value, range) {
   if (value === null || !range) return { flag: null, critical: false };
@@ -32,7 +35,7 @@ const measuredAt = (sample, result) =>
 
 async function loadIntake(client, intakeId) {
   const { rows } = await client.query(
-    `SELECT i.id, i.status, i.payload, i.analyzer_id, a.model_id
+    `SELECT i.id, i.status, i.payload, i.analyzer_id, i.listen_only, a.model_id
        FROM lab_bridge_intake i JOIN lab_analyzers a ON a.id = i.analyzer_id
       WHERE i.id = $1 FOR UPDATE OF i`,
     [intakeId],
@@ -97,6 +100,33 @@ async function sampleFor(client, accession) {
   return rows[0] || null;
 }
 
+async function tubeFor(client, sample) {
+  if (sample.barcodeError) return { tube: null, reason: noTubeReason(sample) };
+  const known = await sampleFor(client, sample.sampleId);
+  if (known) return { tube: known, reason: null };
+  const split = sample.sampleId.lastIndexOf("-");
+  const caseNumber = split > 0 ? sample.sampleId.slice(0, split) : null;
+  if (!caseNumber) return { tube: null, reason: noTubeReason(sample) };
+  const { rows: cases } = await client.query(
+    `SELECT case_no FROM lab_cases WHERE patient_case_no = $1 LIMIT 2`,
+    [caseNumber],
+  );
+  if (!cases.length) return { tube: null, reason: noTubeReason(sample) };
+  if (cases.length > 1) {
+    return { tube: null, reason: `Case number ${caseNumber} belongs to more than one case` };
+  }
+  try {
+    await prepareSamples({ kind: "case", caseNo: cases[0].case_no }, null, client);
+  } catch (error) {
+    if (!error.status) throw error;
+    return { tube: null, reason: error.message };
+  }
+  const tube = await sampleFor(client, sample.sampleId);
+  return tube
+    ? { tube, reason: null }
+    : { tube: null, reason: `Case ${caseNumber} has no tube with barcode ${sample.sampleId}` };
+}
+
 const scaled = (result, map) => {
   if (result.numeric === null || result.numeric === undefined) return null;
   return Number(result.numeric) * Number(map?.value_factor ?? 1);
@@ -142,7 +172,7 @@ async function insertQc(client, intake, sample, maps, ignored) {
 }
 
 async function insertPatientResults(client, intake, sample, maps, ignored) {
-  const tube = await sampleFor(client, sample.sampleId);
+  const { tube, reason: noTube } = await tubeFor(client, sample);
   const ordered = await orderedTestIds(client, tube);
   const testIds = [...new Set([...maps.values()].flat().map((m) => String(m.lab_test_catalog_id)))];
   const ranges = new Map(
@@ -165,12 +195,12 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
     if (done.has(index) || ignored.has(result.code)) continue;
     const picked = tube
       ? pickMapping(maps.get(result.code), ordered, result.code)
-      : { map: null, reason: noTubeReason(sample) };
+      : { map: null, reason: noTube };
     const { map, reason } = picked;
     const value = map ? scaled(result, map) : null;
     const range = map ? ranges.get(String(map.lab_test_catalog_id)) : null;
     const { flag, critical } = rangeFlag(result.comparator ? null : value, range);
-    if (!reason) {
+    if (!reason && !intake.listen_only) {
       await client.query(
         `UPDATE lab_analyzer_results SET status = 'superseded', updated_at = now()
           WHERE accession_no = $1 AND lab_test_catalog_id = $2 AND status = 'pending'
@@ -214,7 +244,11 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
         critical,
         result.alarms ?? [],
         Boolean(result.rerun),
-        reason ? "unmatched" : "pending",
+        intake.listen_only
+          ? RESULT_STATUS.OBSERVED
+          : reason
+            ? RESULT_STATUS.UNMATCHED
+            : RESULT_STATUS.PENDING,
         reason,
         measuredAt(sample, result),
         sample.warnings ?? [],
@@ -225,7 +259,7 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
       else pending += 1;
     }
   }
-  if (pending && tube?.lab_order_id) {
+  if (pending && tube?.lab_order_id && !intake.listen_only) {
     await client.query(
       `INSERT INTO giniflow_lab_order_events (lab_order_id, track, status, meta)
        VALUES ($1, 'analyzer', 'analyzer_result', $2)`,
@@ -302,18 +336,24 @@ export async function sweepIntake(db = pool) {
 
 export async function reresolveUnmatched({ modelId = null } = {}, db = pool) {
   const { rows } = await db.query(
-    `SELECT DISTINCT r.intake_id
+    `SELECT r.intake_id
        FROM lab_analyzer_results r JOIN lab_analyzers a ON a.id = r.analyzer_id
-      WHERE r.status = 'unmatched' AND ($1::int IS NULL OR a.model_id = $1::int)
-      ORDER BY r.intake_id LIMIT ${BATCH}`,
-    [modelId],
+      WHERE (r.status = 'unmatched'
+             OR (r.status = 'observed' AND r.map_id IS NULL
+                 AND r.created_at > now() - $2::interval))
+        AND ($1::int IS NULL OR a.model_id = $1::int)
+      GROUP BY r.intake_id
+      ORDER BY bool_or(r.status = 'unmatched') DESC, r.intake_id LIMIT ${BATCH}`,
+    [modelId, OBSERVED_RETRY],
   );
   let resolved = 0;
   for (const { intake_id: intakeId } of rows) {
     try {
       const result = await inTransaction(async (client) => {
         await client.query(
-          `DELETE FROM lab_analyzer_results WHERE intake_id = $1 AND status = 'unmatched'`,
+          `DELETE FROM lab_analyzer_results
+            WHERE intake_id = $1
+              AND (status = 'unmatched' OR (status = 'observed' AND map_id IS NULL))`,
           [intakeId],
         );
         await client.query(`UPDATE lab_bridge_intake SET status = 'received' WHERE id = $1`, [

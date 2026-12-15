@@ -8,8 +8,8 @@ const qualitativeCodes = new Set(["400"]);
 const isQualitative = (code) => qualitativeCodes.has(code);
 
 test("the registry knows cobas and refuses unknown or incomplete drivers", () => {
-  assert.deepEqual(listDrivers(), ["cobas", "sysmex"]);
-  assert.throws(() => createDriver("biorad"), /No driver named biorad/);
+  assert.deepEqual(listDrivers(), ["cobas", "sysmex", "biorad"]);
+  assert.throws(() => createDriver("abbott"), /No driver named abbott/);
   registerDriver("half", () => ({ parseQuery() {} }));
   assert.throws(() => createDriver("half"), /missing describe, buildOrderReply/);
 });

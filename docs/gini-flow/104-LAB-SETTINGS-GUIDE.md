@@ -156,21 +156,24 @@ Scribe is talking to it.
 | Section, Serial number                  | For your records                                                                                                           |
 | Connection                              | **Serial** (COM port, e.g. COM3 — from the lab PC's Device Manager) or **Network** (port number, e.g. 5000 for the Sysmex) |
 | Baud rate, Data bits, Parity, Stop bits | Must be exactly what is set on the analyzer (cobas: 9600, 8, None, 1)                                                      |
-| **Mode**                                | **Off** · **Results only** · **Host query** (see below)                                                                    |
+| **Mode**                                | **Off** · **Listen only** · **Results only** · **Host query** (see below)                                                  |
 
 The table also shows **Link** (Connected / Waiting / Disconnected) and how many results are
 **Waiting for review**.
 
 **The three modes:**
 
-| Mode         | What happens                                                                  | When to use                                                             |
-| ------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Off          | Scribe ignores this machine                                                   | New machine being set up; anything goes wrong                           |
-| Results only | The machine sends results to Scribe; tests are chosen on the machine as today | First weeks on every machine                                            |
-| Host query   | The machine also asks Scribe which tests to run on each tube                  | After a clean week of Results only, and only if the machine supports it |
+| Mode                  | What happens                                                                            | When to use                                                             |
+| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Off                   | Scribe ignores this machine                                                             | New machine being set up; anything goes wrong                           |
+| Listen only (testing) | Hears a copy on a tap cable and never replies. Values are view only, in the Testing tab | While HealthRay is still connected to that machine                      |
+| Results only          | The machine sends results to Scribe; tests are chosen on the machine as today           | First weeks on every machine                                            |
+| Host query            | The machine also asks Scribe which tests to run on each tube                            | After a clean week of Results only, and only if the machine supports it |
 
 **How to manage:**
 
+- ⚠️ **Results only** and **Host query** reply to the machine. Never use them while HealthRay is
+  connected to it; use **Listen only** (see `105-LAB-BRIDGE-LISTEN-ONLY.md`).
 - **Add analyzer** (needs a bridge first). Start it in **Off**, then **Results only** once the
   engineer has connected the cable.
 - **Edit** to change the port, line settings or mode. Scribe asks you to confirm and explains what

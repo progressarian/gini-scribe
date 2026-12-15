@@ -291,6 +291,7 @@ export async function benchStatus(db = pool) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.mode, a.link_state, a.last_seen_at, b.name AS bridge_name,
             b.last_heartbeat_at, b.heartbeat->'outbox' AS outbox,
+            (b.heartbeat->'discarded'->>a.id::text)::int AS missed,
             b.last_heartbeat_at IS NOT NULL AND b.last_heartbeat_at > now() - interval '5 minutes'
               AS bridge_online
        FROM lab_analyzers a JOIN lab_bridges b ON b.id = a.bridge_id
@@ -307,5 +308,6 @@ export async function benchStatus(db = pool) {
     linkState: row.bridge_online ? row.link_state : null,
     lastMessageAt: row.last_seen_at,
     unsent: row.outbox?.dead ?? 0,
+    missed: row.missed ?? 0,
   }));
 }

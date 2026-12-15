@@ -33,7 +33,7 @@ const EMPTY = {
   port: "",
   host: "",
   ...SERIAL_DEFAULTS,
-  mode: ANALYZER_MODE.RESULTS_ONLY,
+  mode: ANALYZER_MODE.OFF,
 };
 
 const modeLabel = (mode) => ANALYZER_MODE_OPTIONS.find((o) => o.value === mode)?.label || mode;
@@ -67,6 +67,9 @@ function problemsOf(draft, models) {
   }
   if (draft.transport === TRANSPORT.TCP_CLIENT && !draft.host.trim()) {
     problems.host = "Enter the analyzer's IP address";
+  }
+  if (draft.mode === ANALYZER_MODE.LISTEN && draft.transport !== TRANSPORT.SERIAL) {
+    problems.mode = "Listen only needs a serial tap cable. Pick Serial, or another mode";
   }
   const model = models.find((m) => String(m.id) === draft.modelId);
   if (draft.mode === ANALYZER_MODE.HOST_QUERY && model && !model.supportsHostQuery) {
@@ -221,7 +224,15 @@ function AnalyzerFields({ draft, setDraft, problems, bridges, models }) {
   );
 }
 
+const REPLYING = new Set([ANALYZER_MODE.RESULTS_ONLY, ANALYZER_MODE.HOST_QUERY]);
+
 function stopsWhat(before, after) {
+  if (REPLYING.has(after) && !REPLYING.has(before)) {
+    return "The bridge starts replying to this analyzer. Disconnect any other program from this analyzer first, HealthRay included: two programs replying on one line can lose results. New results can then be verified into patient records.";
+  }
+  if (after === ANALYZER_MODE.LISTEN) {
+    return "The bridge stops replying to this analyzer and only listens. New results are view only and cannot be verified. Another program must be connected to reply to the analyzer.";
+  }
   if (after === ANALYZER_MODE.OFF) {
     return "The bridge closes this line: no results come in and the analyzer gets no orders.";
   }

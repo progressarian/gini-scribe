@@ -11,20 +11,20 @@ Related: `plan.md` (repo root, the full plan and status), `102-LAB-SAMPLE-LABEL-
 
 ## 1. Status at a glance (2026-12-09)
 
-| Part                                                                                   | Status                                                   |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Sample labels (print at Start collection, reprint with reason)                         | Built, tested on the test DB                             |
-| ASTM protocol library, cobas + Sysmex drivers, simulators                              | Built, 71 unit tests                                     |
-| Scribe bridge API, queue jobs, review + QC screen, monitoring alerts                   | Built, e2e LB01–LB07                                     |
-| Settings → Lab (labels, sample types, bridges, models, analyzers, codes, ignored)      | Built                                                    |
-| Production: migrations `2027-02-23_lab_sample_labels.sql`, `2027-02-25_lab_bridge.sql` | Run                                                      |
-| Production: migration `2027-02-27_lab_test_sample_types.sql` (tests → tube, tube hex)  | **Not run** — needs go-ahead                             |
-| Production: cobas e 411 codes                                                          | Imported (34 links, 27 host codes)                       |
-| Production: Valkey                                                                     | `VALKEY_URL` set                                         |
-| **Lab PC program** (opens COM/TCP ports, offline outbox, Windows service)              | **Not built** (~1.5 weeks)                               |
-| **Shadow mode + daily mismatch report** for the parallel run (section 9)               | **Not built** (~2 days) — needed before the parallel run |
-| Bio-Rad D-10 driver                                                                    | Not built — spec received, decisions pending             |
-| cobas c 311 code list                                                                  | From the analyzer photos; CSV not yet made               |
+| Part                                                                                   | Status                                                                                                       |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Sample labels (print at Start collection, reprint with reason)                         | Built, tested on the test DB                                                                                 |
+| ASTM protocol library, cobas + Sysmex drivers, simulators                              | Built, 71 unit tests                                                                                         |
+| Scribe bridge API, queue jobs, review + QC screen, monitoring alerts                   | Built, e2e LB01–LB07                                                                                         |
+| Settings → Lab (labels, sample types, bridges, models, analyzers, codes, ignored)      | Built                                                                                                        |
+| Production: migrations `2027-02-23_lab_sample_labels.sql`, `2027-02-25_lab_bridge.sql` | Run                                                                                                          |
+| Production: migration `2027-02-27_lab_test_sample_types.sql` (tests → tube, tube hex)  | **Not run** — needs go-ahead                                                                                 |
+| Production: cobas e 411 codes                                                          | Imported (34 links, 27 host codes)                                                                           |
+| Production: Valkey                                                                     | `VALKEY_URL` set                                                                                             |
+| Lab PC program (serial + TCP, offline outbox, Windows startup task)                    | Built, tested on virtual serial ports; **not yet run on the lab PC**. Setup: `105-LAB-BRIDGE-LISTEN-ONLY.md` |
+| Testing beside HealthRay (Listen only mode, Testing tab)                               | Built, e2e LB08; migration `2027-03-05_lab_bridge_listen.sql` **not run** on production                      |
+| Bio-Rad D-10 driver                                                                    | Built from the spec; control IDs and HbA1c unit still to confirm                                             |
+| cobas c 311 code list                                                                  | Imported (42 links); 6 tests still have no catalogue match                                                   |
 
 Steps below marked **(when built)** describe the planned behaviour of parts that do not exist yet.
 
@@ -224,30 +224,16 @@ Write the answer per machine into the open-items table in `plan.md` before buyin
    to the Scribe URL must be open. Nothing is opened from the internet to this PC.
 6. Set the time to sync automatically (result times come from the analyzers, logs from the PC).
 
-### Step 4 — Install the Lab Bridge program **(when built)**
+### Step 4 — Install the Lab Bridge program
 
-1. Install **Node.js 20 LTS** (or use the single `.exe` build if we ship one).
-2. Copy the release folder to `C:\GiniLabBridge` (only this folder; nothing else from the repo).
-3. Create `C:\GiniLabBridge\config.json` with only two values:
-   ```json
-   { "scribeUrl": "https://<scribe-domain>", "bridgeKey": "<key from Settings → Lab → Bridges>" }
-   ```
-   Restrict the file to the bridge user (it holds the key). Everything else (which analyzers,
-   ports, modes, codes) comes from Scribe and is re-read every 1–2 minutes.
-4. `gini-lab-bridge check` — confirms it can reach Scribe, the key is valid, and each COM port
-   in Settings can be opened.
-5. Install as a Windows service with NSSM (starts on boot, restarts on crash):
-   ```bat
-   nssm install GiniLabBridge "C:\Program Files\nodejs\node.exe" "C:\GiniLabBridge\src\bridge\main.js"
-   nssm set GiniLabBridge AppDirectory C:\GiniLabBridge
-   nssm set GiniLabBridge ObjectName .\ginibridge <password>
-   nssm start GiniLabBridge
-   ```
-6. In Scribe → 🧪 Analyzer results, the status strip shows the bridge **online**.
+Run `GiniLabBridge-Setup-<version>.exe` and fill in the Gini Lab Bridge window, as described in
+`105-LAB-BRIDGE-LISTEN-ONLY.md`. Leave it in **Read only** while HealthRay is connected. Node and
+NSSM are not needed: the installer carries its own Node and adds a Windows startup task.
 
-What it keeps on the PC: an outbox of unsent results (so nothing is lost when the internet drops),
-a cache of tube → test codes for fast replies (no names), rotating logs in
-`C:\GiniLabBridge\logs`, all purged after the retention period.
+In Scribe → 🧪 Analyzer results, the status strip shows the bridge **online**.
+
+What it keeps on the PC: an outbox of unsent results (so nothing is lost when the internet drops)
+and rotating logs without patient names, in `C:\Program Files\GiniLabBridge\data`.
 
 ### Step 5 — Analyzer host settings (vendor engineer / Ritesh)
 
@@ -359,11 +345,11 @@ Alerts (bell): bridge silent > 5 min, results that could not be sent, results wa
 
 ## 14. Still to build before go-live
 
-| Item                                                                                          | Estimate    | Blocks                 |
-| --------------------------------------------------------------------------------------------- | ----------- | ---------------------- |
-| Lab PC program (serial + TCP, outbox, cache, config reload, Windows service, `check` command) | ~1.5 weeks  | Stage 4                |
-| Shadow mode + daily mismatch report                                                           | ~2 days     | Stage 5                |
-| Listen-only serial tap mode (only if a port is already in use)                                | ~2 days     | Stage 4, that machine  |
-| Bio-Rad D-10 driver (variant window, controls, unit)                                          | ~1–1.5 days | D-10                   |
-| cobas c 311 code CSV + H/I/L serum-index warnings                                             | ~0.5 day    | c 311                  |
-| Optional: on/off for the label dialog at Start collection                                     | ~0.5 day    | Stage 3 (nice to have) |
+| Item                                                      | Estimate     | Blocks                 |
+| --------------------------------------------------------- | ------------ | ---------------------- |
+| Lab PC program                                            | Done         | —                      |
+| Listen only mode + Testing tab                            | Done         | —                      |
+| Listen-only serial tap                                    | Done         | —                      |
+| Bio-Rad D-10 control IDs and unit                         | from the lab | D-10                   |
+| cobas c 311 code CSV + H/I/L serum-index warnings         | ~0.5 day     | c 311                  |
+| Optional: on/off for the label dialog at Start collection | ~0.5 day     | Stage 3 (nice to have) |

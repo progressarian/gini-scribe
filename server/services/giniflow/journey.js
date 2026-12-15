@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { AUTO_LAB_BILLING_SQL, JOURNEY_STEPS_SQL } from "./stepSql.js";
+import { AUTO_LAB_BILLING_SQL, JOURNEY_STEPS_SQL, PRIOR_VISITS_SQL } from "./stepSql.js";
 import { draftAtCheckIn, linesForOrder } from "../billing/visitLines.js";
 import { outsourcedTestNames, TEST_MATCHES_SQL } from "../billing/testMatch.js";
 import {
@@ -1058,13 +1058,9 @@ export async function checkInIn(
 export async function ensurePlan(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id, v.visit_type_id, v.current_status, v.patient_id, v.visit_date,
-            -- Completed bookings only, and never appointments.is_walkin — the
-            -- reasons are on ARRIVAL_SELECT in receptionStation.js, with the
-            -- numbers in src/lib/flowAppointmentType.js.
-            (SELECT COUNT(*)::int FROM appointments pa
-              WHERE pa.patient_id = v.patient_id
-                AND pa.appointment_date < v.visit_date
-                AND pa.status = 'completed') AS prior_visits,
+            -- Never appointments.is_walkin — the reasons are on ARRIVAL_SELECT in
+            -- receptionStation.js, with the numbers in src/lib/flowAppointmentType.js.
+            ${PRIOR_VISITS_SQL("v")} AS prior_visits,
             CASE
               WHEN a.visit_type ~* '(follow|f/?u|review)' THEN TRUE
               WHEN a.visit_type ~* '^\s*new\b' THEN FALSE

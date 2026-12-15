@@ -18,7 +18,7 @@ import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { ONLINE_CONSULT_SQL, assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
-import { CHECKED_IN_SQL, RECENT_CONSULT_SQL } from "./stepSql.js";
+import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, PRIOR_VISITS_SQL } from "./stepSql.js";
 import {
   LAB_RESULT_FOLLOW_UP_DAYS,
   TESTS_HOLD_SQL,
@@ -157,11 +157,7 @@ const QUEUE_SQL = (visits) => `
     LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
     LEFT JOIN doctors sd  ON sd.id  = v.assigned_sd_id
     LEFT JOIN appointments a ON a.id = v.appointment_id
-    LEFT JOIN LATERAL (
-      SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-       WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-         AND pa.status = 'completed'
-    ) seq ON TRUE
+    CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
     LEFT JOIN LATERAL (
       SELECT occurred_at FROM giniflow_visit_events e
        WHERE e.visit_id = v.id AND e.status = 'checked_in' ORDER BY occurred_at LIMIT 1
@@ -588,11 +584,7 @@ export async function getConsult(visitId, db = pool) {
        LEFT JOIN doctors doc ON doc.id = v.assigned_doctor_id
        LEFT JOIN doctors sd  ON sd.id  = v.assigned_sd_id
        LEFT JOIN appointments a ON a.id = v.appointment_id
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int + 1 AS visit_number FROM appointments pa
-          WHERE pa.patient_id = v.patient_id AND pa.appointment_date < v.visit_date
-            AND pa.status = 'completed'
-       ) seq ON TRUE
+       CROSS JOIN LATERAL (SELECT ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number) seq
        LEFT JOIN LATERAL (
          SELECT occurred_at FROM giniflow_visit_events e
           WHERE e.visit_id = v.id AND e.status = 'checked_in' ORDER BY occurred_at LIMIT 1

@@ -216,29 +216,23 @@ test.describe.serial("P4B-09 refund schemas and routes", () => {
     ids.upiNote = read.body;
   });
 
-  test("5. pay-out: card needs its reference, cash needs an open shift, never more than is due", async () => {
+  test("5. pay-out: UPI needs no reference, cash needs an open shift, never more than is due", async () => {
     const note = ids.upiNote;
-    const upi = (amount, reference) => ({
-      version: note.version,
-      payments: [{ mode: "upi", amount, ...(reference ? { reference } : {}) }],
-    });
-    const noRef = await payOut(note.id, upi(note.refund.due / 100));
-    expect(noRef.status).toBe(400);
-    expect(noRef.body.error).toMatch(/reference/);
+    const upi = (amount) => ({ version: note.version, payments: [{ mode: "upi", amount }] });
     const cash = await payOut(note.id, {
       version: note.version,
       payments: [{ mode: "cash", amount: 1 }],
     });
     expect(cash.status).toBe(409);
     expect(cash.body.error).toMatch(/by UPI/);
-    const tooMuch = await payOut(note.id, upi(note.refund.due / 100 + 1, `REV-${tag}`));
+    const tooMuch = await payOut(note.id, upi(note.refund.due / 100 + 1));
     expect(tooMuch.status).toBe(409);
     expect(tooMuch.body.error).toMatch(/is due back/);
-    const paid = await payOut(note.id, upi(note.refund.due / 100, `REV-${tag}`));
+    const paid = await payOut(note.id, upi(note.refund.due / 100));
     expect(paid.status, JSON.stringify(paid.body)).toBe(201);
     expect(paid.body.totals).toMatchObject({ due: 0, refunded: note.refund.due });
-    expect(paid.body.payments[0]).toMatchObject({ direction: "out", reference: `REV-${tag}` });
-    const again = await payOut(note.id, upi(1, `REV2-${tag}`));
+    expect(paid.body.payments[0]).toMatchObject({ direction: "out", reference: null });
+    const again = await payOut(note.id, upi(1));
     expect(again.status).toBe(409);
 
     await dropShifts();

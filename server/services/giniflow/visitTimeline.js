@@ -4,6 +4,7 @@
 import pool from "../../config/db.js";
 import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import { getStationTimes } from "./statusEngine.js";
+import { PRIOR_VISITS_SQL } from "./stepSql.js";
 import {
   getSlaConfig,
   budgetMap,
@@ -51,14 +52,7 @@ export async function getVisitTimeline(visitId) {
                              WHERE es.visit_id = v.id
                                AND es.created_at < vs.created_at - interval '1 second')
               ORDER BY vs.created_at LIMIT 1) AS vitals_planned_at,
-            -- The same count the board's own query uses. Counting
-            -- giniflow_visits instead made the modal say "Visit 1" beside a
-            -- card reading "Visit 3": that table has no history before the
-            -- module was switched on (GF-05).
-            (SELECT COUNT(*)::int + 1 FROM appointments pa
-              WHERE pa.patient_id = v.patient_id
-                AND pa.appointment_date < v.visit_date
-                AND pa.status = 'completed') AS visit_number
+            ${PRIOR_VISITS_SQL("v")} + 1 AS visit_number
        FROM giniflow_visits v JOIN patients p ON p.id = v.patient_id
        LEFT JOIN flow_visit_types vt ON vt.id = v.visit_type_id
       WHERE v.id = $1`,
