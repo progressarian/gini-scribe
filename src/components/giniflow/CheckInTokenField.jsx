@@ -25,11 +25,13 @@ export default function CheckInTokenField({ value, onChange, error, doctorName, 
       </button>
       <span id={tipId} className="ci-token__tip" role="tooltip">
         <strong>{doctorName}’s token queue</strong>
+        <span>Enter 0 for an emergency — the patient goes to the top.</span>
         <span>The lowest token sees the Chief Endocrinologist first.</span>
         <span>The same token goes by arrival. Patients without a token follow.</span>
         <span>Optional. It is saved when you check the patient in.</span>
         <span>You can change it later on the Chief tokens tab.</span>
       </span>
+      <span className="tq-token__note">0 = emergency</span>
       <input
         id={inputId}
         type="text"

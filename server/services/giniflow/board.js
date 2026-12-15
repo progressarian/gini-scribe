@@ -6,6 +6,7 @@ import {
   BOARD_COLUMNS,
   BACK_FOR_TESTS,
   OFF_BOARD_STATUSES,
+  compareEmergency,
   queueComparator,
   columnForStatus,
   STATUS_LABEL,
@@ -1445,9 +1446,11 @@ export async function getDayBoard(visitDate, slaConfig, now = boardClock(visitDa
       avgMinutes: avg,
       hot: col.key !== "done" && !!budget && timed.length > 0 && avg > budget,
       cards:
-        col.key === "done" || SIDE_TRACK_COLUMNS.includes(col.key)
+        col.key === "done"
           ? items
-          : [...items].sort(queueComparator(col.key)),
+          : [...items].sort(
+              SIDE_TRACK_COLUMNS.includes(col.key) ? compareEmergency : queueComparator(col.key),
+            ),
     };
   });
 

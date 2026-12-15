@@ -14,6 +14,7 @@ import {
   PRIORITIES,
   PRIORITY_LABEL,
   canDropInColumn,
+  isEmergencyToken,
   queueComparator,
   CATEGORIES,
   CATEGORY_META,
@@ -572,7 +573,9 @@ function PatientCard({
     <div
       className={`pc${flagged ? " flagged" : ""}${dragging ? " dragging" : ""}${
         card.priority && card.priority !== "normal" ? ` pri-${card.priority}` : ""
-      }${canMenu && isLab && card.heldByStation ? " pc-held" : ""}`}
+      }${canMenu && isLab && card.heldByStation ? " pc-held" : ""}${
+        isEmergencyToken(card.token) ? " pc-emergency" : ""
+      }`}
       data-card-id={card.id}
       draggable={draggable}
       onDragStart={(e) => {
@@ -1199,7 +1202,9 @@ function TokenDrawer({ open, date, onClose }) {
           <div className="dr-title" id="tq-drawer-title">
             Chief Endocrinologist tokens
           </div>
-          <div className="dr-sub">Lowest token is seen first; the same token goes by arrival</div>
+          <div className="dr-sub">
+            Token 0 is an emergency and goes first; then the lowest token, by arrival
+          </div>
         </div>
         <button type="button" className="tq-drawer__close" onClick={onClose}>
           Close

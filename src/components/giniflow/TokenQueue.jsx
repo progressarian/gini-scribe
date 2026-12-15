@@ -8,6 +8,7 @@ import { toast } from "../../stores/uiStore";
 import useDebounced from "../../hooks/useDebounced";
 import { useSetToken, useTokenQueue } from "../../queries/hooks/useGiniflowTokens";
 import { istClock } from "../../../shared/homeCollection.js";
+import { isEmergencyToken } from "../../../shared/giniflowStatus.js";
 import { parseToken } from "../../../shared/giniflowTokens.js";
 import RecentConsultChip from "./RecentConsultChip.jsx";
 import "./tokenQueue.css";
@@ -99,6 +100,9 @@ function TokenInput({ row }) {
           {error}
         </span>
       )}
+      {!error && !setToken.isPending && isEmergencyToken(row.token) && (
+        <span className="tq-token__emergency">Emergency</span>
+      )}
       {!error && !setToken.isPending && row.tokenShared && (
         <span className="tq-token__note">Same token — first come first</span>
       )}
@@ -107,8 +111,10 @@ function TokenInput({ row }) {
 }
 
 function TokenRow({ row, compact }) {
+  const tone =
+    row.token == null ? " tq-row--none" : isEmergencyToken(row.token) ? " tq-row--emergency" : "";
   return (
-    <tr className={row.token == null ? "tq-row tq-row--none" : "tq-row"}>
+    <tr className={`tq-row${tone}`}>
       <td className="tq-num">{row.position ?? "—"}</td>
       <td>
         <TokenInput row={row} />
@@ -240,8 +246,8 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
           : `${rows.length} patient${rows.length === 1 ? "" : "s"} · ${tokened} with a token`}
         {isFetching && !isLoading ? " · updating…" : ""}
         <span className="tq-summary__rule">
-          Lowest token sees the Chief Endocrinologist first; the same token goes by arrival.
-          Patients without a token follow.
+          Token 0 is for an emergency and goes to the top. Then the lowest token sees the Chief
+          Endocrinologist first; the same token goes by arrival. Patients without a token follow.
         </span>
       </p>
 
