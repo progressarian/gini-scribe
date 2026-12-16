@@ -56,6 +56,8 @@ const BINARY_EXTENSIONS = new Set([
 const REVIEWED_WINDOWS_FILES = new Set([
   "lab-bridge/src/bridge/serial-port.ps1",
   "lab-bridge/windows/GiniLabBridge.cs",
+  "lab-bridge/windows/Pages.cs",
+  "lab-bridge/windows/Theme.cs",
   "lab-bridge/windows/installer.nsi",
   "lab-bridge/windows/service.ps1",
 ]);
