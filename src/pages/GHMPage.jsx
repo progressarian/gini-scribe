@@ -136,8 +136,16 @@ const safeArr = (v) => (Array.isArray(v) ? v : []);
 // How loaded an arrival window already is on a row's date: booked appointments
 // in that hour plus the patients whose preferred time is that window. Shown as
 // a badge so a narrow cell truncates the time text, never the number.
-const slotCountDate = (row) =>
-  String(row?.preferred_date || row?.appointment_date || "").slice(0, 10) || null;
+const slotCountDate = (row) => {
+  const [preferred, visit, followUp] = [
+    row?.preferred_date,
+    row?.appointment_date,
+    row?.follow_up_date,
+  ].map((d) => String(d || "").slice(0, 10));
+  if (preferred) return preferred;
+  const today = todayStr();
+  return (visit < today && followUp >= today ? followUp : visit) || null;
+};
 
 const slotDoctor = (row) => row?.preferred_doctor || row?.doctor_name || "";
 
