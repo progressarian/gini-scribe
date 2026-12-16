@@ -205,7 +205,8 @@ const trimmed = (value) => String(value ?? "").trim();
 
 const SHEET_PLAN_ROW_SQL = `
   SELECT patient_id, file_no, doctor_name, preferred_doctor, preferred_time_slot,
-         preferred_date::text AS preferred_date, booking_status, call_status, status
+         preferred_date::text AS preferred_date, booking_status, call_status, status,
+         own_follow_up_date::text AS follow_up_date
     FROM appointments WHERE id = $1`;
 
 const bookedPlan = (row) => ({
@@ -226,7 +227,12 @@ export async function sheetBookingFull(appointmentId, changes, db = pool) {
   if (!current?.past || !current.patient_id) return null;
   const row = (await db.query(SHEET_PLAN_ROW_SQL, [appointmentId])).rows[0];
   const before = bookedPlan(row);
-  const after = bookedPlan({ ...row, ...changes });
+  const next = { ...row, ...changes };
+  const slotPickedForFollowUp =
+    trimmed(changes.preferred_time_slot) && !trimmed(next.preferred_date) && row.follow_up_date;
+  const after = bookedPlan(
+    slotPickedForFollowUp ? { ...next, preferred_date: row.follow_up_date } : next,
+  );
   const unchanged =
     before.live && ["doctorName", "date", "slot"].every((k) => before[k] === after[k]);
   if (!after.live || unchanged) return null;
