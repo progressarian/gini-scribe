@@ -370,6 +370,54 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
     if (process.env.DM_SHOTS)
       await page.screenshot({ path: `${process.env.DM_SHOTS}/ghm-slots.png` });
   });
+  test("13b. a past walk-in planning the next visit is checked as a follow-up", async ({
+    page,
+  }) => {
+    const person = await one(
+      `INSERT INTO patients (name, file_no) VALUES ('G122 walked', 'G122-walked') RETURNING id`,
+    );
+    await query(`DELETE FROM appointments WHERE file_no = 'G122-back2' AND appointment_date = $1`, [
+      DAY,
+    ]);
+    await query(
+      `INSERT INTO appointments (patient_id, patient_name, file_no, doctor_name, appointment_date,
+                                 status, is_walkin, preferred_date, preferred_doctor)
+       VALUES ($1, 'G122 walked', 'G122-walked', $2, $3, 'completed', TRUE, $4, $5)`,
+      [person.id, doctor.name, istDay(-30), DAY, doctor.name],
+    );
+    await loginAs(page, "reception");
+    const row = page.getByRole("row").filter({ hasText: "G122 walked" });
+    await gotoReady(page, `/ghm?tab=by_date&date=${DAY}`, () => row);
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/availability/day?*", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await row.getByRole("button", { name: "Preferred time" }).click();
+    const list = page.getByRole("listbox");
+    const ten = list.getByRole("option", { name: new RegExp(`^${TEN}`) });
+    const half = list.getByRole("option", { name: new RegExp(`^${HALF}`) });
+    await expect(half).toBeDisabled();
+    release();
+    await expect(half).toBeEnabled();
+    await expect(ten).toContainText("Full (Follow-up 1/1)");
+    await expect(ten).toBeDisabled();
+    if (process.env.DM_SHOTS)
+      await page.screenshot({ path: `${process.env.DM_SHOTS}/ghm-walked.png` });
+    await half.click();
+    await expect
+      .poll(
+        async () =>
+          (
+            await query(
+              `SELECT time_slot FROM appointments WHERE file_no = 'G122-walked' AND appointment_date = $1`,
+              [DAY],
+            )
+          ).rows,
+      )
+      .toEqual([{ time_slot: HALF }]);
+  });
   test("14. GHM's Consultant slots panel shows a consultant's day with counts and limits", async ({
     page,
   }) => {
