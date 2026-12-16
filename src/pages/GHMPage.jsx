@@ -136,8 +136,16 @@ const safeArr = (v) => (Array.isArray(v) ? v : []);
 // How loaded an arrival window already is on a row's date: booked appointments
 // in that hour plus the patients whose preferred time is that window. Shown as
 // a badge so a narrow cell truncates the time text, never the number.
-const slotCountDate = (row) =>
-  String(row?.preferred_date || row?.appointment_date || "").slice(0, 10) || null;
+const slotCountDate = (row) => {
+  const [preferred, visit, followUp] = [
+    row?.preferred_date,
+    row?.appointment_date,
+    row?.follow_up_date,
+  ].map((d) => String(d || "").slice(0, 10));
+  if (preferred) return preferred;
+  const today = todayStr();
+  return (visit < today && followUp >= today ? followUp : visit) || null;
+};
 
 const slotDoctor = (row) => row?.preferred_doctor || row?.doctor_name || "";
 
@@ -208,9 +216,11 @@ const windowSlot = (daySlots, label) =>
       `${String(slotStartHour(label)).padStart(2, "0")}:00`,
   );
 
-const withFullDisabled = (options, patientSlots, current) =>
+const withFullDisabled = (options, patientSlots, current, checking) =>
   options.map((o) => {
-    const slot = o.value && o.value !== current ? windowSlot(patientSlots, o.value) : null;
+    if (!o.value || o.value === current) return o;
+    if (checking) return { ...o, disabled: true, title: "Checking free places…" };
+    const slot = windowSlot(patientSlots, o.value);
     return slot?.blocked_by === "full"
       ? { ...o, label: `${o.value} — ${slotReason(slot)}`, disabled: true }
       : o;
@@ -220,15 +230,15 @@ function RowTimeSlot({ row, daySlots, counts, ...dropdown }) {
   const [opened, setOpened] = useState(false);
   const day = slotCountDate(row);
   const upcoming = !!day && day >= todayStr();
-  const { data: patientSlots } = useDayAvailability(
+  const ownVisitUpcoming = String(row.appointment_date || "").slice(0, 10) >= todayStr();
+  const { data: patientSlots, isLoading } = useDayAvailability(
     opened && upcoming ? slotDoctor(row) : null,
     day,
     {
       patientId: row.patient_id,
       fileNo: row.file_no,
-      walkin: row.is_walkin,
-      visitType:
-        String(row.appointment_date || "").slice(0, 10) >= todayStr() ? row.visit_type : null,
+      walkin: ownVisitUpcoming && row.is_walkin,
+      visitType: ownVisitUpcoming ? row.visit_type : null,
       exclude: row.id > 0 ? row.id : null,
     },
   );
@@ -237,7 +247,12 @@ function RowTimeSlot({ row, daySlots, counts, ...dropdown }) {
     <Dropdown
       {...dropdown}
       value={current}
-      options={withFullDisabled(preferredTimeOptions(row, daySlots, counts), patientSlots, current)}
+      options={withFullDisabled(
+        preferredTimeOptions(row, daySlots, counts),
+        patientSlots,
+        current,
+        isLoading,
+      )}
       onOpen={() => setOpened(true)}
       variant="cell"
       ariaLabel="Preferred time"

@@ -243,6 +243,30 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
     expect(again.ok()).toBe(true);
   });
 
+  test("8b. with no preferred date, the follow-up date decides whether the slot is full", async () => {
+    const person = await one(
+      `INSERT INTO patients (name, file_no) VALUES ('G122 due', 'G122-due') RETURNING id`,
+    );
+    const past = await one(
+      `INSERT INTO appointments (patient_id, patient_name, file_no, doctor_name, appointment_date, status)
+       VALUES ($1, 'G122 due', 'G122-due', $2, $3, 'completed') RETURNING id`,
+      [person.id, doctor.name, istDay(-30)],
+    );
+    const pick = (slot) =>
+      reception.patch(`/api/ghm-appointments/${past.id}`, { data: { preferred_time_slot: slot } });
+    expect((await pick(TEN)).ok()).toBe(true);
+    await query(`UPDATE appointments SET own_follow_up_date = $2 WHERE id = $1`, [past.id, DAY]);
+    const call = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { call_status: "called" },
+    });
+    expect(call.ok()).toBe(true);
+    await expectFull(await pick(TEN), "follow-up");
+    const dated = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { preferred_date: DAY },
+    });
+    await expectFull(dated, "follow-up");
+  });
+
   test("9. the request routes are gone", async () => {
     for (const path of ["/api/booking-approvals", "/api/booking-approvals/count"])
       expect((await admin.get(path)).status()).toBe(404);
@@ -345,6 +369,54 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
     await expect(list.getByRole("option", { name: /^8 AM to 9 AM/ })).toHaveCount(0);
     if (process.env.DM_SHOTS)
       await page.screenshot({ path: `${process.env.DM_SHOTS}/ghm-slots.png` });
+  });
+  test("13b. a past walk-in planning the next visit is checked as a follow-up", async ({
+    page,
+  }) => {
+    const person = await one(
+      `INSERT INTO patients (name, file_no) VALUES ('G122 walked', 'G122-walked') RETURNING id`,
+    );
+    await query(`DELETE FROM appointments WHERE file_no = 'G122-back2' AND appointment_date = $1`, [
+      DAY,
+    ]);
+    await query(
+      `INSERT INTO appointments (patient_id, patient_name, file_no, doctor_name, appointment_date,
+                                 status, is_walkin, preferred_date, preferred_doctor)
+       VALUES ($1, 'G122 walked', 'G122-walked', $2, $3, 'completed', TRUE, $4, $5)`,
+      [person.id, doctor.name, istDay(-30), DAY, doctor.name],
+    );
+    await loginAs(page, "reception");
+    const row = page.getByRole("row").filter({ hasText: "G122 walked" });
+    await gotoReady(page, `/ghm?tab=by_date&date=${DAY}`, () => row);
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/availability/day?*", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await row.getByRole("button", { name: "Preferred time" }).click();
+    const list = page.getByRole("listbox");
+    const ten = list.getByRole("option", { name: new RegExp(`^${TEN}`) });
+    const half = list.getByRole("option", { name: new RegExp(`^${HALF}`) });
+    await expect(half).toBeDisabled();
+    release();
+    await expect(half).toBeEnabled();
+    await expect(ten).toContainText("Full (Follow-up 1/1)");
+    await expect(ten).toBeDisabled();
+    if (process.env.DM_SHOTS)
+      await page.screenshot({ path: `${process.env.DM_SHOTS}/ghm-walked.png` });
+    await half.click();
+    await expect
+      .poll(
+        async () =>
+          (
+            await query(
+              `SELECT time_slot FROM appointments WHERE file_no = 'G122-walked' AND appointment_date = $1`,
+              [DAY],
+            )
+          ).rows,
+      )
+      .toEqual([{ time_slot: HALF }]);
   });
   test("14. GHM's Consultant slots panel shows a consultant's day with counts and limits", async ({
     page,

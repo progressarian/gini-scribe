@@ -54,22 +54,8 @@ export function getLabSyncStatus() {
   return { ...status };
 }
 
-async function addLabStepsToJourney(patientId, caseDate, caseNo, testNames) {
-  try {
-    const { added, reopened } = await addLabStepsForArrivedLabCase(patientId, caseDate, undefined, {
-      caseNo,
-      testNames,
-    });
-    if (reopened) log("Journey", `case ${caseNo}: patient had exited — sent back for tests`);
-    else if (added.length)
-      log("Journey", `case ${caseNo}: Lab Billing added for a patient already checked in`);
-  } catch (e) {
-    log("Journey", `case ${caseNo}: could not add Lab Billing — ${e.message}`);
-  }
-}
-
 // ── Process a single case (list row) ────────────────────────────────────────
-async function processCase(listRow, { listOnly = false, pastDay = false } = {}) {
+async function processCase(listRow, { listOnly = false } = {}) {
   const caseNo = listRow.case_no;
   const patientCaseNo = listRow.patient_case_no;
   const caseUid = listRow.case_uid;
@@ -107,7 +93,17 @@ async function processCase(listRow, { listOnly = false, pastDay = false } = {}) 
     patientId = await ensureLabPatient(patient);
   }
 
-  if (!pastDay) await addLabStepsToJourney(patientId, caseDate, caseNo, testNames);
+  try {
+    const { added, reopened } = await addLabStepsForArrivedLabCase(patientId, caseDate, undefined, {
+      caseNo,
+      testNames,
+    });
+    if (reopened) log("Journey", `case ${caseNo}: patient had exited — sent back for tests`);
+    else if (added.length)
+      log("Journey", `case ${caseNo}: Lab Billing added for a patient already checked in`);
+  } catch (e) {
+    log("Journey", `case ${caseNo}: could not add Lab Billing — ${e.message}`);
+  }
 
   // LIST ONLY (39-HYBRID-FLOOR-PLAN.md §15). The anchor row and the patient
   // match above are the whole point: they are what puts the patient on the
@@ -212,7 +208,7 @@ function todayIST() {
 }
 
 // ── Main sync run ────────────────────────────────────────────────────────────
-export async function runLabSync(dateStr, { listOnly = false, pastDay = false } = {}) {
+export async function runLabSync(dateStr, { listOnly = false } = {}) {
   if (status.isRunning) {
     log("Skip", "Already running");
     return;
@@ -269,7 +265,7 @@ export async function runLabSync(dateStr, { listOnly = false, pastDay = false } 
     let errors = 0;
     for (const c of newCases) {
       try {
-        const r = await processCase(c, { listOnly, pastDay });
+        const r = await processCase(c, { listOnly });
         if (r?.written) written += r.written;
         if (r?.error) errors++;
       } catch (e) {

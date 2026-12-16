@@ -27,8 +27,6 @@ import { runDocumentRecovery } from "./documentRecovery.js";
 import { runDocumentClassification } from "./documentClassification.js";
 import { getLoginCooldownMs } from "../healthray/client.js";
 import { msUntilSyncHours, describeSyncHours } from "../healthray/syncHours.js";
-import { SYNC_EVERY_MS } from "../healthray/syncInterval.js";
-import { runHealthrayCatchup } from "./healthrayCatchup.js";
 import { BATCH_ENABLED, processBatchQueue } from "../batch/batchQueue.js";
 import { BATCH_HANDLERS } from "../batch/handlers.js";
 import { syncAppointmentsToFlow } from "../giniflow/appointmentSync.js";
@@ -43,13 +41,18 @@ const RECOVERY_INTERVAL_MS = 15 * 60 * 1000;
 const DOC_RECOVERY_INTERVAL_MS = 3 * 60 * 1000;
 const DOC_CLASSIFY_INTERVAL_MS = 10 * 60 * 1000;
 
-// HealthRay has no webhook, so each loop waits for its run to finish, then sleeps
-// before the next one — runs never stack. The gap is HEALTHRAY_SYNC_EVERY_MIN
-// (default 15): the hospital accepts a 15–20 minute delay, and a light, predictable
-// load is what we ask HealthRay to allow. Reception's refresh button covers anyone
-// who cannot wait.
-const HEALTHRAY_LOOP_MIN_BREAK_MS = SYNC_EVERY_MS;
-const HEALTHRAY_LOOP_MAX_BREAK_MS = SYNC_EVERY_MS + 60 * 1000;
+// HealthRay has no webhook, so we run a continuous loop: each iteration waits
+// for the previous sync to finish, then sleeps a short random break (10–15s)
+// before starting the next one. This gives near real-time updates without
+// stacking concurrent runs.
+// Full enrichment sync re-fans-out to every doctor AND re-fetches clinical
+// notes — by far the largest request load. It buys nothing to run this every
+// 10–15s (enrichment doesn't change that fast), and that cadence was the
+// dominant trigger of the WAF 403 IP-block. 2–3 min keeps data fresh at a
+// fraction of the volume; the tight status loop below still gives near-real-time
+// status/checkout updates.
+const HEALTHRAY_LOOP_MIN_BREAK_MS = 120 * 1000;
+const HEALTHRAY_LOOP_MAX_BREAK_MS = 180 * 1000;
 
 // Status-only loop runs much tighter (~10s) so checkout / engaged / waiting
 // transitions surface in near real-time and the prescription PDF gets pulled
@@ -59,12 +62,17 @@ const HEALTHRAY_LOOP_MAX_BREAK_MS = SYNC_EVERY_MS + 60 * 1000;
 const STATUS_LOOP_MIN_BREAK_MS = 30 * 1000;
 const STATUS_LOOP_MAX_BREAK_MS = 45 * 1000;
 
-// Lab sync keeps the same HEALTHRAY_SYNC_EVERY_MIN gap. Lab cases trickle in over
-// the day, so a slower list read costs little and keeps labapi traffic low.
-// LAB_LOOP_MIN_BREAK_MS / LAB_LOOP_MAX_BREAK_MS still override it.
-
+// Lab sync runs the same continuous-loop pattern, on a 2–3 min break. Lab cases
+// trickle in over the day (not second-by-second), and each run does real I/O —
+// fetch list + per-case detail + PDF download + Supabase upload. The old 30–40s
+// cadence meant near-continuous traffic to labapi.healthray.com from the
+// server's own IP, which reads as bot/scrape volume and repeatedly trips
+// HealthRay's WAF into a 403 IP-block (see the Lab Auth breaker). A few-minute
+// cadence keeps data fresh at a fraction of the request volume. Env-tunable so
+// ops can dial it further without a redeploy while there's no static-IP proxy
+// (the permanent fix — HEALTHRAY_PROXY_URL — is not yet provisioned).
 // Gini Flow's appointment sync reads our own Postgres, never HealthRay, so it is
-// not subject to the HealthRay interval above.
+// not subject to the WAF rate limit that keeps the HealthRay loop at 2–3 minutes.
 // 30s keeps the floor board within one HealthRay poll of the truth.
 const GINIFLOW_LOOP_BREAK_MS = Number(process.env.GINIFLOW_SYNC_BREAK_MS) || 30 * 1000;
 const GINIFLOW_WATCHDOG_MS = 5 * 60 * 1000;
@@ -80,9 +88,8 @@ const GINIFLOW_WATCHDOG_MS = 5 * 60 * 1000;
 const TRIAGE_LOOP_BREAK_MS = Number(process.env.GINIFLOW_TRIAGE_BREAK_MS) || 5 * 60 * 1000;
 const MACHINE_LOOP_BREAK_MS = Number(process.env.GINIFLOW_MACHINE_BREAK_MS) || 90 * 1000;
 
-const LAB_LOOP_MIN_BREAK_MS = Number(process.env.LAB_LOOP_MIN_BREAK_MS) || SYNC_EVERY_MS;
-const LAB_LOOP_MAX_BREAK_MS =
-  Number(process.env.LAB_LOOP_MAX_BREAK_MS) || SYNC_EVERY_MS + 60 * 1000;
+const LAB_LOOP_MIN_BREAK_MS = Number(process.env.LAB_LOOP_MIN_BREAK_MS) || 120 * 1000;
+const LAB_LOOP_MAX_BREAK_MS = Number(process.env.LAB_LOOP_MAX_BREAK_MS) || 180 * 1000;
 
 // Partial-results recovery: same continuous-loop pattern, on a 3–4 min break.
 // This loop re-polls a whole batch of "Gini Lab Partial" cases (one case_detail
@@ -201,14 +208,7 @@ function scheduleNextHealthraySync(delayMs) {
     if (pausedForSyncHours("HealthRay sync", scheduleNextHealthraySync)) return;
     const startedAt = Date.now();
     try {
-      const today = await withWatchdog(
-        syncTodayWalkingAppointments(),
-        HEALTHRAY_WATCHDOG_MS,
-        "HealthRay sync",
-      );
-      if (today?.complete) {
-        await withWatchdog(runHealthrayCatchup(), HEALTHRAY_WATCHDOG_MS, "HealthRay catch-up");
-      }
+      await withWatchdog(syncTodayWalkingAppointments(), HEALTHRAY_WATCHDOG_MS, "HealthRay sync");
     } catch (e) {
       console.error("[Cron] Scheduled sync failed:", e.message);
     }
@@ -487,7 +487,7 @@ export function startCronJobs() {
     }
   }
 
-  // ── Lab HealthRay sync (continuous loop, HEALTHRAY_SYNC_EVERY_MIN) ───────
+  // ── Lab HealthRay sync (continuous loop, 30–40s break between runs) ──────
   // Same pattern as the HealthRay appointment loop: each iteration awaits
   // the previous run, then sleeps a short randomized break before kicking
   // off the next one. This avoids stacked runs and keeps lab cases /

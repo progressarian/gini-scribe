@@ -1462,13 +1462,13 @@ function NotInScribe({ items }) {
   );
 }
 
-function NotFoundHelp({ term, notInScribe, syncEveryMin }) {
+function NotFoundHelp({ term, notInScribe }) {
   const pending = notInScribe.find((i) => matchesTerm(i, term));
   return (
     <div className="empty-note">
       {pending
         ? `${pending.name || "This patient"} (${pending.fileNo || "no UHID"}) is booked in HealthRay with ${pending.doctor || "a doctor"} at ${clock(pending.slotAt)} but has not reached Scribe yet. They appear here once the sync catches up.`
-        : `Nobody on today's list matches “${term}”. If they are booked in HealthRay for today, they appear here ${syncEveryMin ? `within about ${syncEveryMin + 5} minutes` : "once the next sync runs"}. If not, create today's visit in HealthRay first — Scribe takes patients from HealthRay's appointment list.`}
+        : `Nobody on today's list matches “${term}”. If they are booked in HealthRay for today, they appear here within about 3 minutes. If not, create today's visit in HealthRay first — Scribe takes patients from HealthRay's appointment list.`}
     </div>
   );
 }
@@ -1599,11 +1599,7 @@ export function ArrivalsTab({
 
       <NotInScribe items={notInScribe} />
       {searching && !isLoading && expected.length === 0 && onFloor.length === 0 && (
-        <NotFoundHelp
-          term={data.query}
-          notInScribe={notInScribe}
-          syncEveryMin={healthray?.syncEveryMin}
-        />
+        <NotFoundHelp term={data.query} notInScribe={notInScribe} />
       )}
 
       {journeyFor && <JourneyPanel arrival={journeyFor} onClose={() => setJourneyFor(null)} />}
@@ -1915,7 +1911,7 @@ function HealthraySync({ onNote }) {
           blocked
             ? data.blockedReason || ""
             : quiet
-              ? `No successful HealthRay sync for over ${data.staleAfterMin} minutes. New walk-ins will not appear until it recovers — tell an administrator.`
+              ? "No successful HealthRay sync for over 15 minutes. New walk-ins will not appear until it recovers — tell an administrator."
               : "Last successful sync with HealthRay"
         }
       >
