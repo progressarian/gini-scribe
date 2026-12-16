@@ -755,3 +755,36 @@
 .phb-lines td.phb-nolines-cell {
   padding: 12px;
 }
+.phb-note {
+  margin-top: 16px;
+}
+.phb-note__acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.phb-note__text {
+  margin: 12px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.phb-note__standard {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.phb-note__standard legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+.phb-note__tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}

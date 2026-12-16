@@ -235,7 +235,7 @@ const ROUTE_CAPABILITIES = [
   ],
   ["/api/pharmacy/locations", [CAP.PHARMACY_MASTER, CAP.PHARMACY_DEPT_MANAGE, CAP.PHARMACY_INDENT]],
   ["/api/pharmacy/settings", CAP.PHARMACY_MASTER],
-  ["/api/pharmacy/purchases", CAP.PHARMACY_PURCHASE],
+  ["/api/pharmacy/purchases", [CAP.PHARMACY_PURCHASE, CAP.PHARMACY_RECEIVE]],
   ["/api/pharmacy/vendor-returns", CAP.PHARMACY_PURCHASE],
   ["/api/pharmacy/adjustments", CAP.PHARMACY_STOCK_ADJUST],
   [

@@ -3,7 +3,7 @@ import { writeAudit } from "../billing/audit.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { nextNumber } from "../billing/billNumber.js";
 import { shiftForPayments } from "./paymentShift.js";
-import { DUE_SQL } from "./billDue.js";
+import { DUE_SQL, PATIENT_DUE_SQL } from "./billDue.js";
 import { toPaise, toRupees } from "../../../shared/pharmacyMoney.js";
 import { PHARMACY_SERIES } from "../../../shared/pharmacyVocab.js";
 
@@ -228,6 +228,19 @@ export async function writeOffDue(billId, input, ctx = {}, db = pool) {
   }, db);
 }
 
+async function openBills(patientId, db) {
+  const { rows } = await db.query(
+    `SELECT * FROM (
+       SELECT b.id, b.bill_no, b.bill_date, b.net_amount, ${DUE_SQL} AS due_amount
+         FROM pharmacy_bills b
+        WHERE b.patient_id = $1 AND b.bill_type = 'invoice' AND b.status = 'final'
+          AND b.pay_later AND b.paid_amount < b.net_amount) d
+      WHERE due_amount > 0 ORDER BY bill_date`,
+    [patientId],
+  );
+  return rows;
+}
+
 export async function patientAccount(patientId, db = pool) {
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.file_no, p.phone, ${BALANCE_SQL("p.id")} AS balance
@@ -259,16 +272,37 @@ export async function patientAccount(patientId, db = pool) {
      LIMIT 300`,
     [patientId],
   );
-  const { rows: open } = await db.query(
-    `SELECT * FROM (
-       SELECT b.id, b.bill_no, b.bill_date, b.net_amount, ${DUE_SQL} AS due_amount
-         FROM pharmacy_bills b
-        WHERE b.patient_id = $1 AND b.bill_type = 'invoice' AND b.status = 'final'
-          AND b.pay_later AND b.paid_amount < b.net_amount) d
-      WHERE due_amount > 0 ORDER BY bill_date`,
+  const open = await openBills(patientId, db);
+  return { ...rows[0], open_bills: open, statement };
+}
+
+export async function patientCreditNotes(patientId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT p.id, ${BALANCE_SQL("p.id")} AS balance, ${PATIENT_DUE_SQL("p.id")} AS due
+       FROM patients p WHERE p.id = $1`,
     [patientId],
   );
-  return { ...rows[0], open_bills: open, statement };
+  if (!rows.length) throw httpError(404, "Patient not found");
+  const { rows: notes } = await db.query(
+    `SELECT c.id, c.bill_no, c.bill_date, o.bill_no AS original_bill_no, c.net_amount,
+            c.paid_amount AS refunded, c.due_adjusted,
+            (SELECT pp.mode FROM pharmacy_payments pp
+              WHERE pp.bill_id = c.id AND pp.direction = 'out' LIMIT 1) AS refund_mode,
+            count(*) OVER()::int AS total
+       FROM pharmacy_bills c
+       JOIN pharmacy_bills o ON o.id = c.original_bill_id
+      WHERE c.patient_id = $1 AND c.bill_type = 'credit_note' AND c.status = 'final'
+      ORDER BY c.finalised_at DESC
+      LIMIT 10`,
+    [patientId],
+  );
+  return {
+    balance: rows[0].balance,
+    due: rows[0].due,
+    open_bills: await openBills(patientId, db),
+    total: notes[0]?.total ?? 0,
+    notes: notes.map(({ total, ...note }) => note),
+  };
 }
 
 const LEDGER_SORTS = {

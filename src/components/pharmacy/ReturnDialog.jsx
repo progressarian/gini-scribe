@@ -2,14 +2,13 @@ import { useState } from "react";
 import MasterFormDialog from "./MasterFormDialog";
 import FormField from "../ui/FormField";
 import { digitsTyped, requestErrorOf } from "../billing/format";
-import { inr, localDate, packUnits, showDate } from "./format";
+import { inr, localDate, packsText, packUnits, showDate } from "./format";
 import { toast } from "../../stores/uiStore";
 import { useCreateReturn } from "../../queries/hooks/usePharmacyBills";
 import { useReturnIndent } from "../../queries/hooks/usePharmacyDepartments";
 import { pharmacyBillTotals, pharmacyReturnAmounts } from "../../../shared/pharmacyPricing";
 import { toPaise, toRupees } from "../../../shared/pharmacyMoney";
-import { DEFAULT_UPI_APP } from "../../../shared/billingVocab";
-import { PAYMENT_MODE_LABEL, TAKE_PAYMENT_MODES } from "../../../shared/pharmacyVocab";
+import { REFUND_MODE_LABEL, RETURN_REFUND_MODES, splitUnits } from "../../../shared/pharmacyVocab";
 import { SelectInput } from "./Fields";
 
 export default function ReturnDialog({ bill, returned, onDone, onClose, indentId = null }) {
@@ -28,11 +27,12 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
   const rows = bill.lines.map((line) => {
     const before = returned[line.id] ?? 0;
     const left = line.qty_units - before;
-    const units = Number(qty[line.id] || 0);
+    const packsLeft = splitUnits(left, line.pack_size).packs;
+    const units = Number(qty[line.id] || 0) * line.pack_size;
     const expired = line.expiry_date <= today;
     const amounts =
       units > 0 && units <= left ? pharmacyReturnAmounts(line, bill, before, units) : null;
-    return { line, before, left, units, expired, amounts };
+    return { line, left, packsLeft, units, expired, amounts };
   });
   const chosen = rows.filter((r) => r.units > 0);
   const totals = pharmacyBillTotals(chosen.filter((r) => r.amounts).map((r) => r.amounts));
@@ -43,7 +43,7 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
   const problems = {};
   for (const r of chosen) {
     if (r.units > r.left)
-      problems[r.line.id] = `Only ${r.left} ${r.line.unit_label} can still be returned.`;
+      problems[r.line.id] = `Only ${packsText(r.packsLeft, r.line)} can still be returned.`;
   }
   if (!chosen.length) problems.lines = "Enter the quantity coming back for at least one medicine.";
   if (reason.trim().length < 3) problems.reason = "Say why the medicines came back.";
@@ -78,7 +78,6 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
         refund: {
           mode,
           reference: mode === "cash" ? null : reference.trim() || null,
-          upi_app: mode === "upi" ? DEFAULT_UPI_APP : null,
         },
       });
       toast(
@@ -131,7 +130,7 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.line.id} className={r.expired || !r.left ? "phs-row--out" : ""}>
+              <tr key={r.line.id} className={r.expired || !r.packsLeft ? "phs-row--out" : ""}>
                 <td data-label="Medicine">{r.line.medicine_name}</td>
                 <td data-label="Batch">
                   <span className="phv-mono">{r.line.batch_no}</span>
@@ -141,13 +140,15 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
                   {packUnits(r.line.qty_units, r.line)}
                 </td>
                 <td data-label="Can return" className="phs-num">
-                  {r.left} {r.line.unit_label}
+                  {packsText(r.packsLeft, r.line)}
                 </td>
                 <td data-label="Returning" className="phs-num">
                   {r.expired ? (
                     <span className="phs-meta">Expired</span>
-                  ) : !r.left ? (
-                    <span className="phs-meta">All returned</span>
+                  ) : !r.packsLeft ? (
+                    <span className="phs-meta">
+                      {r.left ? "Opened pack, not returnable" : "All returned"}
+                    </span>
                   ) : (
                     <div className="phb-give">
                       <input
@@ -162,6 +163,10 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
                           setQty({ ...qty, [r.line.id]: digitsTyped(e.target.value) })
                         }
                       />
+                      <span className="phs-meta">
+                        {r.line.pack_label}
+                        {r.line.pack_size > 1 ? ` of ${r.line.pack_size}` : ""}
+                      </span>
                       {errors[r.line.id] ? (
                         <small className="form-field__error" role="alert">
                           {errors[r.line.id]}
@@ -194,7 +199,7 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
               value={mode}
               disabled={confirming}
               onChange={setMode}
-              options={TAKE_PAYMENT_MODES.map((m) => ({ value: m, label: PAYMENT_MODE_LABEL[m] }))}
+              options={RETURN_REFUND_MODES.map((m) => ({ value: m, label: REFUND_MODE_LABEL[m] }))}
             />
           </FormField>
         ) : null}
@@ -215,7 +220,7 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
           ? "Nothing chosen yet"
           : [
               offDue ? `${inr(toRupees(offDue))} taken off the due` : "",
-              needsRefund ? `Refund ${inr(toRupees(refund))} by ${PAYMENT_MODE_LABEL[mode]}` : "",
+              needsRefund ? `Refund ${inr(toRupees(refund))} by ${REFUND_MODE_LABEL[mode]}` : "",
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -226,7 +231,7 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
           {chosen.length === 1 ? "" : "s"} back into {bill.location_name ?? "stock"}.
           {offDue ? ` ${inr(toRupees(offDue))} comes off what the patient owes.` : ""}
           {needsRefund
-            ? ` ${inr(toRupees(refund))} is paid back by ${PAYMENT_MODE_LABEL[mode]}.`
+            ? ` ${inr(toRupees(refund))} is paid back by ${REFUND_MODE_LABEL[mode]}.`
             : ""}{" "}
           It cannot be undone.
         </p>

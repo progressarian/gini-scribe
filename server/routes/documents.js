@@ -5,6 +5,7 @@ import { createRequire } from "module";
 import { notifyReportReadyQuietly } from "../services/patientApp/reportLinks.js";
 import pool from "../config/db.js";
 import { getGenieDb } from "../services/genieImport.js";
+import { currentLayoutCopy } from "../services/prescriptionCopy.js";
 
 const UUID_DOC_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -501,7 +502,7 @@ function inferDocTypeFromExtraction(ed) {
 // ── Resolve accessible URL for a document (HealthRay or Supabase) ────────────
 async function resolveDocumentUrl(docId) {
   const doc = await pool.query(
-    `SELECT storage_path, file_url, mime_type, file_name, source, notes, patient_id, doc_date
+    `SELECT storage_path, file_url, mime_type, file_name, source, notes, patient_id, doc_date, doc_type
      FROM documents
      WHERE id=$1`,
     [docId],
@@ -684,6 +685,14 @@ async function resolveDocumentUrl(docId) {
   // ── Supabase storage ─────────────────────────────────────────────
   if (!d.storage_path) return { error: "No file attached", status: 404 };
 
+  const revalidate = d.doc_type === "prescription";
+  if (revalidate) {
+    const buffer = await currentLayoutCopy(docId);
+    if (buffer) {
+      return { buffer, mimeType: "application/pdf", fileName: d.file_name, revalidate };
+    }
+  }
+
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY)
     return { error: "Storage not configured", status: 400 };
 
@@ -710,8 +719,11 @@ async function resolveDocumentUrl(docId) {
     : `${SUPABASE_URL}/storage/v1${signedPath}`;
 
   const mimeType = mimeFromFileName(d.file_name) || d.mime_type || "application/pdf";
-  return { url, mimeType, fileName: d.file_name };
+  return { url, mimeType, fileName: d.file_name, revalidate };
 }
+
+export const documentCacheControl = (file) =>
+  file.revalidate ? "private, no-cache" : "private, max-age=300";
 
 // Get signed URL to view/download a file
 router.get("/documents/:id/file-url", privateDocument, async (req, res) => {
@@ -737,7 +749,7 @@ router.get("/documents/:id/stream", privateDocument, async (req, res) => {
         "Content-Disposition",
         `inline; filename="${encodeURIComponent(result.fileName || "document")}"`,
       );
-      res.set("Cache-Control", "private, max-age=300");
+      res.set("Cache-Control", documentCacheControl(result));
       return res.send(result.buffer);
     }
 
@@ -774,7 +786,7 @@ router.get("/documents/:id/stream", privateDocument, async (req, res) => {
 
     res.set("Content-Type", mimeType);
     res.set("Content-Disposition", `inline; filename="${encodeURIComponent(fileName)}"`);
-    res.set("Cache-Control", "private, max-age=300");
+    res.set("Cache-Control", documentCacheControl(result));
     res.send(buffer);
   } catch (e) {
     handleError(res, e, "Document");

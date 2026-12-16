@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
+import useAuthStore from "../../stores/authStore";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 
 const BASE = "/api/pharmacy/purchases";
 
@@ -50,6 +52,30 @@ export const usePostPurchase = () =>
   usePurchaseMutation(({ id, version }) => api.post(`${BASE}/${id}/post`, { version }), {
     touchesStock: true,
   });
+
+export const useSubmitPurchase = () =>
+  usePurchaseMutation(({ id, version }) => api.post(`${BASE}/${id}/submit`, { version }));
+
+export function usePurchaseVendors({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...purchaseKeys.all, "vendors"],
+    queryFn: async () => (await api.get(`${BASE}/vendors`)).data,
+    enabled,
+  });
+}
+
+export function usePurchasesToApprove() {
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const params = { status: "to_approve", limit: 1 };
+  const query = useQuery({
+    queryKey: purchaseKeys.list(params),
+    queryFn: async () => (await api.get(BASE, { params })).data,
+    enabled: hasCapability(role, CAPABILITIES.PHARMACY_PURCHASE),
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+  return query.data?.total ?? 0;
+}
 
 export const useCancelPurchase = () =>
   usePurchaseMutation(({ id, version, reason }) =>

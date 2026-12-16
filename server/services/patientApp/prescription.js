@@ -9,6 +9,7 @@ import { httpError } from "../billing/transaction.js";
 import { createRateLimiter } from "../cron/lowPriority.js";
 import { ISSUED_RX_SOURCES, RX_DAY } from "../giniflow/pastPrescriptions.js";
 import { withAppointmentRxContext } from "../prescriptionAutoSave.js";
+import { prescriptionLayoutChangedAt } from "../prescriptionFooter.js";
 import { generatePrescriptionPdf } from "../prescriptionHtmlPdf.js";
 import { visitNotePrescription } from "../visit/visitNotes.js";
 
@@ -110,8 +111,11 @@ async function buildFile(patientId, issued) {
 }
 
 export async function prescriptionFile(patientId, day) {
-  const issued = await issuedPrescription(patientId, day);
-  const key = `${patientId}:${day}:${issued.document_id}`;
+  const [issued, layoutChangedAt] = await Promise.all([
+    issuedPrescription(patientId, day),
+    prescriptionLayoutChangedAt(),
+  ]);
+  const key = `${patientId}:${day}:${issued.document_id}:${layoutChangedAt?.getTime() ?? 0}`;
   const hit = cache.get(key);
   if (hit && hit.until > Date.now()) return hit.file;
   cache.delete(key);

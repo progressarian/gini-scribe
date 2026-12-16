@@ -11,6 +11,12 @@ import { toLocal10 } from "../../shared/phone.js";
 import { groupTestNames } from "../../shared/testGroups.js";
 import { formatTime } from "../../shared/slotTemplates.js";
 import { summariseExam, summariseHistory } from "../../shared/newPatientWorkup.js";
+import {
+  normalizeRxFooterOptions,
+  normalizeRxHeader,
+  rxBandColors,
+} from "../../shared/rxLetterhead.js";
+import { normalizeRxSectionOrder } from "../../shared/rxSections.js";
 import { DEFAULT_HOSPITAL, normalizeHospital } from "../services/prescriptionFooter.js";
 
 const HOSPITAL_NAME = DEFAULT_HOSPITAL.name;
@@ -42,13 +48,19 @@ const assetDataUri = (prefix) => {
 export const DEFAULT_LOGO_DATA_URI = assetDataUri("logo");
 export const NABH_LOGO_DATA_URI = assetDataUri("nabh");
 
+const bandStyle = (raw) => {
+  const { color, ink, soft, faint, line } = rxBandColors(raw);
+  return `style="--band:${color};--band-ink:${ink};--band-soft:${soft};--band-faint:${faint};--band-line:${line}"`;
+};
+
 function promoHtml(footer, logo = DEFAULT_LOGO_DATA_URI) {
   const lines = (footer?.serviceLines || []).map((l) => String(l).trim()).filter(Boolean);
   const appLine = String(footer?.appLine || "").trim();
   const storeLine = String(footer?.storeLine || "").trim();
   if (!lines.length && !appLine && !storeLine) return "";
 
-  const mark = logo && (appLine || storeLine) ? `<img src="${logo}" alt="">` : "";
+  const { showAppLogo, color } = normalizeRxFooterOptions(footer?.footer);
+  const mark = showAppLogo && logo && (appLine || storeLine) ? `<img src="${logo}" alt="">` : "";
   const svc = lines.map((l) => `<div>${escape(l)}</div>`).join("");
   const app =
     appLine || storeLine
@@ -60,33 +72,44 @@ function promoHtml(footer, logo = DEFAULT_LOGO_DATA_URI) {
       </div>
     </div>`
       : "";
-  return `<div class="rx-promo">
+  return `<div class="rx-promo" ${bandStyle(color)}>
     <div class="rx-promo-svc">${svc}</div>
     ${app}
   </div>`;
 }
 
-function letterheadHtml(docNameHtml, docCredHtml, logoDataUri = DEFAULT_LOGO_DATA_URI, hospital) {
-  const hosp = normalizeHospital(hospital);
-  const brand = logoDataUri
-    ? `<img class="rx-hosp-logo" src="${logoDataUri}" alt="${escape(hosp.name)}">`
-    : `<div class="rx-hosp-name">${escape(hosp.name)}</div>`;
-  const nabh = NABH_LOGO_DATA_URI
-    ? `<div class="rx-logo"><img src="${NABH_LOGO_DATA_URI}" alt="NABH accredited"></div>`
-    : "";
-  return `<div class="rx-header">
+function letterheadHtml(docNameHtml, docCredHtml, logoDataUri = DEFAULT_LOGO_DATA_URI, layout) {
+  const hosp = normalizeHospital(layout?.hospital);
+  const header = normalizeRxHeader(layout?.header);
+  const logo =
+    header.showLogo && logoDataUri ? `<img class="rx-hosp-logo" src="${logoDataUri}" alt="">` : "";
+  const accreditationLogo = layout?.accreditationLogo || NABH_LOGO_DATA_URI;
+  const accreditation =
+    header.showAccreditation && accreditationLogo
+      ? `<div class="rx-logo"><img src="${accreditationLogo}" alt="Accreditation"></div>`
+      : "";
+  return `<div class="rx-header" ${bandStyle(header.color)}>
     <div class="rx-header-top">
       <div class="rx-hosp">
-        ${brand}
+        ${logo}
+        ${header.showName ? `<div class="rx-hosp-name">${escape(hosp.name)}</div>` : ""}
+        ${header.tagline ? `<div class="rx-hosp-line">${escape(header.tagline)}</div>` : ""}
       </div>
-      ${nabh}
+      ${accreditation}
       <div class="rx-doc">
         <div class="rx-doc-name">${docNameHtml}</div>
-        <div class="rx-doc-cred">${docCredHtml}</div>
+        ${header.showCredentials ? `<div class="rx-doc-cred">${docCredHtml}</div>` : ""}
       </div>
     </div>
-    <div class="rx-hosp-tag">${escape(hosp.address)} &middot; ${escape(hosp.phone)}</div>
   </div>`;
+}
+
+function addressFooterHtml(layout) {
+  const { address, phone } = normalizeHospital(layout?.hospital);
+  const { email, website, registration } = normalizeRxHeader(layout?.header);
+  const contact = [phone, email, website].filter(Boolean).map(escape).join(" &middot; ");
+  const lines = [escape(address), contact, escape(registration)].filter(Boolean);
+  return `<div class="rx-address" ${bandStyle(layout?.footer?.color)}>${lines.join("<br>")}</div>`;
 }
 
 const cleanNote = (notes) => {
@@ -442,20 +465,18 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-sheet{width:100%;border-collapse:collapse;border-spacing:0}
 .rx-sheet>thead{display:table-header-group}
 .rx-sheet>thead>tr>td,.rx-sheet>tbody>tr>td{padding:0;vertical-align:top}
-.rx-header{background:var(--nv);padding:11px 16px 9px}
+.rx-header{background:var(--band);padding:11px 16px}
 .rx-header-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .rx-hosp{flex:1 1 0;min-width:0}
-.rx-hosp-name{font-family:var(--fd);font-size:22px;color:#fff;font-style:italic}
-/* The address sits on its own full-width line under the row rather than under
-   the hospital name: in a three-column header it only gets a third of the page
-   and orphans the phone number onto a second line. */
-.rx-hosp-tag{font-size:var(--fs-meta);color:rgba(255,255,255,.5);margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)}
+.rx-hosp-name{font-family:var(--fd);font-size:15px;line-height:1.2;color:var(--band-ink);font-style:italic;overflow-wrap:anywhere}
+.rx-hosp-logo+.rx-hosp-name{margin-top:5px}
+.rx-hosp-line{font-size:var(--fs-meta);color:var(--band-soft);margin-top:2px;overflow-wrap:anywhere}
 .rx-logo{flex:0 0 auto;display:flex;align-items:center;justify-content:center}
 .rx-hosp-logo{height:38px;width:auto;display:block}
-.rx-logo img{height:44px;width:auto;display:block}
+.rx-logo img{height:44px;width:auto;max-width:180px;object-fit:contain;display:block}
 .rx-doc{flex:1 1 0;text-align:right}
-.rx-doc-name{font-size:13px;font-weight:700;color:#fff}
-.rx-doc-cred{font-size:var(--fs-meta);color:rgba(255,255,255,.5);line-height:1.6;margin-top:2px}
+.rx-doc-name{font-size:13px;font-weight:700;color:var(--band-ink)}
+.rx-doc-cred{font-size:var(--fs-meta);color:var(--band-faint);line-height:1.6;margin-top:2px}
 .rx-patient-bar{background:var(--bg);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--bd)}
 .rx-pt-phone{flex:0 0 auto;text-align:right;font-size:var(--fs-body);font-weight:600;color:var(--nv);white-space:nowrap}
 .rx-pt-name{font-size:var(--fs-head);font-weight:700;color:var(--nv)}
@@ -479,6 +500,7 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-admit{margin:0 0 12px;padding:8px 12px;border:2px solid var(--ink);border-radius:6px;font-size:var(--fs-body);font-weight:700;color:var(--ink)}
 .rx-notes{margin:0;font-size:var(--fs-body);line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .rx-section-title{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:8px;margin-top:18px;padding-bottom:5px;border-bottom:1px solid var(--bd);break-inside:avoid;break-after:avoid}
+.rx-body>:first-child>.rx-section-title:first-child{margin-top:0}
 .rx-med-cat{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.08em;background:#f5f7fa;padding:4px 8px;border-left:3px solid var(--tl);margin:10px 0 2px}
 .rx-med-cat-count{font-size:var(--fs-label);font-weight:600;color:var(--ink3);text-transform:none;letter-spacing:0}
 .rx-dx-text{font-size:var(--fs-name);font-weight:600;color:var(--ink);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -534,15 +556,19 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-sig{font-size:var(--fs-meta);color:var(--ink3)}
 .rx-next{font-size:var(--fs-meta);font-weight:700;color:var(--nv)}
 
-.rx-promo{background:var(--nv);padding:11px 16px;display:flex;justify-content:space-between;align-items:center;gap:18px}
-.rx-promo-svc{font-size:var(--fs-meta);color:rgba(255,255,255,.72);line-height:1.75}
+.rx-foot-note{background:var(--bg);border-top:1px solid var(--bd);padding:7px 16px;font-size:var(--fs-meta);color:var(--ink2);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+
+.rx-promo{background:var(--band);padding:11px 16px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.rx-promo-svc{font-size:var(--fs-meta);color:var(--band-soft);line-height:1.75}
 .rx-promo-svc div{padding-left:11px;position:relative}
 .rx-promo-svc div::before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:50%;background:var(--am)}
 .rx-promo-app{display:flex;align-items:center;gap:10px;flex:0 0 auto}
 .rx-promo-app img{height:30px;width:auto;display:block}
 .rx-promo-txt{text-align:right}
-.rx-promo-ttl{font-size:var(--fs-meta);font-weight:700;color:#fff}
-.rx-promo-sub{font-size:var(--fs-label);color:rgba(255,255,255,.55);margin-top:1px}
+.rx-promo-ttl{font-size:var(--fs-meta);font-weight:700;color:var(--band-ink)}
+.rx-promo-sub{font-size:var(--fs-label);color:var(--band-faint);margin-top:1px}
+.rx-address{background:var(--band);padding:7px 16px;font-size:var(--fs-meta);color:var(--band-soft);text-align:center;line-height:1.5;overflow-wrap:anywhere;break-inside:avoid}
+.rx-promo+.rx-address{border-top:1px solid var(--band-line)}
 
 @page{size:A4;margin:14mm 10mm}
 `;
@@ -631,7 +657,7 @@ function buildPrescriptionHtml(data = {}) {
   const followUp =
     pickNextVisit(
       [latestCon.follow_up, appt_plan?.follow_up],
-      undefined,
+      data.printedOn,
       doctorOffWeekdays,
       doctorOpenDates,
     ) || {};
@@ -969,6 +995,101 @@ function buildPrescriptionHtml(data = {}) {
       </div>`
     : "";
 
+  const admissionHtml = needsAdmission
+    ? `<div class="rx-admit" role="note">ADMISSION ADVISED — the doctor has advised that the patient be admitted to hospital.</div>`
+    : "";
+
+  const sections = {
+    diagnosis: diagnosisSection,
+    history: workup
+      ? workupHtml(workup, hideHistory)
+      : history
+        ? `<div class="rx-section-title">Clinical history</div>
+           <div class="rx-complaints rx-history">${String(history)
+             .split(/\n+/)
+             .map((line) => line.trim())
+             .filter(Boolean)
+             .map((line) => {
+               const sub = line.match(/^([^:]{2,30}):\s+(.+)$/);
+               return `<div>${sub ? `<b>${escape(sub[1])}:</b> ${escape(sub[2])}` : escape(line)}</div>`;
+             })
+             .join("")}</div>`
+        : "",
+    vitals: vitalsListHtml(data.rxParameters, escape),
+    complaints:
+      complaints.length > 0
+        ? `<div class="rx-section-title">Complaints / Symptoms</div>
+           <div class="rx-complaints">${complaints.map((c) => escape(c)).join(", ")}</div>`
+        : "",
+    investigations:
+      orderedTests.length > 0
+        ? `<div class="rx-summary-block rx-summary-block--tests">
+             <div class="rx-summary-tests">
+               <div class="rx-summary-tests-title">Investigations ordered</div>
+               <div class="rx-summary-tests-list">${groupTestNames(orderedTests.map(testName))
+                 .map((name) => `<span class="rx-summary-test-chip">${escape(name)}</span>`)
+                 .join("")}</div>
+             </div>
+           </div>`
+        : "",
+    goals:
+      goals.length > 0
+        ? `<div class="rx-goals-block">
+             <div class="rx-section-title">Goals for next visit</div>
+             <div class="rx-goals">${goalsHtml}</div>
+           </div>`
+        : "",
+    medicines: [
+      ownMeds.length > 0
+        ? `<div class="rx-section-title">Medicines — prescribed by ${escape(doctorShortName(doctor.name))}</div>${ownMedsHtml}`
+        : "",
+      externalMeds.length > 0
+        ? `<div class="rx-section-title" style="margin-top:14px">Medicines typed by doctor</div>${extMedsHtml}`
+        : "",
+    ].join(""),
+    advice: advice
+      ? `<div class="rx-section-title">Advice</div>
+           <ul class="rx-advice">${advice
+             .split(/\n+/)
+             .map((line) => line.trim())
+             .filter(Boolean)
+             .map((line) => `<li>${escape(line)}</li>`)
+             .join("")}</ul>`
+      : "",
+    nextVisit:
+      referrals.length > 0 || showNextVisit
+        ? `<div class="rx-nv-block">
+             <div class="rx-section-title">Referrals &amp; tests for next visit</div>
+             ${referralsHtml}
+             ${nextVisitHtml}
+           </div>`
+        : "",
+    trends: biomarkerTrendsHtml(
+      { activeDx, labResults, labHistory, latestVitals, prevVitals, vitalsHistory },
+      { findLatest, findHist, valueColor, escape },
+    ),
+    referral:
+      referralNote && referralNote.trim()
+        ? `<div class="rx-section-title">Referral</div>
+           <p class="rx-notes">${escape(referralNote.trim())}</p>`
+        : "",
+    notes:
+      rxNotes && rxNotes.trim()
+        ? `<div class="rx-section-title">Notes</div>
+           <p class="rx-notes">${escape(rxNotes.trim())}</p>`
+        : "",
+  };
+  const footerOptions = normalizeRxFooterOptions(data.rx_footer?.footer);
+  const sectionOrder = normalizeRxSectionOrder(data.rx_footer?.sectionOrder);
+  const admissionAt = sectionOrder[0] === "diagnosis" ? 1 : 0;
+  const bodyHtml = [
+    ...sectionOrder.slice(0, admissionAt).map((id) => sections[id]),
+    admissionHtml,
+    ...sectionOrder.slice(admissionAt).map((id) => sections[id]),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -981,7 +1102,7 @@ function buildPrescriptionHtml(data = {}) {
 <div class="rx-page">
 <table class="rx-sheet">
 <thead><tr><td>
-  ${letterheadHtml(escape(doctor.name || "Doctor"), docCredHtml, data.rx_logo || DEFAULT_LOGO_DATA_URI, data.rx_footer?.hospital)}
+  ${letterheadHtml(escape(doctor.name || "Doctor"), docCredHtml, data.rx_logo || DEFAULT_LOGO_DATA_URI, data.rx_footer)}
   ${data.provisional ? provisionalBannerHtml() : ""}
 </td></tr></thead>
 <tbody><tr><td>
@@ -995,114 +1116,7 @@ function buildPrescriptionHtml(data = {}) {
   </div>
 
   <div class="rx-body">
-    ${diagnosisSection}
-
-    ${
-      needsAdmission
-        ? `<div class="rx-admit" role="note">ADMISSION ADVISED — the doctor has advised that the patient be admitted to hospital.</div>`
-        : ""
-    }
-
-    ${
-      workup
-        ? workupHtml(workup, hideHistory)
-        : history
-          ? `<div class="rx-section-title">Clinical history</div>
-           <div class="rx-complaints rx-history">${String(history)
-             .split(/\n+/)
-             .map((line) => line.trim())
-             .filter(Boolean)
-             .map((line) => {
-               const sub = line.match(/^([^:]{2,30}):\s+(.+)$/);
-               return `<div>${sub ? `<b>${escape(sub[1])}:</b> ${escape(sub[2])}` : escape(line)}</div>`;
-             })
-             .join("")}</div>`
-          : ""
-    }
-
-    ${vitalsListHtml(data.rxParameters, escape)}
-
-    ${
-      complaints.length > 0
-        ? `<div class="rx-section-title">Complaints / Symptoms</div>
-           <div class="rx-complaints">${complaints.map((c) => escape(c)).join(", ")}</div>`
-        : ""
-    }
-
-    ${
-      orderedTests.length > 0
-        ? `<div class="rx-summary-block rx-summary-block--tests">
-             <div class="rx-summary-tests">
-               <div class="rx-summary-tests-title">Investigations ordered</div>
-               <div class="rx-summary-tests-list">${groupTestNames(orderedTests.map(testName))
-                 .map((name) => `<span class="rx-summary-test-chip">${escape(name)}</span>`)
-                 .join("")}</div>
-             </div>
-           </div>`
-        : ""
-    }
-
-    ${
-      goals.length > 0
-        ? `<div class="rx-goals-block">
-             <div class="rx-section-title">Goals for next visit</div>
-             <div class="rx-goals">${goalsHtml}</div>
-           </div>`
-        : ""
-    }
-
-    ${
-      ownMeds.length > 0
-        ? `<div class="rx-section-title">Medicines — prescribed by ${escape(doctorShortName(doctor.name))}</div>${ownMedsHtml}`
-        : ""
-    }
-
-    ${
-      externalMeds.length > 0
-        ? `<div class="rx-section-title" style="margin-top:14px">Medicines typed by doctor</div>${extMedsHtml}`
-        : ""
-    }
-
-    ${
-      advice
-        ? `<div class="rx-section-title">Advice</div>
-           <ul class="rx-advice">${advice
-             .split(/\n+/)
-             .map((line) => line.trim())
-             .filter(Boolean)
-             .map((line) => `<li>${escape(line)}</li>`)
-             .join("")}</ul>`
-        : ""
-    }
-
-    ${
-      referrals.length > 0 || showNextVisit
-        ? `<div class="rx-nv-block">
-             <div class="rx-section-title">Referrals &amp; tests for next visit</div>
-             ${referralsHtml}
-             ${nextVisitHtml}
-           </div>`
-        : ""
-    }
-
-    ${biomarkerTrendsHtml(
-      { activeDx, labResults, labHistory, latestVitals, prevVitals, vitalsHistory },
-      { findLatest, findHist, valueColor, escape },
-    )}
-
-    ${
-      referralNote && referralNote.trim()
-        ? `<div class="rx-section-title">Referral</div>
-           <p class="rx-notes">${escape(referralNote.trim())}</p>`
-        : ""
-    }
-
-    ${
-      rxNotes && rxNotes.trim()
-        ? `<div class="rx-section-title">Notes</div>
-           <p class="rx-notes">${escape(rxNotes.trim())}</p>`
-        : ""
-    }
+    ${bodyHtml}
   </div>
 
   <div class="rx-close">
@@ -1115,10 +1129,12 @@ function buildPrescriptionHtml(data = {}) {
           : ""
       }
     </div>
-    <div class="rx-next">${nextVisitText}</div>
+    ${footerOptions.showNextVisit ? `<div class="rx-next">${nextVisitText}</div>` : ""}
   </div>
 
+  ${footerOptions.note ? `<div class="rx-foot-note">${escape(footerOptions.note)}</div>` : ""}
   ${promoHtml(data.rx_footer, data.rx_logo || DEFAULT_LOGO_DATA_URI)}
+  ${addressFooterHtml(data.rx_footer)}
   </div>
 </td></tr></tbody>
 </table>
@@ -1132,6 +1148,7 @@ export {
   escape as escapeHtml,
   CSS as LETTERHEAD_CSS,
   letterheadHtml,
+  addressFooterHtml,
   promoHtml,
   HOSPITAL_NAME,
   HOSPITAL_ADDRESS,

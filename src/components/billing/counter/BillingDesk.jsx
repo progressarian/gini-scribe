@@ -47,6 +47,8 @@ import CounterDate, { PastDayBanner } from "./CounterDate";
 import RefundsBoard from "./RefundsBoard";
 import DeskRequestsInbox from "../DeskRequestsInbox";
 import PharmacyBillsPanel from "./PharmacyBillsPanel";
+import PharmacyCreditNotes from "./PharmacyCreditNotes";
+import PharmacyDue from "./PharmacyDue";
 import LeaveDraftDialog from "./LeaveDraftDialog";
 import { dropStaleForms, useSavedForm } from "./useSavedForm";
 import { BILL_FORM, BILL_FORM_PREFIX, SHIFT_FORM_PREFIX, billFormKey } from "./counterForm";
@@ -613,6 +615,7 @@ export default function BillingDesk({
                     billId={bill.id}
                     onTakePayment={takePaymentOn}
                   />
+                  <PharmacyDue patientId={bill.patient_id} />
                   <PatientHeader
                     patient={selected || duePatient || feePatient || sentPatient}
                     bill={bill}
@@ -742,6 +745,7 @@ export default function BillingDesk({
                           <BillRefunds bill={bill} onRefunded={refreshBill} />
                         </>
                       )}
+                      <PharmacyCreditNotes patientId={bill.patient_id} />
                       <DepositPanel
                         key={`deposit-${bill.patient_id}`}
                         patientId={bill.patient_id}

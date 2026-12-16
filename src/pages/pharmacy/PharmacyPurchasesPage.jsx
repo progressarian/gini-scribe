@@ -4,7 +4,9 @@ import { PackagePlus, Plus } from "lucide-react";
 import { requestErrorOf } from "../../components/billing/format";
 import { inr, showDate } from "../../components/pharmacy/format";
 import Pagination from "../../components/ui/Pagination";
-import { PURCHASE_STATUS_LABEL } from "../../../shared/pharmacyVocab";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
+import useAuthStore from "../../stores/authStore";
+import { awaitsApproval, PURCHASE_STATUS_LABEL } from "../../../shared/pharmacyVocab";
 import { useCreatePurchase, usePurchaseList } from "../../queries/hooks/usePharmacyPurchases";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
@@ -18,6 +20,7 @@ import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
 const STATUSES = [
   { key: "all", label: "All" },
   { key: "draft", label: "Drafts" },
+  { key: "to_approve", label: "To approve" },
   { key: "posted", label: "Posted" },
   { key: "cancelled", label: "Cancelled" },
 ];
@@ -32,8 +35,17 @@ export function PurchaseStatus({ status }) {
   );
 }
 
+export function ApprovalStatus({ purchase }) {
+  if (!awaitsApproval(purchase)) return null;
+  return <span className="bill-status phs-badge phs-badge--review">Waiting for approval</span>;
+}
+
 export default function PharmacyPurchasesPage() {
   const navigate = useNavigate();
+  const isAdmin = hasCapability(
+    useAuthStore((s) => s.currentDoctor?.role),
+    CAPABILITIES.PHARMACY_PURCHASE,
+  );
   const create = useCreatePurchase();
   const { search, setSearch, q } = useUrlSearch("q", () => setPage(1));
   const [status, setStatus] = useUrlState("status", "all");
@@ -64,22 +76,25 @@ export default function PharmacyPurchasesPage() {
     <div className="flow-root fset bill-ui phs">
       <header className="phs-head">
         <div>
-          <h1 className="phs-title">Goods receipts</h1>
+          <h1 className="phs-title">{isAdmin ? "Goods receipts" : "Goods receive"}</h1>
           <p className="phs-sub">
-            Record stock received from vendors, with batch, expiry and rack. Posting a receipt adds
-            it to the main pharmacy stock.
+            {isAdmin
+              ? "Record stock received from vendors, with batch, expiry and rack. Posting a receipt adds it to the main pharmacy stock."
+              : "Record goods as they reach the pharmacy, with the vendor's bill number. Send the receipt to the pharmacy admin; the medicines can be sold once the admin approves it."}
           </p>
         </div>
         <div className="phs-head__acts">
-          <button
-            type="button"
-            className="flow-btn flow-btn-ghost phs-upload"
-            disabled={create.isPending}
-            onClick={() => start("opening")}
-          >
-            <PackagePlus size={15} aria-hidden="true" />
-            Opening stock
-          </button>
+          {isAdmin ? (
+            <button
+              type="button"
+              className="flow-btn flow-btn-ghost phs-upload"
+              disabled={create.isPending}
+              onClick={() => start("opening")}
+            >
+              <PackagePlus size={15} aria-hidden="true" />
+              Opening stock
+            </button>
+          ) : null}
           <button
             type="button"
             className="flow-btn flow-btn-primary phs-upload"
@@ -87,7 +102,7 @@ export default function PharmacyPurchasesPage() {
             onClick={() => start("purchase")}
           >
             <Plus size={15} aria-hidden="true" />
-            New purchase
+            {isAdmin ? "New purchase" : "Receive goods"}
           </button>
         </div>
       </header>
@@ -113,7 +128,7 @@ export default function PharmacyPurchasesPage() {
             id="pur-search"
             type="search"
             className="jb-assign phs-search"
-            placeholder="Search by receipt number, invoice number or vendor"
+            placeholder="Search by receipt number, bill / invoice number or vendor"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -160,7 +175,11 @@ export default function PharmacyPurchasesPage() {
                 </button>
               </>
             ) : (
-              <p>No goods receipts yet. Start with opening stock or a new purchase.</p>
+              <p>
+                {isAdmin
+                  ? "No goods receipts yet. Start with opening stock or a new purchase."
+                  : "No goods received at the pharmacy desk yet. Use Receive goods to start."}
+              </p>
             )}
           </div>
         ) : (
@@ -209,7 +228,7 @@ export default function PharmacyPurchasesPage() {
                         {inr(r.net_amount)}
                       </td>
                       <td data-label="Status">
-                        <PurchaseStatus status={r.status} />
+                        <PurchaseStatus status={r.status} /> <ApprovalStatus purchase={r} />
                       </td>
                     </tr>
                   ))}

@@ -23,6 +23,7 @@ import {
   addRxFollowup,
   addRxFollowupMany,
   getRxNotTaken,
+  withExplainers,
 } from "../services/giniflow/rxFollowups.js";
 import { fetchRxFile, previewRxFile, regenerateRx } from "../services/giniflow/printRx.js";
 import { decideTestsDue, getBillTestsDue } from "../services/giniflow/testsDue.js";
@@ -4099,6 +4100,8 @@ router.post("/giniflow/stations/pharmacy/:visitId/send-card", pharmacyGate, asyn
 
 const rxGate = requireCapability(CAP.GINIFLOW_STATION_RX);
 const printRxGate = requireCapability(CAP.GINIFLOW_PRINT_RX);
+const explainersForAdmin = (req, rows) =>
+  hasCapability(req.doctor, CAP.ADMIN) ? withExplainers(rows) : rows;
 
 router.get(
   "/giniflow/stations/rx/queue",
@@ -4107,10 +4110,13 @@ router.get(
   async (req, res) => {
     try {
       const date = await resolveDate(req.query.date);
+      const queue = await getRxQueue(date, req.query.q ?? null);
+      const notTaken = await attachPrescriptions(await getRxNotTaken(date, req.query.q ?? null));
       res.json({
         date,
-        ...(await getRxQueue(date, req.query.q ?? null)),
-        notTaken: await attachPrescriptions(await getRxNotTaken(date, req.query.q ?? null)),
+        ...queue,
+        explained: await explainersForAdmin(req, queue.explained),
+        notTaken: await explainersForAdmin(req, notTaken),
         serverTime: new Date().toISOString(),
       });
     } catch (e) {
@@ -4134,7 +4140,8 @@ router.post(
 
 router.get("/giniflow/stations/rx/:visitId", rxGate, async (req, res) => {
   try {
-    res.json(await getRxPatient(req.params.visitId));
+    const [patient] = await explainersForAdmin(req, [await getRxPatient(req.params.visitId)]);
+    res.json(patient);
   } catch (e) {
     handleError(res, e, "Gini Flow Rx patient");
   }

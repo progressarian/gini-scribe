@@ -33,6 +33,10 @@ const formOf = (s) => ({
   sale_rate_includes_gst: s.sale_rate_includes_gst,
   near_expiry_warn_days: text(s.near_expiry_warn_days),
   expiry_alert_days: text(s.expiry_alert_days),
+  max_discount_pct:
+    s.max_discount_pct === null || s.max_discount_pct === undefined
+      ? ""
+      : String(Number(s.max_discount_pct)),
   credit_limit:
     s.credit_limit === null || s.credit_limit === undefined ? "" : String(Number(s.credit_limit)),
 });
@@ -126,8 +130,8 @@ function SettingsForm({ settings }) {
     <form className="flow-card phset" onSubmit={submit} noValidate aria-label="Pharmacy settings">
       <h2 className="flow-sec-title">Bill header</h2>
       <p className="flow-muted">
-        Printed at the top of pharmacy bills. Leave a field blank to use the hospital's billing
-        details instead.
+        The phone, drug licence and GST numbers are printed at the top of pharmacy bills, and the
+        terms at the end. Leave a field blank to use the hospital's billing details instead.
       </p>
       <div className="bill-form">
         {input("legal_name", "Legal name", { maxLength: 200 }, { className: "phv-span2" })}
@@ -140,15 +144,20 @@ function SettingsForm({ settings }) {
         )}
         {input("phone", "Phone", { inputMode: "numeric", maxLength: 12 }, { clean: digits })}
         {input("address", "Address", { maxLength: 500 }, { className: "phv-span-all" })}
-        {input(
-          "bill_footer",
-          "Bill footer",
-          {
-            maxLength: 500,
-            placeholder: "e.g. Goods once sold will be taken back only with the bill",
-          },
-          { className: "phv-span-all" },
-        )}
+        <FormField
+          label="Terms and conditions on every bill"
+          hint="One note per line, without a number; the bill numbers them. Each is ticked on a new bill; the pharmacist can untick it. Finalised bills keep the notes they were issued with."
+          className="phv-span-all"
+        >
+          <textarea
+            className="jb-assign"
+            rows={5}
+            maxLength={2000}
+            placeholder="e.g. Goods once sold will be taken back only with the bill"
+            value={form.bill_footer}
+            onChange={set("bill_footer")}
+          />
+        </FormField>
       </div>
 
       <h2 className="flow-sec-title phset__section">Pricing</h2>

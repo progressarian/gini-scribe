@@ -19,6 +19,10 @@ function Set-Access {
   New-Item -ItemType Directory -Force $Data | Out-Null
   & icacls.exe $Root /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-19:(OI)(CI)RX" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "The folder permissions could not be set." }
+  foreach ($Item in @($Root, "$Root\GiniLabBridge.exe", "$Root\app.ico", "$Root\uninstall.exe")) {
+    & icacls.exe $Item /grant "*S-1-5-32-545:RX" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "The app could not be made available to Windows users." }
+  }
   & icacls.exe $Data /grant:r "*S-1-5-19:(OI)(CI)M" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "The data folder permissions could not be set." }
 }

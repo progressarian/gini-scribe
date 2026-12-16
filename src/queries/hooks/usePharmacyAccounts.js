@@ -20,6 +20,13 @@ export const usePatientAccount = (patientId) =>
     enabled: Boolean(patientId),
   });
 
+export const usePatientCreditNotes = (patientId) =>
+  useQuery({
+    queryKey: [...KEY, "credit-notes", String(patientId)],
+    queryFn: async () => (await api.get(`${BASE}/${patientId}/credit-notes`)).data,
+    enabled: Boolean(patientId),
+  });
+
 function useAccountMutation(path) {
   const queryClient = useQueryClient();
   return useMutation({

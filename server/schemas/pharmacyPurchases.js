@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ADJUSTMENT_REASONS, GST_MAX } from "../../shared/pharmacyVocab.js";
-import { blankToNull, optionalText, upper } from "./pharmacyFields.js";
+import { blankToNull, gstinField, optionalText, upper } from "./pharmacyFields.js";
 
 const twoDecimals = (n) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
 
@@ -56,6 +56,7 @@ export const pharmacyPurchaseLineSchema = z
 
 const header = {
   vendor_id: optionalId,
+  vendor_gstin: gstinField,
   invoice_no: optionalText(60),
   invoice_date: optionalDate,
   notes: optionalText(1000),
@@ -63,6 +64,7 @@ const header = {
 
 export const pharmacyPurchaseLabels = {
   vendor_id: "Vendor",
+  vendor_gstin: "Vendor GST number",
   invoice_no: "Invoice number",
   invoice_date: "Invoice date",
 };
@@ -87,7 +89,7 @@ export const pharmacyPurchaseCancelSchema = z.strictObject({
 
 export const pharmacyPurchaseListQuerySchema = z.object({
   q: z.string().trim().max(80).optional(),
-  status: z.enum(["draft", "posted", "cancelled", "all"]).default("all"),
+  status: z.enum(["draft", "posted", "cancelled", "to_approve", "all"]).default("all"),
   kind: z.enum(["purchase", "opening"]).optional(),
   vendor_id: optionalId,
   limit: z.coerce.number().int().min(1).max(200).default(25),

@@ -227,3 +227,10 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.pur-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

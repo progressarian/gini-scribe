@@ -328,6 +328,7 @@ export async function importReceiptLines(id, buffer, { version }, decisionOf, ct
         {
           version,
           vendor_id: purchase.vendor_id,
+          vendor_gstin: purchase.vendor_gstin,
           invoice_no: purchase.invoice_no,
           invoice_date: purchase.invoice_date,
           notes: purchase.notes,

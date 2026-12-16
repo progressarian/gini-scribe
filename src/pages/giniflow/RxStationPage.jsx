@@ -112,6 +112,15 @@ function ExplainedBadge({ explained, online }) {
   );
 }
 
+function ExplainedBy({ mark }) {
+  if (!mark) return null;
+  return (
+    <span className="si-meta">
+      {mark.name ? `Explained by ${mark.name}` : "Staff name not recorded"} · {clock(mark.at)}
+    </span>
+  );
+}
+
 function RxUpdatedBadge({ amendedAt, afterExplained }) {
   if (!amendedAt) return null;
   const at = new Date(amendedAt).toLocaleTimeString("en-IN", {
@@ -317,7 +326,8 @@ function Pane({
             {readOnly && data && (
               <>
                 {" "}
-                <ExplainedBadge explained={data.explained} online={data.online} />
+                <ExplainedBadge explained={data.explained} online={data.online} />{" "}
+                <ExplainedBy mark={data.explainedBy} />
               </>
             )}
             {data?.amendedAt && (
@@ -951,6 +961,7 @@ export default function RxStationPage() {
                       <div className="rxq-row__tags">
                         <span className="badge b-amb">⚠ {RX_NOT_TAKEN_REASON_LABEL[r.reason]}</span>
                       </div>
+                      <ExplainedBy mark={r.explainedBy} />
                       <NotesWait wait={r.notesWait} />
                       {r.lastFollowup && (
                         <div className="rx-fu-last">
@@ -1028,6 +1039,7 @@ export default function RxStationPage() {
                       />
                       {r.rxFromHealthray && <span className="badge b-ink">HealthRay Rx</span>}
                     </div>
+                    <ExplainedBy mark={r.explainedBy} />
                     <NotesWait wait={r.notesWait} />
                   </div>
                   <div className="rxq-row__acts">

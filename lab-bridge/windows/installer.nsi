@@ -59,6 +59,7 @@ Section "Install"
   RMDir /r "$INSTDIR\node"
   SetOutPath "$INSTDIR"
   File /r "${STAGE}\*.*"
+  WriteUninstaller "$INSTDIR\uninstall.exe"
   !insertmacro Service install
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "The background service could not be set up:$\r$\n$1" /SD IDOK
@@ -66,7 +67,6 @@ Section "Install"
   ${EndIf}
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\GiniLabBridge.exe" "" "$INSTDIR\app.ico"
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\GiniLabBridge.exe" "" "$INSTDIR\app.ico"
-  WriteUninstaller "$INSTDIR\uninstall.exe"
   SetRegView 64
   WriteRegStr HKLM "${KEY}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${KEY}" "DisplayVersion" "${VERSION}"

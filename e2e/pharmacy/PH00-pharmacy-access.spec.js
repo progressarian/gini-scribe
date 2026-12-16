@@ -16,7 +16,10 @@ const CASES = [
     { pharmacy_admin: true, pharmacy: true, nurse: true, reception: false, lab: false },
   ],
   ["/api/pharmacy/settings", { pharmacy_admin: true, pharmacy: false, nurse: false }],
-  ["/api/pharmacy/purchases", { pharmacy_admin: true, pharmacy: false }],
+  [
+    "/api/pharmacy/purchases",
+    { pharmacy_admin: true, pharmacy: true, reception: false, nurse: false },
+  ],
   ["/api/pharmacy/adjustments", { pharmacy_admin: true, pharmacy: false }],
   ["/api/pharmacy/batches", { pharmacy: true, nurse: true, reception: false }],
   ["/api/pharmacy/bills", { pharmacy: true, pharmacy_admin: true, reception: false, nurse: false }],

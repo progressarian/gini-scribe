@@ -29,10 +29,12 @@ test.describe.configure({ mode: "serial" });
 test.describe("PH14 pharmacy settings", () => {
   let admin;
   let pharmacist;
+  let notesWas;
 
   test.beforeAll(async () => {
     admin = await apiAs("pharmacy_admin");
     pharmacist = await apiAs("pharmacy");
+    notesWas = (await current()).bill_footer;
   });
 
   test.afterAll(async () => {
@@ -40,17 +42,20 @@ test.describe("PH14 pharmacy settings", () => {
     const row = await current();
     await query(
       `UPDATE pharmacy_settings SET legal_name = NULL, gstin = NULL, drug_license_no = NULL,
-              address = NULL, phone = NULL, bill_footer = NULL, sale_rate_includes_gst = FALSE,
+              address = NULL, phone = NULL, bill_footer = $2, sale_rate_includes_gst = FALSE,
               near_expiry_warn_days = 30, expiry_alert_days = 90, stock_source = 'darpan', version = $1
         WHERE id`,
-      [row.version + 1],
+      [row.version + 1, notesWas],
     );
   });
 
   test("the settings row exists with safe defaults and cannot be deleted", async () => {
     const response = await admin.get("/api/pharmacy/settings");
     expect(response.status()).toBe(200);
-    expect(await response.json()).toMatchObject(DEFAULTS);
+    expect(await response.json()).toMatchObject({
+      ...DEFAULTS,
+      bill_footer: expect.stringContaining("Loose pack & cut strip is not returnable"),
+    });
     await expect(query(`DELETE FROM pharmacy_settings`)).rejects.toThrow(/keeps its one row/);
   });
 

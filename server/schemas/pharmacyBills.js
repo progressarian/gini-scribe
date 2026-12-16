@@ -3,6 +3,7 @@ import { DEFAULT_UPI_APP, UPI_APPS } from "../../shared/billingVocab.js";
 import {
   COUNTER_SALE_TYPES,
   PAYMENTS_AT_ONCE,
+  RETURN_REFUND_MODES,
   RX_NOT_GIVEN_REASON_LABEL,
   TAKE_PAYMENT_MODES,
   RX_OUTCOMES,
@@ -68,6 +69,7 @@ export const pharmacyBillUpdateSchema = z
     ipd_number: ipdNumber,
     prescriber_name: optionalText(120),
     notes: optionalText(500),
+    left_out_notes: z.array(z.string().trim().min(1).max(2000)).max(50).optional(),
     discount_kind: z.preprocess(blankToNull, z.enum(["percent", "amount"]).nullish()),
     discount_value: z.preprocess(
       blankToNull,
@@ -135,13 +137,10 @@ export const pharmacyWalkinSchema = z.strictObject({
   address: optionalText(300),
 });
 
-const refund = z
-  .strictObject({
-    mode: z.enum(TAKE_PAYMENT_MODES),
-    reference: optionalText(60),
-    upi_app: z.preprocess(blankToNull, z.enum(UPI_APPS).nullish()),
-  })
-  .transform(withUpiApp);
+const refund = z.strictObject({
+  mode: z.enum(RETURN_REFUND_MODES, "must be cash or bank transfer"),
+  reference: optionalText(60),
+});
 
 export const pharmacySaleReturnSchema = z.strictObject({
   version,

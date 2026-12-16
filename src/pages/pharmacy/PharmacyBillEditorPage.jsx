@@ -18,6 +18,7 @@ import { inclusivePackRate } from "../../../shared/pharmacyPricing";
 import { PdfButton } from "../../components/billing/counter/PdfViewer";
 import api from "../../services/api";
 import { requestErrorOf } from "../../components/billing/format";
+import FormField from "../../components/ui/FormField";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import BillEntryRow from "../../components/pharmacy/BillEntryRow";
 import { SelectInput } from "../../components/pharmacy/Fields";
@@ -41,8 +42,9 @@ import {
 } from "../../queries/hooks/usePharmacyBills";
 import {
   BILL_STATUS_LABEL,
-  PAYMENT_MODE_LABEL,
   PAYMENT_MODE_TEXT,
+  REFUND_MODE_LABEL,
+  noteLines,
   SALE_TYPE_LABEL,
   SCHEDULE_LABEL,
   WALKIN_REGISTRATION_SOURCE,
@@ -403,6 +405,58 @@ function BillDiscount({ bill, busy, onApply }) {
   );
 }
 
+function BillNote({ value, standard, leftOut, saved, busy, locked, onChange, onLeaveOut, onSave }) {
+  return (
+    <div className="phb-note">
+      {standard.length ? (
+        <fieldset className="phb-note__standard" disabled={locked}>
+          <legend>Terms and conditions to print</legend>
+          {standard.map((line) => (
+            <label key={line} className="phb-note__tick">
+              <input
+                type="checkbox"
+                checked={!leftOut.includes(line)}
+                onChange={(e) =>
+                  onLeaveOut(
+                    e.target.checked ? leftOut.filter((l) => l !== line) : [...leftOut, line],
+                  )
+                }
+              />
+              <span>{line}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      <FormField
+        label="Note on the bill"
+        hint="Optional. Printed at the end of this bill, before the terms and conditions."
+      >
+        <textarea
+          className="jb-assign"
+          rows={2}
+          maxLength={500}
+          value={value}
+          disabled={locked}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </FormField>
+      <div className="phb-note__acts">
+        <span className="phs-meta" role="status">
+          {saved ? "" : "Notes not saved yet"}
+        </span>
+        <button
+          type="button"
+          className="flow-btn flow-btn-ghost"
+          disabled={busy || locked || saved}
+          onClick={onSave}
+        >
+          Save notes
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function BillTotals({ bill }) {
   const folded = bill.gst_folded;
   return (
@@ -489,7 +543,7 @@ function PaymentsReceived({ payments, refunded = false }) {
                 {p.receipt_no ?? "—"}
               </td>
               <td data-label="Mode">
-                {PAYMENT_MODE_TEXT[p.mode]}
+                {(refunded ? REFUND_MODE_LABEL : PAYMENT_MODE_TEXT)[p.mode]}
                 {p.upi_app ? ` · ${UPI_APP_LABEL[p.upi_app] ?? p.upi_app}` : ""}
               </td>
               <td data-label="Reference">{p.reference ?? "—"}</td>
@@ -641,6 +695,12 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
   const [confirming, setConfirming] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState(bill.notes ?? "");
+  const standardNotes = [...new Set(noteLines(bill.standard_note))];
+  const [leftOut, setLeftOut] = useState(bill.left_out_notes);
+  const noteSaved =
+    note.trim() === (bill.notes ?? "") &&
+    standardNotes.every((line) => leftOut.includes(line) === bill.left_out_notes.includes(line));
 
   const [askingCredit, setAskingCredit] = useState(false);
   const role = useAuthStore((st) => st.currentDoctor?.role);
@@ -697,16 +757,17 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
     saving.current = true;
     setError("");
     try {
-      await save.mutateAsync({
+      return await save.mutateAsync({
         id: bill.id,
         version: bill.version,
         sale_type: bill.sale_type,
         ipd_number: bill.ipd_number,
         prescriber_name: bill.prescriber_name,
+        notes: note.trim() || null,
+        left_out_notes: standardNotes.filter((line) => leftOut.includes(line)),
         lines,
         ...extra,
       });
-      return true;
     } catch (err) {
       setError(requestErrorOf(err, "Could not update the bill"));
       return false;
@@ -781,6 +842,12 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
       discount_value: kind ? value : null,
     });
 
+  const saveNote = () => saveLines(bill.lines.map(lineInput));
+
+  const askCredit = async () => {
+    if (noteSaved || (await saveNote())) setAskingCredit(true);
+  };
+
   const remove = (line) => saveLines(bill.lines.filter((l) => l.id !== line.id).map(lineInput));
 
   const check = paymentProblems(payments, bill.net_amount, shortBy, bill.patient_balance);
@@ -798,10 +865,15 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
 
   const doFinalise = async () => {
     setError("");
+    const ready = noteSaved ? bill : await saveNote();
+    if (!ready) {
+      setConfirming(false);
+      return;
+    }
     try {
       const done = await finalise.mutateAsync({
         id: bill.id,
-        version: bill.version,
+        version: ready.version,
         payments: paymentsForApi(payments),
       });
       setConfirming(false);
@@ -907,13 +979,24 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
             />
           ) : null}
           <BillTotals bill={bill} />
+          <BillNote
+            value={note}
+            standard={standardNotes}
+            leftOut={leftOut}
+            onLeaveOut={setLeftOut}
+            saved={noteSaved}
+            busy={busy}
+            locked={locked}
+            onChange={setNote}
+            onSave={saveNote}
+          />
         </section>
         <section className="flow-card" aria-label="Collect payment">
           <CreditPanel
             request={request}
             canAsk={canAskCredit && bill.lines.length > 0}
             busy={busy}
-            onAsk={() => setAskingCredit(true)}
+            onAsk={askCredit}
             onWithdraw={doWithdraw}
             decideRow={decideRow}
             onDecide={setDecidingCredit}
@@ -964,8 +1047,8 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
         variant="primary"
         focusConfirm
         confirmLabel={finalise.isPending ? "Finalising…" : "Finalise bill"}
-        busy={finalise.isPending}
-        confirmDisabled={finalise.isPending}
+        busy={busy}
+        confirmDisabled={busy}
         onCancel={() => setConfirming(false)}
         onConfirm={doFinalise}
         message={
@@ -1044,7 +1127,7 @@ function ReturnsSection({ bill }) {
                 </span>
               </td>
               <td data-label="Reason">{n.reason}</td>
-              <td data-label="Refund by">{PAYMENT_MODE_LABEL[n.refund_mode] ?? "—"}</td>
+              <td data-label="Refund by">{REFUND_MODE_LABEL[n.refund_mode] ?? "—"}</td>
               <td data-label="Refunded" className="phs-num">
                 {inr(n.net_amount)}
               </td>
@@ -1107,6 +1190,18 @@ function FinalBill({ bill, renderPrescription }) {
         </div>
         <LinesTable bill={bill} />
         <BillTotals bill={bill} />
+        {!credit && bill.notes ? (
+          <p className="phb-note__text">
+            <strong>Note on the bill:</strong> {bill.notes}
+          </p>
+        ) : null}
+        {!credit && bill.issued_note ? (
+          <p className="phb-note__text">
+            <strong>Terms and conditions:</strong>
+            {"\n"}
+            {bill.issued_note}
+          </p>
+        ) : null}
       </section>
       {bill.payments.length ? (
         <PaymentsReceived payments={bill.payments} refunded={credit} />

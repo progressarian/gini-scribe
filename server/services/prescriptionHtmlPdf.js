@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { buildPrescriptionHtml } from "../templates/prescriptionTemplate.js";
 import { buildReferralLetterHtml } from "../templates/referralLetterTemplate.js";
 import { getPrescriptionFooter } from "./prescriptionFooter.js";
-import { getPrescriptionLogo } from "./prescriptionLogo.js";
+import { getPrescriptionLogo, withAccreditationLogo } from "./prescriptionLogo.js";
 import { healthrayNoteSections } from "./healthray/noteSections.js";
 import { rxHidesHistory } from "./rxHistorySetting.js";
 import { writtenDiagnosisText } from "./patients/diagnosisText.js";
@@ -92,29 +92,45 @@ export async function renderHtmlToPdf(html, { margin, pageNumbers = true, footer
   }
 }
 
-export async function buildPrescriptionRenderHtml(data) {
-  const [rx_footer, logo, rxParameters, note, hideHistory, diagnosisText, doctorOffDays] =
-    await Promise.all([
-      data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
-      data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
-      resolveRxParameters(data),
-      resolveNoteSections(data),
-      rxHidesHistory(data?.doctor?.name),
-      resolveDiagnosisText(data),
-      resolveDoctorOffDays(data),
-    ]);
-  return buildPrescriptionHtml({
-    ...data,
-    diagnosisText,
-    history: data?.history || note.history,
-    referrals: data?.referrals ?? note.referrals,
-    rx_footer,
+const letterheadFor = async (data) => {
+  const [rx_footer, logo] = await Promise.all([
+    data?.rx_footer || getPrescriptionFooter({ fresh: true }),
+    data?.rx_logo ? { dataUri: data.rx_logo } : getPrescriptionLogo({ fresh: true }),
+  ]);
+  return {
+    rx_footer: await withAccreditationLogo(rx_footer, { fresh: true }),
     rx_logo: logo.dataUri,
+  };
+};
+
+export async function resolvePrescriptionContent(data) {
+  const [rxParameters, note, hideHistory, diagnosisText, doctorOffDays] = await Promise.all([
+    resolveRxParameters(data),
+    resolveNoteSections(data),
+    rxHidesHistory(data?.doctor?.name),
+    resolveDiagnosisText(data),
+    resolveDoctorOffDays(data),
+  ]);
+  const printedOn = new Date().toISOString().slice(0, 10);
+  return {
+    diagnosisText,
+    history: hideHistory ? null : data?.history || note.history,
+    referrals: data?.referrals ?? note.referrals,
     rxParameters,
     hideHistory,
     doctorOffWeekdays: doctorOffDays.offWeekdays,
     doctorOpenDates: doctorOffDays.openDates,
-  });
+    rxDate: data?.rxDate || printedOn,
+    printedOn,
+  };
+}
+
+export async function buildPrescriptionRenderHtml(data) {
+  const [letterhead, content] = await Promise.all([
+    letterheadFor(data),
+    data?.issuedContent || resolvePrescriptionContent(data),
+  ]);
+  return buildPrescriptionHtml({ ...data, ...content, ...letterhead });
 }
 
 async function resolveDoctorOffDays(data) {
@@ -175,16 +191,9 @@ async function resolveRxParameters(data) {
 const istToday = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
 export async function generateMedicalCertificatePdf(data) {
-  const [rx_footer, logo] = await Promise.all([getPrescriptionFooter(), getPrescriptionLogo()]);
-  return renderHtmlToPdf(
-    buildMedicalCertificateHtml({ ...data, rx_footer, rx_logo: logo.dataUri }),
-  );
+  return renderHtmlToPdf(buildMedicalCertificateHtml({ ...data, ...(await letterheadFor()) }));
 }
 
 export async function generateReferralLetterPdf(data) {
-  const [rx_footer, logo] = await Promise.all([
-    data?.rx_footer ? Promise.resolve(data.rx_footer) : getPrescriptionFooter(),
-    data?.rx_logo ? Promise.resolve({ dataUri: data.rx_logo }) : getPrescriptionLogo(),
-  ]);
-  return renderHtmlToPdf(buildReferralLetterHtml({ ...data, rx_footer, rx_logo: logo.dataUri }));
+  return renderHtmlToPdf(buildReferralLetterHtml({ ...data, ...(await letterheadFor(data)) }));
 }

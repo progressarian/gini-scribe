@@ -1,4 +1,9 @@
-import { escapeHtml as escape, LETTERHEAD_CSS, letterheadHtml } from "./prescriptionTemplate.js";
+import {
+  addressFooterHtml,
+  escapeHtml as escape,
+  LETTERHEAD_CSS,
+  letterheadHtml,
+} from "./prescriptionTemplate.js";
 import { normalizeHospital } from "../services/prescriptionFooter.js";
 import { specialtyLabel, specialtyIcon, urgencyMeta } from "../../shared/giniflowReferrals.js";
 
@@ -19,7 +24,7 @@ const LETTER_CSS = `
 .rl-inv{display:flex;flex-wrap:wrap;gap:5px}
 .rl-list{margin:0;padding-left:16px;font-size:12px;color:var(--ink2);line-height:1.7}
 .rl-list em{color:var(--ink3);font-style:normal}
-.rl-unknown{color:var(--amb)}
+.rl-unknown{color:var(--ink);font-weight:700}
 .rl-tbl{width:100%;border-collapse:collapse;font-size:11.5px}
 .rl-tbl th{text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink3);font-weight:700;padding:0 8px 4px 0;border-bottom:1px solid var(--bd)}
 .rl-tbl td{padding:4px 8px 4px 0;border-bottom:1px solid var(--bg);color:var(--ink2);font-family:var(--fm)}
@@ -157,7 +162,7 @@ export function buildReferralLetterHtml(data = {}) {
 </head>
 <body>
 <div class="rx-page">
-  ${letterheadHtml(escape(doctor.name || "Doctor"), credLines || escape(hospital.name), data.rx_logo, hospital)}
+  ${letterheadHtml(escape(doctor.name || "Doctor"), credLines || escape(hospital.name), data.rx_logo, data.rx_footer)}
 
   <div class="rl-body">
     <div class="rl-date">
@@ -294,6 +299,7 @@ export function buildReferralLetterHtml(data = {}) {
       </div>
     </div>
   </div>
+  ${addressFooterHtml(data.rx_footer)}
 </div>
 </body>
 </html>`;

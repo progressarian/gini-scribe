@@ -212,7 +212,7 @@ test.describe("PH81 discounts at the pharmacy counter", () => {
     ).json();
     let bill = await saved(
       await newBill(),
-      [{ batch_id: batchA, qty_units: 10, discount_pct: 10 }],
+      [{ batch_id: batchA, qty_units: 20, discount_pct: 10 }],
       { discount_kind: "percent", discount_value: 5 },
     );
     const done = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/finalise`, {
@@ -223,11 +223,25 @@ test.describe("PH81 discounts at the pharmacy counter", () => {
     });
     expect(done.status(), await done.text()).toBe(200);
     bill = await done.json();
-    expect(bill.lines[0].total).toBe("33.52");
+    expect(bill.lines[0].total).toBe("67.03");
 
     const html = buildPharmacyBillHtml({ hospital: { name: "Gini" }, bill, settings: {} });
     expect(html).toContain(">Disc<");
-    expect(html).toContain("Discount incl. 5% on the bill (₹)");
+    expect(html).toContain(
+      `Discount incl. ₹${Number(bill.lines[0].bill_discount).toFixed(2)} on the bill (₹)`,
+    );
+    expect(html).not.toContain("(10%)");
+    expect(html).not.toContain("% on the bill");
+    const half = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/returns`, {
+      data: {
+        version: bill.version,
+        reason: "Half a strip",
+        lines: [{ line_id: bill.lines[0].id, qty_units: 5 }],
+        refund: { mode: "cash" },
+      },
+    });
+    expect(half.status()).toBe(400);
+    expect((await half.json()).error).toContain("whole packs of 10 tab");
 
     const after = await (
       await admin.get("/api/pharmacy/reports/sales", { params: { from: TODAY, to: TODAY } })
@@ -241,12 +255,12 @@ test.describe("PH81 discounts at the pharmacy counter", () => {
       data: {
         version: bill.version,
         reason: "Half not needed",
-        lines: [{ line_id: bill.lines[0].id, qty_units: 5 }],
+        lines: [{ line_id: bill.lines[0].id, qty_units: 10 }],
         refund: { mode: "cash" },
       },
     });
     expect(back.status(), await back.text()).toBe(201);
-    expect((await back.json()).net_amount).toBe("16.76");
+    expect((await back.json()).net_amount).toBe("33.52");
   });
 
   test("the pharmacist types a line % and a bill % at the counter", async ({ page }) => {
