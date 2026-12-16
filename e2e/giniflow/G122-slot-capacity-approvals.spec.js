@@ -243,6 +243,30 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
     expect(again.ok()).toBe(true);
   });
 
+  test("8b. with no preferred date, the follow-up date decides whether the slot is full", async () => {
+    const person = await one(
+      `INSERT INTO patients (name, file_no) VALUES ('G122 due', 'G122-due') RETURNING id`,
+    );
+    const past = await one(
+      `INSERT INTO appointments (patient_id, patient_name, file_no, doctor_name, appointment_date, status)
+       VALUES ($1, 'G122 due', 'G122-due', $2, $3, 'completed') RETURNING id`,
+      [person.id, doctor.name, istDay(-30)],
+    );
+    const pick = (slot) =>
+      reception.patch(`/api/ghm-appointments/${past.id}`, { data: { preferred_time_slot: slot } });
+    expect((await pick(TEN)).ok()).toBe(true);
+    await query(`UPDATE appointments SET own_follow_up_date = $2 WHERE id = $1`, [past.id, DAY]);
+    const call = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { call_status: "called" },
+    });
+    expect(call.ok()).toBe(true);
+    await expectFull(await pick(TEN), "follow-up");
+    const dated = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { preferred_date: DAY },
+    });
+    await expectFull(dated, "follow-up");
+  });
+
   test("9. the request routes are gone", async () => {
     for (const path of ["/api/booking-approvals", "/api/booking-approvals/count"])
       expect((await admin.get(path)).status()).toBe(404);
