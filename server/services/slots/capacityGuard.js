@@ -1,86 +1,88 @@
 import pool from "../../config/db.js";
-import { hasCapability, CAPABILITIES } from "../../../shared/permissions.js";
-import { isWithin3VisitType, patientTypeOf, patientTypeSql } from "../../../shared/slotCapacity.js";
-
-export { overLimitFor } from "../../../shared/slotCapacity.js";
+import {
+  isWithin3VisitType,
+  overLimitFor,
+  patientTypeOf,
+  patientTypeSql,
+  PATIENT_TYPE_LABELS,
+} from "../../../shared/slotCapacity.js";
 import { DONE_OR_INPROGRESS, isSlotAvailable } from "../availability.js";
-import { approvalsReady, requestReasonReady } from "./approvalStore.js";
 
 const istToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-export async function overLimit(appointmentId, { client = pool } = {}) {
-  if (!(await approvalsReady(client))) return null;
-  const { rows } = await client.query(
-    `SELECT a.id, a.appointment_date::text AS date, a.time_slot, a.status, a.healthray_id,
-            resolve_doctor_id(a.doctor_name) AS doctor_id, ${patientTypeSql("a")} AS patient_type
-       FROM appointments a WHERE a.id = $1`,
-    [appointmentId],
-  );
-  const a = rows[0];
-  if (!a || a.healthray_id || !a.doctor_id || !a.date || !a.time_slot) return null;
-  if (a.date < istToday() || DONE_OR_INPROGRESS.includes(String(a.status || "").toLowerCase()))
-    return null;
-  const v = await isSlotAvailable(a.doctor_id, a.date, a.time_slot, { client });
-  const limit = v.caps?.[a.patient_type];
-  const count = v.counts?.[a.patient_type] ?? 0;
-  if (limit == null || count <= limit) return null;
+const isDone = (status) => DONE_OR_INPROGRESS.includes(String(status || "").toLowerCase());
+
+const dayOf = (date) => String(date || "").slice(0, 10);
+
+const doctorIdOf = async (name, client) =>
+  name
+    ? ((await client.query("SELECT resolve_doctor_id($1) AS id", [name])).rows[0]?.id ?? null)
+    : null;
+
+export const slotFullResponse = (full) => {
+  const type = full.patient_type ? PATIENT_TYPE_LABELS[full.patient_type].toLowerCase() : null;
   return {
-    appointment_id: a.id,
-    doctor_id: a.doctor_id,
-    date: a.date,
-    slot_label: v.slot_label,
-    patient_type: a.patient_type,
-    limit,
-    count,
+    error: type
+      ? `${full.slot_label} is full for ${type} patients (${full.count} of ${full.limit} booked). Choose another slot.`
+      : `${full.slot_label} is full. Choose another slot.`,
+    code: "slot_full",
+    detail: full,
   };
+};
+
+export async function slotFullFor(
+  { doctorId, doctorName, date, slot, patientId, fileNo, walkin, visitType, appointmentId },
+  { client = pool } = {},
+) {
+  const day = dayOf(date);
+  if (!day || !String(slot || "").trim() || day < istToday()) return null;
+  const id = doctorId || (await doctorIdOf(doctorName, client));
+  if (!id) return null;
+  const verdict = await isSlotAvailable(id, day, slot, { client });
+  const slotLabel = verdict.slot_label || slot;
+  if (appointmentId && (await slotOfAppointment(appointmentId, id, day, { client })) === slotLabel)
+    return null;
+  if (verdict.reason === "full") return { slot_label: slotLabel, patient_type: null };
+  if (!verdict.caps) return null;
+  const type = await patientTypeFor(
+    { patientId, fileNo, date: day, walkin, visitType },
+    { client },
+  );
+  const over = overLimitFor(verdict, type);
+  return over && { slot_label: slotLabel, ...over };
 }
 
-export const cleanReason = (raw) =>
-  String(raw ?? "")
-    .trim()
-    .slice(0, 300) || null;
+const PLACE_KEYS = ["appointment_date", "time_slot", "doctor_name"];
 
-export async function holdIfOverLimit(
-  appointmentId,
-  { actor = null, client = pool, reason = null } = {},
-) {
-  const over = await overLimit(appointmentId, { client });
-  if (!over) return null;
-  const existing = await client.query(
-    `SELECT id, status, patient_type, limit_at_request AS limit FROM booking_approvals
-      WHERE appointment_id = $1 AND slot_label = $2 AND appointment_date = $3::date
-        AND patient_type = $4 AND status IN ('pending', 'approved')
-      ORDER BY id DESC LIMIT 1`,
-    [over.appointment_id, over.slot_label, over.date, over.patient_type],
-  );
-  if (existing.rows[0]) return existing.rows[0];
-  const approver = hasCapability(actor?.role, CAPABILITIES.BOOKING_APPROVE);
-  const asked = cleanReason(reason);
-  const withReason = !!asked && (await requestReasonReady(client));
+export async function slotFullAfterChange(appointmentId, changes, { client = pool } = {}) {
+  if (![...PLACE_KEYS, "status"].some((k) => changes[k] !== undefined)) return null;
   const { rows } = await client.query(
-    `INSERT INTO booking_approvals
-       (appointment_id, doctor_id, appointment_date, slot_label, patient_type,
-        limit_at_request, count_at_request, status, requested_by, decided_by, decided_at, reason
-        ${withReason ? ", request_reason" : ""})
-     VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $11, $12 ${withReason ? ", $13" : ""})
-     RETURNING id, status, patient_type, limit_at_request AS limit`,
-    [
-      over.appointment_id,
-      over.doctor_id,
-      over.date,
-      over.slot_label,
-      over.patient_type,
-      over.limit,
-      over.count - 1,
-      approver ? "approved" : "pending",
-      actor?.doctor_id ?? null,
-      approver ? (actor?.doctor_id ?? null) : null,
-      approver ? new Date() : null,
-      approver ? "Booked over the limit by someone who can approve" : null,
-      ...(withReason ? [asked] : []),
-    ],
+    `SELECT appointment_date::text AS appointment_date, time_slot, doctor_name, status,
+            patient_id, file_no, is_walkin, visit_type
+       FROM appointments WHERE id = $1`,
+    [appointmentId],
   );
-  return rows[0];
+  const before = rows[0];
+  if (!before) return null;
+  const after = { ...before };
+  for (const k of [...PLACE_KEYS, "status", "visit_type"])
+    if (changes[k] !== undefined) after[k] = changes[k] === "" ? null : changes[k];
+  const wasHeld = !["cancelled", "no_show"].includes(String(before.status || "").toLowerCase());
+  const samePlace = PLACE_KEYS.every((k) => (after[k] ?? null) === (before[k] ?? null));
+  if (isDone(after.status) || (samePlace && wasHeld)) return null;
+  return slotFullFor(
+    {
+      doctorName: after.doctor_name,
+      date: after.appointment_date,
+      slot: after.time_slot,
+      patientId: after.patient_id,
+      fileNo: after.file_no,
+      walkin: after.is_walkin,
+      visitType: after.visit_type,
+      appointmentId,
+    },
+    { client },
+  );
 }
 
 export async function patientTypeFor(
@@ -115,7 +117,7 @@ export async function patientTypeFor(
 export async function slotOfAppointment(appointmentId, doctorId, date, { client = pool } = {}) {
   const { rows } = await client.query(
     `SELECT appointment_date::text AS date, time_slot, resolve_doctor_id(doctor_name) AS doctor_id
-       FROM appointments WHERE id = $1`,
+       FROM appointments WHERE id = $1 AND COALESCE(status, '') NOT IN ('cancelled', 'no_show')`,
     [appointmentId],
   );
   const a = rows[0];

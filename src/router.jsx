@@ -311,10 +311,6 @@ const router = createBrowserRouter([
               { path: "/care-followups", element: lazyEl(CareFollowupsPage) },
               { path: "/staff-management", element: <Navigate to="/settings/slots" replace /> },
               {
-                path: "/booking-approvals",
-                element: <Navigate to="/desk-requests?tab=bookings" replace />,
-              },
-              {
                 path: "/doctor-management",
                 element: <Navigate to="/settings/slots" replace />,
               },

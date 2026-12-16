@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import api from "../services/api.js";
 import { qk } from "../queries/keys.js";
-import queryClient from "../queries/client.js";
 import { capacityNote, PATIENT_TYPE_LABELS } from "../../shared/slotCapacity.js";
-import { toast } from "../stores/uiStore.js";
 import useAuthStore from "../stores/authStore.js";
 import { CAPABILITIES, hasAnyCapability } from "../../shared/permissions.js";
 
@@ -51,16 +49,20 @@ export const SLOT_REASON = {
   full: "Full",
 };
 
+const fullNote = (s) =>
+  s.blocked_by === "full" && s.over_limit
+    ? `Full (${PATIENT_TYPE_LABELS[s.over_limit.patient_type]} ${s.over_limit.count}/${s.over_limit.limit})`
+    : null;
+
+export const slotReason = (s) => fullNote(s) || SLOT_REASON[s.blocked_by] || "Unavailable";
+
 export const slotOptionLabel = (s) => {
-  if (!s.available) return `${s.slot_label} — ${SLOT_REASON[s.blocked_by] || "Unavailable"}`;
+  if (!s.available) return `${s.slot_label} — ${slotReason(s)}`;
   const type = s.patient_type;
   if (type) {
     const limit = s.caps?.[type];
     if (limit == null) return s.slot_label;
-    const label = PATIENT_TYPE_LABELS[type];
-    return s.over_limit
-      ? `${s.slot_label} — ${label} ${s.over_limit.count}/${limit} full · over the limit`
-      : `${s.slot_label} — ${label} ${s.counts?.[type] ?? 0}/${limit}`;
+    return `${s.slot_label} — ${PATIENT_TYPE_LABELS[type]} ${s.counts?.[type] ?? 0}/${limit}`;
   }
   const note = capacityNote(s);
   return note ? `${s.slot_label} — ${note}` : s.slot_label;
@@ -127,15 +129,3 @@ export function useDayAvailability(doctorName, date, patient) {
   }, [doctorName, date, patientKey(patient)]);
   return slots;
 }
-
-export const notifyApproval = (appointment) => {
-  const a = appointment?.approval;
-  if (!a) return;
-  queryClient.invalidateQueries({ queryKey: qk.bookingApprovals.all });
-  if (a.status !== "pending") return;
-  toast(
-    `Booked, pending admin approval: the ${PATIENT_TYPE_LABELS[a.patient_type].toLowerCase()} limit of ${a.limit} for this slot is reached.`,
-    "warn",
-    8000,
-  );
-};

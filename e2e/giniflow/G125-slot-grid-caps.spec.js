@@ -43,8 +43,8 @@ const slotOn = async (date, label = TEN) => {
   return (await r.json()).slots.find((s) => s.slot_label === label);
 };
 
-const book = async (fileNo) => {
-  const res = await reception.post("/api/ghm-appointments", {
+const book = (fileNo) =>
+  reception.post("/api/ghm-appointments", {
     data: {
       patient_name: `G125 ${fileNo}`,
       file_no: fileNo,
@@ -54,9 +54,6 @@ const book = async (fileNo) => {
       visit_type: "FU within 3 days",
     },
   });
-  expect(res.status(), await res.text()).toBe(201);
-  return res;
-};
 
 const cleanUp = async () => {
   await query(`DELETE FROM appointments WHERE file_no LIKE 'G125-%' OR patient_name LIKE 'G125 %'`);
@@ -102,12 +99,12 @@ test.describe.serial("G125 hourly slots with four patient-type limits per slot",
     });
   });
 
-  test("2. a 'FU within 3 days' booking counts as Within 3 days and waits over its limit", async () => {
-    const first = await (await book("G125-a")).json();
-    expect(first.approval).toBeNull();
-    const second = await (await book("G125-b")).json();
-    expect(second.approval).toMatchObject({ status: "pending", patient_type: "within3", limit: 1 });
-    expect((await slotOn(MONDAY)).counts).toMatchObject({ within3: 2, new: 0, pending: 1 });
+  test("2. a 'FU within 3 days' booking counts as Within 3 days and is refused once full", async () => {
+    expect((await book("G125-a")).status()).toBe(201);
+    const second = await book("G125-b");
+    expect(second.status()).toBe(409);
+    expect((await second.json()).error).toContain("is full for within 3 days patients");
+    expect((await slotOn(MONDAY)).counts).toMatchObject({ within3: 1, new: 0, pending: 0 });
   });
 
   test("3. a one-date change wins on that date only, and can be undone", async () => {

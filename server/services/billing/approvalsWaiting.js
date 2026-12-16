@@ -1,6 +1,5 @@
 import pool from "../../config/db.js";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
-import { approvalCounts } from "../slots/approvalDecisions.js";
 import { countPending } from "../patientApp/dateRequests.js";
 import { countWaiting } from "../patientApp/serviceRequests.js";
 
@@ -33,9 +32,6 @@ export async function approvalsWaiting(who, db = pool) {
     // Before the app_service_requests migration runs, the inbox still loads.
     serviceRequests: hasCapability(who, CAP.APP_DATE_VISIT_DECIDE)
       ? await countWaiting(["desk"], db).catch(() => 0)
-      : null,
-    bookingApprovals: hasCapability(who, CAP.BOOKING_APPROVE)
-      ? (await approvalCounts({ client: db })).pending
       : null,
   };
 }

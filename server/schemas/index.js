@@ -356,12 +356,6 @@ export const fileUploadSchema = z.object({
 });
 
 // ---- Appointments ----
-const overLimitReason = z
-  .string()
-  .max(300, "Keep the reason under 300 characters.")
-  .optional()
-  .nullable();
-
 export const appointmentCreateSchema = z.object({
   patient_id: optInt,
   patient_name: z.string({ required_error: "patient_name is required" }).min(1),
@@ -378,7 +372,6 @@ export const appointmentCreateSchema = z.object({
   is_walkin: optBool,
   // Admin override for availability enforcement (else validate() strips it).
   force: optBool,
-  over_limit_reason: overLimitReason,
 });
 
 export const appointmentUpdateSchema = z.object({
@@ -393,7 +386,6 @@ export const appointmentUpdateSchema = z.object({
   notes: optStr,
   // Admin override for availability enforcement (else validate() strips it).
   force: optBool,
-  over_limit_reason: overLimitReason,
 });
 
 // ---- Messages ----
@@ -703,7 +695,6 @@ export const reassignBulkSchema = z.object({
         appointment_id: z.number({ required_error: "appointment_id is required" }).int(),
         to_doctor_id: z.number({ required_error: "to_doctor_id is required" }).int(),
         to_doctor_name: z.string({ required_error: "to_doctor_name is required" }).min(1),
-        over_limit_reason: overLimitReason,
       }),
     )
     .min(1, "at least one move is required"),
@@ -714,7 +705,6 @@ export const reassignSingleSchema = z.object({
   to_doctor_name: z.string({ required_error: "to_doctor_name is required" }).min(1),
   reason: optStr,
   trigger: optStr,
-  over_limit_reason: overLimitReason,
   plan: z.enum(["booking", "preferred"]).optional(),
 });
 
