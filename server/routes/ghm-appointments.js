@@ -1,7 +1,11 @@
 import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
 import pool from "../config/db.js";
-import { holdIfOverLimit } from "../services/slots/capacityGuard.js";
+import {
+  slotFullAfterChange,
+  slotFullFor,
+  slotFullResponse,
+} from "../services/slots/capacityGuard.js";
 import { handleError } from "../utils/errorHandler.js";
 import {
   resolveDoctorIdByName,
@@ -56,6 +60,7 @@ import { noteGhmEdit, signalGhm } from "../services/ghmLive.js";
 import {
   REPORTING_MAP,
   SHEET_BOOKING_FIELDS,
+  sheetBookingFull,
   sheetBookingLive,
   syncSheetBooking,
 } from "../services/ghmSheetBooking.js";
@@ -1992,6 +1997,17 @@ export async function createGhmAppointment(req, res) {
     });
     if (blockedPatient) return res.status(409).json(blockedResponse(blockedPatient));
 
+    const full = await slotFullFor({
+      doctorName: doctor_name,
+      date: appointment_date,
+      slot: time_slot,
+      patientId: patient_id,
+      fileNo: resolved_file_no,
+      walkin: is_walkin,
+      visitType: patient_id || isWithin3VisitType(visit_type) ? visit_type : null,
+    });
+    if (full) return res.status(409).json(slotFullResponse(full));
+
     // New patient — create a master record so they're tracked permanently
     if (!patient_id) {
       let identity = null;
@@ -2308,11 +2324,6 @@ export async function createGhmAppointment(req, res) {
         `[GHM] availability WARN: ${doctor_name} ${appointment_date} ${time_slot} -> ${avail.reason}`,
       );
     }
-    if (r.rows[0])
-      r.rows[0].approval = await holdIfOverLimit(r.rows[0].id, {
-        actor: req.doctor,
-        reason: req.body.over_limit_reason,
-      });
     if (r.rows[0]) await noteGhmEdit(r.rows[0].id, claimant(req), "booking");
     res.status(201).json(r.rows[0]);
   } catch (e) {
@@ -2596,6 +2607,10 @@ export async function patchGhmAppointment(req, res) {
         detail: moved.detail || null,
       });
 
+    const full =
+      (await slotFullAfterChange(id, req.body)) || (await sheetBookingFull(id, req.body));
+    if (full) return res.status(409).json(slotFullResponse(full));
+
     // The reporting time and the WhatsApp message are generated at booking from
     // the date, slot, doctor, name and visit type. Editing any of those makes
     // the stored message wrong — and it is what the desk sends the patient — so
@@ -2786,11 +2801,6 @@ export async function patchGhmAppointment(req, res) {
       }
     }
 
-    if (["appointment_date", "time_slot", "doctor_name"].some((k) => k in req.body))
-      r.rows[0].approval = await holdIfOverLimit(id, {
-        actor: req.doctor,
-        reason: req.body.over_limit_reason,
-      });
     if (bookingMove) {
       try {
         await releaseMovedFloorVisit(id, before.appointment_date, bookingMove.appointment_date);

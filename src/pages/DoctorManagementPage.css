@@ -1495,11 +1495,6 @@
 a.docmgmt-secondary {
   text-decoration: none;
 }
-.docmgmt-approvals {
-  margin-top: 12px;
-  padding: 8px 16px 16px;
-  overflow-x: auto;
-}
 .docmgmt-list tr.docmgmt-overdue td {
   background: var(--dm-danger-soft);
 }

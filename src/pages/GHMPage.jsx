@@ -49,12 +49,12 @@ import {
   SLOT_REASON,
   slotOptions,
   slotOptionLabel,
+  slotReason,
   useSlotCatalog,
   ARRIVAL_TIME_RANGES,
 } from "../lib/slotAvailability.js";
 import { ApprovalBadge, ApprovalsProvider } from "../components/booking/ApprovalBadge";
 import { capacityNote, PATIENT_TYPES } from "../../shared/slotCapacity";
-import { useOverLimitConfirm } from "../components/booking/OverLimitDialog";
 import ConsultantSlotsPanel from "../components/ghm/ConsultantSlotsPanel";
 import DecidedRequests from "../components/ghm/DecidedRequests";
 import CallOutcomePrompt from "../components/ghm/CallOutcomePrompt";
@@ -100,7 +100,6 @@ import {
   useCcAgents,
   useCreateAppointment,
   useDayAvailability,
-  useFreshSlotCheck,
   useGhmDisplaySettings,
   useScheduleSlotsFor,
   useDeleteAppointmentChange,
@@ -142,19 +141,6 @@ const slotCountDate = (row) =>
 
 const slotDoctor = (row) => row?.preferred_doctor || row?.doctor_name || "";
 
-const DONE_VISIT = ["completed", "seen", "in_visit", "in-progress", "cancelled", "no_show"];
-
-const slotMovesBooking = (row) => {
-  const day = String(row?.appointment_date || "").slice(0, 10);
-  const preferred = String(row?.preferred_date || "").slice(0, 10);
-  return (
-    !!day &&
-    day >= new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) &&
-    !DONE_VISIT.includes(row?.status || "") &&
-    (!preferred || preferred === day)
-  );
-};
-
 const slotBooked = (slot, counts, row) => {
   const hour = slotStartHour(slot);
   if (hour === null) return 0;
@@ -192,7 +178,7 @@ const scheduleOption = (s, current) => {
     value: s.slot_label,
     label: s.available
       ? s.slot_label
-      : `${s.slot_label} — ${s.blocked_by === "break" && s.detail ? s.detail : SLOT_REASON[s.blocked_by] || "Unavailable"}`,
+      : `${s.slot_label} — ${s.blocked_by === "break" && s.detail ? s.detail : slotReason(s)}`,
     disabled: !s.available && s.slot_label !== current,
     badge: s.booked || undefined,
     badgeTone: full ? "high" : s.booked ? "mid" : "low",
@@ -213,6 +199,51 @@ const preferredTimeOptions = (row, daySlots, counts) => {
       : [];
   return [{ value: "", label: "— No time given" }, ...keep, ...offered];
 };
+
+const windowSlot = (daySlots, label) =>
+  daySlots?.find((s) => s.slot_label === label) ||
+  daySlots?.find(
+    (s) =>
+      String(s.start_time || "").slice(0, 5) ===
+      `${String(slotStartHour(label)).padStart(2, "0")}:00`,
+  );
+
+const withFullDisabled = (options, patientSlots, current) =>
+  options.map((o) => {
+    const slot = o.value && o.value !== current ? windowSlot(patientSlots, o.value) : null;
+    return slot?.blocked_by === "full"
+      ? { ...o, label: `${o.value} — ${slotReason(slot)}`, disabled: true }
+      : o;
+  });
+
+function RowTimeSlot({ row, daySlots, counts, ...dropdown }) {
+  const [opened, setOpened] = useState(false);
+  const day = slotCountDate(row);
+  const upcoming = !!day && day >= todayStr();
+  const { data: patientSlots } = useDayAvailability(
+    opened && upcoming ? slotDoctor(row) : null,
+    day,
+    {
+      patientId: row.patient_id,
+      fileNo: row.file_no,
+      walkin: row.is_walkin,
+      visitType:
+        String(row.appointment_date || "").slice(0, 10) >= todayStr() ? row.visit_type : null,
+      exclude: row.id > 0 ? row.id : null,
+    },
+  );
+  const current = row.preferred_time_slot || "";
+  return (
+    <Dropdown
+      {...dropdown}
+      value={current}
+      options={withFullDisabled(preferredTimeOptions(row, daySlots, counts), patientSlots, current)}
+      onOpen={() => setOpened(true)}
+      variant="cell"
+      ariaLabel="Preferred time"
+    />
+  );
+}
 
 const daysAgo = (d) => {
   if (!d) return null;
@@ -1249,15 +1280,6 @@ export function NewAppointmentModal({
     fileNo: form.file_no.trim() || null,
     visitType: form.visit_type,
   });
-  const overLimit = useOverLimitConfirm();
-  const pickSlot = async (value) => {
-    const slot = (availSlots || []).find((x) => x.slot_label === value);
-    const ok = await overLimit.confirm(slot, {
-      doctorName: form.doctor_name,
-      patientName: form.patient_name,
-    });
-    if (ok) setForm((f) => ({ ...f, time_slot: value, over_limit_reason: ok.reason }));
-  };
   const availSlots = availData ?? null;
   const slotCatalog = useSlotCatalog();
 
@@ -1530,7 +1552,7 @@ export function NewAppointmentModal({
                 <span>{canPickSlot && !isOnlineRow(form) ? "Time Slot *" : "Time Slot"}</span>
                 <select
                   value={isOnlineRow(form) ? "" : form.time_slot}
-                  onChange={(e) => pickSlot(e.target.value)}
+                  onChange={(e) => set("time_slot", e.target.value)}
                   disabled={!canPickSlot || isOnlineRow(form)}
                   title={
                     isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
@@ -1657,7 +1679,6 @@ export function NewAppointmentModal({
           </div>
         </div>
       </div>
-      {overLimit.dialog}
     </>
   );
 }
@@ -1700,17 +1721,6 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
     fileNo: row.file_no,
     exclude: row.id > 0 ? row.id : null,
   });
-  const overLimit = useOverLimitConfirm();
-  const pickSlot = async (value) => {
-    const slot = (availSlots || []).find((x) => x.slot_label === value);
-    const ok =
-      value === row.time_slot ||
-      (await overLimit.confirm(slot, {
-        doctorName: form.doctor_name,
-        patientName: form.patient_name,
-      }));
-    if (ok) setForm((f) => ({ ...f, time_slot: value, over_limit_reason: ok.reason || "" }));
-  };
   const availSlots = availData ?? null;
   const slotCatalog = useSlotCatalog();
 
@@ -1773,9 +1783,7 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
         age: form.dob ? "" : form.age,
         sex: form.sex,
         appointment_date: form.appointment_date,
-        ...(canPickSlot && !isOnlineRow(form)
-          ? { time_slot: form.time_slot, over_limit_reason: form.over_limit_reason || null }
-          : null),
+        ...(canPickSlot && !isOnlineRow(form) ? { time_slot: form.time_slot } : null),
         doctor_name: form.doctor_name,
         appointment_type: form.appointment_type,
         condition: form.condition.trim(),
@@ -1852,7 +1860,7 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
                 <span>Time Slot</span>
                 <select
                   value={isOnlineRow(form) ? "" : form.time_slot}
-                  onChange={(e) => pickSlot(e.target.value)}
+                  onChange={(e) => set("time_slot", e.target.value)}
                   disabled={!canPickSlot || isOnlineRow(form)}
                   title={
                     isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
@@ -1958,7 +1966,6 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
           </div>
         </div>
       </div>
-      {overLimit.dialog}
     </>
   );
 }
@@ -3436,36 +3443,6 @@ export default function GHMPage() {
   );
   const saveOnlineConsult = useSaveOnlineConsult(listKey);
 
-  const overLimit = useOverLimitConfirm();
-  const freshSlot = useFreshSlotCheck();
-  const pickTimeSlot = useCallback(
-    async (row, value) => {
-      if (value && value !== row.preferred_time_slot && slotMovesBooking(row)) {
-        const doctor = row.doctor_name;
-        const slot = await freshSlot(
-          doctor,
-          String(row.appointment_date).slice(0, 10),
-          {
-            patientId: row.patient_id,
-            fileNo: row.file_no,
-            walkin: row.is_walkin,
-            exclude: row.id > 0 ? row.id : null,
-          },
-          value,
-        ).catch(() => null);
-        const ok = await overLimit.confirm(slot, {
-          doctorName: doctor,
-          patientName: row.patient_name,
-        });
-        if (!ok) return;
-        if (ok.reason)
-          return patch(row.id, "preferred_time_slot", value, { over_limit_reason: ok.reason });
-      }
-      patch(row.id, "preferred_time_slot", value);
-    },
-    [patch, freshSlot, overLimit.confirm],
-  );
-
   const [preferredChange, setPreferredChange] = useState(null);
   const changePreferredDate = useCallback(
     (row, value) => {
@@ -3647,7 +3624,6 @@ export default function GHMPage() {
         ref={pageRef}
         style={fitted && !fullscreen ? { height: pageHeight } : undefined}
       >
-        {overLimit.dialog}
         <ConfirmModal
           open={!!preferredChange}
           title="Change the preferred date someone else set?"
@@ -4839,20 +4815,17 @@ export default function GHMPage() {
                                   ariaLabel="Preferred time: not needed for an online visit"
                                 />
                               ) : (
-                                <Dropdown
-                                  value={row.preferred_time_slot || ""}
-                                  options={preferredTimeOptions(
-                                    row,
+                                <RowTimeSlot
+                                  row={row}
+                                  daySlots={
                                     slotsFromSchedule
                                       ? scheduleSlots[`${slotDoctor(row)}|${slotCountDate(row)}`]
-                                      : null,
-                                    slotCounts,
-                                  )}
-                                  onChange={(v) => pickTimeSlot(row, v)}
+                                      : null
+                                  }
+                                  counts={slotCounts}
+                                  onChange={(v) => patch(row.id, "preferred_time_slot", v)}
                                   disabled={!canAssignSlots || rowLocked}
                                   title={lockTitle || (canAssignSlots ? undefined : NO_SLOT_ACCESS)}
-                                  variant="cell"
-                                  ariaLabel="Preferred time"
                                 />
                               )}
                             </td>

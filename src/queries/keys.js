@@ -25,11 +25,8 @@ export const qk = {
     list: (params) => ["lab-app-requests", "list", params],
   },
   bookingApprovals: {
-    all: ["booking-approvals"],
     latest: (ids) => ["booking-approvals", "latest", ids.join(",")],
-    count: ["booking-approvals", "count"],
     mine: ["booking-approvals", "mine"],
-    list: (view) => ["booking-approvals", "list", view],
   },
   opd: {
     all: ["opd"],
