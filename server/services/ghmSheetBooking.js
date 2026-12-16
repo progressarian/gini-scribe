@@ -1,5 +1,6 @@
 import pool from "../config/db.js";
 import { IST_TODAY, NOT_LAB_ONLY } from "./ghmDayWindow.js";
+import { slotFullFor } from "./slots/capacityGuard.js";
 import { logAppointmentEvent, logBookingCreated } from "./appointmentHistory.js";
 
 export const REPORTING_MAP = {
@@ -198,6 +199,45 @@ async function reconcile(db, plan, actor, wasLive) {
 export async function sheetBookingLive(appointmentId, db = pool) {
   const plan = (await db.query(PLAN_SQL, [appointmentId])).rows[0];
   return Boolean(plan?.past && plan.live);
+}
+
+const trimmed = (value) => String(value ?? "").trim();
+
+const SHEET_PLAN_ROW_SQL = `
+  SELECT patient_id, file_no, doctor_name, preferred_doctor, preferred_time_slot,
+         preferred_date::text AS preferred_date, booking_status, call_status, status
+    FROM appointments WHERE id = $1`;
+
+const bookedPlan = (row) => ({
+  doctorName: trimmed(row.preferred_doctor) || row.doctor_name,
+  date: trimmed(row.preferred_date).slice(0, 10),
+  slot: trimmed(row.preferred_time_slot),
+  live:
+    row.booking_status === "booked" &&
+    row.status !== "cancelled" &&
+    row.call_status !== "cancelled" &&
+    !!trimmed(row.preferred_date) &&
+    !!trimmed(row.preferred_time_slot),
+});
+
+export async function sheetBookingFull(appointmentId, changes, db = pool) {
+  if (!SHEET_BOOKING_FIELDS.some((k) => k in changes)) return null;
+  const current = (await db.query(PLAN_SQL, [appointmentId])).rows[0];
+  if (!current?.past || !current.patient_id) return null;
+  const row = (await db.query(SHEET_PLAN_ROW_SQL, [appointmentId])).rows[0];
+  const before = bookedPlan(row);
+  const after = bookedPlan({ ...row, ...changes });
+  const unchanged =
+    before.live && ["doctorName", "date", "slot"].every((k) => before[k] === after[k]);
+  if (!after.live || unchanged) return null;
+  const managed = (await db.query(MANAGED_SQL, [current.patient_id])).rows;
+  const booked = (await db.query(BOOKED_ON_DATE_SQL, [current.patient_id, after.date])).rows;
+  if (booked.some((b) => !managed.some((m) => m.id === b.id))) return null;
+  const own = managed.find((m) => booked.some((b) => b.id === m.id));
+  return slotFullFor(
+    { ...after, patientId: current.patient_id, fileNo: row.file_no, appointmentId: own?.id },
+    { client: db },
+  );
 }
 
 export async function syncSheetBooking(

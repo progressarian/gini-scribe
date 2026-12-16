@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { createLogger } from "../logger.js";
 import { fetchWithTimeout, createRateLimiter } from "../cron/lowPriority.js";
 import pool from "../../config/db.js";
@@ -23,7 +24,11 @@ const healthrayLimiter = createRateLimiter({
 });
 
 const BLOCK_CHECK_MS = 15_000;
-export const IGNORE_SHARED_BLOCK = process.env.HEALTHRAY_IGNORE_SHARED_BLOCK === "1";
+const KV_SCOPE = process.env.HEALTHRAY_IGNORE_SHARED_BLOCK === "1" ? `:${hostname()}` : "";
+export const KV_COOLDOWN = `healthray_login_cooldown${KV_SCOPE}`;
+export const KV_BILL_COOLDOWN = `healthray_bill_cooldown${KV_SCOPE}`;
+const KV_BILL_SLOT = `healthray_bill_last_read_at${KV_SCOPE}`;
+const BLOCK_PAGE_LOG_CHARS = 200;
 const COUNT_LOG_MS = 10 * 60_000;
 let blockCheckedAt = 0;
 let sharedBlockUntil = 0;
@@ -55,8 +60,26 @@ function countRequest(url) {
   countsSince = Date.now();
 }
 
+const requestsBlocked = (until) =>
+  Object.assign(
+    new Error(
+      `HealthRay is blocking this server — no requests sent until ${new Date(until).toISOString()}`,
+    ),
+    { healthrayBlocked: true },
+  );
+
+const isBlockPage = (res) =>
+  res.status === 429 ||
+  (res.status === 403 && !(res.headers.get("content-type") || "").includes("json"));
+
+async function logBlockPage(res, url) {
+  const page = await res.text().catch(() => "");
+  const snippet = page.slice(0, BLOCK_PAGE_LOG_CHARS).replace(/\s+/g, " ");
+  log("Auth", `HealthRay refused ${endpointOf(url)} (http=${res.status}) page="${snippet}"`);
+}
+
 async function assertNotBlocked() {
-  if (!IGNORE_SHARED_BLOCK && Date.now() - blockCheckedAt > BLOCK_CHECK_MS) {
+  if (Date.now() - blockCheckedAt > BLOCK_CHECK_MS) {
     blockCheckedAt = Date.now();
     const shared = await kvGet(KV_COOLDOWN);
     sharedBlockUntil = String(shared?.reason || "").includes("blocked") ? shared.until || 0 : 0;
@@ -68,25 +91,11 @@ async function assertNotBlocked() {
   }
   const until = Math.max(sharedBlockUntil, blockedLocallyUntil);
   if (Date.now() < until) {
-    throw Object.assign(
-      new Error(
-        `HealthRay is blocking this server — no requests sent until ${new Date(until).toISOString()}`,
-      ),
-      { healthrayBlocked: true },
-    );
+    throw requestsBlocked(until);
   }
 }
 
 async function tripBlock(status, url) {
-  if (IGNORE_SHARED_BLOCK) {
-    blockedLocallyUntil = Date.now() + BLOCK_COOLDOWN_MS;
-    loginBackoffUntil = Math.max(loginBackoffUntil, blockedLocallyUntil);
-    log(
-      "Auth",
-      `⚠ BLOCKED by HealthRay (http=${status} on ${endpointOf(url)}) — this process pauses ${Math.round(BLOCK_COOLDOWN_MS / 60000)}min (shared cooldown not written)`,
-    );
-    return;
-  }
   const shared = await kvGet(KV_COOLDOWN);
   if (shared?.until > Date.now() && String(shared.reason || "").includes("blocked")) {
     sharedBlockUntil = shared.until;
@@ -112,9 +121,7 @@ async function tripBlock(status, url) {
 
 const BILL_ENDPOINT = "/api/v1/appointment/get_transactions";
 const isBillRead = (url) => endpointOf(url) === BILL_ENDPOINT;
-export const KV_BILL_COOLDOWN = "healthray_bill_cooldown";
 let billSharedUntil = 0;
-let billLocalUntil = 0;
 let billBlockCheckedAt = 0;
 
 const billReadsRefused = (status) =>
@@ -122,28 +129,20 @@ const billReadsRefused = (status) =>
     new Error(
       status
         ? `HealthRay refused the bill read (http=${status}) — appointments keep syncing`
-        : `HealthRay bill reads paused until ${new Date(Math.max(billSharedUntil, billLocalUntil)).toISOString()} — appointments keep syncing`,
+        : `HealthRay bill reads paused until ${new Date(billSharedUntil).toISOString()} — appointments keep syncing`,
     ),
     { healthrayBlocked: true, billReadsBlocked: true },
   );
 
 async function assertBillReadsAllowed() {
-  if (!IGNORE_SHARED_BLOCK && Date.now() - billBlockCheckedAt > BLOCK_CHECK_MS) {
+  if (Date.now() - billBlockCheckedAt > BLOCK_CHECK_MS) {
     billBlockCheckedAt = Date.now();
     billSharedUntil = (await kvGet(KV_BILL_COOLDOWN))?.until || 0;
   }
-  if (Date.now() < Math.max(billSharedUntil, billLocalUntil)) throw billReadsRefused();
+  if (Date.now() < billSharedUntil) throw billReadsRefused();
 }
 
 async function tripBillBlock(status, url) {
-  if (IGNORE_SHARED_BLOCK) {
-    billLocalUntil = Date.now() + BLOCK_COOLDOWN_MS;
-    log(
-      "Auth",
-      `⚠ Bill reads paused by HealthRay (http=${status} on ${endpointOf(url)}) — this process pauses bill reads ${Math.round(BLOCK_COOLDOWN_MS / 60000)}min; appointments keep syncing`,
-    );
-    return;
-  }
   const shared = await kvGet(KV_BILL_COOLDOWN);
   if (shared?.until > Date.now()) {
     billSharedUntil = shared.until;
@@ -164,14 +163,7 @@ async function tripBillBlock(status, url) {
   );
 }
 
-export const ownBillPauseUntil = () => {
-  const until = Math.max(billLocalUntil, blockedLocallyUntil);
-  return until > Date.now() ? new Date(until).toISOString() : null;
-};
-
 async function clearBillBlock() {
-  billLocalUntil = 0;
-  if (IGNORE_SHARED_BLOCK) return;
   const shared = await kvGet(KV_BILL_COOLDOWN);
   if (!shared?.blockCount) return;
   billSharedUntil = 0;
@@ -180,14 +172,12 @@ async function clearBillBlock() {
 }
 
 export const BILL_MIN_GAP_MS = Number(process.env.HEALTHRAY_BILL_MIN_GAP_MS) || 15_000;
-const KV_BILL_SLOT = "healthray_bill_last_read_at";
 const BILL_SLOT_SQL = `
   INSERT INTO app_kv (key, value, updated_at) VALUES ($1, to_jsonb($2::bigint), NOW())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
    WHERE jsonb_typeof(app_kv.value) <> 'number'
       OR (app_kv.value #>> '{}')::numeric <= $2::numeric - $3::numeric
   RETURNING 1`;
-let billLastLocal = 0;
 
 const billSlotBusy = (nextAt) =>
   Object.assign(
@@ -198,11 +188,6 @@ const billSlotBusy = (nextAt) =>
   );
 
 async function tryBillSlot(now) {
-  if (IGNORE_SHARED_BLOCK) {
-    if (now - billLastLocal < BILL_MIN_GAP_MS) return billLastLocal + BILL_MIN_GAP_MS;
-    billLastLocal = now;
-    return 0;
-  }
   const taken = await pool.query(BILL_SLOT_SQL, [KV_BILL_SLOT, now, BILL_MIN_GAP_MS]);
   if (taken.rowCount) return 0;
   const last = Number((await kvGet(KV_BILL_SLOT)) || now);
@@ -243,13 +228,14 @@ async function gatedFetch(
     if (billRead) await assertBillReadsAllowed();
     countRequest(url);
     const res = await fetchWithTimeout(url, options, timeoutMs);
-    const wafPage =
-      res.status === 429 ||
-      (res.status === 403 && !(res.headers.get("content-type") || "").includes("json"));
-    if (wafPage && billRead) {
-      await tripBillBlock(res.status, url);
-    } else if (wafPage && url !== HEALTHRAY_LOGIN_URL) {
+    if (url !== HEALTHRAY_LOGIN_URL && isBlockPage(res)) {
+      logBlockPage(res, url);
+      if (billRead) {
+        await tripBillBlock(res.status, url);
+        throw billReadsRefused(res.status);
+      }
       await tripBlock(res.status, url);
+      throw requestsBlocked(Math.max(sharedBlockUntil, blockedLocallyUntil));
     }
     return res;
   } finally {
@@ -267,7 +253,6 @@ const LOGIN_BACKOFF_MAX_MS = 10 * 60_000;
 const BLOCK_COOLDOWN_MS = 30 * 60_000;
 const BLOCK_COOLDOWN_MAX_MS = 2 * 60 * 60_000;
 const KV_SESSION = "healthray_session";
-const KV_COOLDOWN = "healthray_login_cooldown";
 
 async function kvGet(key) {
   try {
@@ -296,7 +281,6 @@ function loadPersistedState() {
         authToken = s.authToken || "";
       }
       if (s?.orgDoctorId && !orgDoctorId) orgDoctorId = String(s.orgDoctorId);
-      if (IGNORE_SHARED_BLOCK) return;
       const c = await kvGet(KV_COOLDOWN);
       if (c?.until) {
         loginBackoffUntil = c.until;
@@ -333,7 +317,7 @@ async function doLogin() {
   }
 
   await loadPersistedState();
-  const shared = IGNORE_SHARED_BLOCK ? null : await kvGet(KV_COOLDOWN);
+  const shared = await kvGet(KV_COOLDOWN);
   const until = Math.max(loginBackoffUntil, shared?.until || 0);
   if (Date.now() < until) {
     loginBackoffUntil = until;
@@ -401,14 +385,12 @@ async function doLogin() {
     }
     loginBackoffUntil = Date.now() + backoff;
     const reason = blocked ? `IP likely blocked (http=${res.status})` : "";
-    if (!IGNORE_SHARED_BLOCK) {
-      await kvSet(KV_COOLDOWN, {
-        until: loginBackoffUntil,
-        failCount: loginFailCount,
-        blockCount,
-        reason,
-      });
-    }
+    await kvSet(KV_COOLDOWN, {
+      until: loginBackoffUntil,
+      failCount: loginFailCount,
+      blockCount,
+      reason,
+    });
     if (blocked) {
       log(
         "Auth",
@@ -551,9 +533,6 @@ export async function fetchPatientTransactions(
     { slotWaitMs, slotTaken: isRetry },
   );
   const contentType = res.headers.get("content-type") || "";
-  if (res.status === 429 || (res.status === 403 && !contentType.includes("json"))) {
-    throw billReadsRefused(res.status);
-  }
   if (contentType.includes("text/html")) {
     if (isRetry) throw new Error("HealthRay session expired — re-login failed");
     await healthrayLogin();

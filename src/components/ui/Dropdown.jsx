@@ -25,6 +25,7 @@ export default function Dropdown({
   value,
   options,
   onChange,
+  onOpen,
   ariaLabel,
   variant,
   placeholder,
@@ -142,7 +143,10 @@ export default function Dropdown({
             ? `csel csel--${color || "gray"} doc-dd__btn`
             : `doc-dd__btn ${variant === "cell" ? "doc-dd__btn--cell" : ""}`
         }
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
         disabled={disabled}
         title={title}
         aria-haspopup="listbox"

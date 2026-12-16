@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -9,7 +8,7 @@ import {
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import { qk } from "../keys";
-import { availabilityQuery, notifyApproval, patientKey } from "../../lib/slotAvailability";
+import { availabilityQuery, patientKey } from "../../lib/slotAvailability";
 import { FOLLOW_UP_LOAD_KEY } from "./useFollowUpLoad";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -372,20 +371,6 @@ export function useDayAvailability(doctor, date, patient) {
   });
 }
 
-export function useFreshSlotCheck() {
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (doctor, date, patient, slotLabel) => {
-      const slots = await queryClient.fetchQuery({
-        ...dayAvailability(doctor, date, patient),
-        staleTime: 0,
-      });
-      return slots?.find((s) => s.slot_label === slotLabel) || null;
-    },
-    [queryClient],
-  );
-}
-
 export function usePatientByFileNo(fileNo) {
   const trimmed = String(fileNo || "").trim();
   return useQuery({
@@ -481,7 +466,6 @@ export function usePatchAppointment(listKey, applyOptimistic) {
         [field]: value,
         ...extra,
       });
-      notifyApproval(data);
       return data;
     },
     onMutate: async ({ id, field, value }) => {
@@ -538,7 +522,6 @@ export function useUpdateAppointmentPatient() {
   return useGhmMutation(
     async ({ id, ...fields }) => {
       const { data } = await api.patch(`/api/ghm-appointments/${id}`, fields);
-      notifyApproval(data);
       return data;
     },
     [qk.ghm.any.list, qk.ghm.any.categoryCounts, qk.ghm.any.slotCounts, qk.ghm.any.changes],
@@ -549,7 +532,6 @@ export function useCreateAppointment() {
   return useGhmMutation(
     async (form) => {
       const { data } = await api.post("/api/ghm-appointments", form);
-      notifyApproval(data);
       return data;
     },
     [

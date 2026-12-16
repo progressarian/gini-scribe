@@ -2,10 +2,10 @@ import { createLogger } from "../logger.js";
 import { tryAcquireCronLock, CRON_LOCK_KEYS } from "./lowPriority.js";
 import { syncNewHealthrayPatients } from "../healthray/patientImport.js";
 import { msUntilSyncHours } from "../healthray/syncHours.js";
+import { SYNC_EVERY_MIN, SYNC_EVERY_MS } from "../healthray/syncInterval.js";
 
 const { log, error } = createLogger("HealthRay Patients");
 
-const TICK_MS = 10 * 60 * 1000;
 const FIRST_RUN_MS = 60 * 1000;
 
 let timer = null;
@@ -31,8 +31,8 @@ export function startHealthrayPatientsCron() {
   if (timer || !healthrayPatientSyncEnabled()) return;
   const tick = () => runHealthrayPatientsSync().catch((e) => error("Tick", e.message));
   firstRun = setTimeout(tick, FIRST_RUN_MS);
-  timer = setInterval(tick, TICK_MS);
-  log("Start", `new HealthRay registrations every ${TICK_MS / 60000} min`);
+  timer = setInterval(tick, SYNC_EVERY_MS);
+  log("Start", `new HealthRay registrations every ${SYNC_EVERY_MIN} min`);
 }
 
 export function stopHealthrayPatientsCron() {

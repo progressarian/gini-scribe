@@ -136,10 +136,9 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
 
     const admin = await apiAs("admin");
     const counts = await (await admin.get("/api/approvals/waiting")).json();
-    expect(counts).toEqual({
+    expect(counts).toMatchObject({
       deskRequests: inDb.desk,
       testCancellations: inDb.tests,
-      bookingApprovals: expect.any(Number),
     });
     const inbox = await (
       await admin.get("/api/billing/master/requests", { params: { status: "pending" } })
@@ -154,10 +153,9 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
     await admin.dispose();
 
     const recAdmin = await apiAs("reception_admin");
-    expect(await (await recAdmin.get("/api/approvals/waiting")).json()).toEqual({
+    expect(await (await recAdmin.get("/api/approvals/waiting")).json()).toMatchObject({
       deskRequests: inDb.desk,
       testCancellations: null,
-      bookingApprovals: expect.any(Number),
     });
     await recAdmin.dispose();
 
@@ -221,13 +219,13 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
     expect(asked.length).toBe(1);
   });
 
-  test("4. reception admin sees billing requests and booking limits, never test cancellations", async ({
+  test("4. reception admin sees billing requests and app requests, never test cancellations", async ({
     page,
   }) => {
     await loginAs(page, "reception_admin");
     await gotoReady(page, `${HOME}?tab=tests`, () => deskHeading(page));
     const tabs = page.getByRole("tablist", { name: "Desk requests" }).getByRole("tab");
-    await expect(tabs).toHaveText([/Billing requests/, /Booking limits/]);
+    await expect(tabs).toHaveText([/Billing requests/, /Date changes/, /App bookings/]);
     await expect(testsHeading(page)).toHaveCount(0);
   });
 

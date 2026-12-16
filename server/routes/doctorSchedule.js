@@ -12,11 +12,12 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import {
-  holdIfOverLimit,
-  overLimitFor,
   patientTypeFor,
+  slotFullFor,
+  slotFullResponse,
   slotOfAppointment,
 } from "../services/slots/capacityGuard.js";
+import { overLimitFor } from "../../shared/slotCapacity.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import { requireCapability } from "../middleware/auth.js";
@@ -586,6 +587,10 @@ router.post(
               excludeDoctorId: doctorId,
               role: doctor.role,
               specialty: doctor.specialty,
+              patientType: await patientTypeFor({
+                appointmentId: a.appointment_id,
+                date: a.appointment_date,
+              }),
             });
         affected.push({ ...a, suggested_doctors: suggested });
       }
@@ -729,11 +734,11 @@ router.get("/availability/day", async (req, res) => {
     const ownSlot = exclude ? await slotOfAppointment(parseInt(exclude, 10), doctorId, date) : null;
     const out = publicDay(day);
     if (patient_type)
-      out.slots = out.slots.map((s) => ({
-        ...s,
-        patient_type,
-        over_limit: overLimitFor(s, patient_type, s.slot_label === ownSlot ? 1 : 0),
-      }));
+      out.slots = out.slots.map((s) => {
+        const over_limit = s.slot_label === ownSlot ? null : overLimitFor(s, patient_type);
+        const full = over_limit && s.available ? { available: false, blocked_by: "full" } : null;
+        return { ...s, patient_type, over_limit, ...full };
+      });
     res.json({ resolved: true, date, patient_type, ...out });
   } catch (e) {
     handleError(res, e, "Availability by name");
@@ -794,6 +799,21 @@ async function applyMove(client, move, ctx) {
   if (!avail.available)
     return { appointment_id, error: avail.reason === "full" ? "target_full" : avail.reason };
 
+  const full = await slotFullFor(
+    {
+      doctorId: to_doctor_id,
+      date: appt.appointment_date,
+      slot: appt.time_slot,
+      patientId: appt.patient_id,
+      fileNo: appt.file_no,
+      walkin: appt.is_walkin,
+      visitType: appt.visit_type,
+      appointmentId: appointment_id,
+    },
+    { client },
+  );
+  if (full) return { appointment_id, error: "target_full", message: slotFullResponse(full).error };
+
   const fromDoctorId = appt.doctor_id || null;
   const toSlot = !appt.healthray_id && avail.slot_label ? avail.slot_label : appt.time_slot;
   await client.query(
@@ -801,11 +821,6 @@ async function applyMove(client, move, ctx) {
     [to_doctor_name, to_doctor_id, toSlot, appointment_id],
   );
   // Mirror to the live OPD queue card if the patient is already checked in.
-  const approval = await holdIfOverLimit(appointment_id, {
-    actor: ctx.actor,
-    client,
-    reason: move.over_limit_reason,
-  });
   await client.query(
     "UPDATE active_visits SET doctor_name=$1, doctor_id=$2 WHERE appointment_id=$3",
     [to_doctor_name, to_doctor_id, appointment_id],
@@ -837,7 +852,6 @@ async function applyMove(client, move, ctx) {
     to_doctor_id,
     to_doctor_name,
     time_slot: toSlot,
-    approval,
     moved: true,
   };
 }
@@ -853,6 +867,17 @@ async function movePreferredPlan(client, move, ctx) {
   const avail = await isSlotAvailable(to_doctor_id, date, appt.preferred_time_slot, { client });
   if (!avail.available)
     return { appointment_id, error: avail.reason === "full" ? "target_full" : avail.reason };
+  const full = await slotFullFor(
+    {
+      doctorId: to_doctor_id,
+      date,
+      slot: appt.preferred_time_slot,
+      patientId: appt.patient_id,
+      fileNo: appt.file_no,
+    },
+    { client },
+  );
+  if (full) return { appointment_id, error: "target_full", message: slotFullResponse(full).error };
   const fromDoctor = appt.preferred_doctor?.trim() || appt.doctor_name;
   const after = {
     preferred_doctor: to_doctor_name,
@@ -911,7 +936,6 @@ router.post("/appointments/reassign", admin, validate(reassignBulkSchema), async
       unavailability_id,
       reason,
       reassigned_by: req.doctor?.doctor_name || null,
-      actor: req.doctor,
     };
     const moved = [];
     const failed = [];
@@ -961,13 +985,11 @@ router.put(
           appointment_id: parseInt(req.params.id, 10),
           to_doctor_id: req.body.to_doctor_id,
           to_doctor_name: req.body.to_doctor_name,
-          over_limit_reason: req.body.over_limit_reason,
         },
         {
           trigger: req.body.trigger || "manual",
           reason: req.body.reason,
           reassigned_by: req.doctor?.doctor_name || null,
-          actor: req.doctor,
           editor: actorOf(req),
         },
       );

@@ -2,7 +2,6 @@ import { useId, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import DeskRequestsPage from "../../pages/billing/DeskRequestsPage";
 import TestCancellationsPage from "../../pages/billing/TestCancellationsPage";
-import BookingApprovalsPage from "../../pages/BookingApprovalsPage";
 import ReportReleasesPage from "../../pages/billing/ReportReleasesPage";
 import DateChangeRequests from "../requests/DateChangeRequests";
 import ServiceRequests from "../requests/ServiceRequests";
@@ -15,7 +14,6 @@ import "./deskRequestsInbox.css";
 export const INBOX_TABS = {
   desk: { key: "desk", label: "Billing requests" },
   tests: { key: "tests", label: "Test cancellations" },
-  bookings: { key: "bookings", label: "Booking limits" },
   releases: { key: "releases", label: "Report release" },
   dates: { key: "dates", label: "Date changes (app)" },
   services: { key: "services", label: "App bookings" },
@@ -31,7 +29,6 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
   const tabs = [
     waiting.desk && { ...INBOX_TABS.desk, count: waiting.deskCount },
     waiting.tests && { ...INBOX_TABS.tests, count: waiting.testsCount },
-    waiting.bookings && { ...INBOX_TABS.bookings, count: waiting.bookingsCount },
     waiting.releases && { ...INBOX_TABS.releases, count: waiting.releasesCount },
     waiting.dates && { ...INBOX_TABS.dates, count: waiting.datesCount },
     waiting.services && { ...INBOX_TABS.services, count: waiting.servicesCount },
@@ -67,8 +64,6 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
       <DateChangeRequests />
     ) : current.key === INBOX_TABS.services.key ? (
       <ServiceRequests />
-    ) : current.key === INBOX_TABS.bookings.key ? (
-      <BookingApprovalsPage />
     ) : current.key === INBOX_TABS.releases.key ? (
       <ReportReleasesPage live={false} filters={filters} canDecide />
     ) : current.key === INBOX_TABS.tests.key ? (

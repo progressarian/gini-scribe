@@ -1,7 +1,12 @@
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
-import { holdIfOverLimit } from "../services/slots/capacityGuard.js";
+import { isWithin3VisitType, patientTypeSql } from "../../shared/slotCapacity.js";
+import {
+  slotFullAfterChange,
+  slotFullFor,
+  slotFullResponse,
+} from "../services/slots/capacityGuard.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 import {
@@ -117,7 +122,7 @@ router.get("/appointments/conflicts", async (req, res) => {
         `SELECT a.id, a.patient_id, a.patient_name, a.file_no, a.phone,
               a.appointment_date::text AS appointment_date, a.time_slot, a.doctor_name,
               COALESCE(a.doctor_id, resolve_doctor_id(a.doctor_name)) AS doctor_id, a.status,
-              ${CONFLICT_ROW_COLUMNS}
+              ${CONFLICT_ROW_COLUMNS}, ${patientTypeSql("a")} AS patient_type
          FROM appointments a
          LEFT JOIN patients p ON p.id = a.patient_id
         WHERE a.appointment_date >= $1::date
@@ -132,7 +137,7 @@ router.get("/appointments/conflicts", async (req, res) => {
         `SELECT a.id, a.patient_id, a.patient_name, a.file_no, a.phone, a.status,
               a.preferred_date::text AS appointment_date, a.preferred_time_slot AS time_slot,
               pd.doctor_name, COALESCE(resolve_doctor_id(pd.doctor_name), a.doctor_id) AS doctor_id,
-              ${CONFLICT_ROW_COLUMNS}
+              ${CONFLICT_ROW_COLUMNS}, ${patientTypeSql("a")} AS patient_type
          FROM appointments a
          LEFT JOIN patients p ON p.id = a.patient_id
         CROSS JOIN LATERAL (
@@ -208,6 +213,7 @@ router.get("/appointments/conflicts", async (req, res) => {
           suggested_doctors: rankAvailable(
             candidates.filter((d) => d.id !== a.doctor_id),
             (d) => verdict(d, a.appointment_date, a.time_slot),
+            { patientType: a.patient_type },
           ),
         });
       }
@@ -254,6 +260,17 @@ router.post("/appointments", validate(appointmentCreateSchema), async (req, res)
       actor: blockActor(req),
     });
     if (blocked) return res.status(409).json(blockedResponse(blocked));
+
+    const full = await slotFullFor({
+      doctorName: doctor_name,
+      date: appointment_date,
+      slot: time_slot,
+      patientId: patient_id,
+      fileNo: file_no,
+      walkin: is_walkin,
+      visitType: patient_id || isWithin3VisitType(visit_type) ? visit_type : null,
+    });
+    if (full) return res.status(409).json(slotFullResponse(full));
 
     // Auto-create patient if still unmatched — a genuinely new person with an
     // auto-generated file_no.
@@ -407,11 +424,6 @@ router.post("/appointments", validate(appointmentCreateSchema), async (req, res)
         `[Appt] availability WARN: ${apptDoctor} ${apptDate} ${apptSlot} -> ${avail.reason}`,
       );
     }
-    if (rows[0])
-      rows[0].approval = await holdIfOverLimit(rows[0].id, {
-        actor: req.doctor,
-        reason: req.body.over_limit_reason,
-      });
     res.json(rows[0]);
   } catch (e) {
     handleError(res, e, "Appointment create");
@@ -491,6 +503,15 @@ router.put("/appointments/:id", validate(appointmentUpdateSchema), async (req, r
       }
     }
 
+    const full = await slotFullAfterChange(req.params.id, {
+      doctor_name: doctor_name ?? undefined,
+      appointment_date: appointment_date ?? undefined,
+      time_slot: time_slot ?? undefined,
+      visit_type: visit_type ?? undefined,
+      status: status ?? undefined,
+    });
+    if (full) return res.status(409).json(slotFullResponse(full));
+
     const { rows } = await pool.query(
       `UPDATE appointments SET doctor_name=COALESCE($2,doctor_name), appointment_date=COALESCE($3,appointment_date),
        time_slot=COALESCE($4,time_slot), visit_type=COALESCE($5,visit_type), status=COALESCE($6,status),
@@ -532,11 +553,6 @@ router.put("/appointments/:id", validate(appointmentUpdateSchema), async (req, r
         );
       }
     }
-    if (doctor_name || appointment_date || time_slot)
-      rows[0].approval = await holdIfOverLimit(rows[0].id, {
-        actor: req.doctor,
-        reason: req.body.over_limit_reason,
-      });
     res.json(rows[0]);
   } catch (e) {
     handleError(res, e, "Appointment update");

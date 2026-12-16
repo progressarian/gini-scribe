@@ -193,12 +193,19 @@ function proxyTransport() {
   return _proxyTransportP;
 }
 
+const withApprovedClientName = (options) => {
+  const clientName = (process.env.HEALTHRAY_USER_AGENT || "").trim();
+  if (!clientName) return options;
+  return { ...options, headers: { ...options.headers, "User-Agent": clientName } };
+};
+
 /**
  * Wrap a fetch() call with an AbortController timeout so a slow upstream
  * can't hold a background worker indefinitely. Routes through the static-IP
  * proxy when HEALTHRAY_PROXY_URL is set (see proxyTransport above).
  */
-export async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+export async function fetchWithTimeout(url, requestOptions = {}, timeoutMs = 15000) {
+  const options = withApprovedClientName(requestOptions);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

@@ -11,7 +11,6 @@ export function useApprovalAccess() {
   const doctor = useAuthStore((s) => s.currentDoctor);
   const desk = hasCapability(doctor, CAP.BILLING_MASTER);
   const tests = hasCapability(doctor, CAP.GINIFLOW_TEST_CANCEL_DECIDE);
-  const bookings = hasCapability(doctor, CAP.BOOKING_APPROVE);
   const releases = hasCapability(doctor, CAP.LAB_REPORT_RELEASE_DECIDE);
   const dates =
     hasCapability(doctor, CAP.APP_DATE_VISIT_DECIDE) ||
@@ -20,11 +19,10 @@ export function useApprovalAccess() {
   return {
     desk,
     tests,
-    bookings,
     releases,
     dates,
     services,
-    any: desk || tests || bookings || releases || dates || services,
+    any: desk || tests || releases || dates || services,
   };
 }
 
@@ -40,7 +38,6 @@ export function useApprovalsWaiting() {
   });
   const desk = data?.deskRequests ?? 0;
   const tests = data?.testCancellations ?? 0;
-  const bookings = data?.bookingApprovals ?? 0;
   const releases = data?.reportReleases ?? 0;
   const dates = data?.dateChanges ?? 0;
   const services = data?.serviceRequests ?? 0;
@@ -48,11 +45,10 @@ export function useApprovalsWaiting() {
     ...access,
     deskCount: desk,
     testsCount: tests,
-    bookingsCount: bookings,
     releasesCount: releases,
     datesCount: dates,
     servicesCount: services,
-    total: desk + tests + bookings + releases + dates + services,
+    total: desk + tests + releases + dates + services,
     loaded: !!data,
   };
 }
