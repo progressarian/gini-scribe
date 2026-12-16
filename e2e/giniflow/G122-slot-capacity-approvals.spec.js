@@ -69,7 +69,16 @@ const cleanUp = async () => {
   );
 };
 
-test.describe.serial("G122 patients per slot by type; over the limit waits for approval", () => {
+const FULL = { code: "slot_full" };
+
+const expectFull = async (response, type) => {
+  expect(response.status()).toBe(409);
+  const body = await response.json();
+  expect(body).toMatchObject(FULL);
+  expect(body.error).toContain(`is full for ${type} patients`);
+};
+
+test.describe.serial("G122 patients per slot by type; a full slot takes no more bookings", () => {
   test.beforeAll(async () => {
     await cleanUp();
     admin = await apiAs("admin");
@@ -104,217 +113,154 @@ test.describe.serial("G122 patients per slot by type; over the limit waits for a
     await reception?.dispose();
   });
 
-  test("1. the first new patient fits; a second new patient in that slot waits for approval", async () => {
-    const first = await (await book(reception, "G122-new1")).json();
-    expect(first.approval).toBeNull();
-
-    const second = await (await book(reception, "G122-new2")).json();
-    expect(second.approval).toMatchObject({ status: "pending", patient_type: "new", limit: 1 });
-    expect(second.time_slot).toBe(TEN);
-
-    const latest = await (
-      await reception.get(`/api/booking-approvals/latest?ids=${first.id},${second.id}`)
-    ).json();
-    expect(latest.map((a) => [a.appointment_id, a.status])).toEqual([[second.id, "pending"]]);
-    expect((await slotOf(TEN)).counts).toEqual({
-      new: 2,
-      followup: 0,
-      walkin: 0,
-      within3: 0,
-      pending: 1,
-    });
+  test("1. the first new patient fits; a second new patient is refused and nothing is saved", async () => {
+    const first = await book(reception, "G122-new1");
+    expect(first.ok()).toBe(true);
+    await expectFull(await book(reception, "G122-new2"), "new");
+    const saved = await one(
+      `SELECT count(*)::int AS n FROM appointments WHERE file_no = 'G122-new2'`,
+    );
+    expect(saved.n).toBe(0);
+    const asked = await one(
+      `SELECT count(*)::int AS n FROM booking_approvals
+        WHERE appointment_id IN (SELECT id FROM appointments WHERE file_no LIKE 'G122-%')`,
+    );
+    expect(asked.n).toBe(0);
+    expect((await slotOf(TEN)).counts.new).toBe(1);
   });
 
-  test("2. a patient seen before counts as a follow-up, whatever the visit type says", async () => {
+  test("2. a full new-patient limit does not stop a follow-up", async () => {
     const back = await (await book(reception, "G122-back1")).json();
-    expect(back.visit_type).toBe("OPD");
-    expect(back.approval).toBeNull();
+    expect(back.id).toBeTruthy();
     expect((await slotOf(TEN)).counts.followup).toBe(1);
+    await expectFull(await book(reception, "G122-back2"), "follow-up");
   });
 
-  test("3. someone who can approve is approved straight away, with a record", async () => {
-    const r = await (await book(admin, "G122-new3")).json();
-    expect(r.approval).toMatchObject({ status: "approved", patient_type: "new" });
-    const row = await one(
-      `SELECT status, decided_by, reason FROM booking_approvals WHERE appointment_id = $1`,
-      [r.id],
-    );
-    expect(row.decided_by).toBe(9001);
-    expect(row.reason).toMatch(/over the limit/);
-  });
-
-  test("4. moving a pending booking to a free slot withdraws its request", async () => {
-    const pending = await one(
-      `SELECT appointment_id FROM booking_approvals WHERE status = 'pending' AND slot_label = $1
-         AND appointment_id IN (SELECT id FROM appointments WHERE file_no = 'G122-new2')`,
-      [TEN],
-    );
-    const moved = await (
-      await reception.put(`/api/appointments/${pending.appointment_id}`, {
-        data: { time_slot: HALF },
-      })
-    ).json();
-    expect(moved.approval).toBeNull();
-    const old = await one(
-      `SELECT status, reason FROM booking_approvals WHERE appointment_id = $1`,
-      [pending.appointment_id],
-    );
-    expect(old).toEqual({
-      status: "withdrawn",
-      reason: "Booking moved to another date, time or doctor",
+  test("3. an admin and a reception admin are refused too, on both booking screens", async () => {
+    await expectFull(await book(admin, "G122-new3"), "new");
+    const desk = await apiAs("reception_admin");
+    await expectFull(await book(desk, "G122-new3"), "new");
+    await desk.dispose();
+    const ghm = await reception.post("/api/ghm-appointments", {
+      data: {
+        patient_name: "G122 Somebody New",
+        phone: "9812200122",
+        new_patient: true,
+        doctor_name: doctor.name,
+        appointment_date: DAY,
+        time_slot: TEN,
+      },
     });
-  });
-
-  test("5. cancelling a pending booking withdraws its request", async () => {
-    const r = await (await book(reception, "G122-new4", HALF)).json();
-    expect(r.approval.status).toBe("pending");
-    await reception.put(`/api/appointments/${r.id}`, { data: { status: "cancelled" } });
-    const row = await one(
-      `SELECT status, reason FROM booking_approvals WHERE appointment_id = $1`,
-      [r.id],
+    await expectFull(ghm, "new");
+    const chart = await one(
+      `SELECT count(*)::int AS n FROM patients WHERE name = 'G122 Somebody New'`,
     );
-    expect(row).toEqual({ status: "withdrawn", reason: "Booking cancelled" });
+    expect(chart.n).toBe(0);
   });
 
-  test("6. a HealthRay booking counts but is never held for approval", async () => {
+  test("4. a booking cannot be moved into a full slot, and keeps its own slot", async () => {
+    const half = await (await book(reception, "G122-new2", HALF)).json();
+    await expectFull(
+      await reception.put(`/api/appointments/${half.id}`, { data: { time_slot: TEN } }),
+      "new",
+    );
+    await expectFull(
+      await reception.patch(`/api/ghm-appointments/${half.id}`, { data: { time_slot: TEN } }),
+      "new",
+    );
+    const kept = await one(`SELECT time_slot FROM appointments WHERE id = $1`, [half.id]);
+    expect(kept.time_slot).toBe(HALF);
+    const same = await reception.put(`/api/appointments/${half.id}`, {
+      data: { time_slot: HALF, notes: "Bring reports" },
+    });
+    expect(same.ok()).toBe(true);
+  });
+
+  test("5. cancelling frees the place; a cancelled booking cannot come back once it is taken", async () => {
+    const held = await one(`SELECT id FROM appointments WHERE file_no = 'G122-new2'`);
+    await reception.put(`/api/appointments/${held.id}`, { data: { status: "cancelled" } });
+    expect((await book(reception, "G122-new4", HALF)).ok()).toBe(true);
+    await expectFull(
+      await reception.put(`/api/appointments/${held.id}`, { data: { status: "scheduled" } }),
+      "new",
+    );
+  });
+
+  test("6. a HealthRay booking fills the slot like any other", async () => {
+    await query(`DELETE FROM appointments WHERE file_no = 'G122-new4'`);
     await query(
       `INSERT INTO appointments (patient_name, file_no, doctor_name, appointment_date, time_slot, status, healthray_id)
        VALUES ('G122 HealthRay', 'G122-hr', $1, $2, '10:40', 'booked', 990000301)`,
       [doctor.name, DAY],
     );
-    const half = await slotOf(HALF);
-    expect(half.counts.new).toBe(2);
-    const held = await one(
-      `SELECT count(*)::int AS n FROM booking_approvals
-        WHERE appointment_id IN (SELECT id FROM appointments WHERE file_no = 'G122-hr')`,
-    );
-    expect(held.n).toBe(0);
+    await expectFull(await book(reception, "G122-new4", HALF), "new");
   });
 
-  test("7. reassigning into a slot already full for that type is allowed, and recorded", async () => {
+  test("7. a doctor whose slot is full is not offered for reassignment, and is refused", async () => {
     const r = await (await book(reception, "G122-back2", TEN, other)).json();
-    expect(r.approval).toBeNull();
     const offered = await (
       await admin.get(
         `/api/availability/doctors-for-slot?date=${DAY}&slot=${encodeURIComponent(TEN)}&exclude=${other.id}&appointment=${r.id}`,
       )
     ).json();
-    const target = offered.find((d) => d.doctor_id === doctor.id);
-    expect(target.over_limit).toEqual({ patient_type: "followup", limit: 1, count: 1 });
-    expect(offered.at(-1).doctor_id).toBe(doctor.id);
-
+    expect(offered.some((d) => d.doctor_id === doctor.id)).toBe(false);
     const moved = await admin.put(`/api/appointments/${r.id}/reassign`, {
       data: { to_doctor_id: doctor.id, to_doctor_name: doctor.name, trigger: "manual" },
     });
-    expect(moved.ok()).toBe(true);
-    expect((await moved.json()).approval).toMatchObject({
-      status: "approved",
-      patient_type: "followup",
-    });
+    expect(moved.status()).toBe(409);
+    expect(await moved.json()).toMatchObject({ error: "target_full" });
     const now = await one(`SELECT doctor_name FROM appointments WHERE id = $1`, [r.id]);
-    expect(now.doctor_name).toBe(doctor.name);
+    expect(now.doctor_name).toBe(other.name);
   });
 
-  test("8. only admins and reception admins can see and decide requests", async () => {
-    const pending = await (await book(reception, "G122-new5")).json();
-    expect(pending.approval.status).toBe("pending");
-    expect((await reception.get("/api/booking-approvals")).status()).toBe(403);
-    const desk = await apiAs("reception_admin");
-    const list = await (await desk.get("/api/booking-approvals")).json();
-    const row = list.find((a) => a.appointment_id === pending.id);
-    expect(row).toMatchObject({
-      patient_name: "G122 G122-new5",
-      doctor_name: doctor.name,
-      slot_label: TEN,
-      patient_type: "new",
-      limit: 1,
-      count: 2,
-      requested_by: "E2E Reception",
-    });
-    expect((await (await desk.get("/api/booking-approvals/count")).json()).pending).toBeGreaterThan(
-      0,
+  test("8. planning a past patient's next visit from the sheet cannot fill a full slot", async () => {
+    await query(`DELETE FROM appointments WHERE file_no = 'G122-back2' AND appointment_date = $1`, [
+      DAY,
+    ]);
+    const past = await one(
+      `SELECT id FROM appointments WHERE file_no = 'G122-back2' AND status = 'completed'`,
     );
-    await desk.dispose();
+    const dated = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { preferred_date: DAY },
+    });
+    expect(dated.ok()).toBe(true);
+    await expectFull(
+      await reception.patch(`/api/ghm-appointments/${past.id}`, {
+        data: { preferred_time_slot: TEN },
+      }),
+      "follow-up",
+    );
+    const ahead = `SELECT time_slot FROM appointments WHERE file_no = 'G122-back2' AND appointment_date = $1`;
+    expect((await query(ahead, [DAY])).rows).toEqual([]);
+    const open = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { preferred_time_slot: HALF },
+    });
+    expect(open.ok()).toBe(true);
+    expect((await query(ahead, [DAY])).rows).toEqual([{ time_slot: HALF }]);
+    const again = await reception.patch(`/api/ghm-appointments/${past.id}`, {
+      data: { call_notes: "Confirmed", preferred_time_slot: HALF },
+    });
+    expect(again.ok()).toBe(true);
   });
 
-  test("9. reject needs a reason, clears the slot and is logged; it can't be decided twice", async () => {
-    const appt = await one(`SELECT id FROM appointments WHERE file_no = 'G122-new5'`);
-    const req = await one(
-      `SELECT id FROM booking_approvals WHERE appointment_id = $1 AND status = 'pending'`,
-      [appt.id],
-    );
-    const empty = await admin.post(`/api/booking-approvals/${req.id}/reject`, {
-      data: { reason: "  " },
-    });
-    expect(empty.status()).toBe(400);
-    const r = await admin.post(`/api/booking-approvals/${req.id}/reject`, {
-      data: { reason: "Doctor full, offer 11 AM" },
-    });
-    expect(r.ok()).toBe(true);
-    const booking = await one(
-      `SELECT time_slot, appointment_date::text FROM appointments WHERE id = $1`,
-      [appt.id],
-    );
-    expect(booking).toEqual({ time_slot: null, appointment_date: DAY });
-    const latest = await (
-      await reception.get(`/api/booking-approvals/latest?ids=${appt.id}`)
-    ).json();
-    expect(latest[0]).toMatchObject({ status: "rejected", reason: "Doctor full, offer 11 AM" });
-    const log = await query(
-      `SELECT field, old_value, new_value FROM appointment_change_log WHERE appointment_id = $1 ORDER BY id`,
-      [appt.id],
-    );
-    expect(log.rows.map((l) => l.field)).toEqual(
-      expect.arrayContaining(["time_slot", "booking_approval"]),
-    );
-    const again = await admin.post(`/api/booking-approvals/${req.id}/approve`);
-    expect(again.status()).toBe(409);
+  test("9. the request routes are gone", async () => {
+    for (const path of ["/api/booking-approvals", "/api/booking-approvals/count"])
+      expect((await admin.get(path)).status()).toBe(404);
+    expect((await admin.post("/api/booking-approvals/1/approve")).status()).toBe(404);
+    const waiting = await (await admin.get("/api/approvals/waiting")).json();
+    expect(waiting).not.toHaveProperty("bookingApprovals");
   });
 
-  test("10. the Approvals page lists the request with the patient's identity and approves it", async ({
-    page,
-  }) => {
-    const pending = await (
-      await reception.post("/api/appointments", {
-        data: {
-          patient_name: "G122 G122-new6",
-          file_no: "G122-new6",
-          doctor_name: doctor.name,
-          appointment_date: DAY,
-          time_slot: TEN,
-          over_limit_reason: "Coming from Shimla, only morning bus",
-        },
-      })
-    ).json();
-    expect(pending.approval.status).toBe("pending");
-    await loginAs(page, "reception_admin");
-    await gotoReady(page, "/booking-approvals", () =>
+  test("10. Desk requests has no Booking limits tab", async ({ page }) => {
+    await loginAs(page, "admin");
+    await gotoReady(page, "/desk-requests?tab=bookings", () =>
       page.getByRole("heading", { name: "Desk requests" }),
     );
-    await expect(page).toHaveURL(/\/desk-requests\?tab=bookings/);
-    const tab = page.getByRole("tab", { name: /Booking limits/ });
-    await expect(tab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("link", { name: /Approvals/ })).toHaveCount(0);
-    const row = page
-      .getByRole("table", { name: "Pending approvals" })
-      .getByRole("row")
-      .filter({ hasText: "G122 G122-new6" });
-    await expect(row).toContainText("G122-new6");
-    await expect(row).toContainText("3rd new patient · limit 1");
-    await expect(row).toContainText("E2E Reception");
-    await expect(row).toContainText("Reason: Coming from Shimla, only morning bus");
-    await row.getByRole("button", { name: /^Approve/ }).click();
-    await expect(page.getByText(`G122 G122-new6 approved for ${TEN}`)).toBeVisible();
-    await expect(row).toHaveCount(0);
-    await page.getByRole("button", { name: "Decided (last 30 days)" }).click();
-    await expect(
-      page
-        .getByRole("table", { name: "Decided approvals" })
-        .getByRole("row")
-        .filter({ hasText: "G122 G122-new6" }),
-    ).toContainText("Approved");
+    await expect(page.getByRole("tab", { name: /Billing requests/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Booking limits/ })).toHaveCount(0);
   });
-  test("11. the slot list knows the chosen patient's type and marks slots full for it", async () => {
+
+  test("11. the slot list marks a slot Full for the chosen patient's type only", async () => {
     const day = async (who, extra) =>
       (
         await (
@@ -323,33 +269,30 @@ test.describe.serial("G122 patients per slot by type; over the limit waits for a
           )
         ).json()
       ).slots.find((s) => s.slot_label === TEN);
-    const back = await day(doctor, "&file_no=G122-back1");
-    expect(back.patient_type).toBe("followup");
-    expect(back.over_limit).toEqual({ patient_type: "followup", limit: 1, count: 2 });
-    const fresh = await day(doctor, "&file_no=G122-nobody");
-    expect(fresh.patient_type).toBe("new");
-    expect(fresh.over_limit.patient_type).toBe("new");
-    const walkin = await day(doctor, "&walkin=1");
-    expect(walkin).toMatchObject({ patient_type: "walkin", over_limit: null });
-
+    const back = await day(doctor, "&file_no=G122-back2");
+    expect(back).toMatchObject({
+      patient_type: "followup",
+      available: false,
+      blocked_by: "full",
+      over_limit: { patient_type: "followup", limit: 1, count: 1 },
+    });
+    expect((await day(doctor, "&file_no=G122-nobody")).available).toBe(false);
+    expect(await day(doctor, "&walkin=1")).toMatchObject({
+      patient_type: "walkin",
+      available: true,
+      over_limit: null,
+    });
     const own = await one(
       `SELECT id FROM appointments WHERE file_no = 'G122-back1' AND appointment_date = $1`,
       [DAY],
     );
-    const editing = await day(doctor, `&file_no=G122-back1&exclude=${own.id}`);
-    expect(editing.over_limit.count).toBe(1);
-
-    const unlimited = await (
-      await reception.get(
-        `/api/availability/day?doctor=${encodeURIComponent(CONSULTANTS.rahul.name)}&date=${DAY}&file_no=G122-back1`,
-      )
-    ).json();
-    expect(unlimited.slots.every((s) => s.over_limit === null)).toBe(true);
+    expect(await day(doctor, `&file_no=G122-back1&exclude=${own.id}`)).toMatchObject({
+      available: true,
+      over_limit: null,
+    });
   });
 
-  test("12. picking a full slot at the desk asks first, then books it as pending approval", async ({
-    page,
-  }) => {
+  test("12. a full slot cannot be picked at the desk", async ({ page }) => {
     await loginAs(page, "reception");
     await gotoReady(page, "/find", () => page.getByRole("button", { name: "+ Book" }));
     await page.getByRole("button", { name: "+ Book" }).click();
@@ -360,44 +303,11 @@ test.describe.serial("G122 patients per slot by type; over the limit waits for a
       .filter({ has: page.locator("option", { hasText: "Select Doctor *" }) })
       .selectOption(doctor.short_name);
     await page.locator('input[type="date"]').first().fill(DAY);
-    const slotSelect = page
-      .locator("select")
-      .filter({ has: page.locator("option", { hasText: "Time slot" }) });
-    await expect(slotSelect.locator("option", { hasText: TEN })).toContainText(
-      "full · over the limit",
-    );
-
-    await slotSelect.selectOption(TEN);
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`${TEN} is full for new patients`);
-    if (process.env.DM_SHOTS)
-      await page.screenshot({ path: `${process.env.DM_SHOTS}/overlimit-dialog.png` });
-    await dialog.getByRole("button", { name: "Choose another slot" }).click();
-    await expect(slotSelect).toHaveValue("");
-
-    await slotSelect.selectOption(TEN);
-    const send = page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Book and send for approval" });
-    await expect(send).toBeDisabled();
-    await page
-      .getByRole("dialog")
-      .getByLabel(/Why does the patient need this slot/)
-      .fill("Patient works nights and can only come at 10");
-    await send.click();
-    await expect(slotSelect).toHaveValue(TEN);
-    await page.getByRole("button", { name: "Book", exact: true }).click();
-    await expect(page.getByText(/Booked, pending admin approval/)).toBeVisible();
-    const row = await one(
-      `SELECT ba.status, ba.request_reason FROM booking_approvals ba
-         JOIN appointments a ON a.id = ba.appointment_id
-        WHERE a.file_no = 'G122-quick'`,
-    );
-    expect(row).toEqual({
-      status: "pending",
-      request_reason: "Patient works nights and can only come at 10",
-    });
+    const option = page.locator("option", { hasText: TEN });
+    await expect(option).toContainText("Full (New 1/1)");
+    await expect(option).toBeDisabled();
   });
+
   test("13. with the setting on, GHM's Time Slot lists the consultant's own slots", async ({
     page,
   }) => {
@@ -411,6 +321,7 @@ test.describe.serial("G122 patients per slot by type; over the limit waits for a
     expect(days[`${doctor.name}|${DAY}`].map((s) => s.slot_label)).toEqual([TEN, HALF]);
     expect(days[`Nobody|${DAY}`]).toBeNull();
 
+    await query(`DELETE FROM appointments WHERE file_no = 'G122-hr'`);
     await book(reception, "G122-ghm", HALF);
     const r = await admin.patch("/api/giniflow/floor-settings/ghm_slots_from_schedule", {
       data: { value: true },
@@ -427,7 +338,9 @@ test.describe.serial("G122 patients per slot by type; over the limit waits for a
     const row = page.getByRole("row").filter({ hasText: "G122 G122-ghm" });
     await row.getByRole("button", { name: "Preferred time" }).click();
     const list = page.getByRole("listbox");
-    await expect(list.getByRole("option", { name: new RegExp(`^${TEN}`) })).toBeVisible();
+    const full = list.getByRole("option", { name: new RegExp(`^${TEN}`) });
+    await expect(full).toContainText("Full (New 1/1)");
+    await expect(full).toBeDisabled();
     await expect(list.getByRole("option", { name: new RegExp(`^${HALF}`) })).toBeVisible();
     await expect(list.getByRole("option", { name: /^8 AM to 9 AM/ })).toHaveCount(0);
     if (process.env.DM_SHOTS)

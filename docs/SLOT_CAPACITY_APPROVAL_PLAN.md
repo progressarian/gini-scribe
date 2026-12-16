@@ -145,3 +145,12 @@ Decisions: reassign into a full slot is allowed with the same dialog and an appr
 - Decided by the user: shown only on GHM Ops, only to the person who requested, dismissed with one click (nothing recorded).
 - `GET /api/booking-approvals/mine` (anyone who can reach the approvals routes: reception, OBT, approvers) returns the caller's requests approved or rejected in the last 7 days, leaving out self-approved bookings.
 - GHM Ops shows "Your booking requests: N decided" above the tabs, refreshed every minute. Approved → "Tell the patient their slot is confirmed." Rejected → the admin's reason and "Call the patient and book another slot", or "Already rebooked at X" once the desk has picked a new slot. **Show in sheet** jumps to that date filtered by the file no; **Dismiss** hides it in this browser (localStorage per user). `src/components/ghm/DecidedRequests.jsx`.
+
+## 19. Over-limit requests stopped: a full slot is closed (2026-12-16)
+
+This replaces the approval process in sections 4, 5, 10, 11, 12, 15 and 16.
+
+- A slot at its limit for the patient's type is **Full** and cannot be picked on GHM (New Appointment, Edit Patient, Time Slot column), OPD, Find, Dashboard or app requests. Nobody can book over the limit, admins included. To take more patients, raise the limit in Slot settings.
+- The server refuses the save as well (`slotFullFor`, `slotFullAfterChange` in `capacityGuard.js`; 409, `code: "slot_full"`). This covers new bookings, moves, un-cancelling, reassigning and a past patient's next visit planned from the GHM sheet (`sheetBookingFull`), which had no limit check before.
+- Removed: the over-limit dialog and reason, the Booking limits tab, the Approvals button, the `BOOKING_APPROVE` permission, and the list, count, approve and reject routes. `booking_approvals` is kept as history, and GHM still shows requesters their rejected requests for 7 days.
+- `server/scripts/reject-pending-booking-approvals.mjs` (dry run, `--apply`) rejects whatever is pending. It clears the slot only on upcoming bookings. Run it once more after deploying, as the old version can still create requests until then.

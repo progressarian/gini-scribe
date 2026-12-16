@@ -8,10 +8,8 @@ import {
   isClinicalDoctor,
   useSlotCatalog,
   slotOptionLabel,
-  notifyApproval,
   availabilityQuery,
 } from "./lib/slotAvailability.js";
-import { useOverLimitConfirm } from "./components/booking/OverLimitDialog";
 import { ApprovalBadge, ApprovalsProvider } from "./components/booking/ApprovalBadge";
 import { MOBILE_HINT, PHONE_DIGITS, isValidMobile, toEntryDigits } from "../shared/phone.js";
 import usePatientStore from "./stores/patientStore.js";
@@ -5616,7 +5614,6 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
   // Doctor's day availability → drives the slot dropdown + a day-off heads-up.
   const [dayWarn, setDayWarn] = useState("");
   const [availSlots, setAvailSlots] = useState(null); // null ⇒ use plain catalog slots
-  const overLimit = useOverLimitConfirm();
   const slotCatalog = useSlotCatalog();
 
   useEffect(() => {
@@ -5749,7 +5746,6 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
           doctor_name: form.doctor_name || null,
           appointment_date: form.appointment_date,
           time_slot: form.time_slot || null,
-          over_limit_reason: form.over_limit_reason || null,
           visit_type: form.visit_type,
           notes: form.notes || null,
           is_walkin: form.is_walkin,
@@ -5758,7 +5754,6 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
       const data = await r.json();
       setSaving(false);
       if (data.id) {
-        notifyApproval(data);
         onSaved(data);
       } else {
         const msg = data.details?.length
@@ -6275,16 +6270,7 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
                 <Lbl>Time Slot</Lbl>
                 <select
                   value={form.time_slot}
-                  onChange={async (e) => {
-                    const value = e.target.value;
-                    const slot = (availSlots || []).find((x) => x.slot_label === value);
-                    const ok = await overLimit.confirm(slot, {
-                      doctorName: form.doctor_name,
-                      patientName: selPt?.name,
-                    });
-                    if (ok)
-                      setForm((f) => ({ ...f, time_slot: value, over_limit_reason: ok.reason }));
-                  }}
+                  onChange={(e) => setForm((f) => ({ ...f, time_slot: e.target.value }))}
                   disabled={!form.doctor_name}
                   style={{
                     border: `1px solid ${BD}`,
@@ -6409,7 +6395,6 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
           </div>
         </div>
       </div>
-      {overLimit.dialog}
     </>
   );
 }

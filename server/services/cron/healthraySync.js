@@ -1345,7 +1345,14 @@ export async function runSync(date, prefetched = null, opts = {}) {
       `Done ${date} in ${elapsed}s — created: ${totalCreated}, enriched: ${totalEnriched}, skipped: ${totalSkipped}, errors: ${totalErrors}`,
     );
 
-    return { date, totalCreated, totalEnriched, totalSkipped, totalErrors };
+    return {
+      date,
+      totalCreated,
+      totalEnriched,
+      totalSkipped,
+      totalErrors,
+      complete: apptFetches.every((s) => s.status === "fulfilled"),
+    };
   } catch (e) {
     error("Sync", `Fatal: ${e.message}`);
     throw e;

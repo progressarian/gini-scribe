@@ -3,8 +3,8 @@ import Dropdown from "../ui/Dropdown";
 import OptionCards from "../ui/OptionCards";
 import {
   ARRIVAL_TIME_RANGES,
-  SLOT_REASON,
   slotOptions,
+  slotReason,
   useDayAvailability,
   useSlotCatalog,
 } from "../../lib/slotAvailability.js";
@@ -14,8 +14,7 @@ import "./BookRequestForm.css";
 const NOTE_MAX = 300;
 
 const slotBadge = (s) => {
-  if (!s.available) return { badge: SLOT_REASON[s.blocked_by] || "Unavailable", badgeTone: "high" };
-  if (s.over_limit) return { badge: "Over limit", badgeTone: "high" };
+  if (!s.available) return { badge: slotReason(s), badgeTone: "high" };
   const note = capacityNote(s);
   return note ? { badge: note, badgeTone: note.includes("full") ? "mid" : "low" } : {};
 };

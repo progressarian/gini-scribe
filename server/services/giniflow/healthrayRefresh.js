@@ -1,6 +1,13 @@
 import pool from "../../config/db.js";
 import { createLogger } from "../logger.js";
-import { IGNORE_SHARED_BLOCK, KV_BILL_COOLDOWN, ownBillPauseUntil } from "../healthray/client.js";
+import { KV_BILL_COOLDOWN, KV_COOLDOWN } from "../healthray/client.js";
+import { queueMissedDays } from "../healthray/missedDays.js";
+import {
+  SYNC_EVERY_MIN,
+  SYNC_RECENT_MS,
+  SYNC_STALE_MIN,
+  SYNC_STALE_MS,
+} from "../healthray/syncInterval.js";
 
 const { log, error } = createLogger("Reception Refresh");
 
@@ -12,7 +19,6 @@ const KV_SYNC_OK = "healthray_sync_last_ok";
 const KV_NOT_IN_SCRIBE = "healthray_not_in_scribe";
 const NOT_IN_SCRIBE_AFTER_MS = 5 * 60 * 1000;
 const NOT_IN_SCRIBE_MAX = 50;
-const QUIET_AFTER_MS = 15 * 60 * 1000;
 const OPD_START_HOUR_IST = 8;
 const OPD_END_HOUR_IST = 20;
 
@@ -24,7 +30,7 @@ const BLOCK_SQL = `
          (SELECT value FROM app_kv WHERE key = '${KV_REFRESH}') AS refresh,
          (SELECT value FROM app_kv WHERE key = '${KV_SYNC_OK}') AS sync_ok
     FROM (SELECT 1) one
-    LEFT JOIN app_kv kv ON kv.key = 'healthray_login_cooldown'`;
+    LEFT JOIN app_kv kv ON kv.key = $1`;
 
 const istHour = () =>
   Number(
@@ -38,11 +44,11 @@ const istHour = () =>
 const isQuiet = (lastOkMs) => {
   const hour = istHour();
   if (hour < OPD_START_HOUR_IST || hour >= OPD_END_HOUR_IST) return false;
-  return !lastOkMs || Date.now() - lastOkMs > QUIET_AFTER_MS;
+  return !lastOkMs || Date.now() - lastOkMs > SYNC_STALE_MS;
 };
 
 const readState = async (db) => {
-  const { rows } = await db.query(BLOCK_SQL);
+  const { rows } = await db.query(BLOCK_SQL, [KV_COOLDOWN]);
   const r = rows[0] || {};
   const until = Number(r.cooldown?.until) || 0;
   const lastOkMs = Number(r.sync_ok?.at) || 0;
@@ -55,7 +61,7 @@ const readState = async (db) => {
     lastSyncedAt &&
     r.cooldown_at &&
     new Date(lastSyncedAt) > new Date(r.cooldown_at) &&
-    Date.now() - new Date(lastSyncedAt).getTime() <= QUIET_AFTER_MS;
+    Date.now() - new Date(lastSyncedAt).getTime() <= SYNC_RECENT_MS;
   const blocked = until > Date.now() && !syncingDespiteBlock;
   return {
     lastSyncedAt,
@@ -67,6 +73,8 @@ const readState = async (db) => {
 };
 
 export async function recordHealthraySyncOk(db = pool) {
+  const { rows } = await db.query(`SELECT value FROM app_kv WHERE key = $1`, [KV_SYNC_OK]);
+  await queueMissedDays(Number(rows[0]?.value?.at) || 0, { db });
   await db.query(
     `INSERT INTO app_kv (key, value, updated_at)
      VALUES ($1, jsonb_build_object('at', $2::bigint), NOW())
@@ -101,7 +109,6 @@ export async function healthrayBlockedUntil(db = pool) {
 }
 
 export async function billReadsBlockedUntil(db = pool) {
-  if (IGNORE_SHARED_BLOCK) return ownBillPauseUntil();
   const blocked = await healthrayBlockedUntil(db);
   if (blocked) return blocked;
   const { rows } = await db.query(`SELECT value FROM app_kv WHERE key = $1`, [KV_BILL_COOLDOWN]);
@@ -149,7 +156,13 @@ const readNotInScribe = async (db) => {
 
 export async function getHealthrayStatus(db = pool) {
   const { kv, ...block } = await readState(db);
-  return { ...block, notInScribe: await readNotInScribe(db), refresh: shapeRefresh(kv) };
+  return {
+    ...block,
+    syncEveryMin: SYNC_EVERY_MIN,
+    staleAfterMin: SYNC_STALE_MIN,
+    notInScribe: await readNotInScribe(db),
+    refresh: shapeRefresh(kv),
+  };
 }
 
 export async function requestHealthrayRefresh(db = pool) {

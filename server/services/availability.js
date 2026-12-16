@@ -374,7 +374,7 @@ export function rankAvailable(
   const out = [];
   for (const d of doctors) {
     const a = verdictOf(d);
-    if (!a.available) continue;
+    if (!a.available || (patientType && overLimitFor(a, patientType))) continue;
     out.push({
       doctor_id: d.id,
       doctor_name: d.name,
@@ -383,12 +383,10 @@ export function rankAvailable(
       free_capacity: a.capacity == null ? Infinity : a.capacity - (a.booked ?? 0),
       same_specialty: !!(specialty && d.specialty && d.specialty === specialty),
       same_role: !!(role && d.role && d.role === role),
-      over_limit: patientType ? overLimitFor(a, patientType) : null,
     });
   }
   out.sort(
     (x, y) =>
-      Number(!!x.over_limit) - Number(!!y.over_limit) ||
       Number(y.same_specialty) - Number(x.same_specialty) ||
       Number(y.same_role) - Number(x.same_role) ||
       y.free_capacity - x.free_capacity ||
