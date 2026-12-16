@@ -2,20 +2,25 @@ import pool from "../../config/db.js";
 import { writeAudit } from "../billing/audit.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { mainLocationId, postMovements } from "./stockLedger.js";
+import { awaitsApproval } from "../../../shared/pharmacyVocab.js";
 import { purchaseLineAmounts, purchaseTotals, toRupees } from "../../../shared/pharmacyMoney.js";
 
 const ENTITY = "pharmacy_purchases";
 
-const HEADER = `p.id, p.receipt_no, p.kind, p.vendor_id, v.name AS vendor_name, p.invoice_no,
+const HEADER = `p.id, p.receipt_no, p.kind, p.vendor_id, v.name AS vendor_name, p.vendor_gstin, p.invoice_no,
   p.invoice_date, p.location_id, l.name AS location_name, p.status, p.notes, p.taxable_amount,
   p.gst_amount, p.discount_amount, p.net_amount, p.version, p.created_at, p.updated_at,
-  p.posted_at, p.cancelled_at, p.cancel_reason,
+  p.posted_at, p.cancelled_at, p.cancel_reason, p.needs_review, p.submitted_at, p.reviewed_at,
+  (SELECT name FROM doctors d WHERE d.id = p.submitted_by) AS submitted_by_name,
+  (SELECT name FROM doctors d WHERE d.id = p.reviewed_by) AS reviewed_by_name,
   (SELECT name FROM doctors d WHERE d.id = p.created_by) AS created_by_name,
   (SELECT name FROM doctors d WHERE d.id = p.posted_by) AS posted_by_name`;
 
 const FROM = `FROM pharmacy_purchases p
   LEFT JOIN pharmacy_vendors v ON v.id = p.vendor_id
   JOIN pharmacy_locations l ON l.id = p.location_id`;
+
+const TO_APPROVE = "p.status = 'draft' AND p.submitted_at IS NOT NULL";
 
 const LINE_FIELDS = [
   "medicine_id",
@@ -43,7 +48,7 @@ function friendly(error) {
 }
 
 export async function listPurchases(
-  { q, status = "all", kind, vendor_id, limit = 25, offset = 0 } = {},
+  { q, status = "all", kind, vendor_id, deskOnly = false, limit = 25, offset = 0 } = {},
   db = pool,
 ) {
   const where = [];
@@ -52,7 +57,9 @@ export async function listPurchases(
     params.push(value);
     where.push(sql.replace("?", `$${params.length}`));
   };
-  if (status !== "all") add("p.status = ?", status);
+  if (status === "to_approve") where.push(TO_APPROVE);
+  else if (status !== "all") add("p.status = ?", status);
+  if (deskOnly) where.push("p.needs_review");
   if (kind) add("p.kind = ?", kind);
   if (vendor_id) add("p.vendor_id = ?", vendor_id);
   if (q) {
@@ -90,6 +97,25 @@ async function loadLines(db, purchaseId) {
   return rows;
 }
 
+export async function purchaseVendors(db = pool) {
+  const { rows } = await db.query(
+    `SELECT v.id, v.name, v.city,
+            COALESCE(v.gstin, (SELECT p.vendor_gstin FROM pharmacy_purchases p
+                                WHERE p.vendor_id = v.id AND p.status = 'posted'
+                                  AND p.vendor_gstin IS NOT NULL
+                                ORDER BY p.posted_at DESC LIMIT 1)) AS gstin
+       FROM pharmacy_vendors v WHERE v.is_active ORDER BY lower(v.name)`,
+  );
+  return { rows };
+}
+
+export async function isDeskReceipt(id, db = pool) {
+  const { rows } = await db.query(`SELECT needs_review FROM pharmacy_purchases WHERE id = $1`, [
+    id,
+  ]);
+  return Boolean(rows[0]?.needs_review);
+}
+
 export async function getPurchase(id, db = pool) {
   const { rows } = await db.query(`SELECT ${HEADER} ${FROM} WHERE p.id = $1`, [id]);
   if (!rows.length) throw httpError(404, "Goods receipt not found");
@@ -121,15 +147,20 @@ async function assertVendor(client, vendorId) {
   if (!rows[0].is_active) throw httpError(409, `${rows[0].name} is deactivated`);
 }
 
-export async function createPurchase({ kind = "purchase", ...input }, ctx = {}, db = pool) {
+export async function createPurchase(
+  { kind = "purchase", needsReview = false, ...input },
+  ctx = {},
+  db = pool,
+) {
   return inTransaction(async (client) => {
     await assertVendor(client, input.vendor_id);
     const location = await mainLocationId(client);
     const { rows } = await client
       .query(
         `INSERT INTO pharmacy_purchases
-           (kind, vendor_id, invoice_no, invoice_date, notes, location_id, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+           (kind, vendor_id, invoice_no, invoice_date, notes, location_id, created_by, updated_by,
+            needs_review, vendor_gstin)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)
          RETURNING id`,
         [
           kind,
@@ -139,6 +170,8 @@ export async function createPurchase({ kind = "purchase", ...input }, ctx = {}, 
           input.notes ?? null,
           location,
           ctx.actorId ?? null,
+          needsReview,
+          kind === "opening" ? null : (input.vendor_gstin ?? null),
         ],
       )
       .catch((error) => {
@@ -193,7 +226,8 @@ export async function updatePurchase(id, { version, lines, ...input }, ctx = {},
         `UPDATE pharmacy_purchases
             SET vendor_id = $1, invoice_no = $2, invoice_date = $3, notes = $4,
                 taxable_amount = $5, gst_amount = $6, discount_amount = $7, net_amount = $8,
-                version = version + 1, updated_by = $9, updated_at = NOW()
+                version = version + 1, updated_by = $9, updated_at = NOW(),
+                vendor_gstin = $11
           WHERE id = $10`,
         [
           row.kind === "opening" ? null : (input.vendor_id ?? null),
@@ -206,6 +240,7 @@ export async function updatePurchase(id, { version, lines, ...input }, ctx = {},
           toRupees(totals.total),
           ctx.actorId ?? null,
           id,
+          row.kind === "opening" ? null : (input.vendor_gstin ?? null),
         ],
       )
       .catch((error) => {
@@ -254,7 +289,7 @@ export async function updatePurchase(id, { version, lines, ...input }, ctx = {},
   }, db);
 }
 
-function assertReadyToPost(purchase) {
+function assertReady(purchase, before = "Before posting") {
   const problems = [];
   if (purchase.kind === "purchase") {
     if (!purchase.vendor_id) problems.push("choose the vendor");
@@ -273,7 +308,7 @@ function assertReadyToPost(purchase) {
     problems.push(`${inactive.map((l) => l.medicine_name).join(", ")} is deactivated`);
   }
   if (problems.length) {
-    throw httpError(409, `Before posting: ${problems.join("; ")}`);
+    throw httpError(409, `${before}: ${problems.join("; ")}`);
   }
 }
 
@@ -339,7 +374,7 @@ export async function postPurchase(id, { version }, ctx = {}, db = pool) {
   return inTransaction(async (client) => {
     await lockDraft(client, id, version);
     const purchase = await getPurchase(id, client);
-    assertReadyToPost(purchase);
+    assertReady(purchase);
 
     const movements = [];
     for (const line of purchase.lines) {
@@ -362,7 +397,9 @@ export async function postPurchase(id, { version }, ctx = {}, db = pool) {
     await client.query(
       `UPDATE pharmacy_purchases
           SET status = 'posted', posted_by = $1, posted_at = NOW(), version = version + 1,
-              updated_by = $1, updated_at = NOW()
+              updated_by = $1, updated_at = NOW(),
+              reviewed_by = CASE WHEN needs_review THEN $1::int END,
+              reviewed_at = CASE WHEN needs_review THEN NOW() END
         WHERE id = $2`,
       [ctx.actorId ?? null, id],
     );
@@ -377,6 +414,37 @@ export async function postPurchase(id, { version }, ctx = {}, db = pool) {
       ip: ctx.ip,
     });
     return after;
+  }, db);
+}
+
+export async function submitPurchase(id, { version }, ctx = {}, db = pool) {
+  return inTransaction(async (client) => {
+    await lockDraft(client, id, version);
+    const purchase = await getPurchase(id, client);
+    if (!purchase.needs_review) {
+      throw httpError(409, "Only goods received at the pharmacy desk are sent for approval");
+    }
+    if (awaitsApproval(purchase)) {
+      throw httpError(409, "This receipt is already waiting for the pharmacy admin");
+    }
+    assertReady(purchase, "Before sending for approval");
+    await client.query(
+      `UPDATE pharmacy_purchases
+          SET submitted_by = $1, submitted_at = NOW(), version = version + 1,
+              updated_by = $1, updated_at = NOW()
+        WHERE id = $2`,
+      [ctx.actorId ?? null, id],
+    );
+    await writeAudit(client, {
+      entity: ENTITY,
+      entityId: id,
+      action: "update",
+      before: { submitted: false },
+      after: { submitted: true, net_amount: purchase.net_amount, lines: purchase.lines.length },
+      actorId: ctx.actorId,
+      ip: ctx.ip,
+    });
+    return getPurchase(id, client);
   }, db);
 }
 

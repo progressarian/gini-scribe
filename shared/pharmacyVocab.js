@@ -52,6 +52,8 @@ export const PAYMENT_MODE_LABEL = {
 };
 export const PAYMENT_MODES = Object.keys(PAYMENT_MODE_LABEL);
 export const TAKE_PAYMENT_MODES = ["cash", "card", "upi"];
+export const RETURN_REFUND_MODES = ["cash", "neft"];
+export const REFUND_MODE_LABEL = { ...PAYMENT_MODE_LABEL, neft: "Bank transfer" };
 export const DEPOSIT_MODE = "deposit";
 export const PAYMENT_MODE_TEXT = { ...PAYMENT_MODE_LABEL, deposit: "From deposit" };
 export const ACCOUNT_ENTRY_LABEL = {
@@ -114,6 +116,8 @@ export const OUTBOUND_MOVEMENTS = [
 ];
 
 export const PURCHASE_STATUS_LABEL = { draft: "Draft", posted: "Posted", cancelled: "Cancelled" };
+export const awaitsApproval = (purchase) =>
+  Boolean(purchase.status === "draft" && purchase.submitted_at);
 export const PURCHASE_STATUSES = Object.keys(PURCHASE_STATUS_LABEL);
 
 export const TRANSFER_STATUS_LABEL = {
@@ -263,3 +267,12 @@ export const NEEDED_REASON_LABEL = {
   ...RX_NOT_GIVEN_REASON_LABEL,
   imported: "Added from a sheet",
 };
+
+export const noteLines = (text) =>
+  String(text ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+export const printedNotes = (text, leftOut = []) =>
+  noteLines(text).filter((line) => !leftOut.includes(line));

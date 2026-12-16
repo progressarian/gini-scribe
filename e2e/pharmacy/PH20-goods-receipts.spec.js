@@ -379,8 +379,8 @@ test.describe("PH20 goods receipts post stock into batches", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/GRN\d{6}/);
 
     await pickOption(page, "Vendor", new RegExp(`^${TAG} Distributors`));
-    await page.getByRole("textbox", { name: "Invoice number" }).fill(`${TAG}-SCREEN`);
-    await pickDate(page, "Invoice date", TODAY);
+    await page.getByRole("textbox", { name: "Bill / invoice number" }).fill(`${TAG}-SCREEN`);
+    await pickDate(page, "Bill / invoice date", TODAY);
 
     const picker = page.getByRole("combobox", { name: "Add a medicine" });
     await picker.fill(`${TAG} Cough`);
@@ -416,8 +416,9 @@ test.describe("PH20 goods receipts post stock into batches", () => {
     expect(stock).toEqual({ batch_no: "SCR9", rack_no: "C-7", qty_units: 4 });
   });
 
-  test("the pharmacist cannot record purchases", async () => {
-    expect((await pharmacist.get("/api/pharmacy/purchases")).status()).toBe(403);
+  test("the pharmacist does not see admin receipts and cannot record opening stock", async () => {
+    const list = await (await pharmacist.get("/api/pharmacy/purchases")).json();
+    expect(list.rows.every((r) => r.needs_review)).toBe(true);
     const create = await pharmacist.post("/api/pharmacy/purchases", { data: { kind: "opening" } });
     expect(create.status()).toBe(403);
   });

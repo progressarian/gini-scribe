@@ -22,6 +22,7 @@ import {
   GST_FOLDED_SALE_TYPES,
   PAYMENT_MODE_LABEL,
   PHARMACY_SERIES,
+  printedNotes,
   splitUnits,
 } from "../../../shared/pharmacyVocab.js";
 
@@ -34,7 +35,9 @@ const HEADER = `b.id, b.bill_no, b.bill_type, b.original_bill_id, b.sale_type, b
   b.ipd_number, b.prescriber_name, b.bill_date, b.status, b.gross_amount, b.taxable_amount,
   b.cgst_amount, b.sgst_amount, b.folded_gst_amount, b.round_off, b.net_amount, b.paid_amount,
   b.pay_later, b.due_adjusted, b.discount_kind, b.discount_value, b.discount_amount,
-  (SELECT max_discount_pct FROM pharmacy_settings WHERE id) AS max_discount_pct, ${DUE_SQL} AS due_amount, b.issued_legal_name, b.issued_gstin, b.issued_drug_license, b.notes, b.version,
+  (SELECT max_discount_pct FROM pharmacy_settings WHERE id) AS max_discount_pct, ${DUE_SQL} AS due_amount, b.issued_legal_name, b.issued_gstin, b.issued_drug_license, b.notes, b.left_out_notes, b.issued_note,
+  COALESCE((SELECT bill_footer FROM pharmacy_settings WHERE id),
+           (SELECT bill_footer FROM billing_settings LIMIT 1)) AS standard_note, b.version,
   b.created_at, b.updated_at, b.finalised_at, b.cancelled_at, b.cancel_reason,
   p.name AS patient_name, p.file_no AS patient_file_no, p.phone AS patient_phone,
   ${PATIENT_DUE_SQL("p.id")} AS patient_due, ${BALANCE_SQL("p.id")} AS patient_balance, p.age AS patient_age, p.sex AS patient_sex, p.registration_source AS patient_source,
@@ -445,7 +448,8 @@ export async function updateBill(id, input, ctx = {}, db = pool) {
               cgst_amount = $10, sgst_amount = $11, folded_gst_amount = $12, round_off = $13,
               net_amount = $14, version = version + 1, updated_by = $15, updated_at = NOW(),
               discount_kind = $16, discount_value = $17, discount_amount = $18,
-              discount_by = CASE WHEN $18::numeric > 0 THEN $15::int END
+              discount_by = CASE WHEN $18::numeric > 0 THEN $15::int END,
+              left_out_notes = $19
         WHERE id = $1`,
       [
         id,
@@ -466,6 +470,7 @@ export async function updateBill(id, input, ctx = {}, db = pool) {
         hasBillDiscount ? discountKind : null,
         hasBillDiscount ? discountValue : null,
         rupees(discountTotal),
+        input.left_out_notes ?? before.left_out_notes,
       ],
     );
     return getBill(id, client);
@@ -491,7 +496,8 @@ export async function finaliseBill(
 ) {
   return inTransaction(async (client) => {
     const bill = await lockDraft(client, id, version);
-    const lines = await loadLines(client, id);
+    const printed = await getBill(id, client);
+    const { lines } = printed;
     if (!lines.length) throw httpError(409, "Add at least one medicine before finalising");
     const settings = await getPharmacySettings(client);
     const batches = await batchesFor(
@@ -559,7 +565,7 @@ export async function finaliseBill(
       `UPDATE pharmacy_bills
           SET status = 'final', bill_no = $2, series = $3, fy = $4, bill_date = $5,
               paid_amount = $6, pay_later = $11, issued_legal_name = $7, issued_gstin = $8,
-              issued_drug_license = $9, finalised_by = $10, finalised_at = NOW(),
+              issued_drug_license = $9, issued_note = $12, finalised_by = $10, finalised_at = NOW(),
               updated_by = $10, updated_at = NOW(), version = version + 1
         WHERE id = $1`,
       [
@@ -574,6 +580,7 @@ export async function finaliseBill(
         issuer[0]?.drug_license_no ?? null,
         ctx.actorId ?? null,
         payLater,
+        printedNotes(printed.standard_note, printed.left_out_notes).join("\n"),
       ],
     );
     if (credit) {

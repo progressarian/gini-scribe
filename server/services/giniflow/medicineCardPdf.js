@@ -4,9 +4,14 @@ import { consultsOf } from "./visitConsults.js";
 import { assertDoctorChosen } from "./printRx.js";
 import { buildCard } from "./medicineCard.js";
 import { renderHtmlToPdf } from "../prescriptionHtmlPdf.js";
-import { getPrescriptionLogo } from "../prescriptionLogo.js";
+import { getPrescriptionLogo, withAccreditationLogo } from "../prescriptionLogo.js";
 import { getPrescriptionFooter } from "../prescriptionFooter.js";
-import { LETTERHEAD_CSS, letterheadHtml, promoHtml } from "../../templates/prescriptionTemplate.js";
+import {
+  addressFooterHtml,
+  LETTERHEAD_CSS,
+  letterheadHtml,
+  promoHtml,
+} from "../../templates/prescriptionTemplate.js";
 import { ownFu } from "../ghmDayWindow.js";
 import { SLOT_ICONS } from "./medicineCardIcons.js";
 import {
@@ -191,7 +196,6 @@ export function buildMedicineCardHtml({
   doctorName = null,
   nextVisit = null,
   logo = null,
-  hospital = null,
   footer = null,
 }) {
   const groups = groupForPrint(card);
@@ -214,8 +218,8 @@ export function buildMedicineCardHtml({
   ]
     .filter((v) => v && v !== "<b></b>")
     .join(" · ");
-  const closing = promoHtml(footer, logo || undefined);
-  const head = letterheadHtml(esc(doctorName || "Gini Advanced Care Hospital"), "", logo, hospital);
+  const closing = `${promoHtml(footer, logo || undefined)}${addressFooterHtml(footer)}`;
+  const head = letterheadHtml(esc(doctorName || "Gini Advanced Care Hospital"), "", logo, footer);
 
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS_LINK}<style>${LETTERHEAD_CSS}${CSS}</style></head><body>
     <table class="rx-sheet">
@@ -237,7 +241,7 @@ export function buildMedicineCardHtml({
           : ""
       }
     </main>
-    ${closing ? `<div class="mc-close">${closing}</div>` : ""}
+    <div class="mc-close">${closing}</div>
     </td></tr></tbody>
     </table>
   </body></html>`;
@@ -261,7 +265,7 @@ export async function generateMedicineCardPdf(visitId, db = pool) {
   const [card, logo, footer] = await Promise.all([
     buildCard(patient.id, db, { visitId }),
     getPrescriptionLogo(),
-    getPrescriptionFooter(),
+    getPrescriptionFooter().then((saved) => withAccreditationLogo(saved)),
   ]);
   const printedAt = new Date().toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -275,7 +279,6 @@ export async function generateMedicineCardPdf(visitId, db = pool) {
     doctorName: patient.doctor_name,
     nextVisit: patient.next_visit,
     logo: logo?.dataUri,
-    hospital: footer?.hospital,
     footer,
   });
   return {

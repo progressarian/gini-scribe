@@ -7,6 +7,26 @@ export const EXPLAINED_SQL = (visit) => `EXISTS (
   SELECT 1 FROM giniflow_visit_events ex
    WHERE ex.visit_id = ${visit}.id AND ex.meta->>'explained' = 'true')`;
 
+export async function withExplainers(rows, db = pool) {
+  const ids = rows.filter((r) => r.explained).map((r) => r.visitId);
+  if (!ids.length) return rows;
+  const { rows: marks } = await db.query(
+    `SELECT DISTINCT ON (e.visit_id) e.visit_id, e.occurred_at, d.name
+       FROM giniflow_visit_events e
+       LEFT JOIN doctors d ON d.id = e.actor_id
+      WHERE e.visit_id = ANY($1::uuid[]) AND e.meta->>'explained' = 'true'
+      ORDER BY e.visit_id, e.occurred_at DESC, e.seq DESC`,
+    [ids],
+  );
+  const byVisit = new Map(
+    marks.map((m) => [
+      m.visit_id,
+      { name: m.name ?? null, at: new Date(m.occurred_at).toISOString() },
+    ]),
+  );
+  return rows.map((r) => ({ ...r, explainedBy: byVisit.get(r.visitId) ?? null }));
+}
+
 export const AMENDED_AT_SQL = (visit) => `(to_jsonb(${visit})->>'amended_at')::timestamptz`;
 
 export const AMENDED_AFTER_EXPLAINED_SQL = (visit) => `COALESCE(${AMENDED_AT_SQL(visit)} > (

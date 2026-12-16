@@ -35,6 +35,7 @@ import useVisitStore from "../stores/visitStore";
 import useUiStore, { toast } from "../stores/uiStore";
 import useMessagingStore from "../stores/messagingStore";
 import { useApprovalsWaiting } from "../queries/hooks/useApprovals";
+import { usePurchasesToApprove } from "../queries/hooks/usePharmacyPurchases";
 import PageErrorBoundary from "./PageErrorBoundary";
 import NavMenu from "./NavMenu";
 import {
@@ -44,7 +45,7 @@ import {
   navHiddenForRole,
   homeForRole,
 } from "../config/routes";
-import { hasAnyCapability, canViewAnalytics, ROLES } from "../../shared/permissions";
+import { CAPABILITIES, hasAnyCapability, canViewAnalytics, ROLES } from "../../shared/permissions";
 import NotificationBell from "./NotificationBell";
 import { hydrateCategories } from "../../shared/patientCategories.js";
 
@@ -234,7 +235,17 @@ const NAV_ITEMS = [
     label: "Goods Receipts",
     icon: PackagePlus,
     cap: C["/pharmacy/purchases"],
-    show: () => true,
+    show: (s) => hasAnyCapability(s.role, CAPABILITIES.PHARMACY_PURCHASE),
+    count: (s) => s.receiptsToApprove,
+    countLabel: (n) => `${n} waiting for approval`,
+  },
+  {
+    path: "/pharmacy/purchases",
+    group: "pharmacy",
+    label: "Goods Receive",
+    icon: PackagePlus,
+    cap: C["/pharmacy/purchases"],
+    show: (s) => !hasAnyCapability(s.role, CAPABILITIES.PHARMACY_PURCHASE),
   },
   {
     path: "/pharmacy/expiry",
@@ -593,6 +604,7 @@ export default function AppLayout() {
   });
   const receptionCount = receptionCountQuery.data || 0;
   const approvalsWaiting = useApprovalsWaiting().total;
+  const receiptsToApprove = usePurchasesToApprove();
 
   // Track route changes during active visit so refresh lands on the right page
   const prevPath = useRef(location.pathname);
@@ -634,6 +646,7 @@ export default function AppLayout() {
     labRequestCount,
     receptionCount,
     approvalsWaiting,
+    receiptsToApprove,
   };
 
   const onLogout = () => {

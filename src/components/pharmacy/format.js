@@ -30,6 +30,9 @@ export const inr = (n) => {
 
 const plural = (n, word) => (n === 1 || word.endsWith("s") ? word : `${word}s`);
 
+export const packsText = (packs, { pack_label }) =>
+  `${packs.toLocaleString("en-IN")} ${plural(packs, pack_label)}`;
+
 export function packUnits(units, { pack_size, pack_label, unit_label }) {
   const total = Number(units || 0);
   const size = Number(pack_size || 1);

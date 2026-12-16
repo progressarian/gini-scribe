@@ -13,6 +13,7 @@ import {
 import { auditContext } from "../services/billing/audit.js";
 import {
   patientAccount,
+  patientCreditNotes,
   patientLedger,
   receiveDeposit,
   refundDeposit,
@@ -51,6 +52,12 @@ router.get(
   "/pharmacy/accounts/:patientId",
   patientId,
   route("Pharmacy patient account", (req) => patientAccount(Number(req.params.patientId))),
+);
+
+router.get(
+  "/pharmacy/accounts/:patientId/credit-notes",
+  patientId,
+  route("Pharmacy credit notes", (req) => patientCreditNotes(Number(req.params.patientId))),
 );
 
 router.post(

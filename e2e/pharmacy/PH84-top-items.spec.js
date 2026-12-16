@@ -145,7 +145,7 @@ test.describe("PH84 top selling items, merged or split by supplier", () => {
       data: {
         version: fromBeta.version,
         reason: "Not needed",
-        lines: [{ line_id: fromBeta.lines[0].id, qty_units: 5 }],
+        lines: [{ line_id: fromBeta.lines[0].id, qty_units: 10 }],
         refund: { mode: "cash" },
       },
     });
@@ -166,13 +166,13 @@ test.describe("PH84 top selling items, merged or split by supplier", () => {
     expect(telma).toMatchObject({
       company: "Glenmark",
       sold_qty: 50,
-      returned_qty: 5,
-      net_qty: 45,
+      returned_qty: 10,
+      net_qty: 40,
       sale_amount: "196.00",
-      net_amount: "176.40",
+      net_amount: "156.80",
     });
     expect(telma.vendor_name).toBe(`${TAG} Alpha Pharma, ${TAG} Beta Medicos`);
-    expect(result.totals).toMatchObject({ sold_qty: 60, returned_qty: 5, net_qty: 55 });
+    expect(result.totals).toMatchObject({ sold_qty: 60, returned_qty: 10, net_qty: 50 });
   });
 
   test("split by supplier shows the same item once for each supplier", async () => {
@@ -185,7 +185,7 @@ test.describe("PH84 top selling items, merged or split by supplier", () => {
       ]),
     ).toEqual([
       ["Telma 40", "Alpha Pharma", 30],
-      ["Telma 40", "Beta Medicos", 15],
+      ["Telma 40", "Beta Medicos", 10],
       ["Augmentin 625", "Alpha Pharma", 10],
     ]);
   });
@@ -196,7 +196,7 @@ test.describe("PH84 top selling items, merged or split by supplier", () => {
     const byName = await report({ sort: "medicine_name", dir: "asc" });
     expect(byName.rows[0].medicine_name).toBe(`${TAG} Augmentin 625`);
     const byReturns = await report({ sort: "returned_qty", dir: "desc" });
-    expect(byReturns.rows[0].returned_qty).toBe(5);
+    expect(byReturns.rows[0].returned_qty).toBe(10);
     expect((await report({ form: "INJ" })).rows).toHaveLength(0);
     const backwards = await admin.get("/api/pharmacy/reports/top-items", {
       params: { from: TODAY, to: dayOffset(-1) },

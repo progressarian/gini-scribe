@@ -1,400 +1,205 @@
-import { useEffect, useRef, useState } from "react";
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../services/api.js";
 import { toast } from "../stores/uiStore.js";
-import useDebounced from "../hooks/useDebounced";
-import RxParameterDefaults from "../components/RxParameterDefaults.jsx";
+import {
+  useRxParameterDefaults,
+  useSaveRxParameterDefaults,
+} from "../queries/hooks/useRxParameters";
+import RxFooterForm from "../components/rxLayout/RxFooterForm.jsx";
+import RxHeaderForm from "../components/rxLayout/RxHeaderForm.jsx";
+import RxParameterDefaults from "../components/rxLayout/RxParameterDefaults.jsx";
+import RxPreview from "../components/rxLayout/RxPreview.jsx";
+import RxSectionOrder from "../components/rxLayout/RxSectionOrder.jsx";
+import { normalizeRxFooterOptions, normalizeRxHeader } from "../../shared/rxLetterhead.js";
+import { normalizeRxSectionOrder } from "../../shared/rxSections.js";
 import "./PrescriptionFooterPage.css";
 
-// The fixed strip at the foot of every prescription. HealthRay has the same
-// setting; without it here, renaming the patient app meant a code deploy.
-// Renders as the Prescription panel of /settings, which prints the heading.
+const LAYOUT_KEY = ["admin", "prescription-footer"];
 
-const BLANK = {
-  serviceLines: ["", ""],
-  appLine: "",
-  storeLine: "",
-  hospital: { name: "", address: "", phone: "" },
-};
-
-const useFooter = () =>
+const useLayout = () =>
   useQuery({
-    queryKey: ["admin", "prescription-footer"],
+    queryKey: LAYOUT_KEY,
     queryFn: async () => (await api.get("/api/admin/prescription-footer")).data,
   });
 
-const useLogo = () =>
-  useQuery({
-    queryKey: ["admin", "prescription-logo"],
-    queryFn: async () => (await api.get("/api/admin/prescription-logo")).data,
+const formFrom = (layout) => ({
+  serviceLines: (layout.serviceLines || []).map((text, id) => ({ id, text })),
+  appLine: layout.appLine || "",
+  storeLine: layout.storeLine || "",
+  hospital: {
+    name: layout.hospital?.name || "",
+    address: layout.hospital?.address || "",
+    phone: layout.hospital?.phone || "",
+  },
+  sectionOrder: normalizeRxSectionOrder(layout.sectionOrder),
+  header: normalizeRxHeader(layout.header),
+  footer: normalizeRxFooterOptions(layout.footer),
+});
+
+const payloadFrom = (form, saved) => ({
+  serviceLines: form.serviceLines.map(({ text }) => text.trim()).filter(Boolean),
+  appLine: form.appLine.trim(),
+  storeLine: form.storeLine.trim(),
+  hospital: Object.fromEntries(
+    Object.entries(form.hospital).map(([key, value]) => [
+      key,
+      value.trim() || saved.hospital?.[key] || "",
+    ]),
+  ),
+  sectionOrder: form.sectionOrder,
+  header: normalizeRxHeader(form.header),
+  footer: normalizeRxFooterOptions(form.footer),
+});
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function LayoutEditor({ layout }) {
+  const queryClient = useQueryClient();
+  const parameterQuery = useRxParameterDefaults();
+  const saveParameters = useSaveRxParameterDefaults();
+  const [form, setForm] = useState(() => formFrom(layout));
+  const [parameterEdits, setParameterEdits] = useState(null);
+
+  const savedParameters = parameterQuery.data?.parameters;
+  const parameters = parameterEdits || savedParameters || [];
+  const payload = payloadFrom(form, layout);
+  const layoutDirty = !same(payload, payloadFrom(formFrom(layout), layout));
+  const parametersDirty = !!parameterEdits && !same(parameterEdits, savedParameters);
+  const dirty = layoutDirty || parametersDirty;
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (layoutDirty) {
+        const saved = (await api.put("/api/admin/prescription-footer", payload)).data;
+        queryClient.setQueryData(LAYOUT_KEY, saved);
+        setForm(formFrom(saved));
+      }
+      if (parametersDirty) {
+        await saveParameters.mutateAsync(parameterEdits);
+        setParameterEdits(null);
+      }
+    },
+    onSuccess: () => toast("Saved — prescriptions now use this layout", "success"),
+    onError: (e) => toast(e?.response?.data?.error || "Could not save the layout", "error"),
   });
-
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-
-const A4_WIDTH_PX = 794;
-const A4_HEIGHT_PX = 1123;
-const PRINT_MARGIN = "<style>html{background:#fff}body{padding:12mm}</style></head>";
-
-function A4Preview({ footer }) {
-  const key = useDebounced(JSON.stringify(footer), 400);
-  const { data, isFetching, isError } = useQuery({
-    queryKey: ["admin", "prescription-preview", key],
-    queryFn: async () => (await api.post("/api/admin/prescription-preview", JSON.parse(key))).data,
-    placeholderData: keepPreviousData,
-  });
-  const boxRef = useRef(null);
-  const [scale, setScale] = useState(0.5);
 
   useEffect(() => {
-    const box = boxRef.current;
-    if (!box) return undefined;
-    const fit = () => setScale(box.clientWidth / A4_WIDTH_PX);
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+    if (!dirty) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  const status = isError
-    ? "Could not load the preview"
-    : isFetching
-      ? "Updating…"
-      : "Sample patient · A4";
+  const change = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const changePart = (part) => (patch) =>
+    setForm((f) => ({ ...f, [part]: { ...f[part], ...patch } }));
+
+  const discard = () => {
+    setForm(formFrom(layout));
+    setParameterEdits(null);
+  };
+
+  const preview = {
+    ...payload,
+    ...(parameters.length && {
+      parameters: parameters.map(({ key, label, unit }) => ({ key, label, unit: unit || "" })),
+    }),
+  };
 
   return (
-    <section className="rxf__sheetWrap" aria-label="Prescription preview">
-      <div className="rxf__sheetHead">
-        <h2 className="rxf__legend">Preview</h2>
-        <span className="rxf__sheetStatus" aria-live="polite">
-          {status}
-        </span>
-      </div>
-      <div ref={boxRef} className="rxf__sheetBox" style={{ height: A4_HEIGHT_PX * scale }}>
-        {data?.html ? (
-          <iframe
-            title="Prescription on an A4 sheet"
-            className="rxf__sheet"
-            sandbox=""
-            srcDoc={data.html.replace("</head>", PRINT_MARGIN)}
-            style={{ transform: `scale(${scale})` }}
+    <div className="rxf">
+      <form
+        className="rxf__main"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (dirty && !save.isPending) save.mutate();
+        }}
+      >
+        <section className="rxf__part" aria-labelledby="rxf-header">
+          <h2 className="rxf__partTitle" id="rxf-header">
+            Header
+          </h2>
+          <RxHeaderForm
+            hospital={form.hospital}
+            savedHospital={layout.hospital}
+            header={form.header}
+            onHospital={changePart("hospital")}
+            onHeader={changePart("header")}
           />
-        ) : null}
-      </div>
-      <p className="rxf__hint">
-        The first page of a prescription with your unsaved changes, using a sample patient and
-        doctor.
-      </p>
-    </section>
-  );
-}
+        </section>
 
-const readAsDataUri = (file) =>
-  new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error("Could not read that file"));
-    r.readAsDataURL(file);
-  });
+        <section className="rxf__part" aria-labelledby="rxf-body">
+          <h2 className="rxf__partTitle" id="rxf-body">
+            Body
+          </h2>
+          <RxSectionOrder
+            order={form.sectionOrder}
+            onChange={(sectionOrder) => change({ sectionOrder })}
+          />
+          <RxParameterDefaults
+            query={parameterQuery}
+            parameters={parameters}
+            onChange={setParameterEdits}
+          />
+        </section>
 
-// The letterhead band is navy, so a logo on a white tile prints as a white
-// sticker over it. The preview below is the real header colour for exactly this
-// reason — it is cheaper to see the problem here than in a printed prescription.
-function LogoSection({ hospital }) {
-  const queryClient = useQueryClient();
-  const { data: logo } = useLogo();
-  const [busy, setBusy] = useState(false);
+        <section className="rxf__part" aria-labelledby="rxf-footer">
+          <h2 className="rxf__partTitle" id="rxf-footer">
+            Footer
+          </h2>
+          <RxFooterForm
+            hospital={form.hospital}
+            savedHospital={layout.hospital}
+            serviceLines={form.serviceLines}
+            appLine={form.appLine}
+            storeLine={form.storeLine}
+            header={form.header}
+            footer={form.footer}
+            onChange={change}
+            onFooter={changePart("footer")}
+            onHospital={changePart("hospital")}
+            onHeader={changePart("header")}
+          />
+          <p className="rxf__hint">
+            This layout is used for printing here and in the patient app. HealthRay prescriptions
+            and copies issued before layout updates were supported keep their original look.
+          </p>
+        </section>
 
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["admin", "prescription-logo"] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "prescription-preview"] });
-  };
-
-  const upload = async (file) => {
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) return toast("Pick an image under 4MB", "error");
-    setBusy(true);
-    try {
-      const dataUri = await readAsDataUri(file);
-      const saved = (await api.put("/api/admin/prescription-logo", { dataUri })).data;
-      refresh();
-      toast(`Logo updated — trimmed and resized to ${saved.width}×${saved.height}`, "success");
-      if (saved.warning) toast(saved.warning, "warn");
-    } catch (e) {
-      toast(e?.response?.data?.error || e.message || "Could not save the logo", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reset = async () => {
-    setBusy(true);
-    try {
-      await api.delete("/api/admin/prescription-logo");
-      refresh();
-      toast("Reverted to the built-in logo", "success");
-    } catch (e) {
-      toast(e?.response?.data?.error || "Could not reset the logo", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <fieldset className="rxf__group">
-      <legend className="rxf__legend">Letterhead logo</legend>
-      <p className="rxf__hint">
-        Printed at the centre of the letterhead and beside the app line below. Upload artwork with a
-        transparent or light-coloured mark — the band behind it is dark navy. The file is trimmed
-        and resized automatically.
-      </p>
-
-      <div className="rxf__logoRow">
-        <div className="rxf__logoWell">
-          {logo?.dataUri ? (
-            <img src={logo.dataUri} alt="Current letterhead logo" className="rxf__logoImg" />
-          ) : (
-            <span className="rxf__logoNone">No logo</span>
-          )}
+        <div className="rxf__actions">
+          <button className="rxf__save" type="submit" disabled={!dirty || save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </button>
+          <button
+            type="button"
+            className="rxf__reset"
+            disabled={!dirty || save.isPending}
+            onClick={discard}
+          >
+            Discard changes
+          </button>
+          <span className="rxf__note" aria-live="polite">
+            {dirty ? "You have unsaved changes." : "All changes saved."}
+          </span>
         </div>
-        <div className="rxf__logoMeta">
-          <div className="rxf__logoState">
-            {logo?.isDefault ? "Built-in logo" : "Custom logo"}
-            {logo?.width ? ` · ${logo.width}×${logo.height}` : ""}
-            {logo?.bytes ? ` · ${Math.round(logo.bytes / 1024)} KB` : ""}
-          </div>
-          <div className="rxf__logoBtns">
-            <label className={`rxf__upload${busy ? " rxf__upload--busy" : ""}`}>
-              {busy ? "Working…" : "Choose image…"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                disabled={busy}
-                onChange={(e) => {
-                  upload(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            {!logo?.isDefault && (
-              <button type="button" className="rxf__reset" disabled={busy} onClick={reset}>
-                Reset to built-in
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {logo?.warning ? <p className="rxf__warn">⚠️ {logo.warning}</p> : null}
-
-      <div className="rxf__headPreview">
-        <div className="rxf__headTop">
-          <div className="rxf__headName">{hospital.name}</div>
-          {logo?.dataUri && <img src={logo.dataUri} alt="" className="rxf__headLogo" />}
-          <div className="rxf__headDoc">
-            <div className="rxf__headDocName">Dr. —</div>
-            <div className="rxf__headDocCred">Specialty</div>
-          </div>
-        </div>
-        <div className="rxf__headAddr">
-          {hospital.address} · {hospital.phone}
-        </div>
-      </div>
-      <p className="rxf__hint">
-        The doctor block is filled in when a prescription is printed — the consultant on the
-        appointment, with the specialty and registration number from their entry in Doctors. It is
-        not set here.
-      </p>
-    </fieldset>
+      </form>
+      <RxPreview layout={preview} />
+    </div>
   );
 }
 
 export default function PrescriptionFooterPage() {
-  const queryClient = useQueryClient();
-  const { data, isLoading } = useFooter();
-  const [form, setForm] = useState(BLANK);
-
-  useEffect(() => {
-    if (!data) return;
-    const lines = data.serviceLines?.length ? data.serviceLines : [""];
-    setForm({
-      serviceLines: lines.length < 2 ? [...lines, ""] : lines,
-      appLine: data.appLine || "",
-      storeLine: data.storeLine || "",
-      hospital: {
-        name: data.hospital?.name || "",
-        address: data.hospital?.address || "",
-        phone: data.hospital?.phone || "",
-      },
-    });
-  }, [data]);
-
-  const save = useMutation({
-    mutationFn: async (body) => (await api.put("/api/admin/prescription-footer", body)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "prescription-footer"] });
-      toast("Saved — applies to the next prescription printed", "success");
-    },
-    onError: (e) => toast(e?.response?.data?.error || "Could not save", "error"),
-  });
-
-  const setLine = (i, value) =>
-    setForm((f) => ({ ...f, serviceLines: f.serviceLines.map((l, n) => (n === i ? value : l)) }));
-
-  const setHospital = (key, value) =>
-    setForm((f) => ({ ...f, hospital: { ...f.hospital, [key]: value } }));
-
-  const payload = {
-    serviceLines: form.serviceLines.map((l) => l.trim()).filter(Boolean),
-    appLine: form.appLine.trim(),
-    storeLine: form.storeLine.trim(),
-    hospital: {
-      name: form.hospital.name.trim(),
-      address: form.hospital.address.trim(),
-      phone: form.hospital.phone.trim(),
-    },
-  };
-
-  const dirty =
-    !!data &&
-    JSON.stringify(payload) !==
-      JSON.stringify({
-        serviceLines: data.serviceLines || [],
-        appLine: data.appLine || "",
-        storeLine: data.storeLine || "",
-        hospital: {
-          name: data.hospital?.name || "",
-          address: data.hospital?.address || "",
-          phone: data.hospital?.phone || "",
-        },
-      });
-
-  const previewHospital = {
-    name: form.hospital.name.trim() || data?.hospital?.name || "",
-    address: form.hospital.address.trim() || data?.hospital?.address || "",
-    phone: form.hospital.phone.trim() || data?.hospital?.phone || "",
-  };
-
-  const previewFooter = { ...payload, hospital: previewHospital };
-
-  return (
-    <div className="rxf">
-      {isLoading ? (
-        <p className="rxf__loading">Loading…</p>
-      ) : (
-        <>
-          <div className="rxf__main">
-            <p className="rxf__sub">Leave a field blank to drop that line from the printed page.</p>
-            <form
-              className="rxf__form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                save.mutate(payload);
-              }}
-            >
-              <fieldset className="rxf__group">
-                <legend className="rxf__legend">Hospital identity</legend>
-                <p className="rxf__hint">
-                  Printed across the top of every prescription and referral letter. Leave a field
-                  blank to keep the current value.
-                </p>
-                <label className="rxf__field">
-                  <span className="rxf__label">Hospital name</span>
-                  <input
-                    className="rxf__input"
-                    value={form.hospital.name}
-                    maxLength={120}
-                    placeholder={data?.hospital?.name || "Gini Advanced Care Hospital"}
-                    onChange={(e) => setHospital("name", e.target.value)}
-                  />
-                </label>
-                <label className="rxf__field">
-                  <span className="rxf__label">Address</span>
-                  <input
-                    className="rxf__input"
-                    value={form.hospital.address}
-                    maxLength={200}
-                    placeholder={data?.hospital?.address || ""}
-                    onChange={(e) => setHospital("address", e.target.value)}
-                  />
-                </label>
-                <label className="rxf__field">
-                  <span className="rxf__label">Phone</span>
-                  <input
-                    className="rxf__input"
-                    type="tel"
-                    value={form.hospital.phone}
-                    maxLength={120}
-                    placeholder={data?.hospital?.phone || ""}
-                    onChange={(e) => setHospital("phone", e.target.value)}
-                  />
-                </label>
-              </fieldset>
-
-              <LogoSection hospital={previewHospital} />
-
-              <fieldset className="rxf__group">
-                <legend className="rxf__legend">Clinic services</legend>
-                {form.serviceLines.map((line, i) => (
-                  <label className="rxf__field" key={i}>
-                    <span className="rxf__label">Service line {i + 1}</span>
-                    <input
-                      className="rxf__input"
-                      value={line}
-                      maxLength={120}
-                      placeholder="e.g. Online consultation available"
-                      onChange={(e) => setLine(i, e.target.value)}
-                    />
-                  </label>
-                ))}
-                {form.serviceLines.length < 4 && (
-                  <button
-                    type="button"
-                    className="rxf__add"
-                    onClick={() =>
-                      setForm((f) => ({ ...f, serviceLines: [...f.serviceLines, ""] }))
-                    }
-                  >
-                    + Add a line
-                  </button>
-                )}
-              </fieldset>
-
-              <fieldset className="rxf__group">
-                <legend className="rxf__legend">Patient app</legend>
-                <label className="rxf__field">
-                  <span className="rxf__label">App line</span>
-                  <input
-                    className="rxf__input"
-                    value={form.appLine}
-                    maxLength={120}
-                    placeholder="e.g. Track this prescription on My Gini"
-                    onChange={(e) => setForm((f) => ({ ...f, appLine: e.target.value }))}
-                  />
-                </label>
-                <label className="rxf__field">
-                  <span className="rxf__label">Store line</span>
-                  <input
-                    className="rxf__input"
-                    value={form.storeLine}
-                    maxLength={120}
-                    placeholder="e.g. Free on Google Play and the App Store"
-                    onChange={(e) => setForm((f) => ({ ...f, storeLine: e.target.value }))}
-                  />
-                </label>
-              </fieldset>
-
-              <div className="rxf__actions">
-                <button className="rxf__save" type="submit" disabled={!dirty || save.isPending}>
-                  {save.isPending ? "Saving…" : "Save"}
-                </button>
-                <span className="rxf__note">Applies to the next prescription printed.</span>
-              </div>
-            </form>
-            <RxParameterDefaults />
-          </div>
-          <A4Preview footer={previewFooter} />
-        </>
-      )}
-    </div>
-  );
+  const { data, isLoading, isError, refetch } = useLayout();
+  if (isLoading) return <p className="rxf__loading">Loading…</p>;
+  if (isError && !data)
+    return (
+      <p className="rxf__hint" role="alert">
+        Couldn&apos;t load the prescription layout.{" "}
+        <button type="button" className="rxf__add" onClick={() => refetch()}>
+          Try again
+        </button>
+      </p>
+    );
+  return <LayoutEditor layout={data} />;
 }

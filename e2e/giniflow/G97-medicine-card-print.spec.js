@@ -109,10 +109,11 @@ test.describe("G97 the printed medicine card", () => {
       printedAt: "16 Oct 2026",
       footer,
     });
-    expect(out).toContain('<div class="mc-close"><div class="rx-promo">');
+    expect(out).toContain('<div class="mc-close"><div class="rx-promo"');
     expect(out).toContain("Online consultation available");
     expect(out).toContain("Track this prescription on My Gini app");
     expect(out.indexOf('<div class="mc-close">')).toBeGreaterThan(out.lastIndexOf("Biweekly"));
-    expect(html()).not.toContain('mc-close"><div');
+    expect(html()).not.toContain('class="rx-promo"');
+    expect(html()).toContain('class="rx-address"');
   });
 });

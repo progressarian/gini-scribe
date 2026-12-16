@@ -8,7 +8,7 @@ import { getBill } from "./bills.js";
 import { pharmacyBillTotals, pharmacyReturnAmounts } from "../../../shared/pharmacyPricing.js";
 import { toPaise, toRupees } from "../../../shared/pharmacyMoney.js";
 import { DUE_SQL } from "./billDue.js";
-import { PHARMACY_SERIES } from "../../../shared/pharmacyVocab.js";
+import { PHARMACY_SERIES, splitUnits } from "../../../shared/pharmacyVocab.js";
 
 const ENTITY = "pharmacy_bills";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -52,10 +52,16 @@ export async function createSaleReturn(id, input, ctx = {}, db = pool, { dueOnly
       seen.add(line.id);
       const before = returned.get(line.id) ?? 0;
       const left = line.qty_units - before;
+      if (wanted.qty_units % line.pack_size !== 0) {
+        throw httpError(
+          400,
+          `${line.medicine_name} can only be returned in whole packs of ${line.pack_size} ${line.unit_label}`,
+        );
+      }
       if (wanted.qty_units > left) {
         throw httpError(
           409,
-          `Only ${left} ${line.unit_label} of ${line.medicine_name} (batch ${line.batch_no}) can still be returned`,
+          `Only ${splitUnits(left, line.pack_size).packs} ${line.pack_label} of ${line.medicine_name} (batch ${line.batch_no}) can still be returned`,
         );
       }
       if (line.expiry_date <= day) {
@@ -192,7 +198,7 @@ export async function createSaleReturn(id, input, ctx = {}, db = pool, { dueOnly
           input.refund.mode,
           toRupees(refund),
           input.refund.reference ?? null,
-          input.refund.upi_app ?? null,
+          null,
           ctx.actorId ?? null,
           await shiftForPayments(client, ctx, [input.refund.mode]),
           bill.patient_id,

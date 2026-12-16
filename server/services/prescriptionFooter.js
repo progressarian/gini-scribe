@@ -1,5 +1,17 @@
 import pool from "../config/db.js";
+import {
+  DEFAULT_RX_FOOTER,
+  DEFAULT_RX_HEADER,
+  normalizeRxFooterOptions,
+  normalizeRxHeader,
+} from "../../shared/rxLetterhead.js";
+import { DEFAULT_RX_SECTION_ORDER, normalizeRxSectionOrder } from "../../shared/rxSections.js";
+
 const KEY = "rx_footer";
+export const LOGO_KEY = "rx_logo";
+export const ACCREDITATION_LOGO_KEY = "rx_accreditation_logo";
+const LAYOUT_KEYS = [KEY, LOGO_KEY, ACCREDITATION_LOGO_KEY];
+
 export const DEFAULT_HOSPITAL = {
   name: "Gini Advanced Care Hospital",
   address: "Shivalik Hospital, 2nd Floor, Sector 69, Mohali, Punjab, India",
@@ -11,6 +23,9 @@ export const DEFAULT_FOOTER = {
   appLine: "Track this prescription on My Gini",
   storeLine: "Free on Google Play and the App Store",
   hospital: DEFAULT_HOSPITAL,
+  sectionOrder: DEFAULT_RX_SECTION_ORDER,
+  header: DEFAULT_RX_HEADER,
+  footer: DEFAULT_RX_FOOTER,
 };
 
 const clean = (v, max) =>
@@ -27,6 +42,11 @@ export function normalizeHospital(raw) {
   };
 }
 
+const withoutBlanks = (current, next = {}) =>
+  Object.fromEntries(
+    Object.keys(current).map((key) => [key, clean(next[key], 200) || current[key]]),
+  );
+
 export function normalizePrescriptionFooter(raw) {
   if (!raw || typeof raw !== "object") return DEFAULT_FOOTER;
   const lines = Array.isArray(raw.serviceLines) ? raw.serviceLines : [];
@@ -38,6 +58,9 @@ export function normalizePrescriptionFooter(raw) {
     appLine: clean(raw.appLine, 120),
     storeLine: clean(raw.storeLine, 120),
     hospital: normalizeHospital(raw.hospital),
+    sectionOrder: normalizeRxSectionOrder(raw.sectionOrder),
+    header: normalizeRxHeader(raw.header),
+    footer: normalizeRxFooterOptions(raw.footer),
   };
 }
 
@@ -50,19 +73,40 @@ export async function getPrescriptionFooter({ fresh = false } = {}) {
   try {
     const { rows } = await pool.query("SELECT value FROM app_kv WHERE key=$1", [KEY]);
     cache = rows[0]?.value ? normalizePrescriptionFooter(rows[0].value) : DEFAULT_FOOTER;
-  } catch {
-    cache = DEFAULT_FOOTER;
+  } catch (e) {
+    console.error("Prescription layout could not be read:", e.message);
+    return cache || DEFAULT_FOOTER;
   }
   cachedAt = Date.now();
   return cache;
 }
 
-export async function setPrescriptionFooter(next) {
-  const value = normalizePrescriptionFooter(next);
+export async function prescriptionLayoutChangedAt() {
+  const { rows } = await pool.query(
+    "SELECT max(updated_at) AS at FROM app_kv WHERE key = ANY($1)",
+    [LAYOUT_KEYS],
+  );
+  return rows[0].at;
+}
+
+export async function setPrescriptionFooter(next, doctorId = null) {
+  const current = await getPrescriptionFooter({ fresh: true });
+  const value = normalizePrescriptionFooter({
+    ...current,
+    ...next,
+    hospital: withoutBlanks(current.hospital, next.hospital),
+    header: { ...current.header, ...next.header },
+    footer: { ...current.footer, ...next.footer },
+  });
   await pool.query(
     `INSERT INTO app_kv (key, value, updated_at) VALUES ($1, $2::jsonb, NOW())
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
     [KEY, JSON.stringify(value)],
+  );
+  await pool.query(
+    `INSERT INTO audit_log (doctor_id, action, entity_type, details)
+     VALUES ($1, 'update_prescription_layout', 'settings', $2::jsonb)`,
+    [doctorId, JSON.stringify({ before: current, after: value })],
   );
   cache = value;
   cachedAt = Date.now();

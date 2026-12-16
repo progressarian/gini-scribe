@@ -1,4 +1,9 @@
-import { escapeHtml as escape, LETTERHEAD_CSS, letterheadHtml } from "./prescriptionTemplate.js";
+import {
+  addressFooterHtml,
+  escapeHtml as escape,
+  LETTERHEAD_CSS,
+  letterheadHtml,
+} from "./prescriptionTemplate.js";
 import { normalizeHospital } from "../services/prescriptionFooter.js";
 import { certificateDay } from "../../shared/medicalCertificate.js";
 
@@ -49,7 +54,7 @@ export function buildMedicalCertificateHtml(data = {}) {
 </head>
 <body>
 <div class="rx-page">
-  ${letterheadHtml(escape(doctor.name || "Doctor"), credentials || escape(hospital.name), data.rx_logo, hospital)}
+  ${letterheadHtml(escape(doctor.name || "Doctor"), credentials || escape(hospital.name), data.rx_logo, data.rx_footer)}
 
   <div class="mc-body">
     <div class="mc-meta">
@@ -74,6 +79,7 @@ export function buildMedicalCertificateHtml(data = {}) {
       </div>
     </div>
   </div>
+  ${addressFooterHtml(data.rx_footer)}
 </div>
 </body>
 </html>`;

@@ -1,10 +1,10 @@
 import { createRequire } from "module";
 import pool from "../config/db.js";
-import { DEFAULT_LOGO_DATA_URI } from "../templates/prescriptionTemplate.js";
+import { DEFAULT_LOGO_DATA_URI, NABH_LOGO_DATA_URI } from "../templates/prescriptionTemplate.js";
+import { ACCREDITATION_LOGO_KEY, LOGO_KEY } from "./prescriptionFooter.js";
 
 const require = createRequire(import.meta.url);
 
-const KEY = "rx_logo";
 const MAX_HEIGHT = 200;
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -68,41 +68,66 @@ async function backgroundWarning(png) {
   }
 }
 
-let cache = null;
-let cachedAt = 0;
 const TTL_MS = 60_000;
 
-export async function getPrescriptionLogo({ fresh = false } = {}) {
-  if (!fresh && cache && Date.now() - cachedAt < TTL_MS) return cache;
-  let stored = null;
-  try {
-    const { rows } = await pool.query("SELECT value FROM app_kv WHERE key=$1", [KEY]);
-    stored = rows[0]?.value || null;
-  } catch {
-    stored = null; // A prescription still has to print with the shipped mark.
-  }
-  cache = stored?.dataUri
-    ? { ...stored, isDefault: false }
-    : { dataUri: DEFAULT_LOGO_DATA_URI, isDefault: true };
-  cachedAt = Date.now();
-  return cache;
+function logoStore(key, builtIn) {
+  const fallback = { dataUri: builtIn, isDefault: true };
+  let cache = null;
+  let cachedAt = 0;
+
+  const remember = (logo) => {
+    cache = logo;
+    cachedAt = Date.now();
+    return logo;
+  };
+
+  const write = async (value, doctorId, action) => {
+    await pool.query(
+      `INSERT INTO app_kv (key, value, updated_at) VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [key, JSON.stringify(value)],
+    );
+    await pool.query(
+      `INSERT INTO audit_log (doctor_id, action, entity_type, details)
+       VALUES ($1, $2, 'settings', $3::jsonb)`,
+      [
+        doctorId,
+        action,
+        JSON.stringify({ logo: key, width: value.width, height: value.height, bytes: value.bytes }),
+      ],
+    );
+  };
+
+  return {
+    async get({ fresh = false } = {}) {
+      if (!fresh && cache && Date.now() - cachedAt < TTL_MS) return cache;
+      try {
+        const { rows } = await pool.query("SELECT value FROM app_kv WHERE key=$1", [key]);
+        const stored = rows[0]?.value;
+        return remember(stored?.dataUri ? { ...stored, isDefault: false } : fallback);
+      } catch (e) {
+        console.error("Prescription logo could not be read:", e.message);
+        return cache || fallback;
+      }
+    },
+    async set(dataUri, doctorId = null) {
+      const value = { ...(await normalizeLogo(dataUri)), updatedAt: new Date().toISOString() };
+      await write(value, doctorId, "update_prescription_logo");
+      return remember({ ...value, isDefault: false });
+    },
+    async reset(doctorId = null) {
+      await write({}, doctorId, "reset_prescription_logo");
+      return remember(fallback);
+    },
+  };
 }
 
-export async function setPrescriptionLogo(dataUri) {
-  const value = { ...(await normalizeLogo(dataUri)), updatedAt: new Date().toISOString() };
-  await pool.query(
-    `INSERT INTO app_kv (key, value, updated_at) VALUES ($1, $2::jsonb, NOW())
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-    [KEY, JSON.stringify(value)],
-  );
-  cache = { ...value, isDefault: false };
-  cachedAt = Date.now();
-  return cache;
-}
+export const hospitalLogo = logoStore(LOGO_KEY, DEFAULT_LOGO_DATA_URI);
+export const accreditationLogo = logoStore(ACCREDITATION_LOGO_KEY, NABH_LOGO_DATA_URI);
 
-export async function resetPrescriptionLogo() {
-  await pool.query("DELETE FROM app_kv WHERE key=$1", [KEY]);
-  cache = { dataUri: DEFAULT_LOGO_DATA_URI, isDefault: true };
-  cachedAt = Date.now();
-  return cache;
-}
+export const getPrescriptionLogo = hospitalLogo.get;
+
+export const withAccreditationLogo = async (footer, options) => ({
+  ...footer,
+  accreditationLogo: (await accreditationLogo.get(options)).dataUri,
+});

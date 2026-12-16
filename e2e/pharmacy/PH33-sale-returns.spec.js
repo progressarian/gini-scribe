@@ -173,16 +173,28 @@ test.describe("PH33 sale returns and pharmacy credit notes", () => {
     bill = await (await pharmacist.get(`/api/pharmacy/bills/${bill.id}`)).json();
     const tooMany = await giveBack(bill, [{ line_id: bill.lines[0].id, qty_units: 16 }]);
     expect(tooMany.status()).toBe(409);
-    expect((await tooMany.json()).error).toContain("Only 15 tab");
+    expect((await tooMany.json()).error).toContain("Only 15 strip");
+  });
+
+  test("a refund by card or UPI is refused", async () => {
+    for (const mode of ["card", "upi"]) {
+      const response = await giveBack(bill, [{ line_id: bill.lines[0].id, qty_units: 1 }], {
+        refund: { mode },
+      });
+      expect(response.status(), mode).toBe(400);
+    }
   });
 
   test("returning the rest refunds exactly what was charged in total", async () => {
     const response = await giveBack(bill, [{ line_id: bill.lines[0].id, qty_units: 15 }], {
-      refund: { mode: "card", reference: null },
+      refund: { mode: "neft", reference: "UTR33" },
     });
     expect(response.status(), await response.text()).toBe(201);
     const note = await response.json();
     expect(note.lines[0].total).toBe("58.80");
+    expect(note.payments[0]).toMatchObject({ mode: "neft", reference: "UTR33" });
+    const html = buildPharmacyBillHtml({ hospital: { name: "Gini" }, bill: note, settings: {} });
+    expect(html).toContain("Refunded · Bank transfer (₹)");
     const returns = await (await pharmacist.get(`/api/pharmacy/bills/${bill.id}/returns`)).json();
     expect(returns.notes).toHaveLength(2);
     expect(returns.returned_units[bill.lines[0].id]).toBe(25);

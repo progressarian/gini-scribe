@@ -3,7 +3,11 @@ import pool from "../config/db.js";
 import { t } from "../utils/helpers.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
 import { sanitizeForStorageKey } from "../utils/storageKey.js";
-import { generatePrescriptionPdf, buildPrescriptionFileName } from "./prescriptionHtmlPdf.js";
+import {
+  generatePrescriptionPdf,
+  buildPrescriptionFileName,
+  resolvePrescriptionContent,
+} from "./prescriptionHtmlPdf.js";
 import { getCanonical } from "../utils/labCanonical.js";
 import { computeCarePhase } from "../utils/carePhase.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
@@ -176,7 +180,9 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
   }
 
   const doctorName = data?.doctor?.name || "doctor";
-  const pdfBuffer = await generatePrescriptionPdf(data);
+  const issuedContent = await resolvePrescriptionContent(data);
+  const layoutReadAt = new Date();
+  const pdfBuffer = await generatePrescriptionPdf({ ...data, issuedContent });
   const fileName = buildPrescriptionFileName(doctorName);
   const now = new Date();
   const istParts = new Intl.DateTimeFormat("en-GB", {
@@ -219,7 +225,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
       t(fileName, 200),
       source,
       notes,
-      JSON.stringify(data),
+      JSON.stringify({ ...data, issuedContent, layoutReadAt }),
       editedVisitDate ? dateLabel : data.rxDate || null,
     ],
   );

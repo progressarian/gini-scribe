@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { CAPABILITIES as CAP, hasAnyCapability } from "../../shared/permissions.js";
+import { requireCapability } from "../middleware/auth.js";
 import { validate, validateQuery } from "../middleware/validate.js";
 import { handleError } from "../utils/errorHandler.js";
 import { XLSX, readSheetUpload, sendSheet } from "../middleware/sheetUpload.js";
@@ -27,8 +28,11 @@ import {
   cancelPurchase,
   createPurchase,
   getPurchase,
+  isDeskReceipt,
   listPurchases,
   postPurchase,
+  purchaseVendors,
+  submitPurchase,
   updatePurchase,
 } from "../services/pharmacy/purchases.js";
 import { adjustStock, listAdjustments } from "../services/pharmacy/adjustments.js";
@@ -73,12 +77,28 @@ const knownId = (noun) => (req, res, next) =>
   ID.test(req.params.id) ? next() : res.status(404).json({ error: `${noun} not found` });
 
 const PURCHASES = "/pharmacy/purchases";
-const purchaseId = knownId("Goods receipt");
+const canPurchase = (req) => hasAnyCapability(req.doctor, CAP.PHARMACY_PURCHASE);
+const adminOnly = requireCapability(CAP.PHARMACY_PURCHASE);
+
+const ownReceipts = async (req, res, next) => {
+  try {
+    if (canPurchase(req) || (await isDeskReceipt(Number(req.params.id)))) return next();
+    return res.status(404).json({ error: "Goods receipt not found" });
+  } catch (e) {
+    return handleError(res, e, "Goods receipt");
+  }
+};
+const purchaseId = [knownId("Goods receipt"), ownReceipts];
 
 router.get(
   PURCHASES,
   validateQuery(pharmacyPurchaseListQuerySchema),
-  route("Goods receipts", (req) => listPurchases(req.query)),
+  route("Goods receipts", (req) => listPurchases({ ...req.query, deskOnly: !canPurchase(req) })),
+);
+
+router.get(
+  `${PURCHASES}/vendors`,
+  route("Goods receipt vendors", () => purchaseVendors()),
 );
 
 router.get(`${PURCHASES}/sample.xlsx`, async (req, res) => {
@@ -194,6 +214,7 @@ router.post(
 
 router.post(
   `${PURCHASES}/add-stock`,
+  adminOnly,
   validate(pharmacyPurchaseLineSchema, pharmacyPurchaseLabels),
   route("Add stock", (req) => addOpeningStock(req.body, auditContext(req)), 201),
 );
@@ -207,7 +228,12 @@ router.get(
 router.post(
   PURCHASES,
   validate(pharmacyPurchaseCreateSchema, pharmacyPurchaseLabels),
-  route("Start goods receipt", (req) => createPurchase(req.body, auditContext(req)), 201),
+  (req, res, next) => (req.body.kind === "opening" ? adminOnly(req, res, next) : next()),
+  route(
+    "Start goods receipt",
+    (req) => createPurchase({ ...req.body, needsReview: !canPurchase(req) }, auditContext(req)),
+    201,
+  ),
 );
 
 router.put(
@@ -220,7 +246,17 @@ router.put(
 );
 
 router.post(
+  `${PURCHASES}/:id/submit`,
+  purchaseId,
+  validate(pharmacyPurchaseVersionSchema),
+  route("Send goods receipt for approval", (req) =>
+    submitPurchase(Number(req.params.id), req.body, auditContext(req)),
+  ),
+);
+
+router.post(
   `${PURCHASES}/:id/post`,
+  adminOnly,
   purchaseId,
   validate(pharmacyPurchaseVersionSchema),
   route("Post goods receipt", (req) =>

@@ -38,11 +38,18 @@ Turning on Full needs a tick that HealthRay is disconnected and the word FULL ty
 
 Everything is prefilled. Press **Save and start** after a change.
 
-| Tab in the app | What can be changed                                                                                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Setup**      | Scribe address, bridge key, ports the app may open, Read only or Full                                                                                                                      |
-| **Machines**   | Port, speed, data bits, parity, stop bits and network address of each analyzer. Filled in from Scribe; a changed value is bold and used on this PC only. **Use Scribe's values** undoes it |
-| **Settings**   | Waiting and retry times, DTR and RTS lines, ASTM times, log size and how long refused results are kept. **Reset all to defaults** undoes it                                                |
+| Page in the app | What it is for                                                                                                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**    | What the bridge is doing now: mode, Scribe, results waiting or refused, each analyzer                                                                                                        |
+| **Connection**  | Scribe address and bridge key, **Test connection**                                                                                                                                           |
+| **Ports**       | The ports the app may open                                                                                                                                                                   |
+| **Mode**        | Read only or Full                                                                                                                                                                            |
+| **Machines**    | Port, speed, data bits, parity, stop bits and network address of each analyzer. Filled in from Scribe; a changed value is marked and used on this PC only. **Use Scribe's values** undoes it |
+| **Settings**    | Waiting and retry times, DTR and RTS lines, ASTM times, log size and how long refused results are kept. **Reset all to defaults** undoes it                                                  |
+| **Help**        | Setup steps, going live, common problems and **Open log**                                                                                                                                    |
+
+The **i** icon beside an option explains what it is for. The setting texts live in
+`lab-bridge/src/bridge/settings.js`.
 
 Analyzers, their modes, test codes and ignored codes are changed in Scribe → Settings → Lab. A new
 build is needed only for an analyzer model that has no driver yet, or for a fix.
@@ -110,10 +117,11 @@ A tap cable cannot be used in Full mode because it cannot reply.
 
 ## Troubleshooting
 
-| Log or status                                   | Meaning                                                               |
-| ----------------------------------------------- | --------------------------------------------------------------------- |
-| `COMx is not ticked in the Gini Lab Bridge app` | Settings names a port that is not ticked on the lab PC                |
-| `did not open: Access … denied`                 | Another program holds that port. Stop and check it is not HealthRay's |
-| `unreadable bytes`                              | Wrong speed, parity or data bits                                      |
-| `frame N arrived, M expected`                   | The tap missed a frame; check the cable                               |
-| Nothing heard, HealthRay receives               | Tap is on the wrong pin                                               |
+| Log or status                                              | Meaning                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `COMx is not ticked in the Gini Lab Bridge app`            | Settings names a port that is not ticked on the lab PC                   |
+| `did not open: Access … denied`                            | Another program holds that port. Stop and check it is not HealthRay's    |
+| `unreadable bytes`                                         | Wrong speed, parity or data bits                                         |
+| `frame N arrived, M expected`                              | The tap missed a frame; check the cable                                  |
+| `The item referred to by this shortcut cannot be accessed` | Version 0.4.0 only. Run the newest setup file over it; settings are kept |
+| Nothing heard, HealthRay receives                          | Tap is on the wrong pin                                                  |

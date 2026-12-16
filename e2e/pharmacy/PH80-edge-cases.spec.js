@@ -236,7 +236,7 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
         data: {
           version: bill.version,
           reason: "Race test",
-          lines: [{ line_id: bill.lines[0].id, qty_units: 8 }],
+          lines: [{ line_id: bill.lines[0].id, qty_units: 15 }],
           refund: { mode: "cash" },
         },
       });
@@ -247,7 +247,7 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
          JOIN pharmacy_bills c ON c.id = cl.bill_id WHERE c.original_bill_id = $1`,
       [bill.id],
     );
-    expect(returned.n).toBe(8);
+    expect(returned.n).toBe(15);
     const onDraft = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/returns`, {
       data: {
         version: bill.version,
@@ -260,7 +260,7 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
   });
 
   test("returns made one at a time never credit more than the bill charged", async () => {
-    const bill = await (await finalise(await draft(15))).json();
+    const bill = await (await finalise(await draft(45))).json();
     const give = async (qty_units) => {
       const current = await (await pharmacist.get(`/api/pharmacy/bills/${bill.id}`)).json();
       const response = await pharmacist.post(`/api/pharmacy/bills/${bill.id}/returns`, {
@@ -274,8 +274,8 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
       expect(response.status(), await response.text()).toBe(201);
       return response.json();
     };
-    const first = await give(1);
-    const second = await give(14);
+    const first = await give(15);
+    const second = await give(30);
     expect(Number(first.net_amount)).toBeGreaterThan(0);
     expect(Number(second.net_amount)).toBeGreaterThan(0);
     expect(Number(first.net_amount) + Number(second.net_amount)).toBeCloseTo(
@@ -338,7 +338,7 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
       data: {
         from_location_id: main.id,
         to_location_id: ward.id,
-        lines: [{ batch_id: batchId, qty_units: 30 }],
+        lines: [{ batch_id: batchId, qty_units: 45 }],
       },
     });
     const indent = await (
@@ -346,7 +346,7 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
         data: {
           location_id: ward.id,
           patient_id: patient.id,
-          lines: [{ batch_id: batchId, qty_units: 15 }],
+          lines: [{ batch_id: batchId, qty_units: 30 }],
         },
       })
     ).json();
@@ -356,14 +356,14 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
       data: {
         version: indent.bill.version,
         reason: "Discharged early",
-        lines: [{ line_id: indent.bill.lines[0].id, qty_units: 4 }],
+        lines: [{ line_id: indent.bill.lines[0].id, qty_units: 15 }],
       },
     });
     expect(back.status(), await back.text()).toBe(201);
     const after = await back.json();
-    expect(await units(ward.id)).toBe(19);
+    expect(await units(ward.id)).toBe(30);
     expect(Number(after.due_amount)).toBeLessThan(due);
-    expect(after.returned_units[indent.bill.lines[0].id]).toBe(4);
+    expect(after.returned_units[indent.bill.lines[0].id]).toBe(15);
 
     await reception.post("/api/billing/shifts/open", { data: { opening_cash: 0 } });
     const paid = await reception.post(`/api/pharmacy/collect/bills/${indent.bill_id}/payments`, {
@@ -377,12 +377,12 @@ test.describe("PH80 edge cases across the pharmacy flow", () => {
       data: {
         version: (await await paid.json()).version,
         reason: "More left over",
-        lines: [{ line_id: indent.bill.lines[0].id, qty_units: 2 }],
+        lines: [{ line_id: indent.bill.lines[0].id, qty_units: 15 }],
       },
     });
     expect(paidBack.status()).toBe(409);
     expect((await paidBack.json()).error).toContain("Ask the pharmacy");
-    expect(await units(ward.id)).toBe(19);
+    expect(await units(ward.id)).toBe(30);
   });
 
   test("odd search text and bad ids answer cleanly instead of failing", async () => {

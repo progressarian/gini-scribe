@@ -24,14 +24,34 @@ import { getBill } from "./bills.js";
 import { getPharmacySettings } from "./settings.js";
 import { toPaise } from "../../../shared/pharmacyMoney.js";
 import {
+  REFUND_MODE_LABEL,
   REGISTER_SCHEDULES,
   SALE_TYPE_LABEL,
   SCHEDULE_LABEL,
+  printedNotes,
   splitUnits,
 } from "../../../shared/pharmacyVocab.js";
 import { inclusivePackRate } from "../../../shared/pharmacyPricing.js";
 
 const paise = (rupees) => toPaise(rupees);
+
+const refundText = (payment) =>
+  payment.mode === "neft" ? REFUND_MODE_LABEL.neft : paymentModeText(payment);
+
+const termsText = (notes) =>
+  notes.length
+    ? ["TERMS & CONDITIONS:", ...notes.map((note, i) => `${i + 1}. ${note}`)].join("\n")
+    : "";
+
+const endNotes = (bill, standardNote) =>
+  [
+    bill.bill_type === "invoice" && bill.notes ? `Note: ${bill.notes}` : "",
+    termsText(
+      printedNotes(bill.issued_note ?? standardNote, bill.issued_note ? [] : bill.left_out_notes),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
 
 const expiryText = (iso) => {
   const [year, month] = String(iso).split("-");
@@ -99,10 +119,7 @@ function linesTableHtml(bill, closing) {
         )}</td>`,
       ];
       if (discounted) {
-        const pct = Number(line.discount_pct ?? 0);
-        cells.push(
-          `<td class="bp-num">${amountText(lineDiscount(line))}${pct ? ` <span class="bp-tag">(${escapeHtml(String(pct))}%)</span>` : ""}</td>`,
-        );
+        cells.push(`<td class="bp-num">${amountText(lineDiscount(line))}</td>`);
       }
       if (!folded) {
         cells.push(
@@ -136,7 +153,7 @@ function creditTotalsHtml(bill) {
   }
   rows.push(["Credit Note Amount (₹)", amountText(paise(bill.net_amount))]);
   for (const payment of bill.payments) {
-    rows.push([`Refunded · ${paymentModeText(payment)} (₹)`, amountText(paise(payment.amount))]);
+    rows.push([`Refunded · ${refundText(payment)} (₹)`, amountText(paise(payment.amount))]);
   }
   return totalsTableHtml(rows);
 }
@@ -145,12 +162,8 @@ function totalsHtml(bill) {
   if (bill.bill_type === "credit_note") return creditTotalsHtml(bill);
   const rows = [];
   if (paise(bill.discount_amount ?? 0) > 0) {
-    const onBill =
-      bill.discount_kind === "percent"
-        ? ` incl. ${Number(bill.discount_value)}% on the bill`
-        : bill.discount_kind === "amount"
-          ? ` incl. ₹${amountText(paise(bill.discount_value))} on the bill`
-          : "";
+    const billDiscount = bill.lines.reduce((sum, line) => sum + paise(line.bill_discount ?? 0), 0);
+    const onBill = billDiscount ? ` incl. ₹${amountText(billDiscount)} on the bill` : "";
     rows.push([`Discount${onBill} (₹)`, amountText(paise(bill.discount_amount))]);
   }
   if (bill.gst_folded) {
@@ -221,11 +234,15 @@ function noticeHtml(bill) {
 export function buildPharmacyBillHtml(view) {
   const { bill } = view;
   const taxInvoice = Boolean(bill.issued_gstin) && !bill.gst_folded;
-  const closing = closingHtml(view, {
-    totals: totalsHtml(bill),
-    words: paise(bill.net_amount),
-    operator: { name: bill.finalised_by_name ?? null, at: bill.finalised_at ?? null },
-  });
+  const settings = { ...view.settings, bill_footer: endNotes(bill, view.settings?.bill_footer) };
+  const closing = closingHtml(
+    { ...view, settings },
+    {
+      totals: totalsHtml(bill),
+      words: paise(bill.net_amount),
+      operator: { name: bill.finalised_by_name ?? null, at: bill.finalised_at ?? null },
+    },
+  );
   const body = `<div class="bp-page">
   ${headerHtml(view, {
     legalName: bill.issued_legal_name,

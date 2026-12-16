@@ -92,7 +92,7 @@ export const PAGE_CAPABILITIES = {
   "/pharmacy/medicines": CAP.PHARMACY_MASTER,
   "/pharmacy/departments": [CAP.PHARMACY_MASTER, CAP.PHARMACY_DEPT_MANAGE],
   "/pharmacy/settings": CAP.PHARMACY_MASTER,
-  "/pharmacy/purchases": CAP.PHARMACY_PURCHASE,
+  "/pharmacy/purchases": [CAP.PHARMACY_PURCHASE, CAP.PHARMACY_RECEIVE],
   "/pharmacy/adjustments": CAP.PHARMACY_STOCK_ADJUST,
   "/pharmacy/expiry": [CAP.PHARMACY_STOCK_VIEW, CAP.PHARMACY_PURCHASE],
   "/pharmacy/billing": CAP.PHARMACY_BILL,

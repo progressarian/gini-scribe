@@ -2,14 +2,14 @@ import express from "express";
 import { validate } from "../middleware/validate.js";
 import { requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES } from "../../shared/permissions.js";
-import { prescriptionFooterSchema, rxOrderRulesSchema } from "../schemas/index.js";
+import {
+  prescriptionFooterSchema,
+  prescriptionPreviewSchema,
+  rxOrderRulesSchema,
+} from "../schemas/index.js";
 import { getPrescriptionFooter, setPrescriptionFooter } from "../services/prescriptionFooter.js";
 import { buildPrescriptionPreviewHtml } from "../services/prescriptionPreview.js";
-import {
-  getPrescriptionLogo,
-  setPrescriptionLogo,
-  resetPrescriptionLogo,
-} from "../services/prescriptionLogo.js";
+import { accreditationLogo, hospitalLogo } from "../services/prescriptionLogo.js";
 import {
   DEFAULT_RX_ORDER,
   getRxOrderRules,
@@ -34,46 +34,55 @@ router.get("/admin/prescription-footer", async (_req, res) => {
 
 router.put("/admin/prescription-footer", validate(prescriptionFooterSchema), async (req, res) => {
   try {
-    res.json(await setPrescriptionFooter(req.body));
+    res.json(await setPrescriptionFooter(req.body, req.doctor?.doctor_id ?? null));
   } catch (e) {
     handleError(res, e, "Update prescription footer");
   }
 });
 
-router.post("/admin/prescription-preview", validate(prescriptionFooterSchema), async (req, res) => {
-  try {
-    res.json({ html: await buildPrescriptionPreviewHtml(req.body) });
-  } catch (e) {
-    handleError(res, e, "Preview prescription");
-  }
-});
+router.post(
+  "/admin/prescription-preview",
+  validate(prescriptionPreviewSchema),
+  async (req, res) => {
+    try {
+      res.json({ html: await buildPrescriptionPreviewHtml(req.body) });
+    } catch (e) {
+      handleError(res, e, "Preview prescription");
+    }
+  },
+);
 
 // The letterhead mark. Read separately from the footer text because the payload
 // is a data URI measured in tens of kilobytes — the footer form should not carry
 // it on every refetch.
-router.get("/admin/prescription-logo", async (_req, res) => {
-  try {
-    res.json(await getPrescriptionLogo({ fresh: true }));
-  } catch (e) {
-    handleError(res, e, "Read prescription logo");
-  }
-});
+for (const [path, logo] of [
+  ["/admin/prescription-logo", hospitalLogo],
+  ["/admin/prescription-accreditation-logo", accreditationLogo],
+]) {
+  router.get(path, async (_req, res) => {
+    try {
+      res.json(await logo.get({ fresh: true }));
+    } catch (e) {
+      handleError(res, e, "Read prescription logo");
+    }
+  });
 
-router.put("/admin/prescription-logo", async (req, res) => {
-  try {
-    res.json(await setPrescriptionLogo(req.body?.dataUri));
-  } catch (e) {
-    handleError(res, e, "Update prescription logo");
-  }
-});
+  router.put(path, async (req, res) => {
+    try {
+      res.json(await logo.set(req.body?.dataUri, req.doctor?.doctor_id ?? null));
+    } catch (e) {
+      handleError(res, e, "Update prescription logo");
+    }
+  });
 
-router.delete("/admin/prescription-logo", async (_req, res) => {
-  try {
-    res.json(await resetPrescriptionLogo());
-  } catch (e) {
-    handleError(res, e, "Reset prescription logo");
-  }
-});
+  router.delete(path, async (req, res) => {
+    try {
+      res.json(await logo.reset(req.doctor?.doctor_id ?? null));
+    } catch (e) {
+      handleError(res, e, "Reset prescription logo");
+    }
+  });
+}
 
 const rxOrderPayload = (rules) => ({ rules, defaults: DEFAULT_RX_ORDER });
 

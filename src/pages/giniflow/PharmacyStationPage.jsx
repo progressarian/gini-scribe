@@ -26,7 +26,7 @@ import StationNotice from "../../components/giniflow/StationNotice";
 import useAuthStore from "../../stores/authStore";
 import { printRxHref } from "../../queries/hooks/useGiniflowRx";
 import { PdfButton } from "../../components/billing/counter/PdfViewer";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCreateBill } from "../../queries/hooks/usePharmacyBills";
 import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
 import { isPathHiddenForRole } from "../../config/routes";
@@ -714,6 +714,9 @@ const PHARMACY_FILTERS = [
 ];
 
 export default function PharmacyStationPage() {
+  const canReceiveGoods = useAuthStore((st) =>
+    hasCapability(st.currentDoctor?.role, CAPABILITIES.PHARMACY_RECEIVE),
+  );
   const stationsHidden = useAuthStore((st) =>
     isPathHiddenForRole(st.currentDoctor?.role, "/giniflow/stations"),
   );
@@ -806,6 +809,11 @@ export default function PharmacyStationPage() {
         <div className="rr">
           <StationDateFilter date={date} today={today} onDate={setDate} inline />
           <LiveBadge live={live} className="tr-live" />
+          {canReceiveGoods && (
+            <Link className="rbtn" to="/pharmacy/purchases">
+              Goods receive
+            </Link>
+          )}
           {!stationsHidden && (
             <a className="rbtn" href="/giniflow/stations">
               ← Stations

@@ -1,3 +1,5 @@
+import { RX_COLOR_PATTERN, RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../shared/rxLetterhead.js";
+import { DEFAULT_RX_SECTION_ORDER } from "../../shared/rxSections.js";
 import { z } from "zod";
 import {
   FLOOR_CASE_PREFIX_PATTERN,
@@ -2044,6 +2046,12 @@ export const giniflowReportReviewSchema = z.object({
   note: z.string().trim().max(2000).optional().nullable(),
 });
 
+const rxColorSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(RX_COLOR_PATTERN, "Use a colour code like #0E2240");
+
 // The fixed strip at the foot of every prescription. Empty strings are allowed
 // and meaningful: they drop that line from the printed page.
 export const prescriptionFooterSchema = z.object({
@@ -2056,6 +2064,42 @@ export const prescriptionFooterSchema = z.object({
       address: z.string().trim().max(200),
       phone: z.string().trim().max(120),
     })
+    .optional(),
+  sectionOrder: z
+    .array(z.enum(DEFAULT_RX_SECTION_ORDER))
+    .max(DEFAULT_RX_SECTION_ORDER.length)
+    .optional(),
+  header: z
+    .object({
+      showLogo: z.boolean(),
+      showName: z.boolean(),
+      showAccreditation: z.boolean(),
+      showCredentials: z.boolean(),
+      tagline: z.string().trim().max(RX_HEADER_LIMITS.tagline),
+      email: z.string().trim().max(RX_HEADER_LIMITS.email),
+      website: z.string().trim().max(RX_HEADER_LIMITS.website),
+      registration: z.string().trim().max(RX_HEADER_LIMITS.registration),
+      color: rxColorSchema,
+    })
+    .partial()
+    .optional(),
+  footer: z
+    .object({
+      showNextVisit: z.boolean(),
+      showAppLogo: z.boolean(),
+      note: z.string().trim().max(RX_FOOTER_LIMITS.note),
+      color: rxColorSchema,
+    })
+    .partial()
+    .optional(),
+});
+
+export const prescriptionPreviewSchema = prescriptionFooterSchema.extend({
+  parameters: z
+    .array(
+      z.object({ key: z.string().max(60), label: z.string().max(60), unit: z.string().max(20) }),
+    )
+    .max(100)
     .optional(),
 });
 export const patientAppUnlinkSchema = z.object({

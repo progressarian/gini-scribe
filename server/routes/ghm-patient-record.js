@@ -1,7 +1,7 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
-import { resolveDocumentUrl } from "./documents.js";
+import { documentCacheControl, resolveDocumentUrl } from "./documents.js";
 import { fetchVisitHistory } from "../services/visitHistory.js";
 
 const router = Router();
@@ -87,7 +87,7 @@ router.get(`${BASE}/document/:docId/stream`, async (req, res) => {
         "Content-Disposition",
         `inline; filename="${encodeURIComponent(fileName || "document")}"`,
       );
-      res.set("Cache-Control", "private, max-age=300");
+      res.set("Cache-Control", documentCacheControl(result));
       res.send(buffer);
     };
 
