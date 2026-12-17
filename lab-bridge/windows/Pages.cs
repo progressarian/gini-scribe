@@ -29,7 +29,7 @@ namespace GiniLabBridge
         readonly Txt state = new Txt("", Theme.Title);
         readonly Txt detail = new Txt("", Theme.Body, Theme.Quiet);
         readonly Card hero;
-        readonly Tile mode = new Tile("Mode", "Read only just listens and never replies to an analyzer. Full replies to the analyzers. Change it on the Mode page.");
+        readonly Tile mode = new Tile("Mode", "Live receives results and replies to the analyzers. Listen only just listens and never replies. Change it on the Mode page.");
         readonly Tile scribe = new Tile("Scribe", "The last time this PC reached Scribe. If Scribe cannot be reached, results wait safely on this PC.");
         readonly Tile waiting = new Tile("Waiting to send", "Results saved on this PC that Scribe does not have yet. They are sent by themselves; normally this is 0.");
         readonly Tile refused = new Tile("Refused by Scribe", "Results that Scribe did not accept. They are kept on this PC. Open the log on the Help page to see why.");
@@ -44,8 +44,8 @@ namespace GiniLabBridge
             var tiles = new Row(12) { Stretch = true }.Fill(mode).Fill(scribe).Fill(waiting).Fill(refused);
             steps = new Card(12, new Txt("Get started", Theme.Section));
             AddStep("Connect to Scribe", "Enter the Scribe address and paste the bridge key.", Glyph.Connection, go);
-            AddStep("Choose the ports", "Tick only the new adapters. Never a port that HealthRay uses.", Glyph.Ports, go);
-            AddStep("Check the mode", "Keep Read only while HealthRay is running.", Glyph.Mode, go);
+            AddStep("Choose the ports", "Tick only the ports the analyzers are connected to.", Glyph.Ports, go);
+            AddStep("Check the mode", "Live for daily use. Listen only for testing.", Glyph.Mode, go);
             steps.Controls.Add(new Txt("Then press Save and start at the bottom of this window.", Theme.Body, Theme.Quiet));
             var list = new Card(12, Ui.Heading("Analyzers", "Each analyzer set up for this PC in Scribe, the port it uses, and whether results are arriving.", Theme.Section), rows);
             Add(hero, tiles, steps, list);
@@ -125,7 +125,7 @@ namespace GiniLabBridge
             Add(new Card(16,
                 Ui.Field("Scribe address", "The website that your team opens for Scribe, starting with https://. Results are sent here and nowhere else.", Address),
                 Ui.Field("Bridge key", "The password that lets this PC send results. Get it in Scribe → Settings → Lab → Bridges → Issue key. Scribe shows it only once. Never share it in a chat or email.", Key),
-                new Row(8).Auto(Test).Auto(new InfoButton("Test connection", "Checks the address and the key, and lists the analyzers set up for this PC. It opens no COM port, so it cannot disturb HealthRay."))));
+                new Row(8).Auto(Test).Auto(new InfoButton("Test connection", "Checks the address and the key, and lists the analyzers set up for this PC. It opens no COM port, so it cannot disturb an analyzer."))));
         }
     }
 
@@ -139,7 +139,7 @@ namespace GiniLabBridge
         public PortsPage() : base("Ports", "Which ports this app is allowed to open")
         {
             rows.Controls.Add(empty);
-            Add(Ui.Notice("Tick only the new adapters for this app. Never tick a port that HealthRay uses: only one program can open a port, so HealthRay could stop receiving results.", Theme.Bad, Theme.BadSoft),
+            Add(Ui.Notice("Tick only the ports the analyzers are connected to. Only one program can open a port, so close any other lab program that uses it first.", Theme.Warn, Theme.WarnSoft),
                 new Card(14,
                     Ui.Heading("Ports on this PC", "Each cable or USB adapter has a COM number. To find yours, look at this list, plug in the new adapter and press Refresh ports. The port that was not there before is yours.", Theme.Section),
                     rows,
@@ -188,20 +188,20 @@ namespace GiniLabBridge
 
     class ModePage : Page
     {
-        public readonly ModeOption ReadOnly = new ModeOption("Read only", "Use this while HealthRay is running",
-            "Only listens. It never replies to an analyzer, whatever is chosen in Scribe, so HealthRay keeps working as it does today. Values are view only in Scribe. Needs a listen-only tap cable.") { Checked = true };
-        public readonly ModeOption Full = new ModeOption("Full", "Only after HealthRay is removed",
-            "Replies to the analyzers and works on its own. Each analyzer follows its mode in Scribe. Needs a normal two-way cable.");
+        public readonly ModeOption Full = new ModeOption("Live", "For daily use",
+            "Receives results and replies to the analyzers. Each analyzer follows its mode in Scribe. Needs a normal two-way cable.") { Checked = true };
+        public readonly ModeOption ReadOnly = new ModeOption("Listen only (testing)", "For testing a cable or an analyzer",
+            "Only listens. It never replies to an analyzer, whatever is chosen in Scribe. Values are view only in Scribe. Needs a listen-only tap cable.");
 
         public ModePage() : base("Mode", "What this app may do with the analyzers")
         {
-            Add(new Stack(12, Ui.Heading("Mode on this PC", "This applies to every analyzer on this PC and wins over the mode chosen in Scribe. Turning on Full asks you to confirm twice.", Theme.Section), ReadOnly, Full),
+            Add(new Stack(12, Ui.Heading("Mode on this PC", "This applies to every analyzer on this PC and wins over the mode chosen in Scribe. Turning on Live asks you to confirm.", Theme.Section), Full, ReadOnly),
                 new Card(10,
                     Ui.Heading("Modes in Scribe", "Each analyzer also has its own mode in Scribe → Settings → Lab → Analyzers. This page is the safety lock for the whole PC.", Theme.Section),
                     Line("Off", "The port stays closed. Use it while setting up."),
-                    Line("Listen only", "Receives results and never replies. Use it while testing beside HealthRay."),
-                    Line("Results only", "Receives results and replies. Works only in Full mode."),
-                    Line("Host query", "Also tells the analyzer which tests to run. Works only in Full mode.")));
+                    Line("Listen only", "Receives results and never replies. Use it for testing."),
+                    Line("Results only", "Receives results and replies. Works only in Live mode."),
+                    Line("Host query", "Also tells the analyzer which tests to run. Works only in Live mode.")));
         }
 
         static Row Line(string name, string about)
@@ -239,7 +239,7 @@ namespace GiniLabBridge
         static readonly string[][] Known =
         {
             new[] { "host", "Address", "The analyzer's network address, such as 192.168.1.40. Used only when this PC connects to the analyzer over the network." },
-            new[] { "port", "Port", "The COM port of this analyzer's new adapter, such as COM7. It must also be ticked on the Ports page. Never use HealthRay's port." },
+            new[] { "port", "Port", "The COM port of this analyzer's new adapter, such as COM7. It must also be ticked on the Ports page." },
             new[] { "baud", "Speed", "How fast the analyzer sends, also called the baud rate. It must match the analyzer's own setting. Usually 9600." },
             new[] { "dataBits", "Data bits", "How many bits make up each character. It must match the analyzer's own setting. Usually 8." },
             new[] { "parity", "Parity", "A simple error check on each character. It must match the analyzer's own setting. Usually none." },
@@ -484,24 +484,26 @@ namespace GiniLabBridge
 
         public HelpPage() : base("Help", "Step by step, and what to do when something is wrong")
         {
-            Add(Guide("First test beside HealthRay",
-                    "In Scribe → Settings → Lab, add a bridge and issue its key. Add the analyzer on its new COM port with mode Off.",
+            Add(Guide("Set up this PC",
+                    "In Scribe → Settings → Lab, add a bridge and issue its key. Add each analyzer on its COM port with mode Off.",
                     "On the Connection page, enter the address and the key, then press Test connection.",
-                    "On the Ports page, tick only the new adapter. Keep Read only on the Mode page.",
+                    "On the Ports page, tick the analyzers' ports. Choose Live on the Mode page.",
                     "Press Save and start.",
-                    "With the analyzer switched off, let the vendor engineer fit the listen-only cable. Switch it on and check that HealthRay receives a result first.",
-                    "In Scribe, change the analyzer to Listen only (testing). Run one sample and compare it in Lab station → Analyzer results → Testing."),
-                Guide("Going live, after HealthRay is removed",
-                    "Stop HealthRay for every analyzer on this PC.",
-                    "With each analyzer switched off, replace the listen-only cable with a normal two-way cable.",
-                    "Choose Full on the Mode page, then press Save and start.",
-                    "In Scribe, change each analyzer to Results only, one at a time, and run one QC and one patient sample."),
+                    "In Scribe, change each analyzer to Results only or Host query, one at a time.",
+                    "Run one QC and one patient sample, and check each value in Lab station → Analyzer results against the analyzer screen."),
+                Guide("Every day",
+                    "Keep this PC on and online. The bridge runs in the background, also after a restart.",
+                    "Run QC on each analyzer before patient samples. Scribe warns when no QC has run today.",
+                    "Check and verify results in Lab station → Analyzer results. Link tubes with outside labels to their patient there."),
+                Guide("After the internet or this PC was down",
+                    "Results received while Scribe was unreachable are kept on this PC and sent by themselves when it is back.",
+                    "If this PC itself was off, re-send the missed results from the analyzer's own result list.",
+                    "Check Lab station → Analyzer results → Messages that need attention for anything that could not be read."),
                 new Card(10, new Txt("When something is wrong", Theme.Section),
-                    Fix("Nothing heard yet", "Check that the analyzer is Listen only in Scribe. If HealthRay receives but this app does not, the cable is probably on the wrong pin."),
-                    Fix("Port problem", "The adapter is unplugged, or another program uses the port. Stop and make sure that it is not HealthRay's port."),
+                    Fix("Nothing heard yet", "Check that the analyzer is not Off in Scribe, that its port is ticked, and that the cable is firmly in place at both ends."),
+                    Fix("Port problem", "The adapter is unplugged, or another program uses the port. Close the other program, then press Save and start."),
                     Fix("Unreadable bytes in the log", "Speed, data bits, parity or stop bits do not match the analyzer. Check them on the Machines page."),
                     Fix("Scribe not reachable", "Check the internet on this PC. Results wait here and are sent by themselves."),
-                    Fix("HealthRay stops receiving", "Press Stop, switch the analyzer off and remove the listen-only cable."),
                     new Row(8).Auto(Log).Auto(new InfoButton("Open log", "Shows what the bridge did and any errors, in Notepad. It has no patient names and no results, so you can send it to the developer."))));
         }
 
@@ -523,18 +525,14 @@ namespace GiniLabBridge
 
     class FullModeDialog : ThemedDialog
     {
-        public FullModeDialog() : base("Turn on Full mode?",
-            "In Full mode this app replies to the analyzers. If HealthRay's program is still connected, the two can disturb each other and results can be lost.\n\nEach analyzer also needs a normal two-way cable instead of the listen-only cable, and Results only or Host query chosen in Scribe.",
-            "Turn on Full mode", "Keep Read only")
+        public FullModeDialog() : base("Turn on Live mode?",
+            "In Live mode this app replies to the analyzers on the ticked ports. No other program may be connected to these analyzers at the same time, or results can be lost.\n\nEach analyzer needs a normal two-way cable, and Results only or Host query chosen in Scribe.",
+            "Turn on Live mode", "Keep Listen only")
         {
-            var removed = new CheckBox { Font = Theme.Body, Height = Theme.Px(44), Width = Theme.Px(452), Text = "HealthRay's program is stopped and no longer connected to the analyzers" };
-            var typed = new TextBox { BorderStyle = BorderStyle.None };
-            EventHandler changed = delegate { Accept.Enabled = removed.Checked && typed.Text.Trim() == "FULL"; };
-            removed.CheckedChanged += changed;
-            typed.TextChanged += changed;
+            var alone = new CheckBox { Font = Theme.Body, Height = Theme.Px(44), Width = Theme.Px(452), Text = "No other program is connected to these analyzers" };
+            alone.CheckedChanged += delegate { Accept.Enabled = alone.Checked; };
             Accept.Enabled = false;
-            Content.Controls.Add(removed);
-            Content.Controls.Add(new Stack(6, new Txt("Type FULL to confirm", Theme.Strong), new InputFrame(typed, "Type FULL to confirm")));
+            Content.Controls.Add(alone);
         }
     }
 }

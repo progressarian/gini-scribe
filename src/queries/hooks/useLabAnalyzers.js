@@ -176,7 +176,20 @@ function useReviewWrite(request) {
 }
 
 export const useVerifyAnalyzerResults = () =>
-  useReviewWrite(({ ids }) => api.post(`${REVIEW}/verify`, { ids }));
+  useReviewWrite(({ ids, overrideReason }) =>
+    api.post(`${REVIEW}/verify`, overrideReason ? { ids, overrideReason } : { ids }),
+  );
+export const useLinkAnalyzerTube = () => useReviewWrite((body) => api.post(`${REVIEW}/link`, body));
+
+export function useAnalyzerLinkCandidates(q) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: [...LAB_REVIEW_KEY, "link-candidates", term],
+    queryFn: async () => (await api.get(`${REVIEW}/link-candidates`, { params: { q: term } })).data,
+    enabled: term.length >= 2,
+    staleTime: 15000,
+  });
+}
 export const useRejectAnalyzerResults = () =>
   useReviewWrite(({ ids, reason }) => api.post(`${REVIEW}/reject`, { ids, reason }));
 export const useRetryUnmatchedResults = () =>
@@ -205,3 +218,16 @@ export const useIgnoreAnalyzerCodes = () =>
   useIgnoreWrite(({ modelId, ...body }) => api.post(`${BASE}/models/${modelId}/ignored`, body));
 export const useUnignoreAnalyzerCode = () =>
   useIgnoreWrite((id) => api.delete(`${BASE}/ignored/${id}`));
+
+export function useAnalyzerMessages({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...LAB_REVIEW_KEY, "messages"],
+    queryFn: async () => (await api.get(`${REVIEW}/messages`)).data,
+    enabled,
+    refetchInterval: REVIEW_REFRESH_MS,
+  });
+}
+export const useRetryAnalyzerMessage = () =>
+  useReviewWrite((id) => api.post(`${REVIEW}/messages/${id}/retry`));
+export const useResolveAnalyzerMessage = () =>
+  useReviewWrite(({ id, note }) => api.post(`${REVIEW}/messages/${id}/resolve`, { note }));

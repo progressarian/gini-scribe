@@ -275,7 +275,9 @@ export class AstmLink extends EventEmitter {
 
   finishReceiving() {
     this.clearTimer();
-    if (this.assembler.partial) this.emit("discarded", { reason: "transfer ended mid-record" });
+    if (this.assembler.partial) {
+      this.emit("discarded", { reason: "transfer ended mid-record", records: this.received });
+    }
     this.assembler.reset();
     const records = this.received;
     this.received = [];

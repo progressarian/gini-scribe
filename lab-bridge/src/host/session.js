@@ -34,7 +34,7 @@ export class HostSession extends EventEmitter {
     this.replyBudgetMs = replyBudgetMs;
     this.pending = new Map();
     link.on("message", (records) => {
-      this.handle(records).catch((error) => this.emit("error", error));
+      this.handle(records).catch((error) => this.emit("error", error, records));
     });
   }
 

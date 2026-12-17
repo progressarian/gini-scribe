@@ -16,6 +16,7 @@ export class AnalyzerLine {
     analyzer,
     lookupOrder,
     onSamples,
+    onUnreadable = () => {},
     log,
     open = openTransport,
     minRetryMs = 5000,
@@ -31,6 +32,7 @@ export class AnalyzerLine {
     this.listenOnly = analyzer.mode === MODE.LISTEN;
     this.lookupOrder = lookupOrder;
     this.onSamples = onSamples;
+    this.onUnreadable = onUnreadable;
     this.log = log;
     this.open = open;
     this.minRetryMs = minRetryMs;
@@ -97,9 +99,10 @@ export class AnalyzerLine {
     const link = this.listenOnly ? this.tap(stream) : this.converse(stream);
     this.link = link;
     this.linkState = this.listenOnly ? "listening" : "connected";
-    link.on("discarded", ({ reason }) => {
+    link.on("discarded", ({ reason, records }) => {
       this.discarded += 1;
       this.log.warn(`${this.analyzer.name}: a message was dropped, ${reason}`);
+      this.onUnreadable(records, reason);
     });
     link.on("message", () => {
       this.lastMessageAt = new Date().toISOString();
@@ -123,9 +126,9 @@ export class AnalyzerLine {
       try {
         if (this.driver.describe(records).kind !== MESSAGE_KIND.RESULTS) return;
         const isQualitative = this.isQualitative;
-        this.onSamples(this.driver.parseResults(records, { isQualitative }));
+        this.onSamples(this.driver.parseResults(records, { isQualitative }), records);
       } catch (error) {
-        this.failed(error);
+        this.failed(error, records);
       }
     });
     tap.on("noise", ({ bytes }) => {
@@ -147,18 +150,19 @@ export class AnalyzerLine {
       replyBudgetMs: Math.max(1000, this.analyzer.model.queryTimeoutS * 1000 - this.replyMarginMs),
       lookupOrder: async (query) =>
         this.analyzer.mode === MODE.HOST_QUERY ? this.lookupOrder(query) : null,
-      onResults: async (samples) => this.onSamples(samples),
+      onResults: async (samples, records) => this.onSamples(samples, records),
     });
-    session.on("error", (error) => this.failed(error));
+    session.on("error", (error, records) => this.failed(error, records));
     session.on("lookup-failed", ({ error }) =>
       this.log.warn(`${this.analyzer.name}: order lookup failed: ${error.message}`),
     );
     return link;
   }
 
-  failed(error) {
+  failed(error, records) {
     this.discarded += 1;
     this.log.error(`${this.analyzer.name}: a message could not be handled: ${error.message}`);
+    this.onUnreadable(records, `The message could not be read: ${error.message}`);
   }
 
   async stop() {

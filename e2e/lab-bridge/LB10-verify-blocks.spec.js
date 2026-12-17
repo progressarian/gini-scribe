@@ -1,0 +1,250 @@
+import { test, expect, request } from "@playwright/test";
+import { apiAs, loginAs } from "../helpers/auth.mjs";
+import { one, query } from "../helpers/db.mjs";
+import { API_URL } from "../setup/testEnv.mjs";
+import { assertTestDatabase } from "../setup/guard.mjs";
+
+assertTestDatabase(process.env.DATABASE_URL);
+const { generateBridgeKey } = await import("../../server/services/labBridge/keys.js");
+const { processIntake } = await import("../../server/services/labBridge/process.js");
+
+const ids = { patients: {}, orders: [], visits: [] };
+const TESTS = [
+  ["LB10 Glucose", "mg/dL", "767"],
+  ["LB10 Urea", "mg/dL", "418"],
+];
+
+async function bridge(method, path, data) {
+  const api = await request.newContext({
+    baseURL: API_URL,
+    extraHTTPHeaders: { "x-bridge-key": ids.key },
+  });
+  const response = await api[method](`/api/lab-bridge${path}`, data ? { data } : {});
+  const body = await response.json().catch(() => null);
+  await api.dispose();
+  return { status: response.status(), body };
+}
+
+async function upload(sampleId, entries) {
+  const { body } = await bridge("post", "/results", {
+    idempotencyKey: `lb10-${Math.random().toString(36).slice(2, 12)}`,
+    analyzerId: ids.analyzer,
+    sample: {
+      sampleId,
+      qc: false,
+      reportedAt: `${new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)}T10:00:00`,
+      results: entries.map(([code, value, more = {}]) => ({
+        code,
+        value,
+        numeric: Number(value),
+        unit: "mg/dL",
+        rerun: false,
+        alarms: [],
+        ...more,
+      })),
+    },
+  });
+  return processIntake(body.intakeId);
+}
+
+async function review(role, method, path, data) {
+  const api = await apiAs(role);
+  const response = await api[method](`/api/lab-analyzer-review${path}`, data ? { data } : {});
+  const body = await response.json();
+  await api.dispose();
+  return { status: response.status(), body };
+}
+
+const tubeFor = async (barcode) =>
+  (await review("lab_admin", "get", "/pending")).body.tubes.find((t) => t.accession === barcode);
+
+async function patient(name, fileNo) {
+  const id = (
+    await one(
+      `INSERT INTO patients (name, file_no, sex, age) VALUES ($1, $2, 'Female', 50) RETURNING id`,
+      [name, fileNo],
+    )
+  ).id;
+  const visit = (
+    await one(
+      `INSERT INTO giniflow_visits (patient_id, visit_date)
+       VALUES ($1, (now() AT TIME ZONE 'Asia/Kolkata')::date) RETURNING id`,
+      [id],
+    )
+  ).id;
+  ids.visits.push(visit);
+  return { id, visit };
+}
+
+async function order(visit, testNames) {
+  const id = (
+    await one(
+      `INSERT INTO giniflow_lab_orders (visit_id, kind, payment_status) VALUES ($1, 'lab', 'paid') RETURNING id`,
+      [visit],
+    )
+  ).id;
+  for (const name of testNames) {
+    await query(`INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name) VALUES ($1, $2)`, [
+      id,
+      name,
+    ]);
+  }
+  ids.orders.push(id);
+  return id;
+}
+
+const cleanUp = async () => {
+  await query(
+    `DELETE FROM lab_analyzer_qc_results WHERE analyzer_id IN (SELECT id FROM lab_analyzers WHERE name LIKE 'LB10%')`,
+  );
+  await query(
+    `DELETE FROM lab_analyzer_results WHERE analyzer_id IN (SELECT id FROM lab_analyzers WHERE name LIKE 'LB10%')`,
+  );
+  await query(
+    `DELETE FROM lab_bridge_intake WHERE analyzer_id IN (SELECT id FROM lab_analyzers WHERE name LIKE 'LB10%')`,
+  );
+  await query(`DELETE FROM lab_sample_aliases WHERE barcode LIKE '%P\\_9910%'`);
+  await query(`DELETE FROM lab_analyzer_test_map WHERE notes = 'LB10'`);
+  await query(`DELETE FROM lab_analyzers WHERE name LIKE 'LB10%'`);
+  await query(`DELETE FROM lab_bridges WHERE name LIKE 'LB10%'`);
+  await query(
+    `DELETE FROM lab_results WHERE patient_id IN (SELECT id FROM patients WHERE name LIKE 'LB10%')`,
+  );
+  await query(
+    `DELETE FROM giniflow_lab_orders WHERE visit_id IN (SELECT v.id FROM giniflow_visits v JOIN patients p ON p.id = v.patient_id WHERE p.name LIKE 'LB10%')`,
+  );
+  await query(
+    `DELETE FROM giniflow_visits WHERE patient_id IN (SELECT id FROM patients WHERE name LIKE 'LB10%')`,
+  );
+  await query(`DELETE FROM patients WHERE name LIKE 'LB10%'`);
+  await query(`DELETE FROM lab_report_catalog WHERE name LIKE 'LB10%'`);
+  await query(`DELETE FROM lab_test_catalog WHERE name LIKE 'LB10%'`);
+};
+
+test.describe.serial("LB10 values that must not be verified blindly", () => {
+  test.beforeAll(async () => {
+    await cleanUp();
+    const model = (await one(`SELECT id FROM lab_analyzer_models WHERE code = 'cobas-c311'`)).id;
+    const serum = (await one(`SELECT id FROM lab_sample_types WHERE suffix = 'S'`)).id;
+    for (const [name, unit, code] of TESTS) {
+      const testId = (
+        await one(
+          `INSERT INTO lab_test_catalog (name, unit, input_type) VALUES ($1, $2, 'numeric') RETURNING id`,
+          [name, unit],
+        )
+      ).id;
+      const report = await one(`INSERT INTO lab_report_catalog (name) VALUES ($1) RETURNING id`, [
+        name,
+      ]);
+      await query(`INSERT INTO lab_report_tests (report_id, test_id) VALUES ($1, $2)`, [
+        report.id,
+        testId,
+      ]);
+      await query(`INSERT INTO lab_report_sample_types VALUES ($1, $2)`, [report.id, serum]);
+      await query(
+        `INSERT INTO lab_analyzer_test_map (model_id, host_code, lab_test_catalog_id, unit, notes)
+         VALUES ($1, $2, $3, $4, 'LB10')`,
+        [model, code, testId, unit],
+      );
+    }
+    const key = generateBridgeKey();
+    const lab = await one(
+      `INSERT INTO lab_bridges (name, api_key_prefix, api_key_hash, last_heartbeat_at)
+       VALUES ('LB10 Lab PC', $1, $2, now()) RETURNING id`,
+      [key.prefix, key.hash],
+    );
+    ids.key = key.key;
+    ids.analyzer = (
+      await one(
+        `INSERT INTO lab_analyzers
+           (bridge_id, model_id, name, transport, port, baud, data_bits, parity, stop_bits, mode,
+            link_state)
+         VALUES ($1, $2, 'LB10 c311', 'serial', 'COM8', 9600, 8, 'none', 1, 'results_only',
+                 'connected')
+         RETURNING id`,
+        [lab.id, model],
+      )
+    ).id;
+    const one1 = await patient("LB10 Patient", "P_991001");
+    ids.order = await order(one1.visit, ["LB10 Glucose", "LB10 Urea"]);
+    await query(`UPDATE giniflow_lab_orders SET sample_status = 'sample_received' WHERE id = $1`, [
+      ids.order,
+    ]);
+  });
+
+  test.afterAll(cleanUp);
+
+  test("1. a different unit, an empty value and an alarm are caught", async () => {
+    await upload("P_991001-S", [
+      ["767", "5.4", { unit: "mmol/L" }],
+      ["418", null, { numeric: null }],
+    ]);
+    const tube = await tubeFor("P_991001-S");
+    const glucose = tube.results.find((r) => r.testName === "LB10 Glucose");
+    const urea = tube.results.find((r) => r.testName === "LB10 Urea");
+    expect(glucose.blocked).toMatch(/sent the unit mmol\/L but the code list says mg\/dL/);
+    expect(glucose.analyzerUnit).toBe("mmol/L");
+    expect(urea.blocked).toMatch(/sent no value/);
+    for (const r of [glucose, urea]) {
+      const out = await review("lab_admin", "post", "/verify", { ids: [r.id] });
+      expect(out.status).toBe(409);
+    }
+    await review("lab_admin", "post", "/reject", {
+      ids: [glucose.id, urea.id],
+      reason: "LB10 wrong unit and empty value",
+    });
+  });
+
+  test("2. an alarmed value needs a reason, which is kept", async () => {
+    await upload("P_991001-S", [["767", "250", { alarms: ["Samp.S"] }]]);
+    const tube = await tubeFor("P_991001-S");
+    const glucose = tube.results.find((r) => r.testName === "LB10 Glucose");
+    expect(glucose.blocked).toBeNull();
+    expect(glucose.alarm).toMatch(/Samp\.S/);
+    const bare = await review("lab_admin", "post", "/verify", { ids: [glucose.id] });
+    expect(bare.status).toBe(409);
+    expect(bare.body.code).toBe("needs_reason");
+    const short = await review("lab_admin", "post", "/verify", {
+      ids: [glucose.id],
+      overrideReason: "ok",
+    });
+    expect(short.status).toBe(400);
+    const done = await review("lab_admin", "post", "/verify", {
+      ids: [glucose.id],
+      overrideReason: "Rerun gave the same value",
+    });
+    expect(done.status).toBe(200);
+    expect(done.body.verified).toBe(1);
+    const saved = await one(
+      `SELECT status, override_reason FROM lab_analyzer_results WHERE id = $1`,
+      [glucose.id],
+    );
+    expect(saved).toEqual({ status: "verified", override_reason: "Rerun gave the same value" });
+    const audit = await one(
+      `SELECT action FROM lab_catalog_audit WHERE entity = 'analyzer_result' AND entity_id = $1`,
+      [String(glucose.id)],
+    );
+    expect(audit.action).toBe("verify_anyway");
+  });
+
+  test("3. the bench shows whether QC ran today", async () => {
+    const before = (await review("lab_admin", "get", "/status")).body.find(
+      (a) => a.id === ids.analyzer,
+    );
+    expect(before.qcToday).toBe(0);
+    const { body } = await bridge("post", "/results", {
+      idempotencyKey: `lb10-qc-${Date.now()}`,
+      analyzerId: ids.analyzer,
+      sample: {
+        sampleId: "PCCC1",
+        qc: true,
+        results: [{ code: "767", value: "100", numeric: 100 }],
+      },
+    });
+    await processIntake(body.intakeId);
+    const after = (await review("lab_admin", "get", "/status")).body.find(
+      (a) => a.id === ids.analyzer,
+    );
+    expect(after.qcToday).toBe(1);
+  });
+});

@@ -99,8 +99,8 @@ export const SETTINGS = Object.freeze(
       ],
     },
     {
-      group: "Read only mode",
-      about: "Used only while the app is listening beside HealthRay.",
+      group: "Listen only mode",
+      about: "Used only while the app is in Listen only mode.",
       items: [
         seconds(
           "tapIdleSeconds",
@@ -108,7 +108,7 @@ export const SETTINGS = Object.freeze(
           120,
           30,
           600,
-          "If an analyzer goes silent in the middle of a result, the half result is dropped after this time. HealthRay still has the full result.",
+          "If an analyzer goes silent in the middle of a result, the half result is dropped after this time and kept for Scribe to show as unreadable.",
         ),
         seconds(
           "noiseLogSeconds",
@@ -121,8 +121,8 @@ export const SETTINGS = Object.freeze(
       ],
     },
     {
-      group: "Full mode",
-      about: "Used only after HealthRay is removed. These have no effect in Read only.",
+      group: "Live mode",
+      about: "Used in Live mode. These have no effect in Listen only.",
       items: [
         seconds(
           "orderTimeoutSeconds",
@@ -144,13 +144,13 @@ export const SETTINGS = Object.freeze(
           "dtr",
           "Switch on the DTR line",
           true,
-          "A signal wire that some analyzers need before they send. Always off in Read only. Turn it off only if the vendor engineer asks.",
+          "A signal wire that some analyzers need before they send. Always off in Listen only. Turn it off only if the vendor engineer asks.",
         ),
         toggle(
           "rts",
           "Switch on the RTS line",
           true,
-          "A signal wire that some analyzers need before they send. Always off in Read only. Turn it off only if the vendor engineer asks.",
+          "A signal wire that some analyzers need before they send. Always off in Listen only. Turn it off only if the vendor engineer asks.",
         ),
         seconds(
           "ackSeconds",
@@ -195,7 +195,7 @@ export const SETTINGS = Object.freeze(
           "deadDays",
           "Keep results refused by Scribe",
           "days",
-          30,
+          90,
           1,
           365,
           "Results that Scribe refused are kept on this PC for this long so that they can be checked, then deleted.",

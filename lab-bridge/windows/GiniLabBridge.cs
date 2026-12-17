@@ -225,7 +225,7 @@ namespace GiniLabBridge
         readonly Txt message = new Txt("", Theme.Body, Theme.Quiet) { TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, AccessibleRole = AccessibleRole.StatusBar };
         readonly ActionButton save = new ActionButton("Save and start", Look.Primary);
         readonly ActionButton stop = new ActionButton("Stop", Look.Danger);
-        readonly InfoButton actionHelp = new InfoButton("Save and start, and Stop", "Save and start keeps everything you changed on every page and runs the bridge in the background, also after a restart. You can then close this window. Stop turns the bridge off until you press Save and start again. Neither touches HealthRay.");
+        readonly InfoButton actionHelp = new InfoButton("Save and start, and Stop", "Save and start keeps everything you changed on every page and runs the bridge in the background, also after a restart. You can then close this window. Stop turns the bridge off until you press Save and start again. Neither changes anything on the analyzers.");
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 2000 };
         public readonly HelpCard Help = new HelpCard();
         Image logo;
@@ -347,30 +347,37 @@ namespace GiniLabBridge
             current = target;
             title.Text = pages[target].Title;
             about.Text = pages[target].About;
+            var changed = !pages[target].Visible;
             pages[target].Visible = true;
             pages[target].Arrange();
             foreach (var entry in pages) if (entry.Key != target) entry.Value.Visible = false;
             foreach (var entry in links) entry.Value.Active = entry.Key == target;
+            if (!changed) return;
+            pages[target].SlideIn();
+            Motion.FadeIn(title, header.BackColor, Theme.Ink, 180);
+            Motion.FadeIn(about, header.BackColor, Theme.Quiet, 220);
         }
 
         void Say(string text, Color color)
         {
-            message.ForeColor = color;
             message.Text = text;
+            Motion.FadeIn(message, footer.BackColor, color, 200);
         }
 
-        async Task Working(string doing, Func<Task> work)
+        async Task Working(string doing, Func<Task> work, ActionButton by = null)
         {
             if (busy) return;
             busy = true;
             var buttons = new[] { connection.Test, ports.Rescan, save, stop };
             foreach (var button in buttons) button.Enabled = false;
+            if (by != null) by.Busy = true;
             Say(doing, Theme.Quiet);
             try { await work(); }
             catch (Exception error) { Say(error.Message, Theme.Bad); }
             finally
             {
                 busy = false;
+                if (by != null) by.Busy = false;
                 foreach (var button in buttons) button.Enabled = true;
             }
         }
@@ -385,7 +392,8 @@ namespace GiniLabBridge
                 connection.Key.Text = Value(config, "bridgeKey");
                 var list = config.ContainsKey("allowedPorts") ? config["allowedPorts"] as IEnumerable : null;
                 if (list != null) chosen.AddRange(list.Cast<object>().Select(p => p.ToString()));
-                mode.Full.Checked = SavedMode() == Bridge.Full;
+                if (SavedMode() == Bridge.Full) mode.Full.Checked = true;
+                else mode.ReadOnly.Checked = true;
             }
             ShowStatus();
             timer.Start();
@@ -434,7 +442,13 @@ namespace GiniLabBridge
             return from != null && from.TryGetValue(name, out value) && value != null ? value.ToString() : "";
         }
 
-        string SavedMode() { return Value(bridge.Config(), "mode") == Bridge.Full ? Bridge.Full : Bridge.ReadOnly; }
+        string SavedMode()
+        {
+            var config = bridge.Config();
+            return config == null || Value(config, "mode") == Bridge.Full ? Bridge.Full : Bridge.ReadOnly;
+        }
+
+        static string ModeName(string mode) { return mode == Bridge.Full ? "Live" : "Listen only"; }
 
         async Task LoadPorts(List<string> chosen)
         {
@@ -445,7 +459,7 @@ namespace GiniLabBridge
                 foreach (var port in found) ports.Put(port.Key, port.Value, chosen.Contains(port.Key));
                 foreach (var missing in chosen.Where(p => found.All(f => f.Key != p))) ports.Put(missing, missing, true, true);
                 Say(found.Count == 0 ? "No COM ports found. Plug in the new adapter, then press Refresh ports." : "", Theme.Quiet);
-            });
+            }, ports.Rescan);
         }
 
         IDictionary<string, object> Entered()
@@ -493,7 +507,7 @@ namespace GiniLabBridge
                 var count = ((object[])check["analyzers"]).Length;
                 if (problems.Count > 0) Say("Connected to Scribe, but: " + Summary(problems), Theme.Bad);
                 else Say("Connected to Scribe. " + count + (count == 1 ? " analyzer is" : " analyzers are") + " set up for this PC.", Theme.Good);
-            });
+            }, connection.Test);
         }
 
         bool ConfirmPorts(List<string> chosen)
@@ -504,8 +518,8 @@ namespace GiniLabBridge
             var added = chosen.Except(before).ToList();
             if (added.Count == 0) return true;
             return ThemedDialog.Ask(this, "Check the ports",
-                "This app will open " + string.Join(", ", added) + ".\n\nIs it certain that HealthRay does not use " + (added.Count == 1 ? "this port" : "any of these ports") + "?",
-                "Yes, HealthRay does not use " + (added.Count == 1 ? "it" : "them"), "No, go back");
+                "This app will open " + string.Join(", ", added) + ".\n\nMake sure no other program uses " + (added.Count == 1 ? "this port" : "these ports") + ", or the analyzer cannot be read.",
+                "Open " + (added.Count == 1 ? "it" : "them"), "No, go back");
         }
 
         async Task SaveAndStart()
@@ -531,7 +545,7 @@ namespace GiniLabBridge
                         if (dialog.ShowDialog(this) != DialogResult.OK)
                         {
                             mode.ReadOnly.Checked = true;
-                            Say("Nothing was changed. The mode is still Read only.", Theme.Quiet);
+                            Say("Nothing was changed. The mode is still Listen only.", Theme.Quiet);
                             return;
                         }
                     }
@@ -549,8 +563,8 @@ namespace GiniLabBridge
                     bridge.Service("start");
                 });
                 if (problems.Count > 0) Say("Started, but: " + Summary(problems), Theme.Bad);
-                else Say("Saved and started in " + (mode.Full.Checked ? "Full" : "Read only") + " mode. You can close this window; the bridge keeps running.", Theme.Good);
-            });
+                else Say("Saved and started in " + (mode.Full.Checked ? "Live" : "Listen only") + " mode. You can close this window; the bridge keeps running.", Theme.Good);
+            }, save);
         }
 
         async Task<List<string>> CheckBeforeSaving(IDictionary<string, object> config)
@@ -578,7 +592,7 @@ namespace GiniLabBridge
             {
                 await Task.Run(() => bridge.Service("stop"));
                 Say("Stopped. It stays off after a restart until you press Save and start.", Theme.Quiet);
-            });
+            }, stop);
             ShowStatus();
         }
 
@@ -640,22 +654,27 @@ namespace GiniLabBridge
 
         void ShowStopped()
         {
+            pill.Breathing = false;
             pill.Show("Not running", Theme.Bad, Theme.BadSoft);
+            ArrangeBars();
             overview.ShowState(false, "Not running", bridge.Config() == null ? "Follow the steps below to set up this PC." : "No results are being read. Press Save and start to begin.", false);
-            overview.ShowTiles(SavedMode() == Bridge.Full ? "Full" : "Read only", "–", true, "–", "–");
+            overview.ShowTiles(ModeName(SavedMode()), "–", true, "–", "–");
             overview.ShowAnalyzers(new List<string[]>(), "The analyzers appear here once the bridge is running.");
         }
 
         void ShowRunning(IDictionary<string, object> status)
         {
-            var name = Value(status, "mode") == Bridge.Full ? "Full" : "Read only";
+            var live = Value(status, "mode") == Bridge.Full;
+            var name = ModeName(live ? Bridge.Full : Bridge.ReadOnly);
             var scribe = (IDictionary<string, object>)status["scribe"];
             var outbox = (IDictionary<string, object>)status["outbox"];
             var contact = When(Value(scribe, "contactAt"));
             var error = Value(scribe, "error");
+            pill.Breathing = error == "";
             pill.Show("Running  •  " + name, Theme.Good, Theme.GoodSoft);
+            ArrangeBars();
             overview.ShowState(true, "Running: " + name,
-                error != "" ? "Scribe not reachable: " + error : name == "Full" ? "Receiving results and replying to the analyzers." : "Listening beside HealthRay. Nothing is sent to the analyzers.", error != "");
+                error != "" ? "Scribe not reachable: " + error : live ? "Receiving results and replying to the analyzers." : "Listening only: nothing is sent to the analyzers and values are view only. Choose Live on the Mode page for daily use.", error != "");
             overview.ShowTiles(name, error != "" ? "Not reachable" : contact == null ? "Connecting…" : "Connected " + contact.Value.ToString("h:mm tt"), error == "", Value(outbox, "pending"), Value(outbox, "dead"));
             overview.ShowAnalyzers(((object[])status["analyzers"]).Cast<IDictionary<string, object>>().Select(Describe).ToList(),
                 "No analyzers are set up for this PC yet. Add them in Scribe → Settings → Lab → Analyzers.");

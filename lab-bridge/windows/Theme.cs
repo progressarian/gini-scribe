@@ -242,9 +242,125 @@ namespace GiniLabBridge
         protected override void OnPaintBackground(PaintEventArgs e) { Theme.Plate(e.Graphics, this, BackColor, border, 12); }
     }
 
+    static class Motion
+    {
+        class Tween
+        {
+            public object Key;
+            public Control Owner;
+            public DateTime Start;
+            public double Duration;
+            public bool Repeat;
+            public Action<float> Step;
+            public Action Done;
+        }
+
+        static readonly Timer clock = new Timer { Interval = 15 };
+        static readonly List<Tween> tweens = new List<Tween>();
+
+        static Motion() { clock.Tick += delegate { Advance(); }; }
+
+        public static bool On { get { return SystemInformation.UIEffectsEnabled; } }
+
+        public static void Run(object key, Control owner, int ms, Action<float> step, Action done)
+        {
+            Stop(key);
+            if (!On || !owner.IsHandleCreated)
+            {
+                step(1f);
+                if (done != null) done();
+                return;
+            }
+            tweens.Add(new Tween { Key = key, Owner = owner, Start = DateTime.UtcNow, Duration = ms, Step = step, Done = done });
+            clock.Start();
+        }
+
+        public static void Loop(object key, Control owner, int ms, Action<float> step)
+        {
+            Stop(key);
+            if (!On) return;
+            tweens.Add(new Tween { Key = key, Owner = owner, Start = DateTime.UtcNow, Duration = ms, Repeat = true, Step = step });
+            clock.Start();
+        }
+
+        public static void Stop(object key) { tweens.RemoveAll(t => t.Key == key); }
+
+        static void Advance()
+        {
+            var now = DateTime.UtcNow;
+            foreach (var tween in tweens.ToList())
+            {
+                if (tween.Owner.IsDisposed)
+                {
+                    tweens.Remove(tween);
+                    continue;
+                }
+                var t = (float)((now - tween.Start).TotalMilliseconds / tween.Duration);
+                if (tween.Repeat)
+                {
+                    tween.Step(t - (float)Math.Floor(t));
+                    continue;
+                }
+                if (t < 1f)
+                {
+                    tween.Step(t);
+                    continue;
+                }
+                tweens.Remove(tween);
+                tween.Step(1f);
+                if (tween.Done != null) tween.Done();
+            }
+            if (tweens.Count == 0) clock.Stop();
+        }
+
+        public static float Ease(float t)
+        {
+            var rest = 1f - Math.Min(Math.Max(t, 0f), 1f);
+            return 1f - rest * rest * rest;
+        }
+
+        public static Color Mix(Color from, Color to, float t)
+        {
+            t = Math.Min(Math.Max(t, 0f), 1f);
+            return Color.FromArgb(
+                (int)Math.Round(from.A + (to.A - from.A) * t),
+                (int)Math.Round(from.R + (to.R - from.R) * t),
+                (int)Math.Round(from.G + (to.G - from.G) * t),
+                (int)Math.Round(from.B + (to.B - from.B) * t));
+        }
+
+        public static void FadeIn(Control text, Color from, Color to, int ms)
+        {
+            Run(text, text, ms, t => text.ForeColor = Mix(from, to, Ease(t)), null);
+        }
+    }
+
+    class Fader
+    {
+        readonly Control owner;
+        float level;
+
+        public Fader(Control owner) { this.owner = owner; }
+
+        public float Level { get { return level; } }
+
+        public void To(bool on, int ms)
+        {
+            var from = level;
+            var target = on ? 1f : 0f;
+            if (from == target) return;
+            Motion.Run(this, owner, ms, t =>
+            {
+                level = from + (target - from) * Motion.Ease(t);
+                owner.Invalidate();
+            }, null);
+        }
+    }
+
     class Page : Panel
     {
         readonly Stack stack;
+        int offset;
         public readonly string Title;
         public readonly string About;
 
@@ -276,7 +392,17 @@ namespace GiniLabBridge
             stack.SuspendLayout();
             var height = stack.Fit(width);
             stack.ResumeLayout(false);
-            stack.SetBounds(AutoScrollPosition.X, AutoScrollPosition.Y, width, height);
+            stack.SetBounds(AutoScrollPosition.X, AutoScrollPosition.Y + offset, width, height);
+        }
+
+        public void SlideIn()
+        {
+            var shift = Theme.Px(10);
+            Motion.Run(this, this, 170, t =>
+            {
+                offset = (int)Math.Round(shift * (1f - Motion.Ease(t)));
+                stack.Top = AutoScrollPosition.Y + offset;
+            }, null);
         }
 
         public void Wheel(int delta)
@@ -309,11 +435,16 @@ namespace GiniLabBridge
     class ActionButton : Button, IFit
     {
         readonly Look look;
-        bool hover;
+        readonly Fader hover;
+        readonly Fader press;
+        bool busy;
+        float turn;
 
         public ActionButton(string text, Look look)
         {
             this.look = look;
+            hover = new Fader(this);
+            press = new Fader(this);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Text = text;
             Font = Theme.Strong;
@@ -324,13 +455,31 @@ namespace GiniLabBridge
 
         public int Fit(int width) { return Height; }
 
-        protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; base.OnMouseLeave(e); Invalidate(); }
+        public bool Busy
+        {
+            get { return busy; }
+            set
+            {
+                if (busy == value) return;
+                busy = value;
+                AccessibleDescription = value ? "Working" : "";
+                if (value) Motion.Loop(this, this, 900, t => { turn = t; Invalidate(); });
+                else Motion.Stop(this);
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover.To(true, 120); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover.To(false, 160); press.To(false, 120); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { press.To(true, 80); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { press.To(false, 140); base.OnMouseUp(e); }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var fill = look == Look.Primary ? (hover ? Theme.IndigoDark : Theme.Indigo) : look == Look.Link ? (hover ? Theme.IndigoSoft : Parent.BackColor) : hover ? Theme.Canvas : Color.White;
+            var level = hover.Level;
+            var fill = look == Look.Primary ? Motion.Mix(Theme.Indigo, Theme.IndigoDark, level) : look == Look.Link ? Motion.Mix(Parent.BackColor, Theme.IndigoSoft, level) : Motion.Mix(Color.White, Theme.Canvas, level);
+            fill = Motion.Mix(fill, Theme.Ink, 0.12f * press.Level);
             var text = look == Look.Primary ? Color.White : look == Look.Danger ? Theme.Bad : look == Look.Link ? Theme.Indigo : Theme.Ink;
             var line = look == Look.Primary || look == Look.Link ? fill : Theme.LineStrong;
             if (!Enabled)
@@ -341,7 +490,24 @@ namespace GiniLabBridge
             }
             Theme.Plate(e.Graphics, this, fill, line, 8);
             if (Focused && ShowFocusCues) Theme.FocusRing(e.Graphics, this, look == Look.Primary ? Color.White : Theme.Indigo, 6);
-            Theme.Write(e.Graphics, Text, Font, ClientRectangle, text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (!busy || !Motion.On)
+            {
+                Theme.Write(e.Graphics, Text, Font, ClientRectangle, text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                return;
+            }
+            var size = Theme.Px(13);
+            var gap = Theme.Px(7);
+            var words = Theme.Measure(Text, Font, int.MaxValue / 4).Width;
+            var start = (Width - size - gap - words) / 2;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var ring = new Pen(Motion.Mix(fill, text, 0.3f), Theme.Px(2)))
+            using (var arc = new Pen(text, Theme.Px(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                var box = new RectangleF(start, (Height - size) / 2f, size, size);
+                e.Graphics.DrawEllipse(ring, box);
+                e.Graphics.DrawArc(arc, box, turn * 360f, 100f);
+            }
+            Theme.Write(e.Graphics, Text, Font, new Rectangle(start + size + gap, 0, words + Theme.Px(4), Height), text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
 
@@ -514,12 +680,15 @@ namespace GiniLabBridge
     class NavButton : Button
     {
         readonly Glyph glyph;
-        bool hover;
+        readonly Fader hover;
+        readonly Fader shown;
         bool active;
 
         public NavButton(string text, Glyph glyph)
         {
             this.glyph = glyph;
+            hover = new Fader(this);
+            shown = new Fader(this);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Text = text;
             Font = Theme.Strong;
@@ -529,23 +698,30 @@ namespace GiniLabBridge
         public bool Active
         {
             get { return active; }
-            set { active = value; AccessibleDescription = value ? "Current page" : ""; Invalidate(); }
+            set
+            {
+                active = value;
+                AccessibleDescription = value ? "Current page" : "";
+                shown.To(value, 200);
+            }
         }
 
-        protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; base.OnMouseLeave(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { hover.To(true, 120); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover.To(false, 180); base.OnMouseLeave(e); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var fill = active || hover ? Theme.SideActive : Theme.Side;
+            var on = shown.Level;
+            var fill = Motion.Mix(Theme.Side, Theme.SideActive, Math.Max(on, hover.Level));
             Theme.Plate(e.Graphics, this, fill, fill, 8);
             if (Focused && ShowFocusCues) Theme.FocusRing(e.Graphics, this, Color.White, 6);
-            if (active)
+            if (on > 0.01f)
             {
-                using (var accent = new SolidBrush(Theme.Orange))
-                using (var bar = Theme.Round(new RectangleF(Theme.Px(1), Height * 0.25f, Theme.Px(4), Height * 0.5f), Theme.Px(2))) e.Graphics.FillPath(accent, bar);
+                var tall = Height * 0.5f * on;
+                using (var accent = new SolidBrush(Motion.Mix(fill, Theme.Orange, on)))
+                using (var bar = Theme.Round(new RectangleF(Theme.Px(1), (Height - tall) / 2f, Theme.Px(4), Math.Max(tall, 1f)), Theme.Px(2))) e.Graphics.FillPath(accent, bar);
             }
-            var color = active ? Color.White : Theme.SideText;
+            var color = Motion.Mix(Theme.SideText, Color.White, on);
             Draw(e.Graphics, color);
             Theme.Write(e.Graphics, Text, Font, new Rectangle(Theme.Px(42), 0, Width - Theme.Px(44), Height), color, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
@@ -606,6 +782,8 @@ namespace GiniLabBridge
     {
         Color ink = Theme.Quiet;
         Color fill = Theme.Canvas;
+        bool breathing;
+        float breath;
 
         public Badge(string text, Color ink, Color fill)
         {
@@ -621,8 +799,21 @@ namespace GiniLabBridge
             AccessibleName = text;
             ink = inkColor;
             fill = fillColor;
-            Size = new Size(Theme.Measure(text, Font, int.MaxValue / 4).Width + Theme.Px(18), Theme.Px(25));
+            Size = new Size(Theme.Measure(text, Font, int.MaxValue / 4).Width + Theme.Px(breathing ? 32 : 18), Theme.Px(25));
             Invalidate();
+        }
+
+        public bool Breathing
+        {
+            get { return breathing; }
+            set
+            {
+                if (breathing == value) return;
+                breathing = value;
+                if (value) Motion.Loop(this, this, 1600, t => { breath = t; Invalidate(); });
+                else Motion.Stop(this);
+                Show(Text, ink, fill);
+            }
         }
 
         public int Fit(int width) { return Theme.Px(25); }
@@ -633,7 +824,18 @@ namespace GiniLabBridge
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var path = Theme.Round(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f))
             using (var brush = new SolidBrush(fill)) e.Graphics.FillPath(brush, path);
-            Theme.Write(e.Graphics, Text, Font, ClientRectangle, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            var words = ClientRectangle;
+            if (breathing)
+            {
+                var dot = Theme.Px(7);
+                var middle = new PointF(Theme.Px(14), Height / 2f);
+                var glow = Motion.On ? breath : 0f;
+                var halo = dot + Theme.Px(8) * glow;
+                using (var soft = new SolidBrush(Color.FromArgb((int)(110 * (1f - glow)), ink))) e.Graphics.FillEllipse(soft, middle.X - halo / 2f, middle.Y - halo / 2f, halo, halo);
+                using (var solid = new SolidBrush(ink)) e.Graphics.FillEllipse(solid, middle.X - dot / 2f, middle.Y - dot / 2f, dot, dot);
+                words = new Rectangle(Theme.Px(14), 0, Width - Theme.Px(14), Height);
+            }
+            Theme.Write(e.Graphics, Text, Font, words, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -708,8 +910,11 @@ namespace GiniLabBridge
 
     class Toggle : CheckBox, IFit
     {
+        readonly Fader slide;
+
         public Toggle(string name)
         {
+            slide = new Fader(this);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             AutoSize = false;
             Size = new Size(Theme.Px(84), Theme.Px(38));
@@ -719,15 +924,24 @@ namespace GiniLabBridge
 
         public int Fit(int width) { return Theme.Px(38); }
 
+        protected override void OnCheckedChanged(EventArgs e)
+        {
+            base.OnCheckedChanged(e);
+            slide.To(Checked, 150);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(InfoButton.Surface(this));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var level = slide.Level;
             var box = new RectangleF(Theme.Px(2), (Height - Theme.Px(22)) / 2f, Theme.Px(40), Theme.Px(22));
             using (var path = Theme.Round(box, box.Height / 2f))
-            using (var fill = new SolidBrush(Checked ? Theme.Indigo : Theme.LineStrong)) e.Graphics.FillPath(fill, path);
+            using (var fill = new SolidBrush(Motion.Mix(Theme.LineStrong, Theme.Indigo, level))) e.Graphics.FillPath(fill, path);
             var knob = Theme.Px(16);
-            using (var white = new SolidBrush(Color.White)) e.Graphics.FillEllipse(white, Checked ? box.Right - knob - Theme.Px(3) : box.X + Theme.Px(3), box.Y + Theme.Px(3), knob, knob);
+            var left = box.X + Theme.Px(3);
+            var right = box.Right - knob - Theme.Px(3);
+            using (var white = new SolidBrush(Color.White)) e.Graphics.FillEllipse(white, left + (right - left) * level, box.Y + Theme.Px(3), knob, knob);
             if (Focused && ShowFocusCues)
             {
                 using (var ring = new Pen(Theme.Orange, Theme.Px(2)))

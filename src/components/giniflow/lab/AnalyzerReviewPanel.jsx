@@ -10,8 +10,10 @@ import {
   useRetryUnmatchedResults,
   useVerifyAnalyzerResults,
 } from "../../../queries/hooks/useLabAnalyzers";
-import { ANALYZER_MODE } from "../../../../shared/labBridge";
+import { ANALYZER_MODE, MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
+import AnalyzerMessages from "./AnalyzerMessages";
 import AnalyzerTestingView from "./AnalyzerTestingView";
+import LinkTubeDialog from "./LinkTubeDialog";
 import { istToday, time, valueText } from "./analyzerDisplay";
 import "./AnalyzerReviewPanel.css";
 
@@ -105,6 +107,9 @@ function ResultRow({ result, checked, onCheck }) {
           {result.alarms.length ? (
             <div className="arv-alarm">Analyzer alarm: {result.alarms.join(", ")}</div>
           ) : null}
+          {result.overrideReason ? (
+            <div className="arv-muted">Verified anyway: {result.overrideReason}</div>
+          ) : null}
         </td>
         <td>
           {result.rerun || result.earlierRuns ? (
@@ -149,6 +154,9 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
   const ids = tube.results.map((r) => r.id);
   const picked = ids.filter((id) => selected.has(id));
   const pickedBlocked = tube.results.filter((r) => r.blocked && selected.has(r.id)).length;
+  const pickedAlarmed = tube.results.filter(
+    (r) => !r.blocked && r.alarm && selected.has(r.id),
+  ).length;
   const critical = tube.results.filter((r) => r.critical).length;
   const who = tube.patient;
   return (
@@ -157,7 +165,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
         <div>
           <div className="op-name">{who.name}</div>
           <div className="op-sub">
-            Health ID {who.healthId || "—"} ·{" "}
+            File {who.fileNo || "—"} · Health ID {who.healthId || "—"} ·{" "}
             {[who.age && `${who.age} y`, who.sex].filter(Boolean).join(" / ") ||
               "Age/sex not recorded"}
           </div>
@@ -166,6 +174,9 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
           <span>
             Tube <strong>{tube.accession}</strong>
           </span>
+          {MATCH_METHOD_LABELS[tube.matchMethod] ? (
+            <span className="arv-flag arv-flag--warn">{MATCH_METHOD_LABELS[tube.matchMethod]}</span>
+          ) : null}
           {critical ? <span className="arv-flag arv-flag--crit">{critical} critical</span> : null}
         </div>
       </header>
@@ -214,8 +225,13 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
       <div className="arv-tube__actions">
         {pickedBlocked ? (
           <span className="arv-alarm" role="status">
-            {pickedBlocked} selected {pickedBlocked === 1 ? "result has" : "results have"} an
-            analyzer error and cannot be verified — reject or rerun
+            {pickedBlocked} selected {pickedBlocked === 1 ? "result" : "results"} cannot be verified
+            — see the reason in red, then reject or rerun
+          </span>
+        ) : pickedAlarmed ? (
+          <span className="arv-alarm" role="status">
+            {pickedAlarmed} selected {pickedAlarmed === 1 ? "result has" : "results have"} an
+            analyzer alarm — verifying needs a reason
           </span>
         ) : null}
         <button
@@ -239,7 +255,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
   );
 }
 
-function UnmatchedList({ tubes, onReject, onRetry, onIgnore, busy }) {
+function UnmatchedList({ tubes, onReject, onRetry, onIgnore, onLink, busy }) {
   if (!tubes.length) return null;
   return (
     <section className="arv-unmatched" aria-label="Results Scribe could not match">
@@ -250,9 +266,10 @@ function UnmatchedList({ tubes, onReject, onRetry, onIgnore, busy }) {
         </button>
       </div>
       <p className="op-intro">
-        Fix the cause first — add the missing code in Settings → Lab → Codes &amp; ignored codes, or
-        rerun the tube with the right barcode — then try matching again. Reject results that should
-        never reach a patient record.
+        Fix the cause first — add the missing code in Settings → Lab → Codes &amp; ignored codes,
+        link a tube with a label from outside Scribe to its patient, or rerun the tube with the
+        right barcode — then try matching again. Reject results that should never reach a patient
+        record.
       </p>
       <div className="ltablewrap">
         <table className="op-table arv-table" aria-label="Unmatched results">
@@ -268,11 +285,23 @@ function UnmatchedList({ tubes, onReject, onRetry, onIgnore, busy }) {
           </thead>
           <tbody>
             {tubes.flatMap((tube) =>
-              tube.results.map((r) => (
+              tube.results.map((r, index) => (
                 <tr key={r.id}>
                   <td>
                     {tube.accession}
                     {tube.patient ? <div className="arv-muted">{tube.patient.name}</div> : null}
+                    {index === 0 && !tube.patient && onLink ? (
+                      <div>
+                        <button
+                          type="button"
+                          className="st-btn st-btn-g"
+                          disabled={busy}
+                          onClick={() => onLink(tube)}
+                        >
+                          Link to patient
+                        </button>
+                      </div>
+                    ) : null}
                   </td>
                   <td>{r.hostCode}</td>
                   <td>
@@ -331,6 +360,9 @@ function BenchStatus() {
             <span>{a.bridgeOnline ? state || "No report yet" : `${a.bridgeName} offline`}</span>
             <span className="arv-muted">Last result: {time(a.lastMessageAt)}</span>
             {a.unsent ? <span className="arv-alarm">{a.unsent} could not be sent</span> : null}
+            {a.qcToday === 0 && !listening ? (
+              <span className="arv-alarm">No QC run today — run QC before verifying</span>
+            ) : null}
             {a.missed ? (
               <span className="arv-alarm">
                 {a.missed} message{a.missed === 1 ? "" : "s"} missed since the bridge started
@@ -411,6 +443,7 @@ function QcView() {
 export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
   const [mode, setMode] = useState("review");
   const [confirm, setConfirm] = useState(null);
+  const [linkTube, setLinkTube] = useState(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const { data, isLoading, isError, refetch, isFetching } = useAnalyzerReview();
@@ -439,7 +472,10 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
     setError("");
     try {
       if (confirm.kind === "verify") {
-        const out = await verify.mutateAsync({ ids: confirm.ids });
+        const out = await verify.mutateAsync({
+          ids: confirm.ids,
+          overrideReason: alarmed.length ? reason.trim() : undefined,
+        });
         const finished = out.completed?.length
           ? " Every test on the order has a result — report marked complete."
           : " Other tests on the order are still waiting for results.";
@@ -488,6 +524,10 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         })
     : [];
   const cautions = names.filter((n) => n.includes(" — analyzer says: ")).length;
+  const alarmed =
+    confirm?.kind === "verify"
+      ? confirmTube.results.filter((r) => confirm.ids.includes(r.id) && r.alarm)
+      : [];
 
   return (
     <section className="cx-panel" aria-label="Analyzer results">
@@ -528,7 +568,9 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         <AnalyzerTestingView busy={busy} onRetry={onRetry} />
       ) : mode === "qc" ? (
         <QcView />
-      ) : isLoading ? (
+      ) : null}
+      {mode === "review" ? <AnalyzerMessages onToast={onToast} /> : null}
+      {mode !== "review" ? null : isLoading ? (
         <div className="empty-note">Loading analyzer results…</div>
       ) : isError ? (
         <div className="empty-note">
@@ -563,6 +605,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
             busy={busy}
             onRetry={onRetry}
             onReject={(t, ids) => setConfirm({ kind: "reject", tube: t, ids })}
+            onLink={setLinkTube}
             onIgnore={
               canIgnore
                 ? (result) =>
@@ -595,12 +638,16 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
           }
           confirmLabel={
             confirm.kind === "verify"
-              ? "Verify"
+              ? alarmed.length
+                ? "Verify anyway"
+                : "Verify"
               : confirm.kind === "ignore"
                 ? "Ignore code"
                 : "Reject"
           }
-          confirmDisabled={confirm.kind === "reject" && reason.trim().length < 3}
+          confirmDisabled={
+            (confirm.kind === "reject" || alarmed.length > 0) && reason.trim().length < 3
+          }
           busy={busy}
           error={error || null}
           onConfirm={run}
@@ -625,6 +672,22 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
                       {cautions} of these {cautions === 1 ? "value is" : "values are"} marked by the
                       analyzer as less reliable. Check the sample before verifying.
                     </p>
+                  ) : null}
+                  {alarmed.length ? (
+                    <label className="arv-reason">
+                      Why these alarmed values are safe to verify (required)
+                      <textarea
+                        value={reason}
+                        maxLength={300}
+                        rows={2}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="e.g. Rerun gave the same value; alarm checked with the analyzer"
+                      />
+                      <span className="arv-alarm">
+                        Analyzer alarm on {alarmed.map((r) => r.testName).join(", ")}. The reason is
+                        saved with the result.
+                      </span>
+                    </label>
                   ) : null}
                   <p>
                     These values go to the patient&apos;s lab record and can be seen by the doctor.
@@ -664,6 +727,9 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
             </div>
           }
         />
+      ) : null}
+      {linkTube ? (
+        <LinkTubeDialog tube={linkTube} onClose={() => setLinkTube(null)} onToast={onToast} />
       ) : null}
     </section>
   );

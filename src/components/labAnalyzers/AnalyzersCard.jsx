@@ -228,7 +228,7 @@ const REPLYING = new Set([ANALYZER_MODE.RESULTS_ONLY, ANALYZER_MODE.HOST_QUERY])
 
 function stopsWhat(before, after) {
   if (REPLYING.has(after) && !REPLYING.has(before)) {
-    return "The bridge starts replying to this analyzer. Disconnect any other program from this analyzer first, HealthRay included: two programs replying on one line can lose results. New results can then be verified into patient records.";
+    return "The bridge starts replying to this analyzer. Disconnect any other program from this analyzer first: two programs replying on one line can lose results. New results can then be verified into patient records.";
   }
   if (after === ANALYZER_MODE.LISTEN) {
     return "The bridge stops replying to this analyzer and only listens. New results are view only and cannot be verified. Another program must be connected to reply to the analyzer.";

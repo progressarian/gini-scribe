@@ -7,31 +7,45 @@ import {
   saveResults,
 } from "../giniflow/labResults.js";
 import { reresolveUnmatched } from "./process.js";
-import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE } from "../../../shared/labBridge.js";
+import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE, unitsDiffer } from "../../../shared/labBridge.js";
 
 const MAX_TUBES = 200;
 
 const RESULT_COLUMNS = `
   r.id, r.accession_no, r.host_code, r.value_text, r.value_numeric, r.comparator, r.unit,
   r.instrument_flag, r.range_flag, r.ref_range, r.is_critical, r.alarms, r.sample_warnings,
-  r.is_rerun, r.status,
-  r.unmatched_reason, r.measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
+  r.is_rerun, r.status, r.qualitative, r.analyzer_unit, r.match_method, r.override_reason,
+  r.sample_id, r.unmatched_reason, r.measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
   r.lab_test_catalog_id, c.name AS test_name, a.name AS analyzer_name, a.model_id,
   (SELECT count(*) FROM lab_analyzer_results h
-    WHERE h.accession_no = r.accession_no AND h.lab_test_catalog_id = r.lab_test_catalog_id
+    WHERE (h.sample_id = r.sample_id OR (r.sample_id IS NULL AND h.accession_no = r.accession_no))
+      AND h.lab_test_catalog_id = r.lab_test_catalog_id
       AND h.status = 'superseded') AS earlier_runs,
   EXISTS (SELECT 1 FROM lab_analyzer_test_map m
            WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped`;
+
+const noValue = (row) =>
+  !String(row.value_text ?? "").trim() &&
+  (row.qualitative === null || row.qualitative === undefined);
 
 export const blockedReason = (row) => {
   if (MASKED_VALUE.test(row.value_text ?? "")) {
     return `The analyzer gave no value (${row.value_text}) — rerun the tube or reject this result`;
   }
+  if (noValue(row)) return "The analyzer sent no value — rerun the tube or reject this result";
   if (BLOCKING_INSTRUMENT_FLAGS.includes(row.instrument_flag)) {
     return "The analyzer reported an error on this result — rerun the tube or reject it";
   }
+  if (unitsDiffer(row.analyzer_unit, row.unit)) {
+    return `The analyzer sent the unit ${row.analyzer_unit} but the code list says ${row.unit} — check the code list before verifying`;
+  }
   return null;
 };
+
+export const alarmReason = (row) =>
+  row.alarms?.length
+    ? `Analyzer alarm ${row.alarms.join(", ")} — rerun the tube, reject it, or verify anyway with a reason`
+    : null;
 
 const resultShape = (row) => ({
   id: Number(row.id),
@@ -47,6 +61,10 @@ const resultShape = (row) => ({
   critical: row.is_critical,
   alarms: row.alarms,
   blocked: blockedReason(row),
+  alarm: alarmReason(row),
+  analyzerUnit: row.analyzer_unit,
+  overrideReason: row.override_reason,
+  matchMethod: row.match_method,
   codeMapped: row.code_mapped,
   rerun: row.is_rerun,
   earlierRuns: Number(row.earlier_runs),
@@ -60,7 +78,7 @@ const resultShape = (row) => ({
 
 export async function pendingReview({ analyzerId = null } = {}, db = pool) {
   const { rows } = await db.query(
-    `SELECT ${RESULT_COLUMNS}, p.name AS patient_name, p.health_id, p.sex,
+    `SELECT ${RESULT_COLUMNS}, p.name AS patient_name, p.health_id, p.file_no, p.sex,
             COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
        FROM lab_analyzer_results r
        JOIN lab_analyzers a ON a.id = r.analyzer_id
@@ -81,12 +99,14 @@ export async function pendingReview({ analyzerId = null } = {}, db = pool) {
               id: row.patient_id,
               name: row.patient_name,
               healthId: row.health_id,
+              fileNo: row.file_no,
               sex: row.sex,
               age: row.age,
             }
           : null,
         caseNo: row.lab_case_no,
         labOrderId: row.lab_order_id,
+        matchMethod: row.match_method,
         firstReceivedAt: row.created_at,
         warnings: [],
         results: [],
@@ -130,11 +150,11 @@ async function caseNoFor(patientCaseNo, db) {
     `SELECT case_no FROM lab_cases WHERE patient_case_no = $1 ORDER BY case_date DESC LIMIT 1`,
     [patientCaseNo],
   );
-  if (!rows[0]) throw httpError(409, `HealthRay case ${patientCaseNo} is not in Scribe yet`);
+  if (!rows[0]) throw httpError(409, `Case ${patientCaseNo} is not in Scribe yet`);
   return rows[0].case_no;
 }
 
-async function loadPending(ids, db) {
+async function loadPending(ids, overrideReason, db) {
   const { rows } = await db.query(
     `SELECT r.*, c.name AS test_name FROM lab_analyzer_results r
        JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
@@ -161,14 +181,38 @@ async function loadPending(ids, db) {
       }`,
     );
   }
-  return rows;
+  const alarmed = rows.filter((row) => alarmReason(row));
+  if (alarmed.length && !overrideReason) {
+    const first = alarmed[0];
+    throw Object.assign(
+      httpError(409, `${first.test_name} on tube ${first.accession_no}: ${alarmReason(first)}`),
+      { code: "needs_reason" },
+    );
+  }
+  return { rows, alarmed };
 }
 
 const linkOf = (row) =>
   row.lab_order_id ? `order:${row.lab_order_id}` : `case:${row.lab_case_no}`;
 
-export async function verifyResults(ids, actorId, db = pool) {
-  const rows = await loadPending(ids, db);
+async function recordOverrides(alarmed, reason, actorId, db) {
+  if (!alarmed.length) return;
+  await db.query(
+    `UPDATE lab_analyzer_results SET override_reason = $2, override_by = $3
+      WHERE id = ANY($1::bigint[]) AND status = 'verified'`,
+    [alarmed.map((row) => row.id), reason, actorId],
+  );
+  await db.query(
+    `INSERT INTO lab_catalog_audit (entity, entity_id, action, before, after, actor_id)
+     SELECT 'analyzer_result', r.id::text, 'verify_anyway', jsonb_build_object('alarms', r.alarms),
+            jsonb_build_object('reason', $2::text), $3
+       FROM lab_analyzer_results r WHERE r.id = ANY($1::bigint[]) AND r.status = 'verified'`,
+    [alarmed.map((row) => row.id), reason, actorId],
+  );
+}
+
+export async function verifyResults(ids, actorId, { overrideReason = null } = {}, db = pool) {
+  const { rows, alarmed } = await loadPending(ids, overrideReason, db);
   const groups = new Map();
   for (const row of rows) {
     if (!row.lab_order_id && !row.lab_case_no) {
@@ -204,6 +248,7 @@ export async function verifyResults(ids, actorId, db = pool) {
       : await completeOrderIfAllIn(first.lab_order_id, actorId, db);
     if (finished) completed.push(first.accession_no);
   }
+  await recordOverrides(alarmed, overrideReason, actorId, db);
   return {
     verified: verified.length,
     completed,
@@ -292,6 +337,10 @@ export async function benchStatus(db = pool) {
     `SELECT a.id, a.name, a.mode, a.link_state, a.last_seen_at, b.name AS bridge_name,
             b.last_heartbeat_at, b.heartbeat->'outbox' AS outbox,
             (b.heartbeat->'discarded'->>a.id::text)::int AS missed,
+            (SELECT count(*)::int FROM lab_analyzer_qc_results q
+              WHERE q.analyzer_id = a.id
+                AND (q.created_at AT TIME ZONE 'Asia/Kolkata')::date
+                    = (now() AT TIME ZONE 'Asia/Kolkata')::date) AS qc_today,
             b.last_heartbeat_at IS NOT NULL AND b.last_heartbeat_at > now() - interval '5 minutes'
               AS bridge_online
        FROM lab_analyzers a JOIN lab_bridges b ON b.id = a.bridge_id
@@ -309,5 +358,6 @@ export async function benchStatus(db = pool) {
     lastMessageAt: row.last_seen_at,
     unsent: row.outbox?.dead ?? 0,
     missed: row.missed ?? 0,
+    qcToday: row.qc_today,
   }));
 }

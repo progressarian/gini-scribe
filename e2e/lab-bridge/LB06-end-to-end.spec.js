@@ -368,8 +368,14 @@ test.describe
     ).toContainText("61.0");
 
     await tube.getByLabel(`Select every result on tube ${ids.accession}`).check();
+    await expect(tube.getByText(/1 selected result has an analyzer alarm/)).toBeVisible();
     await tube.getByRole("button", { name: "Verify 2 selected" }).click();
-    await page.getByRole("button", { name: "Verify", exact: true }).click();
+    const verifyAnyway = page.getByRole("button", { name: "Verify anyway", exact: true });
+    await expect(verifyAnyway).toBeDisabled();
+    await page
+      .getByLabel(/Why these alarmed values are safe to verify/)
+      .fill("Below the measuring range, value reported as <0.40");
+    await verifyAnyway.click();
     await expect(tube).toHaveCount(0);
 
     const saved = (
@@ -398,6 +404,12 @@ test.describe
       [ids.analyzer],
     );
     expect(left.n).toBe(2);
+    const override = await one(
+      `SELECT override_reason FROM lab_analyzer_results
+        WHERE analyzer_id = $1 AND status = 'verified' AND override_reason IS NOT NULL`,
+      [ids.analyzer],
+    );
+    expect(override.override_reason).toBe("Below the measuring range, value reported as <0.40");
   });
 
   test("5. the order is complete only once the test with no analyzer code is typed in by hand", async () => {
