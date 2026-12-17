@@ -161,6 +161,28 @@
   min-width: 200px;
   max-width: 280px;
 }
+.pur-lines__medicine .pur-lines__prefill {
+  display: block;
+  margin-top: 4px;
+}
+.bill-dialog.bill-dialog--wide.pur-history {
+  max-width: min(1160px, calc(100vw - 32px));
+}
+.pur-history .phs-table th,
+.pur-history .phs-table td {
+  white-space: nowrap;
+}
+.pur-history .phs-table td.pur-history__received {
+  white-space: normal;
+  min-width: 220px;
+  max-width: 320px;
+}
+.pur-lines__medicine .pur-lines__history {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
 .pur-totals {
   display: grid;
   grid-template-columns: max-content max-content;
