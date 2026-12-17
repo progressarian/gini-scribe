@@ -4,8 +4,9 @@ import { AnalyzerLine, MODE } from "./analyzerLine.js";
 import { withLine } from "./lineOverrides.js";
 import { readJson, writeJsonAtomic } from "./files.js";
 import { PC_MODE, normalPort } from "./localConfig.js";
+import { OrderCache } from "./orderCache.js";
 import { Outbox } from "./outbox.js";
-import { payloadFor } from "./payload.js";
+import { holdsResults, payloadsFor, unreadablePayload } from "./payload.js";
 
 const MODES = new Set(Object.values(MODE));
 
@@ -75,6 +76,11 @@ export class Bridge {
     this.statusTimer = null;
     this.timer = null;
     this.stopped = false;
+    this.orderCache = new OrderCache({
+      path: join(local.dataDir, "orders-cache.json"),
+      client,
+      log,
+    });
     this.outbox = new Outbox({
       dir: join(local.dataDir, "outbox"),
       send: (payload) => client.results(payload),
@@ -105,9 +111,14 @@ export class Bridge {
     }
   }
 
+  usesHostQuery() {
+    return [...this.lines.values()].some((line) => line.analyzer.mode === MODE.HOST_QUERY);
+  }
+
   async tick() {
     if (this.stopped) return;
     await this.beat();
+    if (this.usesHostQuery()) await this.orderCache.refresh();
     if (this.stopped) return;
     this.timer = setTimeout(async () => {
       await this.refresh();
@@ -165,7 +176,8 @@ export class Bridge {
         analyzer,
         log: this.log,
         lookupOrder: (query) => this.lookupOrder(analyzer, query),
-        onSamples: (samples) => this.keep(analyzer, samples),
+        onSamples: (samples, records) => this.keep(analyzer, samples, records),
+        onUnreadable: (records, reason) => this.keepUnreadable(analyzer, records, reason),
         ...this.lineOptions,
       });
       this.lines.set(analyzer.id, line);
@@ -177,19 +189,46 @@ export class Bridge {
   }
 
   async lookupOrder(analyzer, query) {
-    const order = await this.client.order(analyzer.id, query.sampleId, this.orderTimeoutMs);
-    return { tests: order.tests ?? [], reply: order.reply };
+    try {
+      const order = await this.client.order(analyzer.id, query.sampleId, this.orderTimeoutMs);
+      return { tests: order.tests ?? [], reply: order.reply };
+    } catch (error) {
+      if (error.permanent) throw error;
+      const saved = this.orderCache.lookup(query.sampleId, analyzer.model.code);
+      if (!saved) throw error;
+      this.log.warn(
+        `${analyzer.name}: Scribe could not be asked (${error.message}); answered ${query.sampleId} from the saved order copy`,
+      );
+      return saved;
+    }
   }
 
-  keep(analyzer, samples) {
+  keep(analyzer, samples, records) {
     const listenOnly = analyzer.mode === MODE.LISTEN;
     for (const sample of samples ?? []) {
-      const { payload, unusable } = payloadFor(analyzer.id, sample, { listenOnly });
+      const { payloads, unusable } = payloadsFor(analyzer.id, sample, { listenOnly });
       if (unusable) this.log.warn(`${analyzer.name}: ${unusable} values had an unusable test code`);
-      if (!payload) continue;
-      this.outbox.add(payload);
-      this.log.info(`${analyzer.name}: ${payload.sample.results.length} values received`);
+      if (!payloads.length) {
+        if (sample.results?.length) {
+          this.keepUnreadable(
+            analyzer,
+            records,
+            "No value in the message had a readable test code",
+          );
+        }
+        continue;
+      }
+      for (const payload of payloads) this.outbox.add(payload);
+      const count = payloads.reduce((n, p) => n + p.sample.results.length, 0);
+      this.log.info(`${analyzer.name}: ${count} values received`);
     }
+  }
+
+  keepUnreadable(analyzer, records, reason) {
+    if (!holdsResults(records)) return;
+    const listenOnly = analyzer.mode === MODE.LISTEN;
+    this.outbox.add(unreadablePayload(analyzer.id, records, reason, { listenOnly }));
+    this.log.error(`${analyzer.name}: a result message was kept for Scribe to show: ${reason}`);
   }
 
   statuses() {
@@ -213,6 +252,7 @@ export class Bridge {
       updatedAt: new Date().toISOString(),
       scribe: { contactAt: this.contactAt, error: this.contactError },
       outbox: this.outbox.counts(),
+      orderCopy: { count: this.orderCache.size, refreshedAt: this.orderCache.refreshedAt },
       analyzers: this.plan.map(({ configured, analyzer }) => {
         const line = this.lines.get(analyzer.id);
         return {

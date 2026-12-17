@@ -24,9 +24,38 @@ export async function queueIntake(intakeId, receivedAt) {
   }
 }
 
+async function acceptUnreadable(
+  bridgeId,
+  { idempotencyKey, analyzerId, listenOnly, unreadable },
+  db,
+) {
+  const { rows } = await db.query(
+    `INSERT INTO lab_bridge_intake
+       (bridge_id, analyzer_id, idempotency_key, payload, listen_only, status, raw_text, error)
+     VALUES ($1, $2, $3, $4, $5, 'unreadable', $6, $7)
+     ON CONFLICT (idempotency_key) DO NOTHING
+     RETURNING id`,
+    [
+      bridgeId,
+      analyzerId,
+      idempotencyKey,
+      { unreadable: { reason: unreadable.reason, receivedAt: unreadable.receivedAt ?? null } },
+      Boolean(listenOnly),
+      unreadable.lines.join("\n"),
+      unreadable.reason,
+    ],
+  );
+  if (rows[0]) return { intakeId: Number(rows[0].id), duplicate: false, queued: false };
+  const { rows: seen } = await db.query(
+    `SELECT id FROM lab_bridge_intake WHERE idempotency_key = $1`,
+    [idempotencyKey],
+  );
+  return { intakeId: Number(seen[0].id), duplicate: true, queued: false };
+}
+
 export async function acceptResults(
   bridgeId,
-  { idempotencyKey, analyzerId, listenOnly, sample },
+  { idempotencyKey, analyzerId, listenOnly, sample, unreadable },
   db = pool,
 ) {
   const { rows: analyzers } = await db.query(
@@ -34,6 +63,9 @@ export async function acceptResults(
     [analyzerId, bridgeId],
   );
   if (!analyzers[0]) throw httpError(404, "This bridge has no such analyzer");
+  if (unreadable) {
+    return acceptUnreadable(bridgeId, { idempotencyKey, analyzerId, listenOnly, unreadable }, db);
+  }
   const { rows } = await db.query(
     `WITH added AS (
        INSERT INTO lab_bridge_intake (bridge_id, analyzer_id, idempotency_key, payload, listen_only)

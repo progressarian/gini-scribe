@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
-import { httpError } from "../billing/transaction.js";
+import { httpError, inTransaction } from "../billing/transaction.js";
 import { catalogRowsFor } from "../giniflow/labCatalog.js";
 import { CASE_NOT_CANCELLED_SQL } from "../giniflow/testsHold.js";
+import { resolveTube } from "./tubeResolver.js";
 
 const RECENT_DAYS = 2;
 
@@ -70,21 +71,34 @@ const liveTubeTests = (row) => {
   return row.tube_tests.filter((name) => live.has(name));
 };
 
+async function modelTestIds(client, modelId) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT lab_test_catalog_id::text AS id FROM lab_analyzer_test_map
+      WHERE model_id = $1 AND is_active`,
+    [modelId],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function orderForAccession(bridgeId, analyzerId, accession, db = pool) {
   const analyzer = await analyzerOf(bridgeId, analyzerId, db);
-  const { rows } = await db.query(`${SAMPLE_SQL} WHERE s.accession_no = $1`, [accession]);
-  const row = rows[0];
-  if (!row) return { accession, found: false, tests: [], reply: analyzer.no_order_reply };
-  const names = liveTubeTests(row);
-  const codesFor = await codeBook([analyzer.model_id], names, db);
-  const tests = codesFor(analyzer.model_id, names);
-  return {
-    accession,
-    found: true,
-    cancelled: !row.live,
-    tests,
-    reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
-  };
+  return inTransaction(async (client) => {
+    const wanted = await modelTestIds(client, analyzer.model_id);
+    const { tube } = await resolveTube(client, accession, { wanted });
+    if (!tube) return { accession, found: false, tests: [], reply: analyzer.no_order_reply };
+    const { rows } = await client.query(`${SAMPLE_SQL} WHERE s.id = $1`, [tube.id]);
+    const row = rows[0];
+    const names = liveTubeTests(row);
+    const codesFor = await codeBook([analyzer.model_id], names, client);
+    const tests = codesFor(analyzer.model_id, names);
+    return {
+      accession,
+      found: true,
+      cancelled: !row.live,
+      tests,
+      reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
+    };
+  }, db);
 }
 
 export async function ordersSince(bridgeId, since, db = pool) {
@@ -106,11 +120,26 @@ export async function ordersSince(bridgeId, since, db = pool) {
     tubes.flatMap((tube) => tube.names),
     db,
   );
-  const orders = tubes.map(({ row, names }) => ({
-    accession: row.accession_no,
-    cancelled: !row.live,
-    updatedAt: row.updated_at,
-    byModel: Object.fromEntries(analyzers.map((a) => [a.code, codesFor(a.model_id, names)])),
-  }));
+  const { rows: aliases } = rows.length
+    ? await db.query(
+        `SELECT barcode, sample_id FROM lab_sample_aliases WHERE sample_id = ANY($1::uuid[])`,
+        [rows.map((row) => row.id)],
+      )
+    : { rows: [] };
+  const barcodesOf = new Map();
+  for (const alias of aliases) {
+    barcodesOf.set(alias.sample_id, [...(barcodesOf.get(alias.sample_id) || []), alias.barcode]);
+  }
+  const orders = tubes.flatMap(({ row, names }) => {
+    const order = {
+      cancelled: !row.live,
+      updatedAt: row.updated_at,
+      byModel: Object.fromEntries(analyzers.map((a) => [a.code, codesFor(a.model_id, names)])),
+    };
+    return [row.accession_no, ...(barcodesOf.get(row.id) || [])].map((accession) => ({
+      accession,
+      ...order,
+    }));
+  });
   return { orders, until: rows.length ? rows[rows.length - 1].updated_at : from };
 }

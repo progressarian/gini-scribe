@@ -3,7 +3,14 @@ import { requireCapability } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import { handleError } from "../utils/errorHandler.js";
-import { labReviewRejectSchema, labReviewVerifySchema } from "../schemas/labBridge.js";
+import {
+  labReviewLinkSchema,
+  labReviewMessageSchema,
+  labReviewRejectSchema,
+  labReviewVerifySchema,
+} from "../schemas/labBridge.js";
+import { linkBarcode, linkCandidates } from "../services/labBridge/link.js";
+import { attentionMessages, resolveMessage, retryMessage } from "../services/labBridge/messages.js";
 import {
   benchStatus,
   pendingReview,
@@ -54,13 +61,44 @@ router.get(
 router.post(
   `${BASE}/verify`,
   validate(labReviewVerifySchema),
-  route("Analyzer verify", (req) => verifyResults(req.body.ids, actor(req))),
+  route("Analyzer verify", (req) =>
+    verifyResults(req.body.ids, actor(req), { overrideReason: req.body.overrideReason ?? null }),
+  ),
 );
 
 router.post(
   `${BASE}/reject`,
   validate(labReviewRejectSchema),
   route("Analyzer reject", (req) => rejectResults(req.body.ids, req.body.reason, actor(req))),
+);
+
+router.get(
+  `${BASE}/link-candidates`,
+  route("Analyzer link search", (req) => linkCandidates(String(req.query.q || ""))),
+);
+
+router.post(
+  `${BASE}/link`,
+  validate(labReviewLinkSchema),
+  route("Analyzer link", (req) => linkBarcode(req.body, actor(req))),
+);
+
+router.get(
+  `${BASE}/messages`,
+  route("Analyzer messages", () => attentionMessages()),
+);
+
+router.post(
+  `${BASE}/messages/:id([0-9]+)/retry`,
+  route("Analyzer message retry", (req) => retryMessage(Number(req.params.id), actor(req))),
+);
+
+router.post(
+  `${BASE}/messages/:id([0-9]+)/resolve`,
+  validate(labReviewMessageSchema),
+  route("Analyzer message resolve", (req) =>
+    resolveMessage(Number(req.params.id), req.body.note, actor(req)),
+  ),
 );
 
 router.post(

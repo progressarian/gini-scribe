@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { inTransaction } from "../billing/transaction.js";
-import { catalogRowsFor, catalogTestsByIds } from "../giniflow/labCatalog.js";
-import { prepareSamples } from "../labLabels/samples.js";
+import { catalogTestsByIds } from "../giniflow/labCatalog.js";
+import { resolveTube, testIdsOf } from "./tubeResolver.js";
 import { RESULT_STATUS } from "../../../shared/labBridge.js";
 
 const MAX_ATTEMPTS = 5;
@@ -63,16 +63,15 @@ async function ignoredCodes(client, modelId) {
   return new Set(rows.map((row) => row.host_code));
 }
 
-const noTubeReason = (sample) =>
-  sample.barcodeError
-    ? `The analyzer could not read the barcode (it sent ${sample.sampleId || "no number"})`
-    : `No tube with barcode ${sample.sampleId}`;
+const orderedTestIds = (client, tube) => testIdsOf(client, tube?.test_names);
 
-async function orderedTestIds(client, tube) {
-  if (!tube?.test_names?.length) return new Set();
-  const byName = await catalogRowsFor(tube.test_names, {}, client);
-  return new Set([...byName.values()].flat().map((param) => String(param.testId)));
-}
+const arrivedTestIds = (sample, maps, ignored) =>
+  new Set(
+    sample.results
+      .filter((result) => !ignored.has(result.code))
+      .flatMap((result) => maps.get(result.code) || [])
+      .map((map) => String(map.lab_test_catalog_id)),
+  );
 
 function pickMapping(candidates, ordered, code) {
   if (!candidates?.length) return { map: null, reason: `No active mapping for host code ${code}` };
@@ -85,46 +84,6 @@ function pickMapping(candidates, ordered, code) {
       ? `Host code ${code} matches ${onTube.length} tests ordered on this tube`
       : `Host code ${code} maps to ${candidates.length} tests and none is ordered on this tube`,
   };
-}
-
-async function sampleFor(client, accession) {
-  const { rows } = await client.query(
-    `SELECT s.id, s.lab_order_id, s.source, s.case_no, s.patient_id, p.sex,
-            COALESCE((SELECT array_agg(x->>'name') FROM jsonb_array_elements(s.tests) x), '{}')
-              AS test_names,
-            COALESCE(p.age, date_part('year', age(p.dob))::int) AS age
-       FROM giniflow_lab_samples s LEFT JOIN patients p ON p.id = s.patient_id
-      WHERE s.accession_no = $1`,
-    [accession],
-  );
-  return rows[0] || null;
-}
-
-async function tubeFor(client, sample) {
-  if (sample.barcodeError) return { tube: null, reason: noTubeReason(sample) };
-  const known = await sampleFor(client, sample.sampleId);
-  if (known) return { tube: known, reason: null };
-  const split = sample.sampleId.lastIndexOf("-");
-  const caseNumber = split > 0 ? sample.sampleId.slice(0, split) : null;
-  if (!caseNumber) return { tube: null, reason: noTubeReason(sample) };
-  const { rows: cases } = await client.query(
-    `SELECT case_no FROM lab_cases WHERE patient_case_no = $1 LIMIT 2`,
-    [caseNumber],
-  );
-  if (!cases.length) return { tube: null, reason: noTubeReason(sample) };
-  if (cases.length > 1) {
-    return { tube: null, reason: `Case number ${caseNumber} belongs to more than one case` };
-  }
-  try {
-    await prepareSamples({ kind: "case", caseNo: cases[0].case_no }, null, client);
-  } catch (error) {
-    if (!error.status) throw error;
-    return { tube: null, reason: error.message };
-  }
-  const tube = await sampleFor(client, sample.sampleId);
-  return tube
-    ? { tube, reason: null }
-    : { tube: null, reason: `Case ${caseNumber} has no tube with barcode ${sample.sampleId}` };
 }
 
 const scaled = (result, map) => {
@@ -172,7 +131,14 @@ async function insertQc(client, intake, sample, maps, ignored) {
 }
 
 async function insertPatientResults(client, intake, sample, maps, ignored) {
-  const { tube, reason: noTube } = await tubeFor(client, sample);
+  const {
+    tube,
+    method,
+    reason: noTube,
+  } = await resolveTube(client, sample.sampleId, {
+    wanted: arrivedTestIds(sample, maps, ignored),
+    unreadable: sample.barcodeError,
+  });
   const ordered = await orderedTestIds(client, tube);
   const testIds = [...new Set([...maps.values()].flat().map((m) => String(m.lab_test_catalog_id)))];
   const ranges = new Map(
@@ -203,9 +169,9 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
     if (!reason && !intake.listen_only) {
       await client.query(
         `UPDATE lab_analyzer_results SET status = 'superseded', updated_at = now()
-          WHERE accession_no = $1 AND lab_test_catalog_id = $2 AND status = 'pending'
+          WHERE sample_id = $1 AND lab_test_catalog_id = $2 AND status = 'pending'
             AND intake_id <> $3`,
-        [sample.sampleId, map.lab_test_catalog_id, intake.id],
+        [tube.id, map.lab_test_catalog_id, intake.id],
       );
     }
     const { rowCount } = await client.query(
@@ -213,12 +179,12 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
          (intake_id, result_index, analyzer_id, accession_no, sample_id, lab_order_id, lab_case_no,
           patient_id, host_code, map_id, lab_test_catalog_id, value_text, value_numeric, comparator,
           qualitative, unit, instrument_flag, range_flag, ref_range, is_critical, alarms, is_rerun,
-          status, unmatched_reason, measured_at, sample_warnings)
+          status, unmatched_reason, measured_at, sample_warnings, analyzer_unit, match_method)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                CASE WHEN $12::numeric IS NULL OR $13::numeric = 1 THEN $14
                     ELSE ($12::numeric * $13::numeric)::text END,
                CASE WHEN $12::numeric IS NULL THEN NULL ELSE $12::numeric * $13::numeric END,
-               $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+               $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
        ON CONFLICT (intake_id, result_index) DO NOTHING`,
       [
         intake.id,
@@ -252,6 +218,8 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
         reason,
         measuredAt(sample, result),
         sample.warnings ?? [],
+        result.unit || null,
+        tube ? method : null,
       ],
     );
     if (rowCount) {
@@ -334,7 +302,7 @@ export async function sweepIntake(db = pool) {
   return { found: rows.length, processed };
 }
 
-export async function reresolveUnmatched({ modelId = null } = {}, db = pool) {
+export async function reresolveUnmatched({ modelId = null, barcode = null } = {}, db = pool) {
   const { rows } = await db.query(
     `SELECT r.intake_id
        FROM lab_analyzer_results r JOIN lab_analyzers a ON a.id = r.analyzer_id
@@ -342,9 +310,10 @@ export async function reresolveUnmatched({ modelId = null } = {}, db = pool) {
              OR (r.status = 'observed' AND r.map_id IS NULL
                  AND r.created_at > now() - $2::interval))
         AND ($1::int IS NULL OR a.model_id = $1::int)
+        AND ($3::text IS NULL OR r.accession_no = $3::text)
       GROUP BY r.intake_id
       ORDER BY bool_or(r.status = 'unmatched') DESC, r.intake_id LIMIT ${BATCH}`,
-    [modelId, OBSERVED_RETRY],
+    [modelId, OBSERVED_RETRY, barcode],
   );
   let resolved = 0;
   for (const { intake_id: intakeId } of rows) {

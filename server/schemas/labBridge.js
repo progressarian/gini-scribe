@@ -7,6 +7,7 @@ import {
   IDEMPOTENCY_KEY_PATTERN,
   NO_ORDER_REPLIES,
   LINK_STATES,
+  OVERRIDE_REASON_MAX,
   PARITIES,
   TRANSPORT,
 } from "../../shared/labBridge.js";
@@ -31,21 +32,34 @@ const bridgeResultSchema = z.object({
   completedAt: astmTime,
 });
 
-export const labBridgeResultsSchema = z.object({
-  idempotencyKey: z
-    .string()
-    .regex(IDEMPOTENCY_KEY_PATTERN, "Idempotency key is 8–128 safe characters"),
-  analyzerId: z.number().int().positive(),
-  listenOnly: z.boolean().default(false),
-  sample: z.object({
-    sampleId: z.string().trim().min(1).max(40),
-    qc: z.boolean(),
-    reportedAt: astmTime,
-    barcodeError: z.boolean().default(false),
-    warnings: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
-    results: z.array(bridgeResultSchema).min(1).max(200),
-  }),
+const bridgeSampleSchema = z.object({
+  sampleId: z.string().trim().min(1).max(40),
+  qc: z.boolean(),
+  reportedAt: astmTime,
+  barcodeError: z.boolean().default(false),
+  warnings: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
+  results: z.array(bridgeResultSchema).min(1).max(200),
 });
+
+const bridgeUnreadableSchema = z.object({
+  reason: z.string().trim().min(1).max(200),
+  lines: z.array(z.string().max(500)).min(1).max(400),
+  receivedAt: z.string().datetime({ offset: true }).optional(),
+});
+
+export const labBridgeResultsSchema = z
+  .object({
+    idempotencyKey: z
+      .string()
+      .regex(IDEMPOTENCY_KEY_PATTERN, "Idempotency key is 8–128 safe characters"),
+    analyzerId: z.number().int().positive(),
+    listenOnly: z.boolean().default(false),
+    sample: bridgeSampleSchema.optional(),
+    unreadable: bridgeUnreadableSchema.optional(),
+  })
+  .refine((body) => Boolean(body.sample) !== Boolean(body.unreadable), {
+    message: "Send either a sample or an unreadable message",
+  });
 
 export const labBridgeHeartbeatSchema = z.object({
   version: z.string().max(40),
@@ -169,11 +183,27 @@ const resultIds = z
   .min(1, "Pick at least one result")
   .max(200, "Verify at most 200 results at a time");
 
-export const labReviewVerifySchema = z.object({ ids: resultIds });
+export const labReviewVerifySchema = z.object({
+  ids: resultIds,
+  overrideReason: z
+    .string()
+    .trim()
+    .min(3, "Say why these alarmed results are safe to verify")
+    .max(OVERRIDE_REASON_MAX)
+    .optional(),
+});
 
 export const labReviewRejectSchema = z.object({
   ids: resultIds,
   reason: z.string().trim().min(3, "Say why these results are rejected").max(300),
+});
+
+export const labReviewMessageSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .min(3, "Say what was done, e.g. values entered by hand from the analyzer printout")
+    .max(300),
 });
 
 export const labAnalyzerIgnoreSchema = z.object({
@@ -183,3 +213,14 @@ export const labAnalyzerIgnoreSchema = z.object({
     .max(100, "Ignore at most 100 codes at a time"),
   reason: optionalText(200),
 });
+
+export const labReviewLinkSchema = z
+  .object({
+    barcode: z.string().trim().min(1, "Barcode is missing").max(40),
+    orderId: z.string().uuid().optional(),
+    caseNo: z.string().trim().min(1).max(40).optional(),
+    sampleId: z.string().uuid().optional(),
+  })
+  .refine((body) => Boolean(body.orderId) !== Boolean(body.caseNo), {
+    message: "Pick one order to link the tube to",
+  });

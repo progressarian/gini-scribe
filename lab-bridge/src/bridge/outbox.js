@@ -5,7 +5,7 @@ import { readJson, writeJsonAtomic } from "./files.js";
 const NAME = /^\d{15}-[A-Za-z0-9:._-]+\.json$/;
 
 export class Outbox {
-  constructor({ dir, send, log, minDelayMs = 2000, maxDelayMs = 300000, deadDays = 30 }) {
+  constructor({ dir, send, log, minDelayMs = 2000, maxDelayMs = 300000, deadDays = 90 }) {
     this.pendingDir = join(dir, "pending");
     this.deadDir = join(dir, "dead");
     mkdirSync(this.pendingDir, { recursive: true });

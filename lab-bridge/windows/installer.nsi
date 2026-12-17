@@ -20,7 +20,7 @@ VIAddVersionKey "LegalCopyright" "Gini Advanced Care Hospital"
 
 !define MUI_ICON "${STAGE}\app.ico"
 !define MUI_UNICON "${STAGE}\app.ico"
-!define MUI_WELCOMEPAGE_TEXT "This installs the Gini Lab Bridge, which reads results from the lab analyzers and sends them to Scribe.$\r$\n$\r$\nIt does not change HealthRay's program, its COM ports or its settings. It starts in Read only mode, and opens no port until you finish the setup window.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This installs the Gini Lab Bridge, which reads results from the lab analyzers and sends them to Scribe.$\r$\n$\r$\nIt opens no COM port until you finish the setup window. Your settings and any results waiting on this PC are kept when you update.$\r$\n$\r$\nClick Next to continue."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\GiniLabBridge.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open the setup window now"
 !insertmacro MUI_PAGE_WELCOME

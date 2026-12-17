@@ -53,6 +53,11 @@ export class ScribeClient {
     return this.call("GET", path, undefined, timeoutMs);
   }
 
+  ordersSince(since) {
+    const query = since ? `?since=${encodeURIComponent(since)}` : "";
+    return this.call("GET", `/orders${query}`);
+  }
+
   results(payload) {
     return this.call("POST", "/results", payload);
   }

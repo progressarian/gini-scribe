@@ -18,8 +18,6 @@ import { SimulatedAnalyzer } from "../../lab-bridge/src/sim/analyzer.js";
 assertTestDatabase(process.env.DATABASE_URL);
 const { startJobWorkers, stopJobWorkers } = await import("../../server/services/jobs/workers.js");
 const { monitorBridges } = await import("../../server/services/labBridge/monitor.js");
-const { sameValue } = await import("../../server/services/labBridge/testing.js");
-const { getLabCanonical } = await import("../../server/utils/labCanonical.js");
 const { default: pool } = await import("../../server/config/db.js");
 
 const patient = PATIENTS.general;
@@ -142,7 +140,7 @@ const addCase = (caseNo, number, healthrayType) =>
     ],
   );
 
-test.describe.serial("LB08 listen only: hear the analyzer beside HealthRay", () => {
+test.describe.serial("LB08 listen only: hear the analyzer without replying", () => {
   let bridgeKey;
 
   async function startBridge(mode) {
@@ -249,7 +247,7 @@ test.describe.serial("LB08 listen only: hear the analyzer beside HealthRay", () 
     expect(opened).toEqual([true]);
   });
 
-  test("2. a tube labelled by HealthRay is matched and stored view only", async () => {
+  test("2. a tube labelled with an old case number is matched and stored view only", async () => {
     const accession = `${CASE.number}-S`;
     expect(
       await one(`SELECT count(*)::int AS n FROM giniflow_lab_samples WHERE accession_no = $1`, [
@@ -317,22 +315,13 @@ test.describe.serial("LB08 listen only: hear the analyzer beside HealthRay", () 
     const reason = async (accession) =>
       waitFor(async () => (await rowsFor(accession))[0]?.unmatched_reason);
     expect(await reason(`${SHARED.number}-S`)).toContain("more than one case");
-    expect(await reason("G98089-S")).toBe("No tube with barcode G98089-S");
+    expect(await reason("G98089-S")).toBe(
+      "No tube with barcode G98089-S. Link it to a patient by hand",
+    );
     expect(await reason("@40")).toContain("could not read the barcode");
   });
 
-  test("5. the Testing tab compares with HealthRay and offers no way to verify", async ({
-    page,
-  }) => {
-    await query(
-      `INSERT INTO lab_results (patient_id, test_date, test_name, canonical_name, result, unit, source)
-       VALUES ($1, (now() AT TIME ZONE 'Asia/Kolkata')::date, $2, $3, 2.6, 'uIU/mL', 'lab_healthray')`,
-      [
-        patient.id,
-        TESTS.tsh,
-        getLabCanonical(TESTS.tsh, "uIU/mL") || TESTS.tsh.toLowerCase().replace(/\s+/g, "_"),
-      ],
-    );
+  test("5. the Testing tab lists heard values and offers no way to verify", async ({ page }) => {
     expect((await call("lab", "get", "/api/lab-analyzer-review/testing")).status).toBe(403);
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
@@ -346,14 +335,11 @@ test.describe.serial("LB08 listen only: hear the analyzer beside HealthRay", () 
     const tsh = table.getByRole("row", { name: new RegExp(`${CASE.number}-S.*LB08 TSH`) });
     await expect(tsh).toContainText(patient.name);
     await expect(tsh).toContainText("2.61 uIU/mL");
-    await expect(tsh).toContainText("2.6 uIU/mL");
-    await expect(tsh).toContainText("Match");
-    await expect(
-      table.getByRole("row", { name: new RegExp(`${CASE.number}-S.*LB08 Free T4`) }),
-    ).toContainText("Waiting for HealthRay");
+    await expect(tsh).toContainText("Matched to patient");
+    await expect(page.getByText("HealthRay")).toHaveCount(0);
     await expect(table.getByRole("row", { name: /G98089-S/ })).toContainText("Not matched");
     await expect(
-      page.getByRole("region", { name: "Testing beside HealthRay" }).getByRole("button", {
+      page.getByRole("region", { name: "Listen-only results" }).getByRole("button", {
         name: /verify/i,
       }),
     ).toHaveCount(0);
@@ -391,14 +377,5 @@ test.describe.serial("LB08 listen only: hear the analyzer beside HealthRay", () 
     const retry = await call("lab_admin", "post", "/api/lab-analyzer-review/retry-unmatched");
     expect(retry.status).toBe(200);
     expect((await rowsFor("G98089-S"))[0].status).toBe("observed");
-  });
-
-  test("7. values are compared at the precision both sides give", () => {
-    expect(sameValue("2.613", "2.61")).toBe(true);
-    expect(sameValue("2.66", "2.6")).toBe(false);
-    expect(sameValue("5.4", "5")).toBe(false);
-    expect(sameValue("234.6", "235")).toBe(true);
-    expect(sameValue("<0.05", "< 0.05")).toBe(true);
-    expect(sameValue("0.05", "<0.05")).toBe(false);
   });
 });

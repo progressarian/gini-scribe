@@ -1,25 +1,25 @@
 import { useState } from "react";
 import Dropdown from "../../ui/Dropdown";
 import { useAnalyzerBench, useAnalyzerTesting } from "../../../queries/hooks/useLabAnalyzers";
-import { COMPARISON } from "../../../../shared/labBridge";
+import { HEARD_STATUS } from "../../../../shared/labBridge";
 import { istToday, time, valueText } from "./analyzerDisplay";
 
 const OUTCOME = {
-  [COMPARISON.DIFFERENT]: { label: "Different", tone: "crit" },
-  [COMPARISON.NOT_MATCHED]: { label: "Not matched", tone: "warn" },
-  [COMPARISON.WAITING]: { label: "Waiting for HealthRay", tone: "warn" },
-  [COMPARISON.MATCH]: { label: "Match", tone: "ok" },
+  [HEARD_STATUS.NOT_MATCHED]: { label: "Not matched", tone: "warn" },
+  [HEARD_STATUS.MATCHED]: { label: "Matched to patient", tone: "ok" },
 };
 const ORDER = Object.keys(OUTCOME);
 
 function ResultRow({ result }) {
-  const outcome = OUTCOME[result.comparison];
+  const outcome = OUTCOME[result.status];
   return (
     <tr>
       <td>
         {result.patient ? result.patient.name : "—"}
-        {result.patient?.healthId ? (
-          <div className="arv-muted">{result.patient.healthId}</div>
+        {result.patient ? (
+          <div className="arv-muted">
+            File {result.patient.fileNo || "—"} · Health ID {result.patient.healthId || "—"}
+          </div>
         ) : null}
       </td>
       <td>{result.accession}</td>
@@ -30,9 +30,6 @@ function ResultRow({ result }) {
       <td className="arv-value">
         {valueText(result)} {result.unit || ""}
         {result.alarms.length ? <div className="arv-alarm">{result.alarms.join(", ")}</div> : null}
-      </td>
-      <td className="arv-value">
-        {result.healthray ? `${result.healthray.value ?? "—"} ${result.healthray.unit || ""}` : "—"}
       </td>
       <td>
         <span className={`arv-flag arv-flag--${outcome.tone}`}>{outcome.label}</span>
@@ -50,13 +47,13 @@ export default function AnalyzerTestingView({ busy, onRetry }) {
   const { data: bench = [] } = useAnalyzerBench();
   const { data, isLoading, isError, refetch } = useAnalyzerTesting({ analyzerId, date });
   const results = data?.results || [];
-  const rows = only ? results.filter((r) => r.comparison === only) : results;
+  const rows = only ? results.filter((r) => r.status === only) : results;
 
   return (
-    <section aria-label="Testing beside HealthRay">
+    <section aria-label="Listen-only results">
       <p className="op-intro">
-        Values heard directly from the analyzers, beside what HealthRay reported. View only: nothing
-        here reaches a patient&apos;s record.
+        Values heard from analyzers set to Listen only. Compare them with the analyzer screen or
+        printout. View only: nothing here reaches a patient&apos;s record.
       </p>
       <div className="op-filters">
         <label className="op-date">
@@ -79,7 +76,7 @@ export default function AnalyzerTestingView({ busy, onRetry }) {
           onChange={setAnalyzerId}
         />
         <Dropdown
-          ariaLabel="Comparison"
+          ariaLabel="Match status"
           value={only}
           options={[
             { value: "", label: `All results (${results.length})` },
@@ -90,7 +87,7 @@ export default function AnalyzerTestingView({ busy, onRetry }) {
           ]}
           onChange={setOnly}
         />
-        {data?.counts[COMPARISON.NOT_MATCHED] ? (
+        {data?.counts[HEARD_STATUS.NOT_MATCHED] ? (
           <button type="button" className="st-btn st-btn-g" disabled={busy} onClick={onRetry}>
             Try matching again
           </button>
@@ -120,8 +117,7 @@ export default function AnalyzerTestingView({ busy, onRetry }) {
                 <th scope="col">Tube</th>
                 <th scope="col">Test</th>
                 <th scope="col">Machine value</th>
-                <th scope="col">HealthRay value</th>
-                <th scope="col">Comparison</th>
+                <th scope="col">Status</th>
                 <th scope="col">Received</th>
               </tr>
             </thead>

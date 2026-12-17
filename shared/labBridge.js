@@ -56,10 +56,8 @@ export const RESULT_STATUS = Object.freeze({
   OBSERVED: "observed",
 });
 
-export const COMPARISON = Object.freeze({
-  MATCH: "match",
-  DIFFERENT: "different",
-  WAITING: "waiting",
+export const HEARD_STATUS = Object.freeze({
+  MATCHED: "matched",
   NOT_MATCHED: "not_matched",
 });
 
@@ -70,3 +68,48 @@ export const NO_ORDER_REPLIES = Object.freeze(["no_order", "skip"]);
 export const MASKED_VALUE = /^[-+*]{2,}$/;
 export const BLOCKING_INSTRUMENT_FLAGS = Object.freeze(["A"]);
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9:._-]{8,128}$/;
+
+export const MATCH_METHOD = Object.freeze({
+  LABEL: "label",
+  CASE_NO: "case_no",
+  FILE_NO: "file_no",
+  MANUAL: "manual",
+});
+
+export const MATCH_METHOD_LABELS = Object.freeze({
+  [MATCH_METHOD.CASE_NO]: "Matched by case number",
+  [MATCH_METHOD.FILE_NO]: "Matched by file number",
+  [MATCH_METHOD.MANUAL]: "Linked by hand",
+});
+
+const FILE_NO_IN_BARCODE = /P_(\d{1,12})(?:[-_ ]([A-Za-z]{1,4}))?/i;
+
+export function parseForeignBarcode(barcode) {
+  const match = FILE_NO_IN_BARCODE.exec(String(barcode ?? ""));
+  if (!match) return null;
+  return { fileNo: `P_${match[1]}`, suffix: match[2] ? match[2].toUpperCase() : null };
+}
+
+const UNIT_SPELLINGS = [
+  [/µ|μ/g, "u"],
+  [/\s+/g, ""],
+  [/\^/g, ""],
+  [/\*/g, "x"],
+  [/litre|liter/g, "l"],
+];
+
+export function normalizeUnit(unit) {
+  let text = String(unit ?? "")
+    .trim()
+    .toLowerCase();
+  for (const [pattern, replacement] of UNIT_SPELLINGS) text = text.replace(pattern, replacement);
+  return text;
+}
+
+export function unitsDiffer(fromAnalyzer, expected) {
+  const sent = normalizeUnit(fromAnalyzer);
+  const wanted = normalizeUnit(expected);
+  return Boolean(sent && wanted && sent !== wanted);
+}
+
+export const OVERRIDE_REASON_MAX = 300;

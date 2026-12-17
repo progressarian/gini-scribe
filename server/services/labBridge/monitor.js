@@ -76,6 +76,55 @@ export async function monitorBridges(db = pool) {
       dedupeKey: key,
     });
   }
+  const { rows: lost } = await db.query(
+    `SELECT count(*) FILTER (WHERE status = 'unreadable')::int AS unreadable,
+            count(*) FILTER (WHERE status = 'failed')::int AS failed
+       FROM lab_bridge_intake
+      WHERE status IN ('failed', 'unreadable') AND received_at > now() - interval '14 days'`,
+  );
+  const attention = lost[0].unreadable + lost[0].failed;
+  if (attention) {
+    const key = `${KEY_PREFIX}messages`;
+    keep.push(key);
+    await raiseNotification(db, {
+      kind: "lab_bridge_messages",
+      severity: "critical",
+      capability: CAP.LAB_ANALYZER_REVIEW,
+      title: `${attention} analyzer message${attention === 1 ? "" : "s"} could not be turned into results`,
+      body: [
+        lost[0].unreadable
+          ? `${lost[0].unreadable} could not be read — enter those values by hand from the analyzer.`
+          : null,
+        lost[0].failed ? `${lost[0].failed} failed to save — retry them in the lab station.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      link: REVIEW_LINK,
+      dedupeKey: key,
+    });
+  }
+  const { rows: dropping } = await db.query(
+    `SELECT b.id, b.name, sum(d.value::int)::int AS discarded
+       FROM lab_bridges b, jsonb_each_text(COALESCE(b.heartbeat->'discarded', '{}'::jsonb)) d
+      WHERE b.is_active
+      GROUP BY b.id
+     HAVING sum(d.value::int) > 0`,
+  );
+  for (const bridge of dropping) {
+    const key = `${KEY_PREFIX}discarded:${bridge.id}`;
+    keep.push(key);
+    await raiseNotification(db, {
+      kind: "lab_bridge_discarded",
+      severity: "warning",
+      capability: CAP.LAB_ANALYZER_CONFIG,
+      title: `${bridge.name} could not read ${bridge.discarded} message${bridge.discarded === 1 ? "" : "s"} since it started`,
+      body: "Usually a loose or noisy cable, or wrong port settings. Messages holding results are listed in the lab station; check the cable and the port settings.",
+      link: SETUP_LINK,
+      entityType: "lab_bridge",
+      entityId: bridge.id,
+      dedupeKey: key,
+    });
+  }
   const resolved = await resolveNotificationsLike(db, KEY_PREFIX, keep);
   return { bridges: bridges.length, raised: keep.length, resolved };
 }

@@ -108,14 +108,18 @@ export class AstmTap extends EventEmitter {
     this.clear();
     if (!frames) return;
     if (problem || partial) {
-      this.emit("discarded", { reason: problem ?? "the transfer ended mid-record" });
+      this.emit("discarded", { reason: problem ?? "the transfer ended mid-record", records });
       return;
     }
     const messages = splitMessages(records);
     if (!messages.length) this.emit("discarded", { reason: "the transfer had no message" });
     for (const message of messages) {
       if (message[message.length - 1].startsWith("L")) this.emit("message", message);
-      else this.emit("discarded", { reason: "the message had no terminator record" });
+      else
+        this.emit("discarded", {
+          reason: "the message had no terminator record",
+          records: message,
+        });
     }
   }
 }
