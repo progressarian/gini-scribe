@@ -370,6 +370,21 @@ test.describe("PH20 goods receipts post stock into batches", () => {
     expect(audit.rows.map((r) => r.action)).toEqual(["create", "update", "update", "approve"]);
   });
 
+  test("past purchases of a medicine come back newest first", async () => {
+    const res = await admin.get(`/api/pharmacy/purchases/history?medicine_id=${syrup.id}`);
+    expect(res.status()).toBe(200);
+    const { rows } = await res.json();
+    expect(rows[0]).toMatchObject({
+      batch_no: "OPEN1",
+      kind: "opening",
+      mrp: "80.00",
+      sale_rate: "75.00",
+    });
+    expect(rows.map((r) => r.batch_no)).toContain("SYR01");
+    const bad = await admin.get("/api/pharmacy/purchases/history?medicine_id=abc");
+    expect(bad.status()).toBe(400);
+  });
+
   test("the admin records and posts a purchase from the screen", async ({ page }) => {
     await loginAs(page, "pharmacy_admin");
     await gotoReady(page, "/pharmacy/purchases", () =>
@@ -388,9 +403,23 @@ test.describe("PH20 goods receipts post stock into batches", () => {
 
     const field = (label) =>
       page.getByLabel(`${label} for line 1, ${TAG} Cough Syrup`, { exact: true });
+    await expect(field("Batch")).toHaveValue("OPEN1");
+    await expect(field("MRP")).toHaveValue("80");
+    await expect(field("Rack")).toHaveValue("A-1");
+    await expect(field("Qty")).toHaveValue("");
+    await expect(page.getByText(/Filled from GRN\d{6}/)).toBeVisible();
+
+    await page.getByRole("button", { name: `Past purchases of ${TAG} Cough Syrup` }).click();
+    const dialog = page.getByRole("dialog", { name: `Past purchases · ${TAG} Cough Syrup` });
+    await expect(dialog.getByRole("button", { name: /^Use batch OPEN1/ })).toBeDisabled();
+    await dialog.getByRole("button", { name: /^Use batch SYR01/ }).click();
+    await expect(dialog).toBeHidden();
+    await expect(field("Batch")).toHaveValue("SYR01");
+    await expect(field("Purchase rate")).toHaveValue("50");
+
     await page.getByRole("button", { name: "Post to stock" }).click();
-    await expect(page.getByText("Fix the highlighted fields before posting.")).toBeVisible();
-    await expect(field("Batch")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Fix the highlighted fields first.")).toBeVisible();
+    await expect(field("Qty")).toHaveAttribute("aria-invalid", "true");
 
     await field("Batch").fill("scr 9");
     await pickDate(page, `Expiry for line 1, ${TAG} Cough Syrup`, FUTURE);

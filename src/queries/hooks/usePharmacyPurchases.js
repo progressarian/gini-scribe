@@ -9,7 +9,19 @@ export const purchaseKeys = {
   all: ["pharmacy-purchases"],
   list: (params) => ["pharmacy-purchases", "list", params],
   one: (id) => ["pharmacy-purchases", "one", String(id)],
+  history: (medicineId) => ["pharmacy-purchases", "history", String(medicineId)],
 };
+
+export const medicineHistoryQuery = (medicineId) => ({
+  queryKey: purchaseKeys.history(medicineId),
+  queryFn: async () =>
+    (await api.get(`${BASE}/history`, { params: { medicine_id: medicineId } })).data,
+  staleTime: 60_000,
+});
+
+export function useMedicinePurchaseHistory(medicineId) {
+  return useQuery({ ...medicineHistoryQuery(medicineId), enabled: Boolean(medicineId) });
+}
 
 const STOCK_KEYS = [["pharmacy-stock"], ["pharmacy-batches"]];
 
@@ -37,6 +49,7 @@ function usePurchaseMutation(request, { touchesStock = false } = {}) {
       queryClient.setQueryData(purchaseKeys.one(purchase.id), purchase);
       queryClient.invalidateQueries({ queryKey: [...purchaseKeys.all, "list"] });
       if (touchesStock) {
+        queryClient.invalidateQueries({ queryKey: [...purchaseKeys.all, "history"] });
         for (const key of STOCK_KEYS) queryClient.invalidateQueries({ queryKey: key });
       }
     },

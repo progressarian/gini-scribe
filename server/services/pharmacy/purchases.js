@@ -109,6 +109,24 @@ export async function purchaseVendors(db = pool) {
   return { rows };
 }
 
+export async function medicinePurchaseHistory({ medicine_id, limit = 20 }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT pl.id, pl.batch_no, pl.expiry_date, pl.mfg_date, pl.qty_packs, pl.free_packs,
+            pl.purchase_rate, pl.discount_pct, pl.gst_rate_pct, pl.mrp, pl.sale_rate, pl.rack_no,
+            p.id AS purchase_id, p.receipt_no, p.kind, p.invoice_no, p.invoice_date, p.posted_at,
+            COALESCE(lv.name, v.name) AS vendor_name
+       FROM pharmacy_purchase_lines pl
+       JOIN pharmacy_purchases p ON p.id = pl.purchase_id
+       LEFT JOIN pharmacy_vendors v ON v.id = p.vendor_id
+       LEFT JOIN pharmacy_vendors lv ON lv.id = pl.vendor_id
+      WHERE pl.medicine_id = $1 AND p.status = 'posted'
+      ORDER BY p.posted_at DESC, pl.line_no DESC
+      LIMIT $2`,
+    [medicine_id, limit],
+  );
+  return { rows };
+}
+
 export async function isDeskReceipt(id, db = pool) {
   const { rows } = await db.query(`SELECT needs_review FROM pharmacy_purchases WHERE id = $1`, [
     id,

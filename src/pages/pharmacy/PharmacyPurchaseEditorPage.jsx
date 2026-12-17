@@ -1,10 +1,14 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { requestErrorOf } from "../../components/billing/format";
 import FormField from "../../components/ui/FormField";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import MedicinePicker from "../../components/pharmacy/MedicinePicker";
+import PurchaseHistoryDialog, {
+  valuesFromHistory,
+} from "../../components/pharmacy/PurchaseHistoryDialog";
 import { DateInput, SelectInput } from "../../components/pharmacy/Fields";
 import {
   PurchaseLinesEditor,
@@ -22,6 +26,7 @@ import SheetImportButton from "../../components/pharmacy/SheetImportButton";
 import { fileSheetSource } from "../../queries/hooks/usePharmacySheets";
 import {
   RECEIPT_TEMPLATE_URL,
+  medicineHistoryQuery,
   purchaseKeys,
   useCancelPurchase,
   usePostPurchase,
@@ -170,10 +175,13 @@ function DraftReceipt({ purchase: loaded }) {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [cancelError, setCancelError] = useState("");
+  const [historyKey, setHistoryKey] = useState(null);
+  const [lookingUp, setLookingUp] = useState(null);
+  const queryClient = useQueryClient();
   const busy = save.isPending || post.isPending || submit.isPending;
 
   const strip = ({ lines, ...rest }) =>
-    JSON.stringify({ ...rest, lines: lines.map(({ key, ...l }) => l) });
+    JSON.stringify({ ...rest, lines: lines.map(({ key, prefill, ...l }) => l) });
   const dirty = strip(form) !== strip(initial);
 
   const headerErrors = {};
@@ -214,7 +222,29 @@ function DraftReceipt({ purchase: loaded }) {
     }));
   const removeLine = (key) =>
     setForm((f) => ({ ...f, lines: f.lines.filter((l) => l.key !== key) }));
-  const addMedicine = (m) => setForm((f) => ({ ...f, lines: [...f.lines, lineFromMedicine(m)] }));
+  const lastPurchase = async (medicineId) => {
+    try {
+      const history = await queryClient.fetchQuery(medicineHistoryQuery(medicineId));
+      return history.rows[0] ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const addMedicine = async (m) => {
+    setLookingUp(m.name);
+    const last = await lastPurchase(m.id);
+    setLookingUp(null);
+    const line = { ...lineFromMedicine(m), ...(last ? valuesFromHistory(last) : {}) };
+    setForm((f) => ({ ...f, lines: [...f.lines, line] }));
+  };
+  const historyLine = form.lines.find((l) => l.key === historyKey);
+  const applyHistory = (row) => {
+    setForm((f) => ({
+      ...f,
+      lines: f.lines.map((l) => (l.key === historyKey ? { ...l, ...valuesFromHistory(row) } : l)),
+    }));
+    setHistoryKey(null);
+  };
 
   const persist = async () => {
     const saved = await save.mutateAsync({
@@ -377,11 +407,17 @@ function DraftReceipt({ purchase: loaded }) {
           <span className="fset__count">{form.lines.length}</span>
         </div>
         <p className="flow-muted pur-hint">
-          Quantities and rates are per pack. Free packs are added to stock at no cost.
+          Quantities and rates are per pack. Free packs are added to stock at no cost. A medicine
+          bought before is filled from its last receipt; use Past purchases to pick another batch.
         </p>
         <div className="pur-add-row">
           <div className="pur-add">
             <MedicinePicker label="Add a medicine" onSelect={addMedicine} />
+            {lookingUp ? (
+              <span className="phs-meta" role="status">
+                Looking up the last purchase of {lookingUp}…
+              </span>
+            ) : null}
           </div>
           <div className="pur-import">
             <SheetImportButton
@@ -420,6 +456,7 @@ function DraftReceipt({ purchase: loaded }) {
             errors={errors}
             onChange={setLine}
             onRemove={removeLine}
+            onHistory={setHistoryKey}
           />
         ) : (
           <p className="phs-empty">No medicines yet. Search above to add the first one.</p>
@@ -485,6 +522,14 @@ function DraftReceipt({ purchase: loaded }) {
           </div>
         </div>
       </section>
+
+      {historyLine ? (
+        <PurchaseHistoryDialog
+          line={historyLine}
+          onUse={applyHistory}
+          onClose={() => setHistoryKey(null)}
+        />
+      ) : null}
 
       <ConfirmModal
         open={confirmPost}

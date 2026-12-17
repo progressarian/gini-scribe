@@ -96,6 +96,11 @@ export const pharmacyPurchaseListQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const pharmacyPurchaseHistoryQuerySchema = z.object({
+  medicine_id: id,
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 const locationParam = z.preprocess(blankToNull, id.nullish());
 
 export const pharmacyStockViewQuerySchema = z.object({

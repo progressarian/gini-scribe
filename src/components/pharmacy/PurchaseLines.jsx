@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { History, Trash2 } from "lucide-react";
 import { digitsTyped, moneyTyped } from "../billing/format";
 import { inr, localDate, showDate } from "./format";
 import { DateInput } from "./Fields";
@@ -36,7 +36,7 @@ const unitsText = (line) => {
     : `${units} ${line.medicine.pack_label}`;
 };
 
-export function PurchaseLinesEditor({ lines, errors, onChange, onRemove }) {
+export function PurchaseLinesEditor({ lines, errors, onChange, onRemove, onHistory }) {
   return (
     <div className="fset__scroll">
       <table className="flow-table phs-table pur-lines" aria-label="Medicines received">
@@ -69,6 +69,23 @@ export function PurchaseLinesEditor({ lines, errors, onChange, onRemove }) {
                     {line.medicine.unit_label}
                     {unitsText(line) ? ` · receiving ${unitsText(line)}` : ""}
                   </span>
+                  {line.prefill ? (
+                    <span className="phs-meta pur-lines__prefill">
+                      Filled from {line.prefill.receipt_no}
+                      {line.prefill.received ? ` of ${line.prefill.received}` : ""}. Check against
+                      the invoice.
+                    </span>
+                  ) : null}
+                  {onHistory ? (
+                    <button
+                      type="button"
+                      className="flow-btn flow-btn-ghost flow-btn-mini pur-lines__history"
+                      onClick={() => onHistory(line.key)}
+                      aria-label={`Past purchases of ${line.medicine.name}`}
+                    >
+                      <History size={13} aria-hidden="true" /> Past purchases
+                    </button>
+                  ) : null}
                   {rowErrors.length ? (
                     <span className="lvl-error" role="alert">
                       {rowErrors.join(" ")}

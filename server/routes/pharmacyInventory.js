@@ -15,6 +15,7 @@ import {
   pharmacyBatchListQuerySchema,
   pharmacyPurchaseCancelSchema,
   pharmacyPurchaseCreateSchema,
+  pharmacyPurchaseHistoryQuerySchema,
   pharmacyPurchaseLabels,
   pharmacyPurchaseListQuerySchema,
   pharmacyPurchaseUpdateSchema,
@@ -30,6 +31,7 @@ import {
   getPurchase,
   isDeskReceipt,
   listPurchases,
+  medicinePurchaseHistory,
   postPurchase,
   purchaseVendors,
   submitPurchase,
@@ -99,6 +101,12 @@ router.get(
 router.get(
   `${PURCHASES}/vendors`,
   route("Goods receipt vendors", () => purchaseVendors()),
+);
+
+router.get(
+  `${PURCHASES}/history`,
+  validateQuery(pharmacyPurchaseHistoryQuerySchema),
+  route("Medicine purchase history", (req) => medicinePurchaseHistory(req.query)),
 );
 
 router.get(`${PURCHASES}/sample.xlsx`, async (req, res) => {
