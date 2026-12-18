@@ -29,6 +29,14 @@ export const USERS = {
   },
   pharmacy: { id: 9012, name: "E2E Pharmacist", short_name: "Pharmacist", role: "pharmacy" },
   nurse: { id: 9013, name: "E2E Nurse", short_name: "Nurse", role: "nurse" },
+  machine_tech: {
+    id: 9014,
+    name: "E2E Machine Tech",
+    short_name: "MachineTech",
+    role: "machine_tech",
+  },
+  echo_tech: { id: 9015, name: "E2E Echo Tech", short_name: "EchoTech", role: "echo_tech" },
+  xray_tech: { id: 9016, name: "E2E X-Ray Tech", short_name: "XrayTech", role: "xray_tech" },
 };
 
 export const CONSULTANTS = {

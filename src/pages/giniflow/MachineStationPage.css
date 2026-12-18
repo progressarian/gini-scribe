@@ -441,3 +441,13 @@
   color: var(--ink, #0f172a);
   overflow-wrap: anywhere;
 }
+
+.gf .mroom__tabs {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 12px 14px 0;
+}
+.gf .scroll[hidden] {
+  display: none;
+}

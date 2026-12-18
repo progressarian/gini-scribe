@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as C, hasCapability } from "../../../shared/permissions.js";
 import {
@@ -25,6 +26,7 @@ import UrgentCancelControl, {
 } from "../../components/giniflow/UrgentCancelControl";
 import { cancelledText, cancelledToastMs, TOAST_MS } from "../../lib/testCancelText.js";
 import LabResultsForm from "../../components/giniflow/LabResultsForm";
+import MachineReportPanel from "../../components/giniflow/MachineReportPanel";
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
 import CancelledTestsPanel from "../../components/giniflow/CancelledTestsPanel";
 import {
@@ -594,6 +596,18 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   }, [search]);
 
   const { date, setDate, today } = useStationDate();
+  const [params, setParams] = useSearchParams();
+  const showReport = params.get("view") === "report";
+  const openView = (view) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (view === "report") next.set("view", view);
+        else next.delete("view");
+        return next;
+      },
+      { replace: true },
+    );
   const { data, isLoading } = useMachineQueue({
     date,
     machine: machineFilter,
@@ -812,15 +826,19 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             })}
           </span>
           <div className="rr">
-            <input
-              className="rail-search"
-              type="search"
-              value={search}
-              placeholder="Search name, file no, test…"
-              aria-label={`Search machine tests ${onDay(date)}`}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <StationDateFilter date={date} today={today} onDate={setDate} inline />
+            {!showReport && (
+              <>
+                <input
+                  className="rail-search"
+                  type="search"
+                  value={search}
+                  placeholder="Search name, file no, test…"
+                  aria-label={`Search machine tests ${onDay(date)}`}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <StationDateFilter date={date} today={today} onDate={setDate} inline />
+              </>
+            )}
             <LiveBadge live={live} className="tr-live" />
             <a className="rbtn" href="/giniflow/stations">
               ← Stations
@@ -828,8 +846,35 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           </div>
         </div>
 
-        <StationPastDayBanner date={date} onToday={() => setDate("")} />
-        <div className="scroll">
+        {!showReport && <StationPastDayBanner date={date} onToday={() => setDate("")} />}
+        <div className="st-tabs mroom__tabs" role="tablist" aria-label={label}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showReport}
+            className={`st-tab${showReport ? "" : " on"}`}
+            onClick={() => openView("queue")}
+          >
+            Queue
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showReport}
+            className={`st-tab${showReport ? " on" : ""}`}
+            onClick={() => openView("report")}
+          >
+            Report
+          </button>
+        </div>
+        {showReport && (
+          <div className="scroll">
+            <div className="inner">
+              <MachineReportPanel station={station} label={label} machines={catalogue} />
+            </div>
+          </div>
+        )}
+        <div className="scroll" hidden={showReport}>
           <div className="inner">
             {/* One tile per machine: what is on it now, and how long the queue
               behind it will take. The only question this station can answer that

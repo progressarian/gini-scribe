@@ -108,6 +108,7 @@ import {
   giniflowStationSearchGroupQuerySchema,
   giniflowStationQuerySchema,
   homeCollectionsQuerySchema,
+  machineReportQuerySchema,
   giniflowOutsidePendingQuerySchema,
   giniflowOutsideRemoveSchema,
   giniflowMoQueueQuerySchema,
@@ -208,6 +209,7 @@ import {
   homeCollectionsWorkbook,
   listHomeCollections,
 } from "../services/giniflow/homeCollectionReport.js";
+import { getMachineReport, machineReportWorkbook } from "../services/giniflow/machineReport.js";
 import { sendXlsx } from "./billingHttp.js";
 import { releaseVisit } from "../services/giniflow/stationRelease.js";
 import { addExtraReport, removeExtraReport } from "../services/giniflow/extraReports.js";
@@ -2974,6 +2976,7 @@ const echoGate = requireCapability(CAP.GINIFLOW_STATION_ECHO);
 const xrayGate = requireCapability(CAP.GINIFLOW_STATION_XRAY);
 
 const STATION_LABEL = { machine: "machine room", echo: "echo", xray: "X-ray" };
+const REPORT_LABEL = { machine: "Machine Room", echo: "Echo Station", xray: "X-Ray Station" };
 
 function mountCancelledTestRoutes(router, { prefix, gate, station }) {
   router.get(`/giniflow/stations/${prefix}/cancelled`, gate, async (req, res) => {
@@ -3045,6 +3048,36 @@ function mountMachineStationRoutes(
         res.json({ date, rows: await getMachineReconciliation(date, undefined, station) });
       } catch (e) {
         handleError(res, e, `Gini Flow ${prefix} reconciliation`);
+      }
+    },
+  );
+
+  router.get(
+    `/giniflow/stations/${prefix}/report`,
+    gate,
+    validateQuery(machineReportQuerySchema),
+    async (req, res) => {
+      try {
+        res.json(await getMachineReport(req.query, station));
+      } catch (e) {
+        handleError(res, e, `Gini Flow ${prefix} tests report`);
+      }
+    },
+  );
+
+  router.get(
+    `/giniflow/stations/${prefix}/report/export.xlsx`,
+    gate,
+    validateQuery(machineReportQuerySchema),
+    async (req, res) => {
+      try {
+        const { buffer, fileName } = await machineReportWorkbook(req.query, station, {
+          label: REPORT_LABEL[prefix],
+          prefix,
+        });
+        sendXlsx(res, buffer, fileName);
+      } catch (e) {
+        handleError(res, e, `Gini Flow ${prefix} tests report export`);
       }
     },
   );

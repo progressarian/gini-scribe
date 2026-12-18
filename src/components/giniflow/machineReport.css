@@ -1,0 +1,214 @@
+.gf .mrep {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--white);
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+}
+.gf .mrep-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.gf .mrep-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.gf .mrep-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink3);
+}
+.gf .mrep-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.gf .mrep-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.gf .mrep-filters .fset__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+.gf .mrep-filters .fset__field > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.gf .mrep-tests__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.gf .mrep-tests .fpop__btn {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--bd2);
+  border-radius: 8px;
+}
+.gf .mrep-tests .fpop__btn--on {
+  border-color: var(--blu);
+}
+.gf .mrep-tests .fpop__btn:focus-visible {
+  outline: 2px solid var(--blu);
+  outline-offset: 1px;
+}
+.gf .mrep-tests__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.gf .mrep-filters .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--bd2);
+  border-radius: 8px;
+  color: var(--ink);
+}
+.gf .mrep-filters .sbox {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+.gf .mrep-filters .sbox__input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--bd2);
+  border-radius: 8px;
+  color: var(--ink);
+}
+.gf .mrep-filters .doc-dd__btn:focus-visible,
+.gf .mrep-filters .sbox__input:focus-visible {
+  outline: 2px solid var(--blu);
+  outline-offset: 1px;
+}
+.gf .mrep-filters > .st-btn {
+  height: 36px;
+}
+
+.gf .mrep-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.gf .mrep-body[aria-busy="true"] {
+  opacity: 0.6;
+}
+.gf .mrep-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.gf .mrep-total {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+}
+.gf .mrep-total--main {
+  background: var(--bg);
+}
+.gf .mrep-total dt {
+  font-size: 12px;
+  color: var(--ink2);
+}
+.gf .mrep-total dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.gf .mrep-tablewrap {
+  overflow-x: auto;
+}
+.gf .mrep-table {
+  width: 100%;
+  min-width: 640px;
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.gf .mrep-table th,
+.gf .mrep-table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  color: var(--ink);
+  border-bottom: 1px solid var(--bd);
+}
+.gf .mrep-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  background: var(--bg);
+}
+.gf .mrep-table tbody th {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gf .mrep-nowrap {
+  white-space: nowrap;
+}
+.gf .mrep-name,
+.gf .mrep-muted {
+  display: block;
+}
+.gf .mrep-muted {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink3);
+}
+.gf .mrep-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 32px 20px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--ink2);
+}
+.gf .mrep-state p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .gf .mrep {
+    padding: 12px;
+  }
+  .gf .mrep-filters .fset__field,
+  .gf .mrep-filters .sbox {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .gf .mrep-download {
+    width: 100%;
+    justify-content: center;
+  }
+}
