@@ -853,8 +853,22 @@ const wholeNumber = (label, max) =>
     .min(1, `${label} must be at least 1`)
     .max(max, `${label} can be at most ${max}`);
 
-export const homeCollectionsQuerySchema = z
-  .object({
+const withReportRange = (schema) =>
+  schema
+    .transform((v) => ({
+      ...v,
+      from: v.from || v.to || istToday(),
+      to: v.to || v.from || istToday(),
+    }))
+    .refine((v) => v.from <= v.to, {
+      message: "The start date must be on or before the end date",
+    })
+    .refine((v) => (new Date(v.to) - new Date(v.from)) / 86400000 <= 366, {
+      message: "Choose a range of at most one year",
+    });
+
+export const homeCollectionsQuerySchema = withReportRange(
+  z.object({
     from: HOME_REPORT_DAY.optional(),
     to: HOME_REPORT_DAY.optional(),
     site: z.enum(["home", "ghm", "pending"]).optional(),
@@ -872,16 +886,36 @@ export const homeCollectionsQuerySchema = z
         "collected_asc",
       ])
       .optional(),
-  })
-  .transform((v) => ({
-    ...v,
-    from: v.from || v.to || istToday(),
-    to: v.to || v.from || istToday(),
-  }))
-  .refine((v) => v.from <= v.to, { message: "The start date must be on or before the end date" })
-  .refine((v) => (new Date(v.to) - new Date(v.from)) / 86400000 <= 366, {
-    message: "Choose a range of at most one year",
-  });
+  }),
+);
+
+const realReportDay = HOME_REPORT_DAY.refine(
+  (d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d,
+  "Choose a real date",
+);
+
+export const machineReportQuerySchema = withReportRange(
+  z.object({
+    from: realReportDay.optional(),
+    to: realReportDay.optional(),
+    machine: z
+      .string()
+      .max(400)
+      .transform((text) => [
+        ...new Set(
+          text
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean),
+        ),
+      ])
+      .transform((ids) => (ids.length ? ids : undefined))
+      .optional(),
+    q: z.string().trim().max(100).optional(),
+    page: wholeNumber("Page", 100000).optional(),
+    pageSize: wholeNumber("Page size", 100).optional(),
+  }),
+);
 
 export const giniflowSearchQuerySchema = z.object({
   q: z.string().trim().min(2, "search needs at least 2 characters").max(60),
