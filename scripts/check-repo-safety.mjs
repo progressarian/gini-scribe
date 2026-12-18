@@ -60,6 +60,7 @@ const REVIEWED_WINDOWS_FILES = new Set([
   "lab-bridge/windows/Theme.cs",
   "lab-bridge/windows/installer.nsi",
   "lab-bridge/windows/service.ps1",
+  "scripts/lab-pc-collect-info.ps1",
 ]);
 const ALLOWED_NO_EXTENSION = new Set(["Dockerfile", "Procfile", "LICENSE"]);
 const LIFECYCLE_SCRIPTS = [
