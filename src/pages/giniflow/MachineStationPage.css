@@ -37,8 +37,15 @@
   min-width: 0;
 }
 .mroom__icon {
-  font-size: 13px;
-  line-height: 1;
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: #2563eb;
+}
+.mc-machine {
+  margin-right: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink, #0f172a);
 }
 .mroom__mname {
   font-weight: 600;
@@ -450,4 +457,141 @@
 }
 .gf .scroll[hidden] {
   display: none;
+}
+
+.gf .mroom__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: var(--white);
+  border-bottom: 1px solid var(--bd);
+}
+.gf .mroom__bar-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gf .mroom__bar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--nv);
+}
+.gf .mroom__bar-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+}
+.gf .mroom__bar-title {
+  margin: 0;
+  font-family: var(--fb);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.gf .mroom__bar-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink3);
+}
+.gf .mroom__bar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gf .mroom__bar .sbox {
+  width: 240px;
+}
+.gf .mroom__bar .sbox__input {
+  width: 100%;
+  height: 32px;
+}
+.gf .mroom__bar .sd-filter__picker {
+  display: flex;
+  align-items: center;
+}
+.gf .mroom__bar .sd-filter__picker > div {
+  flex: 1;
+  height: auto;
+}
+.gf .mroom__bar .sd-filter {
+  width: 190px;
+  min-width: 0;
+  height: 32px;
+}
+.gf .mroom__live,
+.gf .mroom__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--r);
+}
+.gf .mroom__live {
+  font-weight: 500;
+  color: var(--ink2);
+  background: var(--bg);
+}
+.gf .mroom__live.is-stale {
+  color: var(--amb);
+  background: var(--amb-l);
+}
+.gf .mroom__back {
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--white);
+  border: 1px solid var(--bd2);
+  transition: background 0.15s;
+}
+.gf .mroom__back:hover {
+  background: var(--bg);
+}
+.gf .mroom__back:focus-visible {
+  outline: 2px solid var(--blu);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .gf .mroom__bar {
+    gap: 6px;
+  }
+  .gf .mroom__bar-id {
+    flex: 1 1 0;
+  }
+  .gf .mroom__bar-tools {
+    display: contents;
+  }
+  .gf .mroom__bar .sbox {
+    order: 1;
+    flex: 1 1 100%;
+  }
+  .gf .mroom__bar .sd-filter {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 180px;
+  }
+  .gf .mroom__live {
+    order: 3;
+  }
 }

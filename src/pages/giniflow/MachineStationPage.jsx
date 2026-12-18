@@ -1,5 +1,26 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  Activity,
+  ArrowLeft,
+  ChartColumn,
+  Check,
+  CircleCheck,
+  CircleHelp,
+  CirclePause,
+  FileText,
+  FileUp,
+  Hourglass,
+  ListTodo,
+  Play,
+  Plus,
+  Printer,
+  RefreshCw,
+  Search,
+  Trash2,
+  Undo2,
+  Upload,
+} from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as C, hasCapability } from "../../../shared/permissions.js";
 import {
@@ -41,6 +62,9 @@ import StationDateFilter, {
   onDay,
 } from "../../components/giniflow/StationDateFilter";
 import useStationDate from "../../hooks/useStationDate";
+import Ico from "../../components/giniflow/Ico";
+import SearchBox from "../../components/ui/SearchBox";
+import MachineIcon from "../../components/giniflow/MachineIcon";
 import "./MachineStationPage.css";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
@@ -100,6 +124,24 @@ const waitLabel = (m) =>
       ? `${m.waitMinutes}m wait`
       : "free now";
 
+const STAGE_ICONS = {
+  ordered: Hourglass,
+  in_progress: Play,
+  done: CircleCheck,
+  reported: Upload,
+};
+
+const ACTION_ICONS = { in_progress: Play, done: Check, reported: Upload };
+
+function StageAction({ action }) {
+  const icon = ACTION_ICONS[action.to];
+  return (
+    <>
+      {icon && <Ico as={icon} />} {action.label}
+    </>
+  );
+}
+
 function TestCard({ order, onAdvance, onOpen, busy }) {
   const { data: catalogue = [] } = useMachines(useStation());
   const mins = minutesSince(order.since);
@@ -117,9 +159,14 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
             <RecentConsultChip recent={order.recentConsult} />
           </span>
           <span className="mc-meta">
+            {machine && (
+              <span className="mc-machine">
+                <MachineIcon id={machine.id} /> {machine.name}
+              </span>
+            )}
             {[
+              !machine && order.tests.join(" · "),
               order.age && order.sex ? `${order.age}${order.sex[0]}` : order.age,
-              machine ? `${machine.icon} ${machine.name}` : order.tests.join(" · "),
               order.orderedBy && `by ${order.orderedBy}`,
               clock(order.orderedAt),
             ]
@@ -127,7 +174,11 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
               .join(" · ")}
           </span>
           <TeamNote note={order.teamNote} />
-          {order.blockedReason && <span className="mc-blocked">⏸ {order.blockedReason}</span>}
+          {order.blockedReason && (
+            <span className="mc-blocked">
+              <Ico as={CirclePause} /> {order.blockedReason}
+            </span>
+          )}
         </span>
         <span className="mc-right">
           <span className={`sp ${MACHINE_RUNGS.find((r) => r.key === order.stage)?.pill || ""}`}>
@@ -144,7 +195,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
           disabled={busy}
           onClick={() => onAdvance(order, order.nextAction.to)}
         >
-          {order.nextAction.label}
+          <StageAction action={order.nextAction} />
         </button>
       )}
     </div>
@@ -212,7 +263,7 @@ function TestPane({
           </div>
           <div className="dp-acts">
             <button className="rbtn" type="button" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} /> Back
             </button>
             {siblings.length > 1 ? (
               <div className="mroom__switch" role="group" aria-label="This patient's tests">
@@ -226,14 +277,16 @@ function TestPane({
                       aria-pressed={s.orderId === order.orderId}
                       onClick={() => onSwitch(s.orderId)}
                     >
-                      {m ? `${m.icon} ${m.name}` : s.machine}
+                      {m && <MachineIcon id={m.id} />}
+                      {m ? m.name : s.machine}
                     </button>
                   );
                 })}
               </div>
             ) : (
               <span className="sp sp-process">
-                {machine ? `${machine.icon} ${machine.name}` : "Machine test"}
+                {machine && <MachineIcon id={machine.id} />}{" "}
+                {machine ? machine.name : "Machine test"}
               </span>
             )}
           </div>
@@ -247,8 +300,7 @@ function TestPane({
                 {order.steps.map((step, i) => (
                   <span key={step.name}>
                     <span className={`step step-${step.state}`}>
-                      {step.name}
-                      {step.state === "done" ? " ✓" : ""}
+                      {step.name} {step.state === "done" && <Ico as={Check} size={12} />}
                     </span>
                     {i < order.steps.length - 1 && <span className="step-arr">›</span>}
                   </span>
@@ -265,7 +317,9 @@ function TestPane({
               {order.cancelHeld ? (
                 <CancelHeldBadge />
               ) : order.blockedReason ? (
-                <div className="dp-hint lab-blocked">⏸ {order.blockedReason}</div>
+                <div className="dp-hint lab-blocked">
+                  <Ico as={CirclePause} /> {order.blockedReason}
+                </div>
               ) : order.nextAction ? (
                 <>
                   <div className="dp-hint">
@@ -277,12 +331,13 @@ function TestPane({
                     disabled={busy}
                     onClick={() => onAdvance(order, order.nextAction.to)}
                   >
-                    {order.nextAction.label}
+                    <StageAction action={order.nextAction} />
                   </button>
                 </>
               ) : (
                 <div className="dp-hint">
-                  ✓ Report filed — this patient reads “Results ready” on every dashboard.
+                  <Ico as={CircleCheck} /> Report filed — this patient reads “Results ready” on
+                  every dashboard.
                 </div>
               )}
               {order.stage === "in_progress" && (
@@ -292,7 +347,7 @@ function TestPane({
                   disabled={busy}
                   onClick={() => onCancelStart(order)}
                 >
-                  ↩ Cancel start — free the patient for other stations
+                  <Ico as={Undo2} /> Cancel start — free the patient for other stations
                 </button>
               )}
               {canCancelTest && order.canCancel && (
@@ -334,7 +389,7 @@ function TestPane({
                     disabled={!order.reportDocId}
                     onClick={() => onView(order)}
                   >
-                    📄 View report
+                    <Ico as={FileText} /> View report
                   </button>
                   {canUpload && (
                     <button
@@ -343,7 +398,8 @@ function TestPane({
                       disabled={busy}
                       onClick={() => setReplacing((v) => !v)}
                     >
-                      {replacing ? "Cancel replace" : "🔄 Replace report"}
+                      {!replacing && <Ico as={RefreshCw} />}{" "}
+                      {replacing ? "Cancel replace" : "Replace report"}
                     </button>
                   )}
                   {canRemoveReport && (
@@ -353,7 +409,7 @@ function TestPane({
                       disabled={busy || extras.length > 0}
                       onClick={() => onRemoveReport(order)}
                     >
-                      🗑 Remove report
+                      <Ico as={Trash2} /> Remove report
                     </button>
                   )}
                 </div>
@@ -365,7 +421,7 @@ function TestPane({
                         className="st-btn st-btn-g"
                         onClick={() => onViewDoc(rep.docId)}
                       >
-                        📄 View report {i + 2}
+                        <Ico as={FileText} /> View report {i + 2}
                       </button>
                       {canRemoveReport && (
                         <button
@@ -374,7 +430,7 @@ function TestPane({
                           disabled={busy}
                           onClick={() => onRemoveExtra(order, rep.docId)}
                         >
-                          🗑 Remove report {i + 2}
+                          <Ico as={Trash2} /> Remove report {i + 2}
                         </button>
                       )}
                     </div>
@@ -399,7 +455,7 @@ function TestPane({
                       disabled={busy}
                       onClick={() => extraRef.current?.click()}
                     >
-                      ➕ Add another X-ray report
+                      <Ico as={Plus} /> Add another X-ray report
                     </button>
                   </>
                 )}
@@ -415,8 +471,9 @@ function TestPane({
               <div className="dp-sec">
                 <div className="dp-sec-title">Report</div>
                 <div className="dp-hint">
-                  🤝 The {machine?.name} trace is printed at the machine and handed to the patient —
-                  there is nothing to file here. Marking the test done is the whole record.
+                  <Ico as={Printer} /> The {machine?.name} trace is printed at the machine and
+                  handed to the patient — there is nothing to file here. Marking the test done is
+                  the whole record.
                 </div>
               </div>
             )}
@@ -446,7 +503,9 @@ function TestPane({
                   disabled={busy}
                   onClick={() => fileRef.current?.click()}
                 >
-                  <div className="ua-ico">📄</div>
+                  <div className="ua-ico">
+                    <Ico as={FileUp} size={28} />
+                  </div>
                   <div className="ua-t">Tap or drop the report here</div>
                   <div className="ua-s">PDF · DOCX · JPG · PNG · Max 5MB</div>
                 </button>
@@ -522,7 +581,7 @@ function AddTest({ onAdded, busy }) {
                         onAdded(
                           r.alreadyThere
                             ? `${picked.name} already has a ${m.name} waiting`
-                            : `✓ ${m.name} added for ${picked.name} — send them to reception to pay`,
+                            : `${m.name} added for ${picked.name} — send them to reception to pay`,
                         );
                         setPicked(null);
                         setQ("");
@@ -534,7 +593,7 @@ function AddTest({ onAdded, busy }) {
                   )
                 }
               >
-                {m.icon} {m.name}
+                <MachineIcon id={m.id} /> {m.name}
               </button>
             ))}
           </div>
@@ -725,8 +784,8 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             r.unchanged
               ? `${order.name} was already past that step`
               : to === "reported"
-                ? `📤 ${order.name}'s report filed — the MO has been told`
-                : `✓ ${order.name} — ${to.replace(/_/g, " ")}`,
+                ? `${order.name}'s report filed — the MO has been told`
+                : `${order.name} — ${to.replace(/_/g, " ")}`,
           ),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not update — nothing was changed"),
@@ -741,7 +800,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           showToast(
             r.unchanged
               ? `${order.name}'s test had already moved on`
-              : `↩ ${order.name} — start cancelled, other stations can call them`,
+              : `${order.name} — start cancelled, other stations can call them`,
           ),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not update — nothing was changed"),
@@ -756,7 +815,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           done();
           setOpenId(null);
           showToast(
-            cancelledText(`✕ ${order.tests.join(", ")} cancelled for ${order.name}`, r),
+            cancelledText(`${order.tests.join(", ")} cancelled for ${order.name}`, r),
             cancelledToastMs(r),
           );
         },
@@ -770,7 +829,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     upload.mutate(
       { orderId: order.orderId, file, confirmAdditional: replacing },
       {
-        onSuccess: () => showToast(`📤 ${order.name}'s report ${replacing ? "replaced" : "filed"}`),
+        onSuccess: () => showToast(`${order.name}'s report ${replacing ? "replaced" : "filed"}`),
         onError: (e) => showToast(e?.response?.data?.error || "Upload failed"),
       },
     );
@@ -789,14 +848,14 @@ export default function MachineStationPage({ station = "machine", label = "Machi
         return;
       }
     }
-    showToast(`📤 ${added} more report${added === 1 ? "" : "s"} added for ${order.name}`);
+    showToast(`${added} more report${added === 1 ? "" : "s"} added for ${order.name}`);
   };
 
   const onRemoveExtra = (order, docId) =>
     removeExtra.mutate(
       { orderId: order.orderId, docId },
       {
-        onSuccess: () => showToast(`🗑 Report removed from ${order.name}'s chart`),
+        onSuccess: () => showToast(`Report removed from ${order.name}'s chart`),
         onError: (e) => showToast(e?.response?.data?.error || "Could not remove that report"),
       },
     );
@@ -805,7 +864,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     removeReport.mutate(
       { orderId: order.orderId },
       {
-        onSuccess: () => showToast(`🗑 ${order.name}'s report removed — the test is open again`),
+        onSuccess: () => showToast(`${order.name}'s report removed — the test is open again`),
         onError: (e) => showToast(e?.response?.data?.error || "Could not remove that report"),
       },
     );
@@ -814,37 +873,39 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     <StationContext.Provider value={station}>
       <div className="gf mroom">
         <StationNotice station={station} />
-        <div className="rail">
-          <div className="rl">{label}</div>
-          <div className="rsep" />
-          <span className="rail-title">
-            {catalogue.map((m) => m.name).join(" · ") || label} ·{" "}
-            {new Date(`${date || today}T00:00:00`).toLocaleDateString("en-IN", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-            })}
-          </span>
-          <div className="rr">
+        <header className="mroom__bar">
+          <div className="mroom__bar-id">
+            <span className="mroom__bar-icon">
+              {catalogue.length === 1 ? (
+                <MachineIcon id={catalogue[0].id} size={16} />
+              ) : (
+                <Ico as={Activity} size={16} />
+              )}
+            </span>
+            <div className="mroom__bar-text">
+              <h1 className="mroom__bar-title">{label}</h1>
+              <p className="mroom__bar-sub">{catalogue.map((m) => m.name).join(" · ")}</p>
+            </div>
+          </div>
+          <div className="mroom__bar-tools">
             {!showReport && (
               <>
-                <input
-                  className="rail-search"
-                  type="search"
+                <SearchBox
                   value={search}
-                  placeholder="Search name, file no, test…"
-                  aria-label={`Search machine tests ${onDay(date)}`}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={setSearch}
+                  label={`Search machine tests ${onDay(date)}`}
+                  placeholder="Search name, file no or test"
+                  alwaysOpen
                 />
                 <StationDateFilter date={date} today={today} onDate={setDate} inline />
               </>
             )}
-            <LiveBadge live={live} className="tr-live" />
-            <a className="rbtn" href="/giniflow/stations">
-              ← Stations
-            </a>
+            <LiveBadge live={live} className="mroom__live" />
+            <Link className="mroom__back" to="/giniflow/stations">
+              <Ico as={ArrowLeft} /> Stations
+            </Link>
           </div>
-        </div>
+        </header>
 
         {!showReport && <StationPastDayBanner date={date} onToday={() => setDate("")} />}
         <div className="st-tabs mroom__tabs" role="tablist" aria-label={label}>
@@ -855,7 +916,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             className={`st-tab${showReport ? "" : " on"}`}
             onClick={() => openView("queue")}
           >
-            Queue
+            <Ico as={ListTodo} /> Queue
           </button>
           <button
             type="button"
@@ -864,7 +925,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             className={`st-tab${showReport ? " on" : ""}`}
             onClick={() => openView("report")}
           >
-            Report
+            <Ico as={ChartColumn} /> Report
           </button>
         </div>
         {showReport && (
@@ -889,13 +950,19 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                   onClick={() => setMachineFilter(machineFilter === m.id ? null : m.id)}
                 >
                   <span className="mroom__top">
-                    <span className="mroom__icon" aria-hidden="true">
-                      {m.icon}
+                    <span className="mroom__icon">
+                      <MachineIcon id={m.id} size={18} />
                     </span>
                     <span className="mroom__mname">{m.name}</span>
                   </span>
                   <span className={`mroom__busy${m.onIt ? " is-busy" : ""}`}>
-                    {m.onIt ? `▶ ${m.onIt.name}` : waitLabel(m)}
+                    {m.onIt ? (
+                      <>
+                        <Ico as={Play} size={11} /> {m.onIt.name}
+                      </>
+                    ) : (
+                      waitLabel(m)
+                    )}
                   </span>
                   <span className="mroom__queue">
                     {m.total ? `${m.waiting} waiting · ${m.total} today` : "nothing today"}
@@ -952,7 +1019,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
             {!isLoading && running.length > 0 && (
               <div className="mroom__now">
                 <div className="grp-lbl">
-                  ▶️ On the machine now
+                  <Ico as={Play} /> On the machine now
                   <span className="grp-split">{running.length}</span>
                 </div>
                 <div className="mroom__now-grid">
@@ -961,7 +1028,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                     .map((m) => (
                       <section key={m.id} className="mroom__now-machine">
                         <h2 className="sq-gh">
-                          {m.icon} {m.name}
+                          <MachineIcon id={m.id} /> {m.name}
                           <span className="sq-count">{m.fullName}</span>
                         </h2>
                         <div className="mroom__list">
@@ -989,7 +1056,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
               <div className="ar-split mroom__split">
                 <div className="ar-col">
                   <div className="grp-lbl">
-                    ⏳ Pending
+                    <Ico as={Hourglass} /> Pending
                     <span className="grp-split">{openTotal}</span>
                   </div>
                   {/* Grouped by MACHINE, not by stage — the machine is the category
@@ -1020,10 +1087,16 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                                 >
                                   ▸
                                 </span>
-                                {m.icon} {m.name}
+                                <MachineIcon id={m.id} /> {m.name}
                                 <span className="sq-count">
-                                  {m.onIt ? `▶ ${m.onIt.name}` : waitLabel(m)} ·{" "}
-                                  {mine.filter((o) => o.stage !== "reported").length} open
+                                  {m.onIt ? (
+                                    <>
+                                      <Ico as={Play} size={11} /> {m.onIt.name}
+                                    </>
+                                  ) : (
+                                    waitLabel(m)
+                                  )}{" "}
+                                  · {mine.filter((o) => o.stage !== "reported").length} open
                                 </span>
                               </button>
                             </h2>
@@ -1044,7 +1117,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                                 return (
                                   <div key={rung.key} className="mroom__sub">
                                     <div className="grp-lbl grp-sub">
-                                      {rung.sectionLabel}
+                                      <Ico as={STAGE_ICONS[rung.key]} /> {rung.sectionLabel}
                                       <span className="grp-split">{rows.length}</span>
                                     </div>
                                     <div className="mroom__list">
@@ -1077,7 +1150,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                   {unassigned.length > 0 && (
                     <div className="mroom__stage">
                       <h2 className="sq-gh">
-                        ❓ Not matched to a machine
+                        <Ico as={CircleHelp} /> Not matched to a machine
                         <span className="sq-count">{unassigned.length}</span>
                       </h2>
                       <div className="grp-hint">
@@ -1106,7 +1179,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                   {awaitingReport.length > 0 && (
                     <div className="mroom__stage">
                       <div className="grp-lbl">
-                        {doneRung.sectionLabel}
+                        <Ico as={STAGE_ICONS[doneRung.key]} /> {doneRung.sectionLabel}
                         <span className="grp-split">{awaitingReport.length}</span>
                       </div>
                       <div className="mroom__list">
@@ -1134,7 +1207,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                       <span className={`sq-chev${showDone ? " open" : ""}`} aria-hidden="true">
                         ▸
                       </span>
-                      ✅ Done today
+                      <Ico as={CircleCheck} /> Done today
                     </button>
                     <span className="grp-split">{doneToday.length}</span>
                   </div>
@@ -1200,7 +1273,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                                     const name = machineFor(catalogue, m.id)?.name || m.id;
                                     return (
                                       <span key={m.id} className="pc-test">
-                                        {`${machineFor(catalogue, m.id)?.icon || ""} ${name}`}
+                                        <MachineIcon id={m.id} /> {name}
                                         {m.docId && (
                                           <button
                                             type="button"
@@ -1215,7 +1288,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                                               })
                                             }
                                           >
-                                            🔍
+                                            <Ico as={Search} size={12} />
                                           </button>
                                         )}
                                       </span>
@@ -1224,7 +1297,9 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                                 </div>
                               </div>
                               <div className="pc-r">
-                                <div className="sp sp-done">✓ {r.machines.length} done</div>
+                                <div className="sp sp-done">
+                                  <Ico as={Check} /> {r.machines.length} done
+                                </div>
                                 <div className="pc-tlbl">reported {clock(r.at)}</div>
                                 <div className="hr-where">
                                   <div className={`sp ${r.gone ? "sp-process" : "sp-ready"}`}>
