@@ -1,3 +1,4 @@
+import MachineIcon from "./MachineIcon";
 import { useEffect, useId, useState } from "react";
 import { Download } from "lucide-react";
 import DatePicker from "../DatePicker";
@@ -53,7 +54,7 @@ function Totals({ summary }) {
       {machines.map((m) => (
         <div key={m.id} className="mrep-total">
           <dt>
-            <span aria-hidden="true">{m.icon}</span> {m.name}
+            <MachineIcon id={m.id} /> {m.name}
           </dt>
           <dd>{fmt(m.tests)}</dd>
         </div>
