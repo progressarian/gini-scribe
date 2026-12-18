@@ -1,11 +1,11 @@
-.labset {
+.secset {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 
-.labset__side {
+.secset__side {
   position: sticky;
   top: 16px;
   display: flex;
@@ -17,13 +17,13 @@
   border-radius: 8px;
 }
 
-.labset__group {
+.secset__group {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.labset__grouptitle {
+.secset__grouptitle {
   padding: 0 8px 4px;
   font-size: 12px;
   font-weight: 700;
@@ -32,7 +32,7 @@
   letter-spacing: 0.04em;
 }
 
-.labset__link {
+.secset__link {
   padding: 8px;
   border-radius: 6px;
   font-size: 14px;
@@ -41,32 +41,32 @@
   text-decoration: none;
 }
 
-.labset__link:hover {
+.secset__link:hover {
   background: #f2f5f8;
 }
 
-.labset__link:focus-visible {
+.secset__link:focus-visible {
   outline: 2px solid #009e8c;
   outline-offset: 1px;
 }
 
-.labset__link--on {
+.secset__link--on {
   background: #e6f6f4;
   color: #007a6c;
 }
 
-.labset__main {
+.secset__main {
   display: grid;
   gap: 24px;
   min-width: 0;
 }
 
 @media (max-width: 900px) {
-  .labset {
+  .secset {
     grid-template-columns: 1fr;
   }
 
-  .labset__side {
+  .secset__side {
     position: static;
     flex-direction: row;
     flex-wrap: wrap;

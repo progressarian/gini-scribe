@@ -1,4 +1,3 @@
-import { Navigate, NavLink, useParams } from "react-router-dom";
 import { useLabelSettings } from "../../queries/hooks/useLabLabels";
 import LabelSettingsCard from "../../components/labLabels/LabelSettingsCard";
 import SampleTypesCard from "../../components/labLabels/SampleTypesCard";
@@ -10,12 +9,12 @@ import ModelsCard from "../../components/labAnalyzers/ModelsCard";
 import AnalyzerCodesCard from "../../components/labAnalyzers/AnalyzerCodesCard";
 import CoverageCard from "../../components/labAnalyzers/CoverageCard";
 import AnalyzerSetupFrame from "../labAnalyzers/AnalyzerSetupFrame";
+import SectionedSettings from "../../components/settings/SectionedSettings";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "../billing/billing.css";
 import "../billing/billingUi.css";
 import "../billing/discounts.css";
-import "./LabSettingsPage.css";
 
 function LabelSetup({ children }) {
   const { data: settings, isLoading, isError, refetch } = useLabelSettings();
@@ -100,34 +99,13 @@ export const LAB_SETTINGS_GROUPS = [
   },
 ];
 
-const SECTIONS = LAB_SETTINGS_GROUPS.flatMap((group) => group.sections);
-
 export default function LabSettingsPage() {
-  const { section } = useParams();
-  const current = SECTIONS.find((s) => s.key === section);
-  if (!current) return <Navigate to={`/settings/lab/${SECTIONS[0].key}`} replace />;
-  const Section = current.render;
   return (
-    <div className="flow-root fset bill-ui labset">
-      <nav className="labset__side" aria-label="Lab settings">
-        {LAB_SETTINGS_GROUPS.map((group) => (
-          <div key={group.title} className="labset__group">
-            <div className="labset__grouptitle">{group.title}</div>
-            {group.sections.map((s) => (
-              <NavLink
-                key={s.key}
-                to={`/settings/lab/${s.key}`}
-                className={({ isActive }) => `labset__link${isActive ? " labset__link--on" : ""}`}
-              >
-                {s.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <section className="labset__main" aria-label={current.label}>
-        <Section key={current.key} />
-      </section>
-    </div>
+    <SectionedSettings
+      groups={LAB_SETTINGS_GROUPS}
+      basePath="/settings/lab"
+      label="Lab settings"
+      className="flow-root fset bill-ui"
+    />
   );
 }

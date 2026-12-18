@@ -2428,6 +2428,11 @@ export const appServiceRequestSchema = z.strictObject({
   patientId: z.number().int().positive(),
   serviceId: z.string().min(1).max(40),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  optionId: z.number().int().positive().nullish(),
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date")
+    .nullish(),
 });
 
 export const appServiceDateSchema = z.strictObject({
@@ -2488,6 +2493,27 @@ export const appOfferCreateSchema = z.strictObject({
   is_active: appOfferFields.is_active.default(false),
 });
 export const appOfferUpdateSchema = z.strictObject(appOfferFields).partial();
+
+const appServiceOptionFields = {
+  parent_id: z.number().int().positive().nullish(),
+  name: z.string().trim().min(1, "Give the option a name").max(120),
+  description: z.string().trim().max(300).nullish(),
+  plan: z.enum(["group", "single", "package"]),
+  sessions: z.number().int().min(1).max(365).nullish(),
+  price: z.number().min(0).max(1000000).nullish(),
+  service_item_id: z.number().int().positive().nullish(),
+  sort_order: z.number().int().min(0).max(10000),
+  is_active: z.boolean(),
+};
+
+export const appServiceOptionCreateSchema = z.strictObject({
+  ...appServiceOptionFields,
+  service_id: z.enum(["xray", "mri", "ct", "machine", "physio", "homecare"]),
+  plan: appServiceOptionFields.plan.default("single"),
+  sort_order: appServiceOptionFields.sort_order.default(0),
+  is_active: appServiceOptionFields.is_active.default(false),
+});
+export const appServiceOptionUpdateSchema = z.strictObject(appServiceOptionFields).partial();
 
 const labLabelStamp = z.string().min(1, "Reload the page and try again");
 const labSampleTypeFields = {

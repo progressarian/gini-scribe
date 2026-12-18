@@ -28,6 +28,7 @@ import {
   createServiceRequest,
   listForPatient as serviceRequestsFor,
 } from "../services/patientApp/serviceRequests.js";
+import { catalogFor as serviceCatalogFor } from "../services/patientApp/serviceOptions.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
@@ -149,16 +150,31 @@ router.post(
     try {
       const id = await authorizeAppPatient(req, res, req.body.patientId);
       if (!id) return;
-      res
-        .status(201)
-        .json(
-          await createServiceRequest(id, { serviceId: req.body.serviceId, date: req.body.date }),
-        );
+      res.status(201).json(
+        await createServiceRequest(id, {
+          serviceId: req.body.serviceId,
+          date: req.body.date,
+          optionId: req.body.optionId ?? null,
+          endDate: req.body.endDate ?? null,
+        }),
+      );
     } catch (e) {
       sendError(res, e, "Patient service request");
     }
   },
 );
+
+// What the patient can pick inside each service (which X-ray, physio package,
+// kind of home care), priced for this patient's category.
+router.get("/patient/app/service-catalog/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json({ services: await serviceCatalogFor(id) });
+  } catch (e) {
+    sendError(res, e, "Patient service catalogue");
+  }
+});
 
 router.get("/patient/app/service-requests/:patientId", async (req, res) => {
   try {

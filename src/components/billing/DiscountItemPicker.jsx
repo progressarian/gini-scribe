@@ -2,7 +2,12 @@ import { useId, useState } from "react";
 import { useBillingItems } from "../../queries/hooks/useBillingMaster";
 import { rupees } from "./format";
 
-export default function DiscountItemPicker({ label, chosenIds = [], onPick }) {
+export default function DiscountItemPicker({
+  label,
+  chosenIds = [],
+  onPick,
+  placeholder = "e.g. HbA1c or LAB-HBA1C",
+}) {
   const [q, setQ] = useState("");
   const id = useId();
   const needle = q.trim();
@@ -17,7 +22,7 @@ export default function DiscountItemPicker({ label, chosenIds = [], onPick }) {
           id={id}
           type="search"
           className="jb-assign"
-          placeholder="e.g. HbA1c or LAB-HBA1C"
+          placeholder={placeholder}
           maxLength={100}
           value={q}
           onChange={(e) => setQ(e.target.value)}

@@ -33,6 +33,18 @@ const teamsFor = (doctor) => [
   ...(hasCapability(doctor, CAP.APP_DATE_LAB_DECIDE) ? ["lab"] : []),
 ];
 
+// "Home care — Nursing at home · Injection, package 2027-03-12 → 2027-03-20, ₹4500"
+const requestSummary = (r) =>
+  [
+    r.option_name ? `${r.service_name} — ${r.option_name}` : r.service_name,
+    r.plan === "package" && r.end_date
+      ? `package ${r.requested_day} → ${String(r.end_date).slice(0, 10)}`
+      : null,
+    r.quoted_price != null ? `₹${Number(r.quoted_price)}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 const VISIT_TYPE = { doctor: "Follow-Up", test: "Investigation", therapy: "OPD" };
 
 const sendError = (res, e, label) =>
@@ -71,6 +83,12 @@ router.get("/service-requests", async (req, res) => {
         service: req.query.service || null,
         q: req.query.q || null,
         team,
+        category: req.query.category || null,
+        plan: req.query.plan || null,
+        from: req.query.from || null,
+        to: req.query.to || null,
+        sort: req.query.sort || null,
+        dir: req.query.dir || "asc",
       }),
     });
   } catch (e) {
@@ -108,7 +126,7 @@ router.post("/service-requests/:id/accept", validate(serviceAcceptSchema), async
             appointment_type: "Physical",
             booking_source: "App",
             booked_by_name: fromAppActor(actor).name,
-            notes: [`App request: ${request.service_name}`, note].filter(Boolean).join(". "),
+            notes: [`App request: ${requestSummary(request)}`, note].filter(Boolean).join(". "),
             allow_duplicate: req.body.allow_duplicate === true,
           },
           { appServiceRequest: true },

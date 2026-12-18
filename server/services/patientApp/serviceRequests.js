@@ -5,6 +5,7 @@
 // approve that change, the same way a visit date change works.
 import pool from "../../config/db.js";
 import { indiaToday } from "../billing/categoryResolver.js";
+import { optionForRequest } from "./serviceOptions.js";
 
 export const STATUSES = ["pending", "accepted", "declined", "cancelled"];
 export const TEAMS = ["desk", "lab"];
@@ -28,6 +29,7 @@ export const SERVICES = {
   xray: { name: "X-ray", category: "test" },
   mri: { name: "MRI scan", category: "test" },
   ct: { name: "CT scan", category: "test" },
+  machine: { name: "Machine tests", category: "test" },
   physio: { name: "Physiotherapy", category: "therapy" },
   diet: { name: "Dietitian", category: "therapy" },
   homecare: { name: "Home care", category: "therapy" },
@@ -35,6 +37,20 @@ export const SERVICES = {
 
 export const teamOf = (category) => (category === "test" ? "lab" : "desk");
 const TEAM_SQL = "CASE WHEN r.category = 'test' THEN 'lab' ELSE 'desk' END";
+
+export const PLANS = ["single", "package"];
+
+// What the staff list can be ordered by; anything else falls back to the
+// default "needs an answer first" order.
+const SORTS = {
+  patient: "lower(p.name)",
+  service: "lower(r.service_name), lower(r.option_name)",
+  requested_date: "r.requested_date",
+  created_at: "r.created_at",
+  status: "r.status",
+};
+const DEFAULT_ORDER = `(r.status = 'pending' OR r.new_date IS NOT NULL) DESC,
+            r.requested_date, r.created_at DESC`;
 
 export const servicesFor = (team) =>
   Object.entries(SERVICES)
@@ -83,7 +99,9 @@ const PATIENT_SQL = `
          r.review_note, r.change_note, r.decided_at, r.change_asked_at, r.created_at,
          r.appointment_id, COALESCE(a.doctor_name, r.doctor_name) AS doctor_name,
          COALESCE(a.time_slot, r.time_slot) AS time_slot,
-         a.appointment_date::text AS booked_date, a.status AS booking_status
+         a.appointment_date::text AS booked_date, a.status AS booking_status,
+         r.option_id, r.option_name, r.plan, r.end_date::text AS end_date,
+         r.quoted_price::float8 AS quoted_price
     FROM app_service_requests r
     LEFT JOIN appointments a ON a.id = r.appointment_id
    WHERE r.patient_id = $1`;
@@ -102,16 +120,47 @@ async function patientRequest(patientId, id, db) {
   return rows[0];
 }
 
-export async function createServiceRequest(patientId, { serviceId, date }, db = pool) {
+// A package runs from the asked-for day to an end day inside the same window;
+// a single day never carries one.
+function checkEndDate(plan, date, endDate) {
+  if (plan !== "package") {
+    if (endDate) throw fail(400, "Only a package has an end date.");
+    return null;
+  }
+  if (!endDate) throw fail(400, "Choose when the package ends.");
+  checkServiceDate(endDate);
+  if (endDate < date) throw fail(400, "The end date must be on or after the start date.");
+  return endDate;
+}
+
+export async function createServiceRequest(
+  patientId,
+  { serviceId, date, optionId = null, endDate = null },
+  db = pool,
+) {
   const service = SERVICES[serviceId];
   if (!service) throw fail(400, "This service can't be requested in the app.");
   checkServiceDate(date);
+  const option = await optionForRequest(serviceId, optionId, patientId, db);
+  const end = checkEndDate(option?.plan, date, endDate);
   try {
     const { rows } = await db.query(
       `INSERT INTO app_service_requests (patient_id, service_id, service_name, category,
-                                         requested_date)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [patientId, serviceId, service.name, service.category, date],
+                                         requested_date, option_id, option_name, plan,
+                                         end_date, quoted_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        patientId,
+        serviceId,
+        service.name,
+        service.category,
+        date,
+        option?.id ?? null,
+        option?.name ?? null,
+        option?.plan ?? null,
+        end,
+        option?.price ?? null,
+      ],
     );
     return patientRequest(patientId, rows[0].id, db);
   } catch (e) {
@@ -123,11 +172,14 @@ export async function createServiceRequest(patientId, { serviceId, date }, db = 
 
 // Before staff accept, the date simply changes. After, it waits in new_date
 // for approval, so the booking on /ghm never moves without the team knowing.
+// A package keeps its length: its end day moves by as many days as its start.
 export async function changeServiceDate(patientId, id, date, db = pool) {
   checkServiceDate(date);
   const { rows } = await db.query(
     `UPDATE app_service_requests
-        SET requested_date = CASE WHEN status = 'pending' THEN $3::date ELSE requested_date END,
+        SET end_date = CASE WHEN status = 'pending' AND end_date IS NOT NULL
+                            THEN end_date + ($3::date - requested_date) ELSE end_date END,
+            requested_date = CASE WHEN status = 'pending' THEN $3::date ELSE requested_date END,
             new_date = CASE
               WHEN status = 'pending' OR $3::date = requested_date THEN NULL
               ELSE $3::date END,
@@ -167,6 +219,8 @@ const STAFF_SQL = `
          COALESCE(a.doctor_name, r.doctor_name) AS doctor_name,
          COALESCE(a.time_slot, r.time_slot) AS time_slot,
          a.appointment_date::text AS booked_date, a.status AS booking_status,
+         r.option_id, r.option_name, r.plan, r.end_date::text AS end_date,
+         r.quoted_price::float8 AS quoted_price,
          p.name AS patient_name, p.file_no, p.phone
     FROM app_service_requests r
     JOIN patients p ON p.id = r.patient_id
@@ -180,20 +234,43 @@ const STAFF_SQL = `
           OR p.name ILIKE '%' || $3 || '%'
           OR p.file_no ILIKE '%' || $3 || '%'
           OR p.phone ILIKE '%' || $3 || '%')
-   ORDER BY (r.status = 'pending' OR r.new_date IS NOT NULL) DESC,
-            r.requested_date, r.created_at DESC
-   LIMIT ${LIST_LIMIT}`;
+     AND ($5::text IS NULL OR r.category = $5)
+     AND ($6::text IS NULL OR r.plan = $6)
+     AND ($7::date IS NULL OR r.requested_date >= $7::date)
+     AND ($8::date IS NULL OR r.requested_date <= $8::date)`;
 
 export async function listServiceRequests(
-  { status = null, service = null, q = null, team = "desk" },
+  {
+    status = null,
+    service = null,
+    q = null,
+    team = "desk",
+    category = null,
+    plan = null,
+    from = null,
+    to = null,
+    sort = null,
+    dir = "asc",
+  },
   db = pool,
 ) {
   const search = typeof q === "string" && q.trim().length >= 2 ? q.trim().slice(0, 60) : null;
-  const { rows } = await db.query(STAFF_SQL, [
+  const direction = dir === "desc" ? "DESC" : "ASC";
+  const order = SORTS[sort]
+    ? `${SORTS[sort]
+        .split(", ")
+        .map((c) => `${c} ${direction} NULLS LAST`)
+        .join(", ")}, r.id DESC`
+    : DEFAULT_ORDER;
+  const { rows } = await db.query(`${STAFF_SQL} ORDER BY ${order} LIMIT ${LIST_LIMIT}`, [
     STATUSES.includes(status) || status === "change" ? status : null,
     SERVICES[service] ? service : null,
     search,
     TEAMS.includes(team) ? team : "desk",
+    ["doctor", "test", "therapy"].includes(category) ? category : null,
+    PLANS.includes(plan) ? plan : null,
+    isDay(from) ? from : null,
+    isDay(to) ? to : null,
   ]);
   return rows;
 }
@@ -271,7 +348,9 @@ export async function declineRequest(id, actor, note, db = pool) {
 export async function settleChange(id, newDate, { approved, note = null }, db = pool) {
   const { rows } = await db.query(
     `UPDATE app_service_requests
-        SET requested_date = CASE WHEN $3 THEN new_date ELSE requested_date END,
+        SET end_date = CASE WHEN $3 AND end_date IS NOT NULL
+                            THEN end_date + (new_date - requested_date) ELSE end_date END,
+            requested_date = CASE WHEN $3 THEN new_date ELSE requested_date END,
             new_date = NULL,
             change_note = $4,
             updated_at = NOW()

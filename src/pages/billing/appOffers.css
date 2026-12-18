@@ -2,3 +2,7 @@
   font-size: 12px;
   margin-top: 2px;
 }
+
+.app-offers .app-services__list .flow-table {
+  min-width: 760px;
+}
