@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   useAppOffers,
   useDeleteAppOffer,
@@ -7,6 +7,9 @@ import {
 } from "../../queries/hooks/useAppOffers";
 import { toast } from "../../stores/uiStore";
 import AppOfferForm, { RULE_LABEL } from "./AppOfferForm";
+import AppDeleteDialog from "./AppDeleteDialog";
+import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
+import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf } from "./format";
 
 const valueText = (o) =>
@@ -54,80 +57,54 @@ function OfferRow({ offer, onEdit }) {
         {datesText(offer)}
       </td>
       <td data-label="Priority">{offer.priority}</td>
-      <td data-label="Status">
-        <span className={`bill-status disc-status--${offer.is_active ? "on" : "off"}`}>
-          {offer.is_active ? "Active" : "Inactive"}
-        </span>
+      <td data-label="Show in app">
+        <ToggleSwitch
+          className="app-switch"
+          checked={offer.is_active}
+          label={update.isPending ? "Saving…" : offer.is_active ? "On" : "Off"}
+          hint={`Show ${offer.title} in the app`}
+          disabled={update.isPending}
+          onChange={(on) =>
+            attempt(
+              () => update.mutateAsync({ id: offer.id, is_active: on }),
+              on ? `${offer.title} is now in the app` : `${offer.title} is hidden from the app`,
+              "Could not change the offer",
+            )
+          }
+        />
       </td>
       <td data-label="" className="bill-items__actions">
+        <button
+          type="button"
+          className="bill-icon-btn"
+          aria-label={`Edit offer ${offer.title}`}
+          title="Edit"
+          onClick={onEdit}
+        >
+          <Pencil size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="bill-icon-btn bill-icon-btn--danger"
+          aria-label={`Delete offer ${offer.title}`}
+          title="Delete"
+          onClick={() => setConfirming(true)}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
         {confirming ? (
-          <span role="group" className="disc-confirm" aria-label={`Delete offer ${offer.title}?`}>
-            <button
-              type="button"
-              className="flow-btn flow-btn-red flow-btn-mini"
-              disabled={remove.isPending}
-              onClick={() => {
-                setConfirming(false);
-                attempt(
-                  () => remove.mutateAsync(offer.id),
-                  `Deleted offer ${offer.title}`,
-                  "Could not delete the offer",
-                );
-              }}
-            >
-              Confirm delete
-            </button>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost flow-btn-mini"
-              autoFocus
-              onClick={() => setConfirming(false)}
-            >
-              Cancel
-            </button>
-          </span>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="bill-icon-btn"
-              aria-label={`Edit offer ${offer.title}`}
-              title="Edit"
-              onClick={onEdit}
-            >
-              <Pencil size={15} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="bill-icon-btn"
-              aria-label={`${offer.is_active ? "Deactivate" : "Activate"} offer ${offer.title}`}
-              title={offer.is_active ? "Deactivate" : "Activate"}
-              disabled={update.isPending}
-              onClick={() =>
-                attempt(
-                  () => update.mutateAsync({ id: offer.id, is_active: !offer.is_active }),
-                  `Offer ${offer.title} ${offer.is_active ? "deactivated" : "activated"}`,
-                  "Could not change the offer",
-                )
-              }
-            >
-              {offer.is_active ? (
-                <PowerOff size={15} aria-hidden="true" />
-              ) : (
-                <Power size={15} aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              className="bill-icon-btn bill-icon-btn--danger"
-              aria-label={`Delete offer ${offer.title}`}
-              title="Delete"
-              onClick={() => setConfirming(true)}
-            >
-              <Trash2 size={15} aria-hidden="true" />
-            </button>
-          </>
-        )}
+          <AppDeleteDialog
+            title="Delete this offer?"
+            subtitle={offer.title}
+            onClose={() => setConfirming(false)}
+            onDelete={() => remove.mutateAsync(offer.id)}
+            busy={remove.isPending}
+            done={`Deleted offer ${offer.title}`}
+          >
+            Patients will no longer get it on new bookings. To hide it for now, switch it off
+            instead.
+          </AppDeleteDialog>
+        ) : null}
       </td>
     </tr>
   );
@@ -135,7 +112,7 @@ function OfferRow({ offer, onEdit }) {
 
 export default function AppOffersCard() {
   const [editing, setEditing] = useState(null);
-  const { data: offers = [], isLoading, isError } = useAppOffers();
+  const { data: offers = [], isLoading, isError, refetch } = useAppOffers();
   const close = (message) => {
     setEditing(null);
     if (message) toast(message, "success");
@@ -149,10 +126,10 @@ export default function AppOffersCard() {
           <span className="fset__count">{offers.length}</span>
           <button
             type="button"
-            className="flow-btn flow-btn-primary flow-btn-mini bill-tree__headbtn"
+            className="flow-btn flow-btn-primary bill-tree__headbtn"
             onClick={() => setEditing("new")}
           >
-            + New offer
+            <Plus size={14} aria-hidden="true" /> Add offer
           </button>
         </div>
         <div className="fset__cardsub">
@@ -161,9 +138,9 @@ export default function AppOffersCard() {
           change counter bills.
         </div>
         {isLoading ? (
-          <div className="fset__cardsub">Loading…</div>
+          <AppListSkeleton />
         ) : isError ? (
-          <div className="fset__cardsub">Could not load the offers.</div>
+          <AppListError what="the offers" onRetry={refetch} />
         ) : offers.length ? (
           <div className="fset__scroll fset__scroll--wide disc-list">
             <table className="flow-table" aria-label="App offers">
@@ -175,7 +152,7 @@ export default function AppOffersCard() {
                   <th>Categories</th>
                   <th>Dates</th>
                   <th>Priority</th>
-                  <th>Status</th>
+                  <th>Show in app</th>
                   <th className="bill-items__actions-head">Actions</th>
                 </tr>
               </thead>
@@ -187,7 +164,7 @@ export default function AppOffersCard() {
             </table>
           </div>
         ) : (
-          <div className="fset__cardsub">No offers yet — add one to start.</div>
+          <AppListEmpty title="No offers yet">Add one to give patients a discount.</AppListEmpty>
         )}
       </div>
       {editing ? (

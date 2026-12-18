@@ -1,16 +1,21 @@
 // Admin CRUD for what patients pick inside an app booking service: X-ray and
 // machine tests (linked to the billing master), MRI/CT types, physio sessions
-// and packages, home care. Managed at /settings/app-offers. Gated by
+// and packages, home care. Managed at /settings/app. Gated by
 // APP_OFFERS_MANAGE through ROUTE_CAPABILITIES and doctor-only via
 // DOCTOR_ONLY_PREFIXES (middleware/auth.js).
 import { Router } from "express";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
-import { appServiceOptionCreateSchema, appServiceOptionUpdateSchema } from "../schemas/index.js";
+import {
+  appServiceOptionCreateSchema,
+  appServiceOptionOrderSchema,
+  appServiceOptionUpdateSchema,
+} from "../schemas/index.js";
 import {
   createOption,
   deleteOption,
   listOptions,
+  reorderOptions,
   updateOption,
 } from "../services/patientApp/serviceOptions.js";
 
@@ -45,6 +50,19 @@ router.post("/app-service-options", validate(appServiceOptionCreateSchema), asyn
     sendError(res, e, "Create app service option");
   }
 });
+
+router.put(
+  "/app-service-options/order",
+  validate(appServiceOptionOrderSchema),
+  async (req, res) => {
+    try {
+      await reorderOptions(req.body);
+      res.json(await listOptions());
+    } catch (e) {
+      sendError(res, e, "Reorder app service options");
+    }
+  },
+);
 
 router.patch(
   "/app-service-options/:id",

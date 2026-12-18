@@ -1,15 +1,16 @@
 // What the patient picks inside a "Request booking" service in the app: the
 // exact X-ray or machine test, an MRI/CT type, a physio session or package,
-// the kind of home care. Staff manage the list at /settings/app-offers.
-// In-house tests (X-ray, machine tests) link to a billing master item and are
-// priced from it for the patient's category, the same way the app's lab bill
-// is; everything else carries an optional price typed in by staff.
+// the kind of home care. Staff manage the list at /settings/app.
+// In-house tests (X-ray, machine tests) link to a billing master item. Staff can
+// give one its own app price; without it the app shows the master's rate for the
+// patient's category, the same way the app's lab bill does. Everything else
+// carries an optional price typed in by staff.
 import pool from "../../config/db.js";
 import { itemRates } from "../billing/priceLine.js";
 import { patientCategory } from "./labPricing.js";
 
 export const OPTION_SERVICES = ["xray", "mri", "ct", "machine", "physio", "homecare"];
-// In-house tests: every option must be a billing master item, never a typed price.
+// In-house tests: every option must be a billing master item.
 export const MASTER_SERVICES = ["xray", "machine"];
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -69,7 +70,6 @@ async function check(next, id, db) {
   if (MASTER_SERVICES.includes(next.service_id)) {
     if (!next.service_item_id) throw fail(400, "Pick the test from the billing master");
     if (next.plan === "group") throw fail(400, "A test cannot hold other options");
-    next.price = null;
   } else {
     next.service_item_id = null;
   }
@@ -106,8 +106,23 @@ async function check(next, id, db) {
 
 const duplicate = (e) => {
   if (e.code === "23505") throw fail(409, "That test is already in the list");
+  if (e.constraint === "app_service_options_one_price")
+    throw fail(
+      409,
+      "App prices for tests are not switched on yet: the database update has not run.",
+    );
   throw e;
 };
+
+// New rows, and rows moved to another group, join the end of their list.
+async function lastPlace(serviceId, parentId, db) {
+  const { rows } = await db.query(
+    `SELECT COALESCE(MAX(sort_order), 0)::int + 1 AS place FROM app_service_options
+      WHERE service_id = $1 AND parent_id IS NOT DISTINCT FROM $2::int`,
+    [serviceId, parentId ?? null],
+  );
+  return rows[0].place;
+}
 
 export async function createOption(input, actorId, db = pool) {
   const next = {
@@ -117,11 +132,11 @@ export async function createOption(input, actorId, db = pool) {
     sessions: null,
     price: null,
     service_item_id: null,
-    sort_order: 0,
     is_active: false,
     ...input,
   };
   await check(next, null, db);
+  next.sort_order ??= await lastPlace(next.service_id, next.parent_id, db);
   try {
     const { rows } = await db.query(
       `INSERT INTO app_service_options (${FIELDS.join(", ")}, created_by)
@@ -139,6 +154,8 @@ export async function updateOption(id, input, db = pool) {
   const current = await optionById(id, db);
   const next = { ...current, ...input, service_id: current.service_id };
   await check(next, id, db);
+  if (input.sort_order == null && (next.parent_id ?? null) !== (current.parent_id ?? null))
+    next.sort_order = await lastPlace(next.service_id, next.parent_id, db);
   const editable = FIELDS.filter((f) => f !== "service_id");
   try {
     await db.query(
@@ -153,12 +170,43 @@ export async function updateOption(id, input, db = pool) {
   return optionById(id, db);
 }
 
+// Saves a dragged order. ids must be exactly the rows of that list, so an order
+// made on a stale page never leaves a row someone else just added out of place.
+export async function reorderOptions({ service_id, parent_id = null, ids }, db = pool) {
+  const { rows } = await db.query(
+    `SELECT id FROM app_service_options
+      WHERE service_id = $1 AND parent_id IS NOT DISTINCT FROM $2::int`,
+    [service_id, parent_id],
+  );
+  const wanted = new Set(ids);
+  if (
+    wanted.size !== ids.length ||
+    rows.length !== ids.length ||
+    rows.some((r) => !wanted.has(r.id))
+  )
+    throw fail(409, "This list has changed. Check the order and try again.");
+  await db.query(
+    `UPDATE app_service_options o
+        SET sort_order = v.place::int, updated_at = NOW()
+       FROM unnest($1::int[]) WITH ORDINALITY AS v(id, place)
+      WHERE o.id = v.id AND o.sort_order IS DISTINCT FROM v.place::int`,
+    [ids],
+  );
+}
+
 // Requests keep the option's name and price, so deleting a used option is safe:
 // the link goes to null (ON DELETE SET NULL) and history still reads right.
 export async function deleteOption(id, db = pool) {
   const { rowCount } = await db.query(`DELETE FROM app_service_options WHERE id = $1`, [id]);
   if (!rowCount) throw fail(404, "Option not found");
 }
+
+// The price set for the app wins; an empty one falls back to the master's rate.
+const shownPrice = (row, rates) => {
+  if (row.price != null || !row.service_item_id) return row.price;
+  const rate = rates.get(row.service_item_id)?.rate;
+  return rate > 0 ? rate : null;
+};
 
 const leafOf = (row, price) => ({
   id: row.id,
@@ -170,7 +218,7 @@ const leafOf = (row, price) => ({
 });
 
 // The app's view: active options only, groups with their active children, and
-// in-house tests priced for this patient's category. A test whose master item
+// in-house tests without an app price priced for this patient's category. A test whose master item
 // is switched off is hidden, since the counter could no longer bill it.
 export async function catalogFor(patientId, db = pool) {
   if (!(await serviceOptionsReady(db))) return {};
@@ -179,15 +227,13 @@ export async function catalogFor(patientId, db = pool) {
       WHERE o.is_active AND (o.service_item_id IS NULL OR i.is_active)
       ORDER BY o.sort_order, lower(o.name), o.id`,
   );
-  const itemIds = rows.filter((r) => r.service_item_id).map((r) => r.service_item_id);
+  const itemIds = rows
+    .filter((r) => r.service_item_id && r.price == null)
+    .map((r) => r.service_item_id);
   const rates = itemIds.length
     ? await itemRates(itemIds, await patientCategory(patientId, null, db), db)
     : new Map();
-  const priceOf = (row) => {
-    if (!row.service_item_id) return row.price;
-    const rate = rates.get(row.service_item_id)?.rate;
-    return rate > 0 ? rate : null;
-  };
+  const priceOf = (row) => shownPrice(row, rates);
   const catalog = {};
   for (const row of rows.filter((r) => r.parent_id == null)) {
     const entry = leafOf(row, priceOf(row));
@@ -204,16 +250,11 @@ export async function catalogFor(patientId, db = pool) {
 
 // The option a request names, checked against the service, with the price the
 // patient was shown. Groups cannot be requested, only what sits inside them.
+// No option is allowed: app versions from before the options existed send only
+// the service and a date, and staff then ask the patient on the call.
 export async function optionForRequest(serviceId, optionId, patientId, db = pool) {
   if (!(await serviceOptionsReady(db))) return null;
-  if (optionId == null) {
-    const { rows } = await db.query(
-      `SELECT 1 FROM app_service_options WHERE service_id = $1 AND is_active LIMIT 1`,
-      [serviceId],
-    );
-    if (rows.length) throw fail(400, "Choose an option for this service.");
-    return null;
-  }
+  if (optionId == null) return null;
   const { rows } = await db.query(
     `SELECT ${COLUMNS}, p.name AS parent_name, p.is_active AS parent_active ${FROM}
        LEFT JOIN app_service_options p ON p.id = o.parent_id
@@ -230,20 +271,14 @@ export async function optionForRequest(serviceId, optionId, patientId, db = pool
     (row.service_item_id && !row.item_active)
   )
     throw fail(400, "That option is no longer offered. Pick another.");
-  let price = row.price;
-  if (row.service_item_id) {
-    const rates = await itemRates(
-      [row.service_item_id],
-      await patientCategory(patientId, null, db),
-      db,
-    );
-    const rate = rates.get(row.service_item_id)?.rate;
-    price = rate > 0 ? rate : null;
-  }
+  const rates =
+    row.service_item_id && row.price == null
+      ? await itemRates([row.service_item_id], await patientCategory(patientId, null, db), db)
+      : new Map();
   return {
     id: row.id,
     name: row.parent_name ? `${row.parent_name} · ${row.name}` : row.name,
     plan: row.plan,
-    price,
+    price: shownPrice(row, rates),
   };
 }

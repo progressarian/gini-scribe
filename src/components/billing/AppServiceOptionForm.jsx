@@ -4,9 +4,10 @@ import {
   useUpdateAppServiceOption,
 } from "../../queries/hooks/useAppServiceOptions";
 import { requestErrorOf, rupees } from "./format";
-import useDialog from "./useDialog";
-import BillDialogLayer from "./BillDialogLayer";
+import AppDialog, { AppField } from "./AppDialog";
 import DiscountItemPicker from "./DiscountItemPicker";
+import Dropdown from "../ui/Dropdown";
+import ToggleSwitch from "../ui/ToggleSwitch";
 
 export const PLAN_LABEL = {
   group: "Group",
@@ -23,7 +24,7 @@ const formOf = (option, parentId) => ({
   plan: option?.plan ?? "single",
   sessions: option?.sessions == null ? "" : String(option.sessions),
   price: option?.price == null ? "" : String(option.price),
-  parent_id: option ? (option.parent_id ?? "") : (parentId ?? ""),
+  parent_id: String((option ? option.parent_id : parentId) ?? ""),
   item: option?.service_item_id
     ? {
         id: option.service_item_id,
@@ -32,7 +33,6 @@ const formOf = (option, parentId) => ({
         base_price: option.item_price,
       }
     : null,
-  sort_order: String(option?.sort_order ?? 0),
   is_active: option ? !!option.is_active : false,
 });
 
@@ -43,53 +43,43 @@ function bodyOf(form, { inHouse, grouped }) {
     description: textOrNull(form.description),
     plan: inHouse ? "single" : form.plan,
     sessions: inHouse || group ? null : numberOrNull(form.sessions),
-    price: inHouse || group ? null : numberOrNull(form.price),
+    price: group ? null : numberOrNull(form.price),
     service_item_id: inHouse ? (form.item?.id ?? null) : null,
     parent_id: grouped && !group && form.parent_id !== "" ? Number(form.parent_id) : null,
-    sort_order: Number(form.sort_order) || 0,
     is_active: form.is_active,
   };
 }
 
-function Field({ id, label, hint, children }) {
-  return (
-    <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {hint ? (
-        <small id={`${id}-hint`} className="flow-muted">
-          {hint}
-        </small>
-      ) : null}
-    </div>
-  );
-}
+const PLAN_HINT = {
+  group: "Holds other options",
+  single: "Patient picks one date",
+  package: "Patient picks start and end",
+};
 
 export default function AppServiceOptionForm({ service, option, parentId, groups = [], onClose }) {
   const editing = Boolean(option);
   const { inHouse, grouped } = service;
-  const [form, setForm] = useState(() => formOf(option, parentId));
+  const [initial] = useState(() => formOf(option, parentId));
+  const [form, setForm] = useState(initial);
+  const [picking, setPicking] = useState(!option);
   const [error, setError] = useState("");
   const create = useCreateAppServiceOption();
   const update = useUpdateAppServiceOption();
   const busy = create.isPending || update.isPending;
-  const ref = useDialog(true, () => onClose());
   const id = useId();
   const isGroup = grouped && form.plan === "group";
   const plans = grouped ? ["group", "single", "package"] : ["single", "package"];
 
-  const set = (key) => (e) =>
-    setForm((f) => ({
-      ...f,
-      [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
-    }));
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const pick = (item) =>
+  const pick = (item) => {
+    setPicking(false);
     setForm((f) => ({
       ...f,
       item,
       name: f.name.trim() && f.item ? f.name : item.name,
     }));
+  };
 
   const ready = form.name.trim() && (!inHouse || form.item);
 
@@ -106,208 +96,175 @@ export default function AppServiceOptionForm({ service, option, parentId, groups
     }
   };
 
-  const title = editing
-    ? `Edit ${option.name}`
-    : inHouse
-      ? `Add a test to ${service.label}`
-      : `New ${service.label} option`;
-
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={() => onClose()} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog disc-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${id}-title`}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={submit}
-        >
-          <h2 id={`${id}-title`} className="bill-dialog__title">
-            {title}
-          </h2>
-
-          {inHouse ? (
-            <fieldset className="disc-section">
-              <legend>Test from the billing master</legend>
-              {form.item ? (
-                <p className="fset__hint">
-                  <strong>{form.item.name}</strong>
-                  {form.item.code ? ` · ${form.item.code}` : ""} · {rupees(form.item.base_price)}{" "}
-                  base price. Patients see the rate for their category.
-                </p>
-              ) : (
-                <p className="fset__hint">Search the billing master and add the test.</p>
-              )}
-              <DiscountItemPicker
-                label={form.item ? "Change the test" : "Find the test"}
-                placeholder={
-                  service.id === "xray" ? "e.g. X-RAY CHEST PA or RAD-" : "e.g. ABI, Fundus or MAC-"
-                }
-                chosenIds={form.item ? [form.item.id] : []}
-                onPick={pick}
-              />
-            </fieldset>
-          ) : null}
-
-          <fieldset className="disc-section">
-            <legend>What the patient sees</legend>
-            <div className="bill-form">
-              <Field id={`${id}-name`} label="Name">
-                <input
-                  id={`${id}-name`}
-                  className="jb-assign"
-                  maxLength={120}
-                  placeholder={service.namePlaceholder}
-                  value={form.name}
-                  onChange={set("name")}
-                  required
-                />
-              </Field>
-              <Field id={`${id}-desc`} label="Details (optional)">
-                <textarea
-                  id={`${id}-desc`}
-                  className="jb-assign"
-                  maxLength={300}
-                  rows={2}
-                  value={form.description}
-                  onChange={set("description")}
-                />
-              </Field>
-            </div>
-          </fieldset>
-
-          {inHouse ? null : (
-            <fieldset className="disc-section">
-              <legend>Plan and price</legend>
-              <div className="bill-form">
-                {service.plans === false ? null : (
-                  <Field
-                    id={`${id}-plan`}
-                    label="Type"
-                    hint={
-                      isGroup
-                        ? "A group only holds options, e.g. Nursing at home."
-                        : form.plan === "package"
-                          ? "The patient picks a start and an end date."
-                          : "The patient picks one date."
-                    }
-                  >
-                    <select
-                      id={`${id}-plan`}
-                      className="jb-assign"
-                      value={form.plan}
-                      onChange={set("plan")}
-                      aria-describedby={`${id}-plan-hint`}
-                    >
-                      {plans.map((p) => (
-                        <option key={p} value={p}>
-                          {PLAN_LABEL[p]}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-                {grouped && !isGroup ? (
-                  <Field id={`${id}-parent`} label="Under">
-                    <select
-                      id={`${id}-parent`}
-                      className="jb-assign"
-                      value={form.parent_id}
-                      onChange={set("parent_id")}
-                    >
-                      <option value="">No group</option>
-                      {groups
-                        .filter((g) => g.id !== option?.id)
-                        .map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
-                ) : null}
-                {isGroup ? null : (
-                  <>
-                    {form.plan === "package" ? (
-                      <Field
-                        id={`${id}-sessions`}
-                        label="Sessions / days"
-                        hint="Shown to the patient, e.g. 10 sessions."
-                      >
-                        <input
-                          id={`${id}-sessions`}
-                          className="jb-assign"
-                          type="number"
-                          min="1"
-                          max="365"
-                          value={form.sessions}
-                          onChange={set("sessions")}
-                          aria-describedby={`${id}-sessions-hint`}
-                        />
-                      </Field>
-                    ) : null}
-                    <Field
-                      id={`${id}-price`}
-                      label="Price (₹)"
-                      hint="Leave blank to show “Price on request”."
-                    >
-                      <input
-                        id={`${id}-price`}
-                        className="jb-assign"
-                        type="number"
-                        min="0"
-                        max="1000000"
-                        step="0.01"
-                        value={form.price}
-                        onChange={set("price")}
-                        aria-describedby={`${id}-price-hint`}
-                      />
-                    </Field>
-                  </>
-                )}
+    <AppDialog
+      title={editing ? `Edit ${option.name}` : inHouse ? "Add a test" : "Add an option"}
+      subtitle={service.label}
+      error={error}
+      dirty={form !== initial}
+      busy={busy}
+      ready={Boolean(ready)}
+      submitLabel={editing ? "Save changes" : inHouse ? "Add test" : "Add option"}
+      onSubmit={submit}
+      onClose={() => onClose()}
+    >
+      {inHouse ? (
+        <div className="app-dialog__block">
+          {form.item ? <h3 className="app-dialog__label">Test in the billing master</h3> : null}
+          {form.item ? (
+            <div className="app-picked">
+              <div className="app-picked__text">
+                <strong>{form.item.name}</strong>
+                <span>{form.item.code || "No code"}</span>
               </div>
-            </fieldset>
-          )}
-
-          <fieldset className="disc-section">
-            <legend>Listing</legend>
-            <div className="bill-form">
-              <Field id={`${id}-sort`} label="Order" hint="Lower numbers show first.">
-                <input
-                  id={`${id}-sort`}
-                  className="jb-assign"
-                  type="number"
-                  min="0"
-                  max="10000"
-                  value={form.sort_order}
-                  onChange={set("sort_order")}
-                  aria-describedby={`${id}-sort-hint`}
-                />
-              </Field>
+              <div className="app-picked__price">
+                {rupees(form.item.base_price)}
+                <span>catalogue price</span>
+              </div>
+              {picking ? null : (
+                <button
+                  type="button"
+                  className="flow-btn flow-btn-ghost flow-btn-mini"
+                  onClick={() => setPicking(true)}
+                >
+                  Change test
+                </button>
+              )}
             </div>
-            <label className="fset__check">
-              <input type="checkbox" checked={form.is_active} onChange={set("is_active")} />
-              Active — show to patients now
-            </label>
-          </fieldset>
-
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
           ) : null}
-          <div className="bill-dialog__actions">
-            <button type="button" className="flow-btn flow-btn-ghost" onClick={() => onClose()}>
-              Cancel
-            </button>
-            <button type="submit" className="flow-btn flow-btn-primary" disabled={busy || !ready}>
-              {editing ? "Save" : "Add"}
-            </button>
+          {picking ? (
+            <DiscountItemPicker
+              label={form.item ? "Find another test" : "Find the test in the billing master"}
+              placeholder={
+                service.id === "xray"
+                  ? "Search by test name or code, e.g. chest"
+                  : "Search by test name or code, e.g. ABI"
+              }
+              chosenIds={form.item ? [form.item.id] : []}
+              onPick={pick}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
+      {!inHouse && service.plans !== false ? (
+        <fieldset className="app-plans">
+          <legend>Type</legend>
+          <div className="app-plans__list">
+            {plans.map((p) => (
+              <label key={p} className="app-plans__item">
+                <input
+                  type="radio"
+                  name={`${id}-plan`}
+                  value={p}
+                  checked={form.plan === p}
+                  onChange={set("plan")}
+                />
+                <span>
+                  <strong>{PLAN_LABEL[p]}</strong>
+                  <small>{PLAN_HINT[p]}</small>
+                </span>
+              </label>
+            ))}
           </div>
-        </form>
+        </fieldset>
+      ) : null}
+
+      <AppField id={`${id}-name`} label="Name shown to the patient" required wide>
+        <input
+          id={`${id}-name`}
+          className="jb-assign"
+          maxLength={120}
+          placeholder={service.namePlaceholder}
+          value={form.name}
+          onChange={set("name")}
+          required
+        />
+      </AppField>
+
+      {grouped && !isGroup ? (
+        <AppField id={`${id}-parent`} label="Inside group">
+          <Dropdown
+            id={`${id}-parent`}
+            value={form.parent_id}
+            options={[
+              { value: "", label: "No group" },
+              ...groups
+                .filter((g) => g.id !== option?.id)
+                .map((g) => ({ value: String(g.id), label: g.name })),
+            ]}
+            onChange={(parent_id) => setForm((f) => ({ ...f, parent_id }))}
+          />
+        </AppField>
+      ) : null}
+      {!isGroup ? (
+        <AppField
+          id={`${id}-price`}
+          label={inHouse ? "Price in the app (₹)" : "Price (₹)"}
+          hint={
+            inHouse
+              ? "Every patient sees this price. Leave empty to use the catalogue price for the patient's category."
+              : "Leave blank to show “Price on request”."
+          }
+          wide={inHouse}
+        >
+          <input
+            id={`${id}-price`}
+            className="jb-assign"
+            type="number"
+            min="0"
+            max="1000000"
+            step="0.01"
+            placeholder={
+              inHouse && form.item?.base_price != null
+                ? `Catalogue price: ${rupees(form.item.base_price)}`
+                : undefined
+            }
+            value={form.price}
+            onChange={set("price")}
+            aria-describedby={`${id}-price-hint`}
+          />
+        </AppField>
+      ) : null}
+      {!inHouse && form.plan === "package" ? (
+        <AppField id={`${id}-sessions`} label="Sessions or days" hint="Shown to the patient.">
+          <input
+            id={`${id}-sessions`}
+            className="jb-assign"
+            type="number"
+            min="1"
+            max="365"
+            value={form.sessions}
+            onChange={set("sessions")}
+            aria-describedby={`${id}-sessions-hint`}
+          />
+        </AppField>
+      ) : null}
+
+      <AppField id={`${id}-desc`} label="Details (optional)" wide>
+        <textarea
+          id={`${id}-desc`}
+          className="jb-assign"
+          maxLength={300}
+          rows={2}
+          placeholder="e.g. Come fasting for 4 hours"
+          value={form.description}
+          onChange={set("description")}
+        />
+      </AppField>
+
+      <div className="app-dialog__switch">
+        <div>
+          <strong>Show in the app</strong>
+          <span>Patients can pick this when they book.</span>
+        </div>
+        <ToggleSwitch
+          checked={form.is_active}
+          label={form.is_active ? "On" : "Off"}
+          hint="Show in the app"
+          onChange={(on) => setForm((f) => ({ ...f, is_active: on }))}
+        />
       </div>
-    </BillDialogLayer>
+    </AppDialog>
   );
 }

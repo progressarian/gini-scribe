@@ -6,6 +6,8 @@ import { qk } from "../../queries/keys";
 import { APPROVALS_WAITING_KEY } from "../../queries/hooks/useApprovals";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
+import RequestToolbar from "./RequestToolbar";
+import { PatientCell, TableState } from "./RequestRows";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
 
@@ -41,12 +43,14 @@ const TYPES = [
 ];
 
 const STATUSES = [
-  { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Not approved" },
-  { key: "cancelled", label: "Withdrawn" },
-  { key: "all", label: "All" },
+  { value: "pending", label: "Pending" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Not approved" },
+  { value: "cancelled", label: "Withdrawn" },
+  { value: "all", label: "All" },
 ];
+
+const FILTERS = { status: "pending", type: "all" };
 
 const WHAT = {
   visit: "Visit",
@@ -64,8 +68,8 @@ const whereMoves = (r) =>
       : "Moves the doctor's “Lab tests at Gini” date.";
 
 export default function DateChangeRequests({ only = null }) {
-  const [type, setType] = useState("all");
-  const [status, setStatus] = useState("pending");
+  const [filters, setFilters] = useState(FILTERS);
+  const { status, type } = filters;
   const [q, setQ] = useState("");
   const [rejecting, setRejecting] = useState(null);
   const [note, setNote] = useState("");
@@ -89,6 +93,21 @@ export default function DateChangeRequests({ only = null }) {
     (t) => !t.kind || (allowed.includes(t.kind) && (!only || t.kind === only)),
   );
   const rows = list.data?.items ?? [];
+  const fields = [
+    { key: "status", label: "Status", options: STATUSES },
+    ...(types.length > 2
+      ? [
+          {
+            key: "type",
+            label: "Type",
+            options: types.map((t) => ({
+              value: t.key,
+              label: t.key === "all" ? "All types" : t.label,
+            })),
+          },
+        ]
+      : []),
+  ];
 
   const done = (message) => {
     toast(message, "success");
@@ -119,43 +138,15 @@ export default function DateChangeRequests({ only = null }) {
 
   return (
     <div className="docmgmt docmgmt-embedded dcr">
-      <div className="dcr-bar">
-        {types.length > 2 ? (
-          <div className="docmgmt-filter docmgmt-viewfilter" role="group" aria-label="Type">
-            {types.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                aria-pressed={type === t.key}
-                onClick={() => setType(t.key)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <div className="docmgmt-filter docmgmt-viewfilter" role="group" aria-label="Status">
-          {STATUSES.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={status === s.key}
-              onClick={() => setStatus(s.key)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <label className="docmgmt-search dcr-search">
-          <span className="docmgmt-visually-hidden">Search patients</span>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, file no or phone"
-          />
-        </label>
-      </div>
+      <RequestToolbar
+        fields={fields}
+        values={filters}
+        defaults={FILTERS}
+        onChange={setFilters}
+        q={q}
+        onSearch={setQ}
+        count={list.data ? rows.length : null}
+      />
 
       <div className="docmgmt-panel">
         <table className="docmgmt-list" aria-label="Date change requests from the app">
@@ -176,45 +167,21 @@ export default function DateChangeRequests({ only = null }) {
             </tr>
           </thead>
           <tbody>
-            {list.isLoading && (
-              <tr>
-                <td colSpan="6" className="docmgmt-empty">
-                  Loading…
-                </td>
-              </tr>
-            )}
-            {list.isError && (
-              <tr>
-                <td colSpan="6" className="docmgmt-empty" role="alert">
-                  Could not load the requests.{" "}
-                  <button
-                    type="button"
-                    className="docmgmt-secondary docmgmt-small"
-                    onClick={() => list.refetch()}
-                  >
-                    Try again
-                  </button>
-                </td>
-              </tr>
-            )}
-            {list.isSuccess && rows.length === 0 && (
-              <tr>
-                <td colSpan="6" className="docmgmt-empty">
-                  {status === "pending"
+            <TableState
+              list={list}
+              columns={6}
+              empty={
+                q.trim() || type !== "all"
+                  ? "No requests match these filters."
+                  : status === "pending"
                     ? "Nothing waiting. Date changes patients ask for in the app appear here."
-                    : "No requests match."}
-                </td>
-              </tr>
-            )}
+                    : "No requests match."
+              }
+            />
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <strong>{r.patient_name || "—"}</strong>
-                  <small>
-                    {" "}
-                    · {r.file_no || "No file no"}
-                    {r.phone ? ` · ${r.phone}` : ""}
-                  </small>
+                  <PatientCell request={r} />
                 </td>
                 <td>
                   <span
@@ -222,14 +189,15 @@ export default function DateChangeRequests({ only = null }) {
                   >
                     {whatOf(r)}
                   </span>
-                  {r.kind === "visit" && r.doctor_name ? <small> · {r.doctor_name}</small> : null}
+                  {r.kind === "visit" && r.doctor_name ? (
+                    <small className="dcr-sub">{r.doctor_name}</small>
+                  ) : null}
                 </td>
                 <td>{longDate(r.from_date)}</td>
                 <td>
                   <strong>{longDate(r.requested_date)}</strong>
-                  <span className="dcr-app">From app</span>
                 </td>
-                <td>{stamp(r.created_at)}</td>
+                <td className="dcr-when">{stamp(r.created_at)}</td>
                 <td className="docmgmt-cell-action">
                   {r.status === "pending" ? (
                     <div className="docmgmt-rowactions">

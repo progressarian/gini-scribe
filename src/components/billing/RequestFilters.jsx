@@ -35,7 +35,10 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
   };
   const today = todayInIndia();
 
-  const active = (value.kind ? 1 : 0) + (value.from !== today || value.to !== today ? 1 : 0);
+  const active =
+    (value.kind ? 1 : 0) +
+    (statusShown !== STATUS_ALL ? 1 : 0) +
+    (value.from !== today || value.to !== today ? 1 : 0);
 
   return (
     <div className="cxl-filters cxl-filters--compact" role="search" aria-label="Filter requests">
@@ -51,21 +54,6 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
         maxLength={100}
         onChange={(e) => change({ q: e.target.value })}
       />
-      <label className="sr-only" htmlFor={ids.status}>
-        Status
-      </label>
-      <select
-        id={ids.status}
-        className="jb-assign cxl-filters__status"
-        value={statusShown}
-        onChange={(e) => change({ status: e.target.value })}
-      >
-        {statuses.map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </select>
       <FilterPopover
         active={active}
         cleared={filters.isDefault}
@@ -74,6 +62,21 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
           onChange?.();
         }}
       >
+        <div className="fset__field">
+          <label htmlFor={ids.status}>Status</label>
+          <select
+            id={ids.status}
+            className="jb-assign"
+            value={statusShown}
+            onChange={(e) => change({ status: e.target.value })}
+          >
+            {statuses.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
         {kinds ? (
           <div className="fset__field">
             <label htmlFor={ids.kind}>Kind</label>
@@ -124,7 +127,13 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
         </button>
       ) : null}
       <span className="cxl-filters__dates">
-        {value.from && value.to ? rangeLabel(value.from, value.to) : "All dates"}
+        {[
+          value.from && value.to ? rangeLabel(value.from, value.to) : "All dates",
+          statuses.find(([key]) => key === statusShown && key !== STATUS_ALL)?.[1],
+          kinds?.find(([key]) => key && key === value.kind)?.[1],
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </span>
     </div>
   );

@@ -103,16 +103,16 @@ mountSheet({
 });
 
 router.get(
-  "/pharmacy/medicines/import/darpan",
+  "/pharmacy/medicines/import/report",
   canManage,
-  route("Check DARPAN medicines", async () => publicPreview(await previewDarpanMedicines())),
+  route("Check stock report medicines", async () => publicPreview(await previewDarpanMedicines())),
 );
 
 router.post(
-  "/pharmacy/medicines/import/darpan",
+  "/pharmacy/medicines/import/report",
   canManage,
   validate(pharmacySheetDecisionBodySchema),
-  route("Import DARPAN medicines", (req) =>
+  route("Import stock report medicines", (req) =>
     applyDarpanMedicines(decisionsFrom(req.body), auditContext(req)),
   ),
 );

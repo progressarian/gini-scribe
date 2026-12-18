@@ -32,6 +32,28 @@ export function useUpdateAppServiceOption() {
   );
 }
 
+// The new order shows at once and goes back if the server refuses it.
+export function useReorderAppServiceOptions() {
+  const qc = useQueryClient();
+  const queryKey = appServiceOptionKeys.all;
+  return useMutation({
+    mutationFn: async (body) => (await api.put(`${BASE}/order`, body)).data,
+    onMutate: async ({ ids }) => {
+      await qc.cancelQueries({ queryKey });
+      const before = qc.getQueryData(queryKey);
+      const place = new Map(ids.map((id, i) => [id, i + 1]));
+      qc.setQueryData(queryKey, (list = []) =>
+        list
+          .map((o) => (place.has(o.id) ? { ...o, sort_order: place.get(o.id) } : o))
+          .sort((a, b) => a.sort_order - b.sort_order),
+      );
+      return { before };
+    },
+    onError: (_e, _body, context) => qc.setQueryData(queryKey, context?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey }),
+  });
+}
+
 export function useDeleteAppServiceOption() {
   return useOptionMutation(async (id) => (await api.delete(`${BASE}/${id}`)).data);
 }

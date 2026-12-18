@@ -190,7 +190,7 @@ test.describe("PH89 Excel imports with conflicts the user decides", () => {
     expect(vendor.city).toBe("Chandigarh");
   });
 
-  test("DARPAN items become medicines marked for review, once", async () => {
+  test("Stock report items become medicines marked for review, once", async () => {
     await query(
       `INSERT INTO pharmacy_stock_items (item_key, item_name, qty, company, item_type, unit_sale_price, in_latest)
        VALUES ($1, $2, 12, 'Sun', 'TAB', 85.5, TRUE), ($3, $4, 3, NULL, 'INJ', 40, TRUE)`,
@@ -205,11 +205,11 @@ test.describe("PH89 Excel imports with conflicts the user decides", () => {
       `INSERT INTO pharmacy_stock_links (item_key, medicine_key, status) VALUES ($1, $2, 'confirmed')`,
       [`${TAG} TAB DYTOR 5 1 X 15`, `${TAG} DYTOR 5`],
     );
-    const preview = await (await admin.get("/api/pharmacy/medicines/import/darpan")).json();
+    const preview = await (await admin.get("/api/pharmacy/medicines/import/report")).json();
     const mine = preview.rows.filter((r) => r.key.startsWith(TAG));
     expect(mine.map((r) => r.status)).toEqual(["new", "new"]);
 
-    const done = await admin.post("/api/pharmacy/medicines/import/darpan", { data: {} });
+    const done = await admin.post("/api/pharmacy/medicines/import/report", { data: {} });
     expect(done.status(), await done.text()).toBe(200);
     const rows = (
       await query(
@@ -233,7 +233,7 @@ test.describe("PH89 Excel imports with conflicts the user decides", () => {
       }),
     ]);
 
-    const again = await (await admin.get("/api/pharmacy/medicines/import/darpan")).json();
+    const again = await (await admin.get("/api/pharmacy/medicines/import/report")).json();
     expect(again.rows.filter((r) => r.key.startsWith(TAG)).map((r) => r.status)).toEqual([
       "same",
       "same",

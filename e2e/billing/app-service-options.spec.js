@@ -86,7 +86,6 @@ test.describe.serial("App service options", () => {
       service_id: "xray",
       name: `X-ray chest ${tag}`,
       service_item_id: seed.xrayItem.id,
-      price: 999,
       is_active: true,
     });
     expect(xray.status()).toBe(201);
@@ -191,10 +190,9 @@ test.describe.serial("App service options", () => {
     const end = openDay(10);
     const pid = seed.patient.id;
 
-    await rejects(
-      () => requests.createServiceRequest(pid, { serviceId: "xray", date: start }),
-      "Choose an option for this service.",
-    );
+    const older = await requests.createServiceRequest(pid, { serviceId: "xray", date: start });
+    expect(older).toMatchObject({ status: "pending", option_id: null, plan: null });
+    await query(`DELETE FROM app_service_requests WHERE id = $1`, [older.id]);
     await rejects(
       () =>
         requests.createServiceRequest(pid, {
@@ -332,7 +330,7 @@ test.describe.serial("App service options", () => {
 
   test("settings page shows each service list and adds an option in a group", async ({ page }) => {
     await loginAs(page, "reception_admin");
-    await gotoReady(page, "/settings/app-offers/xray", () =>
+    await gotoReady(page, "/settings/app/xray", () =>
       page.getByRole("heading", { name: "X-ray", exact: true }),
     );
     const xrayTable = page.getByRole("table", { name: "X-ray options" });
@@ -349,8 +347,10 @@ test.describe.serial("App service options", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill(`Patient care day ${tag}`);
     await dialog.getByLabel("Price (₹)").fill("800");
-    await expect(dialog.getByLabel("Under")).toHaveValue(String(seed.nursing.id));
-    await dialog.getByRole("button", { name: "Add" }).click();
+    await expect(dialog.getByRole("button", { name: /^Inside group/ })).toContainText(
+      "Nursing at home",
+    );
+    await dialog.getByRole("button", { name: "Add option" }).click();
     await expect(
       table.getByRole("row").filter({ hasText: `Patient care day ${tag}` }),
     ).toContainText("₹800");
@@ -359,6 +359,187 @@ test.describe.serial("App service options", () => {
       [`Patient care day ${tag}`],
     );
     expect(saved).toEqual({ parent_id: seed.nursing.id, plan: "single", price: 800 });
+  });
+
+  test("the old address redirects and the order is set by dragging", async ({ page }) => {
+    const shots = process.env.ASO_SHOTS;
+    const shot = async (name) => {
+      if (!shots) return;
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: `${shots}/${name}.png` });
+    };
+    const names = [`Alpha ${tag}`, `Beta ${tag}`, `Gamma ${tag}`];
+    for (const name of names) {
+      await options.createOption(
+        { service_id: "mri", name, is_active: true, price: name.startsWith("Beta") ? 6500 : null },
+        null,
+      );
+    }
+    const stored = async () =>
+      (
+        await query(
+          `SELECT name FROM app_service_options WHERE service_id = 'mri' AND name LIKE $1
+            ORDER BY sort_order, lower(name), id`,
+          [`%${tag}%`],
+        )
+      ).rows.map((r) => r.name.split(" ")[0]);
+    const before = await stored();
+
+    await loginAs(page, "reception_admin");
+    await gotoReady(page, "/settings/app-offers/mri", () =>
+      page.getByRole("heading", { name: "MRI scan", exact: true }),
+    );
+    await expect(page).toHaveURL(/\/settings\/app\/mri$/);
+    const table = page.getByRole("table", { name: "MRI scan options" });
+    const row = (name) => table.getByRole("row").filter({ hasText: `${name} ${tag}` });
+    await expect(row("Gamma")).toBeVisible();
+    await shot("list-mri");
+
+    // Drag Gamma above Alpha.
+    const from = await row("Gamma").boundingBox();
+    const to = await row("Alpha").boundingBox();
+    await page.mouse.move(from.x + 240, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 240, from.y - 10, { steps: 5 });
+    await page.mouse.move(from.x + 240, to.y + to.height / 2 - 4, { steps: 8 });
+    await shot("dragging");
+    const saved = page.waitForResponse((r) => r.url().endsWith("/app-service-options/order"));
+    await page.mouse.up();
+    expect((await saved).status()).toBe(200);
+    await expect(page.getByText(/^Order saved: Gamma/).first()).toBeVisible();
+    const dragged = await stored();
+    expect(before.indexOf("Gamma")).toBeGreaterThan(before.indexOf("Alpha"));
+    expect(dragged.indexOf("Gamma")).toBeLessThan(dragged.indexOf("Alpha"));
+
+    const moved = page.waitForResponse((r) => r.url().endsWith("/app-service-options/order"));
+    await page.getByRole("button", { name: `Move Gamma ${tag} down` }).focus();
+    await page.keyboard.press("Enter");
+    expect((await moved).status()).toBe(200);
+    expect((await stored()).indexOf("Gamma")).toBeGreaterThan(dragged.indexOf("Gamma"));
+
+    await expect(options.reorderOptions({ service_id: "mri", ids: [1] })).rejects.toMatchObject({
+      status: 409,
+    });
+
+    // Switch, edit and delete popups.
+    await row("Beta").getByRole("switch").click();
+    await expect(row("Beta").getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    await page.getByRole("button", { name: `Edit Beta ${tag}` }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Price (₹)")).toHaveValue("6500");
+    await dialog.getByLabel("Price (₹)").fill("7000");
+    await shot("dialog-edit-mri");
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(row("Beta")).toContainText("₹7,000");
+    await page.getByRole("button", { name: `Delete Beta ${tag}` }).click();
+    const ask = page.getByRole("alertdialog");
+    await shot("dialog-delete");
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(row("Beta")).toBeVisible();
+    await page.getByRole("button", { name: `Delete Beta ${tag}` }).click();
+    await ask.getByRole("button", { name: "Delete" }).click();
+    await expect(row("Beta")).toHaveCount(0);
+
+    // A group moves with its options.
+    await page.getByRole("link", { name: "Home care" }).click();
+    const home = page.getByRole("table", { name: "Home care options" });
+    await expect(home).toBeVisible();
+    await shot("list-homecare");
+    const groupSaved = page.waitForResponse((r) => r.url().endsWith("/app-service-options/order"));
+    const group = home.getByRole("row").filter({ hasText: "Nursing at home" }).first();
+    await group.getByRole("button", { name: "Move Nursing at home up" }).focus();
+    await page.keyboard.press("Enter");
+    expect((await groupSaved).status()).toBe(200);
+    await expect(home.locator("tbody").first()).toContainText(`Patient care day ${tag}`);
+
+    if (!shots) return;
+    await page.getByRole("button", { name: "Add group or option" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Inside group/ })
+      .click();
+    await shot("dialog-add-homecare");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "X-ray" }).click();
+    await page.getByRole("button", { name: "Add test" }).click();
+    await page.getByLabel("Find the test in the billing master").fill("ASO");
+    await page.waitForTimeout(1200);
+    await shot("dialog-add-xray");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: `Edit X-ray chest ${tag}` }).click();
+    await shot("dialog-edit-xray");
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Booking offers" }).click();
+    await page.waitForTimeout(800);
+    await shot("list-offers");
+    await page.getByRole("button", { name: "Add offer" }).click();
+    await shot("dialog-add-offer");
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole("link", { name: "Home care" }).click();
+    await page.waitForTimeout(500);
+    await page.getByRole("button", { name: "Edit Nursing at home" }).scrollIntoViewIfNeeded();
+    await shot("phone-homecare");
+    await page.getByRole("button", { name: "Add group or option" }).click();
+    await shot("phone-dialog");
+  });
+
+  test("an X-ray takes an app price, and an empty one goes back to the catalogue", async ({
+    page,
+  }) => {
+    const shots = process.env.ASO_SHOTS;
+    const shot = async (name) => {
+      if (!shots) return;
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: `${shots}/${name}.png` });
+    };
+    const xrayFor = async () =>
+      (await options.catalogFor(seed.other.id)).xray.find((o) => o.id === seed.xray.id).price;
+    const name = `X-ray chest ${tag}`;
+
+    await loginAs(page, "reception_admin");
+    await gotoReady(page, "/settings/app/xray", () =>
+      page.getByRole("heading", { name: "X-ray", exact: true }),
+    );
+    const row = page.getByRole("row").filter({ hasText: name });
+    await expect(row).toContainText("Catalogue price");
+
+    // Hold the save so the loading state can be seen.
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/app-service-options/*", async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Price in the app (₹)")).toHaveValue("");
+    await dialog.getByLabel("Price in the app (₹)").fill("250");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await expect(page.locator(".savingbar")).toHaveCount(1);
+    await shot("xray-saving");
+    release();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".savingbar")).toHaveCount(0);
+    await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+    await expect(row).toContainText("₹250");
+    await expect(row).toContainText("Catalogue ₹300");
+    await shot("xray-price");
+    expect(await xrayFor()).toBe(250);
+    const picked = await options.optionForRequest("xray", seed.xray.id, seed.other.id);
+    expect(picked.price).toBe(250);
+
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
+    await dialog.getByLabel("Price in the app (₹)").fill("");
+    await shot("xray-dialog");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText("Catalogue price");
+    expect(await xrayFor()).toBe(300);
   });
 
   test("accepting a package books it on /ghm with the option and dates in the note", async () => {
@@ -406,9 +587,15 @@ test.describe.serial("App service options", () => {
     await expect(patientHeader).toHaveAttribute("aria-sort", "descending");
     await expect(names.first()).toHaveText(`ASO Patient ${tag}`);
 
-    await pickOption(page, "Plan", "One day");
+    const filterPlan = async (plan) => {
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      const popup = page.getByRole("dialog", { name: "Filter requests" });
+      await pickOption(popup, "Plan", plan);
+      await popup.getByRole("button", { name: "Apply filters" }).click();
+    };
+    await filterPlan("One day");
     await expect(table.getByText("No requests match these filters.")).toBeVisible();
-    await pickOption(page, "Plan", "Package");
+    await filterPlan("Package");
     await expect(table.getByRole("row").filter({ hasText: tag })).toHaveCount(2);
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page.getByRole("textbox", { name: "Search patients" })).toHaveValue("");

@@ -1,5 +1,5 @@
 // App offers — admin-managed discounts shown to patients in myhealthgenie
-// (/settings/app-offers). Kept apart from billing discount_rules on purpose:
+// (/settings/app). Kept apart from billing discount_rules on purpose:
 // these are patient-facing marketing offers ("20% off if you book 7+ days
 // before your visit") applied to the app's approximate lab bill. Only the
 // single best eligible offer applies — they never stack.

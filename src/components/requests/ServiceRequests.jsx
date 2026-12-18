@@ -8,8 +8,9 @@ import { useGhmDoctors } from "../../queries/hooks/useGhm";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
 import BookRequestForm from "./BookRequestForm";
-import Dropdown from "../ui/Dropdown";
-import SearchBox from "../ui/SearchBox";
+import RequestToolbar from "./RequestToolbar";
+import { ServicePrice } from "./RequestPrice";
+import { PatientCell, TableState } from "./RequestRows";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
 
@@ -38,12 +39,12 @@ const stamp = (ts) =>
 // "change" is an accepted booking the patient has asked to move: it needs a
 // decision as much as a new request does, so it has its own filter.
 const STATUSES = [
-  { key: "pending", label: "New requests" },
-  { key: "change", label: "Date change asked" },
-  { key: "accepted", label: "Booked" },
-  { key: "declined", label: "Declined" },
-  { key: "cancelled", label: "Withdrawn" },
-  { key: "all", label: "All" },
+  { value: "pending", label: "New requests" },
+  { value: "change", label: "Date change asked" },
+  { value: "accepted", label: "Booked" },
+  { value: "declined", label: "Declined" },
+  { value: "cancelled", label: "Withdrawn" },
+  { value: "all", label: "All" },
 ];
 
 const CATEGORIES = [
@@ -64,6 +65,7 @@ const SORTABLE = {
   patient: { label: "Patient", first: "asc" },
   service: { label: "Service", first: "asc" },
   requested_date: { label: "Date asked for", first: "asc" },
+  quoted_price: { label: "Price offered", first: "desc" },
   created_at: { label: "Requested on", first: "desc" },
   status: { label: "Status", first: "asc" },
 };
@@ -92,14 +94,7 @@ function SortHeader({ column, sort, onSort }) {
   );
 }
 
-const optionLine = (r) =>
-  [
-    r.option_name,
-    r.plan === "package" && r.end_date ? `Package to ${longDate(r.end_date)}` : null,
-    r.quoted_price != null ? `₹${Number(r.quoted_price).toLocaleString("en-IN")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+const FILTERS = { status: "pending", service: "", category: "", plan: "", from: "", to: "" };
 
 const VISIT_TYPES = ["Follow-Up", "New Patient", "Investigation", "OPD"];
 const DEFAULT_TYPE = { doctor: "Follow-Up", test: "Investigation", therapy: "OPD" };
@@ -136,13 +131,8 @@ const emptyBooking = (r) => ({
 
 export default function ServiceRequests({ team = "desk" }) {
   const lab = team === "lab";
-  const [status, setStatus] = useState("pending");
-  const [service, setService] = useState("");
+  const [filters, setFilters] = useState(FILTERS);
   const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [plan, setPlan] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const [sort, setSort] = useState({ key: "", dir: "asc" });
   const [accepting, setAccepting] = useState(null);
   const [booking, setBooking] = useState(emptyBooking(null));
@@ -151,19 +141,21 @@ export default function ServiceRequests({ team = "desk" }) {
   const [note, setNote] = useState("");
   const doctors = useGhmDoctors({ enabled: !lab });
 
+  const { status } = filters;
   const params = {
-    ...(status !== "all" ? { status } : {}),
-    ...(service ? { service } : {}),
+    ...Object.fromEntries(
+      Object.entries(filters).filter(
+        ([key, value]) => value && !(key === "status" && value === "all"),
+      ),
+    ),
     ...(q.trim().length >= 2 ? { q: q.trim() } : {}),
     ...(lab ? { team } : {}),
-    ...(category ? { category } : {}),
-    ...(plan ? { plan } : {}),
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
     ...(sort.key ? { sort: sort.key, dir: sort.dir } : {}),
   };
-  const filtered = Boolean(category || plan || from || to || service || q.trim());
-  const columns = lab ? 5 : 6;
+  const filtered = Boolean(
+    q.trim() || Object.entries(filters).some(([key, value]) => key !== "status" && value),
+  );
+  const columns = lab ? 6 : 7;
   const list = useQuery({
     queryKey: qk.serviceRequests.list(params),
     queryFn: async () => (await api.get("/api/service-requests", { params })).data,
@@ -172,6 +164,20 @@ export default function ServiceRequests({ team = "desk" }) {
   });
   const rows = list.data?.items ?? [];
   const services = list.data?.services ?? [];
+  const fields = [
+    { key: "status", label: "Status", options: STATUSES },
+    {
+      key: "service",
+      label: "Service",
+      options: [
+        { value: "", label: "All services" },
+        ...services.map((sv) => ({ value: String(sv.id), label: sv.name })),
+      ],
+    },
+    ...(lab ? [] : [{ key: "category", label: "Kind of service", options: CATEGORIES }]),
+    { key: "plan", label: "Plan", options: PLANS },
+    { label: "Date asked for", range: ["from", "to"] },
+  ];
 
   const done = (message) => {
     toast(message, "success");
@@ -247,91 +253,15 @@ export default function ServiceRequests({ team = "desk" }) {
 
   return (
     <div className="docmgmt docmgmt-embedded dcr">
-      <div className="dcr-bar">
-        <div className="docmgmt-filter docmgmt-viewfilter" role="group" aria-label="Status">
-          {STATUSES.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={status === s.key}
-              onClick={() => setStatus(s.key)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <Dropdown
-          className="dcr-service"
-          ariaLabel="Service"
-          value={service}
-          options={[
-            { value: "", label: "All services" },
-            ...services.map((sv) => ({ value: String(sv.id), label: sv.name })),
-          ]}
-          onChange={setService}
-        />
-        {!lab && (
-          <Dropdown
-            className="dcr-service"
-            ariaLabel="Kind of service"
-            value={category}
-            options={CATEGORIES}
-            onChange={setCategory}
-          />
-        )}
-        <Dropdown
-          className="dcr-service"
-          ariaLabel="Plan"
-          value={plan}
-          options={PLANS}
-          onChange={setPlan}
-        />
-        <div className="dcr-dates" role="group" aria-label="Date asked for">
-          <label>
-            From
-            <input
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </label>
-          <label>
-            To
-            <input
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
-        </div>
-        {filtered && (
-          <button
-            type="button"
-            className="docmgmt-secondary docmgmt-small"
-            onClick={() => {
-              setService("");
-              setCategory("");
-              setPlan("");
-              setFrom("");
-              setTo("");
-              setQ("");
-            }}
-          >
-            Clear filters
-          </button>
-        )}
-        <div className="dcr-search">
-          <SearchBox
-            alwaysOpen
-            value={q}
-            onChange={setQ}
-            label="Search patients"
-            placeholder="Search name, file no or phone"
-          />
-        </div>
-      </div>
+      <RequestToolbar
+        fields={fields}
+        values={filters}
+        defaults={FILTERS}
+        onChange={setFilters}
+        q={q}
+        onSearch={setQ}
+        count={list.data ? rows.length : null}
+      />
 
       <div className="docmgmt-panel">
         <table className="docmgmt-list" aria-label="Booking requests from the app">
@@ -339,6 +269,7 @@ export default function ServiceRequests({ team = "desk" }) {
             <tr>
               <SortHeader column="patient" sort={sort} onSort={setSort} />
               <SortHeader column="service" sort={sort} onSort={setSort} />
+              <SortHeader column="quoted_price" sort={sort} onSort={setSort} />
               <SortHeader column="requested_date" sort={sort} onSort={setSort} />
               <SortHeader column="created_at" sort={sort} onSort={setSort} />
               {!lab && <th scope="col">On /ghm</th>}
@@ -346,59 +277,35 @@ export default function ServiceRequests({ team = "desk" }) {
             </tr>
           </thead>
           <tbody>
-            {list.isLoading && (
-              <tr>
-                <td colSpan={columns} className="docmgmt-empty">
-                  Loading…
-                </td>
-              </tr>
-            )}
-            {list.isError && (
-              <tr>
-                <td colSpan={columns} className="docmgmt-empty" role="alert">
-                  Could not load the requests.{" "}
-                  <button
-                    type="button"
-                    className="docmgmt-secondary docmgmt-small"
-                    onClick={() => list.refetch()}
-                  >
-                    Try again
-                  </button>
-                </td>
-              </tr>
-            )}
-            {list.isSuccess && rows.length === 0 && (
-              <tr>
-                <td colSpan={columns} className="docmgmt-empty">
-                  {filtered
-                    ? "No requests match these filters."
-                    : status === "pending"
-                      ? "Nothing waiting. Bookings patients ask for in the app appear here."
-                      : "No requests match."}
-                </td>
-              </tr>
-            )}
+            <TableState
+              list={list}
+              columns={columns}
+              empty={
+                filtered
+                  ? "No requests match these filters."
+                  : status === "pending"
+                    ? "Nothing waiting. Bookings patients ask for in the app appear here."
+                    : "No requests match."
+              }
+            />
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <strong>{r.patient_name || "—"}</strong>
-                  <small>
-                    {" "}
-                    · {r.file_no || "No file no"}
-                    {r.phone ? ` · ${r.phone}` : ""}
-                  </small>
+                  <PatientCell request={r} />
                 </td>
                 <td>
+                  {r.option_name && <strong className="dcr-what">{r.option_name}</strong>}
                   <span className={`dcr-type dcr-type--${r.category || "other"}`}>
                     {r.service_name}
                   </span>
-                  {optionLine(r) && <small className="dcr-option">{optionLine(r)}</small>}
+                </td>
+                <td className="dcr-money">
+                  <ServicePrice request={r} />
                 </td>
                 <td>
                   <strong>{longDate(r.requested_date)}</strong>
-                  <span className="dcr-app">From app</span>
                   {r.plan === "package" && r.end_date && (
-                    <small className="dcr-option">to {longDate(r.end_date)}</small>
+                    <small className="dcr-sub">Package to {longDate(r.end_date)}</small>
                   )}
                   {r.new_date && (
                     <span className="dcr-flag dcr-flag--pending">
@@ -406,7 +313,7 @@ export default function ServiceRequests({ team = "desk" }) {
                     </span>
                   )}
                 </td>
-                <td>{stamp(r.created_at)}</td>
+                <td className="dcr-when">{stamp(r.created_at)}</td>
                 {!lab && (
                   <td>
                     {r.appointment_id ? (

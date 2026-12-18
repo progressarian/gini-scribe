@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { ServicePrice } from "./RequestPrice";
 import Dropdown from "../ui/Dropdown";
 import OptionCards from "../ui/OptionCards";
 import {
@@ -69,11 +70,27 @@ export default function BookRequestForm({
         <dl className="brf-patient__what">
           <div>
             <dt>Service</dt>
-            <dd>{request.service_name}</dd>
+            <dd>
+              {request.service_name}
+              {request.option_name ? (
+                <small className="dcr-sub">{request.option_name}</small>
+              ) : null}
+            </dd>
+          </div>
+          <div>
+            <dt>Price offered</dt>
+            <dd>
+              <ServicePrice request={request} />
+            </dd>
           </div>
           <div>
             <dt>Date asked for</dt>
-            <dd>{longDate(request.requested_date)}</dd>
+            <dd>
+              {longDate(request.requested_date)}
+              {request.plan === "package" && request.end_date ? (
+                <small className="dcr-sub">to {longDate(request.end_date)}</small>
+              ) : null}
+            </dd>
           </div>
         </dl>
       </section>

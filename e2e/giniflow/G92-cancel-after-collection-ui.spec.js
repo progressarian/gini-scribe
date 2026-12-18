@@ -175,6 +175,7 @@ test.describe.serial("G92 urgent cancellation after collection — screens", () 
     await expect(
       row.getByRole("button", { name: `Answer cancellation of ${t.test} for ${t.name}` }),
     ).toHaveCount(0);
+    await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByLabel("Status").selectOption("approved");
     await expect(table.getByRole("row").filter({ hasText: t.name })).toContainText("Kept ₹25");
   });

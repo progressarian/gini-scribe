@@ -25,6 +25,7 @@ import {
   Warehouse,
   TriangleAlert,
 } from "lucide-react";
+import SavingBar from "./SavingBar";
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import api from "../services/api";
@@ -658,6 +659,7 @@ export default function AppLayout() {
 
   return (
     <div className="app">
+      <SavingBar />
       {/* Header */}
       <div className="header">
         <div className="header__brand">

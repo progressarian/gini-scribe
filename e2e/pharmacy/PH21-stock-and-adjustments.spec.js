@@ -331,9 +331,9 @@ test.describe("PH21 batch stock view and adjustments", () => {
     await expect(history.getByRole("row").nth(1)).toContainText("−2");
     await history.getByRole("button", { name: "Close" }).click();
 
-    await page.getByRole("tab", { name: "DARPAN report" }).click();
-    await expect(page.getByRole("heading", { name: "DARPAN stock report" })).toBeVisible();
-    await expect(page).toHaveURL(/tab=darpan/);
+    await page.getByRole("tab", { name: "Report" }).click();
+    await expect(page.getByRole("heading", { name: "Stock report" })).toBeVisible();
+    await expect(page).toHaveURL(/tab=report/);
   });
 
   test("the pharmacist sees batches but cannot adjust them or see cost", async ({ page }) => {

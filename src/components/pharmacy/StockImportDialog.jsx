@@ -284,7 +284,7 @@ export default function StockImportDialog({ onClose }) {
               Import stock from Excel
             </h2>
             <p className="phs-meta sid-intro">
-              Upload the DARPAN Batch Wise Stock Report or the Scribe template. Missing vendors and
+              Upload the Batch Wise Stock Report or the Scribe template. Missing vendors and
               medicines are created, and every batch is loaded as opening stock. Nothing is saved
               until you confirm.
             </p>

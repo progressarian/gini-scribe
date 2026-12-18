@@ -6,8 +6,9 @@ import queryClient from "../../queries/client";
 import { qk } from "../../queries/keys";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
-import Dropdown from "../ui/Dropdown";
-import SearchBox from "../ui/SearchBox";
+import RequestToolbar from "./RequestToolbar";
+import { LabPrice, LabPriceLines } from "./RequestPrice";
+import { PatientCell, TableState } from "./RequestRows";
 import DatePicker from "../DatePicker.jsx";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
@@ -36,13 +37,11 @@ const stamp = (ts) =>
       })
     : "";
 
-const rupees = (n) => (Number.isFinite(n) ? `₹${Math.round(n).toLocaleString("en-IN")}` : null);
-
 const STATUSES = [
-  { key: "pending", label: "New requests" },
-  { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Not possible" },
-  { key: "all", label: "All" },
+  { value: "pending", label: "New requests" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Not possible" },
+  { value: "all", label: "All" },
 ];
 
 const COLLECTIONS = [
@@ -50,6 +49,12 @@ const COLLECTIONS = [
   { value: "home", label: "Home collection" },
   { value: "hospital", label: "At the hospital" },
   { value: "ghm", label: "Linked to a /ghm visit" },
+];
+
+const FILTERS = { status: "pending", collection: "" };
+const FIELDS = [
+  { key: "status", label: "Status", options: STATUSES },
+  { key: "collection", label: "Collection", options: COLLECTIONS },
 ];
 
 const addressOf = (r) =>
@@ -63,8 +68,8 @@ const homePlanLink = (date) => `?view=home${date ? `&date=${date}` : ""}`;
 // patient on the Home view for the chosen day (booked on /ghm by the server);
 // hospital ones are approved as they stand.
 export default function LabAppRequests() {
-  const [status, setStatus] = useState("pending");
-  const [collection, setCollection] = useState("");
+  const [filters, setFilters] = useState(FILTERS);
+  const { status, collection } = filters;
   const [q, setQ] = useState("");
   const [approving, setApproving] = useState(null);
   const [form, setForm] = useState({ date: "", note: "", allow_duplicate: false });
@@ -144,36 +149,15 @@ export default function LabAppRequests() {
 
   return (
     <div className="docmgmt docmgmt-embedded dcr">
-      <div className="dcr-bar">
-        <div className="docmgmt-filter docmgmt-viewfilter" role="group" aria-label="Status">
-          {STATUSES.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={status === s.key}
-              onClick={() => setStatus(s.key)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <Dropdown
-          className="dcr-service"
-          ariaLabel="Collection"
-          value={collection}
-          options={COLLECTIONS}
-          onChange={setCollection}
-        />
-        <div className="dcr-search">
-          <SearchBox
-            alwaysOpen
-            value={q}
-            onChange={setQ}
-            label="Search patients"
-            placeholder="Search name, file no or phone"
-          />
-        </div>
-      </div>
+      <RequestToolbar
+        fields={FIELDS}
+        values={filters}
+        defaults={FILTERS}
+        onChange={setFilters}
+        q={q}
+        onSearch={setQ}
+        count={list.data ? rows.length : null}
+      />
 
       <div className="docmgmt-panel">
         <table className="docmgmt-list" aria-label="Lab tests booked in the app">
@@ -181,6 +165,7 @@ export default function LabAppRequests() {
             <tr>
               <th scope="col">Patient</th>
               <th scope="col">Tests</th>
+              <th scope="col">Price offered</th>
               <th scope="col">Collection</th>
               <th scope="col">Day asked for</th>
               <th scope="col">Requested on</th>
@@ -188,59 +173,36 @@ export default function LabAppRequests() {
             </tr>
           </thead>
           <tbody>
-            {list.isLoading && (
-              <tr>
-                <td colSpan={6} className="docmgmt-empty">
-                  Loading…
-                </td>
-              </tr>
-            )}
-            {list.isError && (
-              <tr>
-                <td colSpan={6} className="docmgmt-empty" role="alert">
-                  Could not load the requests.{" "}
-                  <button
-                    type="button"
-                    className="docmgmt-secondary docmgmt-small"
-                    onClick={() => list.refetch()}
-                  >
-                    Try again
-                  </button>
-                </td>
-              </tr>
-            )}
-            {list.isSuccess && rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="docmgmt-empty">
-                  {status === "pending"
+            <TableState
+              list={list}
+              columns={7}
+              empty={
+                q.trim() || collection
+                  ? "No requests match these filters."
+                  : status === "pending"
                     ? "Nothing waiting. Lab tests patients book in the app appear here."
-                    : "No requests match."}
-                </td>
-              </tr>
-            )}
+                    : "No requests match."
+              }
+            />
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <strong>{r.patient_name || "—"}</strong>
-                  <small>
-                    {" "}
-                    · {r.file_no || "No file no"}
-                    {r.phone ? ` · ${r.phone}` : ""}
-                  </small>
+                  <PatientCell request={r} />
                 </td>
-                <td>
-                  {(r.test_names || []).join(", ")}
-                  {rupees(r.est_total) && <small> · about {rupees(r.est_total)}</small>}
+                <td className="dcr-what">{(r.test_names || []).join(", ")}</td>
+                <td className="dcr-money">
+                  <LabPrice request={r} showTests />
                 </td>
                 <td>
                   <span className={`dcr-type dcr-type--${r.collection_type}`}>
                     {r.collection_type === "home" ? "Home collection" : "At the hospital"}
                   </span>
-                  {r.collection_type === "home" && addressOf(r) && <small> {addressOf(r)}</small>}
+                  {r.collection_type === "home" && addressOf(r) && (
+                    <small className="dcr-sub">{addressOf(r)}</small>
+                  )}
                 </td>
                 <td>
                   <strong>{longDate(r.preferred_day)}</strong>
-                  <span className="dcr-app">From app</span>
                   {r.visit_day && (
                     <small className="docmgmt-reasonline">
                       For the /ghm visit on {longDate(r.visit_day)}
@@ -248,7 +210,7 @@ export default function LabAppRequests() {
                     </small>
                   )}
                 </td>
-                <td>{stamp(r.created_at)}</td>
+                <td className="dcr-when">{stamp(r.created_at)}</td>
                 <td className="docmgmt-cell-action">
                   {r.status === "pending" ? (
                     <div className="docmgmt-rowactions">
@@ -319,6 +281,15 @@ export default function LabAppRequests() {
                   ? `. Home collection at ${addressOf(approving) || "the patient's address"}.`
                   : ". Sample at the hospital."}
               </p>
+              <section className="dcr-quote" aria-label="Price offered">
+                <header>
+                  <span>Price offered in the app</span>
+                  <div>
+                    <LabPrice request={approving} />
+                  </div>
+                </header>
+                {approving.items?.length > 1 && <LabPriceLines items={approving.items} />}
+              </section>
               <div className="docmgmt-reason">
                 <span>{home ? "Collection day (required)" : "Collection day"}</span>
                 <DatePicker

@@ -55,7 +55,7 @@ const ROW_SQL = `
   SELECT r.id, r.patient_id, r.test_names, r.items, r.collection_type, r.status,
          r.address_house, r.address_street, r.address_landmark, r.address_pincode,
          r.subtotal::float8 AS subtotal, r.discount_amount::float8 AS discount_amount,
-         r.est_total::float8 AS est_total,
+         r.est_total::float8 AS est_total, o.title AS offer_title,
          r.preferred_collection_date::text AS preferred_day,
          r.review_note, r.reviewed_by, r.reviewed_at, r.created_at, r.appointment_id,
          p.name AS patient_name, p.file_no, p.phone,
@@ -65,6 +65,7 @@ const ROW_SQL = `
          a.home_collection_date::text AS home_day
     FROM lab_test_requests r
     JOIN patients p ON p.id = r.patient_id
+    LEFT JOIN app_offers o ON o.id = r.offer_id
     LEFT JOIN appointments a ON a.id = r.appointment_id`;
 
 export async function listLabAppRequests(

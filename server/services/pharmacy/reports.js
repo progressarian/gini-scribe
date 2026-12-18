@@ -253,21 +253,21 @@ export const REPORTS = {
       ORDER BY bill_date, bill_no`,
     totals: ["net_amount", "due"],
   },
-  darpan: {
-    label: "DARPAN reconciliation",
+  stock_report: {
+    label: "Stock report reconciliation",
     description:
-      "Scribe stock at the main pharmacy beside the latest DARPAN upload, for the medicines DARPAN items are linked to. Use it while both systems run.",
+      "Scribe stock at the main pharmacy beside the latest uploaded stock report, for the medicines its items are linked to.",
     dated: false,
     columns: [
       text("medicine", "Medicine"),
-      text("darpan_items", "DARPAN item(s)"),
-      text("darpan_qty", "DARPAN quantity"),
+      text("report_items", "Report item(s)"),
+      text("report_qty", "Report quantity"),
       int("scribe_units", "Scribe units"),
       text("unit", "Scribe unit"),
       text("status", "Status"),
     ],
     sql: `
-      WITH darpan AS (
+      WITH uploaded AS (
         SELECT k.medicine_key, string_agg(DISTINCT i.item_name, ', ') AS items, SUM(i.qty) AS qty
           FROM pharmacy_stock_items i
           JOIN pharmacy_stock_links k ON k.item_key = i.item_key
@@ -283,14 +283,14 @@ export const REPORTS = {
          WHERE md.is_active AND $2::date IS NOT NULL
          GROUP BY md.medicine_key
       )
-      SELECT COALESCE(sc.name, d.medicine_key) AS medicine, d.items AS darpan_items,
-             COALESCE(d.qty::text, 'Not in DARPAN') AS darpan_qty,
+      SELECT COALESCE(sc.name, d.medicine_key) AS medicine, d.items AS report_items,
+             COALESCE(d.qty::text, 'Not in report') AS report_qty,
              COALESCE(sc.units, 0) AS scribe_units, sc.unit,
              CASE WHEN d.medicine_key IS NULL THEN 'Only in Scribe'
                   WHEN sc.medicine_key IS NULL THEN 'Not in the Scribe medicine list'
                   WHEN d.qty = sc.units THEN 'Same'
                   ELSE 'Different' END AS status
-        FROM darpan d
+        FROM uploaded d
         FULL JOIN scribe sc ON sc.medicine_key = d.medicine_key
        WHERE d.medicine_key IS NOT NULL OR sc.units > 0
        ORDER BY (CASE WHEN d.medicine_key IS NULL OR sc.medicine_key IS NULL OR d.qty <> sc.units

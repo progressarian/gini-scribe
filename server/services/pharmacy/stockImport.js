@@ -35,7 +35,7 @@ const HELP = [
   "Expiry can be 31/12/2027, 12/2027 or Dec-2027 (taken as the last day of that month).",
   "Landing rate is not stored; Scribe works it out as purchase rate plus GST and only uses it to check the row.",
   'Rows with "Opening Stock" as the vendor are loaded without a vendor.',
-  "The DARPAN Batch Wise Stock Report can be uploaded as it is.",
+  "The Batch Wise Stock Report can be uploaded as it is.",
 ];
 
 const mostCommon = (values) => {

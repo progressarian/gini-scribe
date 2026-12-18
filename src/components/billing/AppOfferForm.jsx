@@ -2,8 +2,9 @@ import { useId, useState } from "react";
 import { useCreateAppOffer, useUpdateAppOffer } from "../../queries/hooks/useAppOffers";
 import { useBillingCategories } from "../../queries/hooks/useBillingMaster";
 import { requestErrorOf } from "./format";
-import useDialog from "./useDialog";
-import BillDialogLayer from "./BillDialogLayer";
+import AppDialog, { AppField as Field } from "./AppDialog";
+import Dropdown from "../ui/Dropdown";
+import ToggleSwitch from "../ui/ToggleSwitch";
 
 export const RULE_LABEL = {
   days_before_appointment: "Booked days before the visit",
@@ -67,20 +68,6 @@ const bodyOf = (form) => ({
   is_active: form.is_active,
 });
 
-function Field({ id, label, hint, children }) {
-  return (
-    <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {hint ? (
-        <small id={`${id}-hint`} className="flow-muted">
-          {hint}
-        </small>
-      ) : null}
-    </div>
-  );
-}
-
 export default function AppOfferForm({ offer, onClose }) {
   const editing = Boolean(offer);
   const [initial] = useState(() => formOf(offer));
@@ -90,14 +77,9 @@ export default function AppOfferForm({ offer, onClose }) {
   const update = useUpdateAppOffer();
   const busy = create.isPending || update.isPending;
   const { data: tree = [] } = useBillingCategories({ activeOnly: true });
-  const ref = useDialog(true, () => onClose());
   const id = useId();
 
-  const set = (key) => (e) =>
-    setForm((f) => ({
-      ...f,
-      [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
-    }));
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleScheme = (code) =>
     setForm((f) => ({
       ...f,
@@ -128,218 +110,198 @@ export default function AppOfferForm({ offer, onClose }) {
   };
 
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={() => onClose()} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog disc-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${id}-title`}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={submit}
-        >
-          <h2 id={`${id}-title`} className="bill-dialog__title">
-            {editing ? `Edit offer ${offer.title}` : "New app offer"}
-          </h2>
+    <AppDialog
+      title={editing ? `Edit ${offer.title}` : "Add an offer"}
+      subtitle="Booking offers"
+      error={error}
+      dirty={form !== initial}
+      busy={busy}
+      ready={Boolean(form.title.trim() && String(form.value).trim())}
+      submitLabel={editing ? "Save changes" : "Add offer"}
+      onSubmit={submit}
+      onClose={() => onClose()}
+    >
+      <fieldset className="disc-section">
+        <legend>What the patient sees</legend>
+        <div className="bill-form">
+          <Field id={`${id}-title-in`} wide label="Title" required>
+            <input
+              id={`${id}-title-in`}
+              className="jb-assign"
+              maxLength={120}
+              placeholder="e.g. Early bird — 7+ days before visit"
+              value={form.title}
+              onChange={set("title")}
+              required
+            />
+          </Field>
+          <Field
+            id={`${id}-banner`}
+            wide
+            label="Banner text"
+            hint="One line shown on the bill in the app."
+          >
+            <input
+              id={`${id}-banner`}
+              className="jb-assign"
+              maxLength={160}
+              placeholder="e.g. 20% off when you book 7+ days before your visit"
+              value={form.banner_text}
+              onChange={set("banner_text")}
+              aria-describedby={`${id}-banner-hint`}
+            />
+          </Field>
+          <Field id={`${id}-desc`} wide label="Details (optional)">
+            <textarea
+              id={`${id}-desc`}
+              className="jb-assign"
+              maxLength={500}
+              rows={2}
+              value={form.description}
+              onChange={set("description")}
+            />
+          </Field>
+        </div>
+      </fieldset>
 
-          <fieldset className="disc-section">
-            <legend>What the patient sees</legend>
-            <div className="bill-form">
-              <Field id={`${id}-title-in`} label="Title">
-                <input
-                  id={`${id}-title-in`}
-                  className="jb-assign"
-                  maxLength={120}
-                  placeholder="e.g. Early bird — 7+ days before visit"
-                  value={form.title}
-                  onChange={set("title")}
-                  required
-                />
-              </Field>
+      <fieldset className="disc-section">
+        <legend>Discount</legend>
+        <div className="bill-form">
+          <Field id={`${id}-kind`} label="Type">
+            <Dropdown
+              id={`${id}-kind`}
+              value={form.kind}
+              options={[
+                { value: "percent", label: "Percent off" },
+                { value: "flat", label: "Flat ₹ off" },
+              ]}
+              onChange={(kind) => setForm((f) => ({ ...f, kind }))}
+            />
+          </Field>
+          <Field id={`${id}-value`} label={form.kind === "percent" ? "Percent" : "Amount (₹)"}>
+            <input
+              id={`${id}-value`}
+              className="jb-assign"
+              type="number"
+              min="1"
+              max={form.kind === "percent" ? 100 : 100000}
+              step="0.01"
+              value={form.value}
+              onChange={set("value")}
+              required
+            />
+          </Field>
+        </div>
+      </fieldset>
+
+      <fieldset className="disc-section">
+        <legend>When it applies</legend>
+        <div className="bill-form">
+          <Field id={`${id}-rule`} label="Rule">
+            <Dropdown
+              id={`${id}-rule`}
+              value={form.rule}
+              options={Object.entries(RULE_LABEL).map(([value, label]) => ({ value, label }))}
+              onChange={(rule) => setForm((f) => ({ ...f, rule }))}
+            />
+          </Field>
+          {form.rule === "days_before_appointment" ? (
+            <>
               <Field
-                id={`${id}-banner`}
-                label="Banner text"
-                hint="One line shown on the bill in the app."
+                id={`${id}-min`}
+                label="From days before"
+                hint="0 means booked on the visit day."
               >
                 <input
-                  id={`${id}-banner`}
-                  className="jb-assign"
-                  maxLength={160}
-                  placeholder="e.g. 20% off when you book 7+ days before your visit"
-                  value={form.banner_text}
-                  onChange={set("banner_text")}
-                  aria-describedby={`${id}-banner-hint`}
-                />
-              </Field>
-              <Field id={`${id}-desc`} label="Details (optional)">
-                <textarea
-                  id={`${id}-desc`}
-                  className="jb-assign"
-                  maxLength={500}
-                  rows={2}
-                  value={form.description}
-                  onChange={set("description")}
-                />
-              </Field>
-            </div>
-          </fieldset>
-
-          <fieldset className="disc-section">
-            <legend>Discount</legend>
-            <div className="bill-form">
-              <Field id={`${id}-kind`} label="Type">
-                <select
-                  id={`${id}-kind`}
-                  className="jb-assign"
-                  value={form.kind}
-                  onChange={set("kind")}
-                >
-                  <option value="percent">Percent off</option>
-                  <option value="flat">Flat ₹ off</option>
-                </select>
-              </Field>
-              <Field id={`${id}-value`} label={form.kind === "percent" ? "Percent" : "Amount (₹)"}>
-                <input
-                  id={`${id}-value`}
-                  className="jb-assign"
-                  type="number"
-                  min="1"
-                  max={form.kind === "percent" ? 100 : 100000}
-                  step="0.01"
-                  value={form.value}
-                  onChange={set("value")}
-                  required
-                />
-              </Field>
-            </div>
-          </fieldset>
-
-          <fieldset className="disc-section">
-            <legend>When it applies</legend>
-            <div className="bill-form">
-              <Field id={`${id}-rule`} label="Rule">
-                <select
-                  id={`${id}-rule`}
-                  className="jb-assign"
-                  value={form.rule}
-                  onChange={set("rule")}
-                >
-                  {Object.entries(RULE_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {form.rule === "days_before_appointment" ? (
-                <>
-                  <Field
-                    id={`${id}-min`}
-                    label="From days before"
-                    hint="0 means booked on the visit day."
-                  >
-                    <input
-                      id={`${id}-min`}
-                      className="jb-assign"
-                      type="number"
-                      min="0"
-                      max="365"
-                      value={form.min_days_before}
-                      onChange={set("min_days_before")}
-                      aria-describedby={`${id}-min-hint`}
-                    />
-                  </Field>
-                  <Field id={`${id}-max`} label="To days before" hint="Blank means no upper limit.">
-                    <input
-                      id={`${id}-max`}
-                      className="jb-assign"
-                      type="number"
-                      min="0"
-                      max="365"
-                      value={form.max_days_before}
-                      onChange={set("max_days_before")}
-                      aria-describedby={`${id}-max-hint`}
-                    />
-                  </Field>
-                </>
-              ) : null}
-              <Field id={`${id}-from`} label="Valid from">
-                <input
-                  id={`${id}-from`}
-                  className="jb-assign"
-                  type="date"
-                  value={form.valid_from}
-                  onChange={set("valid_from")}
-                />
-              </Field>
-              <Field id={`${id}-to`} label="Valid to">
-                <input
-                  id={`${id}-to`}
-                  className="jb-assign"
-                  type="date"
-                  value={form.valid_to}
-                  onChange={set("valid_to")}
-                />
-              </Field>
-              <Field
-                id={`${id}-prio`}
-                label="Priority"
-                hint="Only the best offer applies; on a tie the higher priority wins."
-              >
-                <input
-                  id={`${id}-prio`}
+                  id={`${id}-min`}
                   className="jb-assign"
                   type="number"
                   min="0"
-                  max="1000"
-                  value={form.priority}
-                  onChange={set("priority")}
-                  aria-describedby={`${id}-prio-hint`}
+                  max="365"
+                  value={form.min_days_before}
+                  onChange={set("min_days_before")}
+                  aria-describedby={`${id}-min-hint`}
                 />
               </Field>
-            </div>
-            <fieldset className="disc-checks">
-              <legend>Categories</legend>
-              <small className="flow-muted">Nothing chosen means every patient category.</small>
-              <div className="fset__checks disc-checks__scroll">
-                {categories.map((c) => (
-                  <label key={c.code}>
-                    <input
-                      type="checkbox"
-                      checked={form.scheme_codes.includes(c.code)}
-                      onChange={() => toggleScheme(c.code)}
-                    />
-                    {c.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <label className="fset__check">
-              <input type="checkbox" checked={form.is_active} onChange={set("is_active")} />
-              Active — show to patients now
-            </label>
-          </fieldset>
-
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
+              <Field id={`${id}-max`} label="To days before" hint="Blank means no upper limit.">
+                <input
+                  id={`${id}-max`}
+                  className="jb-assign"
+                  type="number"
+                  min="0"
+                  max="365"
+                  value={form.max_days_before}
+                  onChange={set("max_days_before")}
+                  aria-describedby={`${id}-max-hint`}
+                />
+              </Field>
+            </>
           ) : null}
-          <div className="bill-dialog__actions">
-            <button type="button" className="flow-btn flow-btn-ghost" onClick={() => onClose()}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="flow-btn flow-btn-primary"
-              disabled={busy || !form.title.trim() || !String(form.value).trim()}
-            >
-              {editing ? "Save offer" : "Add offer"}
-            </button>
+          <Field id={`${id}-from`} label="Valid from">
+            <input
+              id={`${id}-from`}
+              className="jb-assign"
+              type="date"
+              value={form.valid_from}
+              onChange={set("valid_from")}
+            />
+          </Field>
+          <Field id={`${id}-to`} label="Valid to">
+            <input
+              id={`${id}-to`}
+              className="jb-assign"
+              type="date"
+              value={form.valid_to}
+              onChange={set("valid_to")}
+            />
+          </Field>
+          <Field
+            id={`${id}-prio`}
+            label="Priority"
+            hint="Only the best offer applies; on a tie the higher priority wins."
+          >
+            <input
+              id={`${id}-prio`}
+              className="jb-assign"
+              type="number"
+              min="0"
+              max="1000"
+              value={form.priority}
+              onChange={set("priority")}
+              aria-describedby={`${id}-prio-hint`}
+            />
+          </Field>
+        </div>
+        <fieldset className="disc-checks">
+          <legend>Categories</legend>
+          <small className="flow-muted">Nothing chosen means every patient category.</small>
+          <div className="fset__checks disc-checks__scroll">
+            {categories.map((c) => (
+              <label key={c.code}>
+                <input
+                  type="checkbox"
+                  checked={form.scheme_codes.includes(c.code)}
+                  onChange={() => toggleScheme(c.code)}
+                />
+                {c.label}
+              </label>
+            ))}
           </div>
-        </form>
+        </fieldset>
+      </fieldset>
+
+      <div className="app-dialog__switch">
+        <div>
+          <strong>Show in the app</strong>
+          <span>Patients get this offer when they book.</span>
+        </div>
+        <ToggleSwitch
+          checked={form.is_active}
+          label={form.is_active ? "On" : "Off"}
+          hint="Show in the app"
+          onChange={(on) => setForm((f) => ({ ...f, is_active: on }))}
+        />
       </div>
-    </BillDialogLayer>
+    </AppDialog>
   );
 }
