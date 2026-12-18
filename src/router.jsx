@@ -347,6 +347,7 @@ const router = createBrowserRouter([
                   { path: "consultant-fees", element: lazyEl(ConsultantFeesPage) },
                   { path: "discounts", element: lazyEl(DiscountsSettingsPage) },
                   { path: "app-offers", element: lazyEl(AppOffersSettingsPage) },
+                  { path: "app-offers/:section", element: lazyEl(AppOffersSettingsPage) },
                   { path: "membership-plans", element: lazyEl(MembershipPlansPage) },
                   { path: "desk-requests", element: <Navigate to="/desk-requests" replace /> },
                   {
