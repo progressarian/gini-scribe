@@ -1,3 +1,4 @@
+import MachineIcon from "./MachineIcon";
 import { useCallback, useState } from "react";
 import FilterPopover from "../ui/FilterPopover";
 
@@ -31,7 +32,7 @@ export default function MachineTestPicker({ machines, selected, onChange }) {
         {machines.map((m) => (
           <label key={m.id} className="mrep-tests__option">
             <input type="checkbox" checked={chosen.includes(m.id)} onChange={() => toggle(m.id)} />
-            <span aria-hidden="true">{m.icon}</span> {m.name}
+            <MachineIcon id={m.id} /> {m.name}
           </label>
         ))}
       </FilterPopover>
