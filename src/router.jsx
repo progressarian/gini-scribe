@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RequireCapability from "./components/RequireCapability";
@@ -190,6 +190,12 @@ const RouteFallback = () => (
   </div>
 );
 
+// Patient app settings moved from /settings/app-offers; old bookmarks still work.
+function OldAppSettings() {
+  const { section } = useParams();
+  return <Navigate to={`/settings/app${section ? `/${section}` : ""}`} replace />;
+}
+
 const lazyEl = (Component) => (
   <Suspense fallback={<RouteFallback />}>
     <Component />
@@ -346,8 +352,10 @@ const router = createBrowserRouter([
                   { path: "price-list", element: lazyEl(PriceListPage) },
                   { path: "consultant-fees", element: lazyEl(ConsultantFeesPage) },
                   { path: "discounts", element: lazyEl(DiscountsSettingsPage) },
-                  { path: "app-offers", element: lazyEl(AppOffersSettingsPage) },
-                  { path: "app-offers/:section", element: lazyEl(AppOffersSettingsPage) },
+                  { path: "app", element: lazyEl(AppOffersSettingsPage) },
+                  { path: "app/:section", element: lazyEl(AppOffersSettingsPage) },
+                  { path: "app-offers", element: <OldAppSettings /> },
+                  { path: "app-offers/:section", element: <OldAppSettings /> },
                   { path: "membership-plans", element: lazyEl(MembershipPlansPage) },
                   { path: "desk-requests", element: <Navigate to="/desk-requests" replace /> },
                   {

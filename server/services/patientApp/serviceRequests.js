@@ -46,6 +46,7 @@ const SORTS = {
   patient: "lower(p.name)",
   service: "lower(r.service_name), lower(r.option_name)",
   requested_date: "r.requested_date",
+  quoted_price: "r.quoted_price",
   created_at: "r.created_at",
   status: "r.status",
 };

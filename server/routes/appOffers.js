@@ -1,4 +1,4 @@
-// Admin CRUD for patient-app offers (/settings/app-offers). Gated by
+// Admin CRUD for patient-app offers (/settings/app). Gated by
 // APP_OFFERS_MANAGE through ROUTE_CAPABILITIES and doctor-only via
 // DOCTOR_ONLY_PREFIXES (middleware/auth.js).
 import { Router } from "express";

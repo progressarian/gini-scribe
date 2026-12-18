@@ -3,7 +3,7 @@ import { FileSpreadsheet, Plus } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasAnyCapability, hasCapability } from "../../../shared/permissions";
 import BatchStockPanel from "../../components/pharmacy/BatchStockPanel";
-import DarpanStockPanel from "../../components/pharmacy/DarpanStockPanel";
+import StockReportPanel from "../../components/pharmacy/StockReportPanel";
 import StockListPanel from "../../components/pharmacy/StockListPanel";
 import AddStockDialog from "../../components/pharmacy/AddStockDialog";
 import StockImportDialog from "../../components/pharmacy/StockImportDialog";
@@ -19,7 +19,7 @@ import useUrlState from "../../hooks/useUrlState";
 const TABS = [
   { key: "batches", label: "Batch stock" },
   { key: "list", label: "Stock list" },
-  { key: "darpan", label: "DARPAN report" },
+  { key: "report", label: "Report" },
 ];
 
 export default function PharmacyStockPage() {
@@ -54,8 +54,8 @@ export default function PharmacyStockPage() {
         <div>
           <h1 className="phs-title">Pharmacy stock</h1>
           <p className="phs-sub">
-            Batch, expiry and rack for every medicine, by location. The DARPAN report stays
-            available while both systems run side by side.
+            Batch, expiry and rack for every medicine, by location. The uploaded stock report stays
+            available in the Report tab.
           </p>
         </div>
         {canLoadStock ? (
@@ -109,7 +109,7 @@ export default function PharmacyStockPage() {
         ) : tab === "list" ? (
           <StockListPanel withCost={withCost} />
         ) : (
-          <DarpanStockPanel />
+          <StockReportPanel />
         )}
       </div>
     </div>

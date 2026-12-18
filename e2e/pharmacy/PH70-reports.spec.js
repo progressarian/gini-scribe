@@ -132,7 +132,7 @@ test.describe("PH70 pharmacy reports and dashboard", () => {
     expect((await pharmacist.get("/api/pharmacy/reports/dashboard")).status()).toBe(403);
     const list = await (await admin.get("/api/pharmacy/reports")).json();
     expect(list.map((r) => r.key)).toEqual(
-      expect.arrayContaining(["sales", "gst", "h1_register", "darpan", "stock_value"]),
+      expect.arrayContaining(["sales", "gst", "h1_register", "stock_report", "stock_value"]),
     );
     expect((await admin.get("/api/pharmacy/reports/nope")).status()).toBe(404);
     const backwards = await admin.get("/api/pharmacy/reports/sales", {
@@ -165,13 +165,13 @@ test.describe("PH70 pharmacy reports and dashboard", () => {
     expect(collections.rows.some((r) => r.mode === "card")).toBe(true);
   });
 
-  test("stock value and the DARPAN reconciliation need no dates", async () => {
+  test("stock value and the stock report reconciliation need no dates", async () => {
     const stock = await report("stock_value", {});
     const line = stock.rows.find((r) => r.medicine === `${TAG} Clonazepam 0.5`);
     expect(line).toMatchObject({ units: 20, cost_value: "40.00", mrp_value: "80.00" });
-    const darpan = await report("darpan", {});
-    expect(darpan.rows.find((r) => r.medicine === `${TAG} Clonazepam 0.5`)).toMatchObject({
-      darpan_qty: "Not in DARPAN",
+    const reconciliation = await report("stock_report", {});
+    expect(reconciliation.rows.find((r) => r.medicine === `${TAG} Clonazepam 0.5`)).toMatchObject({
+      report_qty: "Not in report",
       scribe_units: 20,
       status: "Only in Scribe",
     });

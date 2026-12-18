@@ -2510,8 +2510,13 @@ export const appServiceOptionCreateSchema = z.strictObject({
   ...appServiceOptionFields,
   service_id: z.enum(["xray", "mri", "ct", "machine", "physio", "homecare"]),
   plan: appServiceOptionFields.plan.default("single"),
-  sort_order: appServiceOptionFields.sort_order.default(0),
+  sort_order: appServiceOptionFields.sort_order.optional(),
   is_active: appServiceOptionFields.is_active.default(false),
+});
+export const appServiceOptionOrderSchema = z.strictObject({
+  service_id: z.enum(["xray", "mri", "ct", "machine", "physio", "homecare"]),
+  parent_id: z.number().int().positive().nullish(),
+  ids: z.array(z.number().int().positive()).min(1).max(500),
 });
 export const appServiceOptionUpdateSchema = z.strictObject(appServiceOptionFields).partial();
 

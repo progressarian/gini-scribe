@@ -112,7 +112,7 @@ export async function parseStockReport(buffer) {
   }
   if (!columns) {
     throw parseError(
-      'Could not find the header row. The sheet needs "Item name" and "Total Stock" columns — upload the DARPAN Item Wise Stock Report.',
+      'Could not find the header row. The sheet needs "Item name" and "Total Stock" columns — upload the Item Wise Stock Report.',
     );
   }
 

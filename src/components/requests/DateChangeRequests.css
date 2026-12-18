@@ -1,18 +1,258 @@
+/* These lists sit between the teal billing tabs and the teal lab room, so they
+   take that accent instead of the doctor-management blue. */
+.docmgmt.dcr {
+  --dm-primary: #00857a;
+  --dm-primary-hover: #006f66;
+  --dm-primary-soft: #e6f6f4;
+  --dm-primary-line: #a9ddd7;
+  --dm-primary-ink: #006f66;
+}
+
 .dcr-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 10px;
   margin-bottom: 12px;
 }
 
 .dcr-search {
-  flex: 1 1 220px;
-  max-width: 320px;
+  flex: 0 1 300px;
+  min-width: 220px;
 }
 
-.dcr-search input {
-  width: 100%;
+.dcr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dcr .docmgmt-list .dcr-type {
+  white-space: nowrap;
+}
+
+.dcr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--dm-hover);
+  font-size: 12.5px;
+  color: var(--dm-text-2);
+}
+
+.dcr-chip strong {
+  font-weight: 600;
+  color: var(--dm-text);
+}
+
+.dcr-chip:has(button) {
+  padding-right: 4px;
+  background: var(--dm-primary-soft);
+}
+
+.dcr-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--dm-primary-ink);
+  cursor: pointer;
+}
+
+.dcr-chip button:hover {
+  background: var(--dm-primary-line);
+}
+
+.dcr-clear {
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dm-primary-ink);
+  cursor: pointer;
+}
+
+.dcr-clear:hover {
+  text-decoration: underline;
+}
+
+.dcr-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--dm-muted);
+}
+
+.dcr-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dcr .fpop__btn {
+  min-height: 36px;
+  border-width: 1px;
+  border-radius: 8px;
+}
+
+.dcr .fpop__btn--on {
+  border-color: var(--dm-primary);
+  color: var(--dm-primary-ink);
+}
+
+.dcr .fpop__badge,
+.dcr .fpop__apply {
+  background: var(--dm-primary);
+}
+
+.dcr .fpop__apply:hover {
+  background: var(--dm-primary-hover);
+}
+
+/* Positioned, so the visually hidden labels inside scroll with the table
+   instead of widening the page on a phone. */
+.dcr .docmgmt-panel {
+  position: relative;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.dcr .docmgmt-list th {
+  background: var(--dm-subtle);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.dcr .docmgmt-list th,
+.dcr .docmgmt-list td {
+  padding: 11px 14px;
+  font-size: 13.5px;
+}
+
+.dcr .docmgmt-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dcr .docmgmt-list td strong {
+  font-weight: 600;
+}
+
+.dcr .docmgmt-list small,
+.dcr-sub {
+  color: #64748b;
+}
+
+.dcr-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dcr-what {
+  overflow-wrap: anywhere;
+}
+
+strong.dcr-what {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.dcr-when {
+  white-space: nowrap;
+  color: var(--dm-text-2);
+}
+
+.dcr-money {
+  min-width: 110px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dcr-price {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dcr-was {
+  font-size: 12px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.dcr .docmgmt-list small.dcr-sub--offer,
+.dcr-sub--offer {
+  color: #047857;
+}
+
+.dcr-noprice {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.dcr-tests {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.dcr-tests summary {
+  width: fit-content;
+  color: var(--dm-primary-ink);
+  cursor: pointer;
+}
+
+.dcr-lines {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.dcr-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.dcr-quote {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.dcr-quote header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.dcr-quote header > div {
+  text-align: right;
+}
+
+.dcr-skeleton span:first-child {
+  display: block;
+  height: 32px;
+  border-radius: 6px;
+  background: #eef2f6;
 }
 
 .dcr-type {
@@ -38,17 +278,6 @@
 .dcr-type--hospital {
   background: #dcfce7;
   color: #166534;
-}
-
-.dcr-app {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  background: #fff7ed;
-  color: #9a3412;
 }
 
 .dcr-flag {
@@ -87,15 +316,6 @@
   color: #166534;
 }
 
-.dcr-select select {
-  min-height: 36px;
-  padding: 4px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  font: inherit;
-}
-
 .dcr-check {
   display: flex;
   align-items: center;
@@ -112,41 +332,6 @@
   min-width: 0;
   padding-left: 32px;
   padding-right: 30px;
-}
-
-.dcr-service .doc-dd__btn {
-  min-height: 36px;
-}
-
-.dcr-dates {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.dcr-dates label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #5b6b7c;
-}
-
-.dcr-dates input {
-  font: inherit;
-  font-size: 13px;
-  padding: 5px 8px;
-  border: 1px solid #d5dde6;
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
-}
-
-.dcr-option {
-  display: block;
-  margin-top: 4px;
-  color: #5b6b7c;
 }
 
 .dcr-sort {

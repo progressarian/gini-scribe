@@ -150,8 +150,8 @@ export default function MedicineDialog({ record: medicine, onClose }) {
       intro={
         medicine?.needs_review ? (
           <p className="phm-review-note" role="note">
-            Imported from the DARPAN stock list. Check the pack size, GST rate, HSN code and prices,
-            then save to mark it reviewed.
+            Imported from the stock report. Check the pack size, GST rate, HSN code and prices, then
+            save to mark it reviewed.
           </p>
         ) : null
       }

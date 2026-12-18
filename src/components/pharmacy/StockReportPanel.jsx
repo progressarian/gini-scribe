@@ -139,7 +139,7 @@ function History({ data, isLoading, isError, isFetching, onReview, paging }) {
   );
 }
 
-export default function DarpanStockPanel() {
+export default function StockReportPanel() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canUpload = hasCapability(role, CAPABILITIES.PHARMACY_STOCK_UPLOAD);
   const pickerId = useId();
@@ -205,7 +205,7 @@ export default function DarpanStockPanel() {
     <div className="phs-panel">
       <header className="phs-head">
         <div>
-          <h2 className="phs-title phs-title--sub">DARPAN stock report</h2>
+          <h2 className="phs-title phs-title--sub">Stock report</h2>
           <p className="phs-sub">
             {last
               ? `Updated ${when(last.committedAt)} from ${last.fileName}${last.committedBy ? ` by ${last.committedBy}` : ""}${last.reportGeneratedAt ? ` · report generated ${when(last.reportGeneratedAt)}` : ""}`
@@ -240,8 +240,8 @@ export default function DarpanStockPanel() {
 
       {canUpload ? (
         <p className="phs-hint">
-          Export <strong>Item Wise Stock Report</strong> from DARPAN as .xlsx and upload it here.
-          You will see what changes before anything is applied.
+          Export <strong>Item Wise Stock Report</strong> as .xlsx and upload it here. You will see
+          what changes before anything is applied.
         </p>
       ) : null}
 
@@ -322,7 +322,7 @@ export default function DarpanStockPanel() {
               <p>
                 No stock uploaded yet.
                 {canUpload
-                  ? " Upload the DARPAN Item Wise Stock Report to start."
+                  ? " Upload the Item Wise Stock Report to start."
                   : " Ask the pharmacy admin to upload the stock report."}
               </p>
             )}

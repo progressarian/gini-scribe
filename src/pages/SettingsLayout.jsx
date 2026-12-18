@@ -61,7 +61,7 @@ export const SETTINGS_TABS = [
     label: "Discounts",
   },
   {
-    to: "/settings/app-offers",
+    to: "/settings/app",
     label: "Patient app",
   },
   {

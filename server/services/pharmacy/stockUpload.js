@@ -202,7 +202,7 @@ export async function commitUpload(id, actorId = null, db = pool) {
     ) {
       throw httpError(
         409,
-        "A newer stock report has already been applied. Export a fresh report from DARPAN and upload that.",
+        "A newer stock report has already been applied. Export a fresh report and upload that.",
       );
     }
 

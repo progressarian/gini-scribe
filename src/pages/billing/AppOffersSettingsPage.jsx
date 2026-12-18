@@ -29,7 +29,7 @@ export default function AppOffersSettingsPage() {
   return (
     <SectionedSettings
       groups={APP_SETTINGS_GROUPS}
-      basePath="/settings/app-offers"
+      basePath="/settings/app"
       label="Patient app settings"
       className="flow-root fset bill-ui disc-page app-offers"
     />

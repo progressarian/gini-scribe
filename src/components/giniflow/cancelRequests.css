@@ -198,3 +198,17 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Too narrow to open rightwards from the button: hang it under the whole bar. */
+.cxl-filters.cxl-filters--compact {
+  position: relative;
+}
+@media (max-width: 900px) {
+  .fset.bill-ui .cxl-filters--compact .bfilter {
+    position: static;
+  }
+  .fset.bill-ui .cxl-filters--compact .bfilter__box {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+}
