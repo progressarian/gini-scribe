@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { encryptAadhaar, encryptionReady } from "../../utils/aadhaarCrypt.js";
+import { ENCRYPTION_MISSING, encryptAadhaar, encryptionReady } from "../../utils/aadhaarCrypt.js";
 import {
   aadhaarDigits,
   cleanGovtId,
@@ -7,6 +7,7 @@ import {
   identityProblems,
   schemeNeedsCard,
 } from "../../../shared/patientIdentity.js";
+import { consentProblems, isMinor } from "../../../shared/privacyConsent.js";
 
 const clean = (v) => (v == null ? "" : String(v).trim());
 
@@ -21,7 +22,7 @@ export async function loadActiveScheme(code, db = pool) {
   return rows[0] || null;
 }
 
-export async function checkNewPatientIdentity(p, db = pool) {
+export async function checkNewPatientIdentity(p, db = pool, { askConsent = false } = {}) {
   const identity = {
     scheme_code: clean(p.scheme_code),
     scheme_ref: clean(p.scheme_ref),
@@ -33,12 +34,15 @@ export async function checkNewPatientIdentity(p, db = pool) {
   if (identity.scheme_code && !scheme) {
     return { fields: { scheme_code: "Choose a category from the list." } };
   }
-  const fields = identityProblems(identity, { requiresCard: needsCard(scheme) });
+  const fields = {
+    ...identityProblems(identity, { requiresCard: needsCard(scheme) }),
+    ...(askConsent ? consentProblems(p.consents, { minor: isMinor(p) }) : {}),
+  };
   if (Object.keys(fields).length) return { fields };
   if ((identity.aadhaar || identity.scheme_ref) && !encryptionReady()) {
     return {
       status: 409,
-      error: "ID numbers can't be stored until the encryption key is set; ask an admin.",
+      error: ENCRYPTION_MISSING,
     };
   }
   const scan = requiredScanKind(identity.scheme_code, scheme);

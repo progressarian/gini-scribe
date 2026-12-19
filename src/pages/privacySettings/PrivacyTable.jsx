@@ -1,0 +1,82 @@
+import Pagination from "../../components/ui/Pagination";
+
+export default function PrivacyTable({
+  query,
+  columns,
+  label,
+  unit,
+  page,
+  pageSize,
+  onPage,
+  onPageSize,
+  filtered,
+  onClear,
+  empty,
+  children,
+}) {
+  const { data, isPending, isError, isFetching, refetch } = query;
+  if (isPending) return <p className="priv__note">Loading…</p>;
+  if (isError) {
+    return (
+      <div className="priv__note" role="alert">
+        Unable to load {unit}. Please try again.{" "}
+        <button
+          type="button"
+          className="flow-btn flow-btn-ghost flow-btn-mini"
+          onClick={() => refetch()}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+  if (!data.data.length) {
+    return (
+      <div className="priv__note">
+        {filtered ? `No ${unit} match the current filters. ` : empty}
+        {filtered && (
+          <button type="button" className="flow-btn flow-btn-ghost flow-btn-mini" onClick={onClear}>
+            Clear filters
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="priv__scroll" tabIndex={0} role="region" aria-label={label}>
+        <table className="priv__table">
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c} scope="col">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{data.data.map(children)}</tbody>
+        </table>
+      </div>
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        total={data.total}
+        onChange={onPage}
+        onPageSizeChange={onPageSize}
+        disabled={isFetching}
+        unit={unit}
+      />
+    </>
+  );
+}
+
+export const whenText = (at) =>
+  new Date(at).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+
+export const dayText = (day) =>
+  new Date(`${day}T12:00:00`).toLocaleDateString("en-IN", { dateStyle: "medium" });

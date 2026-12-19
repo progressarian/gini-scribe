@@ -22,6 +22,7 @@ import {
   backfillLabPdfs,
 } from "./labSync.js";
 import { runAuthTokenCleanup } from "./authTokenCleanup.js";
+import { runAccessLogCleanup } from "../compliance/accessLog.js";
 import { runImportSessionSweep } from "./importSessionSweep.js";
 import { runDocumentRecovery } from "./documentRecovery.js";
 import { runDocumentClassification } from "./documentClassification.js";
@@ -724,10 +725,12 @@ export function startCronJobs() {
     runAuthTokenCleanup().catch((e) =>
       console.error("[Cron] Auth token cleanup failed:", e.message),
     );
+    runAccessLogCleanup();
     authTokenCleanupIntervalId = setInterval(() => {
       runAuthTokenCleanup().catch((e) =>
         console.error("[Cron] Auth token cleanup failed:", e.message),
       );
+      runAccessLogCleanup();
     }, AUTH_TOKEN_CLEANUP_INTERVAL_MS);
   }, AUTH_TOKEN_CLEANUP_DELAY_MS);
 

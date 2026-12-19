@@ -1,3 +1,5 @@
+import { messagesRefused } from "../compliance/consents.js";
+import { MESSAGES_DECLINED } from "../../../shared/privacyConsent.js";
 import pool from "../../config/db.js";
 import { advanceStatus, budgetColour } from "./statusEngine.js";
 import { pharmacyWaitsForRx } from "../../../shared/manualFloor.js";
@@ -727,6 +729,9 @@ export async function sendCardToPatient(visitId, { force = false } = {}, db = po
   }
   if (!visit.phone) {
     throw Object.assign(new Error("This patient has no phone number on file"), { status: 409 });
+  }
+  if (await messagesRefused(visit.patient_id, db)) {
+    throw Object.assign(new Error(MESSAGES_DECLINED), { status: 409 });
   }
 
   const [card, stopped] = await Promise.all([

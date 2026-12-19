@@ -1,6 +1,7 @@
 import { RX_COLOR_PATTERN, RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../shared/rxLetterhead.js";
 import { DEFAULT_RX_SECTION_ORDER } from "../../shared/rxSections.js";
 import { z } from "zod";
+import { registrationConsentsSchema } from "./privacy.js";
 import {
   FLOOR_CASE_PREFIX_PATTERN,
   HEALTHRAY_CASE_PREFIX,
@@ -211,6 +212,7 @@ export const patientCreateSchema = z
     // resolves-or-creates mid-queue and must not stop to run a doctor picker.
     allow_unattributed: z.boolean().optional(),
     registration: z.enum(["desk"]).optional(),
+    consents: registrationConsentsSchema.optional(),
   })
   .passthrough();
 

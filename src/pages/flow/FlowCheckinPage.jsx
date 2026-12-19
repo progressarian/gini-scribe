@@ -764,6 +764,7 @@ export default function FlowCheckinPage() {
           : `Checked in ${form.name} · File ${fileNo}${tokenSuffix}`,
         "success",
       );
+      if (res.whatsapp_refused) toast("WhatsApp not sent: patient declined messages", "warn");
       // reset patient-specific fields + touched state, keep type selection
       resetForm();
       setIsVip(false);

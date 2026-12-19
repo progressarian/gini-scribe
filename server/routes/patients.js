@@ -13,6 +13,8 @@ import { validate } from "../middleware/validate.js";
 import { patientCreateSchema, patientHealthrayFetchSchema } from "../schemas/index.js";
 import { fetchHealthrayPatientByUhid } from "../services/healthray/patientImport.js";
 import { recordReferralSource } from "../crm/registration.js";
+import { recordConsents } from "../services/compliance/consents.js";
+import { inTransaction } from "../services/billing/transaction.js";
 import {
   checkNewPatientIdentity,
   identityFailure,
@@ -600,7 +602,7 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
     }
     let deskIdentity = null;
     if (!existing && p.registration === "desk") {
-      const check = await checkNewPatientIdentity(p);
+      const check = await checkNewPatientIdentity(p, pool, { askConsent: true });
       if (!check.identity) return identityFailure(res, check);
       deskIdentity = check;
     }
@@ -642,34 +644,42 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
         ],
       );
       const row = result.rows[0];
+      if (req.doctor) await recordConsents(row.id, p.consents, req.doctor.doctor_id);
       if (row.aadhaar) row.aadhaar = decryptAadhaar(row.aadhaar);
       if (row.scheme_ref) row.scheme_ref = decryptAadhaarFull(row.scheme_ref);
       res.json({ ...row, _isNew: false });
     } else {
-      const result = await pool.query(
-        `INSERT INTO patients (name, phone, dob, age, sex, file_no, abha_id, health_id, aadhaar, govt_id, govt_id_type, email, address,
+      const result = await inTransaction(async (client) => {
+        const created = await client.query(
+          `INSERT INTO patients (name, phone, dob, age, sex, file_no, abha_id, health_id, aadhaar, govt_id, govt_id_type, email, address,
                                blood_group, scheme_code, scheme_ref, id_pending)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
-        [
-          n(p.name),
-          n(p.phone),
-          n(p.dob) || null,
-          int(p.age),
-          n(p.sex),
-          n(p.file_no),
-          n(p.abha_id),
-          n(p.health_id),
-          deskIdentity ? sealIdentity(deskIdentity.identity.aadhaar) : encryptAadhaar(n(p.aadhaar)),
-          deskIdentity ? n(deskIdentity.identity.govt_id) : n(p.govt_id),
-          deskIdentity ? n(deskIdentity.identity.govt_id_type) : n(p.govt_id_type),
-          n(p.email),
-          n(p.address),
-          n(p.blood_group),
-          n(p.scheme_code),
-          sealIdentity(p.scheme_ref),
-          Boolean(deskIdentity?.requiredScan),
-        ],
-      );
+          [
+            n(p.name),
+            n(p.phone),
+            n(p.dob) || null,
+            int(p.age),
+            n(p.sex),
+            n(p.file_no),
+            n(p.abha_id),
+            n(p.health_id),
+            deskIdentity
+              ? sealIdentity(deskIdentity.identity.aadhaar)
+              : encryptAadhaar(n(p.aadhaar)),
+            deskIdentity ? n(deskIdentity.identity.govt_id) : n(p.govt_id),
+            deskIdentity ? n(deskIdentity.identity.govt_id_type) : n(p.govt_id_type),
+            n(p.email),
+            n(p.address),
+            n(p.blood_group),
+            n(p.scheme_code),
+            sealIdentity(p.scheme_ref),
+            Boolean(deskIdentity?.requiredScan),
+          ],
+        );
+        if (req.doctor)
+          await recordConsents(created.rows[0].id, p.consents, req.doctor.doctor_id, client);
+        return created;
+      });
       const row = result.rows[0];
       if (row.aadhaar) row.aadhaar = decryptAadhaar(row.aadhaar);
       if (row.scheme_ref) row.scheme_ref = decryptAadhaarFull(row.scheme_ref);

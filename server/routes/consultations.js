@@ -10,7 +10,7 @@ import pool from "../config/db.js";
 import { n, num, int, safeJson, t } from "../utils/helpers.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getCanonical } from "../utils/labCanonical.js";
-import { encryptAadhaar } from "../utils/aadhaarCrypt.js";
+import { encryptAadhaarOrSkip } from "../utils/aadhaarCrypt.js";
 import { validate } from "../middleware/validate.js";
 import { consultationCreateSchema, historyCreateSchema } from "../schemas/index.js";
 import {
@@ -121,7 +121,7 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
           n(patient.fileNo),
           n(patient.abhaId),
           n(patient.healthId),
-          encryptAadhaar(n(patient.aadhaar)),
+          encryptAadhaarOrSkip(n(patient.aadhaar), "consultation"),
           n(patient.govtId),
           n(patient.govtIdType),
           n(patient.dob) || null,
@@ -140,7 +140,7 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
           n(patient.fileNo),
           n(patient.abhaId),
           n(patient.healthId),
-          encryptAadhaar(n(patient.aadhaar)),
+          encryptAadhaarOrSkip(n(patient.aadhaar), "consultation"),
           n(patient.govtId),
           n(patient.govtIdType),
           n(patient.dob) || null,

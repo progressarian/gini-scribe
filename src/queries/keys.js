@@ -65,6 +65,16 @@ export const qk = {
     list: (params) => ["patient-blocks", "list", params || null],
     history: (patientId) => ["patient-blocks", "history", String(patientId)],
   },
+  privacy: {
+    all: ["privacy"],
+    requests: (params) => ["privacy", "requests", params],
+    request: (id) => ["privacy", "request", id],
+    accessLog: (params) => ["privacy", "access-log", params],
+    patients: (q) => ["privacy", "patients", q],
+  },
+  patientConsents: {
+    one: (patientId) => ["patient-consents", String(patientId)],
+  },
   patientAppUnlinks: {
     all: ["patient-app-unlinks"],
     family: (patientId) => ["patient-app-unlinks", "family", String(patientId)],

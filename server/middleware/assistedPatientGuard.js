@@ -1,3 +1,4 @@
+import { routePath } from "../utils/routePath.js";
 import pool from "../config/db.js";
 import { normalizeRole, ROLES } from "../../shared/permissions.js";
 import {
@@ -108,10 +109,11 @@ const deny = (res) =>
   });
 
 export async function assistedPatientGuard(req, res, next) {
+  const path = routePath(req);
   if (
     normalizeRole(req.doctor?.role) === ROLES.CONSULTANT &&
-    req.path.startsWith(DOCTOR_STATION) &&
-    req.path !== MEDICINE_SEARCH
+    path.startsWith(DOCTOR_STATION) &&
+    path !== MEDICINE_SEARCH
   ) {
     try {
       if (await hasRxMos(req.doctor.doctor_id))
@@ -124,8 +126,7 @@ export async function assistedPatientGuard(req, res, next) {
     }
     return next();
   }
-  if (!req.path.startsWith("/api/") || normalizeRole(req.doctor?.role) !== ROLES.RX_MO)
-    return next();
+  if (!path.startsWith("/api/") || normalizeRole(req.doctor?.role) !== ROLES.RX_MO) return next();
   try {
     const assisted = await assistedDoctorOf(req.doctor.doctor_id);
     req.assistedDoctor = assisted;
@@ -134,8 +135,7 @@ export async function assistedPatientGuard(req, res, next) {
 
     const rule = RULES.find(
       (r) =>
-        (!r.chief || assisted?.chief) &&
-        (r.exact ? req.path === r.prefix : req.path.startsWith(r.prefix)),
+        (!r.chief || assisted?.chief) && (r.exact ? path === r.prefix : path.startsWith(r.prefix)),
     );
     if (!rule) return deny(res);
     if (rule.open) return rule.readOnly && !READS.has(req.method) ? deny(res) : next();
@@ -162,7 +162,7 @@ export async function assistedPatientGuard(req, res, next) {
       return next();
     }
 
-    const segments = req.path.slice(rule.prefix.length).split("/");
+    const segments = path.slice(rule.prefix.length).split("/");
     if (rule.methods && !rule.methods.includes(req.method)) return deny(res);
     if (rule.visit) {
       const visitId = await rule.visit(segments);

@@ -78,6 +78,7 @@ import { useSaveHomeSample } from "../../queries/hooks/useHomeSample";
 import { REFUND_TOAST_MS, TOAST_MS } from "../../lib/testCancelText.js";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import IdPendingBadge from "../../components/patient/IdPendingBadge.jsx";
+import ConsentPendingBadge from "../../components/patient/ConsentPendingBadge.jsx";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
 import StationNotice from "../../components/giniflow/StationNotice";
 import JourneyBuilder, { TestPicker } from "../../components/giniflow/JourneyBuilder";
@@ -232,7 +233,8 @@ const withBilledSteps = (planned, bill = null, requires = {}) => {
   return inJourneyOrder([...rest.slice(0, at), ...merged, ...rest.slice(at)], requires);
 };
 
-const billNote = (bill, loading) => {
+const billNote = (bill, loading, labOnly = false) => {
+  const addTests = labOnly ? "add the tests on the bill" : "add tests by hand";
   if (loading) return "Checking the HealthRay bill for lab and machine tests…";
   if (!bill) return null;
   if (bill.status === "ok") {
@@ -247,14 +249,14 @@ const billNote = (bill, loading) => {
     return "Today's HealthRay bill has no lab or machine tests — test steps were left out of the journey";
   if (bill.status === "blocked")
     return bill.blockedUntil
-      ? `HealthRay is not reachable until ${clock(bill.blockedUntil)} — add tests by hand if the patient has any`
-      : "Couldn't read the HealthRay bill just now — add tests by hand if the patient has any, or try again shortly";
+      ? `HealthRay is not reachable until ${clock(bill.blockedUntil)} — ${addTests} if the patient has any`
+      : `Couldn't read the HealthRay bill just now — ${addTests} if the patient has any, or try again shortly`;
   if (bill.status === "loading")
     return "Checking the HealthRay bill — another bill is being read; test steps are kept until it's in";
   if (bill.status === "no_bill")
     return "No HealthRay bill for today yet — test steps are kept and checked once the bill is in";
   if (bill.status === "no_patient") return "This patient is not linked to HealthRay yet";
-  return "Could not read the HealthRay bill — add tests by hand if the patient has any";
+  return `Could not read the HealthRay bill — ${addTests} if the patient has any`;
 };
 
 const CONSULT_CHAIN = ["with_sd", "with_doctor"];
@@ -694,8 +696,8 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                   : "open their bill to take the payment."}
               </div>
             )}
-            {billNote(bill, billLoading) && (
-              <div className="dp-hint">{billNote(bill, billLoading)}</div>
+            {billNote(bill, billLoading, samplesOnly) && (
+              <div className="dp-hint">{billNote(bill, billLoading, samplesOnly)}</div>
             )}
             {arrival.twoConsults && !visitType?.for_online && !samplesOnly && (
               <div className="dp-hint" role="status">
@@ -1166,6 +1168,13 @@ function ArrivalRow({ arrival, children, note, warning, wide, showLabOnly }) {
             <span className="badge b-amb">
               <Ico as={Bell} size={12} /> Mark arrived for appointment
             </span>
+          )}
+          {arrival.consentPending && (
+            <ConsentPendingBadge
+              patientId={arrival.patientId}
+              name={arrival.name}
+              fileNo={arrival.fileNo}
+            />
           )}
           {arrival.idPending && (
             <IdPendingBadge
@@ -2241,7 +2250,7 @@ export default function ReceptionStationPage() {
         ? `${arrival.name} was already checked in — their journey is unchanged`
         : `✓ ${arrival.name} checked in · ${result.totalCount} stops · ~${result.plannedTotalMin} min${ordersRaised(
             result.raised,
-          )}${sentWhatsapp && result.whatsappSent ? " · WhatsApp sent" : ""}`,
+          )}${sentWhatsapp && result.whatsappSent ? " · WhatsApp sent" : ""}${result.whatsappRefused ? " · WhatsApp not sent: patient declined messages" : ""}`,
     );
 
   const tabs = (

@@ -85,6 +85,13 @@ router.get("/doctors", async (req, res) => {
   }
 });
 
+const recordLoginEvent = (doctorId, action, ip) =>
+  pool.query("INSERT INTO audit_log (doctor_id, action, details) VALUES ($1, $2, $3)", [
+    doctorId,
+    action,
+    JSON.stringify({ ip }),
+  ]);
+
 // Login with PIN (bcrypt) — rate limited: 5 failed attempts per 15 min per IP
 const loginGuards = [loginLimiter, pinAccountLimiter];
 
@@ -104,7 +111,10 @@ router.post("/auth/login", loginGuards, validate(loginSchema), async (req, res) 
     } else {
       pinValid = doctor.pin === pin;
     }
-    if (!pinValid) return res.status(401).json({ error: "Invalid PIN" });
+    if (!pinValid) {
+      await recordLoginEvent(doctor_id, "login_failed", req.ip);
+      return res.status(401).json({ error: "Invalid PIN" });
+    }
 
     const jti = crypto.randomBytes(16).toString("hex");
 
@@ -136,10 +146,7 @@ router.post("/auth/login", loginGuards, validate(loginSchema), async (req, res) 
     });
 
     // Audit
-    await pool.query(
-      "INSERT INTO audit_log (doctor_id, action, details) VALUES ($1, 'login', $2)",
-      [doctor_id, JSON.stringify({ ip: req.ip })],
-    );
+    await recordLoginEvent(doctor_id, "login", req.ip);
 
     // `token` kept alongside `access_token` for one deploy cycle so a tab
     // still open on the old client code doesn't break — see rollout plan.

@@ -158,6 +158,7 @@ export const PAGE_CAPABILITIES = {
   "/settings/test-cancellations": CAP.GINIFLOW_TEST_CANCEL_DECIDE,
   "/settings/bulk-import": CAP.BILLING_MASTER,
   "/settings/billing": CAP.BILLING_SETTINGS,
+  "/settings/privacy": CAP.PRIVACY_MANAGE,
   "/medicine-collection": CAP.MED_COLLECTION,
   "/reception-inbox": CAP.RECEPTION_OPS,
   // Appointment search + Quick Book (it POSTs /api/appointments — not read-only).

@@ -6,19 +6,33 @@ const KEY = process.env.AADHAAR_ENCRYPTION_KEY
   : null;
 
 if (!KEY)
-  console.warn("⚠️  AADHAAR_ENCRYPTION_KEY not set — Aadhaar numbers will be stored as plain text");
+  console.warn(
+    "⚠️  AADHAAR_ENCRYPTION_KEY not set — ID numbers will be refused, never stored unencrypted",
+  );
 
 export const encryptionReady = () => Boolean(KEY);
 
+export const ENCRYPTION_MISSING =
+  "ID numbers can't be stored until the encryption key is set; ask an admin.";
+
 // Encrypt: returns "iv:authTag:ciphertext" (all hex)
 export function encryptAadhaar(plain) {
-  if (!plain || !KEY) return plain;
+  if (!plain) return plain;
+  if (!KEY) throw Object.assign(new Error(ENCRYPTION_MISSING), { status: 409 });
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv(ALGORITHM, KEY, iv);
   let encrypted = cipher.update(plain, "utf8", "hex");
   encrypted += cipher.final("hex");
   const authTag = cipher.getAuthTag().toString("hex");
   return `${iv.toString("hex")}:${authTag}:${encrypted}`;
+}
+
+export function encryptAadhaarOrSkip(plain, context) {
+  if (plain && !KEY) {
+    console.warn(`[${context}] ID number not saved: AADHAAR_ENCRYPTION_KEY is not set`);
+    return null;
+  }
+  return encryptAadhaar(plain);
 }
 
 // Decrypt: expects "iv:authTag:ciphertext" format, returns plain text

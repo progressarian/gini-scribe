@@ -164,13 +164,7 @@ function cleanNumberText(value, label) {
 }
 
 function sealNumber(value, label) {
-  const text = cleanNumberText(value, label);
-  if (text === null) return null;
-  const sealed = encryptAadhaar(text);
-  if (sealed === text) {
-    throw httpError(409, `${label}s can't be stored until the encryption key is set; ask an admin`);
-  }
-  return sealed;
+  return encryptAadhaar(cleanNumberText(value, label));
 }
 
 const sameCode = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();

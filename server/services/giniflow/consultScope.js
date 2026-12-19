@@ -1,3 +1,4 @@
+import { routePath } from "../../utils/routePath.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { tableReady } from "../slots/readiness.js";
 
@@ -14,7 +15,7 @@ export const atSide = (side, work) => station.run(side, work);
 export const currentSide = () => station.getStore() ?? null;
 
 export const stationSide = (req, _res, next) => {
-  const side = STATION_SIDE[req.path.match(STATION_PATH)?.[1]];
+  const side = STATION_SIDE[routePath(req).match(STATION_PATH)?.[1]];
   return side ? atSide(side, next) : next();
 };
 
