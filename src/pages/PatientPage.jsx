@@ -18,6 +18,7 @@ import RegistrationIdentityFields, {
   registrationProblems,
   uploadRegistrationFiles,
 } from "../components/patient/RegistrationIdentityFields.jsx";
+import PatientConsentPanel from "../components/patient/PatientConsentPanel.jsx";
 import "./PatientPage.css";
 
 export default function PatientPage() {
@@ -259,6 +260,10 @@ export default function PatientPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {dbPatientId && (
+        <PatientConsentPanel patientId={dbPatientId} name={patient.name} fileNo={patient.fileNo} />
       )}
 
       <details className="patient-page__ids">

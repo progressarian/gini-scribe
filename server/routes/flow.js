@@ -3,6 +3,7 @@
 // All writes run in a transaction and append a flow_events audit row.
 // See docs/FLOW_MANAGEMENT_PLAN.md (rev 3).
 
+import { messagesRefused } from "../services/compliance/consents.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { LIVE_LAB_CASE_SQL } from "../services/giniflow/testsHold.js";
@@ -1328,7 +1329,9 @@ router.post("/flow/checkin", async (req, res) => {
 
     // Best-effort WhatsApp confirmation — never blocks/fails the check-in.
     let whatsappSent = false;
-    if (send_whatsapp && patient_phone && !patientBlocked) {
+    const whatsappRefused =
+      Boolean(send_whatsapp) && (await messagesRefused(blockPatientId).catch(() => null));
+    if (send_whatsapp && patient_phone && !patientBlocked && whatsappRefused === false) {
       try {
         const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
         const host = req.get("host");
@@ -1362,6 +1365,7 @@ router.post("/flow/checkin", async (req, res) => {
       token_number: tokenNumber,
       suggested_wait_min: totalPlanned,
       whatsapp_sent: whatsappSent,
+      whatsapp_refused: whatsappRefused,
       blocked: redactBlock(blockRow, req.doctor?.role),
     });
   } catch (e) {

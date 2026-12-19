@@ -286,6 +286,10 @@ export default function JourneyBuilder({
                   : "From the HealthRay bill — clears when the bill is paid on the Bill tab"}
               </span>
             </div>
+          ) : step.catalogId === "blood_sample" && labOnly && !step.tests?.length ? (
+            <div className="jb-tests">
+              <span className="jb-test-total">Tests are taken from the bill</span>
+            </div>
           ) : step.catalogId === "blood_sample" ? (
             <TestPicker picked={step.tests || []} onChange={(tests) => replace(i, { tests })} />
           ) : null}

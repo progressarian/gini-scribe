@@ -73,7 +73,7 @@ export function labOnlyJourney(
     own("blood_sample") || withLeg
       ? LAB_LEG.map((id) => own(id) || fromCatalog(id))
           .filter(Boolean)
-          .map((s) => (withLeg && s.source === "template" ? { ...s, source: "lab_only" } : s))
+          .map((s) => (withLeg && s.source === "template" ? { ...s, source: "auto" } : s))
       : [];
   const rest = kept.filter((s) => !LAB_ONLY_STEP_NAMES[s.catalogId]);
   return [...head, ...leg]

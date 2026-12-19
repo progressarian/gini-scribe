@@ -1,3 +1,4 @@
+import { messagesRefused } from "./compliance/consents.js";
 import pool from "../config/db.js";
 import { isPatientBlocked } from "./patientBlockGuard.js";
 
@@ -121,6 +122,7 @@ async function sendViaFirebase(admin, tokens, { title, body, data }) {
 export async function sendToPatient(patientId, { title, body, data = {} }) {
   if (!patientId) return { sent: 0, skipped: true };
   if (await isPatientBlocked(patientId)) return { sent: 0, skipped: true, reason: "blocked" };
+  if (await messagesRefused(patientId)) return { sent: 0, skipped: true, reason: "consent" };
   const tokens = await fetchTokens(patientId);
   if (tokens.length === 0) return { sent: 0, skipped: true, reason: "no-tokens" };
   const expo = tokens.filter(isExpoToken);

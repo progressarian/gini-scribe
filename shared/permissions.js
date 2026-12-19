@@ -223,6 +223,7 @@ export const CAPABILITIES = {
   OPD_SUMMARY: "OPD_SUMMARY",
   BILLING_DUES: "BILLING_DUES",
   BILLING_AUDIT: "BILLING_AUDIT",
+  PRIVACY_MANAGE: "PRIVACY_MANAGE",
   BILLING_MEMBERSHIP_EDIT: "BILLING_MEMBERSHIP_EDIT",
   // Patient-app offers (/settings/app): the discounts patients see on
   // the app's pre-visit lab bill. Separate from BILLING_MASTER because these

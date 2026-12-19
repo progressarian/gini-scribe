@@ -76,6 +76,10 @@ export const SETTINGS_TABS = [
     to: "/settings/billing",
     label: "Billing settings",
   },
+  {
+    to: "/settings/privacy",
+    label: "Privacy",
+  },
 ];
 
 export const visibleSettingsTabs = (role) =>

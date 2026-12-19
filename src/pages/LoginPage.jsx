@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
+import { PRIVACY_NOTICE_URL } from "../../shared/privacyConsent.js";
 import "./LoginPage.css";
 
 const ROLE_GROUPS = [
@@ -184,6 +185,9 @@ export default function LoginPage() {
           {loginLoading ? "Logging in..." : "Login"}
         </button>
         <div className="login-footer">Default PIN: see admin</div>
+        <div className="login-footer">
+          <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>
+        </div>
       </div>
     </div>
   );

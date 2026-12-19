@@ -1,3 +1,4 @@
+import { patientsWithoutConsent } from "../compliance/consents.js";
 import pool from "../../config/db.js";
 import { draftAtCheckIn, refuseOrderOnBill } from "../billing/visitLines.js";
 import { billTakesTestPayments } from "../../../shared/manualFloor.js";
@@ -1113,8 +1114,13 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
     visible = rows.filter((r) => hits.has(r.id));
   }
 
+  const noConsent = await patientsWithoutConsent(
+    visible.map((r) => r.patient_id),
+    db,
+  );
   const arrivals = visible.map((r) => ({
     ...shapeArrival(r, now),
+    consentPending: noConsent.has(r.patient_id),
     homeCollection: home.byVisit.has(r.id),
     homeRecordsOn: home.ready && home.opted.has(r.id),
     homeRecord: home.byVisit.get(r.id) ?? null,

@@ -1,3 +1,5 @@
+import { routePath } from "../utils/routePath.js";
+import { messagesRefused } from "../services/compliance/consents.js";
 import {
   atSide,
   consultOfRow,
@@ -409,7 +411,7 @@ const REOPEN_ON_WRITE = {
 
 router.param("visitId", async (req, _res, next, visitId) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
-  const station = REOPEN_ON_WRITE[req.path.match(/^\/giniflow\/stations\/([a-z]+)\//)?.[1]];
+  const station = REOPEN_ON_WRITE[routePath(req).match(/^\/giniflow\/stations\/([a-z]+)\//)?.[1]];
   if (!station || !UUID_RE.test(visitId) || !hasCapability(req.doctor, station.capability)) {
     return next();
   }
@@ -443,10 +445,12 @@ const viewerSide = async (req, visitId) => {
 const keepToOwnConsult = async (req, res, next, visitId) => {
   const side = await viewerSide(req, visitId);
   if (!side) {
-    const asked = RX_DESK_PATH.test(req.path) ? SIDES.find((s) => s === req.query.doctor) : null;
+    const asked = RX_DESK_PATH.test(routePath(req))
+      ? SIDES.find((s) => s === req.query.doctor)
+      : null;
     return asked ? atSide(asked, next) : next();
   }
-  if (STATION_PATH.test(req.path) && side !== currentSide()) return refuseOtherDoctor(res);
+  if (STATION_PATH.test(routePath(req)) && side !== currentSide()) return refuseOtherDoctor(res);
   return atSide(side, next);
 };
 
@@ -461,8 +465,8 @@ const ROW_TABLE = [
 ];
 
 const keepToOwnRow = (param) => (req, res, next, rowId) => {
-  const table = ROW_TABLE.find(([path, , key]) => key === param && path.test(req.path))?.[1];
-  if (!table || !STATION_PATH.test(req.path) || !UUID_RE.test(rowId)) return next();
+  const table = ROW_TABLE.find(([path, , key]) => key === param && path.test(routePath(req)))?.[1];
+  if (!table || !STATION_PATH.test(routePath(req)) || !UUID_RE.test(rowId)) return next();
   consultOfRow(pool, table, rowId)
     .then((row) => {
       if (!row) return next();
@@ -2171,10 +2175,11 @@ router.post(
       // Best-effort, after the check-in is already safe: a message that fails
       // must never cost the arrival. Same rule /flow/checkin has.
       let whatsappSent = false;
+      let whatsappRefused = false;
       if (req.body.sendWhatsapp && result.visitToken) {
         try {
           const who = await pool.query(
-            `SELECT p.name, p.phone, p.file_no, d.short_name AS doctor
+            `SELECT p.id, p.name, p.phone, p.file_no, d.short_name AS doctor
                FROM giniflow_visits v
                JOIN patients p ON p.id = v.patient_id
                LEFT JOIN doctors d ON d.id = COALESCE(v.assigned_doctor_id, v.assigned_sd_id)
@@ -2182,7 +2187,8 @@ router.post(
             [req.params.visitId],
           );
           const patient = who.rows[0];
-          if (patient?.phone) {
+          whatsappRefused = await messagesRefused(patient?.id);
+          if (patient?.phone && !whatsappRefused) {
             const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
             const doneBy = new Date(
               Date.now() + (result.plannedTotalMin || 0) * 60000,
@@ -2206,7 +2212,7 @@ router.post(
           console.error("Gini Flow check-in WhatsApp failed:", waErr.message);
         }
       }
-      res.json({ ...result, whatsappSent });
+      res.json({ ...result, whatsappSent, whatsappRefused });
       if (machineCaseListOnly()) {
         syncBillingForVisitId(req.params.visitId).catch((billErr) =>
           console.error("Gini Flow check-in billing sync failed:", billErr.message),

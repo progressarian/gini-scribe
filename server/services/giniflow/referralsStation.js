@@ -1,3 +1,5 @@
+import { messagesRefused } from "../compliance/consents.js";
+import { MESSAGES_DECLINED } from "../../../shared/privacyConsent.js";
 import pool from "../../config/db.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import { buildCard } from "./medicineCard.js";
@@ -523,6 +525,10 @@ export async function sendLetter(referralId, { to = "patient", force = false } =
         ? `No phone number for ${row.to_doctor || "the specialist"}`
         : "This patient has no phone number on file",
     );
+  }
+
+  if (to === "patient" && (await messagesRefused(row.patient_id, db))) {
+    throw bad(MESSAGES_DECLINED, 409);
   }
 
   let letterUrl = row.letter_file_url;

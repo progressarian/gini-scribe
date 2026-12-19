@@ -9,7 +9,9 @@ import {
   identityProblems,
   schemeNeedsCard,
 } from "../../../shared/patientIdentity.js";
+import { consentProblems } from "../../../shared/privacyConsent.js";
 import CaptureSlot from "./CaptureSlot.jsx";
+import ConsentFields from "./ConsentFields.jsx";
 
 export const EMPTY_IDENTITY = {
   scheme_code: "",
@@ -18,6 +20,7 @@ export const EMPTY_IDENTITY = {
   govt_id_type: "",
   govt_id: "",
   use_other_id: false,
+  consents: {},
 };
 
 export const EMPTY_FILES = { id_proof: null, scheme_card: null };
@@ -40,7 +43,7 @@ export function registrationProblems(identity, files, { withFiles = true } = {})
     problems[scan] =
       scan === "scheme_card" ? "Scan or upload the card." : "Scan or upload the ID proof.";
   }
-  return problems;
+  return withFiles ? { ...problems, ...consentProblems(identity.consents) } : problems;
 }
 
 export function identityPayload(identity) {
@@ -52,6 +55,7 @@ export function identityPayload(identity) {
     aadhaar: otherId ? "" : aadhaarDigits(identity.aadhaar),
     govt_id_type: otherId ? identity.govt_id_type : "",
     govt_id: otherId ? identity.govt_id.trim().toUpperCase() : "",
+    ...(Object.keys(identity.consents).length ? { consents: identity.consents } : null),
   };
 }
 
@@ -258,6 +262,14 @@ export default function RegistrationIdentityFields({
             />
           )}
         </div>
+      )}
+
+      {withFiles && (
+        <ConsentFields
+          value={value.consents}
+          onChange={(consents) => set({ consents })}
+          errors={errors}
+        />
       )}
     </div>
   );

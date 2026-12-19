@@ -3,25 +3,31 @@
 // family/dev scoping the clinical chart already enforces.
 import pool from "../../config/db.js";
 import { listLinkedPatients } from "../../routes/patientAuth.js";
+import { getGenieDb } from "../genieImport.js";
 import { isPatientBlocked } from "../patientBlockGuard.js";
-
-const DEV_PHONES = ["9999999001"];
 
 export const last10 = (p) =>
   String(p || "")
     .replace(/\D/g, "")
     .slice(-10);
 
+const devPhones = () =>
+  String(process.env.PATIENT_APP_DEV_PHONES || "")
+    .split(",")
+    .map(last10)
+    .filter((phone) => phone.length === 10);
+
 export function isDevPhone(phone) {
   const l10 = last10(phone);
   if (l10.length !== 10) return false;
-  return DEV_PHONES.includes(l10);
+  return devPhones().includes(l10);
 }
 
 // Hospital patient ids this session may read: its own record plus linked
 // family. The dev switcher widens this per request (devPatientId).
 export async function familyHospitalIds(patient) {
-  const linked = await listLinkedPatients("hospital", patient.phone || "");
+  const hasPhone = last10(patient.phone).length === 10;
+  const linked = hasPhone ? await listLinkedPatients("hospital", patient.phone) : [];
   const own = patient.db === "hospital" ? [Number(patient.id)] : [];
   return [...new Set([...own, ...linked.map((p) => Number(p.id))])].filter(Number.isInteger);
 }
@@ -53,4 +59,33 @@ export async function authorizeAppPatient(req, res, rawId) {
     return null;
   }
   return id;
+}
+
+const APP_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isAppPatientId = (id) => APP_ID.test(String(id ?? ""));
+
+async function hospitalIdOfAppPatient(appId) {
+  const db = getGenieDb();
+  if (!db) return null;
+  const { data } = await db
+    .from("patients")
+    .select("gini_patient_id")
+    .eq("id", appId)
+    .maybeSingle();
+  return Number(data?.gini_patient_id) || null;
+}
+
+export async function mayActForAppPatient(patient, rawId) {
+  const id = String(rawId ?? "")
+    .trim()
+    .toLowerCase();
+  if (/^\d{1,9}$/.test(id)) return (await familyHospitalIds(patient)).includes(Number(id));
+  if (!isAppPatientId(id)) return false;
+  if (isDevPhone(patient.phone)) return true;
+  if (patient.db === "app" && String(patient.id).toLowerCase() === id) return true;
+  const linked = await listLinkedPatients("app", patient.phone || "");
+  if (linked.some((p) => String(p.id).toLowerCase() === id)) return true;
+  const hospitalId = await hospitalIdOfAppPatient(id);
+  return hospitalId !== null && (await familyHospitalIds(patient)).includes(hospitalId);
 }

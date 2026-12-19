@@ -1,11 +1,14 @@
 import "./loadEnv.js";
 import express from "express";
-import cors from "cors";
 import compression from "compression";
 import path from "path";
 import { fileURLToPath } from "url";
 
 import { authMiddleware, requireAuth } from "./middleware/auth.js";
+import { patientScope } from "./middleware/patientScope.js";
+import { recordPatientAccess } from "./middleware/recordAccess.js";
+import { corsPolicy, securityHeaders } from "./middleware/securityHeaders.js";
+import { flushAccessLog } from "./services/compliance/accessLog.js";
 import { ipLimiter, userLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/auth.js";
 import patientAuthRoutes from "./routes/patientAuth.js";
@@ -53,6 +56,8 @@ import summaryRoutes from "./routes/summary.js";
 import postVisitSummaryRoutes from "./routes/postVisitSummary.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import ghmAppointmentRoutes from "./routes/ghm-appointments.js";
+import patientConsentRoutes from "./routes/patientConsents.js";
+import privacyRoutes from "./routes/privacy.js";
 import patientSchemeRoutes from "./routes/patientSchemes.js";
 import registrationDocumentRoutes from "./routes/registrationDocuments.js";
 import billingMasterRoutes from "./routes/billingMaster.js";
@@ -128,8 +133,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set("case sensitive routing", true);
 app.set("trust proxy", 1); // trust first proxy (Railway/Render) for accurate IP
-app.use(cors());
+app.use(corsPolicy, securityHeaders);
 
 app.use(compression({ threshold: 1024, level: 6 }));
 
@@ -177,6 +183,8 @@ app.use((error, req, res, next) => {
 
 app.use(authMiddleware);
 app.use(requireAuth);
+app.use(patientScope);
+app.use(recordPatientAccess);
 app.use(assistedPatientGuard);
 app.use(outsidePendingRefresh);
 
@@ -231,6 +239,8 @@ app.use("/api", dashboardRoutes);
 // GHM + CC system routes
 app.use("/api", ghmAppointmentRoutes);
 app.use("/api", patientSchemeRoutes);
+app.use("/api", patientConsentRoutes);
+app.use("/api", privacyRoutes);
 app.use("/api", registrationDocumentRoutes);
 app.use("/api", billingMasterRoutes);
 app.use("/api", billingSettingsRoutes);
@@ -308,6 +318,8 @@ app.get("*", (req, res) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ error: "Not found" });
   res.sendFile(path.join(distPath, "index.html"));
 });
+
+process.once("SIGTERM", () => flushAccessLog().finally(() => process.exit(0)));
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {

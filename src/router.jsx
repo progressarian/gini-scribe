@@ -145,6 +145,9 @@ const AuditReportPage = lazyWithRetry(() => import("./pages/billing/AuditReportP
 const TestCatalogPage = lazyWithRetry(() => import("./pages/TestCatalogPage"));
 const LabSettingsPage = lazyWithRetry(() => import("./pages/labSettings/LabSettingsPage"));
 const TestDetailPage = lazyWithRetry(() => import("./pages/TestDetailPage"));
+const PrivacySettingsPage = lazyWithRetry(
+  () => import("./pages/privacySettings/PrivacySettingsPage"),
+);
 const SettingsLayout = lazyWithRetry(() => import("./pages/SettingsLayout"));
 const MedicineCollectionPage = lazyWithRetry(() => import("./pages/MedicineCollectionPage"));
 const GiniFlowManagerPage = lazyWithRetry(() => import("./pages/giniflow/FlowManagerPage"));
@@ -364,6 +367,8 @@ const router = createBrowserRouter([
                   },
                   { path: "bulk-import", element: lazyEl(BillingImportPage) },
                   { path: "billing", element: lazyEl(BillingSettingsPage) },
+                  { path: "privacy", element: lazyEl(PrivacySettingsPage) },
+                  { path: "privacy/:section", element: lazyEl(PrivacySettingsPage) },
                 ],
               },
               {

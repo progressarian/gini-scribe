@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
+import { routePath } from "../utils/routePath.js";
 import {
   CAPABILITIES as CAP,
   hasAnyCapability,
@@ -67,15 +68,16 @@ const PUBLIC_PATHS = [
 
 const PUBLIC_PREFIXES = ["/api/lab-bridge/"];
 
-const PUBLIC_PATTERNS = [
+const APP_PATTERNS = [
   /^\/api\/patients\/[^/]+\/care-team$/,
-  /^\/api\/patients\/[^/]+\/conversations\/ensure$/,
   /^\/api\/patients\/[^/]+\/conversations\/[^/]+\/chat-attachment$/,
   /^\/api\/patients\/[^/]+\/chat-attachments\/sign-url$/,
-  /^\/api\/patients\/[^/]+\/appointments$/,
   /^\/api\/patients\/[^/]+\/appointments\/[^/]+\/pre-visit-symptoms$/,
-  /^\/api\/patients\/[^/]+\/appointments\/[^/]+\/pre-visit-compliance$/,
-  /^\/api\/patients\/[^/]+\/side-effects\/notify$/,
+];
+
+const appLoginRequired = () => process.env.PATIENT_APP_LOGIN_REQUIRED === "1";
+
+const PUBLIC_PATTERNS = [
   // Patient flow tracking page — read-only, by opaque visit token, no login.
   // Plus the file-gated verify/assessment posts on the same public page.
   /^\/api\/flow\/track\/[^/]+$/,
@@ -88,6 +90,7 @@ const PUBLIC_PATTERNS = [
 ];
 
 const DOCTOR_ONLY_PREFIXES = [
+  "/api/privacy",
   "/api/visit-notes",
   "/api/lab-catalog",
   "/api/lab-labels",
@@ -122,6 +125,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/billing/reports", CAP.BILLING_REPORTS],
   ["/api/billing/dues-register", CAP.BILLING_DUES],
   ["/api/billing/audit", CAP.BILLING_AUDIT],
+  ["/api/privacy", CAP.PRIVACY_MANAGE],
   ["/api/app-offers", CAP.APP_OFFERS_MANAGE],
   ["/api/app-service-options", CAP.APP_OFFERS_MANAGE],
   [
@@ -309,11 +313,13 @@ export const capabilityForPath = (path) => {
 // the path falls under DOCTOR_ONLY_PREFIXES. Doctor sessions are additionally
 // gated by the ROUTE_CAPABILITIES map (role-based access control).
 export const requireAuth = (req, res, next) => {
-  if (!req.path.startsWith("/api/") || PUBLIC_PATHS.includes(req.path)) return next();
-  if (PUBLIC_PREFIXES.some((p) => req.path.startsWith(p))) return next();
-  if (PUBLIC_PATTERNS.some((r) => r.test(req.path))) return next();
+  const path = routePath(req);
+  if (!path.startsWith("/api/") || PUBLIC_PATHS.includes(path)) return next();
+  if (PUBLIC_PREFIXES.some((p) => path.startsWith(p))) return next();
+  if (PUBLIC_PATTERNS.some((r) => r.test(path))) return next();
+  if (!appLoginRequired() && APP_PATTERNS.some((r) => r.test(path))) return next();
 
-  const isDoctorOnly = DOCTOR_ONLY_PREFIXES.some((p) => req.path.startsWith(p));
+  const isDoctorOnly = DOCTOR_ONLY_PREFIXES.some((p) => path.startsWith(p));
   if (isDoctorOnly && !req.doctor) {
     return res.status(403).json({ error: "Doctor account required" });
   }
@@ -324,7 +330,7 @@ export const requireAuth = (req, res, next) => {
 
   // Role-based capability check — applies only to doctor sessions.
   if (req.doctor) {
-    const requiredCap = capabilityForPath(req.path);
+    const requiredCap = capabilityForPath(path);
     if (requiredCap && !hasAnyCapability(req.doctor, requiredCap)) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
@@ -332,7 +338,7 @@ export const requireAuth = (req, res, next) => {
     // restricted to one named admin (see canViewAnalytics). /api/reports,
     // /api/dashboard and /api/stats keep the plain CAP.ANALYTICS gate.
     if (
-      (req.path === "/api/analytics" || req.path.startsWith("/api/analytics/")) &&
+      (path === "/api/analytics" || path.startsWith("/api/analytics/")) &&
       !canViewAnalytics(req.doctor)
     ) {
       return res.status(403).json({ error: "Insufficient permissions" });
