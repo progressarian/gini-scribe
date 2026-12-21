@@ -7,6 +7,7 @@ import { PATIENTS } from "../fixtures/data.mjs";
 const patient = PATIENTS.general;
 const ids = { tests: {} };
 const TESTS = ["LL04 Glucose", "LL04 ESR", "LL04 Iron", "LL04 Zinc"];
+const UNLINKED = "LL04 Copper";
 
 const ruleOf = async (name) =>
   (await one(`SELECT model_ids FROM lab_test_machines WHERE test_id = $1`, [ids.tests[name]]))
@@ -64,6 +65,16 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
         );
       }
     }
+    ids.tests[UNLINKED] = (
+      await one(
+        `INSERT INTO giniflow_test_catalog (test_name, price) VALUES ($1, 10) RETURNING id`,
+        [UNLINKED],
+      )
+    ).id;
+    await query(`INSERT INTO lab_test_machines (test_id, model_ids) VALUES ($1, $2)`, [
+      ids.tests[UNLINKED],
+      [model.id],
+    ]);
     ids.visit = (
       await one(
         `INSERT INTO giniflow_visits (patient_id, visit_date, current_status)
@@ -83,7 +94,7 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
     ).id;
     await query(
       `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name) SELECT $1, unnest($2::text[])`,
-      [ids.order, TESTS],
+      [ids.order, [...TESTS, UNLINKED]],
     );
   });
 
@@ -101,6 +112,13 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
       `${ids.machine}Automatic, from its analyzer code`,
     );
     await expect(row("LL04 ESR")).toContainText("Not setStaff choose at collection");
+    await expect(row(UNLINKED)).toContainText(
+      `No result report is linked, so this test cannot be sent to ${ids.machine}.`,
+    );
+    await expect(row(UNLINKED).getByRole("link", { name: "Link a report" })).toHaveAttribute(
+      "href",
+      `/settings/tests/${ids.tests[UNLINKED]}`,
+    );
 
     const esrMachine = page.getByRole("checkbox", { name: `LL04 ESR: ${ids.machine}` });
     const esrNone = page.getByRole("checkbox", { name: "LL04 ESR: No machine" });
@@ -175,6 +193,11 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
     await expect(dialog).toContainText(`LL04 Iron (${ids.machine})`);
     await expect(dialog).toContainText(`No analyzer code for LL04 Iron on ${ids.machine}`);
     expect(await ruleOf("LL04 Iron")).toBeNull();
+    await expect(dialog).toContainText(
+      `No result report is linked for ${UNLINKED} on ${ids.machine}`,
+    );
+    await expect(dialog).not.toContainText(`No analyzer code for ${UNLINKED}`);
+    await dialog.screenshot({ path: "e2e/.artifacts/LL04-dialog-warnings.png" });
     await expect(missing.getByRole("listitem")).toHaveCount(1);
 
     const print = dialog.getByRole("button", { name: "Print 1 label" });

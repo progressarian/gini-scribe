@@ -166,11 +166,14 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
     label: typeLabel(type),
   }));
   const machineOptions = plan?.machines.length ? machineOptionsOf(plan.machines) : [];
-  const withoutCode = Object.entries(plan?.testMachines || {}).flatMap(([name, machine]) =>
-    machine.withoutCode.length
-      ? [`${name} on ${machineNames(machine.withoutCode, plan.machines)}`]
-      : [],
-  );
+  const notSent = Object.entries(plan?.testMachines || {})
+    .filter(([, machine]) => machine.withoutCode.length)
+    .map(([name, machine]) => ({
+      hasReport: machine.hasReport,
+      text: `${name} on ${machineNames(machine.withoutCode, plan.machines)}`,
+    }));
+  const withoutCode = notSent.filter((test) => test.hasReport).map((test) => test.text);
+  const withoutReport = notSent.filter((test) => !test.hasReport).map((test) => test.text);
   const placing = assign.isPending || assignMachine.isPending;
 
   const onPrint = () => {
@@ -315,6 +318,12 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
         <p className="bill-dialog__error">
           No analyzer code for {withoutCode.join(", ")}. Start these on the machine by hand, and ask
           the lab admin to add the code.
+        </p>
+      ) : null}
+      {withoutReport.length ? (
+        <p className="bill-dialog__error">
+          No result report is linked for {withoutReport.join(", ")}. Start these on the machine by
+          hand, and ask the lab admin to link a report in Settings → Tests.
         </p>
       ) : null}
       {notice ? (
