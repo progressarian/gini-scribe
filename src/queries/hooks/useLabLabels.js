@@ -115,5 +115,11 @@ export const useAssignSampleTest = () =>
       (await api.post(`${refPath(ref)}/assign`, { testName, sampleTypeId, remember })).data,
   });
 
+export const useAssignTestMachine = () =>
+  useMutation({
+    mutationFn: async ({ ref, testName, modelIds, remember }) =>
+      (await api.post(`${refPath(ref)}/machine`, { testName, modelIds, remember })).data,
+  });
+
 export const usePrintSampleLabels = () =>
   useMutation({ mutationFn: (body) => pdfRequest(`${STATION}/print`, body) });

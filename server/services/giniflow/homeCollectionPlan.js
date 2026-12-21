@@ -3,6 +3,7 @@ import { latestPlan, latestPlanJoin, NOT_REPLACED_CANCEL } from "../ghmDayWindow
 import { logAppointmentEvent } from "../appointmentHistory.js";
 import { BOOKING_HOME_SAMPLE_SQL, cleanCollectedAt } from "./homeCollection.js";
 import { homeSamplesReady } from "./homeSampleRecords.js";
+import { collectionDateOf } from "../../../shared/homeCollection.js";
 
 export const HOME_PLAN_MAX = 500;
 
@@ -21,7 +22,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 
 const istToday = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
-const staffName = (alias, col) =>
+export const staffName = (alias, col) =>
   `(SELECT COALESCE(${alias}.short_name, ${alias}.name) FROM doctors ${alias} WHERE ${alias}.id = ${col})`;
 
 const DAY_WINDOW = `(
@@ -45,25 +46,6 @@ const SAME_DAY_ROWS = `(picked.home_collection_date IS NULL AND picked.plan_date
   AND picked.sample IS NULL)`;
 
 const UPCOMING_ROWS = `(picked.home_collection_date >= $1::date OR picked.plan_date >= $1::date)`;
-
-const isoDay = (value) => {
-  if (!value) return null;
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  return String(value).slice(0, 10);
-};
-
-const dayBefore = (iso) => {
-  const at = new Date(`${iso}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() - 1);
-  return at.toISOString().slice(0, 10);
-};
-
-const collectionDateOf = (row) => {
-  const chosen = isoDay(row.home_collection_date);
-  if (chosen) return chosen;
-  const plan = isoDay(row.plan_date);
-  return plan ? dayBefore(plan) : null;
-};
 
 export async function listHomePlan({ date, q, sameDay = false, allDates = false }, db = pool) {
   const sampleSql = BOOKING_HOME_SAMPLE_SQL("a", { reception: await homeSamplesReady(db) });

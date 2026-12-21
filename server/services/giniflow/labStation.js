@@ -16,6 +16,11 @@ import { publish } from "./eventHub.js";
 import { asViewableUpload } from "../officeToPdf.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, assertCheckedIn } from "./stepSql.js";
 import { outsourcedTestNames } from "../billing/testMatch.js";
+import {
+  BILLED_TESTS,
+  billedLabTestStates,
+  orderPaidLabTests,
+} from "../billing/billedLabOrders.js";
 import { t as clipText } from "../../utils/helpers.js";
 import { extractInBackground, promoteLabReport } from "./promote.js";
 import { notifyReportReady, notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
@@ -54,7 +59,7 @@ import {
   ROOM_SOURCE_SQL,
   SAMPLE_BREAK_REASON,
 } from "../../../shared/giniflowStatus.js";
-import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
+import { LAB_ONLY_DOCTOR, LAB_ONLY_JOURNEY_SQL, labOnlyPredicate } from "./labOnlyVisits.js";
 import { hideLabOnlyPatients } from "./floorSettings.js";
 import { syncLabStepsFromLab } from "./journey.js";
 import { labStepsAreManual, labShowsHealthrayCases } from "../../../shared/manualFloor.js";
@@ -127,7 +132,7 @@ const orderAction = (order, room) =>
 const stepsFor = (sampleStatus, paid, moving = paid) => {
   const reached = moving ? railForStage[stageIndexOf(SAMPLE_STATUS_TO_STAGE[sampleStatus])] : 0;
   return [
-    { name: "Payment ✓", state: paid ? "done" : "now" },
+    { name: paid ? "Payment ✓" : "Payment", state: paid ? "done" : "now" },
     ...LAB_RAIL.slice(1).map((name, i) => {
       const step = i + 1;
       return { name, state: step < reached ? "done" : step === reached ? "now" : "next" };
@@ -210,6 +215,28 @@ const unifiedFromCase = (r) => ({
 
 export const LAB_GROUPS = FILTER_TO_TARGETS;
 
+const awaitingReason = (bill) => {
+  if (!bill) return "No lab test on the bill yet — add the tests and collect the payment";
+  if (bill.state === BILLED_TESTS.DUE)
+    return `Tests are on the bill — ₹${bill.due.toLocaleString("en-IN")} still to be collected on the Bill tab`;
+  return "Tests are paid — sending them to the lab";
+};
+
+export async function sendPaidTestsToLab(awaiting, ctx, db = pool) {
+  let sent = 0;
+  for (const row of awaiting.filter((entry) => entry.testsPaid)) {
+    try {
+      sent += await orderPaidLabTests(row.visitId, ctx, db);
+    } catch (e) {
+      console.error(
+        `[giniflow] paid tests not sent to the lab for visit ${row.visitId}:`,
+        e.message,
+      );
+    }
+  }
+  return sent;
+}
+
 async function awaitingRegistration(visitDate, search, db) {
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.current_status,
@@ -227,7 +254,7 @@ async function awaitingRegistration(visitDate, search, db) {
         AND NOT COALESCE(p.is_blocked, FALSE)
         AND v.current_status NOT IN ('no_show', 'cancelled')
         AND ${CHECKED_IN_SQL("v")}
-        AND ${labOnlyPredicate("v", "$3")}
+        AND (${labOnlyPredicate("v", "$3")} OR ${LAB_ONLY_JOURNEY_SQL("v")})
         AND NOT EXISTS (SELECT 1 FROM giniflow_lab_orders o WHERE o.visit_id = v.id)
         AND NOT EXISTS (
           SELECT 1 FROM lab_cases lc
@@ -245,9 +272,14 @@ async function awaitingRegistration(visitDate, search, db) {
     [visitDate, search, LAB_ONLY_DOCTOR],
   );
 
+  const billed = await billedLabTestStates(
+    db,
+    rows.map((r) => r.visit_id),
+  );
   return rows.map((r) => ({
     key: `visit:${r.visit_id}`,
     source: "awaiting",
+    testsPaid: billed.get(r.visit_id)?.state === BILLED_TESTS.PAID,
     visitId: r.visit_id,
     patientId: r.patient_id,
     name: r.name,
@@ -262,7 +294,7 @@ async function awaitingRegistration(visitDate, search, db) {
       : COLUMN_NAME[columnForStatus(r.current_status)] ||
         STATUS_LABEL[r.current_status] ||
         r.current_status,
-    blockedReason: "No case registered in HealthRay and no test ordered here",
+    blockedReason: awaitingReason(billed.get(r.visit_id)),
   }));
 }
 
@@ -1440,7 +1472,11 @@ export async function uploadOutsideReport(orderId, { replace = false, ...input }
   return uploadReport(orderId, input, db);
 }
 
-export async function removeOrderReport(orderId, { actorId = null } = {}, db = pool) {
+export async function removeOrderReport(
+  orderId,
+  { actorId = null, testsMissing = false } = {},
+  db = pool,
+) {
   const client = await db.connect();
   let storagePath = null;
   let result;
@@ -1465,7 +1501,7 @@ export async function removeOrderReport(orderId, { actorId = null } = {}, db = p
       });
     }
     storagePath = String(order.report_file_url).split(`/${STORAGE_BUCKET}/`)[1] || null;
-    const reopensOrder = order.sample_status === "uploaded" && !order.has_typed;
+    const reopensOrder = order.sample_status === "uploaded" && (!order.has_typed || testsMissing);
     const backTo = reopensOrder ? (order.is_outsourced ? SENT_OUTSIDE : "results_ready") : null;
 
     await client.query(`DELETE FROM documents WHERE giniflow_lab_order_id = $1`, [orderId]);

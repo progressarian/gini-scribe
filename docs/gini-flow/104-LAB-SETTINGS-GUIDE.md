@@ -183,6 +183,12 @@ The table also shows **Link** (Connected / Waiting / Disconnected) and how many 
   review** — verify or reject them first.
 - The lab PC picks up every change by itself within 1–2 minutes; nobody needs to restart it.
 
+## 4a. Tests → machine
+
+**What it is for:** which analyzer runs each test when its tube is scanned. A tick here wins over
+the machine taken from the analyzer codes. **No machine** means run by hand. Tests left empty with
+no code are asked about at collection. Full rules: `107-LAB-TEST-MACHINES.md`.
+
 ## 5. Bridges (lab PCs)
 
 **What it is for:** the lab PC(s) running the Lab Bridge program. Each bridge has a **key** — a
@@ -298,6 +304,7 @@ covered it says "Every report test has a code on an active analyzer."
 | Change what prints on the sticker            | Label layout                                                                                    |
 | Add a new tube type                          | Sample types → Add sample type                                                                  |
 | A new test prints on the wrong tube          | Tests → sample type (or Reports → sample type)                                                  |
+| Staff keep choosing a machine for a test     | Tests → machine, or tick **Use this machine next time** in the print dialog                     |
 | Staff keep choosing a tube for the same test | Tests → sample type, or tick **Use this tube next time** in the print dialog                    |
 | Connect a new machine                        | Bridges (key) → Analyzers (Off → Results only) → Codes & ignored codes (import) → Code coverage |
 | A machine is broken / being serviced         | Analyzers → Edit → Mode **Off**                                                                 |

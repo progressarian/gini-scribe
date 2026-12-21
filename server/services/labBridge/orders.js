@@ -1,13 +1,14 @@
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
-import { catalogRowsFor } from "../giniflow/labCatalog.js";
 import { CASE_NOT_CANCELLED_SQL } from "../giniflow/testsHold.js";
+import { machineRouter } from "./machines.js";
+import { recordOrderRequest } from "./orderRequests.js";
 import { resolveTube } from "./tubeResolver.js";
 
 const RECENT_DAYS = 2;
 
 const SAMPLE_SQL = `
-  SELECT s.id, s.accession_no, s.source, s.updated_at, st.suffix,
+  SELECT s.id, s.accession_no, s.case_no, s.source, s.updated_at, st.suffix,
          COALESCE((SELECT array_agg(x->>'name') FROM jsonb_array_elements(s.tests) x), '{}') AS tube_tests,
          CASE WHEN s.source = 'floor_order' THEN o.sample_status IS DISTINCT FROM 'cancelled'
               ELSE lc.case_no IS NOT NULL AND ${CASE_NOT_CANCELLED_SQL("lc")} END AS live,
@@ -36,35 +37,6 @@ async function analyzerOf(bridgeId, analyzerId, db) {
   return rows[0];
 }
 
-async function codeBook(modelIds, testNames, db) {
-  const names = [...new Set(testNames)];
-  const byName = names.length ? await catalogRowsFor(names, {}, db) : new Map();
-  const testIds = [...new Set([...byName.values()].flat().map((param) => Number(param.testId)))];
-  const { rows } =
-    testIds.length && modelIds.length
-      ? await db.query(
-          `SELECT DISTINCT ON (model_id, lab_test_catalog_id) model_id, lab_test_catalog_id, host_code
-             FROM lab_analyzer_test_map
-            WHERE model_id = ANY($1::int[]) AND is_active AND lab_test_catalog_id = ANY($2::bigint[])
-            ORDER BY model_id, lab_test_catalog_id, id`,
-          [modelIds, testIds],
-        )
-      : { rows: [] };
-  const codeOf = new Map(
-    rows.map((row) => [`${row.model_id}:${row.lab_test_catalog_id}`, row.host_code]),
-  );
-  return (modelId, tubeNames) => {
-    const codes = new Set();
-    for (const name of tubeNames) {
-      for (const param of byName.get(name) || []) {
-        const code = codeOf.get(`${modelId}:${param.testId}`);
-        if (code) codes.add(code);
-      }
-    }
-    return [...codes].sort().map((code) => ({ code }));
-  };
-}
-
 const liveTubeTests = (row) => {
   if (!row.live) return [];
   const live = new Set(row.live_tests);
@@ -80,25 +52,46 @@ async function modelTestIds(client, modelId) {
   return new Set(rows.map((row) => row.id));
 }
 
+function logRequest(request, db) {
+  recordOrderRequest(request, db).catch((error) =>
+    console.warn(`[lab-bridge] scan of ${request.accession} was not logged: ${error.message}`),
+  );
+}
+
 export async function orderForAccession(bridgeId, analyzerId, accession, db = pool) {
   const analyzer = await analyzerOf(bridgeId, analyzerId, db);
-  return inTransaction(async (client) => {
+  const { answer, request } = await inTransaction(async (client) => {
     const wanted = await modelTestIds(client, analyzer.model_id);
     const { tube } = await resolveTube(client, accession, { wanted });
-    if (!tube) return { accession, found: false, tests: [], reply: analyzer.no_order_reply };
+    if (!tube) {
+      return {
+        answer: { accession, found: false, tests: [], reply: analyzer.no_order_reply },
+        request: {},
+      };
+    }
     const { rows } = await client.query(`${SAMPLE_SQL} WHERE s.id = $1`, [tube.id]);
     const row = rows[0];
     const names = liveTubeTests(row);
-    const codesFor = await codeBook([analyzer.model_id], names, client);
-    const tests = codesFor(analyzer.model_id, names);
+    const router = await machineRouter({ testNames: names, caseNos: [row.case_no] }, client);
+    const { tests, sent, unrouted } = router.ordersFor(names, row.case_no, analyzer.model_id);
     return {
-      accession,
-      found: true,
-      cancelled: !row.live,
-      tests,
-      reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
+      answer: {
+        accession,
+        found: true,
+        cancelled: !row.live,
+        tests,
+        reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
+      },
+      request: {
+        sampleId: row.id,
+        hostCodes: tests.map((test) => test.code),
+        testNames: sent,
+        unrouted,
+      },
     };
   }, db);
+  logRequest({ analyzerId: analyzer.id, accession, ...request }, db);
+  return answer;
 }
 
 export async function ordersSince(bridgeId, since, db = pool) {
@@ -115,9 +108,8 @@ export async function ordersSince(bridgeId, since, db = pool) {
     [from],
   );
   const tubes = rows.map((row) => ({ row, names: liveTubeTests(row) }));
-  const codesFor = await codeBook(
-    analyzers.map((a) => a.model_id),
-    tubes.flatMap((tube) => tube.names),
+  const router = await machineRouter(
+    { testNames: tubes.flatMap((tube) => tube.names), caseNos: rows.map((row) => row.case_no) },
     db,
   );
   const { rows: aliases } = rows.length
@@ -134,7 +126,9 @@ export async function ordersSince(bridgeId, since, db = pool) {
     const order = {
       cancelled: !row.live,
       updatedAt: row.updated_at,
-      byModel: Object.fromEntries(analyzers.map((a) => [a.code, codesFor(a.model_id, names)])),
+      byModel: Object.fromEntries(
+        analyzers.map((a) => [a.code, router.ordersFor(names, row.case_no, a.model_id).tests]),
+      ),
     };
     return [row.accession_no, ...(barcodesOf.get(row.id) || [])].map((accession) => ({
       accession,

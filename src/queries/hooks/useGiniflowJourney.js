@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
+import { billingKeys } from "./useBillingMaster";
 
 // The journey reception builds at check-in (29-RECEPTION-JOURNEY-PLAN.md).
 // The reference data — visit types, catalog, templates, staff — is the /flow
@@ -55,6 +56,21 @@ export function useArriveForAppointment() {
       (await api.post(`/api/giniflow/stations/reception/${visitId}/arrive-for-appointment`, body))
         .data,
     onSuccess: () => invalidate(queryClient),
+  });
+}
+
+export function useChangeToLabOnly() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (visitId) =>
+      (await api.post(`/api/giniflow/stations/reception/${visitId}/lab-only`)).data,
+    onSuccess: (_changed, visitId) => {
+      invalidate(queryClient);
+      queryClient.invalidateQueries({ queryKey: billingKeys.visitBills(visitId) });
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey[0] === "billing" && queryKey.at(-1) === "consultants",
+      });
+    },
   });
 }
 

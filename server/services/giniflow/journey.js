@@ -40,6 +40,7 @@ import {
 import { labStepsAreManual } from "../../../shared/manualFloor.js";
 import { genVisitToken } from "../flow/journey.js";
 import { MONEY_COLUMNS, moneyFrom } from "../billing/payments.js";
+import { orderPaidLabTests } from "../billing/billedLabOrders.js";
 import { LAB_RUNGS, stageIndexOf, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import {
   machineFor,
@@ -689,6 +690,42 @@ const isLabOnlyVisit = async (db, visitId) => {
   return !!rows[0]?.lab_only;
 };
 
+const activeStepCatalog = async (db) => {
+  const { rows } = await db.query(
+    `SELECT id, name, default_duration_min, station, assigned_role, chain_status
+       FROM flow_step_catalog WHERE COALESCE(is_active, TRUE)`,
+  );
+  return rows;
+};
+
+export async function addLabOnlyStops(client, visitId, ctx) {
+  const { rows: have } = await client.query(
+    `SELECT step_catalog_id FROM giniflow_visit_steps WHERE visit_id = $1`,
+    [visitId],
+  );
+  const planned = new Set(have.map((s) => s.step_catalog_id));
+  const stops = labOnlyJourney([], await activeStepCatalog(client), { withLeg: true }).filter(
+    (s) => !planned.has(s.catalogId),
+  );
+  await insertSteps(client, visitId, stops);
+  await client.query(
+    `UPDATE giniflow_visits
+        SET planned_total_min = COALESCE(planned_total_min, 0) + $2, updated_at = NOW()
+      WHERE id = $1`,
+    [visitId, stops.reduce((sum, s) => sum + clampMinutes(s.minutes), 0)],
+  );
+  await client.query(
+    `UPDATE giniflow_visit_steps s
+        SET status = 'done', started_at = arrived.at, completed_at = arrived.at
+       FROM (SELECT min(occurred_at) AS at FROM giniflow_visit_events
+              WHERE visit_id = $1 AND status = 'checked_in') arrived
+      WHERE s.visit_id = $1 AND s.step_catalog_id = 'check_in' AND s.status = 'pending'`,
+    [visitId],
+  );
+  await orderPaidLabTests(visitId, ctx, client);
+  await syncLabStepsFromLab(client, visitId);
+}
+
 const labOnlyPlan = async (db, visitId, steps) => {
   const { rows } = await db.query(
     `SELECT ${labOnlyPredicate("v", "$2")} AS lab_only,
@@ -698,11 +735,7 @@ const labOnlyPlan = async (db, visitId, steps) => {
     [visitId, LAB_ONLY_DOCTOR],
   );
   if (!rows[0]?.lab_only) return steps;
-  const { rows: catalog } = await db.query(
-    `SELECT id, name, default_duration_min, station, assigned_role, chain_status
-       FROM flow_step_catalog WHERE COALESCE(is_active, TRUE)`,
-  );
-  return labOnlyJourney(steps, catalog, {
+  return labOnlyJourney(steps, await activeStepCatalog(db), {
     hasBilling: rows[0].has_lab_billing,
     saved: !!(await savedLabOnlyType(db)),
   });
@@ -1050,6 +1083,7 @@ export async function checkInIn(
     actorId,
     keepPlannedTotal: alreadyPlanned,
   });
+  await orderPaidLabTests(visitId, { actorId, role: actorRole }, client);
   await syncLabStepsFromLab(client, visitId);
   await tickBillingFromPaidBills(client, visitId);
   return { alreadyHere, alreadyPlanned, raised };

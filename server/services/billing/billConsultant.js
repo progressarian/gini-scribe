@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
-import { labOnlyPredicate } from "../giniflow/labOnlyVisits.js";
+import { canBecomeLabOnlySql, labOnlyPredicate } from "../giniflow/labOnlyVisits.js";
 import { httpError } from "./transaction.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,6 +73,11 @@ export async function consultantOptions(billId, db = pool) {
     [billId],
   );
   const todayIds = today.map((d) => d.id);
+  const { rows: visit } = await db.query(
+    `SELECT ${canBecomeLabOnlySql("v", LAB_ONLY)} AS can_become_lab_only
+       FROM bills b JOIN giniflow_visits v ON v.id = b.visit_id WHERE b.id = $1`,
+    [billId],
+  );
   const { rows: others } = await db.query(
     `SELECT id, name FROM doctors
       WHERE role = 'consultant' AND COALESCE(is_active, TRUE)
@@ -85,5 +90,6 @@ export async function consultantOptions(billId, db = pool) {
     today: today.map(shapeDoctor),
     others: others.map(shapeDoctor),
     hospital_admin: await hospitalAdmin(db),
+    can_become_lab_only: Boolean(visit[0]?.can_become_lab_only),
   };
 }

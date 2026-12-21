@@ -12,6 +12,7 @@ import {
 } from "../../../queries/hooks/useLabAnalyzers";
 import { ANALYZER_MODE, MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
+import AnalyzerScansView from "./AnalyzerScansView";
 import AnalyzerTestingView from "./AnalyzerTestingView";
 import LinkTubeDialog from "./LinkTubeDialog";
 import { istToday, time, valueText } from "./analyzerDisplay";
@@ -520,10 +521,16 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         .filter((r) => confirm.ids.includes(r.id))
         .map((r) => {
           const caution = cautionOf(r);
-          return `${r.testName || `Code ${r.hostCode}`} ${valueText(r)}${caution ? ` — analyzer says: ${caution}` : ""}`;
+          return {
+            id: r.id,
+            text: `${r.testName || `Code ${r.hostCode}`} ${valueText(r)}${caution ? ` — analyzer says: ${caution}` : ""}`,
+            caution,
+            critical: r.critical ? r : null,
+          };
         })
     : [];
-  const cautions = names.filter((n) => n.includes(" — analyzer says: ")).length;
+  const cautions = names.filter((n) => n.caution).length;
+  const criticals = names.filter((n) => n.critical).length;
   const alarmed =
     confirm?.kind === "verify"
       ? confirmTube.results.filter((r) => confirm.ids.includes(r.id) && r.alarm)
@@ -548,6 +555,15 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         <button
           type="button"
           role="tab"
+          aria-selected={mode === "scans"}
+          className={`st-tab${mode === "scans" ? " on" : ""}`}
+          onClick={() => setMode("scans")}
+        >
+          Scans
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={mode === "qc"}
           className={`st-tab${mode === "qc" ? " on" : ""}`}
           onClick={() => setMode("qc")}
@@ -566,6 +582,8 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       </div>
       {mode === "testing" ? (
         <AnalyzerTestingView busy={busy} onRetry={onRetry} />
+      ) : mode === "scans" ? (
+        <AnalyzerScansView />
       ) : mode === "qc" ? (
         <QcView />
       ) : null}
@@ -662,11 +680,19 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
               </p>
               <ul>
                 {names.map((n) => (
-                  <li key={n}>{n}</li>
+                  <li key={n.id}>
+                    {n.text} {n.critical ? <FlagPill result={n.critical} /> : null}
+                  </li>
                 ))}
               </ul>
               {confirm.kind === "verify" ? (
                 <>
+                  {criticals ? (
+                    <p className="arv-alarm" role="alert">
+                      {criticals} of these values {criticals === 1 ? "is" : "are"} critical. Check
+                      the sample and tell the doctor.
+                    </p>
+                  ) : null}
                   {cautions ? (
                     <p className="arv-alarm">
                       {cautions} of these {cautions === 1 ? "value is" : "values are"} marked by the

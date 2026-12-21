@@ -73,6 +73,16 @@ function useAnalyzersWrite(request) {
   });
 }
 
+export function useTestMachines() {
+  return useQuery({
+    queryKey: [...LAB_ANALYZERS_KEY, "test-machines"],
+    queryFn: async () => (await api.get(`${BASE}/test-machines`)).data,
+  });
+}
+
+export const useSetTestMachines = () =>
+  useAnalyzersWrite(({ id, modelIds }) => api.put(`${BASE}/test-machines/${id}`, { modelIds }));
+
 export const useCreateBridge = () => useAnalyzersWrite((body) => api.post(`${BASE}/bridges`, body));
 export const useUpdateBridge = () =>
   useAnalyzersWrite(({ id, ...body }) => api.put(`${BASE}/bridges/${id}`, body));
@@ -147,6 +157,19 @@ export function useAnalyzerQc({ analyzerId, date }) {
           params: { date, ...(analyzerId ? { analyzer: analyzerId } : {}) },
         })
       ).data,
+  });
+}
+
+export function useAnalyzerScans({ analyzerId, date }) {
+  return useQuery({
+    queryKey: [...LAB_REVIEW_KEY, "scans", analyzerId || "all", date],
+    queryFn: async () =>
+      (
+        await api.get(`${REVIEW}/scans`, {
+          params: { date, ...(analyzerId ? { analyzer: analyzerId } : {}) },
+        })
+      ).data,
+    refetchInterval: REVIEW_REFRESH_MS,
   });
 }
 

@@ -18,6 +18,29 @@ export const ONLINE_CONSULT_COL = (appointment) => `(
    ORDER BY gv.visit_date DESC, gv.created_at DESC, cp.online_consult_date NULLS LAST
    LIMIT 1)`;
 
+export const GIVEN_LAB_DATE_COL = (appointment) => `(
+  SELECT plan.lab_date
+    FROM (
+      SELECT gv.visit_date,
+             COALESCE(cp.lab_at_gini, (s.value->>'labAtGini')::boolean) AS lab_at_gini,
+             COALESCE(cp.lab_test_date::text, NULLIF(s.value->>'labTestDate', '')) AS lab_date
+        FROM giniflow_visits gv
+        LEFT JOIN giniflow_care_plans cp ON cp.visit_id = gv.id
+        LEFT JOIN LATERAL (
+          SELECT ps.value FROM giniflow_plan_suggestions ps
+           WHERE ps.visit_id = gv.id AND ps.field = 'next_visit' AND ps.status = 'proposed'
+           ORDER BY ps.updated_at DESC LIMIT 1
+        ) s ON TRUE
+       WHERE gv.patient_id = ${appointment}.patient_id
+         AND gv.visit_date <= ${appointment}.appointment_date
+    ) plan
+   WHERE plan.lab_at_gini IS TRUE
+     AND plan.lab_date IS NOT NULL
+     AND (plan.visit_date = ${appointment}.appointment_date
+          OR plan.lab_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text)
+   ORDER BY plan.visit_date DESC, plan.lab_date
+   LIMIT 1)`;
+
 export function onlineConsultOf({ onlineConsultDate, onlineConsultNote } = {}) {
   if (onlineConsultDate === undefined) return null;
   const date = onlineConsultDate || null;

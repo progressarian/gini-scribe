@@ -10,7 +10,12 @@ import {
   accessionFor,
 } from "../../../shared/labLabels.js";
 import { readLabelSettings } from "./settings.js";
-import { rememberTestSampleType, testSampleTypesByName } from "./reportSampleTypes.js";
+import {
+  catalogTestIdByName,
+  rememberTestSampleType,
+  testSampleTypesByName,
+} from "./reportSampleTypes.js";
+import { machineRouter, rememberTestMachines, saveCaseMachines } from "../labBridge/machines.js";
 
 const ORIGIN = Object.freeze({ HEALTHRAY: "healthray", CATALOG: "catalog", MANUAL: "manual" });
 
@@ -344,6 +349,10 @@ async function readPlan(client, source, placed, types) {
   );
   const samples = rows.map(shapeSample);
   const onTubes = new Set(samples.flatMap((sample) => sample.tests));
+  const router = await machineRouter({ testNames: source.tests, caseNos: [source.caseNo] }, client);
+  const testMachines = Object.fromEntries(
+    source.tests.map((name) => [name, router.route(name, source.caseNo)]),
+  );
   return {
     caseNo: source.caseNo,
     source: source.source,
@@ -356,7 +365,17 @@ async function readPlan(client, source, placed, types) {
       suffix: type.suffix,
       defaultStickers: type.default_stickers,
     })),
+    machines: router.machines,
+    testMachines,
+    withoutMachine: router.machines.length
+      ? source.tests.filter((name) => !testMachines[name].source)
+      : [],
   };
+}
+
+function requireTestOn(source, ref, testName) {
+  if (source.tests.includes(testName)) return;
+  throw httpError(404, `${testName} is not on this ${ref.kind === "case" ? "case" : "order"}`);
 }
 
 export function prepareSamples(ref, actorId, db = pool) {
@@ -382,9 +401,7 @@ export function assignTestToSampleType(
     const types = await activeTypes(client);
     const type = types.byId.get(Number(sampleTypeId));
     if (!type) throw httpError(400, "Choose a sample type that is switched on");
-    if (!source.tests.includes(testName)) {
-      throw httpError(404, `${testName} is not on this ${ref.kind === "case" ? "case" : "order"}`);
-    }
+    requireTestOn(source, ref, testName);
     const remembered = remember
       ? await rememberTestSampleType(client, testName, type.id, actorId)
       : false;
@@ -411,6 +428,31 @@ export function assignTestToSampleType(
     }
     const { groups, placed } = await plannedGroups(client, source, types);
     await saveGroups(client, source, groups, types, actorId);
+    return { ...(await readPlan(client, source, placed, types)), remembered };
+  }, db);
+}
+
+export function assignTestMachine(
+  ref,
+  { testName, modelIds, remember = false },
+  actorId,
+  db = pool,
+) {
+  return inTransaction(async (client) => {
+    const settings = await readLabelSettings(client);
+    const source = await loadSource(client, ref, settings);
+    requireTestOn(source, ref, testName);
+    await saveCaseMachines(client, { caseNo: source.caseNo, testName, modelIds }, actorId);
+    const remembered = remember
+      ? await rememberTestMachines(
+          client,
+          await catalogTestIdByName(client, testName),
+          modelIds,
+          actorId,
+        )
+      : false;
+    const types = await activeTypes(client);
+    const { placed } = await plannedGroups(client, source, types);
     return { ...(await readPlan(client, source, placed, types)), remembered };
   }, db);
 }

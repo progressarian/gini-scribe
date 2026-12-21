@@ -924,11 +924,15 @@ export async function orderTestsIn(
   const categoryOf = await testCategoriesFor(catalogueNames, client);
   const kindOf = (name) => (categoryOf[name] === "machine" ? "machine" : "lab");
   const outsourced = await outsourcedTestNames(client, tests);
+  const machines = tests.some((name) => kindOf(name) === "machine")
+    ? await getMachines(client)
+    : [];
   const groups = new Map();
   for (const name of tests) {
     const kind = kindOf(name);
     const outside = kind === "lab" && outsourced.has(name);
-    const key = `${kind}:${outside}`;
+    const machineId = kind === "machine" ? machineForTest(machines, name)?.id : null;
+    const key = `${kind}:${outside}:${machineId ?? ""}`;
     if (!groups.has(key)) groups.set(key, { kind, outside, tests: [] });
     groups.get(key).tests.push(name);
   }
@@ -1012,7 +1016,6 @@ export async function orderTestsIn(
   if (urgency === "today" && labOrder && !afterExit) await insertLabStepsForOrder(client, visitId);
   const machineOrders = orders.filter((o) => o.kind === "machine");
   if (urgency === "today" && machineOrders.length && !afterExit) {
-    const machines = await getMachines(client);
     const machineIds = [
       ...new Set(
         machineOrders
