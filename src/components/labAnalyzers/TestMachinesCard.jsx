@@ -7,13 +7,21 @@ import { NO_MACHINE, machineNames, modelIdsOf } from "./display";
 const chosenOf = (modelIds) =>
   modelIds === null ? [] : modelIds.length ? modelIds : [NO_MACHINE.id];
 
-const noteFor = (withoutCode, machines) =>
-  withoutCode.length ? (
+const noteFor = ({ testId, withoutCode, hasReport }, machines) => {
+  if (!withoutCode.length) return null;
+  const names = machineNames(withoutCode, machines);
+  return hasReport ? (
     <>
-      No code on {machineNames(withoutCode, machines)}, so this test cannot be sent to it.{" "}
+      No code on {names}, so this test cannot be sent to it.{" "}
       <Link to="/settings/lab/codes">Add the code</Link>
     </>
-  ) : null;
+  ) : (
+    <>
+      No result report is linked, so this test cannot be sent to {names}.{" "}
+      <Link to={`/settings/tests/${testId}`}>Link a report</Link>
+    </>
+  );
+};
 
 const runsOn = (row, chosen, machines) => {
   if (chosen.includes(NO_MACHINE.id))
@@ -64,7 +72,7 @@ export default function TestMachinesCard() {
         name: test.name,
         chosen: chosenOf(test.modelIds),
         inherited: test.codeModelIds,
-        note: noteFor(test.withoutCode, query.data.machines),
+        note: noteFor(test, query.data.machines),
       })),
     [query.data],
   );

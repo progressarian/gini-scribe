@@ -76,6 +76,8 @@ export async function machineRouter({ testNames, caseNos = [] }, db = pool) {
   const codeMapsOf = (name) =>
     (params.get(name) || []).map((param) => codes.get(param.testId)).filter(Boolean);
 
+  const hasReport = (name) => params.has(name);
+
   const codesFor = (name, modelId) => [
     ...new Set(
       codeMapsOf(name)
@@ -107,6 +109,7 @@ export async function machineRouter({ testNames, caseNos = [] }, db = pool) {
       modelIds,
       source,
       withoutCode: modelIds.filter((modelId) => !codesFor(name, modelId).length),
+      hasReport: hasReport(name),
     };
   };
 
@@ -125,7 +128,7 @@ export async function machineRouter({ testNames, caseNos = [] }, db = pool) {
     return { tests: [...hostCodes].sort().map((code) => ({ code })), sent, unrouted };
   };
 
-  return { machines, route, fromCodes, codesFor, ordersFor };
+  return { machines, route, fromCodes, codesFor, hasReport, ordersFor };
 }
 
 export async function listTestMachines(db = pool) {
@@ -144,6 +147,7 @@ export async function listTestMachines(db = pool) {
       name: row.test_name,
       modelIds: row.model_ids,
       codeModelIds: router.fromCodes(row.test_name) || [],
+      hasReport: router.hasReport(row.test_name),
       withoutCode: (row.model_ids || []).filter(
         (modelId) => !router.codesFor(row.test_name, modelId).length,
       ),
