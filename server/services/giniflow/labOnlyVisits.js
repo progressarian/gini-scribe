@@ -4,7 +4,34 @@ import { slotStartTime } from "../../../shared/slotHour.js";
 import { LIVE_LAB_CASE_SQL } from "./testsHold.js";
 
 export { LAB_ONLY_DOCTOR };
-export const labOnlyPredicate = (visit, param) => `(
+
+const CONSULT_STOPS_SQL = CONSULT_STATUSES.map((s) => `'${s}'`).join(", ");
+
+const NO_CONSULT_STOP_SQL = (visit) => `NOT EXISTS (
+  SELECT 1 FROM giniflow_visit_steps cs
+   WHERE cs.visit_id = ${visit}.id AND cs.status <> 'skipped'
+     AND cs.chain_status IN (${CONSULT_STOPS_SQL})
+)`;
+
+const CHECKED_IN_FOR_LAB_ONLY_SQL = (visit) => `(
+  ${visit}.current_status NOT IN (${CONSULT_STOPS_SQL})
+  AND EXISTS (SELECT 1 FROM giniflow_visit_steps pc
+               WHERE pc.visit_id = ${visit}.id AND pc.step_catalog_id = 'check_in')
+  AND EXISTS (SELECT 1 FROM giniflow_visit_steps pb
+               WHERE pb.visit_id = ${visit}.id AND pb.step_catalog_id = 'blood_sample'
+                 AND pb.status <> 'skipped')
+  AND ${NO_CONSULT_STOP_SQL(visit)}
+  AND (
+    ${visit}.assigned_doctor_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM appointments pa
+        JOIN doctors pd ON lower(btrim(pd.name)) = lower(btrim(pa.doctor_name))
+       WHERE pa.id = ${visit}.appointment_id AND pd.id = ${visit}.assigned_doctor_id
+    )
+  )
+)`;
+
+const BOOKED_FOR_LAB_ONLY_SQL = (visit, param) => `(
   ${visit}.id IS NOT NULL
   AND EXISTS (
     SELECT 1 FROM appointments la
@@ -27,6 +54,10 @@ export const labOnlyPredicate = (visit, param) => `(
     )
   )
 )`;
+
+export const labOnlyPredicate = (visit, param) =>
+  `(${BOOKED_FOR_LAB_ONLY_SQL(visit, param)} OR COALESCE(${CHECKED_IN_FOR_LAB_ONLY_SQL(visit)}, FALSE))`;
+
 export const labOnlyHiddenPredicate = (visit, doctorParam, hideParam) =>
   `(${hideParam}::boolean AND ${labOnlyPredicate(visit, doctorParam)})`;
 
@@ -131,7 +162,11 @@ export async function followRebookingToLabOnly(db, { appointmentId, previousDoct
     [appointmentId, LAB_ONLY_DOCTOR, previousDoctor, BEFORE_ANY_DOCTOR],
   );
   if (!rows.length) return null;
-  const { id, time_slot } = rows[0];
+  await dropConsultPlan(db, rows[0].id, slotStartTime(rows[0].time_slot));
+  return rows[0].id;
+}
+
+export async function dropConsultPlan(db, visitId, appointmentTime = null) {
   await db.query(
     `WITH dropped AS (
        DELETE FROM giniflow_visit_steps
@@ -146,12 +181,42 @@ export async function followRebookingToLabOnly(db, { appointmentId, previousDoct
               - (SELECT COALESCE(sum(planned_duration_min), 0)::int FROM dropped),
             updated_at = NOW()
       WHERE v.id = $1`,
-    [id, slotStartTime(time_slot), CONSULT_STATUSES],
+    [visitId, appointmentTime, CONSULT_STATUSES],
   );
-  return id;
 }
 
-const CONSULT_STOPS_SQL = CONSULT_STATUSES.map((s) => `'${s}'`).join(", ");
+const BEFORE_ANY_CONSULT = [
+  "checked_in",
+  "vitals_pending",
+  "vitals_done",
+  "sd_pending",
+  "ready_for_doctor",
+];
+
+export const canBecomeLabOnlySql = (visit, param) => `(
+  ${visit}.merged_into_visit_id IS NULL
+  AND ${visit}.appointment_id IS NOT NULL
+  AND ${visit}.current_status IN (${BEFORE_ANY_CONSULT.map((s) => `'${s}'`).join(", ")})
+  AND EXISTS (SELECT 1 FROM giniflow_visit_events ce
+               WHERE ce.visit_id = ${visit}.id AND ce.status = 'checked_in')
+  AND NOT EXISTS (SELECT 1 FROM giniflow_visit_events se
+                   WHERE se.visit_id = ${visit}.id
+                     AND se.status IN ('with_sd', 'with_doctor', 'doctor_done'))
+  AND NOT EXISTS (SELECT 1 FROM appointments oa
+                   WHERE oa.patient_id = ${visit}.patient_id
+                     AND oa.appointment_date = ${visit}.visit_date
+                     AND oa.id <> ${visit}.appointment_id
+                     AND oa.status NOT IN ('cancelled', 'no_show')
+                     AND lower(COALESCE(btrim(oa.doctor_name), '')) <> lower(${param}))
+  AND NOT ${labOnlyPredicate(visit, param)}
+)`;
+
+export const LAB_ONLY_JOURNEY_SQL = (visit) => `(
+  EXISTS (SELECT 1 FROM giniflow_visit_steps ls
+           WHERE ls.visit_id = ${visit}.id AND ls.step_catalog_id = 'blood_sample'
+             AND ls.status IN ('pending', 'in_progress'))
+  AND ${NO_CONSULT_STOP_SQL(visit)}
+)`;
 
 export const consultBookingSql = (visit, param) => `(
   SELECT ca.id FROM appointments ca
@@ -175,8 +240,6 @@ export const awaitsAppointmentArrivalSql = (visit, param) => `(
   AND EXISTS (SELECT 1 FROM giniflow_visit_events ce
                WHERE ce.visit_id = ${visit}.id AND ce.status = 'checked_in')
   AND EXISTS (SELECT 1 FROM giniflow_visit_steps ls WHERE ls.visit_id = ${visit}.id)
-  AND NOT EXISTS (SELECT 1 FROM giniflow_visit_steps cs
-                   WHERE cs.visit_id = ${visit}.id AND cs.status <> 'skipped'
-                     AND cs.chain_status IN (${CONSULT_STOPS_SQL}))
+  AND ${NO_CONSULT_STOP_SQL(visit)}
   AND ${consultBookingSql(visit, param)} IS NOT NULL
 )`;

@@ -129,7 +129,7 @@ export function useLabResults(target) {
   const key = resultsKey(target);
   return useQuery({
     queryKey: ["giniflow", "lab", "results", key],
-    queryFn: async () => (await api.get(resultsPath(target))).data,
+    queryFn: async () => (await api.get(resultsPath(target), { silentError: true })).data,
     enabled: !!key,
     staleTime: 5 * 60_000,
   });

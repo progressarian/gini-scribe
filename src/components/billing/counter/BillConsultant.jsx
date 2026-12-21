@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { useBillConsultants, useSetBillConsultant } from "../../../queries/hooks/useBilling";
+import { useChangeToLabOnly } from "../../../queries/hooks/useGiniflowJourney";
+import { toast } from "../../../stores/uiStore";
+import { labOnlyNote } from "../../giniflow/LabOnlyDialog";
 import { errorOf } from "../format";
 
 const hasConsultation = (bill) =>
@@ -30,10 +33,14 @@ export default function BillConsultant({ bill, onBill }) {
   const current = bill.consultant?.id ? String(bill.consultant.id) : "";
   const [picked, setPicked] = useState(null);
   const [error, setError] = useState(null);
+  const [moveVisit, setMoveVisit] = useState(true);
+  const changeToLabOnly = useChangeToLabOnly();
+  const saving = setConsultant.isPending || changeToLabOnly.isPending;
 
   useEffect(() => {
     setPicked(null);
     setError(null);
+    setMoveVisit(true);
   }, [bill.id, current]);
 
   if (!draft) {
@@ -52,17 +59,26 @@ export default function BillConsultant({ bill, onBill }) {
   ];
   const value = picked ?? current;
   const hint = changeHint(bill, picked ? Number(picked) : null, options);
+  const offersLabOnly =
+    options?.can_become_lab_only &&
+    options.hospital_admin &&
+    value === String(options.hospital_admin.id);
 
   const save = async (e) => {
     e.preventDefault();
-    if (!picked) return;
+    const alsoVisit = offersLabOnly && moveVisit;
+    if (!picked && !alsoVisit) return;
     setError(null);
     try {
+      if (alsoVisit) {
+        const changed = await changeToLabOnly.mutateAsync(bill.visit_id);
+        toast(labOnlyNote("The visit", changed), "success", 6000);
+      }
       onBill(
         await setConsultant.mutateAsync({
           billId: bill.id,
           visitId: bill.visit_id,
-          consultantId: Number(picked),
+          consultantId: Number(value),
         }),
       );
       setPicked(null);
@@ -78,7 +94,7 @@ export default function BillConsultant({ bill, onBill }) {
         <select
           className="bc-field__in"
           value={value}
-          disabled={isLoading || setConsultant.isPending}
+          disabled={isLoading || saving}
           onChange={(e) => setPicked(e.target.value === current ? null : e.target.value)}
         >
           {!current && <option value="">Choose a consultant</option>}
@@ -111,10 +127,21 @@ export default function BillConsultant({ bill, onBill }) {
       <button
         type="submit"
         className="st-btn st-btn-grn"
-        disabled={!picked || setConsultant.isPending}
+        disabled={saving || !(picked || (offersLabOnly && moveVisit))}
       >
-        {setConsultant.isPending ? "Changing…" : "Change consultant"}
+        {saving ? "Changing…" : picked || !offersLabOnly ? "Change consultant" : "Change visit"}
       </button>
+      {offersLabOnly && (
+        <label className="bc-check">
+          <input
+            type="checkbox"
+            checked={moveVisit}
+            disabled={saving}
+            onChange={(e) => setMoveVisit(e.target.checked)}
+          />
+          Also change today&apos;s visit to lab only — removes the doctor stops
+        </label>
+      )}
       {hint && <span className="bc-head__hint">{hint}</span>}
       {isError && !options && (
         <span className="bc-err" role="alert">

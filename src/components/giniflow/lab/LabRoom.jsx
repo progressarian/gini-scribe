@@ -514,6 +514,8 @@ function PatientIdentity({ name, age, sex, fileNo, recentConsult }) {
   );
 }
 
+const MAX_REPORT_BYTES = 5 * 1024 * 1024;
+
 const offersUrgentCancel = (room, held, stage) =>
   held || (room !== LAB_ROOMS.PROCESSING && stage === CANCEL_STAGE.request);
 
@@ -562,23 +564,9 @@ function LabDetailPane({
 
   // Refuse an oversized file here rather than spending a minute base64-encoding
   // it only for the service to reject it. The limit is the one the zone states.
-  const take = (file) => {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      onUpload(order, file, "Report is larger than 5 MB — nothing was uploaded");
-      return;
-    }
-    onUpload(order, file);
-  };
+  const take = (file) => file && onUpload(order, file);
 
-  const takeReplacement = (file) => {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      onUpload(order, file, "Report is larger than 5 MB — nothing was replaced");
-      return;
-    }
-    onReplaceReport(order, file);
-  };
+  const takeReplacement = (file) => file && onReplaceReport(order, file);
 
   return (
     <div className="detail-overlay">
@@ -1978,14 +1966,17 @@ export default function LabRoom({ room = null }) {
       // is on the record that is not.
       r.skipped?.length
         ? `🧪 ${r.saved} saved · ${r.skipped.join(", ")} already reported today from another source — not overwritten`
-        : `🧪 ${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — the doctor sees them as labs now`,
+        : r.waitingFor?.length
+          ? `🧪 ${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — still waiting for ${r.waitingFor.join(", ")}`
+          : `🧪 ${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — the doctor sees them as labs now`,
     );
 
   const onResultsFailed = (e) =>
     showToast(e?.response?.data?.error || "Could not save those results — nothing was written");
 
-  const onUpload = (order, file, refuseWith, confirmAdditional = false) => {
-    if (refuseWith) return showToast(refuseWith);
+  const onUpload = (order, file, confirmAdditional = false) => {
+    if (file.size > MAX_REPORT_BYTES)
+      return showToast("Report is larger than 5 MB — nothing was uploaded");
     return upload.mutate(
       { orderId: order.orderId, file, confirmAdditional, outside: order.outsourced },
       {
@@ -2027,8 +2018,10 @@ export default function LabRoom({ room = null }) {
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.GINIFLOW_STATION_LAB_PROCESS,
   );
-  const onReplaceReport = (order, file) =>
-    upload.mutate(
+  const onReplaceReport = (order, file) => {
+    if (file.size > MAX_REPORT_BYTES)
+      return showToast("Report is larger than 5 MB — nothing was replaced");
+    return upload.mutate(
       { orderId: order.orderId, file, replace: true, outside: order.outsourced },
       {
         onSuccess: () => showToast(`🔁 ${order.name}'s report replaced with ${file.name}`),
@@ -2036,6 +2029,7 @@ export default function LabRoom({ room = null }) {
           showToast(e?.response?.data?.error || "Could not replace the report — nothing changed"),
       },
     );
+  };
 
   const onRemoveReport = (order, done) =>
     removeReport.mutate(
@@ -2057,7 +2051,7 @@ export default function LabRoom({ room = null }) {
     );
 
   const onUploadCase = (caseNo, file, confirmAdditional = false) => {
-    if (file.size > 5 * 1024 * 1024) return showToast("File is larger than 5 MB — not uploaded");
+    if (file.size > MAX_REPORT_BYTES) return showToast("File is larger than 5 MB — not uploaded");
     caseUpload.mutate(
       { caseNo, file, confirmAdditional },
       {
@@ -2663,10 +2657,9 @@ export default function LabRoom({ room = null }) {
                                 <span className="grp-split">{awaiting.length}</span>
                               </div>
                               <div className="grp-hint">
-                                Booked for the test alone, but nothing has been registered in
-                                HealthRay and no test was ordered here — so there is nothing to
-                                collect against yet. They join the queue above the moment either
-                                exists.
+                                Here for lab tests only, but no test has reached the lab yet. They
+                                join the queue above once their tests are paid for on the bill, or
+                                registered in HealthRay.
                               </div>
                               <div className="pt-list">
                                 {awaiting.map((row) => (
@@ -2900,7 +2893,7 @@ export default function LabRoom({ room = null }) {
                 onClick={() => {
                   const c = confirmUpload;
                   setConfirmUpload(null);
-                  if (c.kind === "order") onUpload(c.order, c.file, null, true);
+                  if (c.kind === "order") onUpload(c.order, c.file, true);
                   else onUploadCase(c.caseNo, c.file, true);
                 }}
               >

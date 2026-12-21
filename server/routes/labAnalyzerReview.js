@@ -20,6 +20,7 @@ import {
   retryUnmatched,
   verifyResults,
 } from "../services/labBridge/review.js";
+import { listOrderRequests } from "../services/labBridge/orderRequests.js";
 import { testingResults } from "../services/labBridge/testing.js";
 
 const router = express.Router();
@@ -119,6 +120,11 @@ router.get(
 router.get(
   `${BASE}/testing`,
   route("Analyzer testing", (req) => testingResults(dayAndAnalyzer(req))),
+);
+
+router.get(
+  `${BASE}/scans`,
+  route("Analyzer scans", (req) => listOrderRequests(dayAndAnalyzer(req))),
 );
 
 export default router;

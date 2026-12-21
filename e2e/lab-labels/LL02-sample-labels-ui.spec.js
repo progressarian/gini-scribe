@@ -95,7 +95,7 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     expect(names(await order())).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
 
     await page.getByLabel("Only reports without a sample type").check();
-    await expect(page.getByRole("status")).toContainText("Showing");
+    await expect(page.getByRole("status").filter({ hasText: "Showing" })).toBeVisible();
     await alphaSerum.check();
     await expect(alphaSerum).toBeChecked();
     await expect(matrix.getByRole("rowheader", { name: /LL02 Alpha Panel/ })).toBeVisible();

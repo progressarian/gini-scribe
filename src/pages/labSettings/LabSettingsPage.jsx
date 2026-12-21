@@ -7,6 +7,7 @@ import AnalyzersCard from "../../components/labAnalyzers/AnalyzersCard";
 import BridgesCard from "../../components/labAnalyzers/BridgesCard";
 import ModelsCard from "../../components/labAnalyzers/ModelsCard";
 import AnalyzerCodesCard from "../../components/labAnalyzers/AnalyzerCodesCard";
+import TestMachinesCard from "../../components/labAnalyzers/TestMachinesCard";
 import CoverageCard from "../../components/labAnalyzers/CoverageCard";
 import AnalyzerSetupFrame from "../labAnalyzers/AnalyzerSetupFrame";
 import SectionedSettings from "../../components/settings/SectionedSettings";
@@ -72,6 +73,7 @@ export const LAB_SETTINGS_GROUPS = [
           <AnalyzersCard analyzers={analyzers} bridges={bridges} models={models} />
         )),
       },
+      { key: "test-machines", label: "Tests → machine", render: () => <TestMachinesCard /> },
       {
         key: "bridges",
         label: "Bridges (lab PCs)",

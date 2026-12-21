@@ -1,7 +1,12 @@
 import pool from "../../config/db.js";
 import { getLabCanonical } from "../../utils/labCanonical.js";
 import { flagForRange } from "../../utils/labFlag.js";
-import { advanceSample, assertSampleDrawn, markCaseResultsReady } from "./labStation.js";
+import {
+  advanceSample,
+  assertSampleDrawn,
+  markCaseResultsReady,
+  removeOrderReport,
+} from "./labStation.js";
 import { syncLabStepsFromLab } from "./journey.js";
 import { advanceMachineTest } from "./machineStation.js";
 import { machineForTest } from "../../../shared/machineStages.js";
@@ -506,6 +511,39 @@ const everyResultIn = (groups, results) => {
   );
 };
 
+const missingTests = (groups, results) => {
+  if (!results.length) return groups.map((g) => g.test);
+  if (groups.length <= 1) return [];
+  const have = new Set(
+    results
+      .flatMap((r) => [r.testName, r.canonicalName, r.panelName])
+      .filter(Boolean)
+      .map(flattenName),
+  );
+  return groups
+    .filter(
+      (g) =>
+        ![g.test, ...g.params.flatMap((p) => [p.testName, p.canonicalName])]
+          .filter(Boolean)
+          .some((name) => have.has(flattenName(name))),
+    )
+    .map((g) => g.test);
+};
+
+const asResults = (names) => names.map((testName) => ({ testName }));
+
+export async function orderTestsWithoutResults(orderId, db = pool, reportedElsewhere = []) {
+  return missingTests(await suggestedRows(orderId, db), [
+    ...(await getResults(orderId, db)),
+    ...asResults(reportedElsewhere),
+  ]);
+}
+
+export async function removeReportAndReopen(orderId, { actorId = null } = {}, db = pool) {
+  const testsMissing = (await orderTestsWithoutResults(orderId, db)).length > 0;
+  return removeOrderReport(orderId, { actorId, testsMissing }, db);
+}
+
 export async function completeOrderIfAllIn(orderId, actorId, db = pool) {
   const ready = everyResultIn(await suggestedRows(orderId, db), await getResults(orderId, db));
   if (ready) await finishOrder(await orderContext(orderId, db), orderId, actorId, db);
@@ -562,7 +600,8 @@ export async function saveResults(
     await applyCatalog(entries, order.patient_id, db, order.visit_date),
     "lab_order_id",
   );
-  if (complete) await finishOrder(order, orderId, actorId, db);
+  const waitingFor = complete ? await orderTestsWithoutResults(orderId, db, skipped) : [];
+  if (complete && !waitingFor.length) await finishOrder(order, orderId, actorId, db);
   await syncBiomarkers(order.patient_id, order.appointment_id);
 
   return {
@@ -570,6 +609,7 @@ export async function saveResults(
     saved: written,
     cleared: removed,
     skipped,
+    waitingFor,
     results: await getResults(orderId, db),
   };
 }
@@ -605,8 +645,16 @@ export async function saveCaseResults(
     "lab_case_no",
   );
 
+  const waitingFor = complete
+    ? missingTests(await suggestedCaseRows(caseNo, db), [
+        ...(await getCaseResults(caseNo, db)),
+        ...asResults(skipped),
+      ])
+    : [];
   const ready =
-    written && complete ? await finishCase(c, caseNo, { actorRole, actorId }, db) : { rowCount: 0 };
+    written && complete && !waitingFor.length
+      ? await finishCase(c, caseNo, { actorRole, actorId }, db)
+      : { rowCount: 0 };
   if (written) await syncBiomarkers(c.patient_id, c.appointment_id);
   if (written && c.visit_id) await syncLabStepsFromLab(db, c.visit_id);
 
@@ -616,6 +664,7 @@ export async function saveCaseResults(
     saved: written,
     cleared: removed,
     skipped,
+    waitingFor,
     markedResultsReady: ready.rowCount > 0,
     results: await getCaseResults(caseNo, db),
   };

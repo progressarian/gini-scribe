@@ -33,3 +33,18 @@ export function lineText(analyzer) {
 }
 
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export const NO_MACHINE = Object.freeze({
+  id: "none",
+  name: "No machine",
+  short: "No machine",
+});
+
+export const modelIdsOf = (chosen) =>
+  chosen.length ? chosen.filter((id) => id !== NO_MACHINE.id) : null;
+
+export const machineNames = (modelIds, machines) =>
+  modelIds
+    .map((id) => machines.find((machine) => machine.modelId === id)?.name)
+    .filter(Boolean)
+    .join(" and ");
