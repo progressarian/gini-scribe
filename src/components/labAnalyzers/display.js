@@ -37,7 +37,6 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const NO_MACHINE = Object.freeze({
   id: "none",
   name: "No machine",
-  short: "No machine",
 });
 
 export const modelIdsOf = (chosen) =>

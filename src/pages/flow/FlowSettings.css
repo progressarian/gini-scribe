@@ -405,6 +405,7 @@
 }
 .fset__field--limit {
   flex: 0 1 180px;
+  width: 180px;
 }
 .fset__error {
   color: #b91c1c;

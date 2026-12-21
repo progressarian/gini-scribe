@@ -105,7 +105,7 @@ test.describe.serial("App requests show the price offered at the time", () => {
     await expect(deskTable(page).locator("tbody tr").first()).toContainText("₹5,000");
 
     await row("Single session")
-      .getByRole("button", { name: /^Accept and book/ })
+      .getByRole("button", { name: /^Offer a slot to/ })
       .click();
     await expect(page.getByRole("dialog")).toContainText("₹600");
     await shot(page, "desk-accept");

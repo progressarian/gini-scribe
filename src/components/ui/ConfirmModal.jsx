@@ -6,6 +6,12 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+const CONFIRM_COLORS = {
+  danger: ["#dc2626", "#b91c1c"],
+  primary: ["#2563eb", "#1d4ed8"],
+  success: ["#047857", "#065f46"],
+};
+
 // `message` takes a node, so a dialog that needs to collect something (a
 // reason, a note) can pass fields here rather than hand-rolling a second modal.
 // `confirmDisabled` / `busy` / `error` support that case; all are optional and
@@ -24,6 +30,7 @@ export default function ConfirmModal({
   error = null,
   secondaryLabel,
   onSecondary,
+  secondaryDisabled = false,
   focusConfirm = false,
   width = 420,
 }) {
@@ -31,7 +38,7 @@ export default function ConfirmModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
-      if (e.key === "Escape" && !e.target.closest?.('[role="listbox"]')) onCancel?.();
+      if (e.key === "Escape" && !e.target.closest?.('[role="listbox"], .fu-cal')) onCancel?.();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -39,9 +46,7 @@ export default function ConfirmModal({
 
   if (!open) return null;
 
-  const danger = variant === "danger";
-  const confirmBg = danger ? "#dc2626" : "#2563eb";
-  const confirmHoverBg = danger ? "#b91c1c" : "#1d4ed8";
+  const [confirmBg, confirmHoverBg] = CONFIRM_COLORS[variant] || CONFIRM_COLORS.primary;
 
   return createPortal(
     <div
@@ -72,9 +77,11 @@ export default function ConfirmModal({
         style={{
           background: "#fff",
           borderRadius: 12,
-          padding: "22px 22px 18px",
+          padding: "22px 22px 0",
           maxWidth: width,
           width: "100%",
+          maxHeight: "calc(100vh - 32px)",
+          overflowY: "auto",
           boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
           fontFamily: "inherit",
         }}
@@ -88,7 +95,7 @@ export default function ConfirmModal({
               fontSize: 13,
               color: "#475569",
               lineHeight: 1.55,
-              marginBottom: 18,
+              marginBottom: 8,
               wordBreak: "break-word",
             }}
           >
@@ -101,14 +108,26 @@ export default function ConfirmModal({
               fontSize: 12,
               color: "#b91c1c",
               lineHeight: 1.5,
-              marginBottom: 12,
+              marginBottom: 2,
               wordBreak: "break-word",
             }}
           >
             {error}
           </div>
         )}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            justifyContent: "flex-end",
+            position: "sticky",
+            bottom: 0,
+            zIndex: 1,
+            padding: "10px 0 18px",
+            background: "#fff",
+          }}
+        >
           <button
             type="button"
             disabled={busy}
@@ -130,7 +149,7 @@ export default function ConfirmModal({
           {onSecondary ? (
             <button
               type="button"
-              disabled={busy}
+              disabled={secondaryDisabled || busy}
               onClick={onSecondary}
               style={{
                 padding: "8px 14px",
@@ -140,7 +159,8 @@ export default function ConfirmModal({
                 borderRadius: 6,
                 fontSize: 13,
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor: secondaryDisabled || busy ? "not-allowed" : "pointer",
+                opacity: secondaryDisabled || busy ? 0.55 : 1,
                 fontFamily: "inherit",
               }}
             >

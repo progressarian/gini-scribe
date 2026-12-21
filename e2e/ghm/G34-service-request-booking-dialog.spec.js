@@ -35,10 +35,10 @@ test.describe.serial("G34 booking an app service request from the desk", () => {
 
   const openDialog = async (page) => {
     await page
-      .getByRole("button", { name: new RegExp(`^Accept and book ${patient.name}`) })
+      .getByRole("button", { name: new RegExp(`^Offer a slot to ${patient.name}`) })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`Book Physiotherapy for ${patient.name}`);
+    await expect(dialog).toContainText(`Offer a slot to ${patient.name} for Physiotherapy`);
     return dialog;
   };
 
@@ -77,7 +77,7 @@ test.describe.serial("G34 booking an app service request from the desk", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByText("Follow-Up", { exact: true }).click();
     await dialog.getByRole("textbox", { name: /Note for \/ghm/ }).fill("Bring old reports");
-    await dialog.getByRole("button", { name: "Accept & book" }).click();
+    await dialog.getByRole("button", { name: /^Patient agreed on call/ }).click();
     await expect(dialog).toHaveCount(0);
 
     const saved = await one(

@@ -9,6 +9,7 @@ import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
 import BookRequestForm from "./BookRequestForm";
 import RequestToolbar from "./RequestToolbar";
+import { BOOKING_MONTH_KEY } from "../../queries/hooks/useBookingMonth";
 import { ServicePrice } from "./RequestPrice";
 import { PatientCell, TableState } from "./RequestRows";
 import "../../pages/DoctorManagementPage.css";
@@ -40,6 +41,7 @@ const stamp = (ts) =>
 // decision as much as a new request does, so it has its own filter.
 const STATUSES = [
   { value: "pending", label: "New requests" },
+  { value: "offered", label: "Waiting for patient" },
   { value: "change", label: "Date change asked" },
   { value: "accepted", label: "Booked" },
   { value: "declined", label: "Declined" },
@@ -99,6 +101,28 @@ const FILTERS = { status: "pending", service: "", category: "", plan: "", from: 
 const VISIT_TYPES = ["Follow-Up", "New Patient", "Investigation", "OPD"];
 const DEFAULT_TYPE = { doctor: "Follow-Up", test: "Investigation", therapy: "OPD" };
 
+const MAX_DAYS_AHEAD = 90;
+const dayAhead = (n) =>
+  new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+const offerText = (o) =>
+  [longDate(o.date), o.doctor_name, o.time_slot || "No slot yet"].filter(Boolean).join(" · ");
+
+const OFFER_ENDED = {
+  slot_taken: "Slot filled before the patient accepted. Offer another.",
+  expired: "The patient did not answer in time. Offer another.",
+  not_booked: "The patient accepted, but it could not be booked.",
+};
+
+const OFFER_NOTICE = {
+  phone: ["was sent to their phone. It is booked when they accept.", "success"],
+  chat: ["is in their app and chat, but their phone may not have been alerted.", "warn"],
+  refused: ["is in the app, but this patient does not take messages. Call them.", "warn"],
+  none: ["is in the app, but their phone was not alerted. Call the patient.", "warn"],
+};
+
+const isWaiting = (r) => r.offer?.status === "waiting";
+
 const statusLabel = (r, lab) =>
   r.status === "accepted"
     ? r.new_date
@@ -121,11 +145,12 @@ const statusTone = (r) =>
         ? "muted"
         : "later";
 
-const emptyBooking = (r) => ({
-  doctor_name: "",
-  time_slot: "",
-  visit_type: DEFAULT_TYPE[r?.category] || "Follow-Up",
-  note: "",
+const bookingFor = (r) => ({
+  doctor_name: r?.offer?.doctor_name || "",
+  date: (isWaiting(r || {}) ? r.offer.date : r?.requested_date) || "",
+  time_slot: isWaiting(r || {}) ? r.offer.time_slot || "" : "",
+  visit_type: r?.offer?.visit_type || DEFAULT_TYPE[r?.category] || "Follow-Up",
+  note: r?.offer?.note || "",
   allow_duplicate: false,
 });
 
@@ -135,8 +160,9 @@ export default function ServiceRequests({ team = "desk" }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState({ key: "", dir: "asc" });
   const [accepting, setAccepting] = useState(null);
-  const [booking, setBooking] = useState(emptyBooking(null));
+  const [booking, setBooking] = useState(bookingFor(null));
   const [acceptError, setAcceptError] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
   const [declining, setDeclining] = useState(null);
   const [note, setNote] = useState("");
   const doctors = useGhmDoctors({ enabled: !lab });
@@ -159,7 +185,7 @@ export default function ServiceRequests({ team = "desk" }) {
   const list = useQuery({
     queryKey: qk.serviceRequests.list(params),
     queryFn: async () => (await api.get("/api/service-requests", { params })).data,
-    refetchInterval: status === "pending" || status === "change" ? 60_000 : false,
+    refetchInterval: ["pending", "offered", "change"].includes(status) ? 60_000 : false,
     placeholderData: (prev) => prev,
   });
   const rows = list.data?.items ?? [];
@@ -179,10 +205,14 @@ export default function ServiceRequests({ team = "desk" }) {
     { label: "Date asked for", range: ["from", "to"] },
   ];
 
-  const done = (message) => {
-    toast(message, "success");
+  const refresh = () => {
     queryClient.invalidateQueries({ queryKey: qk.serviceRequests.all });
     queryClient.invalidateQueries({ queryKey: APPROVALS_WAITING_KEY });
+    queryClient.invalidateQueries({ queryKey: BOOKING_MONTH_KEY });
+  };
+  const done = (message, tone = "success") => {
+    toast(message, tone);
+    refresh();
   };
   const failed = (e) => {
     toast(e.response?.data?.error || "Could not save the decision. Try again.", "error");
@@ -190,27 +220,51 @@ export default function ServiceRequests({ team = "desk" }) {
   };
 
   const openAccept = (r) => {
-    setBooking(emptyBooking(r));
+    setBooking(bookingFor(r));
     setAcceptError(null);
     setAccepting(r);
   };
 
+  const showDialogError = (e) => {
+    setAcceptError({
+      message: e.response?.data?.error || "Could not save it. Try again.",
+      code: e.response?.data?.code || null,
+    });
+    refresh();
+  };
+
   const accept = useMutation({
     mutationFn: ({ r, body }) => api.post(`/api/service-requests/${r.id}/accept`, body),
-    onSuccess: (_res, { r }) => {
+    onSuccess: (_res, { r, body }) => {
       setAccepting(null);
       done(
         lab
           ? `${r.patient_name}: ${r.service_name} accepted for ${longDate(r.requested_date)}`
-          : `${r.patient_name}: ${r.service_name} booked on /ghm for ${longDate(r.requested_date)}`,
+          : `${r.patient_name}: ${r.service_name} booked on /ghm for ${longDate(body.date)}`,
       );
     },
+    onError: showDialogError,
+  });
+  const offer = useMutation({
+    mutationFn: async ({ r, body }) =>
+      (await api.post(`/api/service-requests/${r.id}/offer`, body)).data,
+    onSuccess: (data, { r, body }) => {
+      setAccepting(null);
+      const what = `${r.patient_name}: ${longDate(body.date)}${body.time_slot ? `, ${body.time_slot}` : ""}`;
+      const [result, tone] = OFFER_NOTICE[data.notice] || OFFER_NOTICE.none;
+      done(`${what} ${result}`, tone);
+    },
+    onError: showDialogError,
+  });
+  const cancelOffer = useMutation({
+    mutationFn: (r) => api.post(`/api/service-requests/${r.id}/offer/cancel`),
+    onSuccess: (_res, r) => {
+      setCancelling(null);
+      done(`Offer to ${r.patient_name} cancelled`);
+    },
     onError: (e) => {
-      setAcceptError({
-        message: e.response?.data?.error || "Could not book it. Try again.",
-        code: e.response?.data?.code || null,
-      });
-      queryClient.invalidateQueries({ queryKey: qk.serviceRequests.all });
+      setCancelling(null);
+      failed(e);
     },
   });
   const decide = useMutation({
@@ -229,7 +283,34 @@ export default function ServiceRequests({ team = "desk" }) {
     },
     onError: failed,
   });
-  const busy = accept.isPending || decide.isPending;
+  const saving = accept.isPending || offer.isPending;
+  const busy = saving || decide.isPending || cancelOffer.isPending;
+
+  const needsSlot = accepting?.category === "doctor";
+  const placed = !!booking.date && (!needsSlot || !!(booking.doctor_name && booking.time_slot));
+  const dayPassed = !!booking.date && booking.date < dayAhead(0);
+  const canSend = placed && booking.date > dayAhead(0);
+  const dialogHint = () => {
+    if (lab || !accepting) return null;
+    if (dayPassed) return "The day the patient asked for has passed. Choose another date.";
+    if (!placed)
+      return needsSlot
+        ? "Choose a doctor, date and time slot to send it to the patient."
+        : "Choose a date to send it to the patient.";
+    if (!canSend)
+      return "For today, call the patient and use Book now. Offers start from tomorrow.";
+    return `The patient will see: ${offerText(booking)}`;
+  };
+
+  const bookingBody = () => ({
+    date: booking.date,
+    visit_type: booking.visit_type,
+    allow_duplicate: booking.allow_duplicate,
+    ...(booking.doctor_name.trim() ? { doctor_name: booking.doctor_name.trim() } : {}),
+    ...(booking.time_slot.trim() ? { time_slot: booking.time_slot.trim() } : {}),
+    ...(booking.note.trim() ? { note: booking.note.trim() } : {}),
+  });
+  const bookNow = () => accept.mutate({ r: accepting, body: bookingBody() });
 
   const submitAccept = () => {
     if (lab) {
@@ -239,14 +320,7 @@ export default function ServiceRequests({ team = "desk" }) {
       });
       return;
     }
-    const body = {
-      visit_type: booking.visit_type,
-      allow_duplicate: booking.allow_duplicate,
-      ...(booking.doctor_name.trim() ? { doctor_name: booking.doctor_name.trim() } : {}),
-      ...(booking.time_slot.trim() ? { time_slot: booking.time_slot.trim() } : {}),
-      ...(booking.note.trim() ? { note: booking.note.trim() } : {}),
-    };
-    accept.mutate({ r: accepting, body });
+    offer.mutate({ r: accepting, body: bookingBody() });
   };
 
   const declineChange = declining?.status === "accepted";
@@ -328,6 +402,25 @@ export default function ServiceRequests({ team = "desk" }) {
                           <small className="docmgmt-reasonline">Booking cancelled on /ghm</small>
                         )}
                       </>
+                    ) : isWaiting(r) ? (
+                      <>
+                        <span className="dcr-flag dcr-flag--pending">Waiting for patient</span>
+                        <small className="dcr-sub">{offerText(r.offer)}</small>
+                        <small className="dcr-sub">
+                          Sent {stamp(r.offer.offered_at)}
+                          {r.offer.offered_by ? ` by ${r.offer.offered_by}` : ""}
+                        </small>
+                      </>
+                    ) : OFFER_ENDED[r.offer?.status] ? (
+                      <>
+                        <span className="dcr-flag dcr-flag--pending">
+                          {OFFER_ENDED[r.offer.status]}
+                        </span>
+                        <small className="dcr-sub">{offerText(r.offer)}</small>
+                        {r.offer.status === "not_booked" && r.offer.fail_reason && (
+                          <small className="docmgmt-reasonline">{r.offer.fail_reason}</small>
+                        )}
+                      </>
                     ) : (
                       <small>Not booked</small>
                     )}
@@ -340,11 +433,22 @@ export default function ServiceRequests({ team = "desk" }) {
                         type="button"
                         className="docmgmt-primary docmgmt-small"
                         disabled={busy}
-                        aria-label={`${lab ? "Accept" : "Accept and book"} ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
+                        aria-label={`${lab ? "Accept" : isWaiting(r) ? "Change offer for" : "Offer a slot to"} ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
                         onClick={() => openAccept(r)}
                       >
-                        {lab ? "Accept" : "Accept & book"}
+                        {lab ? "Accept" : isWaiting(r) ? "Change offer" : "Offer slot"}
                       </button>
+                      {isWaiting(r) && (
+                        <button
+                          type="button"
+                          className="docmgmt-secondary docmgmt-small"
+                          disabled={busy}
+                          aria-label={`Cancel the offer to ${r.patient_name}`}
+                          onClick={() => setCancelling(r)}
+                        >
+                          Cancel offer
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="docmgmt-del"
@@ -418,7 +522,9 @@ export default function ServiceRequests({ team = "desk" }) {
         variant="primary"
         title={
           accepting
-            ? `${lab ? "Accept" : "Book"} ${accepting.service_name} for ${accepting.patient_name}`
+            ? lab
+              ? `Accept ${accepting.service_name} for ${accepting.patient_name}`
+              : `Offer a slot to ${accepting.patient_name} for ${accepting.service_name}`
             : ""
         }
         width={560}
@@ -432,15 +538,44 @@ export default function ServiceRequests({ team = "desk" }) {
               doctors={doctors.data ?? []}
               visitTypes={VISIT_TYPES}
               longDate={longDate}
+              today={dayAhead(0)}
+              lastDate={dayAhead(MAX_DAYS_AHEAD)}
+              hint={dialogHint()}
               error={acceptError}
             />
           )
         }
-        confirmLabel={lab ? "Accept" : "Accept & book"}
+        confirmLabel={
+          lab
+            ? accept.isPending
+              ? "Accepting…"
+              : "Accept"
+            : offer.isPending
+              ? "Sending…"
+              : "Send to patient"
+        }
+        confirmDisabled={!lab && !canSend}
+        secondaryLabel={accept.isPending ? "Booking…" : "Patient agreed on call – book now"}
+        secondaryDisabled={!booking.date || dayPassed}
+        onSecondary={lab ? undefined : bookNow}
         cancelLabel="Cancel"
-        busy={accept.isPending}
+        busy={saving}
         onConfirm={submitAccept}
-        onCancel={() => !accept.isPending && setAccepting(null)}
+        onCancel={() => !saving && setAccepting(null)}
+      />
+
+      <ConfirmModal
+        open={!!cancelling}
+        title={cancelling ? `Cancel the offer to ${cancelling.patient_name}?` : ""}
+        message={
+          cancelling &&
+          `${offerText(cancelling.offer)}. The patient can no longer accept it, and the request goes back to New requests.`
+        }
+        confirmLabel="Cancel offer"
+        cancelLabel="Back"
+        busy={cancelOffer.isPending}
+        onConfirm={() => cancelOffer.mutate(cancelling)}
+        onCancel={() => !cancelOffer.isPending && setCancelling(null)}
       />
 
       <ConfirmModal

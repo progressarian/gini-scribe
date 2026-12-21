@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import ConfirmModal from "../ui/ConfirmModal";
+import Dropdown from "../ui/Dropdown";
 import TubeSwatch from "./TubeSwatch";
 import { errorOf } from "../billing/format";
 import { NO_MACHINE, machineNames, modelIdsOf } from "../labAnalyzers/display";
@@ -9,7 +10,7 @@ import {
   usePrintSampleLabels,
   useSampleLabelPlan,
 } from "../../queries/hooks/useLabLabels";
-import { LABEL_LIMITS, REPRINT_REASON_MAX } from "../../../shared/labLabels";
+import { LABEL_LIMITS } from "../../../shared/labLabels";
 import "./labLabels.css";
 
 const choicesFor = (samples) =>
@@ -36,21 +37,17 @@ function PlaceTest({ test, options, placeholder, rememberLabel, onPlace, busy })
   const [remember, setRemember] = useState(true);
   return (
     <li className="lbl-print__unassigned">
-      <label htmlFor={id}>{test}</label>
-      <select
+      <span className="lbl-print__test" id={`${id}-label`}>
+        {test}
+      </span>
+      <Dropdown
         id={id}
-        className="jb-assign"
-        defaultValue=""
+        value=""
+        options={options}
+        placeholder={placeholder}
         disabled={busy}
-        onChange={(e) => e.target.value && onPlace(test, e.target.value, remember)}
-      >
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        onChange={(value) => onPlace(test, value, remember)}
+      />
       <label className="fset__check lbl-print__remember" htmlFor={rememberId}>
         <input
           id={rememberId}
@@ -64,102 +61,6 @@ function PlaceTest({ test, options, placeholder, rememberLabel, onPlace, busy })
     </li>
   );
 }
-
-function ChangeTest({ legend, tests, options, text, onPlace, busy }) {
-  const testId = useId();
-  const targetId = useId();
-  const rememberId = useId();
-  const [testName, setTestName] = useState("");
-  const [target, setTarget] = useState("");
-  const [remember, setRemember] = useState(false);
-  const current = tests.find((test) => test.name === testName);
-  const targets = options.filter((option) => option.value !== current?.value);
-  if (!tests.length) return null;
-  const change = () =>
-    onPlace(testName, target, remember, () => {
-      setTestName("");
-      setTarget("");
-      setRemember(false);
-    });
-  return (
-    <fieldset className="lbl-print__move">
-      <legend>{legend}</legend>
-      <div className="lbl-print__move-row">
-        <div className="fset__field">
-          <label htmlFor={testId}>Test</label>
-          <select
-            id={testId}
-            className="jb-assign"
-            value={testName}
-            disabled={busy}
-            onChange={(e) => {
-              setTestName(e.target.value);
-              setTarget("");
-            }}
-          >
-            <option value="">Choose a test…</option>
-            {tests.map((test) => (
-              <option key={`${test.name}-${test.value}`} value={test.name}>
-                {test.name} — now {test.now}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="fset__field">
-          <label htmlFor={targetId}>{text.target}</label>
-          <select
-            id={targetId}
-            className="jb-assign"
-            value={target}
-            disabled={busy || !testName}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            <option value="">{text.placeholder}</option>
-            {targets.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          className="flow-btn flow-btn-ghost"
-          disabled={busy || !testName || !target}
-          onClick={change}
-        >
-          {busy ? text.busy : text.button}
-        </button>
-      </div>
-      <label className="fset__check" htmlFor={rememberId}>
-        <input
-          id={rememberId}
-          type="checkbox"
-          checked={remember}
-          disabled={busy}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
-        {text.remember}
-      </label>
-    </fieldset>
-  );
-}
-
-const TUBE_TEXT = {
-  target: "Move to",
-  placeholder: "Choose the tube…",
-  busy: "Moving…",
-  button: "Move test",
-  remember: "Also use this tube for this test next time",
-};
-
-const MACHINE_TEXT = {
-  target: "Run on",
-  placeholder: "Choose the machine…",
-  busy: "Changing…",
-  button: "Change machine",
-  remember: "Also use this machine for this test next time",
-};
 
 const machineOptionsOf = (machines) => [
   ...machines.map((machine) => ({
@@ -175,10 +76,18 @@ const machineText = (plan, testName) => {
   return machineNames(modelIds, plan.machines) || "no machine";
 };
 
-const testText = (plan, testName) =>
-  plan.machines.length && plan.testMachines[testName]
-    ? `${testName} (${machineText(plan, testName)})`
-    : testName;
+function TubeTest({ plan, name }) {
+  const machine = plan.machines.length ? plan.testMachines[name] : null;
+  return (
+    <li className={machine && !machine.source ? "is-missing" : undefined}>
+      {name}
+      {machine ? <span> ({machineText(plan, name)})</span> : null}
+    </li>
+  );
+}
+
+const patientFacts = ({ fileNo, sex, age }) =>
+  [fileNo, sex, age != null && `${age} yrs`].filter(Boolean).join(" · ");
 
 export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }) {
   const prepare = useSampleLabelPlan();
@@ -187,10 +96,8 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   const print = usePrintSampleLabels();
   const [plan, setPlan] = useState(null);
   const [choices, setChoices] = useState({});
-  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const reasonId = useId();
 
   const load = (next) => {
     setPlan(next);
@@ -206,7 +113,6 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
 
   const set = (id, patch) => setChoices({ ...choices, [id]: { ...choices[id], ...patch } });
   const chosen = (plan?.samples || []).filter((s) => choices[s.id]?.print);
-  const reprinting = chosen.some((s) => s.printCount > 0);
   const badCopies = chosen.some((s) => !validCopies(choices[s.id].copies));
   const stickers = chosen.reduce((sum, s) => sum + Number(choices[s.id].copies || 0), 0);
 
@@ -218,7 +124,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
         ? `${what}, and will next time too.`
         : `${what} for now. It is not in the test catalogue, so it could not be saved for next time.`;
 
-  const place = (mutation, body, what, failed, onPlaced) => {
+  const place = (mutation, body, what, failed) => {
     setError("");
     setNotice("");
     mutation.mutate(
@@ -226,7 +132,6 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       {
         onSuccess: (next) => {
           load(next);
-          onPlaced?.();
           setNotice(savedText(what, body.remember, next.remembered));
         },
         onError: (err) => setError(errorOf(err, failed)),
@@ -234,7 +139,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
     );
   };
 
-  const onAssign = (testName, value, remember, onPlaced) => {
+  const onAssign = (testName, value, remember) => {
     const sampleTypeId = Number(value);
     const type = plan.sampleTypes.find((t) => t.id === sampleTypeId);
     place(
@@ -242,11 +147,10 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       { testName, sampleTypeId, remember },
       `${testName} goes on ${type?.name}`,
       "Could not place the test",
-      onPlaced,
     );
   };
 
-  const onMachine = (testName, value, remember, onPlaced) => {
+  const onMachine = (testName, value, remember) => {
     const modelIds = modelIdsOf([value]).map(Number);
     const name = machineNames(modelIds, plan.machines);
     place(
@@ -254,7 +158,6 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       { testName, modelIds, remember },
       name ? `${testName} runs on ${name}` : `${testName} is run by hand`,
       "Could not save the machine",
-      onPlaced,
     );
   };
 
@@ -275,7 +178,6 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
     print.mutate(
       {
         samples: chosen.map((s) => ({ id: s.id, copies: Number(choices[s.id].copies) })),
-        ...(reprinting ? { reprintReason: reason.trim() } : {}),
       },
       {
         onSuccess: (blob) => {
@@ -292,37 +194,29 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   const body = !plan ? (
     <p>{prepare.isPending ? "Getting the samples…" : null}</p>
   ) : (
-    <div className="lbl-print">
-      <p className="lbl-print__who">
-        <strong>{plan.patient?.name || "Unknown patient"}</strong>
-        {plan.patient?.healthId ? ` · ${plan.patient.healthId}` : ""} · Case {plan.caseNo}
-      </p>
+    <div className="flow-root lbl-print">
+      <div className="lbl-print__who">
+        <div>
+          <strong>{plan.patient?.name || "Unknown patient"}</strong>
+          {plan.patient ? <span>{patientFacts(plan.patient)}</span> : null}
+          {plan.patient?.healthId ? (
+            <span className="lbl-print__id">Health ID {plan.patient.healthId}</span>
+          ) : null}
+        </div>
+        <span className="lbl-print__case">Case {plan.caseNo}</span>
+      </div>
       {plan.samples.length ? (
         <table className="flow-table lbl-print__table" aria-label="Tubes to label">
           <thead>
             <tr>
-              <th scope="col">Sample</th>
               <th scope="col">Print</th>
+              <th scope="col">Sample</th>
               <th scope="col">Stickers</th>
             </tr>
           </thead>
           <tbody>
             {plan.samples.map((s) => (
-              <tr key={s.id}>
-                <th scope="row" className="lbl-print__sample">
-                  <span className="lbl-tube">
-                    <TubeSwatch hex={s.sampleType.tubeHex} />
-                    {s.sampleType.name}
-                  </span>
-                  <span className="lbl-print__acc">{s.accessionNo}</span>
-                  <span className="lbl-print__tests">
-                    {s.tests.map((name) => testText(plan, name)).join(", ") ||
-                      "No tests on this tube now"}
-                  </span>
-                  {s.printCount > 0 ? (
-                    <span className="lbl-print__printed">Printed {s.printCount}×</span>
-                  ) : null}
-                </th>
+              <tr key={s.id} className={choices[s.id]?.print ? undefined : "is-off"}>
                 <td>
                   <input
                     type="checkbox"
@@ -331,6 +225,27 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
                     onChange={(e) => set(s.id, { print: e.target.checked })}
                   />
                 </td>
+                <th scope="row" className="lbl-print__sample">
+                  <div className="lbl-print__tube">
+                    <span className="lbl-tube">
+                      <TubeSwatch hex={s.sampleType.tubeHex} />
+                      {s.sampleType.name}
+                    </span>
+                    <span className="lbl-print__acc">{s.accessionNo}</span>
+                    {s.printCount > 0 ? (
+                      <span className="lbl-print__printed">Printed {s.printCount}×</span>
+                    ) : null}
+                  </div>
+                  {s.tests.length ? (
+                    <ul className="lbl-print__tests">
+                      {s.tests.map((name) => (
+                        <TubeTest key={name} plan={plan} name={name} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="lbl-print__none">No tests on this tube now</span>
+                  )}
+                </th>
                 <td>
                   <input
                     className="jb-assign lbl-print__copies"
@@ -357,14 +272,15 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       ) : null}
       {plan.unassigned.length ? (
         <div className="lbl-print__assign">
-          <p>These tests have no tube set up. Choose where each one goes:</p>
+          <strong>Choose a tube</strong>
+          <p>These tests have no tube set up. Choose where each one goes.</p>
           <ul>
             {plan.unassigned.map((test) => (
               <PlaceTest
                 key={test}
                 test={test}
                 options={tubeOptions}
-                placeholder={TUBE_TEXT.placeholder}
+                placeholder="Choose the tube…"
                 rememberLabel="Use this tube next time"
                 onPlace={onAssign}
                 busy={placing}
@@ -375,9 +291,10 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       ) : null}
       {plan.withoutMachine.length ? (
         <div className="lbl-print__assign" role="group" aria-label="Tests without a machine">
+          <strong>Choose a machine</strong>
           <p>
-            These tests have no machine. Choose one, or print now and choose later. Until then they
-            are not sent to any machine:
+            You can also print now and choose later. Until then these tests are not sent to any
+            machine.
           </p>
           <ul>
             {plan.withoutMachine.map((test) => (
@@ -385,7 +302,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
                 key={test}
                 test={test}
                 options={machineOptions}
-                placeholder={MACHINE_TEXT.placeholder}
+                placeholder="Choose the machine…"
                 rememberLabel="Use this machine next time"
                 onPlace={onMachine}
                 busy={placing}
@@ -400,57 +317,10 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
           the lab admin to add the code.
         </p>
       ) : null}
-      <ChangeTest
-        legend="Change a test's tube"
-        tests={plan.samples.flatMap((sample) =>
-          sample.tests.map((name) => ({
-            name,
-            value: String(sample.sampleType.id),
-            now: sample.sampleType.name,
-          })),
-        )}
-        options={tubeOptions}
-        text={TUBE_TEXT}
-        onPlace={onAssign}
-        busy={placing}
-      />
-      {machineOptions.length ? (
-        <ChangeTest
-          legend="Change a test's machine"
-          tests={Object.entries(plan.testMachines)
-            .filter(([, machine]) => machine.source)
-            .map(([name, machine]) => ({
-              name,
-              value:
-                machine.modelIds.length > 1 ? "" : String(machine.modelIds[0] ?? NO_MACHINE.id),
-              now: machineText(plan, name),
-            }))}
-          options={machineOptions}
-          text={MACHINE_TEXT}
-          onPlace={onMachine}
-          busy={placing}
-        />
-      ) : null}
       {notice ? (
         <p className="lbl-print__notice" role="status">
           {notice}
         </p>
-      ) : null}
-      {reprinting ? (
-        <div className="fset__field">
-          <label htmlFor={reasonId}>
-            Reason for reprinting <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id={reasonId}
-            className="jb-assign"
-            required
-            maxLength={REPRINT_REASON_MAX}
-            placeholder="e.g. Label torn, tube changed"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
       ) : null}
     </div>
   );
@@ -471,9 +341,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
       }
       cancelLabel="Close"
       busy={print.isPending}
-      confirmDisabled={
-        !plan || !chosen.length || badCopies || (reprinting && !reason.trim()) || placing
-      }
+      confirmDisabled={!plan || !chosen.length || badCopies || placing}
       error={error || null}
       onConfirm={onPrint}
       onCancel={onClose}

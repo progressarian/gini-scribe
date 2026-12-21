@@ -167,6 +167,14 @@
   overflow-wrap: anywhere;
 }
 
+td.dcr-what {
+  min-width: 220px;
+}
+
+.dcr-place {
+  min-width: 170px;
+}
+
 strong.dcr-what {
   display: block;
   margin-bottom: 3px;
@@ -227,25 +235,6 @@ strong.dcr-what {
   justify-content: space-between;
   gap: 12px;
   padding: 3px 0;
-}
-
-.dcr-quote {
-  margin: 12px 0;
-  padding: 12px 14px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
-}
-
-.dcr-quote header {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-weight: 600;
-}
-
-.dcr-quote header > div {
-  text-align: right;
 }
 
 .dcr-skeleton span:first-child {
@@ -354,4 +343,58 @@ strong.dcr-what {
 .dcr-sort:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
+}
+
+.dcr .docmgmt-panel:has(> .dcr-cards) {
+  container-type: inline-size;
+}
+
+@container (max-width: 1080px) {
+  .dcr .dcr-cards,
+  .dcr .dcr-cards tbody,
+  .dcr .dcr-cards tr {
+    display: block;
+  }
+  .dcr .dcr-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dcr .dcr-cards tbody tr {
+    padding: 12px 16px;
+  }
+  .dcr .dcr-cards tbody tr + tr {
+    border-top: 1px solid var(--dm-border);
+  }
+  .dcr .dcr-cards td {
+    display: block;
+    min-width: 0;
+    padding: 4px 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+  .dcr .dcr-cards td[data-label] {
+    padding-left: 116px;
+    text-align: left;
+    white-space: normal;
+  }
+  .dcr .dcr-cards td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: 104px;
+    margin-left: -116px;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 20px;
+    color: var(--dm-muted);
+  }
+  .dcr .dcr-cards tbody tr:hover td {
+    background: none;
+  }
+  .dcr .dcr-cards .docmgmt-rowactions {
+    justify-content: flex-start;
+  }
 }

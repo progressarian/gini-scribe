@@ -4,6 +4,7 @@ import DeskRequestsPage from "../../pages/billing/DeskRequestsPage";
 import TestCancellationsPage from "../../pages/billing/TestCancellationsPage";
 import ReportReleasesPage from "../../pages/billing/ReportReleasesPage";
 import DateChangeRequests from "../requests/DateChangeRequests";
+import LabAppRequests from "../requests/LabAppRequests";
 import ServiceRequests from "../requests/ServiceRequests";
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import { useApprovalsWaiting } from "../../queries/hooks/useApprovals";
@@ -63,7 +64,12 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
     current.key === INBOX_TABS.dates.key ? (
       <DateChangeRequests />
     ) : current.key === INBOX_TABS.services.key ? (
-      <ServiceRequests />
+      <>
+        <h2 className="dri__section">Doctor, therapy and home care</h2>
+        <ServiceRequests />
+        <h2 className="dri__section">Home lab collection</h2>
+        <LabAppRequests homeOnly />
+      </>
     ) : current.key === INBOX_TABS.releases.key ? (
       <ReportReleasesPage live={false} filters={filters} canDecide />
     ) : current.key === INBOX_TABS.tests.key ? (

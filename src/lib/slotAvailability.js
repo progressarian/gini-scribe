@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import api from "../services/api.js";
 import { qk } from "../queries/keys.js";
-import { capacityNote, PATIENT_TYPE_LABELS } from "../../shared/slotCapacity.js";
+import { capacityNote, PATIENT_TYPE_LABELS, PATIENT_TYPES } from "../../shared/slotCapacity.js";
 import useAuthStore from "../stores/authStore.js";
 import { CAPABILITIES, hasAnyCapability } from "../../shared/permissions.js";
 
@@ -66,6 +66,41 @@ export const slotOptionLabel = (s) => {
   }
   const note = capacityNote(s);
   return note ? `${s.slot_label} — ${note}` : s.slot_label;
+};
+
+export const scheduleOption = (s, current) => {
+  const note = s.available ? capacityNote(s) : "";
+  const full = PATIENT_TYPES.some((t) => s.caps?.[t] != null && (s.counts?.[t] ?? 0) >= s.caps[t]);
+  return {
+    value: s.slot_label,
+    label: s.available
+      ? s.slot_label
+      : `${s.slot_label} — ${s.blocked_by === "break" && s.detail ? s.detail : slotReason(s)}`,
+    disabled: !s.available && s.slot_label !== current,
+    badge: s.booked || undefined,
+    badgeTone: full ? "high" : s.booked ? "mid" : "low",
+    badgeTitle:
+      note ||
+      (s.booked ? `${s.booked} patient${s.booked > 1 ? "s" : ""} booked in this slot` : undefined),
+  };
+};
+
+const placesFor = (s) => {
+  const limit = s.patient_type ? s.caps?.[s.patient_type] : null;
+  if (limit != null) return { booked: s.counts?.[s.patient_type] ?? 0, total: limit };
+  return s.capacity != null ? { booked: s.booked || 0, total: s.capacity } : null;
+};
+
+export const patientSlotOption = (s, current) => {
+  const option = scheduleOption(s, current);
+  const places = placesFor(s);
+  if (!places) return option;
+  const left = Math.max(0, places.total - places.booked);
+  return {
+    ...option,
+    badge: `${places.booked}/${places.total}${s.available ? ` · ${left} left` : ""}`,
+    badgeTone: !s.available ? "high" : left === 1 ? "mid" : "low",
+  };
 };
 
 export const availabilityQuery = (doctorName, date, patient = {}) => {

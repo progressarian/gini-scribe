@@ -3,12 +3,23 @@ import { useSampleTypes } from "../../queries/hooks/useLabLabels";
 import LinkMatrix from "../labSettings/LinkMatrix";
 import TubeSwatch from "./TubeSwatch";
 
-export default function SampleTypeMatrix({ rows, save, ...matrix }) {
+const describeWith = (types, inheritedReason) => (row, chosen) => {
+  const names = (ids) =>
+    types
+      .filter((type) => ids.includes(type.id))
+      .map((type) => type.name)
+      .join(", ");
+  if (chosen.length) return { tone: "chosen", label: names(chosen), reason: "Chosen here" };
+  if (row.inherited?.length)
+    return { tone: "auto", label: names(row.inherited), reason: inheritedReason };
+  return { tone: "missing", label: "Not set", reason: "Staff choose at collection" };
+};
+
+export default function SampleTypeMatrix({ rows, save, inheritedReason, ...matrix }) {
   const { data: types = [] } = useSampleTypes();
   const columns = types.map((type) => ({
     id: type.id,
     name: type.name,
-    short: type.suffix,
     head: (
       <>
         <span className="lbl-tube lbl-tube--center">
@@ -33,7 +44,8 @@ export default function SampleTypeMatrix({ rows, save, ...matrix }) {
     <LinkMatrix
       {...matrix}
       linkNoun="sample type"
-      missingLabel="No sample type"
+      statusHead="Goes in"
+      describe={describeWith(types, inheritedReason)}
       rows={matrixRows}
       columns={columns}
       onSave={(id, sampleTypeIds) => save.mutateAsync({ id, sampleTypeIds })}

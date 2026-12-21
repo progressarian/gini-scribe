@@ -15,6 +15,9 @@ import { validate } from "../middleware/validate.js";
 import { actorOf } from "../services/appointmentHistory.js";
 import { fromAppActor } from "../services/patientApp/dateRequests.js";
 import { setCollectionDate } from "../services/giniflow/homeCollectionPlan.js";
+import { withHomeCollectionRoom } from "../services/giniflow/homeCollectionLoad.js";
+import pool from "../config/db.js";
+import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js";
 import { indiaToday } from "../services/billing/categoryResolver.js";
 import { createGhmAppointment, patchGhmAppointment } from "./ghm-appointments.js";
 import { labAppApproveSchema, serviceDecisionSchema } from "../schemas/index.js";
@@ -28,6 +31,7 @@ import {
   releaseApprove,
   settleApproved,
 } from "../services/patientApp/labAppRequests.js";
+import { notifyLabApproved, notifyLabRejected } from "../services/patientApp/labNotice.js";
 
 const router = Router();
 
@@ -44,6 +48,13 @@ const positiveId = (value) => {
   const id = Number.parseInt(value, 10);
   return Number.isInteger(id) && id > 0 ? id : null;
 };
+
+const decidesAllLab = (doctor) => hasCapability(doctor, CAP.APP_DATE_LAB_DECIDE);
+
+function assertDecides(doctor, request) {
+  if (request.collection_type === "home" || decidesAllLab(doctor)) return;
+  throw Object.assign(new Error("This request is answered by the lab team."), { status: 403 });
+}
 
 const testsOf = (r) => (r.test_names || []).join(", ");
 
@@ -98,7 +109,7 @@ router.get("/lab-app-requests", async (req, res) => {
     res.json({
       items: await listLabAppRequests({
         status: req.query.status || null,
-        collection: req.query.collection || null,
+        collection: decidesAllLab(req.doctor) ? req.query.collection || null : "home",
         q: req.query.q || null,
       }),
     });
@@ -112,6 +123,7 @@ router.post("/lab-app-requests/:id/approve", validate(labAppApproveSchema), asyn
     const id = positiveId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
     const r = await labAppRequest(id);
+    assertDecides(req.doctor, r);
     if (r.status !== "pending")
       return res.status(409).json({ error: "This request has already been answered." });
     const home = r.collection_type === "home";
@@ -123,14 +135,19 @@ router.post("/lab-app-requests/:id/approve", validate(labAppApproveSchema), asyn
     let appointmentId = null;
     if (home) {
       try {
-        appointmentId = await placeHomeVisit(req, r, date, req.body.allow_duplicate === true);
-        await setCollectionDate(appointmentId, date, fromAppActor(actor));
+        await withHomeCollectionRoom(pool, { date, patientId: r.patient_id }, async () => {
+          appointmentId = await placeHomeVisit(req, r, date, req.body.allow_duplicate === true);
+          await setCollectionDate(appointmentId, date, fromAppActor(actor), pool, {
+            roomHeld: true,
+          });
+        });
       } catch (e) {
         await releaseApprove(id);
         throw e.body ? ghmRefusal(e) : e;
       }
     }
     if (date) await settleApproved(id, { appointmentId, date });
+    void notifyLabApproved(r, { date, note });
     res.json({ ok: true, id, status: "approved", appointment_id: appointmentId, date });
   } catch (e) {
     sendError(res, e, "Approve app lab request");
@@ -141,7 +158,11 @@ router.post("/lab-app-requests/:id/reject", validate(serviceDecisionSchema), asy
   try {
     const id = positiveId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
-    await rejectLabAppRequest(id, actorOf(req), req.body.note.trim());
+    const r = await labAppRequest(id);
+    assertDecides(req.doctor, r);
+    const note = req.body.note.trim();
+    await rejectLabAppRequest(id, actorOf(req), note);
+    void notifyLabRejected(r, note);
     res.json({ ok: true, id, status: "rejected" });
   } catch (e) {
     sendError(res, e, "Reject app lab request");

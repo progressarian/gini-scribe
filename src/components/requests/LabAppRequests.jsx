@@ -2,29 +2,18 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import api from "../../services/api";
-import queryClient from "../../queries/client";
 import { qk } from "../../queries/keys";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
+import ApproveLabRequestDialog from "./ApproveLabRequestDialog";
+import { addressOf, longDate, refreshLabAppRequests } from "./labAppRequestShared";
 import RequestToolbar from "./RequestToolbar";
-import { LabPrice, LabPriceLines } from "./RequestPrice";
+import { LabPrice } from "./RequestPrice";
 import { PatientCell, TableState } from "./RequestRows";
-import DatePicker from "../DatePicker.jsx";
+import useAuthStore from "../../stores/authStore";
+import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
-
-const istToday = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
-
-const longDate = (iso) =>
-  iso
-    ? new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      })
-    : "Not chosen";
 
 const stamp = (ts) =>
   ts
@@ -56,24 +45,28 @@ const FIELDS = [
   { key: "status", label: "Status", options: STATUSES },
   { key: "collection", label: "Collection", options: COLLECTIONS },
 ];
+const HOME_NAMES = {
+  search: "Search home lab collection",
+  filters: "Home lab filters",
+  chips: "Home lab list shows",
+};
+const HOME_FIELDS = FIELDS.filter((f) => f.key !== "collection");
 
-const addressOf = (r) =>
-  [r.address_house, r.address_street, r.address_landmark, r.address_pincode]
-    .filter(Boolean)
-    .join(", ");
-
-const homePlanLink = (date) => `?view=home${date ? `&date=${date}` : ""}`;
+const homePlanLink = (date) =>
+  `/giniflow/station/lab/collection?view=home${date ? `&date=${date}` : ""}`;
 
 // Lab tests patients book in the app. Approving a home collection puts the
 // patient on the Home view for the chosen day (booked on /ghm by the server);
 // hospital ones are approved as they stand.
-export default function LabAppRequests() {
+export default function LabAppRequests({ homeOnly = false }) {
   const [filters, setFilters] = useState(FILTERS);
-  const { status, collection } = filters;
+  const { status } = filters;
+  const collection = homeOnly ? "home" : filters.collection;
+  const canOpenPlan = useAuthStore((s) =>
+    hasCapability(s.currentDoctor, CAP.GINIFLOW_STATION_LAB_COLLECT),
+  );
   const [q, setQ] = useState("");
   const [approving, setApproving] = useState(null);
-  const [form, setForm] = useState({ date: "", note: "", allow_duplicate: false });
-  const [approveError, setApproveError] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [reason, setReason] = useState("");
 
@@ -90,67 +83,25 @@ export default function LabAppRequests() {
   });
   const rows = list.data?.items ?? [];
 
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: qk.labAppRequests.all });
-    queryClient.invalidateQueries({ queryKey: ["labRequests"] });
-  };
-
-  const openApprove = (r) => {
-    setForm({ date: r.preferred_day || "", note: "", allow_duplicate: false });
-    setApproveError(null);
-    setApproving(r);
-  };
-
-  const approve = useMutation({
-    mutationFn: ({ r, body }) => api.post(`/api/lab-app-requests/${r.id}/approve`, body),
-    onSuccess: (res, { r }) => {
-      setApproving(null);
-      refresh();
-      toast(
-        r.collection_type === "home"
-          ? `${r.patient_name}: added to Home collection for ${longDate(res.data.date)}`
-          : `${r.patient_name}: lab tests approved`,
-        "success",
-      );
-    },
-    onError: (e) => {
-      setApproveError({
-        message: e.response?.data?.error || "Could not approve it. Try again.",
-        code: e.response?.data?.code || null,
-      });
-      refresh();
-    },
-  });
   const reject = useMutation({
     mutationFn: ({ r, note }) => api.post(`/api/lab-app-requests/${r.id}/reject`, { note }),
     onSuccess: (_res, { r }) => {
       setRejecting(null);
       setReason("");
-      refresh();
+      refreshLabAppRequests();
       toast(`${r.patient_name} told the tests can't be booked`, "success");
     },
     onError: (e) => {
       toast(e.response?.data?.error || "Could not save the decision. Try again.", "error");
-      refresh();
+      refreshLabAppRequests();
     },
   });
-  const busy = approve.isPending || reject.isPending;
-  const home = approving?.collection_type === "home";
-
-  const submitApprove = () =>
-    approve.mutate({
-      r: approving,
-      body: {
-        ...(form.date ? { date: form.date } : {}),
-        ...(form.note.trim() ? { note: form.note.trim() } : {}),
-        ...(form.allow_duplicate ? { allow_duplicate: true } : {}),
-      },
-    });
-
+  const busy = reject.isPending;
   return (
     <div className="docmgmt docmgmt-embedded dcr">
       <RequestToolbar
-        fields={FIELDS}
+        fields={homeOnly ? HOME_FIELDS : FIELDS}
+        names={homeOnly ? HOME_NAMES : undefined}
         values={filters}
         defaults={FILTERS}
         onChange={setFilters}
@@ -160,7 +111,12 @@ export default function LabAppRequests() {
       />
 
       <div className="docmgmt-panel">
-        <table className="docmgmt-list" aria-label="Lab tests booked in the app">
+        <table
+          className="docmgmt-list dcr-cards"
+          aria-label={
+            homeOnly ? "Home lab collection booked in the app" : "Lab tests booked in the app"
+          }
+        >
           <thead>
             <tr>
               <th scope="col">Patient</th>
@@ -177,23 +133,27 @@ export default function LabAppRequests() {
               list={list}
               columns={7}
               empty={
-                q.trim() || collection
+                q.trim() || filters.collection
                   ? "No requests match these filters."
                   : status === "pending"
-                    ? "Nothing waiting. Lab tests patients book in the app appear here."
+                    ? homeOnly
+                      ? "Nothing waiting. Home lab collections patients book in the app appear here."
+                      : "Nothing waiting. Lab tests patients book in the app appear here."
                     : "No requests match."
               }
             />
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>
+                <td data-label="Patient">
                   <PatientCell request={r} />
                 </td>
-                <td className="dcr-what">{(r.test_names || []).join(", ")}</td>
-                <td className="dcr-money">
+                <td className="dcr-what" data-label="Tests">
+                  {(r.test_names || []).join(", ")}
+                </td>
+                <td className="dcr-money" data-label="Price offered">
                   <LabPrice request={r} showTests />
                 </td>
-                <td>
+                <td className="dcr-place" data-label="Collection">
                   <span className={`dcr-type dcr-type--${r.collection_type}`}>
                     {r.collection_type === "home" ? "Home collection" : "At the hospital"}
                   </span>
@@ -201,7 +161,7 @@ export default function LabAppRequests() {
                     <small className="dcr-sub">{addressOf(r)}</small>
                   )}
                 </td>
-                <td>
+                <td data-label="Day asked for">
                   <strong>{longDate(r.preferred_day)}</strong>
                   {r.visit_day && (
                     <small className="docmgmt-reasonline">
@@ -210,8 +170,10 @@ export default function LabAppRequests() {
                     </small>
                   )}
                 </td>
-                <td className="dcr-when">{stamp(r.created_at)}</td>
-                <td className="docmgmt-cell-action">
+                <td className="dcr-when" data-label="Requested on">
+                  {stamp(r.created_at)}
+                </td>
+                <td className="docmgmt-cell-action" data-label="Status">
                   {r.status === "pending" ? (
                     <div className="docmgmt-rowactions">
                       <button
@@ -219,7 +181,7 @@ export default function LabAppRequests() {
                         className="docmgmt-primary docmgmt-small"
                         disabled={busy}
                         aria-label={`Approve ${r.patient_name}'s lab tests`}
-                        onClick={() => openApprove(r)}
+                        onClick={() => setApproving(r)}
                       >
                         Approve
                       </button>
@@ -250,9 +212,13 @@ export default function LabAppRequests() {
                       </small>
                       {r.status === "approved" && r.visit_home && (
                         <small className="docmgmt-reasonline">
-                          <Link to={homePlanLink(r.home_day)}>
-                            On Home collection · {longDate(r.home_day)} →
-                          </Link>
+                          {canOpenPlan ? (
+                            <Link to={homePlanLink(r.home_day)}>
+                              On Home collection · {longDate(r.home_day)} →
+                            </Link>
+                          ) : (
+                            `On Home collection · ${longDate(r.home_day)}`
+                          )}
                         </small>
                       )}
                       {r.review_note && (
@@ -267,88 +233,13 @@ export default function LabAppRequests() {
         </table>
       </div>
 
-      <ConfirmModal
-        open={!!approving}
-        variant="primary"
-        width={520}
-        title={approving ? `Approve lab tests for ${approving.patient_name}` : ""}
-        message={
-          approving && (
-            <div className="docmgmt-confirmbody">
-              <p>
-                {(approving.test_names || []).join(", ")}
-                {home
-                  ? `. Home collection at ${addressOf(approving) || "the patient's address"}.`
-                  : ". Sample at the hospital."}
-              </p>
-              <section className="dcr-quote" aria-label="Price offered">
-                <header>
-                  <span>Price offered in the app</span>
-                  <div>
-                    <LabPrice request={approving} />
-                  </div>
-                </header>
-                {approving.items?.length > 1 && <LabPriceLines items={approving.items} />}
-              </section>
-              <div className="docmgmt-reason">
-                <span>{home ? "Collection day (required)" : "Collection day"}</span>
-                <DatePicker
-                  value={form.date}
-                  minDate={istToday()}
-                  placeholder="Not chosen"
-                  ariaLabel="Collection day"
-                  onChange={(value) => setForm((f) => ({ ...f, date: value || "" }))}
-                />
-              </div>
-              {approving.preferred_day && form.date !== approving.preferred_day && (
-                <p className="dcr-flag dcr-flag--pending">
-                  The patient asked for {longDate(approving.preferred_day)}. Tell them about the new
-                  day on the call.
-                </p>
-              )}
-              {home && (
-                <p>
-                  Approving adds the patient to Home collection for this day
-                  {approving.visit_day && approving.visit_day >= istToday()
-                    ? `, on their /ghm visit of ${longDate(approving.visit_day)}.`
-                    : ", with an Investigation booking on /ghm."}
-                </p>
-              )}
-              <label className="docmgmt-reason">
-                Note for the patient (optional)
-                <textarea
-                  rows={2}
-                  maxLength={300}
-                  value={form.note}
-                  onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                  placeholder="e.g. Please come fasting."
-                />
-              </label>
-              {approveError && (
-                <p className="docmgmt-reasonline" role="alert">
-                  {approveError.message}
-                </p>
-              )}
-              {approveError?.code === "duplicate_booking" && (
-                <label className="dcr-check">
-                  <input
-                    type="checkbox"
-                    checked={form.allow_duplicate}
-                    onChange={(e) => setForm((f) => ({ ...f, allow_duplicate: e.target.checked }))}
-                  />
-                  Book even if already booked
-                </label>
-              )}
-            </div>
-          )
-        }
-        confirmLabel={home ? "Approve & add to Home" : "Approve"}
-        cancelLabel="Cancel"
-        confirmDisabled={home && !form.date}
-        busy={approve.isPending}
-        onConfirm={submitApprove}
-        onCancel={() => !approve.isPending && setApproving(null)}
-      />
+      {approving && (
+        <ApproveLabRequestDialog
+          key={approving.id}
+          request={approving}
+          onClose={() => setApproving(null)}
+        />
+      )}
 
       <ConfirmModal
         open={!!rejecting}

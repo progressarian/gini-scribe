@@ -15,6 +15,20 @@ const noteFor = (withoutCode, machines) =>
     </>
   ) : null;
 
+const runsOn = (row, chosen, machines) => {
+  if (chosen.includes(NO_MACHINE.id))
+    return { tone: "hand", label: "Run by hand", reason: "Chosen here" };
+  if (chosen.length)
+    return { tone: "chosen", label: machineNames(chosen, machines), reason: "Chosen here" };
+  if (row.inherited.length)
+    return {
+      tone: "auto",
+      label: machineNames(row.inherited, machines),
+      reason: "Automatic, from its analyzer code",
+    };
+  return { tone: "missing", label: "Not set", reason: "Staff choose at collection" };
+};
+
 export default function TestMachinesCard() {
   const query = useTestMachines();
   const save = useSetTestMachines();
@@ -23,12 +37,11 @@ export default function TestMachinesCard() {
     ...(machines || []).map((machine) => ({
       id: machine.modelId,
       name: machine.name,
-      short: machine.name,
       head: (
         <>
           {machine.name}
           <span className="lbl-set__type-name">
-            {machine.takesOrders ? "Can take orders by barcode" : "Start on the machine"}
+            {machine.takesOrders ? "Gets its tests by barcode" : "Staff start it on the machine"}
           </span>
         </>
       ),
@@ -39,7 +52,7 @@ export default function TestMachinesCard() {
       head: (
         <>
           {NO_MACHINE.name}
-          <span className="lbl-set__type-name">Run by hand</span>
+          <span className="lbl-set__type-name">Always run by hand</span>
         </>
       ),
     },
@@ -60,13 +73,13 @@ export default function TestMachinesCard() {
       title="Machine for each test"
       noun="test"
       linkNoun="machine"
-      hint="A tick here wins over the analyzer codes. Tests left empty use the machine that has their code. If there is none, staff are asked at collection."
+      hint="Tick the machine that runs each test. You can tick more than one. With no tick, a test runs on the machine that has its analyzer code. Changes save straight away."
       rows={rows}
       columns={columns}
       query={query}
       onSave={(id, chosen) => save.mutateAsync({ id, modelIds: modelIdsOf(chosen) })}
-      inheritedLabel="From codes"
-      missingLabel="Not set"
+      statusHead="Runs on"
+      describe={(row, chosen) => runsOn(row, chosen, machines)}
     />
   );
 }

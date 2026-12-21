@@ -47,6 +47,7 @@ import { istClock } from "../../shared/homeCollection.js";
 import useAuthStore from "../stores/authStore";
 import {
   SLOT_REASON,
+  scheduleOption,
   slotOptions,
   slotOptionLabel,
   slotReason,
@@ -54,7 +55,6 @@ import {
   ARRIVAL_TIME_RANGES,
 } from "../lib/slotAvailability.js";
 import { ApprovalBadge, ApprovalsProvider } from "../components/booking/ApprovalBadge";
-import { capacityNote, PATIENT_TYPES } from "../../shared/slotCapacity";
 import ConsultantSlotsPanel from "../components/ghm/ConsultantSlotsPanel";
 import DecidedRequests from "../components/ghm/DecidedRequests";
 import CallOutcomePrompt from "../components/ghm/CallOutcomePrompt";
@@ -178,23 +178,6 @@ const hourlyOption = (t, counts, row) => {
     badgeTitle: booked
       ? `${booked} patient${booked > 1 ? "s" : ""} booked in this slot${slotDoctor(row) ? ` for ${slotDoctor(row)}` : ""}`
       : undefined,
-  };
-};
-
-const scheduleOption = (s, current) => {
-  const note = s.available ? capacityNote(s) : "";
-  const full = PATIENT_TYPES.some((t) => s.caps?.[t] != null && (s.counts?.[t] ?? 0) >= s.caps[t]);
-  return {
-    value: s.slot_label,
-    label: s.available
-      ? s.slot_label
-      : `${s.slot_label} — ${s.blocked_by === "break" && s.detail ? s.detail : slotReason(s)}`,
-    disabled: !s.available && s.slot_label !== current,
-    badge: s.booked || undefined,
-    badgeTone: full ? "high" : s.booked ? "mid" : "low",
-    badgeTitle:
-      note ||
-      (s.booked ? `${s.booked} patient${s.booked > 1 ? "s" : ""} booked in this slot` : undefined),
   };
 };
 

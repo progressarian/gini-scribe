@@ -62,6 +62,7 @@ export const FLOOR_CASE_PREFIX_PATTERN = /^[A-Z]{1,3}$/;
 export const HEALTHRAY_CASE_PREFIX = "G";
 export const FLOOR_CASE_DIGITS = 5;
 export const REPRINT_REASON_MAX = 200;
+export const REPRINT_REASON_NOT_GIVEN = "Not given";
 
 export const SAMPLE_SOURCE = Object.freeze({
   HEALTHRAY_CASE: "healthray_case",

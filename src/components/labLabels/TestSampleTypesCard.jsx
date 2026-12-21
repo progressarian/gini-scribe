@@ -18,11 +18,11 @@ export default function TestSampleTypesCard() {
     <SampleTypeMatrix
       title="Sample type for each test"
       noun="test"
-      hint="A tick here wins over the report's sample type. Tests left empty use their report's sample type when they have one."
+      hint="Tick the tube each test goes in. You can tick more than one. With no tick, a test uses its report's sample type. Changes save straight away."
       rows={rows}
       query={query}
       save={save}
-      inheritedLabel="From report"
+      inheritedReason="Automatic, from its report"
     />
   );
 }

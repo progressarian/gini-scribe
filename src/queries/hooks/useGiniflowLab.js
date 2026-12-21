@@ -1,3 +1,4 @@
+import { HOME_COLLECTION_LOAD_KEY } from "./useHomeCollectionLoad";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api, { API_URL } from "../../services/api";
 import { pollInterval } from "./giniflowPolling";
@@ -363,6 +364,7 @@ const useHomePlanMutation = (send) => {
     mutationFn: send,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: HOME_PLAN_KEY });
+      queryClient.invalidateQueries({ queryKey: HOME_COLLECTION_LOAD_KEY });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "lab", "queue"] });
     },
   });

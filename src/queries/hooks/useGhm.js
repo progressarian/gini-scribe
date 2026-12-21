@@ -10,6 +10,7 @@ import { toast } from "../../stores/uiStore";
 import { qk } from "../keys";
 import { availabilityQuery, patientKey } from "../../lib/slotAvailability";
 import { FOLLOW_UP_LOAD_KEY } from "./useFollowUpLoad";
+import { HOME_COLLECTION_LOAD_KEY } from "./useHomeCollectionLoad";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -681,6 +682,7 @@ export function useSaveHomeCollectionDate(listKey) {
     onSuccess: ({ id, ...fields }) => {
       patchListRow(queryClient, listKey, id, fields);
       queryClient.invalidateQueries({ queryKey: qk.ghm.any.list, refetchType: "none" });
+      queryClient.invalidateQueries({ queryKey: HOME_COLLECTION_LOAD_KEY });
       toast(
         fields.home_collection_date
           ? "Home collection date saved."
@@ -688,7 +690,9 @@ export function useSaveHomeCollectionDate(listKey) {
         "success",
       );
     },
-    onError: (e) =>
-      toast(e?.response?.data?.error || "Could not save the home collection date.", "error"),
+    onError: (e) => {
+      queryClient.invalidateQueries({ queryKey: HOME_COLLECTION_LOAD_KEY });
+      toast(e?.response?.data?.error || "Could not save the home collection date.", "error");
+    },
   });
 }

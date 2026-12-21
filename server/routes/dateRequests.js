@@ -16,6 +16,7 @@ import {
   releaseClaim,
   requestById,
 } from "../services/patientApp/dateRequests.js";
+import { notifyLabDateDecision } from "../services/patientApp/labNotice.js";
 
 const router = Router();
 
@@ -94,6 +95,7 @@ router.post("/date-requests/:id/approve", async (req, res) => {
       throw e;
     }
     await markApplied(request.id);
+    if (request.kind === "lab") void notifyLabDateDecision(request, "approved");
     res.json({ ok: true, id: request.id, status: "approved" });
   } catch (e) {
     sendError(res, e, "Approve date change");
@@ -108,7 +110,8 @@ router.post("/date-requests/:id/reject", async (req, res) => {
       .trim()
       .slice(0, 300);
     if (!note) return res.status(400).json({ error: "Tell the patient why" });
-    await claimForDecision(found.id, "rejected", actorOf(req), note);
+    const request = await claimForDecision(found.id, "rejected", actorOf(req), note);
+    if (request.kind === "lab") void notifyLabDateDecision(request, "rejected", note);
     res.json({ ok: true, id: found.id, status: "rejected" });
   } catch (e) {
     sendError(res, e, "Reject date change");

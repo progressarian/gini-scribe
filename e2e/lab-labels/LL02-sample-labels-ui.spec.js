@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../helpers/auth.mjs";
 import { one, query } from "../helpers/db.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 
 const patient = PATIENTS.general;
@@ -84,15 +85,15 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
 
     const matrix = page.getByRole("table", { name: "Sample type for each report" });
     const order = () => matrix.getByRole("rowheader").allTextContents();
-    const names = (list) => list.map((text) => text.replace("No sample type", "").trim());
-    expect(names(await order())).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
+    expect(await order()).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
     const alphaSerum = page.getByRole("checkbox", { name: "LL02 Alpha Panel: Serum" });
     await alphaSerum.check();
     await expect(alphaSerum).toBeChecked();
-    expect(names(await order())).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
+    await page.screenshot({ path: "e2e/.artifacts/LL02-reports.png", fullPage: true });
+    expect(await order()).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
     await alphaSerum.uncheck();
     await expect(alphaSerum).not.toBeChecked();
-    expect(names(await order())).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
+    expect(await order()).toEqual(["LL02 Alpha Panel", "LL02 Lipid Profile"]);
 
     await page.getByLabel("Only reports without a sample type").check();
     await expect(page.getByRole("status").filter({ hasText: "Showing" })).toBeVisible();
@@ -118,20 +119,11 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     await expect(dialog).toContainText(patient.health_id);
     await expect(dialog.getByRole("checkbox", { name: "Print Serum" })).toBeChecked();
     await expect(dialog.getByLabel("Use this tube next time")).toBeChecked();
-    await dialog.getByLabel("LL02 Unmapped Test").selectOption({ label: "Urine (U)" });
+    await pickOption(dialog, "LL02 Unmapped Test", "Urine (U)");
     await expect(dialog.getByRole("checkbox", { name: "Print Urine" })).toBeVisible();
     await expect(dialog.getByRole("status")).toContainText("could not be saved for next time");
 
-    const move = dialog.getByRole("group", { name: "Change a test's tube" });
-    await move.getByLabel("Test", { exact: true }).selectOption("LL02 Unmapped Test");
-    await move.getByLabel("Move to").selectOption({ label: "Whole Blood EDTA (W)" });
-    await expect(move.getByLabel("Also use this tube for this test next time")).not.toBeChecked();
-    await move.getByRole("button", { name: "Move test" }).click();
-    await expect(dialog.getByRole("checkbox", { name: "Print Whole Blood EDTA" })).toBeVisible();
-    await expect(dialog.getByRole("checkbox", { name: "Print Urine" })).toHaveCount(0);
-    await expect(dialog.getByRole("status")).toContainText(
-      "LL02 Unmapped Test goes on Whole Blood EDTA for this order only",
-    );
+    await expect(dialog.getByText("Change a tube or machine")).toHaveCount(0);
     await dialog.getByLabel("Stickers for Serum").fill("2");
     await dialog.getByRole("button", { name: "Print 3 labels" }).click();
 
@@ -146,11 +138,13 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     );
     expect(printed.rows).toEqual([
       { suffix: "S", copies: 2 },
-      { suffix: "W", copies: 1 },
+      { suffix: "U", copies: 1 },
     ]);
   });
 
-  test("3. printing again from the detail panel asks for a reprint reason", async ({ page }) => {
+  test("3. printing again from the detail panel needs no reason and is logged as a reprint", async ({
+    page,
+  }) => {
     await loginAs(page, "lab");
     await page.goto("/giniflow/station/lab");
     await page.getByText(patient.name).first().click();
@@ -158,14 +152,14 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     const dialog = page.getByRole("dialog").filter({ hasText: "Print sample labels" });
     await expect(dialog.getByText("Printed 1×").first()).toBeVisible();
     const print = dialog.getByRole("button", { name: /^Print \d+ labels?$/ });
-    await expect(print).toBeDisabled();
-    await dialog.getByLabel("Reason for reprinting").fill("Label smudged");
+    await expect(dialog.getByText("Reason for reprinting")).toHaveCount(0);
+    await expect(print).toBeEnabled();
     await print.click();
     await expect(dialog).toBeHidden();
     const reprint = await one(
       `SELECT count(*)::int AS n FROM lab_label_prints p
          JOIN giniflow_lab_samples s ON s.id = p.sample_id
-        WHERE s.lab_order_id = $1 AND p.is_reprint AND p.reason = 'Label smudged'`,
+        WHERE s.lab_order_id = $1 AND p.is_reprint AND p.reason = 'Not given'`,
       [ids.order],
     );
     expect(reprint.n).toBe(2);

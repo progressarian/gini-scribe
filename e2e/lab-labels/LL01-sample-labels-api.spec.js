@@ -179,7 +179,7 @@ test.describe.serial("LL01 sample labels: admin settings and collection-room pri
     ids.plan = assigned.body;
   });
 
-  test("6. printing returns one page per sticker and a reprint needs a reason", async () => {
+  test("6. printing returns one page per sticker and a reprint is logged with or without a reason", async () => {
     const [first, second] = ids.plan.samples;
     const printed = await call("lab", "post", "/giniflow/stations/lab/labels/print", {
       samples: [
@@ -193,8 +193,7 @@ test.describe.serial("LL01 sample labels: admin settings and collection-room pri
     const noReason = await call("lab", "post", "/giniflow/stations/lab/labels/print", {
       samples: [{ id: first.id, copies: 1 }],
     });
-    expect(noReason.status).toBe(400);
-    expect(noReason.body.error).toContain("reason");
+    expect(noReason.status).toBe(200);
     const reprint = await call("lab", "post", "/giniflow/stations/lab/labels/print", {
       samples: [{ id: first.id, copies: 1 }],
       reprintReason: "Label torn",
@@ -206,6 +205,7 @@ test.describe.serial("LL01 sample labels: admin settings and collection-room pri
     );
     expect(log.rows).toEqual([
       { copies: 2, is_reprint: false, reason: null },
+      { copies: 1, is_reprint: true, reason: "Not given" },
       { copies: 1, is_reprint: true, reason: "Label torn" },
     ]);
   });

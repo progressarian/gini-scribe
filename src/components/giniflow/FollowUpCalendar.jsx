@@ -47,7 +47,29 @@ function weeksOf({ y, m }) {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }
 
-function stateOf(day, { counts, limits, minDate, value, offWeekdays, openDates }) {
+function detailedState(info, day, { minDate, maxDate, value }) {
+  const { count = 0, total = null, closed = null, full = false, blocked = false, note } = info;
+  const past = day < minDate;
+  const later = !!maxDate && day > maxDate;
+  return {
+    count,
+    total,
+    closed: !!closed,
+    closedNote: closed,
+    past,
+    later,
+    full,
+    over: false,
+    note,
+    selected: day === value,
+    disabled: !!closed || past || later || (blocked && day !== value),
+    fill: total ? Math.min(count / total, 1) : 0,
+  };
+}
+
+function stateOf(day, context) {
+  const { counts, limits, minDate, value, offWeekdays, openDates, dayInfo } = context;
+  if (dayInfo) return detailedState(dayInfo[day] || {}, day, context);
   const count = counts?.[day] || 0;
   const closed = isOffDay(day, offWeekdays, openDates);
   const past = day < minDate;
@@ -66,24 +88,31 @@ function stateOf(day, { counts, limits, minDate, value, offWeekdays, openDates }
   };
 }
 
-function labelOf(dayNumber, monthName, s) {
-  if (s.closed) return `${dayNumber} ${monthName}: Doctor not available`;
+function labelOf(dayNumber, monthName, s, noun) {
+  if (s.closed) return `${dayNumber} ${monthName}: ${s.closedNote || "Doctor not available"}`;
   if (s.past) return `${dayNumber} ${monthName}: Past date`;
+  if (s.later) return `${dayNumber} ${monthName}: Too far ahead`;
+  if (s.note) return `${dayNumber} ${monthName}: ${s.note}`;
   const note = s.full ? " — full" : s.over ? " — over the allowed number" : "";
-  return `${dayNumber} ${monthName}: ${plural(s.count, "follow-up")}${note}`;
+  return `${dayNumber} ${monthName}: ${plural(s.count, noun)}${note}`;
 }
 
 export default function FollowUpCalendar({
   mode,
+  noun = "follow-up",
+  heading: givenHeading,
   anchorRef,
   popoverRef,
   value,
   minDate,
+  maxDate,
   today,
   view,
   onViewChange,
   counts,
   limits,
+  dayInfo,
+  caption,
   offWeekdays = [],
   openDates = [],
   loading,
@@ -98,10 +127,20 @@ export default function FollowUpCalendar({
   const atStart = view.y * 12 + view.m <= minMonth.y * 12 + minMonth.m;
   const monthName = MONTHS[view.m];
   const weeks = weeksOf(view);
-  const context = { counts, limits, minDate, value, offWeekdays, openDates };
+  const context = {
+    counts,
+    limits,
+    minDate,
+    maxDate,
+    value,
+    offWeekdays,
+    openDates,
+    dayInfo: caption ? dayInfo || {} : null,
+  };
+  const atEnd = !!maxDate && view.y * 12 + view.m >= monthOf(maxDate).y * 12 + monthOf(maxDate).m;
   const hasLimits = !!(limits?.allowedPerDay || limits?.maxPerDay);
   const online = mode === "online";
-  const heading = online ? "Online follow-ups booked" : "Follow-ups booked";
+  const heading = givenHeading || (online ? "Online follow-ups booked" : "Follow-ups booked");
 
   useEffect(() => {
     const target =
@@ -136,7 +175,13 @@ export default function FollowUpCalendar({
   };
 
   return (
-    <AnchoredPopover anchorRef={anchorRef} popoverRef={popoverRef} gap={6} align="right">
+    <AnchoredPopover
+      anchorRef={anchorRef}
+      popoverRef={popoverRef}
+      gap={6}
+      align="right"
+      keepOnScreen
+    >
       <div
         className={`fu-cal${online ? " fu-cal--online" : ""}`}
         role="dialog"
@@ -166,6 +211,7 @@ export default function FollowUpCalendar({
               type="button"
               className="fu-cal__navbtn"
               aria-label="Next month"
+              disabled={atEnd}
               onClick={() => onViewChange(shiftMonth(view, 1))}
             >
               <ChevronRight size={16} aria-hidden="true" />
@@ -174,7 +220,9 @@ export default function FollowUpCalendar({
         </header>
 
         <p className="fu-cal__limits">
-          {hasLimits ? (
+          {caption ? (
+            <span className="fu-cal__limit">{caption}</span>
+          ) : hasLimits ? (
             <>
               {limits.allowedPerDay && (
                 <span className="fu-cal__limit">
@@ -194,7 +242,7 @@ export default function FollowUpCalendar({
 
         {error ? (
           <div className="fu-cal__error" role="alert">
-            Couldn't load the follow-up counts.
+            Couldn't load the {noun} counts.
             <button type="button" className="fu-cal__retry" onClick={onRetry}>
               Try again
             </button>
@@ -217,7 +265,7 @@ export default function FollowUpCalendar({
               const s = stateOf(day, context);
               const tone = s.closed
                 ? "closed"
-                : s.past
+                : s.past || s.later
                   ? "past"
                   : s.full
                     ? "full"
@@ -235,14 +283,14 @@ export default function FollowUpCalendar({
                   }`}
                   disabled={s.disabled}
                   aria-pressed={s.selected}
-                  aria-label={labelOf(dayNumber, monthName, s)}
-                  title={labelOf(dayNumber, monthName, s)}
+                  aria-label={labelOf(dayNumber, monthName, s, noun)}
+                  title={labelOf(dayNumber, monthName, s, noun)}
                   onClick={() => onSelect(day)}
                 >
                   <span className="fu-cal__num">{dayNumber}</span>
-                  {!s.closed && !s.past && (
+                  {!s.closed && !s.past && !s.later && (
                     <span className="fu-cal__count" aria-hidden="true">
-                      {loading ? "·" : s.count}
+                      {loading ? "·" : s.total ? `${s.count}/${s.total}` : s.count}
                     </span>
                   )}
                   {s.closed && (
@@ -250,7 +298,7 @@ export default function FollowUpCalendar({
                       Off
                     </span>
                   )}
-                  {!s.closed && !s.past && hasLimits && (
+                  {!s.closed && !s.past && !s.later && (s.total || hasLimits) && (
                     <span className="fu-cal__bar" aria-hidden="true">
                       <span style={{ width: `${Math.round(s.fill * 100)}%` }} />
                     </span>
@@ -266,7 +314,9 @@ export default function FollowUpCalendar({
           {limits?.allowedPerDay && (
             <span className="fu-cal__key fu-cal__key--over">Over allowed</span>
           )}
-          {limits?.maxPerDay && <span className="fu-cal__key fu-cal__key--full">Full</span>}
+          {(limits?.maxPerDay || caption) && (
+            <span className="fu-cal__key fu-cal__key--full">Full</span>
+          )}
           <span className="fu-cal__key fu-cal__key--sel">Selected</span>
         </footer>
         {onClear && (

@@ -13,6 +13,7 @@ export default function ReportSampleTypesCard() {
     <SampleTypeMatrix
       title="Sample type for each report"
       noun="report"
+      hint="Tick the tube each report needs. You can tick more than one. Tests in the report use it unless they have their own. Changes save straight away."
       rows={rows}
       query={query}
       save={save}

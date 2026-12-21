@@ -37,6 +37,7 @@ import {
   closeSundaySchema,
 } from "../schemas/index.js";
 import { clearDateCap, saveDateCaps } from "../services/slots/dateCaps.js";
+import { doctorMonth } from "../services/slots/monthView.js";
 import { closeSunday, listOpenSundays, openSunday } from "../services/slots/openSundays.js";
 import {
   isSlotAvailable,
@@ -762,6 +763,25 @@ router.get("/availability/days", async (req, res) => {
     res.json(out);
   } catch (e) {
     handleError(res, e, "Availability for several days");
+  }
+});
+
+router.get("/availability/month", async (req, res) => {
+  try {
+    const { doctor, from, to, file_no, visit_type } = req.query;
+    if (!doctor) return res.status(400).json({ error: "Choose a doctor first." });
+    res.json(
+      await doctorMonth({
+        doctorName: String(doctor).slice(0, 120),
+        from,
+        to,
+        fileNo: file_no || null,
+        visitType: visit_type || null,
+      }),
+    );
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    handleError(res, e, "Availability for a month");
   }
 });
 

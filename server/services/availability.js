@@ -271,7 +271,7 @@ export async function bookableDoctors({ client = pool } = {}) {
   return rows.map(withNames);
 }
 
-export async function verdictsAcrossDates(doctors, dates, { client = pool } = {}) {
+async function loadDates(doctors, dates, client) {
   const ids = doctors.map((d) => d.id);
   const names = [...new Set(doctors.flatMap((d) => d.names))];
   const first = dates.reduce((a, b) => (b < a ? b : a));
@@ -356,13 +356,33 @@ export async function verdictsAcrossDates(doctors, dates, { client = pool } = {}
     }
     return contexts.get(date);
   };
-  return (doctor, date, slot) => {
+  return (doctor, date) => {
     const ctx = contextFor(date);
     if (!ctx.days.has(doctor.id)) ctx.days.set(doctor.id, dayFromContext(doctor, date, ctx.day));
-    const day = ctx.days.get(doctor.id);
+    return { ctx, day: ctx.days.get(doctor.id) };
+  };
+}
+
+export async function verdictsAcrossDates(doctors, dates, { client = pool } = {}) {
+  const lookup = await loadDates(doctors, dates, client);
+  return (doctor, date, slot) => {
+    const { ctx, day } = lookup(doctor, date);
     return day
       ? slotVerdict(day, slot, ctx.day.holidayRemark)
       : legacyVerdict(doctor, slot, ctx.legacy);
+  };
+}
+
+const legacySlot = (doctor, label, ctx) => {
+  const { reason = null, ...verdict } = legacyVerdict(doctor, label, ctx);
+  return { slot_label: label, ...verdict, blocked_by: reason };
+};
+
+export async function daysAcrossDates(doctor, dates, { client = pool } = {}) {
+  const lookup = await loadDates([doctor], dates, client);
+  return (date) => {
+    const { ctx, day } = lookup(doctor, date);
+    return day || { slots: ctx.day.catalog.map((c) => legacySlot(doctor, c.label, ctx.legacy)) };
   };
 }
 

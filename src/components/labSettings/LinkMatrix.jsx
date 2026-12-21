@@ -4,14 +4,14 @@ import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
 import "../labLabels/labLabels.css";
 
+const COMPACT_FROM = 4;
+
 const isMissing = (row) => row.chosen.length === 0 && !row.inherited?.length;
 
-function MatrixRow({ row, columns, onSave, inheritedLabel, missingLabel }) {
+function MatrixRow({ row, columns, onSave, statusHead, describe }) {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(null);
   const chosen = draft ?? row.chosen;
-  const shortNames = (ids) =>
-    ids.map((id) => columns.find((column) => column.id === id)?.short ?? id).join(", ");
   const toggle = async (column) => {
     const next = chosen.includes(column.id)
       ? chosen.filter((id) => id !== column.id)
@@ -29,26 +29,25 @@ function MatrixRow({ row, columns, onSave, inheritedLabel, missingLabel }) {
       setDraft(null);
     }
   };
+  const inheriting = chosen.length === 0 && row.inherited?.length > 0;
+  const status = describe(row, chosen);
   return (
     <tr>
       <th scope="row" className="lbl-set__report">
         {row.name}
-        {chosen.length === 0 && row.inherited?.length ? (
-          <span className="bill-status lbl-set__missing">
-            {inheritedLabel}: {shortNames(row.inherited)}
-          </span>
-        ) : chosen.length === 0 ? (
-          <span className="bill-status disc-status--off lbl-set__missing">{missingLabel}</span>
-        ) : null}
-        {row.note ? <span className="lbl-set__note">{row.note}</span> : null}
         {error ? (
           <span className="bill-dialog__error" role="alert">
             {error}
           </span>
         ) : null}
       </th>
+      <td className={`lbl-set__now lbl-set__now--${status.tone}`} data-label={statusHead}>
+        <strong>{status.label}</strong>
+        <span>{status.reason}</span>
+        {row.note ? <span className="lbl-set__now-note">{row.note}</span> : null}
+      </td>
       {columns.map((column) => (
-        <td key={column.id} className="lbl-set__cell">
+        <td key={column.id} className="lbl-set__cell" data-label={column.name}>
           <input
             type="checkbox"
             aria-label={`${row.name}: ${column.name}`}
@@ -56,6 +55,9 @@ function MatrixRow({ row, columns, onSave, inheritedLabel, missingLabel }) {
             disabled={draft !== null}
             onChange={() => toggle(column)}
           />
+          {inheriting && row.inherited.includes(column.id) ? (
+            <span className="lbl-set__auto">Automatic</span>
+          ) : null}
         </td>
       ))}
     </tr>
@@ -71,8 +73,8 @@ export default function LinkMatrix({
   columns,
   query,
   onSave,
-  inheritedLabel,
-  missingLabel,
+  statusHead,
+  describe,
 }) {
   const { isLoading, isError, refetch } = query;
   const [search, setSearch] = useState("");
@@ -140,10 +142,14 @@ export default function LinkMatrix({
             </div>
           ) : null}
           <div className="fset__scroll">
-            <table className="flow-table lbl-set__matrix" aria-label={title}>
+            <table
+              className={`flow-table lbl-set__matrix ${columns.length > COMPACT_FROM ? "lbl-set__matrix--compact" : ""}`}
+              aria-label={title}
+            >
               <thead>
                 <tr>
                   <th scope="col">{noun[0].toUpperCase() + noun.slice(1)}</th>
+                  <th scope="col">{statusHead}</th>
                   {columns.map((column) => (
                     <th key={column.id} scope="col" className="lbl-set__cell" title={column.name}>
                       {column.head}
@@ -158,8 +164,8 @@ export default function LinkMatrix({
                     row={row}
                     columns={columns}
                     onSave={onSave}
-                    inheritedLabel={inheritedLabel}
-                    missingLabel={missingLabel}
+                    statusHead={statusHead}
+                    describe={describe}
                   />
                 ))}
               </tbody>

@@ -1,7 +1,12 @@
 import pool from "../../config/db.js";
 import { latestPlan, latestPlanJoin, NOT_REPLACED_CANCEL } from "../ghmDayWindow.js";
 import { logAppointmentEvent } from "../appointmentHistory.js";
-import { BOOKING_HOME_SAMPLE_SQL, cleanCollectedAt } from "./homeCollection.js";
+import {
+  BOOKING_HOME_SAMPLE_SQL,
+  HOME_PLAN_DATE_JOIN,
+  cleanCollectedAt,
+} from "./homeCollection.js";
+import { withHomeCollectionRoom } from "./homeCollectionLoad.js";
 import { homeSamplesReady } from "./homeSampleRecords.js";
 import { collectionDateOf } from "../../../shared/homeCollection.js";
 
@@ -91,9 +96,7 @@ export async function listHomePlan({ date, q, sameDay = false, allDates = false 
          FROM appointments a
          LEFT JOIN patients p ON p.id = a.patient_id
          ${latestPlanJoin("a")}
-         CROSS JOIN LATERAL (
-           SELECT COALESCE(${latestPlan("date")}, a.appointment_date)::date AS plan_date
-         ) pd
+         ${HOME_PLAN_DATE_JOIN}
         WHERE a.home_collection IS TRUE
           AND a.patient_id IS NOT NULL
           AND COALESCE(a.status, '') <> 'cancelled'
@@ -139,27 +142,37 @@ async function homeBooking(db, appointmentId) {
 
 export const assertHomeBooking = (appointmentId, db = pool) => homeBooking(db, appointmentId);
 
-export async function setCollectionDate(appointmentId, date, actor, db = pool) {
+export async function setCollectionDate(
+  appointmentId,
+  date,
+  actor,
+  db = pool,
+  { roomHeld = false } = {},
+) {
   const booking = await homeBooking(db, appointmentId);
   if (date && date < istToday()) throw fail(400, "Pick today or a later date");
   const before = booking.home_collection_date;
   if ((before || null) === (date || null)) return { changed: false };
-  await db.query(
-    `UPDATE appointments
-        SET home_collection_date = $2::date,
-            home_collection_date_by = CASE WHEN $2::date IS NULL THEN NULL ELSE $3::int END,
-            home_collection_date_at = CASE WHEN $2::date IS NULL THEN NULL ELSE NOW() END
-      WHERE id = $1`,
-    [booking.id, date || null, actor.id],
-  );
-  await logAppointmentEvent(db, {
-    appointmentId: booking.id,
-    field: "home_collection_date",
-    label: HOME_PLAN_LOG_FIELDS.home_collection_date,
-    oldValue: before,
-    newValue: date || null,
-    actor,
-  });
+  const save = async (client) => {
+    await client.query(
+      `UPDATE appointments
+          SET home_collection_date = $2::date,
+              home_collection_date_by = CASE WHEN $2::date IS NULL THEN NULL ELSE $3::int END,
+              home_collection_date_at = CASE WHEN $2::date IS NULL THEN NULL ELSE NOW() END
+        WHERE id = $1`,
+      [booking.id, date || null, actor.id],
+    );
+    await logAppointmentEvent(client, {
+      appointmentId: booking.id,
+      field: "home_collection_date",
+      label: HOME_PLAN_LOG_FIELDS.home_collection_date,
+      oldValue: before,
+      newValue: date || null,
+      actor,
+    });
+  };
+  if (roomHeld) await save(db);
+  else await withHomeCollectionRoom(db, { date, patientId: booking.patient_id }, save);
   return { changed: true };
 }
 
