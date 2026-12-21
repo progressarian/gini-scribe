@@ -166,6 +166,7 @@ export class AstmLink extends EventEmitter {
 
   onEstablishReply(byte) {
     if (byte === ACK) {
+      this.emit("heard");
       this.clearTimer();
       this.frames = frameRecords(this.outgoing.records);
       this.frameIndex = 0;
@@ -251,6 +252,7 @@ export class AstmLink extends EventEmitter {
   onFrame(frame) {
     if (this.state !== LINK_STATE.RECEIVING) return;
     this.armReceiveTimer();
+    if (frame.valid) this.emit("heard");
     if (!frame.valid) {
       this.emit("frame-rejected", { reason: frame.reason });
       this.write([NAK]);

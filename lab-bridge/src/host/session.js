@@ -81,7 +81,18 @@ export class HostSession extends EventEmitter {
       this.emit("reply-dropped", { query, elapsedMs });
       return;
     }
-    await this.link.send(this.driver.buildOrderReply(query, reply));
-    this.emit("answered", { query, tests: reply.tests, timedOut, elapsedMs });
+    try {
+      await this.link.send(this.driver.buildOrderReply(query, reply));
+    } catch (error) {
+      this.emit("answer-failed", { query, tests: reply.tests, names: reply.names, error });
+      throw error;
+    }
+    this.emit("answered", {
+      query,
+      tests: reply.tests,
+      names: reply.names,
+      timedOut,
+      elapsedMs,
+    });
   }
 }

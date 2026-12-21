@@ -675,7 +675,7 @@ namespace GiniLabBridge
         }
     }
 
-    enum Glyph { Overview, Connection, Ports, Mode, Machines, Settings, Help }
+    enum Glyph { Overview, Activity, Connection, Ports, Mode, Machines, Settings, Help }
 
     class NavButton : Button
     {
@@ -739,6 +739,9 @@ namespace GiniLabBridge
                     case Glyph.Overview:
                         foreach (var box in new[] { new Rectangle(1, 1, 5, 5), new Rectangle(10, 1, 5, 5), new Rectangle(1, 10, 5, 5), new Rectangle(10, 10, 5, 5) }) graphics.DrawRectangle(pen, box);
                         break;
+                    case Glyph.Activity:
+                        graphics.DrawLines(pen, new[] { new PointF(1, 9), new PointF(4, 9), new PointF(6, 3), new PointF(9.5f, 13), new PointF(11.5f, 9), new PointF(15, 9) });
+                        break;
                     case Glyph.Connection:
                         graphics.DrawArc(pen, 1, 4, 8, 8, 60, 240);
                         graphics.DrawArc(pen, 7, 4, 8, 8, 240, 240);
@@ -775,6 +778,75 @@ namespace GiniLabBridge
                 }
             }
             graphics.Restore(saved);
+        }
+    }
+
+    class Cell
+    {
+        public readonly string Text;
+        public readonly Color Ink;
+
+        public Cell(string text, Color? ink = null)
+        {
+            Text = text;
+            Ink = ink ?? Theme.Ink;
+        }
+    }
+
+    class Grid : ListView, IFit
+    {
+        readonly int[] shares;
+        readonly int tall;
+        string shown;
+
+        public Grid(string name, int height, string[] titles, int[] shares)
+        {
+            this.shares = shares;
+            tall = Theme.Px(height);
+            AccessibleName = name;
+            View = View.Details;
+            FullRowSelect = true;
+            MultiSelect = false;
+            HideSelection = false;
+            ShowItemToolTips = true;
+            HeaderStyle = ColumnHeaderStyle.Nonclickable;
+            BorderStyle = BorderStyle.None;
+            BackColor = Color.White;
+            Font = Theme.Body;
+            DoubleBuffered = true;
+            SmallImageList = new ImageList { ImageSize = new Size(1, Theme.Px(24)) };
+            foreach (var title in titles) Columns.Add(title);
+        }
+
+        public int Fit(int width)
+        {
+            var room = width - SystemInformation.VerticalScrollBarWidth - Theme.Px(4);
+            var total = shares.Sum();
+            for (var i = 0; i < shares.Length; i++)
+            {
+                var wanted = room * shares[i] / total;
+                if (Columns[i].Width != wanted) Columns[i].Width = wanted;
+            }
+            return tall;
+        }
+
+        public void Fill(List<Cell[]> lines)
+        {
+            var next = string.Join("\n", lines.Select(line => string.Join("\t", line.Select(cell => cell.Text))));
+            if (next == shown) return;
+            shown = next;
+            var top = Items.Count > 0 && TopItem != null ? TopItem.Index : 0;
+            BeginUpdate();
+            Items.Clear();
+            foreach (var line in lines)
+            {
+                var item = new ListViewItem(line[0].Text) { UseItemStyleForSubItems = false, ForeColor = line[0].Ink };
+                foreach (var cell in line.Skip(1)) item.SubItems.Add(new ListViewItem.ListViewSubItem(item, cell.Text) { ForeColor = cell.Ink });
+                item.ToolTipText = string.Join("\n", line.Select(cell => cell.Text));
+                Items.Add(item);
+            }
+            EndUpdate();
+            if (top > 0 && top < Items.Count) TopItem = Items[top];
         }
     }
 

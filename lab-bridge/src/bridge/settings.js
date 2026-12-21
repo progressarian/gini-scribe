@@ -141,6 +141,12 @@ export const SETTINGS = Object.freeze(
           "A safety margin, so that the analyzer gets its answer before it stops waiting.",
         ),
         toggle(
+          "padTubeNumber",
+          "Fill the tube number with spaces",
+          true,
+          "Used when a printed order is sent to a cobas c 311. Its manual shows tube numbers filled to 13 places. Turn it off only if the analyzer does not find the order for a tube.",
+        ),
+        toggle(
           "dtr",
           "Switch on the DTR line",
           true,
@@ -277,6 +283,7 @@ export function bridgeOptions(s) {
       replyMarginMs: ms(s.replyMarginSeconds),
       noiseLogEveryMs: ms(s.noiseLogSeconds),
       tapIdleMs: ms(s.tapIdleSeconds),
+      padTubeNumber: s.padTubeNumber,
       serial: { openTimeoutMs: ms(s.portOpenSeconds), dtr: s.dtr, rts: s.rts },
       protocol: {
         maxRetries: s.frameRetries,

@@ -162,6 +162,7 @@ test("when Scribe cannot be reached, the order is answered from the saved copy",
   reachable = true;
   assert.deepEqual(await bridge.lookupOrder(analyzer, { sampleId: "G9-S" }), {
     tests: [{ code: "418" }],
+    names: [],
     reply: "order",
   });
 });

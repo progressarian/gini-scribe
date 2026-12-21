@@ -126,6 +126,33 @@ namespace GiniLabBridge
         public IDictionary<string, object> Config() { return ReadShared(ConfigPath); }
         public IDictionary<string, object> Status() { return ReadShared(At("data", "status.json")); }
 
+        public IEnumerable<IDictionary<string, object>> Orders()
+        {
+            var saved = ReadShared(At("data", "activity.json"));
+            return saved != null && saved.ContainsKey("entries") ? ((object[])saved["entries"]).Cast<IDictionary<string, object>>() : new IDictionary<string, object>[0];
+        }
+
+        public List<string> LogLines(int most)
+        {
+            if (!File.Exists(LogPath)) return new List<string>();
+            try
+            {
+                using (var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    var from = Math.Max(0, stream.Length - 65536);
+                    stream.Seek(from, SeekOrigin.Begin);
+                    using (var reader = new StreamReader(stream))
+                    {
+                        var lines = reader.ReadToEnd().Split('\n').Skip(from > 0 ? 1 : 0).Select(l => l.TrimEnd('\r')).Where(l => l != "").ToList();
+                        lines.Reverse();
+                        return lines.Take(most).ToList();
+                    }
+                }
+            }
+            catch (IOException) { return new List<string>(); }
+            catch (UnauthorizedAccessException) { return new List<string>(); }
+        }
+
         static void Write(string path, IDictionary<string, object> config)
         {
             File.WriteAllText(path, Json.Serialize(config), new UTF8Encoding(false));
@@ -207,6 +234,7 @@ namespace GiniLabBridge
     {
         readonly Bridge bridge;
         readonly OverviewPage overview;
+        readonly ActivityPage activity = new ActivityPage();
         readonly ConnectionPage connection = new ConnectionPage();
         readonly PortsPage ports = new PortsPage();
         readonly ModePage mode = new ModePage();
@@ -238,7 +266,7 @@ namespace GiniLabBridge
             overview = new OverviewPage(Go);
             pages = new Dictionary<Glyph, Page>
             {
-                { Glyph.Overview, overview }, { Glyph.Connection, connection }, { Glyph.Ports, ports }, { Glyph.Mode, mode },
+                { Glyph.Overview, overview }, { Glyph.Activity, activity }, { Glyph.Connection, connection }, { Glyph.Ports, ports }, { Glyph.Mode, mode },
                 { Glyph.Machines, machines }, { Glyph.Settings, settings }, { Glyph.Help, guide },
             };
             Text = "Gini Lab Bridge";
@@ -260,6 +288,7 @@ namespace GiniLabBridge
             save.Click += async delegate { await SaveAndStart(); };
             stop.Click += async delegate { await StopBridge(); };
             guide.Log.Click += delegate { OpenLog(); };
+            activity.Log.Click += delegate { OpenLog(); };
             timer.Tick += delegate { ShowStatus(); };
             Load += async delegate { await Start(); };
         }
@@ -306,15 +335,15 @@ namespace GiniLabBridge
                 foreach (var item in items)
                 {
                     var glyph = item;
-                    var link = new NavButton(pages[glyph].Title, glyph) { Bounds = new Rectangle(Theme.Px(12), y, side.Width - Theme.Px(24), Theme.Px(38)) };
+                    var link = new NavButton(pages[glyph].Title, glyph) { Bounds = new Rectangle(Theme.Px(12), y, side.Width - Theme.Px(24), Theme.Px(36)) };
                     link.Click += delegate { Go(glyph); };
                     links[glyph] = link;
                     side.Controls.Add(link);
-                    y += Theme.Px(41);
+                    y += Theme.Px(38);
                 }
                 y += Theme.Px(10);
             };
-            section("MONITOR", new[] { Glyph.Overview });
+            section("MONITOR", new[] { Glyph.Overview, Glyph.Activity });
             section("SET UP", new[] { Glyph.Connection, Glyph.Ports, Glyph.Mode });
             section("ADJUST", new[] { Glyph.Machines, Glyph.Settings });
             section("SUPPORT", new[] { Glyph.Help });
@@ -347,6 +376,7 @@ namespace GiniLabBridge
             current = target;
             title.Text = pages[target].Title;
             about.Text = pages[target].About;
+            if (target == Glyph.Activity) ShowActivity();
             var changed = !pages[target].Visible;
             pages[target].Visible = true;
             pages[target].Arrange();
@@ -612,12 +642,14 @@ namespace GiniLabBridge
             return DateTime.TryParse(text, null, System.Globalization.DateTimeStyles.RoundtripKind, out at) ? at.ToLocalTime() : (DateTime?)null;
         }
 
-        static string Connection(string link, string mode)
+        static string Connection(string link, string contact)
         {
             switch (link)
             {
-                case "connected": return "Receiving";
-                case "listening": return mode == "listen" ? "Nothing heard yet" : "Waiting";
+                case "connected":
+                case "listening":
+                    if (contact == "talking") return "Machine connected";
+                    return contact == "silent" ? "Not answering" : "Not heard yet";
                 case "disconnected": return "Disconnected";
                 case "error": return "Port problem";
                 default: return "Closed";
@@ -650,6 +682,7 @@ namespace GiniLabBridge
             else ShowStopped();
             ArrangeBars();
             if (current == Glyph.Overview) overview.Arrange();
+            if (current == Glyph.Activity) ShowActivity();
         }
 
         void ShowStopped()
@@ -674,19 +707,88 @@ namespace GiniLabBridge
             pill.Show("Running  •  " + name, Theme.Good, Theme.GoodSoft);
             ArrangeBars();
             overview.ShowState(true, "Running: " + name,
-                error != "" ? "Scribe not reachable: " + error : live ? "Receiving results and replying to the analyzers." : "Listening only: nothing is sent to the analyzers and values are view only. Choose Live on the Mode page for daily use.", error != "");
+                error != "" ? "Scribe not reachable: " + error : live ? "The bridge is on. Each analyzer below shows whether its machine is answering." : "Listening only: nothing is sent to the analyzers and values are view only. Choose Live on the Mode page for daily use.", error != "");
             overview.ShowTiles(name, error != "" ? "Not reachable" : contact == null ? "Connecting…" : "Connected " + contact.Value.ToString("h:mm tt"), error == "", Value(outbox, "pending"), Value(outbox, "dead"));
             overview.ShowAnalyzers(((object[])status["analyzers"]).Cast<IDictionary<string, object>>().Select(Describe).ToList(),
                 "No analyzers are set up for this PC yet. Add them in Scribe → Settings → Lab → Analyzers.");
+        }
+
+        static string Moment(string text)
+        {
+            var at = When(text);
+            return at == null ? "" : at.Value.ToString("d MMM h:mm:ss tt");
+        }
+
+        static string Ago(string text)
+        {
+            var at = When(text);
+            return at == null ? "Not since the bridge started" : at.Value.ToString("d MMM h:mm tt");
+        }
+
+        static string Reason(string problem)
+        {
+            switch (problem)
+            {
+                case "no_answer": return "no answer";
+                case "busy": return "machine busy";
+                case "refused": return "machine refused it";
+                case "port_closed": return "port not open";
+                case "stopped": return "bridge stopped";
+                default: return "see the log";
+            }
+        }
+
+        static Cell Outcome(IDictionary<string, object> order)
+        {
+            var codes = ((object[])order["codes"]).Length;
+            var done = ((object[])order["done"]).Length;
+            var at = When(Value(order, "updatedAt"));
+            var time = at == null ? "" : " " + at.Value.ToString("h:mm tt");
+            switch (Value(order, "status"))
+            {
+                case "sending": return new Cell("Sending…", Theme.Warn);
+                case "sent": return new Cell((Value(order, "askedBy") == "machine" ? "Sent, machine asked" : "Sent and confirmed") + time, Theme.Good);
+                case "results": return new Cell((done < codes ? done + " of " + codes + " results received" : "Results received") + time, Theme.Good);
+                case "no_tests": return new Cell("No tests found for this tube", Theme.Warn);
+                default:
+                    var tries = Value(order, "tries");
+                    return new Cell("Not sent: " + Reason(Value(order, "problem")) + (tries == "1" ? "" : " (" + tries + " tries)"), Theme.Bad);
+            }
+        }
+
+        static Cell[] OrderLine(IDictionary<string, object> order)
+        {
+            var names = string.Join(", ", (object[])order["names"]);
+            var codes = string.Join(", ", (object[])order["codes"]);
+            return new[]
+            {
+                new Cell(Moment(Value(order, "at"))), new Cell(Value(order, "machine")), new Cell(Value(order, "tube")),
+                new Cell(names == "" ? codes == "" ? "–" : "Codes " + codes : names + " (" + codes + ")"), Outcome(order),
+            };
+        }
+
+        static Cell[] LogLine(string line)
+        {
+            var parts = line.Split(new[] { ' ' }, 3);
+            var at = Moment(parts[0]);
+            if (parts.Length < 3 || at == "") return new[] { new Cell(""), new Cell(line) };
+            var ink = parts[1] == "ERROR" ? Theme.Bad : parts[1] == "WARN" ? Theme.Warn : Theme.Ink;
+            return new[] { new Cell(at), new Cell((parts[1] == "INFO" ? "" : "Problem: ") + parts[2], ink) };
+        }
+
+        void ShowActivity()
+        {
+            activity.Show(bridge.Orders().Select(OrderLine).ToList(), bridge.LogLines(150).Select(LogLine).ToList());
         }
 
         static string[] Describe(IDictionary<string, object> a)
         {
             var last = When(Value(a, "lastMessageAt"));
             var problem = Value(a, "problem");
-            var state = problem != "" ? "Port problem" : Connection(Value(a, "linkState"), Value(a, "mode"));
+            var state = problem != "" ? "Port problem" : Connection(Value(a, "linkState"), Value(a, "contact"));
+            if (problem == "" && state == "Not answering") problem = "The port is open but the machine does not reply. Check Host Communication on the machine, the cable, and the speed and parity.";
             if (problem == "" && Value(a, "discarded") != "0") problem = Value(a, "discarded") + " message(s) missed";
-            return new[] { Value(a, "name"), Value(a, "port"), Doing(Value(a, "mode")), state, last == null ? "None yet" : last.Value.ToString("d MMM h:mm tt"), problem };
+            return new[] { Value(a, "name"), Value(a, "port"), Doing(Value(a, "mode")), state, last == null ? "None yet" : last.Value.ToString("d MMM h:mm tt"), problem, Ago(Value(a, "heardAt")), Ago(Value(a, "lastOrderAt")) };
         }
     }
 }

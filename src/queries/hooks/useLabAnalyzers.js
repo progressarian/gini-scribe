@@ -121,6 +121,7 @@ export const analyzerCodesCsvUrl = (modelId) => `${BASE}/models/${modelId}/codes
 const REVIEW = "/api/lab-analyzer-review";
 export const LAB_REVIEW_KEY = ["lab-analyzer-review"];
 const REVIEW_REFRESH_MS = 15000;
+const SENDS_REFRESH_MS = 5000;
 
 export function useAnalyzerReview({ enabled = true } = {}) {
   return useQuery({
@@ -136,7 +137,7 @@ export function useAnalyzerBench({ enabled = true } = {}) {
     queryKey: [...LAB_REVIEW_KEY, "status"],
     queryFn: async () => (await api.get(`${REVIEW}/status`)).data,
     enabled,
-    refetchInterval: LIVE_REFRESH_MS,
+    refetchInterval: REVIEW_REFRESH_MS,
   });
 }
 
@@ -173,6 +174,19 @@ export function useAnalyzerScans({ analyzerId, date }) {
   });
 }
 
+export function useAnalyzerSends({ analyzerId, date }) {
+  return useQuery({
+    queryKey: [...LAB_REVIEW_KEY, "sends", analyzerId || "all", date],
+    queryFn: async () =>
+      (
+        await api.get(`${REVIEW}/sends`, {
+          params: { date, ...(analyzerId ? { analyzer: analyzerId } : {}) },
+        })
+      ).data,
+    refetchInterval: SENDS_REFRESH_MS,
+  });
+}
+
 export function useAnalyzerTesting({ analyzerId, date }) {
   return useQuery({
     queryKey: [...LAB_REVIEW_KEY, "testing", analyzerId || "all", date],
@@ -197,6 +211,9 @@ function useReviewWrite(request) {
     },
   });
 }
+
+export const useSendOrderAgain = () =>
+  useReviewWrite((id) => api.post(`${REVIEW}/sends/${id}/again`));
 
 export const useVerifyAnalyzerResults = () =>
   useReviewWrite(({ ids, overrideReason }) =>

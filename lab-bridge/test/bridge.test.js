@@ -79,10 +79,11 @@ async function rig(
 
 test("a heard result reaches Scribe once, marked as listen only", async (t) => {
   const { scribe, opened, log, start } = await rig(t);
-  await start();
+  const bridge = await start();
   assert.equal(opened[0].listenOnly, true);
   opened[0].stream.write(TRANSFER);
   await until(() => scribe.state.results.size === 1);
+  await until(() => bridge.outbox.counts().pending === 0);
   opened[0].stream.write(TRANSFER);
   await until(() => scribe.state.posts === 2);
   assert.equal(scribe.state.results.size, 1);
@@ -192,8 +193,7 @@ test("only a refusal from Scribe itself is final, and it does not block other re
   scribe.state.fail = (body) => answers[body.idempotencyKey];
   for (const key of [...Object.keys(answers), "good-1234"]) outbox.add({ idempotencyKey: key });
   await until(() => scribe.state.results.has("good-1234"));
-  await until(() => outbox.counts().dead === 1);
-  assert.equal(outbox.counts().pending, 2);
+  await until(() => outbox.counts().dead === 1 && outbox.counts().pending === 2);
   scribe.state.fail = null;
   await until(() => outbox.counts().pending === 0);
   assert.equal(outbox.counts().dead, 1);

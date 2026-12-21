@@ -356,9 +356,12 @@ function AnalyzerRow({ analyzer, bridges, models, onToggle }) {
       <td data-label="Link">
         {live ? (
           <>
-            <span className={`bill-status disc-status--${linkTone(analyzer.linkState)}`}>
-              {linkLabel(analyzer.linkState)}
+            <span className={`bill-status disc-status--${linkTone(analyzer)}`}>
+              {linkLabel(analyzer)}
             </span>
+            {analyzer.contact ? (
+              <div className="flow-muted">Last answered: {seenText(analyzer.heardAt)}</div>
+            ) : null}
             <div className="flow-muted">Last message: {seenText(analyzer.lastSeenAt)}</div>
           </>
         ) : (

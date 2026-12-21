@@ -35,6 +35,7 @@ import {
   prepareSamples,
   recordPrint,
 } from "../services/labLabels/samples.js";
+import { queuePrintedOrders } from "../services/labBridge/orderSends.js";
 import { previewSheet, renderLabelPdf } from "../services/labLabels/labelPdf.js";
 
 const router = express.Router();
@@ -204,16 +205,18 @@ router.post(
   validate(labLabelPrintSchema),
   async (req, res) => {
     try {
-      const { pdf, caseNo } = await inTransaction(async (client) => {
+      const { pdf, caseNo, sampleIds } = await inTransaction(async (client) => {
         const printed = await recordPrint(req.body, actor(req), client);
         const settings = await readLabelSettings(client);
         const sheet = await labelSheetData(printed.sampleIds, client);
         const copiesById = new Map(req.body.samples.map((sample) => [sample.id, sample.copies]));
         return {
           caseNo: printed.caseNo,
+          sampleIds: printed.sampleIds,
           pdf: await renderLabelPdf({ settings, sheet, copiesById }),
         };
       });
+      await queuePrintedOrders(sampleIds, actor(req));
       sendPdf(res, pdf, `labels-${caseNo}.pdf`);
     } catch (e) {
       handleError(res, e, "Sample label print");

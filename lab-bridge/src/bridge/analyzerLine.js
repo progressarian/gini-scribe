@@ -1,4 +1,4 @@
-import { AstmLink, ROLE } from "../astm/link.js";
+import { AstmLink, LinkError, ROLE } from "../astm/link.js";
 import { AstmTap } from "../astm/tap.js";
 import { MESSAGE_KIND, createDriver } from "../drivers/index.js";
 import { HostSession } from "../host/session.js";
@@ -11,12 +11,16 @@ export const MODE = Object.freeze({
   HOST_QUERY: "host_query",
 });
 
+export const CONTACT = Object.freeze({ NONE: "none", TALKING: "talking", SILENT: "silent" });
+
 export class AnalyzerLine {
   constructor({
     analyzer,
     lookupOrder,
     onSamples,
     onUnreadable = () => {},
+    onAnswer = () => {},
+    onContact = () => {},
     log,
     open = openTransport,
     minRetryMs = 5000,
@@ -25,6 +29,7 @@ export class AnalyzerLine {
     replyMarginMs = 2000,
     noiseLogEveryMs = 60000,
     tapIdleMs,
+    padTubeNumber = true,
     serial,
     protocol = {},
   }) {
@@ -33,6 +38,8 @@ export class AnalyzerLine {
     this.lookupOrder = lookupOrder;
     this.onSamples = onSamples;
     this.onUnreadable = onUnreadable;
+    this.onAnswer = onAnswer;
+    this.onContact = onContact;
     this.log = log;
     this.open = open;
     this.minRetryMs = minRetryMs;
@@ -42,10 +49,14 @@ export class AnalyzerLine {
     this.replyMarginMs = replyMarginMs;
     this.noiseLogEveryMs = noiseLogEveryMs;
     this.tapIdleMs = tapIdleMs;
+    this.padTubeNumber = padTubeNumber;
     this.serial = serial;
     this.protocol = protocol;
     this.linkState = "disconnected";
     this.lastMessageAt = null;
+    this.lastOrderAt = null;
+    this.contact = CONTACT.NONE;
+    this.heardAt = null;
     this.discarded = 0;
     this.problem = null;
     this.link = null;
@@ -95,6 +106,20 @@ export class AnalyzerLine {
     this.retryMs = Math.min(this.retryMs * 2, this.maxRetryMs);
   }
 
+  heard() {
+    this.heardAt = new Date().toISOString();
+    this.setContact(CONTACT.TALKING);
+  }
+
+  setContact(contact) {
+    if (this.contact === contact) return;
+    this.contact = contact;
+    if (contact === CONTACT.TALKING)
+      this.log.info(`${this.analyzer.name}: the machine is answering`);
+    else this.log.warn(`${this.analyzer.name}: the machine does not answer`);
+    this.onContact();
+  }
+
   attach(stream) {
     const link = this.listenOnly ? this.tap(stream) : this.converse(stream);
     this.link = link;
@@ -104,7 +129,12 @@ export class AnalyzerLine {
       this.log.warn(`${this.analyzer.name}: a message was dropped, ${reason}`);
       this.onUnreadable(records, reason);
     });
+    link.on("heard", () => this.heard());
+    link.on("send-failed", ({ code }) => {
+      if (code === "no-response") this.setContact(CONTACT.SILENT);
+    });
     link.on("message", () => {
+      this.heard();
       this.lastMessageAt = new Date().toISOString();
       this.linkState = "connected";
     });
@@ -153,10 +183,34 @@ export class AnalyzerLine {
       onResults: async (samples, records) => this.onSamples(samples, records),
     });
     session.on("error", (error, records) => this.failed(error, records));
+    session.on("answered", (answer) => {
+      if (answer.tests.length) this.lastOrderAt = new Date().toISOString();
+      this.onAnswer(answer);
+    });
+    session.on("answer-failed", (answer) => this.onAnswer(answer));
     session.on("lookup-failed", ({ error }) =>
       this.log.warn(`${this.analyzer.name}: order lookup failed: ${error.message}`),
     );
     return link;
+  }
+
+  async sendOrder({ accession, specimen, tests }) {
+    if (this.analyzer.mode !== MODE.HOST_QUERY || !this.link) {
+      throw new LinkError("closed", `${this.analyzer.line.port} is not open for orders`);
+    }
+    if (!this.driver.buildOrderDownload) {
+      throw new Error(`the ${this.analyzer.model.driver} driver cannot send orders`);
+    }
+    await this.link.send(
+      this.driver.buildOrderDownload({
+        modelCode: this.analyzer.model.code,
+        sampleId: accession,
+        specimen,
+        tests,
+        padSampleId: this.padTubeNumber,
+      }),
+    );
+    this.lastOrderAt = new Date().toISOString();
   }
 
   failed(error, records) {
@@ -183,6 +237,8 @@ export class AnalyzerLine {
       id: this.analyzer.id,
       linkState: this.linkState,
       lastMessageAt: this.lastMessageAt,
+      contact: this.contact,
+      heardAt: this.heardAt,
       discarded: this.discarded,
     };
   }

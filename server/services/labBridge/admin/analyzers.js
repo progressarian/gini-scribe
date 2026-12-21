@@ -31,6 +31,8 @@ const shape = (row) => ({
   mode: row.mode,
   isActive: row.is_active,
   linkState: row.link_state,
+  contact: row.contact?.state ?? null,
+  heardAt: row.contact?.heardAt ?? null,
   lastSeenAt: row.last_seen_at,
   pendingResults: row.pending_results === undefined ? undefined : Number(row.pending_results),
   updatedAt: row.updated_at,
@@ -55,7 +57,7 @@ const auditView = (row) => ({
 
 const SELECT = `
   SELECT a.*, b.name AS bridge_name, m.name AS model_name, m.code AS model_code,
-         m.supports_host_query,
+         m.supports_host_query, b.heartbeat->'contact'->a.id::text AS contact,
          (SELECT count(*) FROM lab_analyzer_results r
            WHERE r.analyzer_id = a.id AND r.status IN ('pending', 'unmatched')) AS pending_results
     FROM lab_analyzers a

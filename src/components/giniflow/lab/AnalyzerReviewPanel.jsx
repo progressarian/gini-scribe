@@ -12,7 +12,9 @@ import {
 } from "../../../queries/hooks/useLabAnalyzers";
 import { ANALYZER_MODE, MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
+import { linkLabel, linkWorks } from "../../labAnalyzers/display";
 import AnalyzerScansView from "./AnalyzerScansView";
+import AnalyzerSendsView from "./AnalyzerSendsView";
 import AnalyzerTestingView from "./AnalyzerTestingView";
 import LinkTubeDialog from "./LinkTubeDialog";
 import { istToday, time, valueText } from "./analyzerDisplay";
@@ -36,14 +38,6 @@ const INSTRUMENT_FLAG = {
 
 const cautionOf = (result) =>
   ["W", ">"].includes(result.instrumentFlag) ? INSTRUMENT_FLAG[result.instrumentFlag].label : null;
-
-const LINK = {
-  connected: "Connected",
-  listening: "Waiting for analyzer",
-  disconnected: "Disconnected",
-  error: "Line error",
-  off: "Line closed",
-};
 
 const errorOf = (e, fallback) => e?.response?.data?.error || fallback;
 
@@ -351,14 +345,21 @@ function BenchStatus() {
     <ul className="arv-bench" aria-label="Analyzer connections">
       {bench.map((a) => {
         const listening = a.mode === ANALYZER_MODE.LISTEN;
-        const ok =
-          a.bridgeOnline &&
-          (a.linkState === "connected" || (listening && a.linkState === "listening"));
-        const state = listening && ok ? "Listening only (testing)" : LINK[a.linkState];
+        const ok = a.bridgeOnline && (linkWorks(a) || (listening && a.linkState === "listening"));
+        const state = listening && ok ? "Listening only (testing)" : linkLabel(a);
         return (
           <li key={a.id} className={ok ? "arv-bench--ok" : "arv-bench--bad"}>
             <strong>{a.name}</strong>
-            <span>{a.bridgeOnline ? state || "No report yet" : `${a.bridgeName} offline`}</span>
+            <span>{a.bridgeOnline ? state : `${a.bridgeName} offline`}</span>
+            {a.contact ? (
+              <span className="arv-muted">
+                Machine last answered:{" "}
+                {a.heardAt ? time(a.heardAt) : "not since the bridge started"}
+              </span>
+            ) : null}
+            {a.lastOrderAt ? (
+              <span className="arv-muted">Tests last sent: {time(a.lastOrderAt)}</span>
+            ) : null}
             <span className="arv-muted">Last result: {time(a.lastMessageAt)}</span>
             {a.unsent ? <span className="arv-alarm">{a.unsent} could not be sent</span> : null}
             {a.qcToday === 0 && !listening ? (
@@ -555,6 +556,15 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         <button
           type="button"
           role="tab"
+          aria-selected={mode === "sends"}
+          className={`st-tab${mode === "sends" ? " on" : ""}`}
+          onClick={() => setMode("sends")}
+        >
+          Orders sent
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={mode === "scans"}
           className={`st-tab${mode === "scans" ? " on" : ""}`}
           onClick={() => setMode("scans")}
@@ -582,6 +592,8 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       </div>
       {mode === "testing" ? (
         <AnalyzerTestingView busy={busy} onRetry={onRetry} />
+      ) : mode === "sends" ? (
+        <AnalyzerSendsView onToast={onToast} />
       ) : mode === "scans" ? (
         <AnalyzerScansView />
       ) : mode === "qc" ? (

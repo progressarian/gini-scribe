@@ -20,7 +20,7 @@ export const ANALYZER_MODE_OPTIONS = Object.freeze([
   {
     value: ANALYZER_MODE.HOST_QUERY,
     label: "Host query",
-    hint: "The analyzer reads the barcode and asks Scribe what to run",
+    hint: "Printing a label sends the order to a cobas analyzer. Any analyzer can also read the barcode and ask Scribe what to run",
   },
 ]);
 
@@ -46,6 +46,12 @@ export const LINK_STATES = Object.freeze([
   "error",
   "off",
 ]);
+
+export const MACHINE_CONTACT = Object.freeze({
+  NONE: "none",
+  TALKING: "talking",
+  SILENT: "silent",
+});
 
 export const RESULT_STATUS = Object.freeze({
   PENDING: "pending",
@@ -86,6 +92,34 @@ export const MATCH_METHOD_LABELS = Object.freeze({
   [MATCH_METHOD.CASE_NO]: "Matched by case number",
   [MATCH_METHOD.FILE_NO]: "Matched by file number",
   [MATCH_METHOD.MANUAL]: "Linked by hand",
+});
+
+export const ORDER_SEND_DRIVERS = Object.freeze(["cobas"]);
+
+export const SPECIMEN = Object.freeze({ SERUM: "serum", URINE: "urine", UNKNOWN: "unknown" });
+
+const SPECIMEN_BY_SUFFIX = {
+  U: SPECIMEN.URINE,
+  W: SPECIMEN.UNKNOWN,
+  OTHER: SPECIMEN.UNKNOWN,
+};
+
+export const specimenOf = (suffix) => SPECIMEN_BY_SUFFIX[suffix] ?? SPECIMEN.SERUM;
+
+export const ORDER_SEND_STATUS = Object.freeze({
+  WAITING: "waiting",
+  SENT: "sent",
+  FAILED: "failed",
+  EXPIRED: "expired",
+  CANCELLED: "cancelled",
+});
+
+export const ORDER_SEND_PROBLEM = Object.freeze({
+  NO_ANSWER: "no_answer",
+  BUSY: "busy",
+  REFUSED: "refused",
+  PORT_CLOSED: "port_closed",
+  OTHER: "other",
 });
 
 const FILE_NO_IN_BARCODE = /P_(\d{1,12})(?:[-_ ]([A-Za-z]{1,4}))?/i;

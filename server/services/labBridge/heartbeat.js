@@ -13,6 +13,10 @@ export async function recordHeartbeat(bridgeId, beat, db = pool) {
       {
         configVersion: beat.configVersion,
         outbox: beat.outbox ?? null,
+        takesOrders: beat.takesOrders,
+        contact: Object.fromEntries(
+          beat.analyzers.map((a) => [a.id, { state: a.contact, heardAt: a.heardAt }]),
+        ),
         discarded: Object.fromEntries(beat.analyzers.map((a) => [a.id, a.discarded])),
       },
     ],
