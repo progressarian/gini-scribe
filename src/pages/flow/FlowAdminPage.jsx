@@ -14,6 +14,7 @@ import {
 import JourneyTemplateEditor from "../../components/flow/JourneyTemplateEditor";
 import MachineSettings from "../../components/flow/MachineSettings";
 import FollowUpLimitsSettings from "../../components/flow/FollowUpLimitsSettings";
+import HomeCollectionLimitsSettings from "../../components/flow/HomeCollectionLimitsSettings";
 import {
   useGiniflowFloorSettings,
   useSetGiniflowFloorSetting,
@@ -242,6 +243,8 @@ export default function FlowAdminPage() {
         </div>
 
         <FollowUpLimitsSettings />
+
+        <HomeCollectionLimitsSettings />
 
         <div className="fset__grid">
           {/* Benchmarks — add / edit / delete */}

@@ -8,6 +8,7 @@
 import pool from "../../config/db.js";
 import { isOffDay } from "../../../shared/followUp.js";
 import { logAppointmentEvent } from "../appointmentHistory.js";
+import { assertAppHomeRoom, homeCollectionFullDays } from "../giniflow/homeCollectionLoad.js";
 import { setCollectionDate } from "../giniflow/homeCollectionPlan.js";
 import { offDaysFor } from "../slots/profileRules.js";
 import { indiaToday } from "../billing/categoryResolver.js";
@@ -122,6 +123,7 @@ export async function createDateRequest(patientId, { kind, date }, db = pool) {
   if (!KINDS.includes(kind)) throw fail(400, "Unknown request type.");
   const target = await currentTarget(patientId, kind, db);
   await checkRequestedDate(target, date, db);
+  if (target.collection === "home") await assertAppHomeRoom({ date, patientId }, db);
   const client = await db.connect();
   try {
     await client.query("BEGIN");
@@ -180,7 +182,7 @@ const visitConfirmation = (patientId, next, db) =>
 // patient's card instead of resurfacing an older answer.
 export async function latestForPatient(patientId, db = pool) {
   const next = await nextVisitFor(patientId, db).catch(() => null);
-  const [{ rows }, offDays, confirmation] = await Promise.all([
+  const [{ rows }, offDays, confirmation, fullDays] = await Promise.all([
     db.query(
       `SELECT DISTINCT ON (kind) ${PATIENT_COLUMNS}
          FROM app_date_requests
@@ -190,12 +192,14 @@ export async function latestForPatient(patientId, db = pool) {
     ),
     visitOffDays(next, db).catch(() => ({ weekdays: [0], open_dates: [] })),
     visitConfirmation(patientId, next, db),
+    homeCollectionFullDays(db).catch(() => []),
   ]);
   return {
     visit: rows.find((r) => r.kind === "visit") ?? null,
     lab: rows.find((r) => r.kind === "lab") ?? null,
     visit_off_days: offDays,
     visit_confirmation: confirmation,
+    home_collection_full_days: fullDays,
   };
 }
 

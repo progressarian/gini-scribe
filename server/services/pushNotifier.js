@@ -1,32 +1,7 @@
 import { messagesRefused } from "./compliance/consents.js";
 import pool from "../config/db.js";
 import { isPatientBlocked } from "./patientBlockGuard.js";
-
-let firebaseAdmin = null;
-let initAttempted = false;
-
-async function getAdmin() {
-  if (initAttempted) return firebaseAdmin;
-  initAttempted = true;
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) {
-    console.log("[pushNotifier] FIREBASE_SERVICE_ACCOUNT not set — push disabled");
-    return null;
-  }
-  try {
-    const mod = await import("firebase-admin");
-    const admin = mod.default || mod;
-    if (!admin.apps?.length) {
-      const creds = JSON.parse(raw);
-      admin.initializeApp({ credential: admin.credential.cert(creds) });
-    }
-    firebaseAdmin = admin;
-    return admin;
-  } catch (e) {
-    console.warn("[pushNotifier] init failed:", e.message);
-    return null;
-  }
-}
+import { sendFirebase } from "./firebaseMessaging.js";
 
 async function fetchTokens(patientId) {
   const { rows } = await pool.query(
@@ -41,7 +16,7 @@ async function pruneToken(token) {
 }
 
 // Two kinds of token share patient_push_tokens: native FCM tokens (sent via
-// firebase-admin, needs FIREBASE_SERVICE_ACCOUNT) and Expo push tokens from the
+// firebaseMessaging.js, needs FIREBASE_SERVICE_ACCOUNT) and Expo push tokens from the
 // myhealthgenie app (sent via Expo's push API, which holds the FCM/APNs creds
 // on EAS — no server secret needed). The column keeps its fcm_token name.
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
@@ -88,36 +63,17 @@ async function sendViaExpo(tokens, { title, body, data }) {
   return sent;
 }
 
-async function sendViaFirebase(admin, tokens, { title, body, data }) {
-  const stringData = Object.fromEntries(
-    Object.entries(data).map(([k, v]) => [k, v == null ? "" : String(v)]),
-  );
-  const messaging = admin.messaging();
-  let sent = 0;
-  await Promise.all(
-    tokens.map(async (token) => {
-      try {
-        await messaging.send({
-          token,
-          notification: { title, body },
-          data: stringData,
-        });
-        sent += 1;
-      } catch (e) {
-        const code = e?.errorInfo?.code || e?.code || "";
-        if (
-          code.includes("registration-token-not-registered") ||
-          code.includes("invalid-argument")
-        ) {
-          await pruneToken(token).catch(() => {});
-        } else {
-          console.warn("[pushNotifier] send failed:", code || e.message);
-        }
-      }
-    }),
-  );
+async function sendViaFirebase(tokens, payload) {
+  const { sent, dead } = await sendFirebase(tokens, payload);
+  await Promise.all(dead.map((token) => pruneToken(token).catch(() => {})));
   return sent;
 }
+
+const settled = (send, label) =>
+  send.catch((e) => {
+    console.warn(`[pushNotifier] ${label} failed:`, e.message);
+    return 0;
+  });
 
 export async function sendToPatient(patientId, { title, body, data = {} }) {
   if (!patientId) return { sent: 0, skipped: true };
@@ -127,11 +83,11 @@ export async function sendToPatient(patientId, { title, body, data = {} }) {
   if (tokens.length === 0) return { sent: 0, skipped: true, reason: "no-tokens" };
   const expo = tokens.filter(isExpoToken);
   const native = tokens.filter((t) => !isExpoToken(t));
-  const admin = native.length ? await getAdmin() : null;
-  const sent =
-    (await sendViaExpo(expo, { title, body, data })) +
-    (admin ? await sendViaFirebase(admin, native, { title, body, data }) : 0);
-  return { sent };
+  const counts = await Promise.all([
+    settled(sendViaExpo(expo, { title, body, data }), "expo push"),
+    settled(sendViaFirebase(native, { title, body, data }), "firebase push"),
+  ]);
+  return { sent: counts[0] + counts[1] };
 }
 
 export async function sendDoseDecisionNotification(patientId, payload) {

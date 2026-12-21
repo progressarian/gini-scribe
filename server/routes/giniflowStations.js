@@ -49,6 +49,7 @@ import {
   giniflowArrivalBillSchema,
   giniflowReportReviewSchema,
   homeSampleRecordSchema,
+  homeCollectionLimitsSchema,
   homePlanCollectedSchema,
   homePlanDateSchema,
   homePlanPatchSchema,
@@ -370,6 +371,11 @@ import {
   getAllFollowUpLimits,
   setFollowUpLimits,
 } from "../services/giniflow/followUpLoad.js";
+import {
+  getHomeCollectionLimits,
+  homeCollectionLoad,
+  setHomeCollectionLimits,
+} from "../services/giniflow/homeCollectionLoad.js";
 import { machinesForStation } from "../../shared/machineStages.js";
 import { LAB_ROOMS } from "../../shared/labStages.js";
 import {
@@ -844,6 +850,38 @@ router.get("/giniflow/follow-up-load", async (req, res) => {
     );
   } catch (e) {
     followUpError(res, e, "Gini Flow follow-up load");
+  }
+});
+
+router.get("/giniflow/home-collection-limits", requireCapability(CAP.ADMIN), async (_req, res) => {
+  try {
+    res.json({ limits: await getHomeCollectionLimits({ refresh: true }) });
+  } catch (e) {
+    followUpError(res, e, "Home collection limits");
+  }
+});
+
+router.put(
+  "/giniflow/home-collection-limits",
+  requireCapability(CAP.ADMIN),
+  validate(homeCollectionLimitsSchema),
+  async (req, res) => {
+    try {
+      res.json({
+        limits: await setHomeCollectionLimits(req.body, req.doctor?.doctor_id ?? null),
+      });
+    } catch (e) {
+      followUpError(res, e, "Home collection limits update");
+    }
+  },
+);
+
+router.get("/giniflow/home-collection-load", async (req, res) => {
+  try {
+    const { from, to, patientId } = req.query;
+    res.json(await homeCollectionLoad({ from, to, patientId }));
+  } catch (e) {
+    followUpError(res, e, "Home collection load");
   }
 });
 

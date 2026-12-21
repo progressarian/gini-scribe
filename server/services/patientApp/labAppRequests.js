@@ -147,9 +147,10 @@ export async function rejectLabAppRequest(id, actor, note, db = pool) {
   if (!rows.length) throw fail(409, "This request has already been answered.");
 }
 
-export async function countPendingLab(db = pool) {
+export async function countPendingHomeLab(db = pool) {
   const { rows } = await db.query(
-    `SELECT COUNT(*)::int AS n FROM lab_test_requests WHERE status = 'pending'`,
+    `SELECT COUNT(*)::int AS n FROM lab_test_requests
+      WHERE status = 'pending' AND collection_type = 'home'`,
   );
   return rows[0].n;
 }

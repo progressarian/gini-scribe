@@ -23,13 +23,24 @@ const rangeText = (from, to) =>
 const optionLabel = (field, value) =>
   field.options.find((o) => String(o.value) === String(value))?.label ?? value;
 
+const NAMES = { search: "Search patients", filters: "Filters", chips: "Filters in use" };
+
 // Search, one Filters button and a chip for everything narrowing the list. The
 // filters sit in the popup, so the chips are what tells staff why a request
 // they expect is not on screen. The first field (the status) always has a chip:
 // the list never opens on "all".
 //
 // A field is { key, label, options } or, for a date range, { label, range: [from, to] }.
-export default function RequestToolbar({ fields, values, defaults, onChange, q, onSearch, count }) {
+export default function RequestToolbar({
+  fields,
+  values,
+  defaults,
+  onChange,
+  q,
+  onSearch,
+  count,
+  names = NAMES,
+}) {
   const [draft, setDraft] = useState(values);
   useEffect(() => setDraft(values), [values]);
   const setDraftKey = (key) => (value) => setDraft((d) => ({ ...d, [key]: value || "" }));
@@ -52,12 +63,13 @@ export default function RequestToolbar({ fields, values, defaults, onChange, q, 
           alwaysOpen
           value={q}
           onChange={onSearch}
-          label="Search patients"
+          label={names.search}
           placeholder="Search name, file no or phone"
         />
       </div>
       <FilterPopover
         activeCount={active.length}
+        label={names.filters}
         title="Filter requests"
         onApply={() => onChange(draft)}
         onReset={() => setDraft(defaults)}
@@ -100,7 +112,7 @@ export default function RequestToolbar({ fields, values, defaults, onChange, q, 
           ),
         )}
       </FilterPopover>
-      <ul className="dcr-chips" aria-label="Filters in use">
+      <ul className="dcr-chips" aria-label={names.chips}>
         {fields
           .filter((field, i) => i === 0 || changed(field))
           .map((field) => {

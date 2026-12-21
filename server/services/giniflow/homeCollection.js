@@ -1,8 +1,13 @@
 import pool from "../../config/db.js";
+import { latestPlan } from "../ghmDayWindow.js";
 
 export const SITES = ["home", "ghm"];
 export const HOME_REQUEST_DAYS = 7;
 const CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+export const HOME_PLAN_DATE_JOIN = `CROSS JOIN LATERAL (
+  SELECT COALESCE(${latestPlan("date")}, a.appointment_date)::date AS plan_date
+) pd`;
 
 export const HOME_COLLECTION_SQL = (v) => `COALESCE(${v}.lab_site = 'home', (
   EXISTS (

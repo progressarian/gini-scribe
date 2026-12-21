@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Plus, Pencil, Search } from "lucide-react";
 import StationDateFilter from "../StationDateFilter";
-import DatePicker from "../../DatePicker.jsx";
+import HomeCollectionDatePicker from "../HomeCollectionDatePicker.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
 import ToggleSwitch from "../../ui/ToggleSwitch";
 import { longDay } from "../../billing/counter/CounterDate";
@@ -255,12 +255,11 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
       </td>
       <td role="cell" data-label="Patient prefers" className="hp-col-date">
         <div>
-          <DatePicker
+          <HomeCollectionDatePicker
             value={day(row.home_collection_date)}
-            minDate={today}
-            disabled={collected || refused}
-            placeholder="Not set"
-            ariaLabel={`Collection date the patient asked for, ${row.name}`}
+            patientId={row.patient_id}
+            disabled={collected || refused || busy}
+            label={`Collection date the patient asked for, ${row.name}`}
             onChange={(value) => actions.prefer(row, value || null)}
           />
           {row.home_collection_date && row.home_collection_date_by ? (

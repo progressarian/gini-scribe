@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
 import { countPending } from "../patientApp/dateRequests.js";
+import { countPendingHomeLab } from "../patientApp/labAppRequests.js";
 import { countWaiting } from "../patientApp/serviceRequests.js";
 
 const WAITING_SQL = `
@@ -20,6 +21,14 @@ async function dateChangesWaiting(who, db) {
   return countPending(kinds, db).catch(() => 0);
 }
 
+async function appBookingsWaiting(db) {
+  const counts = await Promise.all([
+    countWaiting(["desk"], db).catch(() => 0),
+    countPendingHomeLab(db),
+  ]);
+  return counts.reduce((sum, n) => sum + n, 0);
+}
+
 export async function approvalsWaiting(who, db = pool) {
   const { rows } = await db.query(WAITING_SQL);
   return {
@@ -29,9 +38,8 @@ export async function approvalsWaiting(who, db = pool) {
       : null,
     reportReleases: hasCapability(who, CAP.LAB_REPORT_RELEASE_DECIDE) ? rows[0].releases : null,
     dateChanges: await dateChangesWaiting(who, db),
-    // Before the app_service_requests migration runs, the inbox still loads.
     serviceRequests: hasCapability(who, CAP.APP_DATE_VISIT_DECIDE)
-      ? await countWaiting(["desk"], db).catch(() => 0)
+      ? await appBookingsWaiting(db)
       : null,
   };
 }

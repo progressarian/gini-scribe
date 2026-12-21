@@ -2,23 +2,18 @@ import { useId } from "react";
 import { ServicePrice } from "./RequestPrice";
 import Dropdown from "../ui/Dropdown";
 import OptionCards from "../ui/OptionCards";
+import LoadDatePicker from "../giniflow/LoadDatePicker.jsx";
 import {
   ARRIVAL_TIME_RANGES,
+  patientSlotOption,
   slotOptions,
-  slotReason,
   useDayAvailability,
   useSlotCatalog,
 } from "../../lib/slotAvailability.js";
-import { capacityNote } from "../../../shared/slotCapacity.js";
+import { bookingMonthQuery } from "../../queries/hooks/useBookingMonth.js";
 import "./BookRequestForm.css";
 
 const NOTE_MAX = 300;
-
-const slotBadge = (s) => {
-  if (!s.available) return { badge: slotReason(s), badgeTone: "high" };
-  const note = capacityNote(s);
-  return note ? { badge: note, badgeTone: note.includes("full") ? "mid" : "low" } : {};
-};
 
 export default function BookRequestForm({
   request,
@@ -27,6 +22,9 @@ export default function BookRequestForm({
   doctors,
   visitTypes,
   longDate,
+  today,
+  lastDate,
+  hint,
   error,
   lab = false,
 }) {
@@ -35,26 +33,37 @@ export default function BookRequestForm({
   const slotId = `${uid}-slot`;
   const noteId = `${uid}-note`;
   const catalog = useSlotCatalog();
-  const slots = useDayAvailability(lab ? "" : booking.doctor_name, request.requested_date, {
+  const slots = useDayAvailability(lab ? "" : booking.doctor_name, booking.date, {
     fileNo: request.file_no,
     visitType: booking.visit_type,
   });
   const set = (patch) => onChange((b) => ({ ...b, ...patch }));
 
   const doctorOptions = [
-    { value: "", label: `No doctor — book as "${request.service_name}"` },
+    {
+      value: "",
+      label:
+        request.category === "doctor"
+          ? "Choose a doctor"
+          : `No doctor — book as "${request.service_name}"`,
+    },
     ...doctors.map((d) => ({ value: d, label: d })),
   ];
   const slotChoices = slotOptions(slots, catalog.length ? catalog : ARRIVAL_TIME_RANGES);
   const slotList = [
-    { value: "", label: "No slot yet — settle it on the call" },
-    ...slotChoices.map((s) => ({
-      value: s.slot_label,
-      label: s.slot_label,
-      disabled: !s.available,
-      ...slotBadge(s),
-    })),
+    { value: "", label: "— No time given" },
+    ...slotChoices.map((s) => patientSlotOption(s, "")),
   ];
+  const needsDoctor = request.category === "doctor";
+  const optional = needsDoctor ? null : <span className="brf-optional">optional</span>;
+  const loadQuery = (range) =>
+    bookingMonthQuery({
+      ...range,
+      doctor: booking.doctor_name,
+      fileNo: request.file_no,
+      patientId: request.patient_id,
+      visitType: booking.visit_type,
+    });
   const slotKnown = slotList.some((o) => o.value === booking.time_slot);
 
   return (
@@ -98,15 +107,15 @@ export default function BookRequestForm({
       <p className="brf-hint">
         {lab
           ? "The patient sees it as accepted in the app. It is not booked on /ghm."
-          : "Books it on /ghm for the day the patient asked for. Fill in what you know; the rest can be settled when you call."}
+          : "The patient gets this doctor, date and time in the app. It is booked on /ghm only when they accept. The slot is not held while you wait."}
       </p>
 
       {!lab && (
         <>
           <div className="brf-grid">
-            <div className="brf-field">
+            <div className="brf-field brf-field--wide">
               <label htmlFor={doctorId} id={`${doctorId}-label`}>
-                Doctor <span className="brf-optional">optional</span>
+                Doctor {optional}
               </label>
               <Dropdown
                 id={doctorId}
@@ -118,8 +127,32 @@ export default function BookRequestForm({
             </div>
 
             <div className="brf-field">
+              <span className="brf-label">Date</span>
+              <div className="brf-date">
+                <LoadDatePicker
+                  value={booking.date}
+                  label="Booking date"
+                  noun="booking"
+                  announce={false}
+                  clearable={false}
+                  minDate={today}
+                  maxDate={lastDate}
+                  caption="Booked / total places per day"
+                  heading={booking.doctor_name || "Clinic follow-ups booked"}
+                  loadQuery={loadQuery}
+                  onChange={(date) => set({ date, time_slot: "" })}
+                />
+              </div>
+              <small className="brf-help">
+                {booking.date && booking.date !== request.requested_date
+                  ? `Patient asked for ${longDate(request.requested_date)}`
+                  : "Open the calendar to see how full each day is"}
+              </small>
+            </div>
+
+            <div className="brf-field">
               <label htmlFor={slotId} id={`${slotId}-label`}>
-                Time slot <span className="brf-optional">optional</span>
+                Time slot {optional}
               </label>
               <Dropdown
                 id={slotId}
@@ -131,9 +164,9 @@ export default function BookRequestForm({
               <small className="brf-help">
                 {booking.doctor_name
                   ? slots
-                    ? `${booking.doctor_name}'s day on ${longDate(request.requested_date)}`
-                    : "Availability not found for this doctor — all slots shown"
-                  : "Pick a doctor to see who has room that day"}
+                    ? "Booked / total for this patient's type"
+                    : "Availability not found for this doctor, so all slots are shown"
+                  : "Pick a doctor to see who has room"}
               </small>
             </div>
           </div>
@@ -146,6 +179,12 @@ export default function BookRequestForm({
             onSelect={(visit_type) => set({ visit_type })}
           />
         </>
+      )}
+
+      {hint && (
+        <p className="brf-summary" role="status">
+          {hint}
+        </p>
       )}
 
       <div className="brf-field">

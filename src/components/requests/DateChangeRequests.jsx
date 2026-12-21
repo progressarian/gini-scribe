@@ -7,6 +7,11 @@ import { APPROVALS_WAITING_KEY } from "../../queries/hooks/useApprovals";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
 import RequestToolbar from "./RequestToolbar";
+import HomeCollectionDayNotice from "../giniflow/HomeCollectionDayNotice.jsx";
+import {
+  HOME_COLLECTION_LOAD_KEY,
+  useHomeCollectionDay,
+} from "../../queries/hooks/useHomeCollectionLoad";
 import { PatientCell, TableState } from "./RequestRows";
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
@@ -73,6 +78,12 @@ export default function DateChangeRequests({ only = null }) {
   const [q, setQ] = useState("");
   const [rejecting, setRejecting] = useState(null);
   const [note, setNote] = useState("");
+  const [confirming, setConfirming] = useState(null);
+  const homeDay = useHomeCollectionDay({
+    date: confirming?.requested_date,
+    patientId: confirming?.patient_id,
+    enabled: !!confirming,
+  });
 
   const chosen = TYPES.find((t) => t.key === type) ?? TYPES[0];
   const params = {
@@ -111,18 +122,22 @@ export default function DateChangeRequests({ only = null }) {
 
   const done = (message) => {
     toast(message, "success");
+    queryClient.invalidateQueries({ queryKey: HOME_COLLECTION_LOAD_KEY });
     queryClient.invalidateQueries({ queryKey: qk.dateRequests.all });
     queryClient.invalidateQueries({ queryKey: APPROVALS_WAITING_KEY });
   };
   const failed = (e) => {
     toast(e.response?.data?.error || "Could not save the decision. Try again.", "error");
+    queryClient.invalidateQueries({ queryKey: HOME_COLLECTION_LOAD_KEY });
     queryClient.invalidateQueries({ queryKey: qk.dateRequests.all });
   };
 
   const approve = useMutation({
     mutationFn: (r) => api.post(`/api/date-requests/${r.id}/approve`),
-    onSuccess: (_res, r) =>
-      done(`${r.patient_name}: ${whatOf(r).toLowerCase()} moved to ${longDate(r.requested_date)}`),
+    onSuccess: (_res, r) => {
+      setConfirming(null);
+      done(`${r.patient_name}: ${whatOf(r).toLowerCase()} moved to ${longDate(r.requested_date)}`);
+    },
     onError: failed,
   });
   const reject = useMutation({
@@ -207,7 +222,9 @@ export default function DateChangeRequests({ only = null }) {
                         disabled={busy}
                         aria-label={`Approve ${r.patient_name}: ${whatOf(r)} on ${longDate(r.requested_date)}`}
                         title={whereMoves(r)}
-                        onClick={() => approve.mutate(r)}
+                        onClick={() =>
+                          r.collection === "home" ? setConfirming(r) : approve.mutate(r)
+                        }
                       >
                         {approve.isPending && approve.variables?.id === r.id
                           ? "Approving…"
@@ -259,6 +276,32 @@ export default function DateChangeRequests({ only = null }) {
           </tbody>
         </table>
       </div>
+
+      <ConfirmModal
+        open={!!confirming}
+        variant="primary"
+        title={confirming ? `Move ${confirming.patient_name}'s home collection?` : ""}
+        message={
+          confirming && (
+            <div className="docmgmt-confirmbody">
+              <p>
+                From {longDate(confirming.from_date)} to{" "}
+                <strong>{longDate(confirming.requested_date)}</strong>.
+              </p>
+              <HomeCollectionDayNotice
+                day={homeDay}
+                fullHint="Reject the request and ask the patient for another date."
+              />
+            </div>
+          )
+        }
+        confirmLabel={homeDay.over ? "Approve anyway" : "Approve"}
+        cancelLabel="Cancel"
+        confirmDisabled={homeDay.full || homeDay.loading}
+        busy={approve.isPending}
+        onConfirm={() => approve.mutate(confirming)}
+        onCancel={() => !approve.isPending && setConfirming(null)}
+      />
 
       <ConfirmModal
         open={!!rejecting}

@@ -4,17 +4,21 @@ import { IST_TODAY } from "./statusEngine.js";
 import { NOT_LAB_ONLY, borrowedFollowUp, preferredSuperseded } from "../ghmDayWindow.js";
 import { isOffDay } from "../../../shared/followUp.js";
 import { offDaysFor, offDaysForVisit } from "../slots/profileRules.js";
+import {
+  MAX_RANGE_DAYS,
+  addDays,
+  assertRange,
+  fail,
+  limitPair,
+  longDay,
+  patientParam,
+} from "./dailyLimits.js";
 
 const TTL_MS = 30_000;
-const MAX_RANGE_DAYS = 62;
-const MAX_LIMIT = 10_000;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ARRIVED = ["seen", "completed", "checkedin", "in_visit", "in-progress"];
 export const ONLINE = "online";
 export const PHYSICAL = "physical";
 const modeOf = (value) => (String(value || "").toLowerCase() === ONLINE ? ONLINE : PHYSICAL);
-
-const fail = (status, message) => Object.assign(new Error(message), { status });
 
 let cached = null;
 let cachedAt = 0;
@@ -57,24 +61,6 @@ export async function getAllFollowUpLimits(db = pool) {
 
 export function clearFollowUpLimitsCache() {
   cachedAt = 0;
-}
-
-function limitOf(value, label) {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < 1 || n > MAX_LIMIT) {
-    throw fail(400, `${label} must be a whole number from 1 to ${MAX_LIMIT}, or left empty.`);
-  }
-  return n;
-}
-
-function limitPair({ allowedPerDay, maxPerDay } = {}, prefix = "") {
-  const allowed = limitOf(allowedPerDay, `${prefix}Allowed per day`);
-  const max = limitOf(maxPerDay, `${prefix}Max per day`);
-  if (allowed !== null && max !== null && allowed > max) {
-    throw fail(400, `${prefix}Allowed per day can't be more than ${prefix}Max per day.`);
-  }
-  return { allowed, max };
 }
 
 export async function setFollowUpLimits(
@@ -166,15 +152,6 @@ const LOAD_SQL = `
   )
   SELECT due::text AS day, count(*)::int AS n FROM live WHERE online = $5 GROUP BY due`;
 
-const addDays = (iso, n) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
-
-const daysBetween = (from, to) =>
-  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-
 async function patientOfVisit(db, visitId) {
   if (!visitId) return null;
   if (!/^[0-9a-f-]{36}$/i.test(String(visitId))) throw fail(400, "Unknown visit.");
@@ -189,25 +166,12 @@ async function countsBetween(db, from, to, patientId, mode = PHYSICAL) {
   return Object.fromEntries(rows.map((r) => [r.day, r.n]));
 }
 
-const patientParam = (value) => {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < 1) throw fail(400, "Unknown patient.");
-  return n;
-};
-
 export async function followUpLoad(
   { from, to, visitId, patientId, doctorName, mode } = {},
   db = pool,
 ) {
   const kind = modeOf(mode);
-  if (!DAY.test(String(from || "")) || !DAY.test(String(to || ""))) {
-    throw fail(400, "Choose the dates to show.");
-  }
-  const span = daysBetween(from, to);
-  if (span < 0 || span > MAX_RANGE_DAYS) {
-    throw fail(400, `Show at most ${MAX_RANGE_DAYS} days at a time.`);
-  }
+  assertRange(from, to);
   const excluded = patientParam(patientId);
   const [limits, visitPatient] = await Promise.all([
     getFollowUpLimits(db, kind),
@@ -221,14 +185,6 @@ export async function followUpLoad(
   ]);
   return { mode: kind, limits, days, offWeekdays, openDates };
 }
-
-const longDay = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 
 export async function assertOnlineRoom(db, { date, patientId }) {
   const { maxPerDay } = await getFollowUpLimits(db, ONLINE);

@@ -6,6 +6,7 @@ import { resolveVisitForCase } from "../giniflow/labStation.js";
 import {
   FLOOR_CASE_DIGITS,
   REPRINT_REASON_MAX,
+  REPRINT_REASON_NOT_GIVEN,
   SAMPLE_SOURCE,
   accessionFor,
 } from "../../../shared/labLabels.js";
@@ -471,10 +472,6 @@ export function recordPrint({ samples, reprintReason }, actorId, db = pool) {
     if (new Set(rows.map((row) => row.case_no)).size > 1) {
       throw httpError(400, "Print labels for one patient case at a time");
     }
-    const reprints = rows.filter((row) => row.print_count > 0);
-    if (reprints.length && !reason) {
-      throw httpError(400, "These labels were printed before. Give a reason for reprinting");
-    }
     const copiesById = new Map(samples.map((sample) => [sample.id, sample.copies]));
     for (const row of rows) {
       const copies = copiesById.get(row.id);
@@ -482,7 +479,7 @@ export function recordPrint({ samples, reprintReason }, actorId, db = pool) {
       await client.query(
         `INSERT INTO lab_label_prints (sample_id, copies, is_reprint, reason, printed_by)
          VALUES ($1, $2, $3, $4, $5)`,
-        [row.id, copies, isReprint, isReprint ? reason : null, actorId],
+        [row.id, copies, isReprint, isReprint ? reason || REPRINT_REASON_NOT_GIVEN : null, actorId],
       );
       await client.query(
         `UPDATE giniflow_lab_samples

@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../helpers/auth.mjs";
 import { one, query } from "../helpers/db.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 
 const patient = PATIENTS.general;
 const ids = { tests: {} };
-const TESTS = ["LL04 Glucose", "LL04 ESR", "LL04 Zinc"];
+const TESTS = ["LL04 Glucose", "LL04 ESR", "LL04 Iron", "LL04 Zinc"];
 
 const ruleOf = async (name) =>
   (await one(`SELECT model_ids FROM lab_test_machines WHERE test_id = $1`, [ids.tests[name]]))
@@ -95,17 +96,35 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
     await page.goto("/settings/lab/test-machines");
     await page.getByLabel("Search tests").fill("LL04");
     const matrix = page.getByRole("table", { name: "Machine for each test" });
-    const row = (name) => matrix.getByRole("rowheader", { name: new RegExp(name) });
-    await expect(row("LL04 Glucose")).toContainText(`From codes: ${ids.machine}`);
-    await expect(row("LL04 ESR")).toContainText("Not set");
+    const row = (name) => matrix.getByRole("row").filter({ hasText: name });
+    await expect(row("LL04 Glucose")).toContainText(
+      `${ids.machine}Automatic, from its analyzer code`,
+    );
+    await expect(row("LL04 ESR")).toContainText("Not setStaff choose at collection");
 
     const esrMachine = page.getByRole("checkbox", { name: `LL04 ESR: ${ids.machine}` });
     const esrNone = page.getByRole("checkbox", { name: "LL04 ESR: No machine" });
     await esrMachine.check();
     await expect(row("LL04 ESR")).toContainText(`No code on ${ids.machine}`);
+    await expect(row("LL04 ESR")).toContainText(`${ids.machine}Chosen here`);
     expect(await ruleOf("LL04 ESR")).toEqual([ids.model]);
+    await page.screenshot({ path: "e2e/.artifacts/LL04-settings-chosen.png", fullPage: true });
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+    await expect(row("LL04 ESR").getByRole("cell").nth(1)).toHaveAttribute(
+      "data-label",
+      ids.machine,
+    );
+    await page.screenshot({ path: "e2e/.artifacts/LL04-settings-390.png", fullPage: true });
+    await page.setViewportSize(size);
     await esrNone.check();
     await expect(esrMachine).not.toBeChecked();
+    await expect(row("LL04 ESR")).toContainText("Run by hand");
     await expect.poll(() => ruleOf("LL04 ESR")).toEqual([]);
     await esrNone.uncheck();
     await expect.poll(() => ruleOf("LL04 ESR")).toBeNull();
@@ -125,23 +144,38 @@ test.describe.serial("LL04 machine per test: settings, collection and scans", ()
     const dialog = page.getByRole("dialog").filter({ hasText: "Print sample labels" });
     await expect(dialog).toContainText(`LL04 Glucose (${ids.machine})`);
     const missing = dialog.getByRole("group", { name: "Tests without a machine" });
-    await expect(missing.getByRole("listitem")).toHaveCount(2);
+    await expect(missing.getByRole("listitem")).toHaveCount(3);
     await page.screenshot({ path: "e2e/.artifacts/LL04-dialog.png" });
-    await missing.getByLabel("LL04 ESR").selectOption({ label: "No machine – run by hand" });
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await page.screenshot({ path: "e2e/.artifacts/LL04-dialog-390.png" });
+    await page.setViewportSize(size);
+    await missing.getByRole("button", { name: /^LL04 ESR/ }).click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: "e2e/.artifacts/LL04-dialog-open.png" });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await pickOption(missing, "LL04 ESR", "No machine – run by hand");
     await expect(dialog.getByRole("status")).toContainText(
       "LL04 ESR is run by hand, and will next time too",
     );
     expect(await ruleOf("LL04 ESR")).toEqual([]);
-    await expect(missing.getByRole("listitem")).toHaveCount(1);
+    await expect(missing.getByRole("listitem")).toHaveCount(2);
     await expect(dialog).toContainText("LL04 Zinc (machine not chosen)");
 
-    const change = dialog.getByRole("group", { name: "Change a test's machine" });
-    await change.getByLabel("Test", { exact: true }).selectOption("LL04 ESR");
-    await change.getByLabel("Run on").selectOption({ label: ids.machine });
-    await change.getByRole("button", { name: "Change machine" }).click();
-    await expect(dialog).toContainText(`LL04 ESR (${ids.machine})`);
-    await expect(dialog).toContainText(`No analyzer code for LL04 ESR on ${ids.machine}`);
-    expect(await ruleOf("LL04 ESR")).toEqual([]);
+    await missing
+      .getByRole("listitem")
+      .filter({ hasText: "LL04 Iron" })
+      .getByLabel("Use this machine next time")
+      .uncheck();
+    await pickOption(missing, "LL04 Iron", ids.machine);
+    await expect(dialog).toContainText(`LL04 Iron (${ids.machine})`);
+    await expect(dialog).toContainText(`No analyzer code for LL04 Iron on ${ids.machine}`);
+    expect(await ruleOf("LL04 Iron")).toBeNull();
+    await expect(missing.getByRole("listitem")).toHaveCount(1);
 
     const print = dialog.getByRole("button", { name: "Print 1 label" });
     await expect(print).toBeInViewport();

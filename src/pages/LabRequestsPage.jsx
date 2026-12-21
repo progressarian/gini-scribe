@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import api from "../services/api.js";
 import useAuthStore from "../stores/authStore.js";
 import StationQueue from "../components/flow/StationQueue.jsx";
-import "./LabRequestsPage.css";
+import ApproveLabRequestDialog from "../components/requests/ApproveLabRequestDialog.jsx";
+import LabRequestBill from "../components/requests/LabRequestBill.jsx";
+import { refreshLabAppRequests } from "../components/requests/labAppRequestShared.js";
+import { toast } from "../stores/uiStore.js";
+import { CAPABILITIES as CAP, hasAnyCapability } from "../../shared/permissions.js";
+
+const asQuoted = (req) =>
+  req.pricing === "estimate" ? { ...req, items: null, subtotal: null, est_total: null } : req;
+
+const HOME_DECIDERS = [CAP.APP_DATE_LAB_DECIDE, CAP.APP_DATE_VISIT_DECIDE];
 
 // Top-level view toggle style (approval inbox vs live lab execution queue).
 const toggleStyle = (active) => ({
@@ -50,7 +59,6 @@ function fmtDate(iso) {
 }
 
 export default function LabRequestsPage() {
-  const queryClient = useQueryClient();
   const currentDoctor = useAuthStore((s) => s.currentDoctor);
   const reviewerName = currentDoctor?.name || currentDoctor?.email || "";
 
@@ -87,7 +95,9 @@ export default function LabRequestsPage() {
   const rows = useMemo(() => listQuery.data || [], [listQuery.data]);
   const stats = statsQuery.data || { pending: 0, approved: 0, rejected: 0, all: 0 };
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["labRequests"] });
+  const refresh = refreshLabAppRequests;
+  const decidesHome = hasAnyCapability(currentDoctor, HOME_DECIDERS);
+  const [approvingHome, setApprovingHome] = useState(null);
 
   const decide = async (id, decision, note) => {
     try {
@@ -98,9 +108,8 @@ export default function LabRequestsPage() {
       });
       refresh();
     } catch (err) {
-      // Best-effort — the next refresh will reconcile UI state if the
-      // PATCH actually went through despite the error response.
-      console.warn("[labRequests] decide failed:", err?.message);
+      toast(err.response?.data?.error || "Could not save the decision. Try again.", "error");
+      refresh();
     }
   };
 
@@ -233,93 +242,33 @@ export default function LabRequestsPage() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {rows.map((req) => (
-                <LabRequestCard key={req.id} req={req} onDecide={decide} />
+                <LabRequestCard
+                  key={req.id}
+                  req={req}
+                  onDecide={decide}
+                  decidesHome={decidesHome}
+                  onApproveHome={(r) => setApprovingHome(asQuoted(r))}
+                />
               ))}
             </div>
           )}
         </>
       )}
+
+      {approvingHome && (
+        <ApproveLabRequestDialog
+          key={approvingHome.id}
+          request={approvingHome}
+          onClose={() => setApprovingHome(null)}
+        />
+      )}
     </div>
-  );
-}
-
-const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
-
-// Test-wise bill. App pre-visit bookings carry the quote the patient saw;
-// other requests are estimated at today's rates for the patient's category.
-function LabRequestBill({ req }) {
-  const items = req.items?.length
-    ? req.items
-    : (req.test_names || []).map((t) => ({ test_name: t, price_known: false }));
-  const unpriced = items.filter((i) => !i.price_known).length;
-  const quoted = req.pricing === "quoted";
-  return (
-    <section className="lrb" aria-label="Tests and pricing">
-      <header className="lrb__head">
-        <span className="lrb__title">
-          Tests &amp; pricing <span className="lrb__count">{items.length}</span>
-        </span>
-        <span className={`lrb__tag ${quoted ? "lrb__tag--quoted" : ""}`}>
-          {quoted ? "Shown to patient in app" : "Estimate · today's rates"}
-        </span>
-      </header>
-      {req.appointment_date ? (
-        <p className="lrb__visit">For visit on {fmtDate(req.appointment_date)}</p>
-      ) : null}
-      <table className="lrb__table">
-        <thead>
-          <tr>
-            <th scope="col">Test</th>
-            <th scope="col" className="lrb__num">
-              Approx. price
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.test_name}>
-              <td>
-                {item.test_name}
-                {item.ordered_by_doctor ? <span className="lrb__dr">Dr ordered</span> : null}
-              </td>
-              <td className={`lrb__num ${item.price_known ? "" : "lrb__muted"}`}>
-                {item.price_known ? inr(item.price) : "Price at desk"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          {req.discount_amount > 0 ? (
-            <>
-              <tr>
-                <td>Subtotal</td>
-                <td className="lrb__num">{inr(req.subtotal)}</td>
-              </tr>
-              <tr className="lrb__offer">
-                <td>Offer{req.offer_title ? ` · ${req.offer_title}` : ""}</td>
-                <td className="lrb__num">−{inr(req.discount_amount)}</td>
-              </tr>
-            </>
-          ) : null}
-          <tr className="lrb__total">
-            <td>
-              Approx. total
-              {unpriced ? <span className="lrb__note"> + {unpriced} priced at desk</span> : null}
-            </td>
-            <td className="lrb__num">{inr(req.est_total)}</td>
-          </tr>
-        </tfoot>
-      </table>
-      {req.preferred_collection_date ? (
-        <p className="lrb__visit">Preferred collection: {fmtDate(req.preferred_collection_date)}</p>
-      ) : null}
-    </section>
   );
 }
 
 // Single card. Inline approve/reject — clicking either reveals an optional
 // note field, then the actual PATCH fires when the doctor confirms.
-function LabRequestCard({ req, onDecide }) {
+function LabRequestCard({ req, onDecide, decidesHome, onApproveHome }) {
   const [mode, setMode] = useState(null); // null | 'approve' | 'reject'
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -343,7 +292,7 @@ function LabRequestCard({ req, onDecide }) {
   };
 
   return (
-    <div
+    <article
       style={{
         background: "#fff",
         border: "1px solid #e2e8f0",
@@ -396,7 +345,17 @@ function LabRequestCard({ req, onDecide }) {
         </div>
       </div>
 
-      <LabRequestBill req={req} />
+      <LabRequestBill
+        req={req}
+        tag={req.pricing === "quoted" ? "Shown to patient in app" : "Estimate · today's rates"}
+        quoted={req.pricing === "quoted"}
+      >
+        {req.preferred_collection_date ? (
+          <p className="lrb__visit">
+            Preferred collection: {fmtDate(req.preferred_collection_date)}
+          </p>
+        ) : null}
+      </LabRequestBill>
 
       {/* Address (home only) */}
       {isHome ? (
@@ -444,7 +403,14 @@ function LabRequestCard({ req, onDecide }) {
         mode === null ? (
           <div style={{ display: "flex", gap: 8 }}>
             <button
-              onClick={() => setMode("approve")}
+              type="button"
+              disabled={isHome && !decidesHome}
+              title={
+                isHome && !decidesHome
+                  ? "The lab admin or reception approves home collections"
+                  : undefined
+              }
+              onClick={() => (isHome ? onApproveHome(req) : setMode("approve"))}
               style={{
                 flex: 1,
                 background: "#059669",
@@ -454,7 +420,8 @@ function LabRequestCard({ req, onDecide }) {
                 borderRadius: 8,
                 fontWeight: 700,
                 fontSize: 12,
-                cursor: "pointer",
+                cursor: isHome && !decidesHome ? "not-allowed" : "pointer",
+                opacity: isHome && !decidesHome ? 0.5 : 1,
               }}
             >
               ✓ Approve
@@ -475,6 +442,11 @@ function LabRequestCard({ req, onDecide }) {
             >
               ✕ Reject
             </button>
+            {isHome && !decidesHome && (
+              <p className="lrb__visit" style={{ alignSelf: "center" }}>
+                The lab admin or reception approves home collections.
+              </p>
+            )}
           </div>
         ) : (
           <div>
@@ -544,6 +516,6 @@ function LabRequestCard({ req, onDecide }) {
           </div>
         )
       ) : null}
-    </div>
+    </article>
   );
 }

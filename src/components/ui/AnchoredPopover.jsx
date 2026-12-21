@@ -7,6 +7,7 @@ export default function AnchoredPopover({
   align = "left",
   matchWidth = false,
   minWidth = false,
+  keepOnScreen = false,
   width,
   gap = 4,
   className = "",
@@ -28,8 +29,10 @@ export default function AnchoredPopover({
       const below = window.innerHeight - a.bottom;
       const flip = h > 0 && below < h + gap && a.top > below;
       const left = align === "right" ? a.right - w : a.left;
+      const under = a.bottom + gap;
+      const lowest = Math.max(4, window.innerHeight - h - 4);
       setPos({
-        top: flip ? Math.max(4, a.top - h - gap) : a.bottom + gap,
+        top: flip ? Math.max(4, a.top - h - gap) : keepOnScreen ? Math.min(under, lowest) : under,
         left: Math.min(Math.max(4, left), Math.max(4, window.innerWidth - w - 4)),
         width: matchWidth ? a.width : width,
         minWidth: minWidth ? a.width : undefined,
@@ -44,7 +47,7 @@ export default function AnchoredPopover({
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [anchorRef, ref, align, matchWidth, minWidth, width, gap]);
+  }, [anchorRef, ref, align, matchWidth, minWidth, keepOnScreen, width, gap]);
 
   useEffect(() => {
     if (ref.current) ref.current.style.visibility = pos ? "visible" : "hidden";

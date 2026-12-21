@@ -1373,6 +1373,8 @@ const followUpLimitPair = z.object({
   maxPerDay: followUpLimit,
 });
 
+export const homeCollectionLimitsSchema = followUpLimitPair.strict();
+
 export const giniflowFollowUpLimitsSchema = followUpLimitPair.extend({
   online: followUpLimitPair.optional(),
 });
@@ -2475,7 +2477,24 @@ export const appServiceDateSchema = z.strictObject({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
 });
 
+export const notificationsReadSchema = z.object({
+  ids: z.array(z.coerce.number().int().positive()).min(1).max(100),
+});
+
+export const serviceOfferSchema = z.strictObject({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  doctor_name: z.string().max(120).optional(),
+  time_slot: z.string().max(40).optional(),
+  visit_type: z.enum(["New Patient", "Follow-Up", "Investigation", "OPD"]),
+  note: z.string().max(300).optional(),
+  allow_duplicate: z.boolean().optional(),
+});
+
 export const serviceAcceptSchema = z.strictObject({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date")
+    .optional(),
   doctor_name: z.string().max(120).optional(),
   time_slot: z.string().max(40).optional(),
   visit_type: z.enum(["New Patient", "Follow-Up", "Investigation", "OPD"]).optional(),

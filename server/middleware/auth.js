@@ -142,7 +142,7 @@ const ROUTE_CAPABILITIES = [
   // App service requests are booked on /ghm, so the /ghm visit deciders own them.
   ["/api/service-requests", [CAP.APP_DATE_VISIT_DECIDE, CAP.APP_DATE_LAB_DECIDE]],
   // App lab orders are answered in the lab room, where approving books home visits.
-  ["/api/lab-app-requests", CAP.APP_DATE_LAB_DECIDE],
+  ["/api/lab-app-requests", [CAP.APP_DATE_LAB_DECIDE, CAP.APP_DATE_VISIT_DECIDE]],
   ["/api/home-stats", null],
   ["/api/reports", CAP.ANALYTICS],
   ["/api/reports/opd", CAP.OPD_SUMMARY],
@@ -205,6 +205,16 @@ const ROUTE_CAPABILITIES = [
   // these prefixes match in order, and /api/giniflow would otherwise swallow it.
   ["/api/giniflow/triage", CAP.GINIFLOW_TRIAGE],
   ["/api/giniflow/follow-up-load", [CAP.GINIFLOW_VIEW, CAP.RECEPTION_OPS, CAP.OBT_OPS]],
+  [
+    "/api/giniflow/home-collection-load",
+    [
+      CAP.GINIFLOW_STATION_LAB_COLLECT,
+      CAP.RECEPTION_OPS,
+      CAP.OBT_OPS,
+      CAP.APP_DATE_LAB_DECIDE,
+      CAP.APP_DATE_VISIT_DECIDE,
+    ],
+  ],
   ["/api/giniflow/stations", CAP.GINIFLOW_VIEW],
   ["/api/giniflow", CAP.GINIFLOW_VIEW],
   ["/api/obt-dashboard", CAP.OBT_OPS],

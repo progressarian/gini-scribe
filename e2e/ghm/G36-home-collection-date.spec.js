@@ -111,17 +111,25 @@ test.describe.serial("G36 the GHM team sets the home collection date the lab wor
   test("4. the Follow-up in 3 Days tab shows and changes the date", async ({ page }) => {
     await (await apiAs("obt_one")).put(ghmUrl(booking.id), { data: { date: null } });
     await loginAs(page, "obt_one");
-    const picker = page.getByLabel(`Home collection date the patient prefers, ${patient.name}`);
+    const picker = page.getByRole("button", {
+      name: new RegExp(`^Home collection date the patient prefers, ${patient.name}`),
+    });
     await gotoReady(page, `/ghm?tab=fu3&date=${due}&q=${patient.file_no}`, () => picker, {
       timeout: 30000,
     });
     const row = page.getByRole("row").filter({ hasText: patient.file_no }).first();
     await expect(row.locator(`.hc-date time[datetime="${given}"]`)).toBeVisible();
-    await picker.fill(collectOn.split("-").reverse().join("/"));
-    await picker.press("Enter");
+    await picker.click();
+    const calendar = page.getByRole("dialog", { name: "Home collections booked per date" });
+    if (collectOn.slice(0, 7) !== (await istDay(0)).slice(0, 7)) {
+      await calendar.getByRole("button", { name: "Next month" }).click();
+    }
+    await calendar
+      .getByRole("button", { name: new RegExp(`^${Number(collectOn.slice(8))} `) })
+      .click();
     await expect(page.getByText("Home collection date saved.")).toBeVisible();
     await expect(row.locator(`.hc-date time[datetime="${given}"]`)).toBeVisible();
-    await expect(picker).not.toHaveValue("");
+    await expect(picker).not.toHaveAccessibleName(/not set/);
     await expect(row).toContainText("Set by");
     await row.locator(".hc-date").scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("ghm.png") });

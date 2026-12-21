@@ -12,6 +12,9 @@ import {
   quoteTests,
   snoozeNudge,
 } from "../services/patientApp/nextVisit.js";
+import { listNotifications, markNotificationsRead } from "../services/patientApp/notifications.js";
+import { settleOfferNotice } from "../services/patientApp/offerNotice.js";
+import { homeCollectionFullDays } from "../services/giniflow/homeCollectionLoad.js";
 import { patientCategory, searchLabCatalog } from "../services/patientApp/labPricing.js";
 import { labStatusFor } from "../services/patientApp/labStatus.js";
 import { trackForPatientToday } from "../services/giniflow/journey.js";
@@ -28,6 +31,8 @@ import {
   createServiceRequest,
   listForPatient as serviceRequestsFor,
 } from "../services/patientApp/serviceRequests.js";
+import { bookOnGhm } from "../services/patientApp/bookOnGhm.js";
+import { acceptOffer } from "../services/patientApp/serviceOffers.js";
 import { catalogFor as serviceCatalogFor } from "../services/patientApp/serviceOptions.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
@@ -38,6 +43,7 @@ import {
   appDateRequestSchema,
   appServiceDateSchema,
   appServiceRequestSchema,
+  notificationsReadSchema,
   appLabNudgeSchema,
   appVisitConfirmSchema,
   appLabOrderSchema,
@@ -55,7 +61,11 @@ router.get("/patient/app/next-visit/:patientId", async (req, res) => {
   try {
     const id = await authorizeAppPatient(req, res, req.params.patientId);
     if (!id) return;
-    res.json(await nextVisitFor(id));
+    const [next, fullDays] = await Promise.all([
+      nextVisitFor(id),
+      homeCollectionFullDays().catch(() => []),
+    ]);
+    res.json({ ...next, home_collection_full_days: fullDays });
   } catch (e) {
     sendError(res, e, "Patient next visit");
   }
@@ -176,6 +186,30 @@ router.get("/patient/app/service-catalog/:patientId", async (req, res) => {
   }
 });
 
+router.get("/patient/app/notifications/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await listNotifications(id));
+  } catch (e) {
+    sendError(res, e, "Patient notifications");
+  }
+});
+
+router.post(
+  "/patient/app/notifications/:patientId/read",
+  validate(notificationsReadSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.params.patientId);
+      if (!id) return;
+      res.json(await markNotificationsRead(id, req.body.ids));
+    } catch (e) {
+      sendError(res, e, "Mark patient notifications read");
+    }
+  },
+);
+
 router.get("/patient/app/service-requests/:patientId", async (req, res) => {
   try {
     const id = await authorizeAppPatient(req, res, req.params.patientId);
@@ -202,9 +236,32 @@ router.post(
       if (!id) return;
       const requestId = requestIdOf(req, res);
       if (!requestId) return;
-      res.json(await changeServiceDate(id, requestId, req.body.date));
+      const saved = await changeServiceDate(id, requestId, req.body.date);
+      await settleOfferNotice(requestId);
+      res.json(saved);
     } catch (e) {
       sendError(res, e, "Change service request date");
+    }
+  },
+);
+
+router.post(
+  "/patient/app/service-requests/:patientId/:id/offer/:offerId/accept",
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.params.patientId);
+      if (!id) return;
+      const requestId = requestIdOf(req, res);
+      if (!requestId) return;
+      const offerId = Number.parseInt(req.params.offerId, 10);
+      if (!(offerId > 0)) return res.status(400).json({ error: "Invalid offer" });
+      const saved = await acceptOffer(id, requestId, offerId, (request, offer, staff) =>
+        bookOnGhm({ ...req, doctor: staff }, request, { ...offer, date: offer.offer_day }),
+      );
+      await settleOfferNotice(requestId);
+      res.json(saved);
+    } catch (e) {
+      sendError(res, e, "Accept an offered slot");
     }
   },
 );
@@ -215,7 +272,9 @@ router.post("/patient/app/service-requests/:patientId/:id/cancel", async (req, r
     if (!id) return;
     const requestId = requestIdOf(req, res);
     if (!requestId) return;
-    res.json(await cancelServiceRequest(id, requestId));
+    const saved = await cancelServiceRequest(id, requestId);
+    await settleOfferNotice(requestId);
+    res.json(saved);
   } catch (e) {
     sendError(res, e, "Withdraw service request");
   }

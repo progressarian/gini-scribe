@@ -87,3 +87,12 @@
     background: none;
   }
 }
+.dri .dri__section {
+  margin: 16px 0 8px;
+  color: #0e2240;
+  font-size: 16px;
+  font-weight: 700;
+}
+.dri .dri__section:first-child {
+  margin-top: 0;
+}

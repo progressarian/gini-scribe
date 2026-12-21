@@ -2,6 +2,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { quoteForNames, withPricing } from "../services/patientApp/labRequestPricing.js";
+import { notifyLabApproved, notifyLabRejected } from "../services/patientApp/labNotice.js";
 import { blockWriteBodyGuard, blockWriteGuardVia } from "../middleware/blockWriteGuard.js";
 
 const router = Router();
@@ -42,7 +43,9 @@ const SELECT_BASE = `
     r.est_total::float8       AS est_total,
     r.preferred_collection_date::text AS preferred_collection_date,
     o.title   AS offer_title,
+    r.preferred_collection_date::text AS preferred_day,
     a.appointment_date::text  AS appointment_date,
+    a.appointment_date::text  AS visit_day,
     p.name    AS patient_name,
     p.phone   AS patient_phone,
     p.file_no AS patient_file_no
@@ -199,14 +202,21 @@ router.patch("/lab-requests/:id", async (req, res) => {
       return res.status(400).json({ error: "status must be 'approved' or 'rejected'" });
     }
 
-    const existing = await pool.query(`SELECT id, status FROM lab_test_requests WHERE id = $1`, [
-      id,
-    ]);
+    const existing = await pool.query(
+      `SELECT id, status, collection_type FROM lab_test_requests WHERE id = $1`,
+      [id],
+    );
     if (!existing.rows.length) return res.status(404).json({ error: "not found" });
     if (existing.rows[0].status !== "pending") {
       return res
         .status(409)
         .json({ error: `request is ${existing.rows[0].status}, cannot decide again` });
+    }
+    if (status === "approved" && existing.rows[0].collection_type === "home") {
+      return res.status(409).json({
+        error:
+          "Home collections are approved with a collection day. Refresh the page and try again.",
+      });
     }
 
     const { rows } = await pool.query(
@@ -215,8 +225,8 @@ router.patch("/lab-requests/:id", async (req, res) => {
               review_note = $2,
               reviewed_by = $3,
               reviewed_at = NOW()
-        WHERE id = $4
-        RETURNING *`,
+        WHERE id = $4 AND status = 'pending'
+        RETURNING *, preferred_collection_date::text AS preferred_day`,
       [
         status,
         typeof review_note === "string" && review_note.trim() ? review_note.trim() : null,
@@ -224,6 +234,18 @@ router.patch("/lab-requests/:id", async (req, res) => {
         id,
       ],
     );
+    if (!rows.length) {
+      return res.status(409).json({ error: "This request has already been answered." });
+    }
+    const [decided] = rows;
+    if (status === "approved") {
+      void notifyLabApproved(decided, {
+        date: decided.preferred_day,
+        note: decided.review_note,
+      });
+    } else {
+      void notifyLabRejected(decided, decided.review_note);
+    }
     res.json(rows[0]);
   } catch (e) {
     handleError(res, e, "Decide lab request");

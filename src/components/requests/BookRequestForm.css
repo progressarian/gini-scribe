@@ -157,3 +157,40 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.brf-field--wide {
+  grid-column: 1 / -1;
+}
+
+.brf-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.brf-date .pref-date__btn {
+  min-height: 38px;
+  justify-content: flex-start;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.brf-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #a9ddd7;
+  border-radius: 8px;
+  background: #e6f6f4;
+  color: #006f66;
+  font-size: 13px;
+}
+
+.brf .optc--compact .optc__option {
+  gap: 6px;
+  padding: 6px;
+}
+
+.brf .optc--compact .optc__title {
+  font-size: 12.5px;
+}

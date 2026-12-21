@@ -1,4 +1,4 @@
-import DatePicker from "../DatePicker.jsx";
+import HomeCollectionDatePicker from "../giniflow/HomeCollectionDatePicker.jsx";
 import { collectionDateOf } from "../../../shared/homeCollection.js";
 import "./HomeCollectionDateCell.css";
 
@@ -62,12 +62,11 @@ export default function HomeCollectionDateCell({ row, disabled, title, onChange 
       {ourDate}
       <div>
         <span className="hc-date__label">Patient prefers</span>
-        <DatePicker
+        <HomeCollectionDatePicker
           value={chosen}
-          minDate={today}
+          patientId={row.patient_id}
           disabled={disabled || refused || collected}
-          placeholder="Not set"
-          ariaLabel={`Home collection date the patient prefers, ${row.patient_name}`}
+          label={`Home collection date the patient prefers, ${row.patient_name}`}
           onChange={(value) => onChange(value || null)}
         />
         {chosen && row.home_collection_date_by ? (

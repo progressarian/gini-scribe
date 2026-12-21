@@ -69,14 +69,19 @@ const addDays = (iso, days) => {
 const isDay = (value) =>
   DAY.test(value || "") && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
+export function checkDateWindow(date, { allowToday = false } = {}) {
+  if (!isDay(date)) throw fail(400, "Use a valid date.");
+  const today = indiaToday();
+  if (date < today || (date === today && !allowToday))
+    throw fail(400, allowToday ? "This day has passed." : "Choose a day after today.");
+  if (date > addDays(today, MAX_DAYS_AHEAD))
+    throw fail(400, "Choose a day within the next 3 months.");
+}
+
 // Same window the app offers: from tomorrow, at most 90 days out, never a
 // Sunday, when the hospital's OPD is closed.
 export function checkServiceDate(date) {
-  if (!isDay(date)) throw fail(400, "Use a valid date.");
-  const today = indiaToday();
-  if (date <= today) throw fail(400, "Choose a day after today.");
-  if (date > addDays(today, MAX_DAYS_AHEAD))
-    throw fail(400, "Choose a day within the next 3 months.");
+  checkDateWindow(date);
   if (new Date(`${date}T00:00:00Z`).getUTCDay() === 0)
     throw fail(400, "We are closed on Sundays. Choose another day.");
 }
@@ -94,6 +99,21 @@ export async function serviceRequestsReady(db = pool) {
   return ready.ok;
 }
 
+const IST_DAY = "(NOW() AT TIME ZONE 'Asia/Kolkata')::date";
+const OFFER_STATUS = `CASE WHEN o.status = 'waiting' AND o.offer_date <= ${IST_DAY}
+                           THEN 'expired' ELSE o.status END`;
+const OFFER_FIELDS = `'id', o.id, 'date', o.offer_date::text, 'doctor_name', o.doctor_name,
+                      'time_slot', o.time_slot, 'status', ${OFFER_STATUS},
+                      'offered_at', o.offered_at`;
+const LATEST_OFFER = `LEFT JOIN LATERAL (
+      SELECT * FROM app_service_offers x WHERE x.request_id = r.id ORDER BY x.id DESC LIMIT 1
+    ) o ON r.status = 'pending'`;
+const OFFER_OPEN = `(r.status = 'pending' AND EXISTS (
+      SELECT 1 FROM app_service_offers w
+       WHERE w.request_id = r.id AND w.status = 'waiting' AND w.offer_date > ${IST_DAY}))`;
+const CLOSE_OFFERS = `UPDATE app_service_offers SET status = 'replaced', answered_at = NOW()
+       WHERE request_id IN (SELECT id FROM changed) AND status = 'waiting'`;
+
 const PATIENT_SQL = `
   SELECT r.id, r.service_id, r.service_name, r.category, r.status,
          r.requested_date::text AS requested_date, r.new_date::text AS new_date,
@@ -102,9 +122,11 @@ const PATIENT_SQL = `
          COALESCE(a.time_slot, r.time_slot) AS time_slot,
          a.appointment_date::text AS booked_date, a.status AS booking_status,
          r.option_id, r.option_name, r.plan, r.end_date::text AS end_date,
-         r.quoted_price::float8 AS quoted_price
+         r.quoted_price::float8 AS quoted_price,
+         CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object(${OFFER_FIELDS}) END AS offer
     FROM app_service_requests r
     LEFT JOIN appointments a ON a.id = r.appointment_id
+    ${LATEST_OFFER}
    WHERE r.patient_id = $1`;
 
 export async function listForPatient(patientId, db = pool) {
@@ -115,7 +137,7 @@ export async function listForPatient(patientId, db = pool) {
   return { items: rows };
 }
 
-async function patientRequest(patientId, id, db) {
+export async function patientRequest(patientId, id, db) {
   const { rows } = await db.query(`${PATIENT_SQL} AND r.id = $2`, [patientId, id]);
   if (!rows.length) throw fail(404, "Request not found.");
   return rows[0];
@@ -177,7 +199,7 @@ export async function createServiceRequest(
 export async function changeServiceDate(patientId, id, date, db = pool) {
   checkServiceDate(date);
   const { rows } = await db.query(
-    `UPDATE app_service_requests
+    `WITH changed AS (UPDATE app_service_requests
         SET end_date = CASE WHEN status = 'pending' AND end_date IS NOT NULL
                             THEN end_date + ($3::date - requested_date) ELSE end_date END,
             requested_date = CASE WHEN status = 'pending' THEN $3::date ELSE requested_date END,
@@ -188,7 +210,8 @@ export async function changeServiceDate(patientId, id, date, db = pool) {
             change_note = NULL,
             updated_at = NOW()
       WHERE id = $1 AND patient_id = $2 AND status IN ('pending', 'accepted')
-      RETURNING id`,
+      RETURNING id), closed AS (${CLOSE_OFFERS})
+     SELECT id FROM changed`,
     [id, patientId, date],
   );
   if (!rows.length) throw fail(409, "This request is closed. Ask for the service again.");
@@ -199,13 +222,14 @@ export async function changeServiceDate(patientId, id, date, db = pool) {
 // confirmed booking itself is cancelled by calling the team, as for any visit.
 export async function cancelServiceRequest(patientId, id, db = pool) {
   const { rows } = await db.query(
-    `UPDATE app_service_requests
+    `WITH changed AS (UPDATE app_service_requests
         SET status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END,
             new_date = NULL,
             updated_at = NOW()
       WHERE id = $1 AND patient_id = $2
         AND (status = 'pending' OR (status = 'accepted' AND new_date IS NOT NULL))
-      RETURNING id`,
+      RETURNING id), closed AS (${CLOSE_OFFERS})
+     SELECT id FROM changed`,
     [id, patientId],
   );
   if (!rows.length) throw fail(409, "This request can no longer be withdrawn.");
@@ -222,13 +246,19 @@ const STAFF_SQL = `
          a.appointment_date::text AS booked_date, a.status AS booking_status,
          r.option_id, r.option_name, r.plan, r.end_date::text AS end_date,
          r.quoted_price::float8 AS quoted_price,
-         p.name AS patient_name, p.file_no, p.phone
+         p.name AS patient_name, p.file_no, p.phone,
+         CASE WHEN o.id IS NULL THEN NULL
+              ELSE json_build_object(${OFFER_FIELDS}, 'visit_type', o.visit_type, 'note', o.note,
+                                     'offered_by', o.offered_by, 'fail_reason', o.fail_reason)
+          END AS offer
     FROM app_service_requests r
     JOIN patients p ON p.id = r.patient_id
     LEFT JOIN appointments a ON a.id = r.appointment_id
+    ${LATEST_OFFER}
    WHERE ($1::text IS NULL
           OR ($1 = 'change' AND r.status = 'accepted' AND r.new_date IS NOT NULL)
-          OR r.status = $1)
+          OR ($1 = 'offered' AND ${OFFER_OPEN})
+          OR (r.status = $1 AND NOT ($1 = 'pending' AND ${OFFER_OPEN})))
      AND ($2::text IS NULL OR r.service_id = $2)
      AND ${TEAM_SQL} = $4
      AND ($3::text IS NULL
@@ -264,7 +294,7 @@ export async function listServiceRequests(
         .join(", ")}, r.id DESC`
     : DEFAULT_ORDER;
   const { rows } = await db.query(`${STAFF_SQL} ORDER BY ${order} LIMIT ${LIST_LIMIT}`, [
-    STATUSES.includes(status) || status === "change" ? status : null,
+    [...STATUSES, "change", "offered"].includes(status) ? status : null,
     SERVICES[service] ? service : null,
     search,
     TEAMS.includes(team) ? team : "desk",
@@ -279,7 +309,8 @@ export async function listServiceRequests(
 export async function countWaiting(teams = ["desk"], db = pool) {
   const { rows } = await db.query(
     `SELECT COUNT(*)::int AS n FROM app_service_requests r
-      WHERE (r.status = 'pending' OR (r.status = 'accepted' AND r.new_date IS NOT NULL))
+      WHERE ((r.status = 'pending' AND NOT ${OFFER_OPEN})
+             OR (r.status = 'accepted' AND r.new_date IS NOT NULL))
         AND ${TEAM_SQL} = ANY($1)`,
     [teams],
   );
@@ -322,23 +353,28 @@ export async function releaseAccept(id, db = pool) {
   );
 }
 
-export async function linkBooking(id, booking, note, db = pool) {
+export async function linkBooking(id, booking, note, date = null, db = pool) {
   await db.query(
-    `UPDATE app_service_requests
+    `WITH changed AS (UPDATE app_service_requests
         SET appointment_id = $2, doctor_name = $3, time_slot = $4, review_note = $5,
+            end_date = end_date + (COALESCE($6::date, requested_date) - requested_date),
+            requested_date = COALESCE($6::date, requested_date),
             updated_at = NOW()
-      WHERE id = $1`,
-    [id, booking.id, booking.doctor_name || null, booking.time_slot || null, note || null],
+      WHERE id = $1
+      RETURNING id), closed AS (${CLOSE_OFFERS})
+     SELECT id FROM changed`,
+    [id, booking.id, booking.doctor_name || null, booking.time_slot || null, note || null, date],
   );
 }
 
 export async function declineRequest(id, actor, note, db = pool) {
   const { rows } = await db.query(
-    `UPDATE app_service_requests
+    `WITH changed AS (UPDATE app_service_requests
         SET status = 'declined', decided_by = $2, decided_by_id = $3, decided_at = NOW(),
             review_note = $4, updated_at = NOW()
       WHERE id = $1 AND status = 'pending'
-      RETURNING id`,
+      RETURNING id), closed AS (${CLOSE_OFFERS})
+     SELECT id FROM changed`,
     [id, actor?.name || null, actor?.id || null, note],
   );
   if (!rows.length) throw fail(409, "This request has already been answered.");

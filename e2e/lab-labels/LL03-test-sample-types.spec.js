@@ -176,17 +176,24 @@ test.describe.serial("LL03 sample type per orderable test", () => {
     await page.goto("/settings/lab/test-sample-types");
     await page.getByLabel("Search tests").fill("LL03");
     const matrix = page.getByRole("table", { name: "Sample type for each test" });
-    const names = async () =>
-      (await matrix.getByRole("rowheader").allTextContents()).map((t) =>
-        t.split(/No sample|From report/)[0].trim(),
-      );
+    const names = () => matrix.getByRole("rowheader").allTextContents();
+    const row = (name) => matrix.getByRole("row").filter({ hasText: name });
     expect(await names()).toEqual(["LL03 Glucose", "LL03 Lipid", "LL03 Zinc"]);
-    await expect(matrix.getByRole("rowheader", { name: /LL03 Lipid/ })).toContainText(
-      "From report: S",
-    );
+    await expect(row("LL03 Lipid")).toContainText("SerumAutomatic, from its report");
+    await expect(row("LL03 Zinc")).toContainText("Not setStaff choose at collection");
     const zincUrine = page.getByRole("checkbox", { name: "LL03 Zinc: Urine" });
     await zincUrine.check();
     await expect(zincUrine).toBeChecked();
+    await expect(row("LL03 Zinc")).toContainText("UrineChosen here");
+    const overflow = () =>
+      matrix.evaluate((el) => el.parentElement.scrollWidth - el.parentElement.clientWidth);
+    expect(await overflow()).toBe(0);
+    await page.screenshot({ path: "e2e/.artifacts/LL03-tests.png", fullPage: true });
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await overflow()).toBe(0);
+    await page.screenshot({ path: "e2e/.artifacts/LL03-tests-390.png", fullPage: true });
+    await page.setViewportSize(size);
     expect(await names()).toEqual(["LL03 Glucose", "LL03 Lipid", "LL03 Zinc"]);
     await expect
       .poll(async () => (await testRow("LL03 Zinc")).sampleTypeIds)
