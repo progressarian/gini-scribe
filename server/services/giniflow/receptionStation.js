@@ -43,6 +43,7 @@ import {
   LAB_ONLY_DOCTOR,
   awaitsAppointmentArrivalSql,
   consultBookingSql,
+  canBecomeLabOnlySql,
   labOnlyPredicate,
 } from "./labOnlyVisits.js";
 import {
@@ -914,6 +915,7 @@ export const ARRIVAL_SELECT = `
                     ${sqlKey("ap.doctor_name")}, ${sqlKey("adoc.name")}, ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
          ) AS other_doctors,
          ${labOnlyPredicate("v", `'${LAB_ONLY_DOCTOR}'`)} AS lab_only,
+         ${canBecomeLabOnlySql("v", `'${LAB_ONLY_DOCTOR}'`)} AS can_become_lab_only,
          ${awaitsAppointmentArrivalSql("v", `'${LAB_ONLY_DOCTOR}'`)} AS awaits_appointment,
          (SELECT cb.doctor_name || COALESCE(' · ' || cb.time_slot, '')
             FROM appointments cb
@@ -1050,6 +1052,7 @@ export const shapeArrival = (r, now) => ({
   twoConsults: !!r.two_consults,
   otherDoctors: r.other_doctors || [],
   samplesOnly: !!r.lab_only,
+  canBecomeLabOnly: !!r.can_become_lab_only,
   awaitsAppointment: r.awaits_appointment
     ? {
         booking: r.consult_booking || null,

@@ -2628,6 +2628,12 @@ export const labLabelAssignSchema = z.strictObject({
   remember: z.boolean().optional(),
 });
 
+export const labTestMachineAssignSchema = z.strictObject({
+  testName: z.string().trim().min(1).max(200),
+  modelIds: z.array(z.number().int().positive()).max(10),
+  remember: z.boolean().optional(),
+});
+
 export const labLabelPrintSchema = z.strictObject({
   samples: z
     .array(

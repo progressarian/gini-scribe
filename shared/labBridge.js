@@ -69,6 +69,12 @@ export const MASKED_VALUE = /^[-+*]{2,}$/;
 export const BLOCKING_INSTRUMENT_FLAGS = Object.freeze(["A"]);
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9:._-]{8,128}$/;
 
+export const MACHINE_SOURCE = Object.freeze({
+  CASE: "case",
+  ADMIN: "admin",
+  CODES: "codes",
+});
+
 export const MATCH_METHOD = Object.freeze({
   LABEL: "label",
   CASE_NO: "case_no",

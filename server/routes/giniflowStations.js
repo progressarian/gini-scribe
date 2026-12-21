@@ -67,8 +67,10 @@ import {
   setRefusal,
 } from "../services/giniflow/homeCollectionPlan.js";
 import { actorOf } from "../services/appointmentHistory.js";
+import { signalGhm } from "../services/ghmLive.js";
 import { patchGhmAppointment } from "./ghm-appointments.js";
 import { labSiteOf, setLabSite } from "../services/giniflow/labSite.js";
+import { changeToLabOnly } from "../services/giniflow/labOnlyChange.js";
 import { homeSampleHistory, saveHomeSample } from "../services/giniflow/homeSampleRecords.js";
 import { arrivalBillPreview, commitArrivalBill } from "../services/billing/arrivalBill.js";
 import { auditContext } from "../services/billing/audit.js";
@@ -194,12 +196,12 @@ import {
 } from "../services/giniflow/receptionStation.js";
 import {
   getLabQueue,
+  sendPaidTestsToLab,
   advanceSample,
   collectAtHome,
   markLabCaseAction,
   uploadLabCaseReport,
   deleteLabCaseReport,
-  removeOrderReport,
   uploadReport,
   uploadOutsideReport,
   markCaseSentOutside,
@@ -382,6 +384,7 @@ import {
   searchTestNames,
   getResults,
   getCaseResults,
+  removeReportAndReopen,
   saveCaseResults,
   suggestedCaseRows,
   saveResults,
@@ -2159,6 +2162,20 @@ router.post(
   },
 );
 
+router.post("/giniflow/stations/reception/:visitId/lab-only", receptionGate, async (req, res) => {
+  try {
+    res.json(
+      await changeToLabOnly(req.params.visitId, {
+        actorId: req.doctor?.doctor_id ?? null,
+        role: req.doctor?.role || "reception",
+        ip: req.ip,
+      }),
+    );
+  } catch (e) {
+    handleError(res, e, "Gini Flow change to lab only");
+  }
+});
+
 router.post(
   "/giniflow/stations/reception/:visitId/checkin",
   receptionGate,
@@ -2361,7 +2378,31 @@ const labBodyRoom = attachLabRoom((req) => req.body?.room);
 const resultsGate = requireCapability([
   CAP.GINIFLOW_STATION_LAB_PROCESS,
   CAP.GINIFLOW_STATION_MACHINE,
+  CAP.GINIFLOW_STATION_ECHO,
+  CAP.GINIFLOW_STATION_XRAY,
 ]);
+const testNamesGate = requireCapability([
+  CAP.GINIFLOW_STATION_LAB,
+  CAP.GINIFLOW_STATION_MACHINE,
+  CAP.GINIFLOW_STATION_ECHO,
+  CAP.GINIFLOW_STATION_XRAY,
+]);
+const MACHINE_STATION_CAPS = {
+  machine_room: CAP.GINIFLOW_STATION_MACHINE,
+  echo: CAP.GINIFLOW_STATION_ECHO,
+  xray: CAP.GINIFLOW_STATION_XRAY,
+};
+const assertOwnsMachineOrder = async (role, orderId) => {
+  for (const [station, cap] of Object.entries(MACHINE_STATION_CAPS)) {
+    if (!hasCapability(role, cap)) continue;
+    try {
+      return await assertOrderInStation(orderId, station);
+    } catch (e) {
+      if (e.status !== 403) throw e;
+    }
+  }
+  throw Object.assign(new Error("That test belongs to another station"), { status: 403 });
+};
 
 // Which room an order belongs to, and whether this caller runs it. Hiding the
 // form is not the rule; this is.
@@ -2370,22 +2411,17 @@ const assertOwnsOrder = async (req, orderId) => {
     orderId,
   ]);
   if (!rows.length) return;
-  const needed =
-    rows[0].kind === "machine" ? CAP.GINIFLOW_STATION_MACHINE : CAP.GINIFLOW_STATION_LAB_PROCESS;
-  if (!hasCapability(req.doctor?.role, needed)) {
-    throw Object.assign(
-      new Error(
-        rows[0].kind === "machine"
-          ? "That is a machine test — the machine room records its values"
-          : "That is a lab order — the analyzer bench records its values",
-      ),
-      { status: 403 },
-    );
+  if (rows[0].kind === "machine") return assertOwnsMachineOrder(req.doctor?.role, orderId);
+  if (!hasCapability(req.doctor?.role, CAP.GINIFLOW_STATION_LAB_PROCESS)) {
+    throw Object.assign(new Error("That is a lab order — the analyzer bench records its values"), {
+      status: 403,
+    });
   }
 };
 
 router.get("/giniflow/lab/:orderId/results", resultsGate, async (req, res) => {
   try {
+    await assertOwnsOrder(req, req.params.orderId);
     const [results, suggestions, patientValues] = await Promise.all([
       getResults(req.params.orderId),
       suggestedRows(req.params.orderId),
@@ -2456,10 +2492,13 @@ router.get(
 router.get(
   "/giniflow/lab/:orderId/results/report.pdf",
   resultsGate,
-  sendReportPdf("Gini Flow lab order report", (req) => typedOrderReport(req.params.orderId)),
+  sendReportPdf("Gini Flow lab order report", async (req) => {
+    await assertOwnsOrder(req, req.params.orderId);
+    return typedOrderReport(req.params.orderId);
+  }),
 );
 
-router.get("/giniflow/lab/test-names", labGate, async (req, res) => {
+router.get("/giniflow/lab/test-names", testNamesGate, async (req, res) => {
   try {
     res.json(await searchTestNames(req.query.q));
   } catch (e) {
@@ -2575,9 +2614,18 @@ const homePlanAction = (schema, label, run) => [
 
 router.put(
   "/giniflow/stations/lab/home-plan/:id/collection-date",
-  ...homePlanAction(homePlanDateSchema, "Home collection date", (req) =>
-    setCollectionDate(req.params.id, req.body.date, actorOf(req)),
-  ),
+  ...homePlanAction(homePlanDateSchema, "Home collection date", async (req) => {
+    const actor = actorOf(req);
+    const saved = await setCollectionDate(req.params.id, req.body.date, actor);
+    if (saved.changed) {
+      await signalGhm({
+        kind: "home_collection_date",
+        appointmentId: req.params.id,
+        actorId: actor.id,
+      });
+    }
+    return saved;
+  }),
 );
 
 router.put(
@@ -2649,10 +2697,17 @@ router.get(
   async (req, res) => {
     try {
       const date = await resolveDate(req.query.date);
-      const data = await getLabQueue(date, req.query.q ?? null, undefined, {
-        group: req.query.group ?? "all",
-        room: req.labRoom,
-      });
+      const readQueue = () =>
+        getLabQueue(date, req.query.q ?? null, undefined, {
+          group: req.query.group ?? "all",
+          room: req.labRoom,
+        });
+      let data = await readQueue();
+      if (
+        date === (await istToday()) &&
+        (await sendPaidTestsToLab(data.awaiting, { role: "system" }))
+      )
+        data = await readQueue();
       res.json({ date, ...data, serverTime: new Date().toISOString() });
     } catch (e) {
       handleError(res, e, "Gini Flow lab queue");
@@ -2921,7 +2976,7 @@ router.post(
 router.delete("/giniflow/stations/lab/:orderId/report", benchGate, async (req, res) => {
   try {
     res.json(
-      await removeOrderReport(req.params.orderId, { actorId: req.doctor?.doctor_id ?? null }),
+      await removeReportAndReopen(req.params.orderId, { actorId: req.doctor?.doctor_id ?? null }),
     );
   } catch (e) {
     handleError(res, e, "Gini Flow lab report delete");

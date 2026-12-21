@@ -288,7 +288,9 @@ export default function JourneyBuilder({
             </div>
           ) : step.catalogId === "blood_sample" && labOnly && !step.tests?.length ? (
             <div className="jb-tests">
-              <span className="jb-test-total">Tests are taken from the bill</span>
+              <span className="jb-test-total">
+                Tests are taken from the bill and reach the lab once it is paid
+              </span>
             </div>
           ) : step.catalogId === "blood_sample" ? (
             <TestPicker picked={step.tests || []} onChange={(tests) => replace(i, { tests })} />

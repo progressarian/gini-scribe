@@ -90,6 +90,8 @@
 .lbl-print {
   display: grid;
   gap: 12px;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
   color: #0f172a;
 }
 
@@ -134,7 +136,7 @@
 
 .lbl-print__unassigned {
   display: grid;
-  grid-template-columns: 1fr 180px auto;
+  grid-template-columns: minmax(0, 1fr) 200px auto;
   align-items: center;
   gap: 8px;
 }
@@ -226,4 +228,18 @@
   width: 110px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   text-transform: uppercase;
+}
+
+.lbl-set__note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .lbl-print__unassigned,
+  .lbl-print__move-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

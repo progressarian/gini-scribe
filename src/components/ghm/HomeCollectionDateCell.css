@@ -1,0 +1,25 @@
+.hc-date {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 150px;
+  margin-top: 8px;
+  text-align: left;
+}
+.hc-date__label,
+.hc-date__by {
+  display: block;
+  font-size: 12px;
+  color: #475569;
+}
+.hc-date__given {
+  display: block;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hc-date__given.is-unset {
+  color: #475569;
+  font-weight: 400;
+}

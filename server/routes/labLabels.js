@@ -12,6 +12,7 @@ import {
   labSampleTypeActiveSchema,
   labSampleTypeCreateSchema,
   labSampleTypeUpdateSchema,
+  labTestMachineAssignSchema,
 } from "../schemas/index.js";
 import { inTransaction } from "../services/billing/transaction.js";
 import { readLabelSettings, updateLabelSettings } from "../services/labLabels/settings.js";
@@ -28,6 +29,7 @@ import {
   setTestSampleTypes,
 } from "../services/labLabels/reportSampleTypes.js";
 import {
+  assignTestMachine,
   assignTestToSampleType,
   labelSheetData,
   prepareSamples,
@@ -180,6 +182,20 @@ router.post(
   route("Sample label assign", (req) =>
     assignTestToSampleType(orderRef(req), req.body, actor(req)),
   ),
+);
+
+router.post(
+  `/giniflow/stations/lab/labels/case/:caseNo${CASE_NO}/machine`,
+  collectGate,
+  validate(labTestMachineAssignSchema),
+  route("Test machine assign", (req) => assignTestMachine(caseRef(req), req.body, actor(req))),
+);
+
+router.post(
+  `/giniflow/stations/lab/labels/order/:orderId${UUID}/machine`,
+  collectGate,
+  validate(labTestMachineAssignSchema),
+  route("Test machine assign", (req) => assignTestMachine(orderRef(req), req.body, actor(req))),
 );
 
 router.post(

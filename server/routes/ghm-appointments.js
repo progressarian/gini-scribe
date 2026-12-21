@@ -43,6 +43,7 @@ import {
   callLabel,
 } from "../../shared/callStatuses.js";
 import {
+  actorOf,
   AUDIT_FIELDS,
   logAppointmentEvent,
   logBookingCreated,
@@ -77,15 +78,17 @@ import {
 import { BOOKING_HOME_SAMPLE_SQL } from "../services/giniflow/homeCollection.js";
 import { homeSamplesReady } from "../services/giniflow/homeSampleRecords.js";
 import { followBookingTag } from "../services/giniflow/labSite.js";
+import { setCollectionDate, staffName } from "../services/giniflow/homeCollectionPlan.js";
 import { ghmSlotsFromSchedule } from "../services/giniflow/floorSettings.js";
 import { assertOnlineRoom } from "../services/giniflow/followUpLoad.js";
 import {
+  GIVEN_LAB_DATE_COL,
   ONLINE_CONSULT_COL,
   saveVisitDates,
   visitOfAppointment,
 } from "../services/giniflow/visitDates.js";
 import { validate } from "../middleware/validate.js";
-import { ghmOnlineConsultSchema } from "../schemas/index.js";
+import { ghmOnlineConsultSchema, homePlanDateSchema } from "../schemas/index.js";
 import { isOnlineRow } from "../../shared/patientLists.js";
 import { isWithin3VisitType } from "../../shared/slotCapacity.js";
 import {
@@ -1449,6 +1452,8 @@ router.get("/ghm-appointments", async (req, res) => {
                      THEN COALESCE(${BOOKING_HOME_SAMPLE_SQL("a", homeOpts)}->>'site', 'not_collected') END
                   AS home_sample_status,
                 a.home_collection_refused_at, a.home_collection_refusal_reason,
+                a.home_collection_date, a.home_collection_date_at,
+                ${staffName("hdb", "a.home_collection_date_by")} AS home_collection_date_by,
                 a.patient_category,
                 (SELECT json_build_object('by', l.changed_by, 'at', l.changed_at)
                    FROM appointment_change_log l
@@ -1462,6 +1467,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
                 ${ONLINE_CONSULT_COL("a")} AS online_consult,
+                ${GIVEN_LAB_DATE_COL("a")} AS given_lab_date,
                 doctor_off_weekdays(a.doctor_id, a.doctor_name) AS doctor_off_weekdays,
                 doctor_open_dates(a.doctor_id, a.doctor_name)::text[] AS doctor_open_dates,
                 a.appointment_type AS mode_of_appointment,
@@ -2358,6 +2364,30 @@ router.patch(
       res.json({ id, online_consult: saved.onlineConsult });
     } catch (e) {
       handleError(res, e, "GHM online consultation");
+    }
+  },
+);
+
+router.put(
+  "/ghm-appointments/:id/home-collection-date",
+  validate(homePlanDateSchema),
+  async (req, res) => {
+    try {
+      const holder = await heldByOther(req, req.params.id);
+      if (holder) return res.status(409).json({ error: lockedBy(holder) });
+      const id = Number(req.params.id);
+      const { date } = req.body;
+      const actor = actorOf(req);
+      await setCollectionDate(id, date, actor);
+      await noteGhmEdit(id, claimant(req), "home_collection_date");
+      res.json({
+        id,
+        home_collection_date: date,
+        home_collection_date_by: date ? actor.name : null,
+        home_collection_date_at: date ? new Date().toISOString() : null,
+      });
+    } catch (e) {
+      handleError(res, e, "GHM home collection date");
     }
   },
 );

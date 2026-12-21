@@ -166,7 +166,7 @@ export function setTestSampleTypes(testId, sampleTypeIds, actorId, db = pool) {
   }, db);
 }
 
-export async function rememberTestSampleType(client, testName, sampleTypeId, actorId) {
+export async function catalogTestIdByName(client, testName) {
   const { rows } = await client.query(
     `SELECT id FROM giniflow_test_catalog
       WHERE is_active AND COALESCE(category, 'lab') = 'lab'
@@ -175,7 +175,12 @@ export async function rememberTestSampleType(client, testName, sampleTypeId, act
       LIMIT 1`,
     [testName],
   );
-  if (!rows[0]) return false;
-  await setLinks(client, "test", rows[0].id, [sampleTypeId], actorId);
+  return rows[0]?.id ?? null;
+}
+
+export async function rememberTestSampleType(client, testName, sampleTypeId, actorId) {
+  const testId = await catalogTestIdByName(client, testName);
+  if (!testId) return false;
+  await setLinks(client, "test", testId, [sampleTypeId], actorId);
   return true;
 }

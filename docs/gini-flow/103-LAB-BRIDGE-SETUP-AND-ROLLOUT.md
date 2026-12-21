@@ -5,6 +5,7 @@ Settings, lab PC, analyzers), and how to run it **alongside the current lab proc
 disturbing it**, then switch over machine by machine and retire the old way.
 
 Related: `plan.md` (repo root, the full plan and status), `102-LAB-SAMPLE-LABEL-PLAN.md` (labels),
+`107-LAB-TEST-MACHINES.md` (which machine runs each test),
 `lab-bridge/README.md` (protocol library and simulator), `lab-bridge/codes/` (code lists).
 
 ---

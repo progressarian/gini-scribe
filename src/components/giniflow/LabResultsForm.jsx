@@ -190,7 +190,7 @@ function splitCatalogRows(rows) {
 }
 
 export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
-  const { data, isLoading } = useLabResults({ orderId, caseNo });
+  const { data, isLoading, error: loadError, refetch } = useLabResults({ orderId, caseNo });
   const save = useSaveLabResults();
   const [rows, setRows] = useState(null);
   // The order's remaining suggested parameters, offered in the picker below.
@@ -501,6 +501,20 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
 
   if (isLoading) return <div className="empty-note">Loading the results form…</div>;
 
+  if (loadError && !data)
+    return (
+      <div className="empty-note" role="alert">
+        {loadError.response?.status === 404
+          ? "This order is no longer on the list."
+          : loadError.response?.status === 403
+            ? loadError.response.data?.error || "You cannot enter values for this test."
+            : "Could not load the results form."}{" "}
+        <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+
   if (onlyFiles)
     return (
       <p className="lr-asfile">
@@ -639,7 +653,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
                 : filled.length
                   ? `✓ Save ${filled.length} result${filled.length === 1 ? "" : "s"}${
                       toClear.length ? ` · clear ${toClear.length}` : ""
-                    } — notify the MO`
+                    }`
                   : `Clear ${toClear.length} saved value${toClear.length === 1 ? "" : "s"}`}
         </button>
         {toClear.length > 0 && !save.isPending ? (
@@ -648,7 +662,8 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
           </span>
         ) : null}
         <span className="lr-foot__note">
-          Empty rows are skipped. Saving values or uploading the report notifies the MO.
+          Empty rows are skipped. The MO is notified once every test has a result, or when the
+          report is uploaded.
         </span>
         {savedResults.length > 0 && (
           <div className="lr-report">

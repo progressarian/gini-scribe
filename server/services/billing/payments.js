@@ -32,6 +32,7 @@ import { DUE_BILLS, DUE_DAYS, DUE_MONEY, DUE_OUTSTANDING, shapeDue } from "./due
 import { httpError, inTransaction } from "./transaction.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL } from "./orderLinks.js";
+import { orderBilledLabTests } from "./billedLabOrders.js";
 import {
   auditFields,
   cleanDate,
@@ -446,6 +447,7 @@ export async function orderShares(client, bill) {
 }
 
 export async function settleTestOrders(client, bill, ctx) {
+  if (!(await moneyOn(client, bill.id)).balance) await orderBilledLabTests(client, bill, ctx);
   const shares = await orderShares(client, bill);
   const opened = [];
   for (const [orderId, share] of shares) {
@@ -454,6 +456,13 @@ export async function settleTestOrders(client, bill, ctx) {
     if (done) opened.push(done);
   }
   return opened;
+}
+
+export async function settlePaidBill(client, billId, ctx) {
+  const bill = await lockRow(client, SPEC, billId);
+  if ((await moneyOn(client, bill.id)).balance) return;
+  await settleTestOrders(client, bill, ctx);
+  await syncLabSteps(client, bill.visit_id);
 }
 
 export async function paidByBillAlone(client, billId, orderId) {

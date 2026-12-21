@@ -59,6 +59,7 @@ import ConsultantSlotsPanel from "../components/ghm/ConsultantSlotsPanel";
 import DecidedRequests from "../components/ghm/DecidedRequests";
 import CallOutcomePrompt from "../components/ghm/CallOutcomePrompt";
 import PreferredDateCell from "../components/ghm/PreferredDateCell";
+import HomeCollectionDateCell from "../components/ghm/HomeCollectionDateCell";
 import { exportWatiWorkbook } from "../lib/ghmWatiExport.js";
 import { CAPABILITIES as CAP, hasAnyCapability, hasCapability } from "../../shared/permissions";
 import ConfirmModal from "../components/ui/ConfirmModal.jsx";
@@ -114,6 +115,7 @@ import {
   useLogCallAttempt,
   usePatchAppointment,
   useSaveOnlineConsult,
+  useSaveHomeCollectionDate,
   usePatientByFileNo,
   usePatientsByPhone,
   useReassignAppointment,
@@ -3457,6 +3459,7 @@ export default function GHMPage() {
     [patchMutation],
   );
   const saveOnlineConsult = useSaveOnlineConsult(listKey);
+  const saveHomeCollectionDate = useSaveHomeCollectionDate(listKey);
 
   const [preferredChange, setPreferredChange] = useState(null);
   const changePreferredDate = useCallback(
@@ -4187,7 +4190,7 @@ export default function GHMPage() {
                       <th style={{ width: 180 }}>Preferred Doctor</th>
                       <th style={{ width: 150 }}>Preferred Date</th>
                       <th style={{ width: 195 }}>Time Slot</th>
-                      <th style={{ width: 130 }}>Home Collection</th>
+                      <th style={{ width: 180 }}>Home Collection / Lab Date</th>
                       <th className="tl" style={{ minWidth: 210 }}>
                         Notes / Reason
                       </th>
@@ -4852,6 +4855,14 @@ export default function GHMPage() {
                                 onChange={(v) => patch(row.id, "home_collection", v === "yes")}
                                 disabled={rowLocked}
                                 title={lockTitle}
+                              />
+                              <HomeCollectionDateCell
+                                row={row}
+                                disabled={rowLocked || saveHomeCollectionDate.isPending}
+                                title={lockTitle}
+                                onChange={(date) =>
+                                  saveHomeCollectionDate.mutate({ id: row.id, date })
+                                }
                               />
                             </td>
 

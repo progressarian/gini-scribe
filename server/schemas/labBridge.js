@@ -224,3 +224,7 @@ export const labReviewLinkSchema = z
   .refine((body) => Boolean(body.orderId) !== Boolean(body.caseNo), {
     message: "Pick one order to link the tube to",
   });
+
+export const labTestMachinesSchema = z.strictObject({
+  modelIds: z.array(z.number().int().positive()).max(10).nullable(),
+});

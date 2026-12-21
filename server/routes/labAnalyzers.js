@@ -11,6 +11,7 @@ import {
   labAnalyzerModelSaveSchema,
   labAnalyzerSaveSchema,
   labBridgeSaveSchema,
+  labTestMachinesSchema,
 } from "../schemas/labBridge.js";
 import {
   createBridge,
@@ -49,6 +50,7 @@ import {
   startImport,
   updateCode,
 } from "../services/labBridge/admin/codes.js";
+import { listTestMachines, setTestMachines } from "../services/labBridge/machines.js";
 import { parseCodesCsv } from "../services/labBridge/admin/codesCsv.js";
 import { httpError } from "../services/billing/transaction.js";
 
@@ -57,6 +59,7 @@ const gate = requireCapability([CAP.ADMIN, CAP.LAB_ANALYZER_CONFIG]);
 const actor = (req) => req.doctor?.doctor_id ?? null;
 const BASE = "/lab-analyzers";
 const ID = "([0-9]+)";
+const UUID = "([0-9a-fA-F-]{36})";
 
 const route = (label, work) => async (req, res) => {
   try {
@@ -164,6 +167,20 @@ router.get(
   `${BASE}/coverage`,
   gate,
   route("Analyzer code coverage", () => codeCoverage()),
+);
+
+router.get(
+  `${BASE}/test-machines`,
+  gate,
+  route("Test machines", () => listTestMachines()),
+);
+router.put(
+  `${BASE}/test-machines/:testId${UUID}`,
+  gate,
+  validate(labTestMachinesSchema),
+  route("Test machines update", (req) =>
+    setTestMachines(req.params.testId, req.body.modelIds, actor(req)),
+  ),
 );
 
 router.get(

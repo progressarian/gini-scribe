@@ -67,6 +67,7 @@ import useDebounced from "../../hooks/useDebounced";
 import { CAPABILITIES as CAPS, hasCapability } from "../../../shared/permissions.js";
 import CancelTestControl from "../../components/giniflow/CancelTestControl";
 import UrgentCancelControl from "../../components/giniflow/UrgentCancelControl";
+import LabOnlyDialog from "../../components/giniflow/LabOnlyDialog";
 import HomeSampleDialog, {
   HomeSampleFields,
   HomeSampleLine,
@@ -1502,6 +1503,7 @@ export function ArrivalsTab({
   const [proceduresFor, setProceduresFor] = useState(null);
   const [backForTestsFor, setBackForTestsFor] = useState(null);
   const [homeFor, setHomeFor] = useState(null);
+  const [labOnlyFor, setLabOnlyFor] = useState(null);
   const [filterKey, setFilterKey] = useState("all");
   const canBill = useCanBill();
   const bills = useBillStates(canBill);
@@ -1621,6 +1623,10 @@ export function ArrivalsTab({
           onClose={() => setBackForTestsFor(null)}
           onNote={onNote}
         />
+      )}
+
+      {labOnlyFor && (
+        <LabOnlyDialog arrival={labOnlyFor} onClose={() => setLabOnlyFor(null)} onNote={onNote} />
       )}
 
       {homeFor && (
@@ -1771,6 +1777,17 @@ export function ArrivalsTab({
                   onClick={() => setArriving({ ...a, forAppointment: true })}
                 >
                   <Ico as={Check} size={12} /> Arrived for appointment
+                </button>
+              )}
+              {a.canBecomeLabOnly && (
+                <button
+                  type="button"
+                  className="st-btn st-btn-ghost"
+                  disabled={busy}
+                  title="Checked in for a doctor by mistake — they are only here for lab tests"
+                  onClick={() => setLabOnlyFor(a)}
+                >
+                  <Ico as={FlaskConical} size={12} /> Change to lab only
                 </button>
               )}
               {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
