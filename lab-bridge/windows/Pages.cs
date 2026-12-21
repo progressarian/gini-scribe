@@ -47,8 +47,13 @@ namespace GiniLabBridge
             AddStep("Choose the ports", "Tick only the ports the analyzers are connected to.", Glyph.Ports, go);
             AddStep("Check the mode", "Live for daily use. Listen only for testing.", Glyph.Mode, go);
             steps.Controls.Add(new Txt("Then press Save and start at the bottom of this window.", Theme.Body, Theme.Quiet));
-            var list = new Card(12, Ui.Heading("Analyzers", "Each analyzer set up for this PC in Scribe, the port it uses, and whether results are arriving.", Theme.Section), rows);
+            var list = new Card(12, Ui.Heading("Analyzers", "Each analyzer set up for this PC in Scribe, the port it uses, and whether the machine is really answering. An open port alone does not mean the machine is connected.", Theme.Section), rows);
             Add(hero, tiles, steps, list);
+        }
+
+        static Stack Time(string title, string at)
+        {
+            return new Stack(0, new Txt(title, Theme.Small, Theme.Quiet), new Txt(at, Theme.Body));
         }
 
         void AddStep(string title, string about, Glyph page, Action<Glyph> go)
@@ -103,14 +108,47 @@ namespace GiniLabBridge
             foreach (var a in analyzers)
             {
                 var bad = a[5] != "";
-                var well = a[3] == "Receiving";
+                var well = a[3] == "Machine connected";
                 var name = new Stack(0, new Txt(a[0], Theme.Strong), new Txt(a[1] + "  •  " + a[2], Theme.Small, Theme.Quiet));
-                var last = new Stack(0, new Txt("Last result", Theme.Small, Theme.Quiet), new Txt(a[4], Theme.Body));
-                var badge = new Badge(a[3], bad ? Theme.Bad : well ? Theme.Good : Theme.Quiet, bad ? Theme.BadSoft : well ? Theme.GoodSoft : Theme.Canvas);
-                var line = new Stack(4, new Row(12).Fill(name).Fixed(last, 150).Fixed(badge, 150));
+                var badge = new Badge(a[3], bad ? Theme.Bad : well ? Theme.Good : Theme.Warn, bad ? Theme.BadSoft : well ? Theme.GoodSoft : Theme.WarnSoft);
+                var times = new Row(12).Fill(Time("Machine last answered", a[6])).Fill(Time("Tests last sent", a[7])).Fill(Time("Last result", a[4]));
+                var line = new Stack(6, new Row(12).Fill(name).Fixed(badge, 170), times);
                 if (bad) line.Controls.Add(new Txt(a[5], Theme.Small, Theme.Bad));
                 rows.Controls.Add(line);
             }
+        }
+    }
+
+    class ActivityPage : Page
+    {
+        public readonly ActionButton Log = new ActionButton("Open full log", Look.Secondary);
+        readonly Grid orders = new Grid("Tests sent to the machines", 290, new[] { "Time", "Machine", "Tube", "Tests", "Status" }, new[] { 17, 12, 11, 27, 33 });
+        readonly Grid log = new Grid("Log", 250, new[] { "Time", "What happened" }, new[] { 17, 83 });
+        readonly Txt noOrders = new Txt("No tests have been sent yet. Print a sample label in Scribe; its tests appear here within a few seconds.", Theme.Body, Theme.Quiet);
+        readonly Txt noLog = new Txt("The log is empty. It fills once the bridge is running.", Theme.Body, Theme.Quiet);
+        readonly Card sent;
+        readonly Card happened;
+
+        public ActivityPage() : base("Activity", "Tests sent to the machines, and what the bridge did")
+        {
+            sent = new Card(10, Ui.Heading("Tests sent to the machines", "Every order this PC gave to a machine in the last 7 days, newest first. Sent means the machine confirmed it received the order. Point at a line to read all of it.", Theme.Section), noOrders, orders);
+            happened = new Card(10, Ui.Heading("Log", "The latest messages, newest first. Problems are in orange or red. It has no patient names and no results.", Theme.Section), noLog, log,
+                new Row(8).Auto(Log).Auto(new InfoButton("Open full log", "Opens the whole log in Notepad, so you can send it to the developer.")));
+            Add(sent, happened);
+        }
+
+        public void Show(List<Cell[]> orderLines, List<Cell[]> logLines)
+        {
+            Put(sent, orders, noOrders, orderLines);
+            Put(happened, log, noLog, logLines);
+            Arrange();
+        }
+
+        static void Put(Card card, Grid grid, Txt empty, List<Cell[]> lines)
+        {
+            card.Display(empty, lines.Count == 0);
+            card.Display(grid, lines.Count > 0);
+            grid.Fill(lines);
         }
     }
 
@@ -500,7 +538,8 @@ namespace GiniLabBridge
                     "If this PC itself was off, re-send the missed results from the analyzer's own result list.",
                     "Check Lab station → Analyzer results → Messages that need attention for anything that could not be read."),
                 new Card(10, new Txt("When something is wrong", Theme.Section),
-                    Fix("Nothing heard yet", "Check that the analyzer is not Off in Scribe, that its port is ticked, and that the cable is firmly in place at both ends."),
+                    Fix("Machine not answering", "The port is open but the machine did not reply. Check that Host Communication is on at the machine, the cable is in place at both ends, and the speed and parity match on the Machines page."),
+                    Fix("Not heard yet", "The machine has not spoken since the bridge started. Print one label: the Activity page then shows whether the machine took it. Check that the analyzer is not Off in Scribe, that its port is ticked, and that the cable is firmly in place at both ends."),
                     Fix("Port problem", "The adapter is unplugged, or another program uses the port. Close the other program, then press Save and start."),
                     Fix("Unreadable bytes in the log", "Speed, data bits, parity or stop bits do not match the analyzer. Check them on the Machines page."),
                     Fix("Scribe not reachable", "Check the internet on this PC. Results wait here and are sent by themselves."),

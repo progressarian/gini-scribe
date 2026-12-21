@@ -7,7 +7,7 @@ import { resolveTube } from "./tubeResolver.js";
 
 const RECENT_DAYS = 2;
 
-const SAMPLE_SQL = `
+export const SAMPLE_SQL = `
   SELECT s.id, s.accession_no, s.case_no, s.source, s.updated_at, st.suffix,
          COALESCE((SELECT array_agg(x->>'name') FROM jsonb_array_elements(s.tests) x), '{}') AS tube_tests,
          CASE WHEN s.source = 'floor_order' THEN o.sample_status IS DISTINCT FROM 'cancelled'
@@ -37,7 +37,7 @@ async function analyzerOf(bridgeId, analyzerId, db) {
   return rows[0];
 }
 
-const liveTubeTests = (row) => {
+export const liveTubeTests = (row) => {
   if (!row.live) return [];
   const live = new Set(row.live_tests);
   return row.tube_tests.filter((name) => live.has(name));
@@ -80,6 +80,7 @@ export async function orderForAccession(bridgeId, analyzerId, accession, db = po
         found: true,
         cancelled: !row.live,
         tests,
+        names: sent,
         reply: tests.length ? "order" : row.live ? analyzer.no_order_reply : "skip",
       },
       request: {

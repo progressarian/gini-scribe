@@ -7,6 +7,8 @@ import {
   IDEMPOTENCY_KEY_PATTERN,
   NO_ORDER_REPLIES,
   LINK_STATES,
+  MACHINE_CONTACT,
+  ORDER_SEND_PROBLEM,
   OVERRIDE_REASON_MAX,
   PARITIES,
   TRANSPORT,
@@ -66,17 +68,28 @@ export const labBridgeHeartbeatSchema = z.object({
   drivers: z.array(z.string().max(30)).max(20),
   configVersion: z.number().int().min(0),
   outbox: z.object({ pending: z.number().int().min(0), dead: z.number().int().min(0) }).optional(),
+  takesOrders: z.array(z.number().int().positive()).max(50).default([]),
   analyzers: z
     .array(
       z.object({
         id: z.number().int().positive(),
         linkState: z.enum(LINK_STATES),
         lastMessageAt: z.string().datetime({ offset: true }).nullable().optional(),
+        contact: z.enum(Object.values(MACHINE_CONTACT)).nullable().default(null),
+        heardAt: z.string().datetime({ offset: true }).nullable().default(null),
         discarded: z.number().int().min(0).default(0),
       }),
     )
     .max(50),
 });
+
+export const labBridgeOrderSentSchema = z
+  .object({
+    sent: z.boolean(),
+    codes: z.array(z.string().trim().regex(HOST_CODE_PATTERN, HOST_CODE_HINT)).min(1).max(100),
+    problem: z.enum(Object.values(ORDER_SEND_PROBLEM)).nullable().default(null),
+  })
+  .refine((body) => body.sent || body.problem, { message: "Say why the order was not sent" });
 
 const text = (max) => z.string().trim().min(1).max(max);
 const optionalText = (max) =>

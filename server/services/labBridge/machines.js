@@ -1,14 +1,21 @@
 import pool from "../../config/db.js";
-import { MACHINE_SOURCE } from "../../../shared/labBridge.js";
+import { MACHINE_SOURCE, ORDER_SEND_DRIVERS } from "../../../shared/labBridge.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { FLAT, catalogRowsFor } from "../giniflow/labCatalog.js";
 import { writeLabAudit } from "../labLabels/audit.js";
 
 const OFFLINE_COPY_WINDOW = "2 days";
 
+export const SENDS_ORDERS_SQL = `a.is_active AND m.is_active AND b.is_active
+        AND a.mode = 'host_query' AND m.supports_host_query
+        AND m.driver IN (${ORDER_SEND_DRIVERS.map((driver) => `'${driver}'`).join(", ")})
+        AND b.heartbeat->'takesOrders' @> to_jsonb(a.id)`;
+
 export async function listMachines(db = pool) {
   const { rows } = await db.query(
-    `SELECT m.id, m.name, m.supports_host_query
+    `SELECT m.id, m.name, m.supports_host_query,
+            EXISTS (SELECT 1 FROM lab_analyzers a JOIN lab_bridges b ON b.id = a.bridge_id
+                     WHERE a.model_id = m.id AND ${SENDS_ORDERS_SQL}) AS sends_at_print
        FROM lab_analyzer_models m
       WHERE m.is_active
         AND EXISTS (SELECT 1 FROM lab_analyzers a WHERE a.model_id = m.id AND a.is_active)
@@ -18,6 +25,7 @@ export async function listMachines(db = pool) {
     modelId: row.id,
     name: row.name,
     takesOrders: row.supports_host_query,
+    sendsAtPrint: row.sends_at_print,
   }));
 }
 

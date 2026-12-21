@@ -29,7 +29,16 @@ export const serialAnalyzer = (overrides = {}) => ({
 });
 
 export async function fakeScribe(config) {
-  const state = { config, results: new Map(), posts: 0, beats: [], fail: null };
+  const state = {
+    config,
+    results: new Map(),
+    posts: 0,
+    beats: [],
+    fail: null,
+    printed: [],
+    sends: [],
+    failSend: null,
+  };
   const server = createServer(async (req, res) => {
     let text = "";
     for await (const chunk of req) text += chunk;
@@ -42,6 +51,21 @@ export async function fakeScribe(config) {
     if (req.url.endsWith("/heartbeat")) {
       state.beats.push(JSON.parse(text));
       return send(200, { configVersion: state.config.configVersion });
+    }
+    const sentId = /\/print-orders\/(\d+)$/.exec(req.url)?.[1];
+    if (sentId) {
+      if (state.failSend?.()) return send(503, { error: "down" });
+      state.sends.push({ id: Number(sentId), ...JSON.parse(text) });
+      state.printed = state.printed.filter((order) => order.id !== Number(sentId));
+      return send(200, { recorded: true });
+    }
+    if (req.url.includes("/print-orders?")) {
+      const until =
+        Date.now() + Number(new URL(req.url, "http://scribe").searchParams.get("wait")) * 1000;
+      while (!state.printed.length && Date.now() < until && !res.destroyed) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return send(200, { orders: state.printed });
     }
     if (req.url.endsWith("/results")) {
       const body = JSON.parse(text);

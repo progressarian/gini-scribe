@@ -19,6 +19,11 @@ const KIND_BY_MEANING = {
 
 const SPECIMEN_DESCRIPTOR = { S1: "1", S2: "2", S3: "3", S4: "4", S5: "5" };
 const NO_ALARM = "0";
+const DOWNLOADS = {
+  "cobas-c311": { instrumentName: "cobas c 311", idLength: 13 },
+  "cobas-e411": { instrumentName: "cobas-e411", idLength: 0 },
+};
+const SAMPLE_TYPE = { serum: "S1", urine: "S2" };
 
 export function astmTimestamp(value) {
   const match = /^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?$/.exec(value?.trim() ?? "");
@@ -75,16 +80,12 @@ export function createCobasDriver({ hostName = "host" } = {}) {
     });
   }
 
-  function buildOrderReply(query, { tests = [], priority = "R", sampleType } = {}) {
-    const type =
-      sampleType || (query.sampleType && query.sampleType !== "S0" ? query.sampleType : "S1");
+  function orderMessage({ meaning, instrumentName, sampleId, location, type, tests, priority }) {
     const order = [];
     order[0] = "O";
     order[1] = "1";
-    order[2] = query.rawSampleId;
-    order[3] = [query.sequenceNo, query.rackId, query.position, "", type, query.containerType].join(
-      "^",
-    );
+    order[2] = sampleId;
+    order[3] = location.join("^");
     order[4] = tests.map((test) => `^^^${test.code}^${test.dilution ?? ""}`).join("\\");
     order[5] = priority;
     order[11] = "A";
@@ -100,8 +101,8 @@ export function createCobasDriver({ hostName = "host" } = {}) {
         "",
         "",
         "",
-        query.instrumentName,
-        "TSDWN^REPLY",
+        instrumentName,
+        meaning,
         "P",
         "1",
       ]),
@@ -109,6 +110,37 @@ export function createCobasDriver({ hostName = "host" } = {}) {
       buildRecord(Array.from(order, (field) => field ?? "")),
       "L|1|N",
     ];
+  }
+
+  function buildOrderReply(query, { tests = [], priority = "R", sampleType } = {}) {
+    const type =
+      sampleType || (query.sampleType && query.sampleType !== "S0" ? query.sampleType : "S1");
+    return orderMessage({
+      meaning: "TSDWN^REPLY",
+      instrumentName: query.instrumentName,
+      sampleId: query.rawSampleId,
+      location: [query.sequenceNo, query.rackId, query.position, "", type, query.containerType],
+      type,
+      tests,
+      priority,
+    });
+  }
+
+  function buildOrderDownload({ modelCode, sampleId, specimen, tests, padSampleId = true }) {
+    const target = DOWNLOADS[modelCode];
+    const type = SAMPLE_TYPE[specimen];
+    if (!target) throw new Error(`orders cannot be sent to the model ${modelCode}`);
+    if (!type) throw new Error(`the sample type ${specimen} cannot be sent`);
+    if (!tests.length) throw new Error("an order needs at least one test");
+    return orderMessage({
+      meaning: "TSDWN^BATCH",
+      instrumentName: target.instrumentName,
+      sampleId: padSampleId ? sampleId.padStart(target.idLength, " ") : sampleId,
+      location: ["", "", "", "", type, "SC"],
+      type,
+      tests,
+      priority: "R",
+    });
   }
 
   function parseResults(records, { isQualitative = () => false } = {}) {
@@ -171,6 +203,7 @@ export function createCobasDriver({ hostName = "host" } = {}) {
     describe,
     parseQuery,
     buildOrderReply,
+    buildOrderDownload,
     parseResults,
     isQc: (sample) => Boolean(sample?.qc),
   };

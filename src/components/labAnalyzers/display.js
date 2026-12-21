@@ -1,3 +1,4 @@
+import { MACHINE_CONTACT } from "../../../shared/labBridge";
 import { minutesSince } from "../../lib/giniflowTime";
 
 export const dateTime = (iso) =>
@@ -16,12 +17,29 @@ const LINK_LABELS = {
   connected: "Connected",
   listening: "Waiting for analyzer",
   disconnected: "Disconnected",
-  error: "Error",
-  off: "Off",
+  error: "Port problem",
+  off: "Port closed",
 };
 
-export const linkLabel = (state) => LINK_LABELS[state] || "Not reported";
-export const linkTone = (state) => (state === "connected" ? "on" : "off");
+const CONTACT_LABELS = {
+  [MACHINE_CONTACT.TALKING]: "Machine connected",
+  [MACHINE_CONTACT.SILENT]: "Machine not answering",
+  [MACHINE_CONTACT.NONE]: "Port open, machine not heard yet",
+};
+
+const portOpen = ({ linkState }) => linkState === "connected" || linkState === "listening";
+
+export const linkLabel = (analyzer) =>
+  (portOpen(analyzer) && CONTACT_LABELS[analyzer.contact]) ||
+  LINK_LABELS[analyzer.linkState] ||
+  "Not reported";
+
+export const linkWorks = (analyzer) =>
+  portOpen(analyzer) && analyzer.contact
+    ? analyzer.contact === MACHINE_CONTACT.TALKING
+    : analyzer.linkState === "connected";
+
+export const linkTone = (analyzer) => (linkWorks(analyzer) ? "on" : "off");
 
 export function lineText(analyzer) {
   if (analyzer.transport === "serial") {

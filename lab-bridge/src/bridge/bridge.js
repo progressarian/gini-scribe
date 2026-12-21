@@ -1,11 +1,13 @@
 import { join } from "node:path";
 import { listDrivers } from "../drivers/index.js";
-import { AnalyzerLine, MODE } from "./analyzerLine.js";
+import { Activity } from "./activity.js";
+import { AnalyzerLine, CONTACT, MODE } from "./analyzerLine.js";
 import { withLine } from "./lineOverrides.js";
 import { readJson, writeJsonAtomic } from "./files.js";
 import { PC_MODE, normalPort } from "./localConfig.js";
 import { OrderCache } from "./orderCache.js";
 import { Outbox } from "./outbox.js";
+import { PrintOrders, problemOf } from "./printOrders.js";
 import { holdsResults, payloadsFor, unreadablePayload } from "./payload.js";
 
 const MODES = new Set(Object.values(MODE));
@@ -55,6 +57,7 @@ export class Bridge {
     orderTimeoutMs = 5000,
     lineOptions = {},
     outboxOptions = {},
+    printOrderOptions = {},
   }) {
     this.local = local;
     this.client = client;
@@ -87,6 +90,16 @@ export class Bridge {
       log,
       ...outboxOptions,
     });
+    this.activity = new Activity({ path: join(local.dataDir, "activity.json"), log });
+    this.beating = Promise.resolve();
+    this.printOrders = new PrintOrders({
+      client,
+      log,
+      activity: this.activity,
+      active: () => this.usesHostQuery(),
+      lineFor: (analyzerId) => this.lines.get(analyzerId),
+      ...printOrderOptions,
+    });
   }
 
   async start() {
@@ -100,6 +113,7 @@ export class Bridge {
         await this.apply(cached);
       }
     }
+    this.printOrders.start();
     await this.tick();
   }
 
@@ -113,6 +127,12 @@ export class Bridge {
 
   usesHostQuery() {
     return [...this.lines.values()].some((line) => line.analyzer.mode === MODE.HOST_QUERY);
+  }
+
+  takingOrders() {
+    return [...this.lines.values()]
+      .filter((line) => line.analyzer.mode === MODE.HOST_QUERY && line.driver.buildOrderDownload)
+      .map((line) => line.analyzer.id);
   }
 
   async tick() {
@@ -178,6 +198,8 @@ export class Bridge {
         lookupOrder: (query) => this.lookupOrder(analyzer, query),
         onSamples: (samples, records) => this.keep(analyzer, samples, records),
         onUnreadable: (records, reason) => this.keepUnreadable(analyzer, records, reason),
+        onAnswer: (answer) => this.noteAnswer(analyzer, answer),
+        onContact: () => this.contactChanged(),
         ...this.lineOptions,
       });
       this.lines.set(analyzer.id, line);
@@ -191,7 +213,7 @@ export class Bridge {
   async lookupOrder(analyzer, query) {
     try {
       const order = await this.client.order(analyzer.id, query.sampleId, this.orderTimeoutMs);
-      return { tests: order.tests ?? [], reply: order.reply };
+      return { tests: order.tests ?? [], names: order.names ?? [], reply: order.reply };
     } catch (error) {
       if (error.permanent) throw error;
       const saved = this.orderCache.lookup(query.sampleId, analyzer.model.code);
@@ -201,6 +223,24 @@ export class Bridge {
       );
       return saved;
     }
+  }
+
+  noteAnswer(analyzer, { query, tests, names, error }) {
+    if (analyzer.mode !== MODE.HOST_QUERY) return;
+    this.activity.answered(analyzer, {
+      query,
+      tests,
+      names,
+      problem: error ? problemOf(error) : null,
+    });
+    if (!error) {
+      this.log.info(`${analyzer.name}: asked about a tube and got ${tests.length} test code(s)`);
+    }
+  }
+
+  contactChanged() {
+    this.saveStatus();
+    if (!this.stopped) this.beat({ followSettings: false });
   }
 
   keep(analyzer, samples, records) {
@@ -221,6 +261,9 @@ export class Bridge {
       for (const payload of payloads) this.outbox.add(payload);
       const count = payloads.reduce((n, p) => n + p.sample.results.length, 0);
       this.log.info(`${analyzer.name}: ${count} values received`);
+      this.activity.received(analyzer, sample.sampleId, [
+        ...new Set(payloads.flatMap((p) => p.sample.results.map((result) => result.code))),
+      ]);
     }
   }
 
@@ -238,6 +281,8 @@ export class Bridge {
         id,
         linkState: "error",
         lastMessageAt: null,
+        contact: CONTACT.NONE,
+        heardAt: null,
         discarded: 0,
       })),
     ];
@@ -263,6 +308,9 @@ export class Bridge {
           mode: line ? line.analyzer.mode : MODE.OFF,
           linkState: line ? line.linkState : "off",
           lastMessageAt: line?.lastMessageAt ?? null,
+          lastOrderAt: line?.lastOrderAt ?? null,
+          contact: line?.contact ?? CONTACT.NONE,
+          heardAt: line?.heardAt ?? null,
           discarded: line?.discarded ?? 0,
           problem: this.refused.get(analyzer.id) ?? line?.problem ?? null,
         };
@@ -275,16 +323,22 @@ export class Bridge {
     }
   }
 
-  async beat() {
+  beat(options) {
+    this.beating = this.beating.then(() => this.sendStatus(options));
+    return this.beating;
+  }
+
+  async sendStatus({ followSettings = true } = {}) {
     try {
       const { configVersion } = await this.client.heartbeat({
         version: this.version,
         drivers: listDrivers(),
         configVersion: this.configVersion,
         outbox: this.outbox.counts(),
+        takesOrders: this.takingOrders(),
         analyzers: this.statuses(),
       });
-      if (configVersion !== this.configVersion) await this.refresh();
+      if (followSettings && configVersion !== this.configVersion) await this.refresh();
     } catch (error) {
       this.log.warn(`Scribe did not get the status: ${error.message}`);
     }
@@ -293,7 +347,10 @@ export class Bridge {
   async stop() {
     this.stopped = true;
     clearTimeout(this.timer);
-    await Promise.all([...this.lines.values()].map((line) => line.stop()));
+    await Promise.all([
+      this.printOrders.stop(),
+      ...[...this.lines.values()].map((line) => line.stop()),
+    ]);
     this.lines.clear();
     await this.outbox.stop();
     clearInterval(this.statusTimer);

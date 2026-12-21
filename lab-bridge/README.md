@@ -38,6 +38,12 @@ every analyzer into a listener whatever Scribe says; `full` follows Scribe.
   Windows app builds its Settings tab from `cli.js settings`. `src/bridge/lineOverrides.js` holds the
   connection values changed on the PC.
 - Results are saved in `data/outbox` before they are sent, and kept until Scribe accepts them.
+- `src/bridge/printOrders.js` waits on Scribe for printed labels and sends each order to its analyzer
+  (`TSDWN^BATCH`). It runs only in **Host query** with `mode` `full`. Scribe keeps the queue and the
+  retries; an order is marked sent only after the analyzer acknowledges the whole message.
+- `src/bridge/activity.js` keeps `data/activity.json`, the orders the app's Activity page shows (7 days,
+  200 lines; tube numbers and tests, no patient details). `contact` in `status.json` and the heartbeat is
+  `talking` only after the analyzer has answered; an open port alone is `none`.
 - On Windows the COM port is opened by `serial-port.ps1` (built-in .NET); on Linux by `socat`.
 - `node scripts/package-windows.mjs` builds `dist/GiniLabBridge-Setup-<version>.exe` with Docker:
   the window (`windows/GiniLabBridge.cs`), the startup task (`windows/service.ps1`) and the
@@ -52,6 +58,8 @@ A driver is registered by name (`registerDriver(name, factory)`) and must provid
   trimmed (for lookup); `cancel` is set when the analyzer withdraws an inquiry
 - `buildOrderReply(query, { tests, priority, sampleType })`: the reply records. It echoes
   sequence, rack and position exactly; `tests: []` means "no order"
+- `buildOrderDownload({ modelCode, sampleId, specimen, tests, padSampleId })` (optional): an order the
+  analyzer did not ask for. Drivers without it get no orders at printing
 - `parseResults(records, { isQualitative })`: samples with results (value, `<`/`>` comparator,
   unit, flag, rerun, operator, module, data alarms). The caller says which host codes are
   qualitative, because the wire format alone can't tell

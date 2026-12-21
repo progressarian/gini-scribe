@@ -8,6 +8,7 @@ import {
 } from "../giniflow/labResults.js";
 import { reresolveUnmatched } from "./process.js";
 import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE, unitsDiffer } from "../../../shared/labBridge.js";
+import { lastOrderTimes } from "./orderSends.js";
 
 const MAX_TUBES = 200;
 
@@ -337,6 +338,7 @@ export async function benchStatus(db = pool) {
     `SELECT a.id, a.name, a.mode, a.link_state, a.last_seen_at, b.name AS bridge_name,
             b.last_heartbeat_at, b.heartbeat->'outbox' AS outbox,
             (b.heartbeat->'discarded'->>a.id::text)::int AS missed,
+            b.heartbeat->'contact'->a.id::text AS contact,
             (SELECT count(*)::int FROM lab_analyzer_qc_results q
               WHERE q.analyzer_id = a.id
                 AND (q.created_at AT TIME ZONE 'Asia/Kolkata')::date
@@ -347,6 +349,7 @@ export async function benchStatus(db = pool) {
       WHERE a.is_active AND b.is_active AND a.mode <> 'off'
       ORDER BY a.name`,
   );
+  const lastOrderAt = await lastOrderTimes(db);
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -355,6 +358,9 @@ export async function benchStatus(db = pool) {
     bridgeOnline: row.bridge_online,
     bridgeSeenAt: row.last_heartbeat_at,
     linkState: row.bridge_online ? row.link_state : null,
+    contact: row.bridge_online ? (row.contact?.state ?? null) : null,
+    heardAt: row.contact?.heardAt ?? null,
+    lastOrderAt: lastOrderAt.get(row.id) ?? null,
     lastMessageAt: row.last_seen_at,
     unsent: row.outbox?.dead ?? 0,
     missed: row.missed ?? 0,

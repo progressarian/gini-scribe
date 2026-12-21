@@ -17,7 +17,8 @@ export class ScribeClient {
     this.fetch = fetchImpl;
   }
 
-  async call(method, path, body, timeoutMs = this.timeoutMs) {
+  async call(method, path, body, timeoutMs = this.timeoutMs, stopSignal = null) {
+    const timeout = AbortSignal.timeout(timeoutMs);
     let response;
     try {
       response = await this.fetch(`${this.base}${path}`, {
@@ -28,7 +29,7 @@ export class ScribeClient {
           ...(body ? { "content-type": "application/json" } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: stopSignal ? AbortSignal.any([timeout, stopSignal]) : timeout,
       });
     } catch (error) {
       throw new ScribeError(`Scribe could not be reached (${error.cause?.code ?? error.name})`);
@@ -56,6 +57,15 @@ export class ScribeClient {
   ordersSince(since) {
     const query = since ? `?since=${encodeURIComponent(since)}` : "";
     return this.call("GET", `/orders${query}`);
+  }
+
+  printOrders(waitSeconds, stopSignal) {
+    const timeoutMs = waitSeconds * 1000 + this.timeoutMs;
+    return this.call("GET", `/print-orders?wait=${waitSeconds}`, undefined, timeoutMs, stopSignal);
+  }
+
+  orderSent(id, outcome) {
+    return this.call("POST", `/print-orders/${id}`, outcome);
   }
 
   results(payload) {

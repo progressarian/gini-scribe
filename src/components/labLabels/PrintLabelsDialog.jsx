@@ -10,6 +10,7 @@ import {
   usePrintSampleLabels,
   useSampleLabelPlan,
 } from "../../queries/hooks/useLabLabels";
+import { SPECIMEN, specimenOf } from "../../../shared/labBridge";
 import { LABEL_LIMITS } from "../../../shared/labLabels";
 import "./labLabels.css";
 
@@ -174,6 +175,24 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
     }));
   const withoutCode = notSent.filter((test) => test.hasReport).map((test) => test.text);
   const withoutReport = notSent.filter((test) => !test.hasReport).map((test) => test.text);
+  const sendsTo = (plan?.machines || [])
+    .filter(
+      (machine) =>
+        machine.sendsAtPrint &&
+        chosen.some(
+          (s) =>
+            specimenOf(s.sampleType.suffix) !== SPECIMEN.UNKNOWN &&
+            s.tests.some((name) => {
+              const route = plan.testMachines[name];
+              return (
+                route?.modelIds.includes(machine.modelId) &&
+                !route.withoutCode.includes(machine.modelId)
+              );
+            }),
+        ),
+    )
+    .map((machine) => machine.name)
+    .join(" and ");
   const placing = assign.isPending || assignMachine.isPending;
 
   const onPrint = () => {
@@ -313,6 +332,12 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
             ))}
           </ul>
         </div>
+      ) : null}
+      {sendsTo ? (
+        <p className="lbl-print__sends">
+          Printing also sends these tests to {sendsTo}. A reprint with the same tests is not sent
+          again.
+        </p>
       ) : null}
       {withoutCode.length ? (
         <p className="bill-dialog__error">

@@ -550,6 +550,10 @@
   color: var(--fink);
 }
 
+.lbl-print__sends {
+  color: var(--fink2);
+}
+
 .lbl-print__notice {
   padding: 8px 12px;
   border-radius: 8px;

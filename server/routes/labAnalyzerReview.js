@@ -21,6 +21,7 @@ import {
   verifyResults,
 } from "../services/labBridge/review.js";
 import { listOrderRequests } from "../services/labBridge/orderRequests.js";
+import { listOrderSends, sendAgain } from "../services/labBridge/orderSends.js";
 import { testingResults } from "../services/labBridge/testing.js";
 
 const router = express.Router();
@@ -125,6 +126,16 @@ router.get(
 router.get(
   `${BASE}/scans`,
   route("Analyzer scans", (req) => listOrderRequests(dayAndAnalyzer(req))),
+);
+
+router.get(
+  `${BASE}/sends`,
+  route("Analyzer orders sent", (req) => listOrderSends(dayAndAnalyzer(req))),
+);
+
+router.post(
+  `${BASE}/sends/:id([0-9]+)/again`,
+  route("Analyzer order send again", (req) => sendAgain(Number(req.params.id), actor(req))),
 );
 
 export default router;

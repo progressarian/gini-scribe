@@ -79,6 +79,10 @@
   background: var(--red-l);
 }
 
+.arv-tube-no {
+  white-space: nowrap;
+}
+
 .gf .arv-flag {
   display: inline-block;
   padding: 2px 8px;

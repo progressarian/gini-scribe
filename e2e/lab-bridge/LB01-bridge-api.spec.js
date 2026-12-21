@@ -190,6 +190,7 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
       found: true,
       cancelled: false,
       tests: [{ code: "21" }, { code: "820" }],
+      names: expect.arrayContaining(["LB01 T4"]),
       reply: "order",
     });
     expect(JSON.stringify(body)).not.toContain(patient.name);
