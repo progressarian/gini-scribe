@@ -59,6 +59,9 @@ The first one that is set wins:
 - If one result field has a code on two machines, Scribe asks instead of choosing.
 - **No machine** means the test is run by hand. It is not asked again.
 - A machine set for a test still needs a code in **Codes & ignored codes**; the page warns when it is missing.
+- The c 311 works out codes 961–968 itself and drops an order that asks for one (alarm 111-005), so
+  Scribe reads them as results but never orders them. VLDL (963) orders Triglyceride (781); TIBC (961)
+  orders Iron (661) and UIBC (779).
 - Machines are stored by model, so replacing an analyzer with the same model needs no new setup.
 
 ## At collection

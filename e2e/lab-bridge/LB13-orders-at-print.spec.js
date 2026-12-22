@@ -18,7 +18,22 @@ const { generateBridgeKey } = await import("../../server/services/labBridge/keys
 
 const FAST = { noResponseMs: 150, busyRetryMs: 20, contentionRetryMs: 15, receiveTimeoutMs: 150 };
 const patient = PATIENTS.general;
-const TESTS = { "LB13 Glucose": "717", "LB13 Creatinine": "690", "LB13 Amylase": "570" };
+const TESTS = {
+  "LB13 Glucose": "717",
+  "LB13 Creatinine": "690",
+  "LB13 Amylase": "570",
+  "LB13 HDL": "454",
+  "LB13 LDL": "552",
+  "LB13 Triglyceride": "781",
+  "LB13 Cholesterol": "798",
+  "LB13 VLDL": "963",
+  "LB13 Iron": "661",
+  "LB13 UIBC": "779",
+  "LB13 TIBC": "961",
+  "LB13 Sodium": "989",
+  "LB13 Potassium": "990",
+  "LB13 Chloride": "991",
+};
 const ids = {};
 let lab = null;
 
@@ -256,6 +271,89 @@ test.describe.serial("LB13 printing a label sends the order to the machine", () 
     await prepare(ids.order);
     await print(ids.sample);
     await expect.poll(() => received(ids.sample.accessionNo).at(-1)).toEqual(["690"]);
+  });
+
+  test("4b. a calculated test is never ordered; the tests it is worked out from are", async () => {
+    const cases = [
+      [
+        ["LB13 HDL", "LB13 LDL", "LB13 Triglyceride", "LB13 Cholesterol", "LB13 VLDL"],
+        ["454", "552", "781", "798"],
+      ],
+      [["LB13 VLDL"], ["781"]],
+      [["LB13 TIBC"], ["661", "779"]],
+      [
+        ["LB13 Iron", "LB13 UIBC", "LB13 TIBC", "LB13 Glucose"],
+        ["661", "717", "779"],
+      ],
+      [
+        ["LB13 Sodium", "LB13 Potassium", "LB13 Chloride"],
+        ["989", "990", "991"],
+      ],
+    ];
+    for (const [names, codes] of cases) {
+      const { sample } = await newTube(...names);
+      await print(sample);
+      await expect.poll(() => received(sample.accessionNo)).toEqual([codes]);
+      expect((await sendsOf(sample.accessionNo))[0].test_names.sort()).toEqual([...names].sort());
+    }
+  });
+
+  test("4c. an order that still holds a calculated code goes without it when sent again", async () => {
+    const { sample } = await newTube("LB13 Triglyceride", "LB13 VLDL");
+    await query(
+      `INSERT INTO lab_analyzer_order_sends (analyzer_id, sample_id, accession_no, host_codes, status, sent_at)
+       VALUES ($1, $2, $3, '{781,963}', 'sent', now())`,
+      [ids.analyzer, sample.id, sample.accessionNo],
+    );
+    const [old] = await sendsOf(sample.accessionNo);
+    const again = await as("lab_admin", "post", `/lab-analyzer-review/sends/${old.id}/again`);
+    expect(again.status).toBe(200);
+    await expect.poll(() => received(sample.accessionNo)).toEqual([["781"]]);
+  });
+
+  test("4d. the machine's calculated value still arrives for review", async () => {
+    const { sample } = await newTube("LB13 Triglyceride", "LB13 VLDL");
+    const { processIntake } = await import("../../server/services/labBridge/process.js");
+    const intake = await one(
+      `INSERT INTO lab_bridge_intake (bridge_id, analyzer_id, idempotency_key, payload)
+       VALUES ($1, $2, 'lb13-calculated', $3) RETURNING id`,
+      [
+        ids.bridge,
+        ids.analyzer,
+        {
+          sample: {
+            sampleId: sample.accessionNo,
+            results: [
+              { code: "781", value: "55", numeric: 55 },
+              { code: "963", value: "11", numeric: 11 },
+            ],
+          },
+        },
+      ],
+    );
+    await processIntake(intake.id);
+    const { rows } = await query(
+      `SELECT host_code, status, value_numeric::float AS value FROM lab_analyzer_results
+        WHERE intake_id = $1 ORDER BY host_code`,
+      [intake.id],
+    );
+    expect(rows).toEqual([
+      { host_code: "781", status: "pending", value: 55 },
+      { host_code: "963", status: "pending", value: 11 },
+    ]);
+  });
+
+  test("4e. the codes page marks a calculated code as never ordered", async ({ page }) => {
+    await loginAs(page, "admin");
+    await page.goto("/settings/lab/codes");
+    await page
+      .getByRole("group", { name: "Analyzer model" })
+      .getByRole("button", { name: /cobas c 311/ })
+      .click();
+    const row = (name) => page.getByRole("row").filter({ hasText: name });
+    await expect(row("LB13 VLDL")).toContainText("never ordered");
+    await expect(row("LB13 Sodium")).not.toContainText("never ordered");
+    await page.screenshot({ path: "e2e/.artifacts/LB13-calculated-code.png" });
   });
 
   test("5. a machine that does not answer keeps the order waiting, and a cancelled order never goes", async () => {

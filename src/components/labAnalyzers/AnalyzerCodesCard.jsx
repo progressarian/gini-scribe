@@ -13,6 +13,7 @@ import {
 import CodeEditor from "./CodeEditor";
 import CodeImport from "./CodeImport";
 import IgnoredCodes from "./IgnoredCodes";
+import { isCalculatedCode } from "../../../shared/labBridge";
 import { dateTime, plural } from "./display";
 import "./labAnalyzers.css";
 
@@ -26,7 +27,7 @@ const matches = (code, q) => {
   );
 };
 
-function CodeRow({ code, modelId, onRetire, repeat, showStatus }) {
+function CodeRow({ code, modelId, modelCode, onRetire, repeat, showStatus }) {
   const [editing, setEditing] = useState(false);
   const columns = showStatus ? 7 : 6;
   if (editing) {
@@ -57,6 +58,9 @@ function CodeRow({ code, modelId, onRetire, repeat, showStatus }) {
         <div className="lan-test__report">
           {code.reportNames.length ? code.reportNames.join(" · ") : "Not on a report"}
           {code.qualitative ? " · Reactive / non-reactive" : ""}
+          {isCalculatedCode(modelCode, code.hostCode)
+            ? " · Calculated by the analyzer: read as a result, never ordered"
+            : ""}
         </div>
       </td>
       <td data-label="Unit">
@@ -275,6 +279,7 @@ function CodeList({ model }) {
                   key={code.id}
                   code={code}
                   modelId={model.id}
+                  modelCode={model.code}
                   onRetire={setRetiring}
                   showStatus={showRetired}
                   repeat={index > 0 && shown[index - 1].hostCode === code.hostCode}
