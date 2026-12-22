@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Wallet } from "lucide-react";
+import Ico from "../Ico";
 import { useRaiseReleaseRequest } from "../../../queries/hooks/useReportReleases";
 import ReleaseNoteDialog from "../ReleaseNoteDialog";
 import useAuthStore from "../../../stores/authStore";
@@ -40,7 +42,7 @@ export default function ReleaseRequestPanel({ visitId, patient, request, onToast
       aria-labelledby={`rel-${visitId}`}
     >
       <h3 id={`rel-${visitId}`} className="dp-sec-title">
-        💰 Payment pending{status ? ` · ${RELEASE_STATUS_LABEL[status]}` : ""}
+        <Ico as={Wallet} /> Payment pending{status ? ` · ${RELEASE_STATUS_LABEL[status]}` : ""}
       </h3>
       <p className="rel-panel__text">{message(request)}</p>
       {request?.decidedAt ? (

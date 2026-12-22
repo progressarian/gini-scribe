@@ -148,7 +148,7 @@ test.describe.serial("LL02 sample labels: settings screen and collection-room di
     await loginAs(page, "lab");
     await page.goto("/giniflow/station/lab");
     await page.getByText(patient.name).first().click();
-    await page.getByRole("button", { name: "🏷 Print labels" }).click();
+    await page.getByRole("button", { name: "Print labels" }).click();
     const dialog = page.getByRole("dialog").filter({ hasText: "Print sample labels" });
     await expect(dialog.getByText("Printed 1×").first()).toBeVisible();
     const print = dialog.getByRole("button", { name: /^Print \d+ labels?$/ });

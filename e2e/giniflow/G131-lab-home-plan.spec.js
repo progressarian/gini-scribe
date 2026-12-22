@@ -146,8 +146,8 @@ test.describe.serial("G131 the collection room plans home collections a day ahea
     await expect(row).toContainText("Next day");
     await expect(page.getByRole("row").filter({ hasText: `P4 LabHomeB ${tag}` })).toHaveCount(0);
 
-    await row.getByRole("button", { name: "🏠 Collect" }).click();
-    await page.getByRole("button", { name: "🏠 Collected at home" }).click();
+    await row.getByRole("button", { name: "Collect", exact: true }).click();
+    await page.getByRole("button", { name: "Collected at home" }).click();
     await expect(row).toContainText("Collected");
     const collected = await one(`SELECT home_collected_by FROM appointments WHERE id = $1`, [
       home.appointment,
@@ -155,7 +155,7 @@ test.describe.serial("G131 the collection room plans home collections a day ahea
     expect(collected.home_collected_by).toBe(USERS.lab.id);
 
     await row.getByRole("button", { name: "Create bill" }).click();
-    await expect(page.getByRole("button", { name: "← Back to lab" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back to lab" })).toBeVisible();
     const visit = await one(
       `SELECT id FROM giniflow_visits WHERE patient_id = $1 AND visit_date = $2::date`,
       [home.patient, ids.day],

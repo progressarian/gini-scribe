@@ -123,8 +123,8 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     await panel.getByLabel("Search outside reports").fill(tag);
     const todayRow = panel.getByRole("row").filter({ hasText: `TodayOutside ${tag}` });
     await expect(todayRow).toContainText("Collected — not sent");
-    await expect(todayRow.getByRole("button", { name: "📤 Upload report" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "📮 Mark sent" })).toHaveCount(0);
+    await expect(todayRow.getByRole("button", { name: "Upload report" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
   });
 
   test("4. the lab station shows the list, marks a sample sent and keeps the old report waiting", async ({
@@ -143,13 +143,13 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     const todayRow = table.getByRole("row").filter({ hasText: `TodayOutside ${tag}` });
     await expect(oldRow).toContainText("Sent to outside lab");
     await expect(oldRow).toContainText("3 days");
-    await expect(oldRow.getByRole("button", { name: "📤 Upload report" })).toBeVisible();
+    await expect(oldRow.getByRole("button", { name: "Upload report" })).toBeVisible();
     await expect(todayRow).toContainText("Collected — not sent");
     await expect(table.getByRole("row").filter({ hasText: ids.looseName })).toHaveCount(0);
 
-    await todayRow.getByRole("button", { name: "📮 Mark sent" }).click();
+    await todayRow.getByRole("button", { name: "Mark sent" }).click();
     await expect(todayRow).toContainText("Sent to outside lab");
-    await expect(todayRow.getByRole("button", { name: "📮 Mark sent" })).toHaveCount(0);
+    await expect(todayRow.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
     expect(
       (
         await one(`SELECT sample_status FROM giniflow_lab_orders WHERE id = $1`, [
@@ -227,10 +227,10 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     const panel = page.getByRole("region", { name: "Outside reports pending" });
     await panel.getByLabel("Search outside reports").fill(tag);
     const row = panel.getByRole("row").filter({ hasText: `OldOutside ${tag}` });
-    await expect(row).toContainText("✓ Report uploaded");
+    await expect(row).toContainText("Report uploaded");
     await expect(row).toContainText("Done");
     await expect(row.getByRole("button", { name: "View report" })).toBeVisible();
-    await expect(row.getByRole("button", { name: "📤 Upload report" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Upload report" })).toHaveCount(0);
     await row.locator('input[type="file"]').setInputFiles({
       name: "new-report.pdf",
       mimeType: "application/pdf",

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import { Plus, Pencil, Search } from "lucide-react";
+import { House, Plus, Pencil, Search } from "lucide-react";
+import Ico from "../Ico";
 import StationDateFilter from "../StationDateFilter";
 import HomeCollectionDatePicker from "../HomeCollectionDatePicker.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
@@ -18,6 +19,7 @@ import {
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions.js";
 import { homeSampleText } from "../../../../shared/homeCollection.js";
+import { plainLabel } from "./labDisplay";
 import AppDateFlag from "../../requests/AppDateFlag";
 import { useAppDateRequests } from "../../../queries/hooks/useDateRequests";
 import "./HomePlanPanel.css";
@@ -191,7 +193,7 @@ function Status({ row }) {
     return (
       <>
         <span className="sp sp-ready">Collected</span>
-        <div className="op-sub">{homeSampleText(row.sample)}</div>
+        <div className="op-sub">{plainLabel(homeSampleText(row.sample))}</div>
       </>
     );
   }
@@ -319,7 +321,7 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
               }
               onClick={() => actions.collect(row)}
             >
-              🏠 Collect
+              <Ico as={House} /> Collect
             </button>
           )}
           {canBill ? (
@@ -448,7 +450,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   const confirmCollect = async ({ collectedAt }) => {
     try {
       await markCollected.mutateAsync({ id: collecting.id, collected: true, collectedAt });
-      onToast(`🏠 ${collecting.name} — sample collected at home`);
+      onToast(`${collecting.name} — sample collected at home`);
       setCollecting(null);
     } catch (err) {
       setCollectError(errorText(err, "Could not save — nothing was recorded. Try again."));

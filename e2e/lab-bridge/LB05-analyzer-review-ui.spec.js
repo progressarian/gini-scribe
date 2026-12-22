@@ -144,7 +144,7 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
 
   test.afterAll(cleanUp);
 
-  test("1. the tab shows the patient, the tube, a critical flag and the analyzer link", async ({
+  test("1. the tab shows the patient, the tube, a critical flag, and settings show the analyzer link", async ({
     page,
   }) => {
     await loginAs(page, "lab_admin");
@@ -158,6 +158,8 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     const tsh = tube.getByRole("row", { name: /LB05 TSH/ });
     await expect(tsh).toContainText("61.0");
     await expect(tsh).toContainText("Critical high");
+    await expect(page.getByRole("list", { name: "Analyzer connections" })).toHaveCount(0);
+    await page.goto("/settings/lab/analyzers");
     await expect(page.getByRole("list", { name: "Analyzer connections" })).toContainText(
       "LB05 e411",
     );

@@ -417,7 +417,7 @@ test.describe.serial("G98 home collection — where the sample was taken, and by
     expect(sent.status(), await sent.text()).toBe(200);
     await labApi.dispose();
     const card = page.locator(".pt-card").filter({ hasText: `P4 Bench ${tag}` });
-    await expect(card.getByText(/🏠 Home · Lab · \d{2}:\d{2}/)).toBeVisible({ timeout: 20000 });
+    await expect(card.getByText(/Home · Lab · \d{2}:\d{2}/)).toBeVisible({ timeout: 20000 });
   });
 
   test("13. the home collections report filters, pages and sorts on the server, and its summary matches", async () => {
@@ -541,19 +541,19 @@ test.describe.serial("G98 home collection — where the sample was taken, and by
     const name = `P4 Screen ${tag}`;
     await openLab1(page, `Screen ${tag}`);
     const card = page.locator(".pt-card").filter({ hasText: name });
-    await expect(card.getByText("🏠 Home collection")).toBeVisible();
+    await expect(card.getByText("Home collection")).toBeVisible();
     await expect(tile(page, "Home pending")).toHaveText("1");
     await expect(tile(page, "Home collected")).toHaveText("0");
-    await card.getByRole("button", { name: "▶ Start collection" }).click();
+    await card.getByRole("button", { name: "Start collection" }).click();
     const dialog = page.getByRole("dialog", { name: `Start collection — ${name}` });
     await expect(dialog).toContainText(`F4Screen-${tag}`);
     await expect(dialog).toContainText(ids.looseName);
     await expect(dialog.getByRole("note")).toContainText("Payment pending");
-    await expect(dialog.getByRole("button", { name: "🏥 Patient came to GHM" })).toBeDisabled();
-    await dialog.getByRole("button", { name: "🏠 Collected at home" }).click();
+    await expect(dialog.getByRole("button", { name: "Patient came to GHM" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Collected at home" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".toast")).toContainText(`🏠 ${name} — sample collected at home`);
-    await expect(card.getByText(/🏠 Home · Lab · \d{2}:\d{2}/)).toBeVisible();
+    await expect(page.locator(".toast")).toContainText(`${name} — sample collected at home`);
+    await expect(card.getByText(/Home · Lab · \d{2}:\d{2}/)).toBeVisible();
     await expect(card).toContainText("the report is held until reception records it");
     await expect(tile(page, "Home pending")).toHaveText("0");
     await expect(tile(page, "Home collected")).toHaveText("1");
@@ -569,7 +569,7 @@ test.describe.serial("G98 home collection — where the sample was taken, and by
     const button = page
       .locator(".pt-card")
       .filter({ hasText: `P4 Keys ${tag}` })
-      .getByRole("button", { name: "▶ Start collection" });
+      .getByRole("button", { name: "Start collection" });
     await button.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: `Start collection — P4 Keys ${tag}` });
@@ -596,14 +596,14 @@ test.describe.serial("G98 home collection — where the sample was taken, and by
       const overflow = () =>
         page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(await overflow()).toBeLessThanOrEqual(0);
-      await card.getByRole("button", { name: "▶ Start collection" }).click();
+      await card.getByRole("button", { name: "Start collection" }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
       const box = await dialog.boundingBox();
       if (viewport.width < 640) {
         expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(viewport.height - 2);
         expect(Math.round(box.width)).toBe(viewport.width);
-        for (const name of ["🏠 Collected at home", "🏥 Patient came to GHM", "Cancel"]) {
+        for (const name of ["Collected at home", "Patient came to GHM", "Cancel"]) {
           const button = await dialog.getByRole("button", { name }).boundingBox();
           expect(button.height, name).toBeGreaterThanOrEqual(44);
         }

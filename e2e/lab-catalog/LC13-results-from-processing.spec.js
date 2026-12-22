@@ -27,10 +27,15 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
     ids.visit = (
       await one(
         `INSERT INTO giniflow_visits (patient_id, visit_date, current_status)
-         VALUES ($1, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, 'arrived') RETURNING id`,
+         VALUES ($1, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, 'checked_in') RETURNING id`,
         [PATIENTS.general.id],
       )
     ).id;
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [ids.visit],
+    );
     ids.order = (
       await one(
         `INSERT INTO giniflow_lab_orders (visit_id, urgency, payment_status, amount_total, amount_paid,
@@ -56,7 +61,9 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
     await expect(page.getByText("Enter results — values the doctor can trend")).toHaveCount(0);
   });
 
-  test("2. processing: the boxes are there, and saving finishes the order", async ({ page }) => {
+  test("2. processing: the boxes are there, and the last value finishes the order", async ({
+    page,
+  }) => {
     await setStatus("processing");
     await openOrder(page);
     await expect(page.getByText("Enter results — values the doctor can trend")).toBeVisible();
@@ -65,6 +72,15 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
       .first()
       .fill("250");
     await page.getByRole("button", { name: /Save 1 result/ }).click();
+    await expect(page.locator(".toast.show")).toContainText("still waiting for Lipid Profile");
+    expect(
+      (await one(`SELECT sample_status FROM giniflow_lab_orders WHERE id = $1`, [ids.order]))
+        .sample_status,
+    ).toBe("processing");
+    for (const name of ["Triglycerides", "HDL Cholesterol", "LDL Cholesterol"]) {
+      await page.getByLabel(`${name} result`, { exact: true }).fill("50");
+    }
+    await page.getByRole("button", { name: /^Save \d+ results/ }).click();
     await expect
       .poll(
         async () =>

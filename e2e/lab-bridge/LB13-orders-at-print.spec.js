@@ -442,6 +442,7 @@ test.describe.serial("LB13 printing a label sends the order to the machine", () 
     await expect(dialog).toBeHidden();
     await expect.poll(() => received(ids.waiting.accessionNo)).toEqual([["717"]]);
     await expect(waiting).toContainText("Sent to machine", { timeout: 10000 });
+    await page.goto("/settings/lab/analyzers");
     const machine = page.getByRole("list", { name: "Analyzer connections" });
     await expect(machine).toContainText("Machine connected", { timeout: 20000 });
     await machine.getByRole("button").filter({ hasText: "Machine connected" }).first().hover();

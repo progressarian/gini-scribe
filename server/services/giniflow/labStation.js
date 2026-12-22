@@ -166,6 +166,7 @@ const unifiedFromOrder = (o) => ({
   tests: o.tests.map((t) => t.name),
   outsourcedTests: o.tests.filter((t) => t.outsourced).map((t) => t.name),
   caseCount: 1,
+  labNos: [o.labNo].filter(Boolean),
   since: o.since,
   orderedBy: o.orderedBy,
   teamNote: o.teamNote,
@@ -197,6 +198,7 @@ const unifiedFromCase = (r) => ({
   tests: r.tests || [],
   outsourcedTests: r.outsourcedTests || [],
   caseCount: r.cases,
+  labNos: (r.caseList || []).map((c) => c.labNo).filter(Boolean),
   since: r.stageAt || r.registeredAt || null,
   orderedBy: r.orderedBy || null,
   nextAction: null,
@@ -344,7 +346,7 @@ export async function getLabQueue(
   const carried = await openTestVisitIds(db, visitDate);
   const { rows: queued } = await db.query(
     `SELECT v.visit_date::text AS visit_date, ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
-            o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
+            o.id, o.case_no AS lab_no, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url, o.is_outsourced,
             p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
@@ -481,6 +483,7 @@ export async function getLabQueue(
     return {
       fromDate,
       orderId: r.id,
+      labNo: r.lab_no || null,
       visitId: r.visit_id,
       patientId: r.patient_id,
       name: r.name || "Patient not matched yet",
@@ -774,6 +777,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
             json_agg(
               json_build_object(
                 'caseNo', c.case_no,
+                'labNo', c.patient_case_no,
                 'caseSource', c.case_source,
                 'tests', COALESCE(c.test_names, ARRAY[]::text[]),
                 'canCancel', ${caseCancellableSql("c", room === LAB_ROOMS.PROCESSING)},

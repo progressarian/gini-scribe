@@ -7,6 +7,8 @@ import {
   useUploadLabCaseReport,
   useUploadReport,
 } from "../../../queries/hooks/useGiniflowLab";
+import { Mail, RefreshCw, Upload } from "lucide-react";
+import Ico from "../Ico";
 import ConfirmModal from "../../ui/ConfirmModal";
 import { OutsourcedTag } from "../OutsourcedTests.jsx";
 
@@ -15,7 +17,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const STATUS_TEXT = {
   collected: "Collected — not sent",
   sent: "Sent to outside lab",
-  uploaded: "✓ Report uploaded",
+  uploaded: "Report uploaded",
 };
 
 const STATUS_PILL = { collected: "sp-sample", sent: "sp-process", uploaded: "sp-ready" };
@@ -41,7 +43,14 @@ const waitingText = (days) => (days <= 0 ? "Today" : days === 1 ? "1 day" : `${d
 
 const NO_FILTERS = { q: "", status: "all", from: "", to: "" };
 
-function UploadButton({ row, busy, onUpload, label = "📤 Upload report", tone = "st-btn-tl" }) {
+function UploadButton({
+  row,
+  busy,
+  onUpload,
+  label = "Upload report",
+  icon = Upload,
+  tone = "st-btn-tl",
+}) {
   const input = useRef(null);
   return (
     <>
@@ -63,7 +72,7 @@ function UploadButton({ row, busy, onUpload, label = "📤 Upload report", tone 
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {label}
+        <Ico as={icon} /> {label}
       </button>
     </>
   );
@@ -139,6 +148,7 @@ function PendingRow({
               busy={busy}
               onUpload={onReplace}
               label="Replace report"
+              icon={RefreshCw}
               tone="st-btn-g"
             />
           </>
@@ -151,7 +161,7 @@ function PendingRow({
                 disabled={busy}
                 onClick={() => onSend(row)}
               >
-                📮 Mark sent
+                <Ico as={Mail} /> Mark sent
               </button>
             )}
             <UploadButton row={row} busy={busy} onUpload={onUpload} />
@@ -216,9 +226,7 @@ export default function OutsidePendingPanel({
     if (file.size > MAX_BYTES) return onToast("Report is larger than 5 MB — nothing was uploaded");
     return send(row, file, false, {
       onSuccess: () =>
-        onToast(
-          `📤 ${row.patient.name}'s outside report uploaded — it stays here as done for today`,
-        ),
+        onToast(`${row.patient.name}'s outside report uploaded — it stays here as done for today`),
       onError: (e) =>
         onToast(e?.response?.data?.error || "Upload failed — the report was not saved"),
     });
@@ -232,7 +240,7 @@ export default function OutsidePendingPanel({
   const confirmReplace = () =>
     send(replacing.row, replacing.file, true, {
       onSuccess: () => {
-        onToast(`📤 ${replacing.row.patient.name}'s report replaced`);
+        onToast(`${replacing.row.patient.name}'s report replaced`);
         setReplacing(null);
       },
       onError: (e) => {
@@ -269,7 +277,7 @@ export default function OutsidePendingPanel({
 
   const onSend = (row) => {
     const done = {
-      onSuccess: () => onToast(`📮 ${row.patient.name}'s sample marked sent to the outside lab`),
+      onSuccess: () => onToast(`${row.patient.name}'s sample marked sent to the outside lab`),
       onError: (e) => onToast(e?.response?.data?.error || "Could not mark the sample sent"),
     };
     return row.kind === "case"

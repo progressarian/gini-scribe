@@ -1,0 +1,133 @@
+.lan-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.lan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--fbd, #dde3ea);
+  border-radius: 14px;
+  background: var(--fwhite, #fff);
+  color: var(--fink, #1a2332);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: help;
+}
+
+.lan-pill:hover {
+  border-color: var(--fbd2, #c4cdd8);
+}
+
+.lan-pill__dot {
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #15803d;
+}
+
+.lan-pill__state {
+  color: var(--fink3, #6b7d90);
+}
+
+.lan-pill--bad {
+  border-color: #b91c1c;
+  background: var(--frel, #fdf0f0);
+}
+
+.lan-pill--bad .lan-pill__dot {
+  background: #b91c1c;
+}
+
+.lan-pill--bad .lan-pill__state {
+  color: #b91c1c;
+}
+
+.lan-pill__alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.lan-tip {
+  box-sizing: border-box;
+  color: var(--fink, #1a2332);
+  width: 300px;
+  max-width: calc(100vw - 8px);
+  padding: 12px;
+  border: 1px solid var(--fbd, #dde3ea);
+  border-radius: 8px;
+  background: var(--fwhite, #fff);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+}
+
+.lan-tip__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.lan-tip dl {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+
+.lan-tip dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lan-tip dt {
+  color: var(--fink3, #6b7d90);
+}
+
+.lan-tip dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.lan-tip__alerts {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--fbd, #dde3ea);
+  color: #b45309;
+  font-weight: 600;
+  list-style: none;
+}
+
+.lan-pill:focus-visible {
+  outline: 2px solid var(--ftl, #009e8c);
+  outline-offset: 2px;
+}
+
+.lan-tip__state {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lan-tip__state--ok {
+  color: #15803d;
+}
+
+.lan-tip__state--bad {
+  color: #b91c1c;
+}

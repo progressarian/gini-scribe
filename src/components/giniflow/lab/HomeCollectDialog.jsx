@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Hospital, House, Microscope, Wallet } from "lucide-react";
+import Ico from "../Ico";
+import { plainLabel } from "./labDisplay";
 import useDismiss from "./useDismiss";
 import { homeSampleText } from "../../../../shared/homeCollection.js";
 
@@ -13,7 +16,11 @@ export function HomeCollectionTag({ row }) {
   const site = row?.collectedAtSite;
   if (!row?.homeCollection && site !== "home") return null;
   const text = homeSampleText(site ? { site, by: row.collectedBy, at: row.collectedAt } : null);
-  return <span className={`badge ${site === "ghm" ? "b-ink" : "b-home"}`}>{text}</span>;
+  return (
+    <span className={`badge ${site === "ghm" ? "b-ink" : "b-home"}`}>
+      <Ico as={site === "ghm" ? Hospital : House} size={12} /> {plainLabel(text)}
+    </span>
+  );
 }
 
 export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, onClose }) {
@@ -55,11 +62,13 @@ export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, 
             .join(" · ")}
         </p>
         <p className="home-collect-tests">
-          🔬 {target.tests.length ? target.tests.join(", ") : "No tests listed"}
+          <Ico as={Microscope} />{" "}
+          {target.tests.length ? target.tests.join(", ") : "No tests listed"}
         </p>
         {target.unpaid && (
           <p className="home-collect-pay" role="note">
-            💰 Payment pending — collect {rupees(target.amount)} at the home and tell reception.
+            <Ico as={Wallet} /> Payment pending — collect {rupees(target.amount)} at the home and
+            tell reception.
           </p>
         )}
         <label className="home-collect-field">
@@ -96,7 +105,7 @@ export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, 
         )}
         <div className="home-collect-acts">
           <button type="button" className="st-btn st-btn-grn" disabled={busy} onClick={markHome}>
-            {busy ? "Saving…" : "🏠 Collected at home"}
+            <Ico as={House} /> {busy ? "Saving…" : "Collected at home"}
           </button>
           {onGhm ? (
             <button
@@ -106,7 +115,7 @@ export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, 
               title={target.unpaid ? "Payment comes first when the patient is at GHM" : undefined}
               onClick={onGhm}
             >
-              🏥 Patient came to GHM
+              <Ico as={Hospital} /> Patient came to GHM
             </button>
           ) : null}
           <button type="button" className="st-btn st-btn-g" disabled={busy} onClick={onClose}>

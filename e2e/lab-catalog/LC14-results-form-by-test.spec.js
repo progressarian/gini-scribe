@@ -18,10 +18,15 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     ids.visit = (
       await one(
         `INSERT INTO giniflow_visits (patient_id, visit_date, current_status)
-         VALUES ($1, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, 'arrived') RETURNING id`,
+         VALUES ($1, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, 'checked_in') RETURNING id`,
         [PATIENTS.general.id],
       )
     ).id;
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [ids.visit],
+    );
     ids.order = (
       await one(
         `INSERT INTO giniflow_lab_orders (visit_id, urgency, payment_status, amount_total, amount_paid,
