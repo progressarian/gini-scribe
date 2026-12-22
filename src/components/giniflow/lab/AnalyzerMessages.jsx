@@ -5,6 +5,7 @@ import {
   useResolveAnalyzerMessage,
   useRetryAnalyzerMessage,
 } from "../../../queries/hooks/useLabAnalyzers";
+import ReasonField from "./ReasonField";
 import { time } from "./analyzerDisplay";
 
 const errorOf = (e, fallback) => e?.response?.data?.error || fallback;
@@ -115,19 +116,16 @@ export default function AnalyzerMessages({ onToast }) {
           onConfirm={onResolve}
           onCancel={close}
           message={
-            <label className="arv-reason">
-              What was done with these values (required)
-              <textarea
-                value={note}
-                maxLength={300}
-                rows={2}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Values entered by hand from the analyzer printout"
-              />
+            <ReasonField
+              label="What was done with these values (required)"
+              value={note}
+              onChange={setNote}
+              placeholder="e.g. Values entered by hand from the analyzer printout"
+            >
               <span className="arv-muted">
                 The message leaves this list. The note is saved with it and cannot be undone.
               </span>
-            </label>
+            </ReasonField>
           }
         />
       ) : null}

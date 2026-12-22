@@ -321,7 +321,9 @@ test.describe.serial("LB08 listen only: hear the analyzer without replying", () 
     expect(await reason("@40")).toContain("could not read the barcode");
   });
 
-  test("5. the Testing tab lists heard values and offers no way to verify", async ({ page }) => {
+  test("5. heard values stay out of the review page, which has no Testing tab", async ({
+    page,
+  }) => {
     expect((await call("lab", "get", "/api/lab-analyzer-review/testing")).status).toBe(403);
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
@@ -330,19 +332,19 @@ test.describe.serial("LB08 listen only: hear the analyzer without replying", () 
         .getByRole("list", { name: "Analyzer connections" })
         .getByText("Listening only (testing)"),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Testing" }).click();
-    const table = page.getByRole("table", { name: "Testing results" });
-    const tsh = table.getByRole("row", { name: new RegExp(`${CASE.number}-S.*LB08 TSH`) });
-    await expect(tsh).toContainText(patient.name);
-    await expect(tsh).toContainText("2.61 uIU/mL");
-    await expect(tsh).toContainText("Matched to patient");
-    await expect(page.getByText("HealthRay")).toHaveCount(0);
-    await expect(table.getByRole("row", { name: /G98089-S/ })).toContainText("Not matched");
+    await expect(page.getByRole("tab", { name: "Testing" })).toHaveCount(0);
     await expect(
-      page.getByRole("region", { name: "Listen-only results" }).getByRole("button", {
-        name: /verify/i,
-      }),
+      page.getByRole("region", { name: new RegExp(`Tube ${CASE.number}-S`) }),
     ).toHaveCount(0);
+    const heard = await call("lab_admin", "get", "/api/lab-analyzer-review/testing");
+    expect(heard.status).toBe(200);
+    const byTube = (accession) => heard.body.results.filter((r) => r.accession === accession);
+    expect(byTube(`${CASE.number}-S`).find((r) => r.testName === TESTS.tsh)).toMatchObject({
+      value: "2.61",
+      status: "matched",
+      patient: { name: patient.name },
+    });
+    expect(byTube("G98089-S")[0].status).toBe("not_matched");
   });
 
   test("6. the PC's Read only mode holds until it is switched to Full; what was heard stays view only", async () => {

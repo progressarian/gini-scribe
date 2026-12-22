@@ -1,8 +1,11 @@
 import { useState } from "react";
+import Checkbox from "../../ui/Checkbox";
 import ConfirmModal from "../../ui/ConfirmModal";
+import QueueSkeleton from "../QueueSkeleton";
+import AnalyzerFilters from "./AnalyzerFilters";
+import ReasonField from "./ReasonField";
 import {
   useIgnoreAnalyzerCodes,
-  useAnalyzerBench,
   useAnalyzerQc,
   useAnalyzerResultHistory,
   useAnalyzerReview,
@@ -10,12 +13,11 @@ import {
   useRetryUnmatchedResults,
   useVerifyAnalyzerResults,
 } from "../../../queries/hooks/useLabAnalyzers";
-import { ANALYZER_MODE, MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
+import { MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
-import { linkLabel, linkWorks } from "../../labAnalyzers/display";
+import AnalyzerPills from "./AnalyzerPills";
 import AnalyzerScansView from "./AnalyzerScansView";
 import AnalyzerSendsView from "./AnalyzerSendsView";
-import AnalyzerTestingView from "./AnalyzerTestingView";
 import LinkTubeDialog from "./LinkTubeDialog";
 import { istToday, time, valueText } from "./analyzerDisplay";
 import "./AnalyzerReviewPanel.css";
@@ -35,6 +37,13 @@ const INSTRUMENT_FLAG = {
   HH: { label: "Analyzer panic high", tone: "crit" },
   LL: { label: "Analyzer panic low", tone: "crit" },
 };
+
+const MODES = [
+  { key: "review", label: "Waiting for review" },
+  { key: "sends", label: "Orders sent" },
+  { key: "scans", label: "Scans" },
+  { key: "qc", label: "QC" },
+];
 
 const cautionOf = (result) =>
   ["W", ">"].includes(result.instrumentFlag) ? INSTRUMENT_FLAG[result.instrumentFlag].label : null;
@@ -80,10 +89,9 @@ function ResultRow({ result, checked, onCheck }) {
     <>
       <tr className={result.blocked ? "arv-row--blocked" : result.critical ? "arv-row--crit" : ""}>
         <td>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={checked}
-            onChange={(e) => onCheck(result.id, e.target.checked)}
+            onChange={(on) => onCheck(result.id, on)}
             aria-label={`Select ${result.testName}`}
           />
         </td>
@@ -91,7 +99,7 @@ function ResultRow({ result, checked, onCheck }) {
           <strong>{result.testName}</strong>
           <div className="arv-muted">Code {result.hostCode}</div>
         </td>
-        <td className="arv-value">
+        <td className={`arv-value${result.critical ? " arv-value--crit" : ""}`}>
           {valueText(result)} <span className="arv-muted">{result.unit || ""}</span>
           {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
         </td>
@@ -190,10 +198,10 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
           <thead>
             <tr>
               <th scope="col">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={picked.length === ids.length}
-                  onChange={(e) => setSelected(e.target.checked ? new Set(ids) : new Set())}
+                  indeterminate={picked.length > 0 && picked.length < ids.length}
+                  onChange={(on) => setSelected(on ? new Set(ids) : new Set())}
                   aria-label={`Select every result on tube ${tube.accession}`}
                 />
               </th>
@@ -239,7 +247,7 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
         </button>
         <button
           type="button"
-          className="st-btn"
+          className="st-btn st-btn-grn"
           disabled={busy || !picked.length || pickedBlocked > 0}
           onClick={() => onVerify(tube, picked)}
         >
@@ -261,10 +269,9 @@ function UnmatchedList({ tubes, onReject, onRetry, onIgnore, onLink, busy }) {
         </button>
       </div>
       <p className="op-intro">
-        Fix the cause first — add the missing code in Settings → Lab → Codes &amp; ignored codes,
-        link a tube with a label from outside Scribe to its patient, or rerun the tube with the
-        right barcode — then try matching again. Reject results that should never reach a patient
-        record.
+        Add the missing code in Settings → Lab → Codes &amp; ignored codes, link the tube to its
+        patient, or rerun it with the right barcode. Then try matching again. Reject results that
+        should never reach a patient record.
       </p>
       <div className="ltablewrap">
         <table className="op-table arv-table" aria-label="Unmatched results">
@@ -337,65 +344,20 @@ function UnmatchedList({ tubes, onReject, onRetry, onIgnore, onLink, busy }) {
   );
 }
 
-function BenchStatus() {
-  const { data: bench = [], isError } = useAnalyzerBench();
-  if (isError) return <div className="arv-muted">Could not check the analyzers.</div>;
-  if (!bench.length) return null;
-  return (
-    <ul className="arv-bench" aria-label="Analyzer connections">
-      {bench.map((a) => {
-        const listening = a.mode === ANALYZER_MODE.LISTEN;
-        const ok = a.bridgeOnline && (linkWorks(a) || (listening && a.linkState === "listening"));
-        const state = listening && ok ? "Listening only (testing)" : linkLabel(a);
-        return (
-          <li key={a.id} className={ok ? "arv-bench--ok" : "arv-bench--bad"}>
-            <strong>{a.name}</strong>
-            <span>{a.bridgeOnline ? state : `${a.bridgeName} offline`}</span>
-            {a.contact ? (
-              <span className="arv-muted">
-                Machine last answered:{" "}
-                {a.heardAt ? time(a.heardAt) : "not since the bridge started"}
-              </span>
-            ) : null}
-            {a.lastOrderAt ? (
-              <span className="arv-muted">Tests last sent: {time(a.lastOrderAt)}</span>
-            ) : null}
-            <span className="arv-muted">Last result: {time(a.lastMessageAt)}</span>
-            {a.unsent ? <span className="arv-alarm">{a.unsent} could not be sent</span> : null}
-            {a.qcToday === 0 && !listening ? (
-              <span className="arv-alarm">No QC run today — run QC before verifying</span>
-            ) : null}
-            {a.missed ? (
-              <span className="arv-alarm">
-                {a.missed} message{a.missed === 1 ? "" : "s"} missed since the bridge started
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function QcView() {
   const [date, setDate] = useState(istToday());
-  const { data: rows = [], isLoading, isError, refetch } = useAnalyzerQc({ date });
+  const [analyzerId, setAnalyzerId] = useState("");
+  const { data: rows = [], isLoading, isError, refetch } = useAnalyzerQc({ analyzerId, date });
   return (
     <section aria-label="Quality control runs">
-      <div className="op-filters">
-        <label className="op-date">
-          Day
-          <input
-            className="op-input"
-            type="date"
-            value={date}
-            max={istToday()}
-            onChange={(e) => setDate(e.target.value || istToday())}
-          />
-        </label>
-      </div>
+      <AnalyzerFilters
+        date={date}
+        onDate={setDate}
+        analyzerId={analyzerId}
+        onAnalyzer={setAnalyzerId}
+      />
       {isLoading ? (
-        <div className="empty-note">Loading QC runs…</div>
+        <QueueSkeleton rows={4} label="Loading QC runs" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the QC runs.{" "}
@@ -538,61 +500,30 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       : [];
 
   return (
-    <section className="cx-panel" aria-label="Analyzer results">
-      <BenchStatus />
-      <div className="st-tabs arv-modes" role="tablist" aria-label="Analyzer results view">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "review"}
-          className={`st-tab${mode === "review" ? " on" : ""}`}
-          onClick={() => setMode("review")}
-        >
-          Waiting for review{" "}
-          <span className="st-tab-n">
-            {data ? data.counts.pending + data.counts.unmatched : "…"}
-          </span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "sends"}
-          className={`st-tab${mode === "sends" ? " on" : ""}`}
-          onClick={() => setMode("sends")}
-        >
-          Orders sent
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "scans"}
-          className={`st-tab${mode === "scans" ? " on" : ""}`}
-          onClick={() => setMode("scans")}
-        >
-          Scans
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "qc"}
-          className={`st-tab${mode === "qc" ? " on" : ""}`}
-          onClick={() => setMode("qc")}
-        >
-          QC
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "testing"}
-          className={`st-tab${mode === "testing" ? " on" : ""}`}
-          onClick={() => setMode("testing")}
-        >
-          Testing
-        </button>
+    <section className="cx-panel arv-panel" aria-label="Analyzer results">
+      <div className="arv-bar">
+        <div className="arv-modes" role="tablist" aria-label="Analyzer results view">
+          {MODES.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={mode === key}
+              className={`arv-mode${mode === key ? " on" : ""}`}
+              onClick={() => setMode(key)}
+            >
+              {label}
+              {key === "review" ? (
+                <span className="st-tab-n">
+                  {data ? data.counts.pending + data.counts.unmatched : "…"}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        <AnalyzerPills />
       </div>
-      {mode === "testing" ? (
-        <AnalyzerTestingView busy={busy} onRetry={onRetry} />
-      ) : mode === "sends" ? (
+      {mode === "sends" ? (
         <AnalyzerSendsView onToast={onToast} />
       ) : mode === "scans" ? (
         <AnalyzerScansView />
@@ -601,7 +532,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       ) : null}
       {mode === "review" ? <AnalyzerMessages onToast={onToast} /> : null}
       {mode !== "review" ? null : isLoading ? (
-        <div className="empty-note">Loading analyzer results…</div>
+        <QueueSkeleton rows={4} label="Loading analyzer results" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the analyzer results.{" "}
@@ -712,20 +643,17 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
                     </p>
                   ) : null}
                   {alarmed.length ? (
-                    <label className="arv-reason">
-                      Why these alarmed values are safe to verify (required)
-                      <textarea
-                        value={reason}
-                        maxLength={300}
-                        rows={2}
-                        onChange={(e) => setReason(e.target.value)}
-                        placeholder="e.g. Rerun gave the same value; alarm checked with the analyzer"
-                      />
+                    <ReasonField
+                      label="Why these alarmed values are safe to verify (required)"
+                      value={reason}
+                      onChange={setReason}
+                      placeholder="e.g. Rerun gave the same value; alarm checked with the analyzer"
+                    >
                       <span className="arv-alarm">
                         Analyzer alarm on {alarmed.map((r) => r.testName).join(", ")}. The reason is
                         saved with the result.
                       </span>
-                    </label>
+                    </ReasonField>
                   ) : null}
                   <p>
                     These values go to the patient&apos;s lab record and can be seen by the doctor.
@@ -739,28 +667,21 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
                     closed. Only do this for values no test in Scribe uses. It can be undone in
                     Settings → Lab → Codes &amp; ignored codes.
                   </p>
-                  <label className="arv-reason">
-                    Why (optional)
-                    <textarea
-                      value={reason}
-                      maxLength={200}
-                      rows={2}
-                      onChange={(e) => setReason(e.target.value)}
-                      placeholder="e.g. Research parameter, not reported"
-                    />
-                  </label>
+                  <ReasonField
+                    label="Why (optional)"
+                    value={reason}
+                    onChange={setReason}
+                    maxLength={200}
+                    placeholder="e.g. Research parameter, not reported"
+                  />
                 </>
               ) : (
-                <label className="arv-reason">
-                  Reason (required)
-                  <textarea
-                    value={reason}
-                    maxLength={300}
-                    rows={2}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. Haemolysed sample, rerun requested"
-                  />
-                </label>
+                <ReasonField
+                  label="Reason (required)"
+                  value={reason}
+                  onChange={setReason}
+                  placeholder="e.g. Haemolysed sample, rerun requested"
+                />
               )}
             </div>
           }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
+import OptionCards from "../../ui/OptionCards";
 import SearchBox from "../../ui/SearchBox";
 import {
   useAnalyzerLinkCandidates,
@@ -50,39 +51,30 @@ function Candidates({ term, picked, onPick }) {
   return (
     <div className="ltd__list">
       {patients.map((patient) => (
-        <fieldset key={patient.id} className="ltd__patient">
-          <legend>
-            <strong>{patient.name}</strong>
-            <span className="ltd__ids">
-              File {patient.fileNo || "—"} · Health ID {patient.healthId || "—"}
-              {patient.age || patient.sex
-                ? ` · ${[patient.age && `${patient.age} y`, patient.sex].filter(Boolean).join(" / ")}`
-                : ""}
-            </span>
-          </legend>
-          {patient.orders.length ? (
-            patient.orders.map((order) => {
-              const key = choiceKey(patient, order);
-              return (
-                <label key={key} className="ltd__order">
-                  <input
-                    type="radio"
-                    name="ltd-order"
-                    checked={picked?.key === key}
-                    onChange={() => onPick({ key, patient, order })}
-                  />
-                  <span>
-                    {order.kind === "case" ? "Lab case" : "Lab order"} of{" "}
-                    {dateText(order.orderedAt)}
-                    <span className="ltd__tests">{order.tests.join(", ") || "No tests"}</span>
-                  </span>
-                </label>
-              );
+        <OptionCards
+          key={patient.id}
+          compact
+          legend={patient.name}
+          hint={`File ${patient.fileNo || "—"} · Health ID ${patient.healthId || "—"}${
+            patient.age || patient.sex
+              ? ` · ${[patient.age && `${patient.age} y`, patient.sex].filter(Boolean).join(" / ")}`
+              : ""
+          }`}
+          meta={patient.orders.length ? null : "No open lab order in the last 7 days."}
+          options={patient.orders.map((order) => ({
+            value: choiceKey(patient, order),
+            label: `${order.kind === "case" ? "Lab case" : "Lab order"} of ${dateText(order.orderedAt)}`,
+            description: order.tests.join(", ") || "No tests",
+          }))}
+          value={picked?.key}
+          onSelect={(key) =>
+            onPick({
+              key,
+              patient,
+              order: patient.orders.find((order) => choiceKey(patient, order) === key),
             })
-          ) : (
-            <p className="ltd__hint">No open lab order in the last 7 days.</p>
-          )}
-        </fieldset>
+          }
+        />
       ))}
     </div>
   );
@@ -158,25 +150,16 @@ export default function LinkTubeDialog({ tube, onClose, onToast }) {
           />
           <Candidates term={term} picked={picked} onPick={pick} />
           {tubes ? (
-            <fieldset className="ltd__patient">
-              <legend>
-                <strong>Which tube of this order is it?</strong>
-              </legend>
-              {tubes.map((choice) => (
-                <label key={choice.id} className="ltd__order">
-                  <input
-                    type="radio"
-                    name="ltd-tube"
-                    checked={tubeId === choice.id}
-                    onChange={() => setTubeId(choice.id)}
-                  />
-                  <span>
-                    {choice.sampleType} · {choice.accession}
-                    <span className="ltd__tests">{choice.tests.join(", ")}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <OptionCards
+              legend="Which tube of this order is it?"
+              options={tubes.map((choice) => ({
+                value: choice.id,
+                label: `${choice.sampleType} · ${choice.accession}`,
+                description: choice.tests.join(", "),
+              }))}
+              value={tubeId}
+              onSelect={setTubeId}
+            />
           ) : null}
           {picked ? (
             <p className="ltd__summary" role="status">

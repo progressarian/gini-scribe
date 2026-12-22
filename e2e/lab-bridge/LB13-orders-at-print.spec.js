@@ -444,7 +444,8 @@ test.describe.serial("LB13 printing a label sends the order to the machine", () 
     await expect(waiting).toContainText("Sent to machine", { timeout: 10000 });
     const machine = page.getByRole("list", { name: "Analyzer connections" });
     await expect(machine).toContainText("Machine connected", { timeout: 20000 });
-    await expect(machine).toContainText("Machine last answered");
+    await machine.getByRole("button").filter({ hasText: "Machine connected" }).first().hover();
+    await expect(page.getByRole("tooltip")).toContainText("Machine last answered");
     await page.screenshot({ path: "e2e/.artifacts/LB13-connected.png" });
   });
 

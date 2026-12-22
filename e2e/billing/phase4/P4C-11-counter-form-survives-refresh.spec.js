@@ -80,10 +80,10 @@ async function typeSplitPayment(page) {
 }
 
 async function expectSplitPayment(page) {
-  await expect(pad(page).getByLabel("Mode").nth(0)).toHaveValue("card");
+  await expect(pad(page).getByLabel("Mode").nth(0)).toHaveText("Card");
   await expect(pad(page).getByLabel("Amount").nth(0)).toHaveValue("300");
   await expect(pad(page).getByLabel("Reference").nth(0)).toHaveValue(`CARD-${tag}`);
-  await expect(pad(page).getByLabel("Mode").nth(1)).toHaveValue("upi");
+  await expect(pad(page).getByLabel("Mode").nth(1)).toHaveText("UPI");
   await expect(pad(page).getByLabel("Amount").nth(1)).toHaveValue("500");
   await expect(pad(page).getByLabel("Reference").nth(1)).toHaveValue(`UPI-${tag}`);
 }
@@ -91,7 +91,7 @@ async function expectSplitPayment(page) {
 async function expectEmptyPad(page) {
   await expect(pad(page).getByLabel("Amount")).toHaveCount(1);
   await expect(pad(page).getByLabel("Amount")).toHaveValue("");
-  await expect(pad(page).getByLabel("Mode")).toHaveValue("");
+  await expect(pad(page).getByLabel("Mode")).toHaveText("Choose mode");
   await expect(pad(page).getByText(RESTORED)).toHaveCount(0);
 }
 
@@ -174,7 +174,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await settle(page);
     await reload(page);
 
-    await expect(header(page).getByLabel("Category")).toHaveValue(ids.pensioner);
+    await expect(header(page).getByLabel("Category")).toHaveText("Pensioner");
     expect((await bills.readBill(bill.bill, db)).category).toBe(ids.paid);
 
     await header(page).getByRole("button", { name: "Confirm category" }).click();
@@ -235,7 +235,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await expectEmptyPad(page);
     await expect(pad(page).getByLabel("Pay later")).not.toBeChecked();
     await expect(codeBox(page).getByLabel("Discount code", { exact: true })).toHaveValue("");
-    await expect(header(page).getByLabel("Category")).toHaveValue(ids.paid);
+    await expect(header(page).getByLabel("Category")).toHaveText("Paid");
     expect(await stored(page, billKey(second.bill))).toBeNull();
 
     const untouched = page.getByRole("button", { name: `P4 First ${tag}` });
@@ -282,7 +282,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await expectEmptyPad(page);
     await expect(pad(page).getByLabel("Pay later")).not.toBeChecked();
     await expect(codeBox(page).getByLabel("Discount code", { exact: true })).toHaveValue("");
-    await expect(header(page).getByLabel("Category")).toHaveValue(ids.paid);
+    await expect(header(page).getByLabel("Category")).toHaveText("Paid");
     await expect(
       page.getByRole("region", { name: "Add items" }).getByLabel("Search items"),
     ).toHaveCount(0);

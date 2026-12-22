@@ -1,0 +1,41 @@
+input.ui-check {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--ink3, #5a6b7f);
+  border-radius: 4px;
+  background: var(--white, #fff) center / 14px 14px no-repeat;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+input.ui-check:hover {
+  border-color: var(--blu, #2563eb);
+}
+
+input.ui-check:checked,
+input.ui-check:indeterminate {
+  border-color: var(--blu, #2563eb);
+  background-color: var(--blu, #2563eb);
+}
+
+input.ui-check:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E");
+}
+
+input.ui-check:indeterminate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+}
+
+input.ui-check:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 2px;
+}
+
+input.ui-check:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

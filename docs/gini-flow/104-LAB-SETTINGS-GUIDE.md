@@ -163,12 +163,12 @@ The table also shows **Link** (Connected / Waiting / Disconnected) and how many 
 
 **The three modes:**
 
-| Mode                  | What happens                                                                            | When to use                                                             |
-| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Off                   | Scribe ignores this machine                                                             | New machine being set up; anything goes wrong                           |
-| Listen only (testing) | Hears a copy on a tap cable and never replies. Values are view only, in the Testing tab | While HealthRay is still connected to that machine                      |
-| Results only          | The machine sends results to Scribe; tests are chosen on the machine as today           | First weeks on every machine                                            |
-| Host query            | The machine also asks Scribe which tests to run on each tube                            | After a clean week of Results only, and only if the machine supports it |
+| Mode                  | What happens                                                                                   | When to use                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Off                   | Scribe ignores this machine                                                                    | New machine being set up; anything goes wrong                           |
+| Listen only (testing) | Hears a copy on a tap cable and never replies. Values are stored but no longer shown in Scribe | While HealthRay is still connected to that machine                      |
+| Results only          | The machine sends results to Scribe; tests are chosen on the machine as today                  | First weeks on every machine                                            |
+| Host query            | The machine also asks Scribe which tests to run on each tube                                   | After a clean week of Results only, and only if the machine supports it |
 
 **How to manage:**
 
