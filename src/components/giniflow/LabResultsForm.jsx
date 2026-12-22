@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronRight, FileText, X } from "lucide-react";
+import Ico from "./Ico";
 import {
   labReportHref,
   useLabResults,
@@ -62,6 +64,18 @@ const nameKey = (name) =>
     .toLowerCase();
 
 const savedValue = (r) => (r.value != null ? String(r.value) : r.valueText || "");
+
+const valuesByName = (results) =>
+  new Map((results || []).map((r) => [nameKey(r.testName), savedValue(r)]));
+
+const rowFromResult = (r) => ({
+  testName: r.testName,
+  value: savedValue(r),
+  valueText: "",
+  unit: r.unit || "",
+  refRange: r.refRange || "",
+  panelName: r.panelName || "",
+});
 
 const needsNumber = (row) =>
   row.locked && !row.calculated && !row.isGroup && (row.inputType || "numeric") === "numeric";
@@ -195,6 +209,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
   const [rows, setRows] = useState(null);
   // The order's remaining suggested parameters, offered in the picker below.
   const [rest, setRest] = useState([]);
+  const seen = useRef(new Map());
 
   // Whatever has already been entered comes back for correcting; an order with
   // nothing on it yet opens on the suggested rows.
@@ -244,17 +259,39 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
       }
     }
     const hasValue = (r) => String(r.value ?? "").trim() !== "";
-    const leftover = [...saved.values()].map((r) => ({
-      testName: r.testName,
-      value: savedValue(r),
-      valueText: "",
-      unit: r.unit || "",
-      refRange: r.refRange || "",
-      panelName: r.panelName || "",
-    }));
+    const leftover = [...saved.values()].map(rowFromResult);
+    seen.current = valuesByName(data.results);
     setRows([...shownRows, ...extraRows.filter(hasValue), ...leftover]);
     setRest(extraRows.filter((r) => !hasValue(r)));
   }, [data, rows]);
+
+  useEffect(() => {
+    if (!data || rows === null) return;
+    const before = seen.current;
+    seen.current = valuesByName(data.results);
+    const arrived = new Map(
+      (data.results || [])
+        .filter((r) => before.get(nameKey(r.testName)) !== savedValue(r))
+        .map((r) => [nameKey(r.testName), r]),
+    );
+    if (!arrived.size) return;
+    const merged = rows.map((row) => {
+      const key = nameKey(row.testName);
+      const result = arrived.get(key);
+      if (!result || row.isGroup) return row;
+      arrived.delete(key);
+      const typed = String(row.value ?? "").trim() || (row.valueText || "").trim();
+      const untouched = !typed || typed === before.get(key);
+      return untouched ? { ...row, value: savedValue(result), valueText: "" } : row;
+    });
+    const optional = rest.filter((row) => arrived.has(nameKey(row.testName)));
+    const added = [...arrived.values()].map((result) => {
+      const known = optional.find((row) => nameKey(row.testName) === nameKey(result.testName));
+      return known ? { ...known, value: savedValue(result), valueText: "" } : rowFromResult(result);
+    });
+    setRows([...merged, ...added]);
+    if (optional.length) setRest(rest.filter((row) => !optional.includes(row)));
+  }, [data]);
 
   const [open, setOpen] = useState(null);
 
@@ -449,7 +486,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
             }
           }}
         >
-          ✕
+          <Ico as={X} />
         </button>
       </div>
     );
@@ -518,7 +555,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
   if (onlyFiles)
     return (
       <p className="lr-asfile">
-        {fileTests.join(", ")}: the result comes as a report file — upload it below. No values to
+        {fileTests.join(", ")}: the result comes as a report file — upload it here. No values to
         type.
       </p>
     );
@@ -567,7 +604,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
               onClick={() => toggleSection(section.key)}
             >
               <span className="lr-sec__chev" aria-hidden="true">
-                {isOpen ? "▾" : "▸"}
+                <Ico as={isOpen ? ChevronDown : ChevronRight} />
               </span>
               <span className="lr-sec__name">{section.title}</span>
               <span className="lr-sec__meta">
@@ -588,7 +625,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
             {isOpen ? (
               <div id={panelId} className="lr-sec__body">
                 {section.asFile ? (
-                  <p className="lr-asfile">The result comes as a report file — upload it below.</p>
+                  <p className="lr-asfile">The result comes as a report file — upload it here.</p>
                 ) : null}
                 {section.indexes.length ? (
                   <div className="lr-head">
@@ -642,16 +679,19 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
           disabled={save.isPending || !unsavedChanges || wrongCount > 0}
           onClick={submit}
         >
+          {!save.isPending && !wrongCount && (filled.length > 0 || savedResults.length > 0) && (
+            <Ico as={Check} />
+          )}
           {save.isPending
             ? "Saving…"
             : wrongCount
               ? `Fix ${wrongCount} value${wrongCount === 1 ? "" : "s"} before saving`
               : !unsavedChanges
                 ? savedResults.length
-                  ? "✓ All values saved"
-                  : "Type a value to save — or upload the report below"
+                  ? "All values saved"
+                  : "Type a value to save — or upload the report"
                 : filled.length
-                  ? `✓ Save ${filled.length} result${filled.length === 1 ? "" : "s"}${
+                  ? `Save ${filled.length} result${filled.length === 1 ? "" : "s"}${
                       toClear.length ? ` · clear ${toClear.length}` : ""
                     }`
                   : `Clear ${toClear.length} saved value${toClear.length === 1 ? "" : "s"}`}
@@ -674,9 +714,10 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
               fileName="lab-report.pdf"
               disabled={unsavedChanges}
             >
+              <Ico as={FileText} />{" "}
               {unsavedChanges
                 ? "Save the new values first to include them in the report"
-                : "📄 Generate report"}
+                : "Generate report"}
             </PdfButton>
             <span className="lr-foot__note">
               The report lists only the {savedResults.length} saved value

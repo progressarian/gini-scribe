@@ -1,0 +1,87 @@
+import { House, Layers } from "lucide-react";
+import Ico from "../Ico";
+import { STAGE_ICONS, countOf } from "./labDisplay";
+
+function Tile({ icon, tone, value, label, sub, pressed, onPress }) {
+  const Box = onPress ? "button" : "div";
+  const press = onPress ? { type: "button", "aria-pressed": pressed, onClick: onPress } : {};
+  return (
+    <Box
+      {...press}
+      className={`stat lab-tile${value ? "" : " is-zero"}${pressed ? " is-on" : ""}`}
+      data-tone={tone}
+    >
+      <span className="lab-tile__icon">
+        <Ico as={icon} size={16} />
+      </span>
+      <span className="lab-tile__text">
+        <span className="sl">{label}</span>
+        <span className="ss">{sub}</span>
+      </span>
+      <span className="sv">{value}</span>
+    </Box>
+  );
+}
+
+export default function LabStageTiles({
+  rungs,
+  counts,
+  cases,
+  total,
+  filter,
+  onFilter,
+  home,
+  homeOnly,
+  onHomeOnly,
+}) {
+  return (
+    <div className="stats lab-tiles" role="group" aria-label="Filter the lab queue">
+      <Tile
+        icon={Layers}
+        tone="all"
+        value={total}
+        label="All"
+        sub="every stage"
+        pressed={!homeOnly && filter === "all"}
+        onPress={() => onFilter("all")}
+      />
+      {rungs.map((rung) => {
+        const on = !homeOnly && filter === rung.filter;
+        const value = counts[rung.filter] ?? 0;
+        const caseCount = cases[rung.bucket] ?? 0;
+        return (
+          <Tile
+            key={rung.key}
+            icon={STAGE_ICONS[rung.key]}
+            tone={rung.key}
+            value={value}
+            label={rung.statLabel}
+            sub={caseCount > value ? countOf(caseCount, "case") : rung.statSub}
+            pressed={on}
+            onPress={() => onFilter(on ? "all" : rung.filter)}
+          />
+        );
+      })}
+      {home && (
+        <>
+          <Tile
+            icon={House}
+            tone="home"
+            value={home.homeCollected}
+            label="Home collected"
+            sub="today"
+          />
+          <Tile
+            icon={House}
+            tone="home"
+            value={home.homePending}
+            label="Home pending"
+            sub="not collected yet"
+            pressed={homeOnly}
+            onPress={onHomeOnly}
+          />
+        </>
+      )}
+    </div>
+  );
+}

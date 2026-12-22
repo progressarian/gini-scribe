@@ -1,10 +1,13 @@
 import { useId, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
-import AnchoredPopover from "../../ui/AnchoredPopover";
-import { useAnalyzerBench } from "../../../queries/hooks/useLabAnalyzers";
-import { ANALYZER_MODE } from "../../../../shared/labBridge";
-import { linkLabel, linkWorks, plural } from "../../labAnalyzers/display";
-import { time } from "./analyzerDisplay";
+import AnchoredPopover from "../ui/AnchoredPopover";
+import { useAnalyzerBench } from "../../queries/hooks/useLabAnalyzers";
+import { ANALYZER_MODE } from "../../../shared/labBridge";
+import { linkLabel, linkWorks, plural } from "./display";
+import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
+import useAuthStore from "../../stores/authStore";
+import { time } from "../giniflow/lab/analyzerDisplay";
+import "./AnalyzerPills.css";
 
 function connectionOf(analyzer) {
   const listening = analyzer.mode === ANALYZER_MODE.LISTEN;
@@ -44,7 +47,7 @@ function AnalyzerPill({ analyzer }) {
       <button
         ref={ref}
         type="button"
-        className={`arv-pill arv-pill--${ok ? "ok" : "bad"}`}
+        className={`lan-pill lan-pill--${ok ? "ok" : "bad"}`}
         aria-describedby={open ? tipId : undefined}
         onMouseEnter={show}
         onMouseLeave={hide}
@@ -53,11 +56,11 @@ function AnalyzerPill({ analyzer }) {
         onClick={show}
         onKeyDown={(e) => e.key === "Escape" && hide()}
       >
-        <span className="arv-pill__dot" aria-hidden="true" />
+        <span className="lan-pill__dot" aria-hidden="true" />
         <strong>{analyzer.name}</strong>
-        <span className="arv-pill__state">{label}</span>
+        <span className="lan-pill__state">{label}</span>
         {alerts.length ? (
-          <span className="arv-pill__alert">
+          <span className="lan-pill__alert">
             <TriangleAlert size={12} aria-hidden="true" />
             {alerts[0].short}
             {alerts.length > 1 ? ` +${alerts.length - 1}` : ""}
@@ -65,11 +68,11 @@ function AnalyzerPill({ analyzer }) {
         ) : null}
       </button>
       {open ? (
-        <AnchoredPopover anchorRef={ref} align="right" gap={6} className="gf gf-layer">
-          <div id={tipId} role="tooltip" className="arv-tip">
-            <div className="arv-tip__head">
+        <AnchoredPopover anchorRef={ref} gap={6}>
+          <div id={tipId} role="tooltip" className="lan-tip">
+            <div className="lan-tip__head">
               <strong>{analyzer.name}</strong>
-              <span className={`arv-flag arv-flag--${ok ? "ok" : "crit"}`}>{label}</span>
+              <span className={`lan-tip__state lan-tip__state--${ok ? "ok" : "bad"}`}>{label}</span>
             </div>
             <dl>
               {analyzer.contact ? (
@@ -92,7 +95,7 @@ function AnalyzerPill({ analyzer }) {
               </div>
             </dl>
             {alerts.length ? (
-              <ul className="arv-tip__alerts">
+              <ul className="lan-tip__alerts">
                 {alerts.map((alert) => (
                   <li key={alert.full}>{alert.full}</li>
                 ))}
@@ -106,11 +109,15 @@ function AnalyzerPill({ analyzer }) {
 }
 
 export default function AnalyzerPills() {
-  const { data: bench = [], isError } = useAnalyzerBench();
-  if (isError) return <div className="arv-muted">Could not check the analyzers.</div>;
+  const canSee = hasCapability(
+    useAuthStore((st) => st.currentDoctor?.role),
+    CAP.LAB_ANALYZER_REVIEW,
+  );
+  const { data: bench = [], isError } = useAnalyzerBench({ enabled: canSee });
+  if (isError) return <div className="flow-muted">Could not check the analyzers.</div>;
   if (!bench.length) return null;
   return (
-    <ul className="arv-pills" aria-label="Analyzer connections">
+    <ul className="lan-pills" aria-label="Analyzer connections">
       {bench.map((analyzer) => (
         <AnalyzerPill key={analyzer.id} analyzer={analyzer} />
       ))}

@@ -1,5 +1,4 @@
 import pool from "../../config/db.js";
-import { getLabCanonical } from "../../utils/labCanonical.js";
 import { flagForRange } from "../../utils/labFlag.js";
 import {
   advanceSample,
@@ -28,6 +27,15 @@ import {
 import { assertNotHeld } from "./cancelHold.js";
 import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
 import { NOTE_LAB_SOURCES } from "../lab/labSources.js";
+import {
+  canonicalOf,
+  everyValueIn,
+  flattenName,
+  isMeasured,
+  missingValues,
+  waitingTests,
+} from "./labResultRules.js";
+import { announceCaseResults, announceOrderResults } from "./labResultEvents.js";
 
 const SOURCE = "manual";
 
@@ -98,17 +106,13 @@ const caseContext = async (caseNo, db) => {
     patient_id: r.patient_id,
     patientName: r.patient_name,
     visit_date: r.visit_date,
+    visit_id: r.visit_id ?? null,
     appointment_id: r.appointment_id ?? null,
     uhid: r.uhid,
     tests: r.test_names || [],
   };
 };
 const PREFILL_PER_TEST = 12;
-
-const flattenName = (name) =>
-  String(name || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
 
 export async function suggestedRows(orderId, db = pool) {
   const order = await orderContext(orderId, db);
@@ -159,7 +163,7 @@ async function suggestionsForTests(tests, db = pool, patientId = null) {
   );
 }
 
-async function fileOnlyTests(tests, db = pool) {
+export async function fileOnlyTests(tests, db = pool) {
   const { rows } = await db.query(
     `SELECT ordered.name
        FROM unnest($1::text[]) AS ordered(name)
@@ -385,8 +389,7 @@ async function writeEntries(db, ctx, entries, column) {
   try {
     await client.query("BEGIN");
     for (const e of entries) {
-      const canonical =
-        getLabCanonical(e.testName, e.unit) || e.testName.toLowerCase().replace(/\s+/g, "_");
+      const canonical = canonicalOf(e.testName, e.unit);
       const flag =
         e.flag !== undefined ? e.flag : e.value === null ? null : flagForRange(e.value, e.refRange);
 
@@ -484,12 +487,13 @@ async function finishOrder(order, orderId, actorId, db) {
   }
 }
 
-async function finishCase(c, caseNo, { actorRole, actorId }, db) {
+async function finishCase(c, caseNo, { actorRole, actorId, note = null }, db) {
   await db.query(
-    `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role, actor_id)
-     VALUES ($1, 'results_ready', $2, $3)
-     ON CONFLICT (case_no, action) DO NOTHING`,
-    [caseNo, actorRole, actorId],
+    `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role, actor_id, note)
+     VALUES ($1, 'results_ready', $2, $3, $4)
+     ON CONFLICT (case_no, action) DO UPDATE
+        SET note = COALESCE(EXCLUDED.note, giniflow_lab_case_actions.note)`,
+    [caseNo, actorRole, actorId, note],
   );
   return markCaseResultsReady(db, {
     patientId: c.patient_id,
@@ -499,41 +503,18 @@ async function finishCase(c, caseNo, { actorRole, actorId }, db) {
   });
 }
 
-const everyResultIn = (groups, results) => {
-  const have = new Set(
-    results.flatMap((r) => [r.testName, r.canonicalName].filter(Boolean).map(flattenName)),
-  );
-  const filled = (p) =>
-    have.has(flattenName(p.testName)) ||
-    Boolean(p.canonicalName && have.has(flattenName(p.canonicalName)));
-  return (
-    groups.length > 0 && groups.every((g) => !g.asFile && g.params.length && g.params.every(filled))
-  );
-};
-
-const missingTests = (groups, results) => {
-  if (!results.length) return groups.map((g) => g.test);
-  if (groups.length <= 1) return [];
-  const have = new Set(
-    results
-      .flatMap((r) => [r.testName, r.canonicalName, r.panelName])
-      .filter(Boolean)
-      .map(flattenName),
-  );
-  return groups
-    .filter(
-      (g) =>
-        ![g.test, ...g.params.flatMap((p) => [p.testName, p.canonicalName])]
-          .filter(Boolean)
-          .some((name) => have.has(flattenName(name))),
-    )
-    .map((g) => g.test);
-};
-
 const asResults = (names) => names.map((testName) => ({ testName }));
 
+const withoutCatalogue = (groups) =>
+  groups.map((group) => ({
+    ...group,
+    params: group.params.map((param) => ({ ...param, fromCatalog: false })),
+  }));
+
 export async function orderTestsWithoutResults(orderId, db = pool, reportedElsewhere = []) {
-  return missingTests(await suggestedRows(orderId, db), [
+  const { kind } = await orderContext(orderId, db);
+  const groups = await suggestedRows(orderId, db);
+  return waitingTests(kind === "machine" ? withoutCatalogue(groups) : groups, [
     ...(await getResults(orderId, db)),
     ...asResults(reportedElsewhere),
   ]);
@@ -544,19 +525,110 @@ export async function removeReportAndReopen(orderId, { actorId = null } = {}, db
   return removeOrderReport(orderId, { actorId, testsMissing }, db);
 }
 
+async function saveCalculatedValues(db, ctx, column, groups, results) {
+  const params = groups.flatMap((group) => group.params).filter((param) => param.testId);
+  const saved = new Map(results.map((result) => [result.testName, result]));
+  const measured = params
+    .filter((param) => isMeasured(param) && param.inputType === "numeric")
+    .filter((param) => saved.has(param.testName));
+  const calculated = params.filter((param) => param.calculated && !saved.has(param.testName));
+  if (!calculated.length || !measured.length) return;
+  const entryOf = (param, result = null) => ({
+    testId: param.testId,
+    testName: param.testName,
+    value: result?.value == null ? null : Number(result.value),
+    valueText: result?.valueText ?? null,
+    unit: param.unit,
+    refRange: param.refRange,
+    panelName: param.panelName,
+  });
+  const unique = new Map([
+    ...measured.map((param) => [param.testId, entryOf(param, saved.get(param.testName))]),
+    ...calculated.map((param) => [param.testId, entryOf(param)]),
+  ]);
+  const wanted = new Set(calculated.map((param) => param.testId));
+  const worked = await applyCatalog([...unique.values()], ctx.patient_id, db, ctx.visit_date);
+  const entries = worked.filter((entry) => wanted.has(entry.testId));
+  if (entries.length) await writeEntries(db, ctx, entries, column);
+}
+
 export async function completeOrderIfAllIn(orderId, actorId, db = pool) {
-  const ready = everyResultIn(await suggestedRows(orderId, db), await getResults(orderId, db));
-  if (ready) await finishOrder(await orderContext(orderId, db), orderId, actorId, db);
+  const groups = await suggestedRows(orderId, db);
+  const results = await getResults(orderId, db);
+  const ready = everyValueIn(groups, results);
+  if (ready) {
+    const order = await orderContext(orderId, db);
+    await saveCalculatedValues(db, order, "lab_order_id", groups, results);
+    await finishOrder(order, orderId, actorId, db);
+  }
   return ready;
 }
 
 export async function completeCaseIfAllIn(caseNo, { actorId, actorRole = "lab" }, db = pool) {
-  const ready = everyResultIn(
+  const groups = await suggestedCaseRows(caseNo, db);
+  const results = await getCaseResults(caseNo, db);
+  const ready = everyValueIn(groups, results);
+  if (ready) {
+    const c = await caseContext(caseNo, db);
+    await saveCalculatedValues(db, c, "lab_case_no", groups, results);
+    await finishCase(c, caseNo, { actorRole, actorId }, db);
+  }
+  return ready;
+}
+
+function assertResultsAllowed(order) {
+  if (!opensLabGate(order.payment_status) && !(order.home_collected && order.released)) {
+    throw bad(
+      order.home_collected
+        ? RELEASE_PAYMENT_PENDING
+        : order.payment_status === "insurance_claim"
+          ? "The insurance claim is not approved yet — results cannot be recorded against this order"
+          : "Payment is not cleared for this order",
+      409,
+    );
+  }
+  assertSampleDrawn(order);
+}
+
+const missingFrom = (groups, results) => {
+  if (!results.length) throw bad("Save or approve at least one result first", 409);
+  const missing = groups.flatMap((group) => missingValues(group, results));
+  if (!missing.length) throw bad("Every result is already in", 409);
+  return missing;
+};
+
+export async function finishOrderWithoutRest(orderId, { actorId = null } = {}, db = pool) {
+  const order = await orderContext(orderId, db);
+  if (order.kind !== "lab") throw bad("Only a lab order can be completed this way");
+  await assertNotHeld(db, { orderId });
+  assertResultsAllowed(order);
+  if (order.sample_status === "uploaded") throw bad("This order is already complete", 409);
+  const missing = missingFrom(await suggestedRows(orderId, db), await getResults(orderId, db));
+  await finishOrder(order, orderId, actorId, db);
+  await announceOrderResults(
+    orderId,
+    { status: "completed_early", actorId, meta: { missing } },
+    db,
+  );
+  return { orderId, missing };
+}
+
+export async function finishCaseWithoutRest(
+  caseNo,
+  { actorId = null, actorRole = "lab" } = {},
+  db = pool,
+) {
+  const c = await caseContext(caseNo, db);
+  await assertNotHeld(db, { caseNo });
+  const missing = missingFrom(
     await suggestedCaseRows(caseNo, db),
     await getCaseResults(caseNo, db),
   );
-  if (ready) await finishCase(await caseContext(caseNo, db), caseNo, { actorRole, actorId }, db);
-  return ready;
+  const note = `Completed without: ${missing.join(", ")}`;
+  const ready = await finishCase(c, caseNo, { actorRole, actorId, note }, db);
+  if (c.visit_id) await syncLabStepsFromLab(db, c.visit_id);
+  announceCaseResults(c.visit_date, c.visit_id);
+  return { caseNo, missing, markedResultsReady: ready.rowCount > 0 };
 }
 
 export async function saveResults(
@@ -571,21 +643,14 @@ export async function saveResults(
 
   const order = await orderContext(orderId, db);
   await assertNotHeld(db, { orderId });
-  if (!opensLabGate(order.payment_status) && !(order.home_collected && order.released)) {
-    throw bad(
-      order.home_collected
-        ? RELEASE_PAYMENT_PENDING
-        : order.payment_status === "insurance_claim"
-          ? "The insurance claim is not approved yet — results cannot be recorded against this order"
-          : "Payment is not cleared for this order",
-      409,
-    );
-  }
-  assertSampleDrawn(order);
+  assertResultsAllowed(order);
 
   const removed = await clearEntries(db, "lab_order_id", orderId, cleared);
   if (!entries.length) {
-    if (removed) await syncBiomarkers(order.patient_id, order.appointment_id);
+    if (removed) {
+      await syncBiomarkers(order.patient_id, order.appointment_id);
+      await announceOrderResults(orderId, { actorId }, db);
+    }
     return {
       orderId,
       saved: 0,
@@ -603,6 +668,7 @@ export async function saveResults(
   const waitingFor = complete ? await orderTestsWithoutResults(orderId, db, skipped) : [];
   if (complete && !waitingFor.length) await finishOrder(order, orderId, actorId, db);
   await syncBiomarkers(order.patient_id, order.appointment_id);
+  await announceOrderResults(orderId, { actorId, meta: { saved: written } }, db);
 
   return {
     orderId,
@@ -627,7 +693,10 @@ export async function saveCaseResults(
   const c = await caseContext(caseNo, db);
   const removed = await clearEntries(db, "lab_case_no", caseNo, cleared);
   if (!entries.length) {
-    if (removed) await syncBiomarkers(c.patient_id, c.appointment_id);
+    if (removed) {
+      await syncBiomarkers(c.patient_id, c.appointment_id);
+      announceCaseResults(c.visit_date, c.visit_id);
+    }
     return {
       caseNo,
       patientName: c.patientName,
@@ -646,7 +715,7 @@ export async function saveCaseResults(
   );
 
   const waitingFor = complete
-    ? missingTests(await suggestedCaseRows(caseNo, db), [
+    ? waitingTests(await suggestedCaseRows(caseNo, db), [
         ...(await getCaseResults(caseNo, db)),
         ...asResults(skipped),
       ])
@@ -657,6 +726,7 @@ export async function saveCaseResults(
       : { rowCount: 0 };
   if (written) await syncBiomarkers(c.patient_id, c.appointment_id);
   if (written && c.visit_id) await syncLabStepsFromLab(db, c.visit_id);
+  if (written) announceCaseResults(c.visit_date, c.visit_id);
 
   return {
     caseNo,

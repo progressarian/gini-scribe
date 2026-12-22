@@ -394,7 +394,10 @@ import {
   saveCaseResults,
   suggestedCaseRows,
   saveResults,
+  finishCaseWithoutRest,
+  finishOrderWithoutRest,
 } from "../services/giniflow/labResults.js";
+import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
 import {
   GINIFLOW_LAUNCHER_CAPABILITY,
@@ -2565,6 +2568,32 @@ router.post(
   },
 );
 
+router.post("/giniflow/lab/case/:caseNo/complete", benchGate, async (req, res) => {
+  try {
+    res.json(
+      await finishCaseWithoutRest(req.params.caseNo, {
+        actorId: req.doctor?.doctor_id ?? null,
+        actorRole: req.doctor?.role || "lab",
+      }),
+    );
+  } catch (e) {
+    handleError(res, e, "Gini Flow complete lab case");
+  }
+});
+
+router.post("/giniflow/lab/:orderId/complete", benchGate, async (req, res) => {
+  try {
+    if (!UUID_RE.test(req.params.orderId))
+      return res.status(400).json({ error: "Invalid order id" });
+    await assertOwnsOrder(req, req.params.orderId);
+    res.json(
+      await finishOrderWithoutRest(req.params.orderId, { actorId: req.doctor?.doctor_id ?? null }),
+    );
+  } catch (e) {
+    handleError(res, e, "Gini Flow complete lab order");
+  }
+});
+
 router.get("/giniflow/stations/lab/outside-pending/count", labGate, async (req, res) => {
   try {
     res.json(await countOutsidePending());
@@ -2746,6 +2775,11 @@ router.get(
         (await sendPaidTestsToLab(data.awaiting, { role: "system" }))
       )
         data = await readQueue();
+      if (req.labRoom !== LAB_ROOMS.COLLECTION) {
+        await withResultProgress(data).catch((e) =>
+          console.error("Gini Flow lab result progress error:", e.message),
+        );
+      }
       res.json({ date, ...data, serverTime: new Date().toISOString() });
     } catch (e) {
       handleError(res, e, "Gini Flow lab queue");

@@ -327,15 +327,17 @@ test.describe.serial("LB08 listen only: hear the analyzer without replying", () 
     expect((await call("lab", "get", "/api/lab-analyzer-review/testing")).status).toBe(403);
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
+    await expect(page.getByRole("tab", { name: "Orders sent" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Testing" })).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: new RegExp(`Tube ${CASE.number}-S`) }),
+    ).toHaveCount(0);
+    await page.goto("/settings/lab/analyzers");
     await expect(
       page
         .getByRole("list", { name: "Analyzer connections" })
         .getByText("Listening only (testing)"),
     ).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Testing" })).toHaveCount(0);
-    await expect(
-      page.getByRole("region", { name: new RegExp(`Tube ${CASE.number}-S`) }),
-    ).toHaveCount(0);
     const heard = await call("lab_admin", "get", "/api/lab-analyzer-review/testing");
     expect(heard.status).toBe(200);
     const byTube = (accession) => heard.body.results.filter((r) => r.accession === accession);

@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import { ArrowLeft } from "lucide-react";
+import Ico from "../Ico";
 import { useSearchParams } from "react-router-dom";
 import BillingDesk, { DESK_TABS } from "../../billing/counter/BillingDesk";
 import { istToday, longDay, validCounterDate } from "../../billing/counter/CounterDate";
@@ -48,7 +50,7 @@ export default function HomePlanBill({ bill }) {
     <div className="hp-bill">
       <div className="hp-bill__head">
         <button type="button" className="st-btn st-btn-g" onClick={bill.close}>
-          ← Back to lab
+          <Ico as={ArrowLeft} /> Back to lab
         </button>
         <span className="hp-bill__who">Bill · {longDay(bill.day || istToday())}</span>
       </div>

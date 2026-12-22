@@ -60,6 +60,23 @@ const STREAMS = [
       date: r.date,
     }),
   },
+  {
+    kind: "lab_order",
+    key: "analyzer_result",
+    sql: `SELECT max(r.id) AS seq, r.lab_order_id AS order_id, max(lc.case_date)::text AS date
+            FROM lab_analyzer_results r
+            LEFT JOIN lab_cases lc ON lc.patient_case_no = r.lab_case_no
+           WHERE r.id > $1
+           GROUP BY r.intake_id, r.lab_order_id
+           ORDER BY 1 LIMIT ${BATCH}`,
+    map: (r) => ({
+      kind: "lab_order",
+      visitId: null,
+      orderId: r.order_id,
+      status: "analyzer_result",
+      date: r.date,
+    }),
+  },
 ];
 
 const streamKey = (s) => s.key || s.kind;
@@ -74,7 +91,8 @@ async function primeWatermarks(db) {
             COALESCE((SELECT max(seq) FROM giniflow_lab_order_events), 0) AS lab_order,
             COALESCE((SELECT max(seq) FROM giniflow_vitals), 0)           AS vitals,
             COALESCE((SELECT max(seq) FROM giniflow_triage_events), 0)    AS triage,
-            COALESCE((SELECT max(seq) FROM giniflow_test_cancellations), 0) AS cancellation`,
+            COALESCE((SELECT max(seq) FROM giniflow_test_cancellations), 0) AS cancellation,
+            COALESCE((SELECT max(id) FROM lab_analyzer_results), 0) AS analyzer_result`,
   );
   for (const s of STREAMS) watermarks.set(streamKey(s), Number(rows[0][streamKey(s)]));
 }
