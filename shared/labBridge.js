@@ -96,6 +96,25 @@ export const MATCH_METHOD_LABELS = Object.freeze({
 
 export const ORDER_SEND_DRIVERS = Object.freeze(["cobas"]);
 
+const CALCULATED_CODES = {
+  "cobas-c311": {
+    961: ["661", "779"],
+    962: [],
+    963: ["781"],
+    964: [],
+    965: [],
+    966: [],
+    967: [],
+    968: [],
+  },
+};
+
+export const isCalculatedCode = (modelCode, hostCode) =>
+  Boolean(CALCULATED_CODES[modelCode]?.[hostCode]);
+
+export const orderCodesOf = (modelCode, hostCode) =>
+  CALCULATED_CODES[modelCode]?.[hostCode] ?? [hostCode];
+
 export const SPECIMEN = Object.freeze({ SERUM: "serum", URINE: "urine", UNKNOWN: "unknown" });
 
 const SPECIMEN_BY_SUFFIX = {

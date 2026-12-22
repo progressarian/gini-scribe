@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { MACHINE_SOURCE, ORDER_SEND_DRIVERS } from "../../../shared/labBridge.js";
+import { MACHINE_SOURCE, ORDER_SEND_DRIVERS, orderCodesOf } from "../../../shared/labBridge.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { FLAT, catalogRowsFor } from "../giniflow/labCatalog.js";
 import { writeLabAudit } from "../labLabels/audit.js";
@@ -57,16 +57,17 @@ async function codesByTest(testIds, modelIds, db) {
   const codes = new Map();
   if (!testIds.length || !modelIds.length) return codes;
   const { rows } = await db.query(
-    `SELECT DISTINCT ON (model_id, lab_test_catalog_id)
-            model_id, lab_test_catalog_id::text AS test_id, host_code
-       FROM lab_analyzer_test_map
-      WHERE model_id = ANY($1::int[]) AND is_active AND lab_test_catalog_id = ANY($2::bigint[])
-      ORDER BY model_id, lab_test_catalog_id, id`,
+    `SELECT DISTINCT ON (t.model_id, t.lab_test_catalog_id)
+            t.model_id, t.lab_test_catalog_id::text AS test_id, t.host_code, m.code AS model_code
+       FROM lab_analyzer_test_map t JOIN lab_analyzer_models m ON m.id = t.model_id
+      WHERE t.model_id = ANY($1::int[]) AND t.is_active
+        AND t.lab_test_catalog_id = ANY($2::bigint[])
+      ORDER BY t.model_id, t.lab_test_catalog_id, t.id`,
     [modelIds, testIds],
   );
   for (const row of rows) {
     if (!codes.has(row.test_id)) codes.set(row.test_id, new Map());
-    codes.get(row.test_id).set(row.model_id, row.host_code);
+    codes.get(row.test_id).set(row.model_id, orderCodesOf(row.model_code, row.host_code));
   }
   return codes;
 }
@@ -87,11 +88,7 @@ export async function machineRouter({ testNames, caseNos = [] }, db = pool) {
   const hasReport = (name) => params.has(name);
 
   const codesFor = (name, modelId) => [
-    ...new Set(
-      codeMapsOf(name)
-        .map((byModel) => byModel.get(modelId))
-        .filter(Boolean),
-    ),
+    ...new Set(codeMapsOf(name).flatMap((byModel) => byModel.get(modelId) ?? [])),
   ];
 
   const fromCodes = (name) => {
