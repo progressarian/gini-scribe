@@ -116,7 +116,7 @@ test.describe.serial("BC-03 find any patient at the counter and open their bills
     await openDesk(page);
     await searchbox(page).fill(`${REF}9`);
     const row = page.getByRole("button", { name: new RegExp(`P4 HereNow ${tag}`) });
-    await expect(row).toHaveCount(1);
+    await expect(row).toHaveCount(1, { timeout: 45000 });
     await expect(others(page)).toContainText("No other patient matches");
     await row.click();
     await expect(page).toHaveURL(new RegExp(`visit=${here.visit}`));

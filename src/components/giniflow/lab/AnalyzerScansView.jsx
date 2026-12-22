@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Dropdown from "../../ui/Dropdown";
-import { useAnalyzerBench, useAnalyzerScans } from "../../../queries/hooks/useLabAnalyzers";
+import { useAnalyzerScans } from "../../../queries/hooks/useLabAnalyzers";
+import AnalyzerFilters from "./AnalyzerFilters";
+import QueueSkeleton from "../QueueSkeleton";
 import { istToday, time } from "./analyzerDisplay";
 
 const needsAttention = (scan) => !scan.found || scan.isRepeat || scan.unrouted.length > 0;
@@ -39,7 +41,6 @@ export default function AnalyzerScansView() {
   const [date, setDate] = useState(istToday());
   const [analyzerId, setAnalyzerId] = useState("");
   const [only, setOnly] = useState("");
-  const { data: bench = [] } = useAnalyzerBench();
   const { data, isLoading, isError, refetch } = useAnalyzerScans({ analyzerId, date });
   const scans = data?.scans || [];
   const rows = only ? scans.filter(needsAttention) : scans;
@@ -50,26 +51,12 @@ export default function AnalyzerScansView() {
         Every tube an analyzer scanned, and the tests Scribe sent back. While the lab PC is offline
         it answers from its saved copy, and those scans are not listed.
       </p>
-      <div className="op-filters">
-        <label className="op-date">
-          Day
-          <input
-            className="op-input"
-            type="date"
-            value={date}
-            max={istToday()}
-            onChange={(e) => setDate(e.target.value || istToday())}
-          />
-        </label>
-        <Dropdown
-          ariaLabel="Analyzer"
-          value={analyzerId}
-          options={[
-            { value: "", label: "All analyzers" },
-            ...bench.map((a) => ({ value: String(a.id), label: a.name })),
-          ]}
-          onChange={setAnalyzerId}
-        />
+      <AnalyzerFilters
+        date={date}
+        onDate={setDate}
+        analyzerId={analyzerId}
+        onAnalyzer={setAnalyzerId}
+      >
         <Dropdown
           ariaLabel="Scan status"
           value={only}
@@ -82,9 +69,9 @@ export default function AnalyzerScansView() {
           ]}
           onChange={setOnly}
         />
-      </div>
+      </AnalyzerFilters>
       {isLoading ? (
-        <div className="empty-note">Loading scans…</div>
+        <QueueSkeleton rows={4} label="Loading scans" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the scans.{" "}

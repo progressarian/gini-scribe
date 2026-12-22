@@ -99,6 +99,14 @@
   overflow: hidden;
 }
 
+.gf.gf-layer {
+  flex: none;
+  min-height: 0;
+  background: none;
+  overflow: visible;
+  display: block;
+}
+
 /* Toast — used by the board and by every station screen. */
 .gf .toast {
   position: fixed;

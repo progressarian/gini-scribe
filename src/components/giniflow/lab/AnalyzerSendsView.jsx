@@ -1,13 +1,11 @@
 import { useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import Dropdown from "../../ui/Dropdown";
-import {
-  useAnalyzerBench,
-  useAnalyzerSends,
-  useSendOrderAgain,
-} from "../../../queries/hooks/useLabAnalyzers";
+import { useAnalyzerSends, useSendOrderAgain } from "../../../queries/hooks/useLabAnalyzers";
 import { ORDER_SEND_PROBLEM, ORDER_SEND_STATUS } from "../../../../shared/labBridge";
 import { errorOf } from "../../billing/format";
+import AnalyzerFilters from "./AnalyzerFilters";
+import QueueSkeleton from "../QueueSkeleton";
 import { istToday, time } from "./analyzerDisplay";
 
 const STATUS = {
@@ -60,7 +58,6 @@ export default function AnalyzerSendsView({ onToast }) {
   const [only, setOnly] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [error, setError] = useState("");
-  const { data: bench = [] } = useAnalyzerBench();
   const { data, isLoading, isError, refetch } = useAnalyzerSends({ analyzerId, date });
   const again = useSendOrderAgain();
   const sends = data?.sends || [];
@@ -86,26 +83,12 @@ export default function AnalyzerSendsView({ onToast }) {
         Printing a label sends the tube&apos;s tests to its machine. Adding a test sends nothing
         until the label is printed again.
       </p>
-      <div className="op-filters">
-        <label className="op-date">
-          Day
-          <input
-            className="op-input"
-            type="date"
-            value={date}
-            max={istToday()}
-            onChange={(e) => setDate(e.target.value || istToday())}
-          />
-        </label>
-        <Dropdown
-          ariaLabel="Analyzer"
-          value={analyzerId}
-          options={[
-            { value: "", label: "All analyzers" },
-            ...bench.map((a) => ({ value: String(a.id), label: a.name })),
-          ]}
-          onChange={setAnalyzerId}
-        />
+      <AnalyzerFilters
+        date={date}
+        onDate={setDate}
+        analyzerId={analyzerId}
+        onAnalyzer={setAnalyzerId}
+      >
         <Dropdown
           ariaLabel="Order status"
           value={only}
@@ -115,9 +98,9 @@ export default function AnalyzerSendsView({ onToast }) {
           ]}
           onChange={setOnly}
         />
-      </div>
+      </AnalyzerFilters>
       {isLoading ? (
-        <div className="empty-note">Loading orders…</div>
+        <QueueSkeleton rows={4} label="Loading orders" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the orders.{" "}

@@ -1657,13 +1657,15 @@ export default function LabRoom({ room = null }) {
   const canHomePlan = hasCapability(role, CAP.GINIFLOW_STATION_LAB_COLLECT);
   const canBill = hasCapability(role, CAP.BILLING_DESK);
   const canLabRequests = hasCapability(role, CAP.APP_DATE_LAB_DECIDE);
+  const canReviewAnalyzers =
+    room !== LAB_ROOMS.COLLECTION && hasCapability(role, CAP.LAB_ANALYZER_REVIEW);
   const homeBill = useHomeBill();
   const billing = canBill && Boolean(homeBill.visitId || homeBill.billId);
   const views = [
     "cancelled",
     "outside",
     "releases",
-    "analyzer",
+    ...(canReviewAnalyzers ? ["analyzer"] : []),
     ...(canHomePlan ? ["home"] : []),
     ...(canLabRequests ? ["requests"] : []),
   ];
@@ -1688,10 +1690,6 @@ export default function LabRoom({ room = null }) {
     CAP.LAB_REPORT_RELEASE_DECIDE,
   );
   const releaseWaiting = useReleaseRequests({ limit: 1, enabled: canSeeReleases }).data?.waiting;
-  const canReviewAnalyzers = hasCapability(
-    useAuthStore((st) => st.currentDoctor?.role),
-    CAP.LAB_ANALYZER_REVIEW,
-  );
   const canIgnoreAnalyzerCodes = hasCapability(
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.LAB_ANALYZER_CONFIG,
@@ -2360,7 +2358,7 @@ export default function LabRoom({ room = null }) {
                   })
                 }
               />
-            ) : view === "analyzer" && canReviewAnalyzers ? (
+            ) : view === "analyzer" ? (
               <AnalyzerReviewPanel onToast={showToast} canIgnore={canIgnoreAnalyzerCodes} />
             ) : view === "releases" && canSeeReleases ? (
               <ReportReleasesPage live={false} canDecide={canDecideReleases} />

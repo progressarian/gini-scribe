@@ -166,6 +166,20 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     );
   });
 
+  test("1b. the collection room has no analyzer tab and old links open the processing room", async ({
+    page,
+  }) => {
+    await loginAs(page, "lab_admin");
+    await page.goto("/giniflow/station/lab/collection?view=analyzer");
+    await expect(page.getByRole("tab", { name: "Today's queue" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("tab", { name: /Analyzer results/ })).toHaveCount(0);
+    await page.goto("/giniflow/station/lab?view=analyzer");
+    await expect(page).toHaveURL(/\/giniflow\/station\/lab\/processing\?view=analyzer/);
+  });
+
   test("2. rejecting needs a reason; verifying names the patient and writes the record", async ({
     page,
   }) => {

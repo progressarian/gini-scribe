@@ -1337,13 +1337,6 @@
   max-height: 210px;
   overflow-y: auto;
 }
-.gf.gf-layer {
-  flex: none;
-  min-height: 0;
-  background: none;
-  overflow: visible;
-  display: block;
-}
 .gf .pc-menu.consult {
   position: static;
   width: 248px;

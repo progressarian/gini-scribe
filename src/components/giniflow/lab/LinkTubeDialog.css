@@ -31,53 +31,13 @@
   overflow-y: auto;
 }
 
-.ltd__patient {
-  margin: 0;
-  padding: 8px 12px 10px;
-  border: 1px solid var(--bd, #dde3ea);
-  border-radius: 8px;
-  min-width: 0;
-}
-
-.ltd__patient legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: baseline;
-  padding: 0 4px;
-}
-
-.ltd__ids {
-  font-size: 12px;
-  color: var(--ink3, #6b7d90);
-}
-
-.ltd__order {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 6px 4px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.ltd__order:hover {
-  background: var(--bg2, #f4f6f9);
-}
-
-.ltd__order input {
-  margin-top: 3px;
-}
-
-.ltd__tests {
-  display: block;
-  font-size: 12px;
-  color: var(--ink3, #6b7d90);
-  overflow-wrap: anywhere;
-}
-
 .ltd__summary {
   padding: 8px 10px;
   border-radius: 6px;
   background: var(--bg2, #f4f6f9);
+}
+
+.ltd .sbox__input {
+  box-sizing: border-box;
+  width: 100%;
 }

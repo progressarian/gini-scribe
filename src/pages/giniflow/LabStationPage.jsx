@@ -10,8 +10,12 @@ import { CAPABILITIES as C, hasCapability } from "../../../shared/permissions.js
 export default function LabStationPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const { search } = useLocation();
-  const to = hasCapability(role, C.GINIFLOW_STATION_LAB_COLLECT)
-    ? "/giniflow/station/lab/collection"
-    : "/giniflow/station/lab/processing";
+  const wantsAnalyzer = new URLSearchParams(search).get("view") === "analyzer";
+  const opensProcessing =
+    !hasCapability(role, C.GINIFLOW_STATION_LAB_COLLECT) ||
+    (wantsAnalyzer && hasCapability(role, C.GINIFLOW_STATION_LAB_PROCESS));
+  const to = opensProcessing
+    ? "/giniflow/station/lab/processing"
+    : "/giniflow/station/lab/collection";
   return <Navigate to={`${to}${search}`} replace />;
 }

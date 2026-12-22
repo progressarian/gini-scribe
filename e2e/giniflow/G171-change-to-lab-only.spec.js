@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
 import { loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
-import { chooseOption } from "../../helpers/pickers.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 import { CONSULTANTS, USERS } from "../fixtures/data.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { db } from "../billing/phase4b/p4b-refunds.mjs";
