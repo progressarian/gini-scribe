@@ -17,6 +17,13 @@ const tag = newTag();
 const DAY_MS = 86400000;
 const dayBefore = (day, n) =>
   new Date(Date.parse(`${day}T00:00:00Z`) - n * DAY_MS).toISOString().slice(0, 10);
+const shownDate = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 let ids;
 let past;
@@ -104,8 +111,11 @@ test.describe.serial("BC-01 the billing counter on a past date", () => {
     });
     await counterAt(page, `&date=${past}`);
     await expect(page.getByRole("status").filter({ hasText: "not today" })).toBeVisible();
-    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(past);
-    await expect(page.getByLabel("Counter date", { exact: true })).toHaveAttribute("max", ids.day);
+    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(shownDate(past));
+    await page.getByLabel("Counter date", { exact: true }).fill(shownDate(dayBefore(ids.day, -1)));
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(`to ${shownDate(ids.day)}.`)).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(list(page)).toContainText(`P4 CtrPaid ${tag}`);
     await expect(list(page).getByRole("button", { name: /Billed \/ Exited/ })).toBeVisible();
     const before = calls;
@@ -169,10 +179,10 @@ test.describe.serial("BC-01 the billing counter on a past date", () => {
     await loginAs(page, "reception");
     await counterAt(page, `&date=${past}`);
     await page.reload();
-    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(past);
+    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(shownDate(past));
     await page.getByRole("button", { name: "Back to today" }).click();
     await expect(page).not.toHaveURL(/date=/);
-    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(ids.day);
+    await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(shownDate(ids.day));
     await expect(page.getByRole("button", { name: "Next day" })).toBeDisabled();
     await page.getByRole("button", { name: "Previous day" }).click();
     await expect(page).toHaveURL(new RegExp(`date=${dayBefore(ids.day, 1)}`));
@@ -233,7 +243,9 @@ test.describe.serial("BC-01 the billing counter on a past date", () => {
         () => page.getByRole("group", { name: "Counter date controls" }),
         { timeout: 30000 },
       );
-      await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(ids.day);
+      await expect(page.getByLabel("Counter date", { exact: true })).toHaveValue(
+        shownDate(ids.day),
+      );
       await expect(page.getByRole("status").filter({ hasText: "not today" })).toHaveCount(0);
       await expect(list(page).getByText("Loading…")).toHaveCount(0);
     }

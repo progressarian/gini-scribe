@@ -3,7 +3,7 @@ import { paise } from "../../../shared/labPayment.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { AS_PAID, REFUND_MODES } from "../../../shared/billingVocab.js";
 import { writeAudit } from "./audit.js";
-import { nextNumber, seriesFor } from "./billNumber.js";
+import { creditNoteNumber } from "./creditNoteNumber.js";
 import { indiaToday } from "./categoryResolver.js";
 import { auditFields, lockRow, readNumber } from "./common.js";
 import { ISSUED_GST_COLUMNS, issuedGstReady } from "./issuedGst.js";
@@ -601,7 +601,7 @@ export async function creditNoteIn(client, input, ctx) {
   refuseDoneTests(plan, adminReason);
   const bill = loaded.bill;
   const day = indiaToday();
-  const number = await nextNumber(client, seriesFor("credit_note"), day, ctx);
+  const number = await creditNoteNumber(client, bill, day);
   const note = await insertNote(client, bill, plan, number, day, ctx);
   const noteLines = [];
   for (const [index, entry] of plan.lines.entries()) {
@@ -1008,7 +1008,7 @@ export async function discountFinalBill(billId, input, ctx, db = pool) {
     const outcome = await discountOutcome(client, loaded.bill.id, plan.totals.payable);
     const bill = loaded.bill;
     const day = indiaToday();
-    const number = await nextNumber(client, seriesFor("credit_note"), day, ctx);
+    const number = await creditNoteNumber(client, bill, day);
     const inserted = await insertNote(client, bill, plan, number, day, ctx);
     const { rows: marked } = await client.query(
       `UPDATE bills SET credit_kind = 'discount', manual_discount_kind = $2,
@@ -1121,7 +1121,7 @@ export async function chargeKeptCreditIn(client, { billId, credits }, ctx) {
     },
   };
   const day = indiaToday();
-  const number = await nextNumber(client, seriesFor("credit_note"), day, ctx);
+  const number = await creditNoteNumber(client, bill, day);
   const inserted = await insertNote(client, bill, plan, number, day, ctx);
   const { rows: marked } = await client.query(
     `UPDATE bills SET credit_kind = 'cancel_charge' WHERE id = $1 RETURNING ${BILL_COLUMNS}`,

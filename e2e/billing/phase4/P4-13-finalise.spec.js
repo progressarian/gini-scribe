@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../../helpers/db.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
+import { financialYearCode } from "../../../shared/billingVocab.js";
 import {
   autoConsultation,
   desk,
@@ -109,7 +110,9 @@ test.describe.serial("P4-13 finalise", () => {
     const number = await nextNo();
     const bill = await bills.finaliseBill(ids.bill, { version: ready.version }, desk, db);
     expect(bill.status).toBe("final");
-    expect(bill.bill_no).toBe(`${ids.prefix}${String(number).padStart(6, "0")}`);
+    expect(bill.bill_no).toBe(
+      `${ids.prefix}${financialYearCode(ids.fy)}-${String(number).padStart(6, "0")}`,
+    );
     expect(bill.series).toBe("MAIN");
     expect(bill.fy).toBe(ids.fy);
     expect(bill.claim_status).toBe("pending");
@@ -337,7 +340,7 @@ test.describe.serial("P4-13 finalise", () => {
         ORDER BY bill_no`,
       [`P4 %${tag}`],
     );
-    const numbers = rows.map((r) => Number(r.bill_no.slice(ids.prefix.length)));
+    const numbers = rows.map((r) => Number(r.bill_no.split("-").pop()));
     expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
     expect(new Set(numbers).size).toBe(numbers.length);
     const audit = await query(

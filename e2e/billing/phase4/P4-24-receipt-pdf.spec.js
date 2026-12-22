@@ -183,7 +183,8 @@ test.describe.serial("P4-24 receipt PDF", () => {
 
     const numbers = views.map((view) => view.payment.receipt_no);
     expect(new Set(numbers).size).toBe(3);
-    for (const number of numbers) expect(number.startsWith(ids.receiptPrefix)).toBe(true);
+    const { bill_no: billNo } = await one(`SELECT bill_no FROM bills WHERE id = $1`, [ids.bill]);
+    for (const number of numbers) expect(number.startsWith(`${billNo}-`)).toBe(true);
 
     const html = await htmlFor(ids.bill, null);
     for (const number of numbers) expect(html).toContain(number);

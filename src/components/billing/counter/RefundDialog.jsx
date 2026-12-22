@@ -9,6 +9,7 @@ import { NOTE_REQUIRED_REFUND_REASON, REFUND_REASONS } from "../../../../shared/
 import { AS_PAID, DEPOSIT_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { PAYMENT_MODE_LABEL, refundLegsText } from "./lineText";
+import { CounterSelectField } from "./CounterSelect";
 
 const REFUND_BY = [
   { value: DEPOSIT_MODE, label: "Keep as deposit for the patient" },
@@ -290,21 +291,13 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
           )}
           {tooMuch && <div className="bc-err">A quantity is more than is left to refund.</div>}
 
-          <label className="bc-field">
-            <span className="bc-field__lbl">Reason</span>
-            <select
-              className="bc-field__in"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            >
-              <option value="">Choose a reason…</option>
-              {REFUND_REASONS.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CounterSelectField
+            label="Reason"
+            placeholder="Choose a reason…"
+            value={reason}
+            options={REFUND_REASONS}
+            onChange={setReason}
+          />
           <label className="bc-field">
             <span className="bc-field__lbl">
               {reason === NOTE_REQUIRED_REFUND_REASON ? "Reason in your words" : "Note (optional)"}
@@ -318,16 +311,12 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
             />
           </label>
 
-          <label className="bc-field">
-            <span className="bc-field__lbl">Refund by</span>
-            <select className="bc-field__in" value={mode} onChange={(e) => setMode(e.target.value)}>
-              {REFUND_BY.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CounterSelectField
+            label="Refund by"
+            value={mode}
+            options={REFUND_BY}
+            onChange={setMode}
+          />
 
           <PreviewText
             preview={body ? preview.data : null}

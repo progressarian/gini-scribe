@@ -1,0 +1,37 @@
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import Ico from "./Ico";
+import LiveBadge from "./LiveBadge";
+import "./StationBar.css";
+
+export default function StationBar({
+  icon,
+  title,
+  sub,
+  live,
+  tools,
+  showStations = true,
+  children,
+}) {
+  return (
+    <header className="station-bar">
+      <div className="station-bar-id">
+        <span className="station-bar-icon">{icon}</span>
+        <div className="station-bar-text">
+          <h1 className="station-bar-title">{title}</h1>
+          {sub && <p className="station-bar-sub">{sub}</p>}
+        </div>
+      </div>
+      <div className="station-bar-tools">
+        {tools}
+        {live !== undefined && <LiveBadge live={live} className="station-bar-live" />}
+        {children}
+        {showStations && (
+          <Link className="station-bar-btn" to="/giniflow/stations">
+            <Ico as={ArrowLeft} /> Stations
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}

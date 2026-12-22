@@ -48,8 +48,6 @@ const PARTS = [
 ];
 let ids;
 
-const numberOf = (billNo) => Number(billNo.slice(ids.creditPrefix.length));
-
 test.describe.serial("P4B-03 credit note service", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
@@ -85,7 +83,7 @@ test.describe.serial("P4B-03 credit note service", () => {
     const note = approved.credit_note;
     expect(note.bill_type).toBe("credit_note");
     expect(note.status).toBe("final");
-    expect(note.bill_no.startsWith(ids.creditPrefix)).toBe(true);
+    expect(note.bill_no).toBe(`${final.bill_no}-CN`);
     expect(note.original).toMatchObject({ id: final.id, bill_no: final.bill_no });
     for (const key of ["actual", "discount", "tax", "payable", "claim", "adjustment"]) {
       expect(note.totals[key], key).toBe(final.totals[key]);
@@ -166,8 +164,11 @@ test.describe.serial("P4B-03 credit note service", () => {
     expect(notes.map((note) => note.id)).toEqual([first.id, second.id, third.id]);
     expect(notes.map((note) => note.totals.round_off)).toEqual([0, 0, final.totals.round_off]);
     expect(notes.reduce((sum, note) => sum + note.totals.payable, 0)).toBe(final.totals.payable);
-    expect(numberOf(second.bill_no)).toBe(numberOf(first.bill_no) + 1);
-    expect(numberOf(third.bill_no)).toBe(numberOf(second.bill_no) + 1);
+    expect([first.bill_no, second.bill_no, third.bill_no]).toEqual([
+      `${final.bill_no}-CN`,
+      `${final.bill_no}-CN-2`,
+      `${final.bill_no}-CN-3`,
+    ]);
 
     await refused(
       askRefund(final.id, [{ line_id: line.id }]),

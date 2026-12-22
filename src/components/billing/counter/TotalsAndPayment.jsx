@@ -31,6 +31,8 @@ import PdfViewer from "./PdfViewer";
 import PaidModeFields, { paidModeBody, paidModeProblem } from "./PaidModeFields";
 import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
 import { longDay } from "./CounterDate";
+import { CounterSelectField } from "./CounterSelect";
+import { optionsOf } from "../../pharmacy/Fields";
 
 const IST_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 const istToday = () => IST_DAY.format(new Date());
@@ -444,35 +446,27 @@ export default function TotalsAndPayment({
                     </div>
                   )}
                   <div className="bc-pay__fields">
-                    <div className="bc-field">
-                      <label className="bc-field__lbl" htmlFor={`${modeId}-${index}`}>
-                        Mode
-                      </label>
-                      <select
-                        id={`${modeId}-${index}`}
-                        className="bc-field__in"
-                        value={row.mode}
-                        aria-invalid={paiseOf(row.amount) > 0 && !row.mode ? true : undefined}
-                        onChange={(e) => setMode(index, e.target.value)}
-                      >
-                        <option value="" disabled>
-                          Choose mode
-                        </option>
-                        {Object.entries(TAKE_MODE_LABEL).map(([mode, label]) => (
-                          <option key={mode} value={mode}>
-                            {label}
-                          </option>
-                        ))}
-                        {(depositAvailable > 0 || row.mode === DEPOSIT_MODE) && (
-                          <option value={DEPOSIT_MODE}>
-                            Deposit ({fromPaise(depositAvailable)} available)
-                          </option>
-                        )}
-                        {((laterOffered && !hasLaterRow) || later) && (
-                          <option value={PAY_LATER_MODE}>{PAY_LATER_LABEL}</option>
-                        )}
-                      </select>
-                    </div>
+                    <CounterSelectField
+                      label="Mode"
+                      placeholder="Choose mode"
+                      value={row.mode}
+                      aria-invalid={paiseOf(row.amount) > 0 && !row.mode ? true : undefined}
+                      options={[
+                        ...optionsOf(TAKE_MODE_LABEL),
+                        ...(depositAvailable > 0 || row.mode === DEPOSIT_MODE
+                          ? [
+                              {
+                                value: DEPOSIT_MODE,
+                                label: `Deposit (${fromPaise(depositAvailable)} available)`,
+                              },
+                            ]
+                          : []),
+                        ...((laterOffered && !hasLaterRow) || later
+                          ? [{ value: PAY_LATER_MODE, label: PAY_LATER_LABEL }]
+                          : []),
+                      ]}
+                      onChange={(mode) => setMode(index, mode)}
+                    />
                     <label className="bc-field">
                       <span className="bc-field__lbl">
                         {later ? "Amount to Pay Later" : "Amount Received"}

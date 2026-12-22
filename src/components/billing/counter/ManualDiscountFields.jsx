@@ -1,4 +1,10 @@
 import { moneyTyped } from "../format";
+import { CounterSelectField } from "./CounterSelect";
+
+const DISCOUNT_KINDS = [
+  { value: "percent", label: "% off" },
+  { value: "flat", label: "₹ off" },
+];
 
 export const EMPTY_DISCOUNT = { kind: "percent", value: "", reason: "" };
 
@@ -39,13 +45,13 @@ export default function ManualDiscountFields({ id, value, onChange }) {
   return (
     <div className="bc-mdisc">
       <div className="bc-mdisc__row">
-        <label className="bc-field bc-mdisc__kind">
-          <span className="bc-field__lbl">Type</span>
-          <select className="bc-field__in" value={value.kind} onChange={set("kind")}>
-            <option value="percent">% off</option>
-            <option value="flat">₹ off</option>
-          </select>
-        </label>
+        <CounterSelectField
+          label="Type"
+          className="bc-mdisc__kind"
+          value={value.kind}
+          options={DISCOUNT_KINDS}
+          onChange={(kind) => onChange({ ...value, kind })}
+        />
         <label className="bc-field bc-mdisc__value">
           <span className="bc-field__lbl">
             {value.kind === "percent" ? "Discount %" : "Discount ₹"}

@@ -176,6 +176,7 @@ export default function PatientList({
   feeChanges = [],
   feeFocus = 0,
   pastDay = false,
+  children,
 }) {
   const toBill = data?.toBill || [];
   const billed = data?.billed || [];
@@ -287,6 +288,7 @@ export default function PatientList({
           />
         </>
       )}
+      {children}
     </div>
   );
 }

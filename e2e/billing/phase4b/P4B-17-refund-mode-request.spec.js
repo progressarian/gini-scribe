@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption, optionTexts } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, newTag, refused, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
@@ -68,8 +69,8 @@ test.describe.serial("P4B-17 reception asks for a refund mode", () => {
     );
     await actions(page).getByRole("button", { name: "Refund…" }).click();
     const by = dialog(page).getByLabel("Refund by");
-    await expect(by).toHaveValue("deposit");
-    await expect(by.locator("option")).toHaveText([
+    await expect(by).toHaveText("Keep as deposit for the patient");
+    expect(await optionTexts(by)).toEqual([
       "Keep as deposit for the patient",
       "As paid",
       "Cash",
@@ -77,13 +78,11 @@ test.describe.serial("P4B-17 reception asks for a refund mode", () => {
       "UPI",
     ]);
     await expect(preview(page)).toContainText("₹800 is kept as deposit for this patient");
-    await by.selectOption("as_paid");
+    await chooseOption(by, "As paid");
     await expect(preview(page)).toContainText("Patient gets back ₹800 — ₹800 by cash");
-    await by.selectOption("card");
+    await chooseOption(by, "Card");
     await expect(preview(page)).toContainText("Patient gets back ₹800 — ₹800 by card");
-    await dialog(page)
-      .getByRole("combobox", { name: /^Reason/ })
-      .selectOption("long_wait");
+    await chooseOption(dialog(page).getByRole("button", { name: /^Reason/ }), "Long waiting time");
     await dialog(page).getByRole("button", { name: "Send request" }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(await requestOf(ids.card.id)).toMatchObject({

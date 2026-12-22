@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   Activity,
   ArrowLeft,
@@ -38,7 +38,7 @@ import {
   useMachines,
 } from "../../queries/hooks/useGiniflowMachine";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import StationBar from "../../components/giniflow/StationBar";
 import StationNotice from "../../components/giniflow/StationNotice";
 import CancelTestControl from "../../components/giniflow/CancelTestControl";
 import TeamNote from "../../components/giniflow/TeamNote";
@@ -873,22 +873,19 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     <StationContext.Provider value={station}>
       <div className="gf mroom">
         <StationNotice station={station} />
-        <header className="mroom__bar">
-          <div className="mroom__bar-id">
-            <span className="mroom__bar-icon">
-              {catalogue.length === 1 ? (
-                <MachineIcon id={catalogue[0].id} size={16} />
-              ) : (
-                <Ico as={Activity} size={16} />
-              )}
-            </span>
-            <div className="mroom__bar-text">
-              <h1 className="mroom__bar-title">{label}</h1>
-              <p className="mroom__bar-sub">{catalogue.map((m) => m.name).join(" · ")}</p>
-            </div>
-          </div>
-          <div className="mroom__bar-tools">
-            {!showReport && (
+        <StationBar
+          icon={
+            catalogue.length === 1 ? (
+              <MachineIcon id={catalogue[0].id} size={16} />
+            ) : (
+              <Ico as={Activity} size={16} />
+            )
+          }
+          title={label}
+          sub={catalogue.map((m) => m.name).join(" · ")}
+          live={live}
+          tools={
+            !showReport && (
               <>
                 <SearchBox
                   value={search}
@@ -899,13 +896,9 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                 />
                 <StationDateFilter date={date} today={today} onDate={setDate} inline />
               </>
-            )}
-            <LiveBadge live={live} className="mroom__live" />
-            <Link className="mroom__back" to="/giniflow/stations">
-              <Ico as={ArrowLeft} /> Stations
-            </Link>
-          </div>
-        </header>
+            )
+          }
+        />
 
         {!showReport && <StationPastDayBanner date={date} onToday={() => setDate("")} />}
         <div className="st-tabs mroom__tabs" role="tablist" aria-label={label}>

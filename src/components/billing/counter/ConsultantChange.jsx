@@ -9,6 +9,7 @@ import {
   useDismissConsultantChange,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
+import { CounterSelectField } from "./CounterSelect";
 
 const REFUND_MODES = [
   { value: "cash", label: "Cash" },
@@ -271,20 +272,12 @@ export default function ConsultantChange({ visitId, patient, onSettled }) {
                     </span>
                   </label>
                   {leftover === "refund" && (
-                    <label className="bc-field">
-                      <span className="bc-field__lbl">Pay back by</span>
-                      <select
-                        className="bc-field__in"
-                        value={refundMode}
-                        onChange={(e) => setRefundMode(e.target.value)}
-                      >
-                        {REFUND_MODES.map((mode) => (
-                          <option key={mode.value} value={mode.value}>
-                            {mode.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <CounterSelectField
+                      label="Pay back by"
+                      value={refundMode}
+                      options={REFUND_MODES}
+                      onChange={setRefundMode}
+                    />
                   )}
                 </fieldset>
               )}

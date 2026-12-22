@@ -5,6 +5,8 @@ import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
 import { errorOf } from "../format";
 import { fmtDate } from "../../../utils/helpers";
 import { CountField, todayText } from "./MembershipCardEdit";
+import { CounterSelectField } from "./CounterSelect";
+import CounterDateInput from "./CounterDateInput";
 
 const KINDS = [
   { used: "consult_used", count: "consult_count", title: "Consultations", noun: "consultations" },
@@ -177,26 +179,21 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
       ) : (
         <PatientPicker id={id} onPick={setPatient} />
       )}
-      <label className="bc-field" htmlFor={`${id}-plan`}>
-        <span className="bc-field__lbl">
-          Plan <span aria-hidden="true">*</span>
-        </span>
-        <select
-          id={`${id}-plan`}
-          className="bc-field__in"
-          required
-          value={form.plan_id}
-          disabled={plans.isLoading}
-          onChange={(e) => set("plan_id")(e.target.value)}
-        >
-          <option value="">{plans.isLoading ? "Loading plans…" : "Choose a plan"}</option>
-          {planList.map((item) => (
-            <option key={item.id} value={String(item.id)}>
-              {item.name}
-              {item.is_active ? "" : " (not on sale)"}
-            </option>
-          ))}
-        </select>
+      <CounterSelectField
+        label={
+          <>
+            Plan <span aria-hidden="true">*</span>
+          </>
+        }
+        placeholder={plans.isLoading ? "Loading plans…" : "Choose a plan"}
+        value={form.plan_id}
+        disabled={plans.isLoading || !planList.length}
+        options={planList.map((item) => ({
+          value: item.id,
+          label: `${item.name}${item.is_active ? "" : " (not on sale)"}`,
+        }))}
+        onChange={set("plan_id")}
+      >
         {plans.isError ? (
           <span className="bc-err">Plans could not be loaded. Reload the page to try again.</span>
         ) : plan ? (
@@ -204,20 +201,21 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
             {plan.consult_count} consultations · {plan.dietitian_count} dietitian visits
           </span>
         ) : null}
-      </label>
-      <label className="bc-field" htmlFor={`${id}-since`}>
-        <span className="bc-field__lbl">Member since</span>
-        <input
+      </CounterSelectField>
+      <div className="bc-field">
+        <label className="bc-field__lbl" htmlFor={`${id}-since`}>
+          Member since
+        </label>
+        <CounterDateInput
           id={`${id}-since`}
-          type="date"
-          className="bc-field__in"
-          max={todayText()}
+          clearable
+          maxDate={todayText()}
           value={form.started_on}
           aria-invalid={Boolean(problems.started_on)}
-          onChange={(e) => set("started_on")(e.target.value)}
+          onChange={set("started_on")}
         />
         {problems.started_on && <span className="bc-err">{problems.started_on}</span>}
-      </label>
+      </div>
       <div className="bc-member__wide bc-member__countrow">
         {KINDS.map((kind) => {
           const left = leftOf(kind);

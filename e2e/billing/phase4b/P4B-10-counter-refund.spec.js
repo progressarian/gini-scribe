@@ -3,6 +3,7 @@ import { one } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { closePdfViewer, expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
@@ -77,16 +78,17 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await openBill(page, ids.whole);
     await expect(actions(page).getByRole("button", { name: "Cancel unpaid bill" })).toHaveCount(0);
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await dialog(page).getByLabel("Refund by").selectOption("as_paid");
+    await chooseOption(dialog(page).getByLabel("Refund by"), "As paid");
     await expect(dialog(page)).toContainText(`Refund on bill ${ids.whole.bill_no}`);
     const send = dialog(page).getByRole("button", { name: "Send request" });
     await expect(send).toBeDisabled();
     await expect(dialog(page).getByLabel("What the patient gets back")).toContainText(
       "Patient gets back ₹1,300 — ₹1,300 by cash",
     );
-    await dialog(page)
-      .getByRole("combobox", { name: /^Reason/ })
-      .selectOption("other");
+    await chooseOption(
+      dialog(page).getByRole("button", { name: /^Reason/ }),
+      "Other — write your own reason",
+    );
     await expect(send).toBeDisabled();
     await dialog(page).getByLabel("Reason in your words").fill("Moved to another city");
     await expect(send).toBeEnabled();
@@ -106,7 +108,7 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await loginAs(page, "reception");
     await openBill(page, ids.part);
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await dialog(page).getByLabel("Refund by").selectOption("as_paid");
+    await chooseOption(dialog(page).getByLabel("Refund by"), "As paid");
     await dialog(page).getByLabel("Chosen lines").check();
     await dialog(page)
       .getByRole("checkbox", { name: new RegExp(`Dressing ${tag}`) })
@@ -119,9 +121,10 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await expect(dialog(page).getByLabel("What the patient gets back")).toContainText(
       "Patient gets back ₹500 — ₹500 by cash",
     );
-    await dialog(page)
-      .getByRole("combobox", { name: /^Reason/ })
-      .selectOption("doctor_cancelled");
+    await chooseOption(
+      dialog(page).getByRole("button", { name: /^Reason/ }),
+      "Doctor cancelled the test",
+    );
     await dialog(page).getByRole("button", { name: "Send request" }).click();
     await expect(refunds(page)).toContainText("Doctor cancelled the test");
     const pending = await pendingOf(ids.part.id);
@@ -231,7 +234,7 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await openBill(page, ids.later);
     await expect(actions(page).getByRole("button", { name: "Cancel unpaid bill" })).toHaveCount(0);
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await dialog(page).getByLabel("Refund by").selectOption("as_paid");
+    await chooseOption(dialog(page).getByLabel("Refund by"), "As paid");
     const said = dialog(page).getByLabel("What the patient gets back");
     await expect(said).toContainText("Patient gets back ₹300 — ₹300 by cash");
     await expect(said).toContainText("₹1,000 reduces the balance still owed on this bill first.");
@@ -244,10 +247,11 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await loginAs(page, "reception");
     await openBill(page, ids.phone);
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await dialog(page).getByLabel("Refund by").selectOption("as_paid");
-    await dialog(page)
-      .getByRole("combobox", { name: /^Reason/ })
-      .selectOption("station_unavailable");
+    await chooseOption(dialog(page).getByLabel("Refund by"), "As paid");
+    await chooseOption(
+      dialog(page).getByRole("button", { name: /^Reason/ }),
+      "Machine / station not available",
+    );
     const send = dialog(page).getByRole("button", { name: "Send request" });
     await expect(send).toBeEnabled();
     await expect(send).toBeInViewport();

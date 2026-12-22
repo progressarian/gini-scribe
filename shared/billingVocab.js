@@ -117,6 +117,18 @@ export function financialYearOf(date) {
   const start = month >= 4 ? year : year - 1;
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
+export const YEAR_CODED_SERIES = ["MAIN", "RCPT"];
+export const FIXED_SERIES_PREFIX = { RCPT: "DEP" };
+export const OPD_SETTINGS_SERIES = ["MAIN"];
+export const financialYearCode = (fy) => `${fy.slice(2, 4)}${fy.slice(5, 7)}`;
+export const isYearCoded = (series) => YEAR_CODED_SERIES.includes(series);
+export const cleanYearCodedPrefix = (prefix) => prefix.replace(/[/-]+$/, "");
+export function seriesNumber({ series, fy, prefix, number_width: width }, number) {
+  const digits = String(number).padStart(width, "0");
+  if (!isYearCoded(series)) return `${prefix}${digits}`;
+  const head = cleanYearCodedPrefix(FIXED_SERIES_PREFIX[series] ?? prefix ?? "");
+  return `${head ? `${head}/` : ""}${financialYearCode(fy)}-${digits}`;
+}
 export const BILL_DEPARTMENT = "OPD";
 export const BILL_DOCUMENT_TITLES = {
   invoice: `${BILL_DEPARTMENT} BILL`,

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, extraVisit, newTag, payRule, setUp, tearDown } from "./p4-bills-fixture.mjs";
 
@@ -65,7 +66,7 @@ test.describe.serial("P4-28 patient header", () => {
     await expect(page.getByText(`P4 CGHS ${tag} › Paid`)).toBeVisible();
     await expect(patientPays(page)).toHaveText("₹700");
 
-    await page.getByLabel("Category").selectOption(ids.pensioner);
+    await chooseOption(page.getByLabel("Category"), "Pensioner");
     await page.getByRole("button", { name: "Confirm category" }).click();
 
     await expect(page.getByText(`P4 CGHS ${tag} › Pensioner`, { exact: true })).toBeVisible();
@@ -76,10 +77,12 @@ test.describe.serial("P4-28 patient header", () => {
   test("3. the bare parent is never offered — only its sub-categories are", async ({ page }) => {
     await loginAs(page, "reception");
     await open(page, ids.visit);
-    await expect(page.locator(`option[value="${ids.parent}"]`)).toHaveCount(0);
-    await expect(page.locator(`optgroup[label="P4 CGHS ${tag}"]`)).toHaveCount(1);
-    for (const code of [ids.paid, ids.pensioner, ids.referral]) {
-      await expect(page.locator(`option[value="${code}"]`)).toHaveCount(1);
+    await page.getByLabel("Category").click();
+    const list = page.getByRole("listbox");
+    await expect(list.getByRole("option", { name: `P4 CGHS ${tag}`, exact: true })).toHaveCount(0);
+    const group = list.getByRole("group", { name: `P4 CGHS ${tag}`, exact: true });
+    for (const name of ["Paid", "Pensioner", "Referral"]) {
+      await expect(group.getByRole("option", { name, exact: true })).toHaveCount(1);
     }
   });
 
@@ -88,13 +91,13 @@ test.describe.serial("P4-28 patient header", () => {
   }) => {
     await loginAs(page, "reception");
     await open(page, ids.visit);
-    await page.getByLabel("Category").selectOption(ids.pensioner);
+    await chooseOption(page.getByLabel("Category"), "Pensioner");
     await page.getByRole("button", { name: "Confirm category" }).click();
     await expect(page.getByText(`› Pensioner`)).toBeVisible();
     await expect(page.getByLabel("Referral number")).toHaveCount(0);
     await expect(page.getByLabel("Referral scan", { exact: false })).toHaveCount(0);
 
-    await page.getByLabel("Category").selectOption(ids.referral);
+    await chooseOption(page.getByLabel("Category"), "Referral");
     await page.getByRole("button", { name: "Confirm category" }).click();
     await expect(page.getByLabel("Referral number")).toBeVisible();
     await expect(page.getByLabel("Referral scan", { exact: false })).toBeVisible();

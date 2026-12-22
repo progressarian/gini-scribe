@@ -1,5 +1,6 @@
 import { DEFAULT_UPI_APP } from "../../../../shared/billingVocab.js";
 import { needsUpiApp, TAKE_MODE_LABEL } from "./lineText";
+import { CounterSelectField } from "./CounterSelect";
 
 export const PAID_MODES = Object.keys(TAKE_MODE_LABEL);
 
@@ -29,31 +30,14 @@ export default function PaidModeFields({
   const set = (patch) => onChange({ ...value, ...patch });
   return (
     <>
-      <label className="bc-field">
-        <span className="bc-field__lbl">{label}</span>
-        <select
-          className="bc-field__in"
-          value={mode}
-          aria-invalid={placeholder && !mode ? true : undefined}
-          onChange={(e) =>
-            set({
-              mode: e.target.value,
-              upiApp: needsUpiApp(e.target.value) ? DEFAULT_UPI_APP : "",
-            })
-          }
-        >
-          {placeholder ? (
-            <option value="" disabled>
-              {placeholder}
-            </option>
-          ) : null}
-          {modes.map((m) => (
-            <option key={m} value={m}>
-              {TAKE_MODE_LABEL[m]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CounterSelectField
+        label={label}
+        placeholder={placeholder}
+        value={mode}
+        aria-invalid={placeholder && !mode ? true : undefined}
+        options={modes.map((m) => ({ value: m, label: TAKE_MODE_LABEL[m] }))}
+        onChange={(next) => set({ mode: next, upiApp: needsUpiApp(next) ? DEFAULT_UPI_APP : "" })}
+      />
       {needsReference(mode) && (
         <label className="bc-field">
           <span className="bc-field__lbl">Reference (optional)</span>

@@ -9,6 +9,7 @@ import { USERS } from "../../fixtures/data.mjs";
 import { rupees } from "../../../src/components/billing/format.js";
 import { PRICES, ensureSeries, newDayTag, seedDay, tearDownDay } from "./p438-floor-day.mjs";
 import { openAddItems } from "../../helpers/addItems.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -24,6 +25,7 @@ const header = (page) => region(page, "Patient");
 const lines = (page) => page.getByRole("table", { name: "Bill lines" });
 const addItems = (page) => region(page, "Add items");
 const codes = (page) => region(page, "Discount codes");
+const TAKE_MODE_LABEL = { cash: "Cash", card: "Card", upi: "UPI" };
 const pad = (page) => region(page, "Totals and payment");
 const actions = (page) => region(page, "Bill actions");
 const myRequests = (page) => region(page, "My requests");
@@ -126,7 +128,7 @@ async function checkIn(page, patient) {
 async function pay(page, rows) {
   for (const [index, row] of rows.entries()) {
     if (index > 0) await pad(page).getByRole("button", { name: "Split payment" }).click();
-    await pad(page).getByLabel("Mode").nth(index).selectOption(row.mode);
+    await chooseOption(pad(page).getByLabel("Mode").nth(index), TAKE_MODE_LABEL[row.mode]);
     await pad(page).getByLabel("Amount").nth(index).fill(String(row.amount));
     if (row.reference) await pad(page).getByLabel("Reference").nth(index).fill(row.reference);
   }
@@ -157,7 +159,7 @@ async function finalise(page) {
 }
 
 async function chooseCategory(page, label) {
-  await header(page).getByLabel("Category").selectOption({ label });
+  await chooseOption(header(page).getByLabel("Category"), label);
   await header(page).getByRole("button", { name: "Confirm category" }).click();
 }
 
@@ -270,7 +272,7 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
     await test.step("General: the doctor's consultation and the MO's tests, a discount code, split payment", async () => {
       await openCounter(desk, gen.visit);
       await expect(header(desk).locator(".bc-head__cat")).toHaveText("General");
-      await expect(header(desk).getByLabel("Category")).toHaveValue("");
+      await expect(header(desk).getByLabel("Category")).toHaveText("General (no category)");
       await expect(lineRow(desk, `Consultation Dr Rahul New ${tag}`)).toContainText(
         rupees(PRICES.rahulNew),
       );
@@ -290,12 +292,12 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
       await expect(total(desk, "Discount")).toHaveText(rupees(gross * 0.1));
       await expect(total(desk, "Total")).toHaveText(rupees(payable));
 
-      await pad(desk).getByLabel("Mode").selectOption("upi");
+      await chooseOption(pad(desk).getByLabel("Mode"), "UPI");
       await pad(desk).getByLabel("Amount").fill("1000");
       await expect(pad(desk).getByRole("button", { name: /^Take payment/ })).toBeEnabled();
       await pad(desk).getByLabel("Reference").fill(`UPI${day.T}01`);
       await pad(desk).getByRole("button", { name: "Split payment" }).click();
-      await pad(desk).getByLabel("Mode").nth(1).selectOption("cash");
+      await chooseOption(pad(desk).getByLabel("Mode").nth(1), "Cash");
       await pad(desk)
         .getByLabel("Amount")
         .nth(1)

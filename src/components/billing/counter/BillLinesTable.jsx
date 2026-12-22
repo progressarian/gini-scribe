@@ -20,6 +20,12 @@ import { ORDER_STATE_NOTE, orderStateText, paymentRuleText } from "./lineText";
 import { ITEM_SEARCH_ID } from "./AddItems";
 import { discountNote } from "./ManualDiscountFields";
 import TeamNote from "../../giniflow/TeamNote";
+import CounterSelect, { CounterSelectField } from "./CounterSelect";
+
+const LINE_DISCOUNT_KINDS = [
+  { value: "percent", label: "%" },
+  { value: "flat", label: "₹" },
+];
 
 function QuantityCell({ bill, line, locked, onBill, onError }) {
   const change = useChangeLineQuantity();
@@ -168,20 +174,18 @@ function ManualDiscountCell({ bill, line, pending, save, onBill, onError }) {
 
   return (
     <td data-label="Discount" className="bc-num">
-      <span className="bc-ldisc">
-        <select
+      <div className="bc-ldisc">
+        <CounterSelect
           className="bc-ldisc__kind"
-          aria-label={`Discount type for ${line.bill_name}`}
+          ariaLabel={`Discount type for ${line.bill_name}`}
           value={kind}
           disabled={pending}
-          onChange={(e) => {
-            setKind(e.target.value);
-            if (value.trim()) commit(e.target.value, value);
+          options={LINE_DISCOUNT_KINDS}
+          onChange={(next) => {
+            setKind(next);
+            if (value.trim()) commit(next, value);
           }}
-        >
-          <option value="percent">%</option>
-          <option value="flat">₹</option>
-        </select>
+        />
         <input
           className="bc-ldisc__value"
           inputMode="decimal"
@@ -193,7 +197,7 @@ function ManualDiscountCell({ bill, line, pending, save, onBill, onError }) {
           onBlur={() => commit(kind, value)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
-      </span>
+      </div>
       {line.discount > 0 && <span className="bc-ldisc__taken">−{fromPaise(line.discount)}</span>}
     </td>
   );
@@ -705,21 +709,13 @@ export default function BillLinesTable({ bill, onBill, form }) {
                   The doctor ordered {going.bill_name}. Removing it also cancels it on the order, so
                   the lab will not run it and it leaves the pending list.
                 </p>
-                <label className="bc-field">
-                  <span className="bc-field__lbl">Why is the test being cancelled? (required)</span>
-                  <select
-                    className="bc-field__in"
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                  >
-                    <option value="">Choose a reason</option>
-                    {ORDERING_CANCEL_REASONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <CounterSelectField
+                  label="Why is the test being cancelled? (required)"
+                  placeholder="Choose a reason"
+                  value={cancelReason}
+                  options={ORDERING_CANCEL_REASONS}
+                  onChange={setCancelReason}
+                />
               </>
             )}
             <label className="bc-field">

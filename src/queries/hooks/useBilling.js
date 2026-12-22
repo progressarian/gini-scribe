@@ -56,6 +56,27 @@ export function useCounterPatients(q = "", { enabled = true, date = "" } = {}) {
   });
 }
 
+export const PATIENT_SEARCH_MIN = 3;
+
+export function useCounterPatientSearch(q) {
+  const term = (q || "").trim();
+  return useQuery({
+    queryKey: ["billing", "counter-patient-search", term],
+    queryFn: () => read(`${DESK}/counter/patient-search`, { q: term }),
+    enabled: term.length >= PATIENT_SEARCH_MIN,
+    staleTime: 30_000,
+  });
+}
+
+export function usePatientBills(patientId) {
+  return useQuery({
+    queryKey: ["billing", "patient-bills", String(patientId ?? "")],
+    queryFn: () => read(`${DESK}/patients/${patientId}/bills`),
+    enabled: !!patientId,
+    refetchInterval: 15 * 1000,
+  });
+}
+
 export function useVisitBills(visitId) {
   return useQuery({
     queryKey: billingKeys.visitBills(visitId),

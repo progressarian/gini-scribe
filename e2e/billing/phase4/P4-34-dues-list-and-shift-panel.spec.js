@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { fromPaise, rupees } from "../../../src/components/billing/format.js";
@@ -127,7 +128,7 @@ test.describe.serial("P4-34 dues list and shift panel", () => {
     await expect(actions(page).getByRole("button", { name: "Cancel unpaid bill" })).toBeVisible();
     await expect(actions(page).getByRole("button", { name: "Finalise & print" })).toHaveCount(0);
 
-    await pad(page).getByLabel("Mode").selectOption("card");
+    await chooseOption(pad(page).getByLabel("Mode"), "Card");
     await pad(page)
       .getByLabel("Amount")
       .fill(String(ids.due.totals.payable / 100));
@@ -161,7 +162,7 @@ test.describe.serial("P4-34 dues list and shift panel", () => {
     await dues(page)
       .getByRole("button", { name: `Take payment on bill ${second.due.bill_no}` })
       .click();
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page)
       .getByLabel("Amount")
       .fill(String(second.due.totals.payable / 100));

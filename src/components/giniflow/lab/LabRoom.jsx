@@ -19,7 +19,10 @@ import {
   useOutsidePendingCount,
 } from "../../../queries/hooks/useGiniflowLab";
 import { useGiniflowLive } from "../../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../LiveBadge";
+import { FlaskConical } from "lucide-react";
+import Ico from "../Ico";
+import StationBar from "../StationBar";
+import SearchBox from "../../ui/SearchBox";
 import "../../../styles/giniflow-station.css";
 import StationDateFilter, { StationPastDayBanner, onDay } from "../StationDateFilter";
 import useStationDate from "../../../hooks/useStationDate";
@@ -2211,32 +2214,26 @@ export default function LabRoom({ room = null }) {
   return (
     <div className="gf">
       <StationNotice station="lab" />
-      <div className="rail">
-        <div className="rl">{rooming.station}</div>
-        <div className="rsep" />
-        <span className="rail-title">
-          {rooming.title} · {longDay(date || today)}
-        </span>
-        <div className="rr">
-          {view === "home" ? null : (
+      <StationBar
+        icon={<Ico as={FlaskConical} size={16} />}
+        title={rooming.title}
+        sub={`${rooming.station} · ${longDay(date || today)}`}
+        live={live}
+        tools={
+          view !== "home" && (
             <>
-              <input
-                className="rail-search"
-                type="search"
+              <SearchBox
                 value={search}
+                onChange={setSearch}
+                label={`Search lab patients ${onDay(date)}`}
                 placeholder="Search name, file no, test…"
-                aria-label={`Search lab patients ${onDay(date)}`}
-                onChange={(e) => setSearch(e.target.value)}
+                alwaysOpen
               />
               <StationDateFilter date={date} today={today} onDate={setDate} inline />
             </>
-          )}
-          <LiveBadge live={live} className="tr-live" />
-          <a className="rbtn" href="/giniflow/stations">
-            ← Stations
-          </a>
-        </div>
-      </div>
+          )
+        }
+      />
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       {billing ? (

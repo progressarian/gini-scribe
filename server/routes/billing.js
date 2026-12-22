@@ -9,7 +9,7 @@ import { requireCapability } from "../middleware/auth.js";
 import { removeOrderedLine } from "../services/billing/orderedLineRemoval.js";
 import { getBillTestsDue } from "../services/giniflow/testsDue.js";
 import { validate, validateQuery } from "../middleware/validate.js";
-import { CAPABILITIES as CAP } from "../../shared/permissions.js";
+import { CAPABILITIES as CAP, REFUND_CAPABILITY } from "../../shared/permissions.js";
 import {
   BILLING_DESK_LABELS,
   BILLING_PRICING_LABELS,
@@ -37,6 +37,7 @@ import {
   billingDuesQuerySchema,
   billingFinaliseSchema,
   billingItemSearchQuerySchema,
+  billingPatientSearchQuerySchema,
   billingLabCaseLinesAddSchema,
   billingLabCaseTestsQuerySchema,
   billingLineAddSchema,
@@ -125,12 +126,14 @@ import { paidAtReception } from "../services/billing/receptionOrders.js";
 import { deskSettings } from "../services/billing/billingSettings.js";
 import { searchDeskItems } from "../services/billing/serviceItems.js";
 import { billingChanged, counterPatients } from "../services/billing/counterPatients.js";
+import { patientBills, searchCounterPatients } from "../services/billing/patientLookup.js";
 import { consultantOptions } from "../services/billing/billConsultant.js";
 import { correctPaymentMode, paymentsWithRights } from "../services/billing/paymentCorrection.js";
 
 const router = Router();
 const BASE = "/billing";
 const desk = requireCapability(CAP.BILLING_DESK);
+const refundDesk = [desk, requireCapability(REFUND_CAPABILITY)];
 const master = requireCapability(CAP.BILLING_MASTER);
 const editFinal = requireCapability(CAP.BILLING_EDIT_FINAL);
 const membershipEdit = requireCapability(CAP.BILLING_MEMBERSHIP_EDIT);
@@ -305,6 +308,19 @@ router.get(
     ...(await counterPatients(req.query.date, req.query.q || "")),
     serverTime: new Date().toISOString(),
   })),
+);
+
+router.get(
+  `${BASE}/counter/patient-search`,
+  desk,
+  validateQuery(billingPatientSearchQuerySchema, BILLING_DESK_LABELS),
+  run("Counter patient search", 200, (req) => searchCounterPatients(req.query.q)),
+);
+
+router.get(
+  `${BASE}/patients/:patientId/bills`,
+  desk,
+  run("Patient bills", 200, (req) => patientBills(req.params.patientId)),
 );
 
 router.get(
@@ -781,7 +797,7 @@ router.post(
 
 router.post(
   `${BASE}/patients/:patientId/deposit/refund-request`,
-  desk,
+  refundDesk,
   validate(billingDepositRefundRequestSchema, BILLING_DESK_LABELS),
   run("Deposit refund request", 201, (req) =>
     requestRefund(req.params.patientId, req.body, ctx(req)),
@@ -790,7 +806,7 @@ router.post(
 
 router.post(
   `${BASE}/deposit-refunds/:requestId/pay-out`,
-  desk,
+  refundDesk,
   validate(billingDepositPayOutSchema, BILLING_DESK_LABELS),
   run("Pay out deposit refund", 201, (req) =>
     payOutRefund(req.params.requestId, req.body, ctx(req)),
@@ -818,13 +834,13 @@ router.get(
 
 router.get(
   `${BASE}/bills/:billId/creditable`,
-  desk,
+  refundDesk,
   run("Lines left to refund", 200, (req) => creditNotes.creditableLines(req.params.billId)),
 );
 
 router.get(
   `${BASE}/bills/:billId/refunds`,
-  desk,
+  refundDesk,
   run("Bill refunds", 200, async (req) => ({
     requests: await requests.listRequests({
       billId: req.params.billId,
@@ -837,7 +853,7 @@ router.get(
 
 router.get(
   `${BASE}/refunds`,
-  desk,
+  refundDesk,
   validateQuery(billingRefundBoardQuerySchema, BILLING_DESK_LABELS),
   run("Refunds", 200, (req) =>
     refundBoard({
@@ -851,47 +867,47 @@ router.get(
 
 router.post(
   `${BASE}/refunds/preview`,
-  desk,
+  refundDesk,
   validate(billingRefundPreviewSchema, BILLING_DESK_LABELS),
   run("Refund preview", 200, (req) => creditNotes.previewCredit(req.body.bill_id, req.body)),
 );
 
 router.post(
   `${BASE}/requests/refund`,
-  desk,
+  refundDesk,
   validate(billingRefundRequestSchema, BILLING_DESK_LABELS),
   run("Refund request", 201, (req) => requests.createRefundRequest(req.body, ctx(req))),
 );
 
 router.get(
   `${BASE}/refund-requests/:id`,
-  desk,
+  refundDesk,
   run("Read request", 200, (req) => requests.getRequest(req.params.id)),
 );
 
 router.get(
   `${BASE}/credit-notes/:id`,
-  desk,
+  refundDesk,
   run("Read credit note", 200, (req) => creditNotes.readCreditNote(req.params.id)),
 );
 
 router.post(
   `${BASE}/credit-notes/:id/pay-out`,
-  desk,
+  refundDesk,
   validate(billingPayOutSchema, BILLING_DESK_LABELS),
   run("Pay out refund", 201, (req) => payments.payOut(req.params.id, req.body, ctx(req))),
 );
 
 router.get(
   `${BASE}/credit-notes/:id/credit-note.pdf`,
-  desk,
+  refundDesk,
   validateQuery(billingPdfQuerySchema, BILLING_DESK_LABELS),
   pdfRoute("Credit note PDF", (req) => generateCreditNotePdf(req.params.id, ctx(req))),
 );
 
 router.get(
   `${BASE}/credit-notes/:id/refund-receipt.pdf`,
-  desk,
+  refundDesk,
   validateQuery(billingRefundReceiptQuerySchema, BILLING_DESK_LABELS),
   pdfRoute("Refund receipt PDF", (req) =>
     generateRefundReceiptPdf(req.params.id, { payment_id: req.query.payment_id }, ctx(req)),

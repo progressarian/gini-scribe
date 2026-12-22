@@ -21,6 +21,16 @@ function findMatch(options, query, from) {
   return -1;
 }
 
+function groupedOptions(options) {
+  const chunks = [];
+  for (const option of options) {
+    const last = chunks[chunks.length - 1];
+    if (last && last.group === option.group) last.items.push(option);
+    else chunks.push({ group: option.group, items: [option] });
+  }
+  return chunks;
+}
+
 export default function Dropdown({
   value,
   options,
@@ -130,6 +140,30 @@ export default function Dropdown({
   const color = current?.color;
   const label = current?.label || placeholder || options[0]?.label;
 
+  const renderOption = (o) => (
+    <button
+      key={o.value}
+      type="button"
+      role="option"
+      aria-selected={value === o.value}
+      aria-disabled={o.disabled || undefined}
+      disabled={o.disabled}
+      title={o.title}
+      className={`doc-dd__item ${value === o.value ? "doc-dd__item--active" : ""}`}
+      onClick={() => select(o.value)}
+    >
+      <span className="doc-dd__item-label">{o.label}</span>
+      {o.badge ? (
+        <span
+          className={`doc-dd__badge doc-dd__badge--${o.badgeTone || "low"}`}
+          title={o.badgeTitle}
+        >
+          {o.badge}
+        </span>
+      ) : null}
+    </button>
+  );
+
   return (
     <div className={`doc-dd ${className}`.trim()} ref={anchorRef}>
       <button
@@ -170,29 +204,23 @@ export default function Dropdown({
       {open && (
         <AnchoredPopover anchorRef={anchorRef} popoverRef={listRef} minWidth gap={4}>
           <div className="doc-dd__list" role="listbox">
-            {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={value === o.value}
-                aria-disabled={o.disabled || undefined}
-                disabled={o.disabled}
-                title={o.title}
-                className={`doc-dd__item ${value === o.value ? "doc-dd__item--active" : ""}`}
-                onClick={() => select(o.value)}
-              >
-                <span className="doc-dd__item-label">{o.label}</span>
-                {o.badge ? (
-                  <span
-                    className={`doc-dd__badge doc-dd__badge--${o.badgeTone || "low"}`}
-                    title={o.badgeTitle}
-                  >
-                    {o.badge}
-                  </span>
-                ) : null}
-              </button>
-            ))}
+            {groupedOptions(options).map(({ group, items }) =>
+              group ? (
+                <div
+                  key={`group-${group}`}
+                  className="doc-dd__group"
+                  role="group"
+                  aria-label={group}
+                >
+                  <div className="doc-dd__group-label" aria-hidden="true">
+                    {group}
+                  </div>
+                  {items.map(renderOption)}
+                </div>
+              ) : (
+                items.map(renderOption)
+              ),
+            )}
           </div>
         </AnchoredPopover>
       )}

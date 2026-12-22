@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
@@ -59,7 +60,7 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     );
     await panel(page).getByLabel("Amount *").fill("1000");
     await expect(panel(page).getByRole("button", { name: "Take deposit" })).toBeDisabled();
-    await panel(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(panel(page).getByLabel("Mode"), "Cash");
     await expect(panel(page)).toContainText("Open your shift");
     await expect(panel(page).getByRole("button", { name: "Take deposit" })).toBeDisabled();
 
@@ -68,7 +69,7 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     await panel(page)
       .getByRole("button", { name: /^Deposit/ })
       .click();
-    await panel(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(panel(page).getByLabel("Mode"), "Cash");
     await panel(page).getByLabel("Amount *").fill("1000");
     await panel(page).getByRole("button", { name: "Take deposit" }).click();
     await expect(panel(page)).toContainText("Take ₹1,000 by Cash as a deposit");
@@ -87,8 +88,8 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
   }) => {
     await loginAs(page, "reception");
     await openBill(page, ids.draft);
-    const mode = pad(page).getByRole("combobox", { name: "Mode" }).first();
-    await mode.selectOption({ label: "Deposit (₹1,000 available)" });
+    const mode = pad(page).getByLabel("Mode").first();
+    await chooseOption(mode, "Deposit (₹1,000 available)");
     await expect(pad(page).getByLabel("Reference")).toHaveCount(0);
     const amount = pad(page).getByLabel("Amount Received").first();
     await expect(amount).toHaveValue("800");
@@ -106,7 +107,9 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
       actions(page),
     );
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await expect(dialog(page).getByRole("combobox", { name: "Refund by" })).toHaveValue("deposit");
+    await expect(dialog(page).getByLabel("Refund by")).toHaveText(
+      "Keep as deposit for the patient",
+    );
     await expect(dialog(page).getByLabel("What the patient gets back")).toContainText(
       "₹800 is kept as deposit for this patient",
     );

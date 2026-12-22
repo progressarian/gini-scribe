@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, newTag, setUp, tearDown } from "./p4-bills-fixture.mjs";
 import { db, draftWith, prepareCategory } from "../phase4b/p4b-refunds.mjs";
@@ -165,10 +166,10 @@ test.describe.serial("P4C-54 a paid draft reads Paid · not final until it is fi
     await expect(page.getByRole("group", { name: "Paid, not final" })).toHaveCount(0);
     const pad = page.getByRole("region", { name: "Totals and payment" });
     await pad.getByRole("button", { name: "Paid in HealthRay" }).click();
-    await page
-      .getByRole("dialog")
-      .getByLabel("How did the patient pay in HealthRay?")
-      .selectOption("cash");
+    await chooseOption(
+      page.getByRole("dialog").getByLabel("How did the patient pay in HealthRay?"),
+      "Cash",
+    );
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /^Mark ₹[\d,]+ paid$/ })

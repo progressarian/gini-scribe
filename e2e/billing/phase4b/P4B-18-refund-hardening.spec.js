@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../../helpers/db.mjs";
 import { anonymousApi, apiAs, loginAs, tokensFor } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import {
@@ -229,9 +230,7 @@ test.describe.serial("P4B-18 refund hardening", () => {
     const rest = (await refundApproved(bill.id, [{ line_id: line.id }])).credit_note;
     expect(rest.lines[0].quantity).toBe(2);
     expect(one1.totals.payable + rest.totals.payable).toBe(bill.totals.payable);
-    expect(Number(one1.bill_no.slice(ids.creditPrefix.length)) + 1).toBe(
-      Number(rest.bill_no.slice(ids.creditPrefix.length)),
-    );
+    expect([one1.bill_no, rest.bill_no]).toEqual([`${bill.bill_no}-CN`, `${bill.bill_no}-CN-2`]);
     await refused(
       askRefund(bill.id, [{ line_id: line.id }]),
       409,
@@ -240,33 +239,23 @@ test.describe.serial("P4B-18 refund hardening", () => {
     );
   });
 
-  test("4. with no CN series for the year, approval says so in plain words and nothing changes", async () => {
+  test("4. with no CN series for the year, approval still numbers the credit note from its bill", async () => {
     const { bill } = await finalBill(ids, "NoSeries", [{ item: ids.brace }], { pay: inCash });
     const asked = await askRefund(bill.id, "whole");
     const saved = await one(`SELECT * FROM bill_series WHERE series = 'CN' AND fy = $1`, [ids.fy]);
     await query(`DELETE FROM bill_series WHERE series = 'CN' AND fy = $1`, [ids.fy]);
     try {
-      const error = await refused(
-        requests.approveRequest(asked.id, {}, admin, db),
-        409,
-        new RegExp(
-          `^The credit note number series \\(CN\\) for ${ids.fy} isn't set up yet — an admin adds it in Billing settings`,
-        ),
-        "no CN series",
-      );
-      expect(error).toMatchObject({ series: "CN", fy: ids.fy });
-      expect(
-        (await one(`SELECT status FROM billing_requests WHERE id = $1`, [asked.id])).status,
-      ).toBe("pending");
+      const approved = await requests.approveRequest(asked.id, {}, admin, db);
+      expect(approved.credit_note.bill_no).toBe(`${bill.bill_no}-CN`);
     } finally {
-      await query(
-        `INSERT INTO bill_series (series, fy, prefix, number_width, next_no)
-         VALUES ('CN', $1, $2, $3, $4)`,
-        [ids.fy, saved.prefix, saved.number_width, saved.next_no],
-      );
+      if (saved) {
+        await query(
+          `INSERT INTO bill_series (series, fy, prefix, number_width, next_no)
+           VALUES ('CN', $1, $2, $3, $4) ON CONFLICT (series, fy) DO NOTHING`,
+          [ids.fy, saved.prefix, saved.number_width, saved.next_no],
+        );
+      }
     }
-    const approved = await requests.approveRequest(asked.id, {}, admin, db);
-    expect(approved.credit_note.bill_no.startsWith(ids.creditPrefix)).toBe(true);
   });
 
   test("5. pay-out: a shift closed mid-way refuses cash, two clicks pay once, card needs no reference", async () => {
@@ -433,11 +422,11 @@ test.describe.serial("P4B-18 refund hardening", () => {
     await expect(dialog.getByRole("radio", { name: "Chosen lines" })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: new RegExp(line.bill_name) })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: /Ankle brace/ })).not.toBeChecked();
-    await expect(dialog.getByRole("combobox", { name: /^Reason/ })).toHaveValue("patient_declined");
+    await expect(dialog.getByRole("button", { name: /^Reason/ })).toContainText("Patient declined");
     await expect(dialog.getByLabel("What the patient gets back")).toContainText(
       "₹250 is kept as deposit for this patient",
     );
-    await dialog.getByLabel("Refund by").selectOption("as_paid");
+    await chooseOption(dialog.getByLabel("Refund by"), "As paid");
     await expect(dialog.getByLabel("What the patient gets back")).toContainText(
       "Patient gets back ₹250",
     );

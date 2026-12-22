@@ -11,7 +11,9 @@ import {
   useHandoverDispenseAll,
 } from "../../queries/hooks/useGiniflowPharmacy";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { Pill } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
 import CounsellingNote from "./pharmacy/CounsellingNote";
 import DispenseCard from "./pharmacy/DispenseCard";
 import { clockOrTiming } from "../../components/giniflow/DoseTimesField";
@@ -802,25 +804,20 @@ export default function PharmacyStationPage() {
   return (
     <div className="gf gf--ph">
       <StationNotice station="pharmacy" />
-      <div className="rail">
-        <div className="rl">Pharmacy Station</div>
-        <div className="rsep" />
-        <span className="rail-title">Gini Pharmacy · {longDay(date || today)}</span>
-        <div className="rr">
-          <StationDateFilter date={date} today={today} onDate={setDate} inline />
-          <LiveBadge live={live} className="tr-live" />
-          {canReceiveGoods && (
-            <Link className="rbtn" to="/pharmacy/purchases">
-              Goods receive
-            </Link>
-          )}
-          {!stationsHidden && (
-            <a className="rbtn" href="/giniflow/stations">
-              ← Stations
-            </a>
-          )}
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={Pill} size={16} />}
+        title="Pharmacy Station"
+        sub={longDay(date || today)}
+        live={live}
+        showStations={!stationsHidden}
+        tools={<StationDateFilter date={date} today={today} onDate={setDate} inline />}
+      >
+        {canReceiveGoods && (
+          <Link className="station-bar-btn" to="/pharmacy/purchases">
+            Goods receive
+          </Link>
+        )}
+      </StationBar>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">

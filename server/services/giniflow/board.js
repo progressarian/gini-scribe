@@ -1491,6 +1491,7 @@ export async function searchDayVisits(visitDate, query, db = pool) {
         AND (
           p.name ILIKE $2
           OR p.file_no ILIKE $2
+          OR p.ref_no ILIKE $2
           OR ($3::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $3)
           OR ($4::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $4)
           -- alt_phone is text[], not text: a patient may carry several numbers.

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import {
@@ -234,7 +235,7 @@ test.describe.serial("P4C-29 manual discounts on a line and on the whole bill", 
       `/giniflow/station/reception?tab=bill&visit=${bill.visit_id}`,
       () => lines,
     );
-    await lines.getByLabel(`Discount type for Ankle brace ${tag}`).selectOption("flat");
+    await chooseOption(lines.getByLabel(`Discount type for Ankle brace ${tag}`), "₹");
     const amount = lines.getByLabel(`Discount for Ankle brace ${tag}`);
     await amount.fill("150");
     await amount.press("Enter");

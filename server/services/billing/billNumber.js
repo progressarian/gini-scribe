@@ -3,6 +3,7 @@ import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
 import { indiaToday } from "./categoryResolver.js";
 import { BILL_SERIES, NUMBER_SERIES, financialYear, formatNumber } from "./billSeries.js";
+import { FIXED_SERIES_PREFIX, isYearCoded } from "../../../shared/billingVocab.js";
 
 export { BILL_SERIES };
 
@@ -19,8 +20,6 @@ const MISSING_SERIES = {
     `The pharmacy receipt number series (PHR) for ${fy} isn't set up yet. The pharmacy admin adds it in Pharmacy settings, under Number series`,
   PHCN: (fy) =>
     `The pharmacy credit note number series (PHCN) for ${fy} isn't set up yet. The pharmacy admin adds it in Pharmacy settings, under Number series`,
-  CN: (fy) =>
-    `The credit note number series (CN) for ${fy} isn't set up yet — an admin adds it in Billing settings, under Number series, and then the refund can be approved`,
 };
 
 function cleanSeries(value) {
@@ -44,6 +43,43 @@ function cleanDate(value) {
   return text;
 }
 
+const lockedSeries = async (tx, name, fy) =>
+  (
+    await tx.query(
+      `SELECT prefix, number_width, next_no FROM bill_series
+        WHERE series = $1 AND fy = $2
+        FOR UPDATE`,
+      [name, fy],
+    )
+  ).rows[0];
+
+async function carryForward(tx, name, fy, ctx) {
+  if (!isYearCoded(name)) return null;
+  const { rows } = await tx.query(
+    `INSERT INTO bill_series (series, fy, prefix, number_width, next_no)
+     SELECT $1, $2, COALESCE(last.prefix, $3), COALESCE(last.number_width, 6), 1
+       FROM (SELECT 1) one
+       LEFT JOIN LATERAL (
+         SELECT prefix, number_width FROM bill_series
+          WHERE series = $1 AND fy < $2 ORDER BY fy DESC LIMIT 1
+       ) last ON TRUE
+      WHERE last.prefix IS NOT NULL OR $3::text IS NOT NULL
+     ON CONFLICT (series, fy) DO NOTHING
+     RETURNING series, fy, prefix, number_width, next_no`,
+    [name, fy, FIXED_SERIES_PREFIX[name] ?? null],
+  );
+  if (rows[0]) {
+    await writeAudit(tx, {
+      entity: "bill_series",
+      entityId: `${name}:${fy}`,
+      action: "create",
+      after: rows[0],
+      ...auditFields(ctx),
+    });
+  }
+  return lockedSeries(tx, name, fy);
+}
+
 export async function nextNumber(client, series, date, ctx = null) {
   if (!client || typeof client.release !== "function") {
     throw new Error("nextNumber needs the finalising transaction's client, not the pool");
@@ -51,13 +87,7 @@ export async function nextNumber(client, series, date, ctx = null) {
   const name = cleanSeries(series);
   const fy = financialYear(cleanDate(date));
   return inTransaction(async (tx) => {
-    const { rows } = await tx.query(
-      `SELECT prefix, number_width, next_no FROM bill_series
-        WHERE series = $1 AND fy = $2
-        FOR UPDATE`,
-      [name, fy],
-    );
-    const row = rows[0];
+    const row = (await lockedSeries(tx, name, fy)) ?? (await carryForward(tx, name, fy, ctx));
     if (!row) {
       throw httpError(
         409,
@@ -89,6 +119,6 @@ export async function nextNumber(client, series, date, ctx = null) {
       after: { next_no: no + 1 },
       ...auditFields(ctx),
     });
-    return { number: formatNumber(row, no), series: name, fy, no };
+    return { number: formatNumber({ ...row, series: name, fy }, no), series: name, fy, no };
   }, client);
 }

@@ -3,6 +3,7 @@ import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { closePdfViewer, expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { fromPaise } from "../../../src/components/billing/format.js";
@@ -176,13 +177,13 @@ test.describe.serial("P4-32 totals and payment", () => {
     await expect(why).toContainText("Choose how the patient paid");
     await expect(why).toContainText("Cash needs an open shift");
 
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await expect(go).toBeDisabled();
     await pad(page).locator(".bc-pay__gowrap").hover();
     await expect(why).toContainText("Cash needs an open shift");
     await expect(why).not.toContainText("Choose how the patient paid");
 
-    await pad(page).getByLabel("Mode").selectOption("card");
+    await chooseOption(pad(page).getByLabel("Mode"), "Card");
     await expect(go).toBeEnabled();
     await expect(why).toHaveCount(0);
 
@@ -190,7 +191,7 @@ test.describe.serial("P4-32 totals and payment", () => {
     await pad(page).getByRole("button", { name: "Open shift" }).click();
     await expect(pad(page).getByText("No shift is open", { exact: false })).toHaveCount(0);
     await expect(pad(page).getByLabel("Amount")).toHaveValue("500");
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await expect(go).toBeEnabled();
     const opened = await query(
       `SELECT opening_cash FROM cash_shifts WHERE user_id = $1 AND closed_at IS NULL`,
@@ -207,7 +208,7 @@ test.describe.serial("P4-32 totals and payment", () => {
     await expect(totalRow(page, "Amount Due").getByRole("cell")).toHaveText(fromPaise(250000));
     await expect(finaliseButton(page)).toHaveCount(0);
 
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page).getByLabel("Amount").fill("300");
     await expect(pad(page).getByLabel("Remaining balance")).toHaveText(fromPaise(220000));
     await expect(pad(page).getByRole("button", { name: "Take payment & print" })).toHaveCount(0);
@@ -305,7 +306,7 @@ test.describe.serial("P4-32 totals and payment", () => {
       db,
     );
 
-    await pad(page).getByLabel("Mode").selectOption("card");
+    await chooseOption(pad(page).getByLabel("Mode"), "Card");
     await pad(page).getByLabel("Amount").fill("2400");
     await pad(page).getByLabel("Reference").fill("P4-32-8B");
     await pad(page).getByRole("button", { name: "Take payment" }).click();
@@ -314,7 +315,7 @@ test.describe.serial("P4-32 totals and payment", () => {
     ).toBeVisible();
     await expect(totalRow(page, "Paid").getByRole("cell")).toHaveText(fromPaise(10000));
 
-    await pad(page).getByLabel("Mode").selectOption("card");
+    await chooseOption(pad(page).getByLabel("Mode"), "Card");
     await pad(page).getByLabel("Amount").fill("2400");
     await pad(page).getByLabel("Reference").fill("P4-32-8B");
     await pad(page).getByRole("button", { name: "Take payment" }).click();
@@ -357,7 +358,7 @@ test.describe.serial("P4-32 totals and payment", () => {
       (route) => route.abort(),
     );
 
-    await pad(page).getByLabel("Mode").selectOption("upi");
+    await chooseOption(pad(page).getByLabel("Mode"), "UPI");
     await pad(page).getByLabel("Amount").fill("500");
     await pad(page).getByLabel("Reference").fill("P4-32-10");
     await pad(page).getByRole("button", { name: "Take payment" }).click();
@@ -374,14 +375,14 @@ test.describe.serial("P4-32 totals and payment", () => {
     await loginAs(page, "reception");
     await open(page, bill.visit);
 
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page).getByLabel("Amount").fill("300");
     await pad(page).getByRole("button", { name: "Take payment" }).click();
     await expect(pad(page).getByText("Payment taken.")).toBeVisible();
     await expect(page.locator(".pdf-modal")).toHaveCount(0);
     expect((await bills.readBill(bill.bill, db)).status).toBe("draft");
 
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page).getByLabel("Amount").fill("2200");
     await pad(page).getByRole("button", { name: "Take payment & print" }).click();
     await expectPdfInViewer(page, `/api/billing/bills/${bill.bill}/bill.pdf`);
@@ -397,7 +398,7 @@ test.describe.serial("P4-32 totals and payment", () => {
       await loginAs(page, "reception");
       await open(page, bill.visit);
       await pad(page).getByLabel("Pay later").check();
-      await pad(page).getByLabel("Mode").selectOption("cash");
+      await chooseOption(pad(page).getByLabel("Mode"), "Cash");
       await pad(page).getByLabel("Amount").fill("100");
       await pad(page).getByRole("button", { name: "Take payment & print" }).click();
       await expectPdfInViewer(page, `/api/billing/bills/${bill.bill}/bill.pdf`);
@@ -421,7 +422,7 @@ test.describe.serial("P4-32 totals and payment", () => {
       route.fulfill({ status: 409, json: { error: "This bill could not be numbered" } }),
     );
 
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page).getByLabel("Amount").fill("2500");
     const go = pad(page).getByRole("button", { name: "Take payment & print" });
     await go.click();

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import {
   autoConsultation,
@@ -140,7 +141,7 @@ test.describe
     const head = () => page.getByRole("region", { name: "Patient", exact: true });
     await gotoReady(page, `/giniflow/station/reception?tab=bill&visit=${visit}`, head);
     await expect(head().getByRole("checkbox")).toHaveCount(0);
-    await head().getByLabel("Category").selectOption(sub);
+    await chooseOption(head().getByLabel("Category"), "Keep");
     await head().getByRole("button", { name: "Confirm category" }).click();
     await expect(head()).toContainText("Saved to the patient's profile — future bills start as");
     expect(await profileOf(patient)).toBe(sub);

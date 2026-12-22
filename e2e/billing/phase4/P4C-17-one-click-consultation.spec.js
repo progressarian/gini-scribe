@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption, optionTexts } from "../../helpers/pickers.mjs";
 import { CONSULTANTS, USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { fromPaise } from "../../../src/components/billing/format.js";
@@ -287,7 +288,7 @@ test.describe.serial("P4C-17 one-click consultation at the counter", () => {
     await openCounter(page, visits.change.visit);
     const select = changeDoctor(page);
     await expect(select).toBeVisible();
-    const options = await select.locator("option").allTextContents();
+    const options = await optionTexts(select);
     expect(options[0]).toBe(`${CONSULTANTS.banshali.name} — ${fromPaise(100000)}`);
     expect(options).toContain(`${OTHER} — ${fromPaise(130000)}`);
     expect(options.some((text) => text.startsWith(NEW_ONLY))).toBe(false);
@@ -298,7 +299,7 @@ test.describe.serial("P4C-17 one-click consultation at the counter", () => {
     expect(options).toHaveLength(body.choices.length);
     expect(await visitTypesOf(body.choices.map((choice) => choice.item_id))).toEqual(["Follow Up"]);
 
-    await select.selectOption({ label: `${OTHER} — ${fromPaise(130000)}` });
+    await chooseOption(select, `${OTHER} — ${fromPaise(130000)}`);
     const button = card(page).getByRole("button", {
       name: addLabel("Follow Up", OTHER, 130000),
       exact: true,
@@ -394,8 +395,8 @@ test.describe.serial("P4C-17 one-click consultation at the counter", () => {
     await expect(page.getByText(`${GONE} was removed`)).toHaveCount(0);
     const button = card(page).getByRole("button", { name: "Add Follow Up consultation" });
     await expect(button).toBeDisabled();
-    await expect(changeDoctor(page)).toHaveValue("");
-    await changeDoctor(page).selectOption({ label: `${OTHER} — ${fromPaise(130000)}` });
+    await expect(changeDoctor(page)).toHaveText("Choose a doctor");
+    await chooseOption(changeDoctor(page), `${OTHER} — ${fromPaise(130000)}`);
     await card(page)
       .getByRole("button", { name: addLabel("Follow Up", OTHER, 130000), exact: true })
       .click();

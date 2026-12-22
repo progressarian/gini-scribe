@@ -9,7 +9,8 @@ export default function useDismissOnOutside(ref, onDismiss, active = true) {
       const els = refs.map((r) => r?.current).filter(Boolean);
       if (!els.length) return false;
       if (els.some((el) => el.contains(node))) return false;
-      return !node?.closest?.("[data-popover-layer]");
+      const layer = node?.closest?.("[data-popover-layer]");
+      return !layer || els.some((el) => layer.contains(el));
     };
     const onDown = (e) => {
       openedOutside = isOutside(e.target);

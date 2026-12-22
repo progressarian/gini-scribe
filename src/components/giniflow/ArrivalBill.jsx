@@ -7,14 +7,16 @@ import {
   PAID_MODE_LABEL,
   TAKE_MODE_LABEL,
 } from "../billing/counter/lineText";
+import CounterSelect from "../billing/counter/CounterSelect";
+import { optionsOf } from "../pharmacy/Fields";
 import { DEFAULT_UPI_APP } from "../../../shared/billingVocab.js";
 
 const COLLECT = "collect";
 const HEALTHRAY_SOURCE = "healthray";
 const SOURCES = [
-  [COLLECT, "Collect now"],
-  [HEALTHRAY_SOURCE, HEALTHRAY_LABEL],
-  ["prepaid", PAID_MODE_LABEL.prepaid],
+  { value: COLLECT, label: "Collect now" },
+  { value: HEALTHRAY_SOURCE, label: HEALTHRAY_LABEL },
+  { value: "prepaid", label: PAID_MODE_LABEL.prepaid },
 ];
 
 const SPLIT = "split";
@@ -171,21 +173,14 @@ function SplitRows({ split, collect, onChange, extraToDeposit, onExtraToDeposit 
     <div className="ab-split" role="group" aria-label="Split payment">
       {split.map((part, index) => (
         <div className="ab-split-row" key={index}>
-          <select
+          <CounterSelect
             className="ab-pay"
-            aria-label={`Part ${index + 1} paid by`}
+            ariaLabel={`Part ${index + 1} paid by`}
+            placeholder="Choose mode"
             value={part.mode}
-            onChange={(e) => setPart(index, { mode: e.target.value })}
-          >
-            <option value="" disabled>
-              Choose mode
-            </option>
-            {Object.entries(TAKE_MODE_LABEL).map(([mode, label]) => (
-              <option key={mode} value={mode}>
-                {label}
-              </option>
-            ))}
-          </select>
+            options={optionsOf(TAKE_MODE_LABEL)}
+            onChange={(mode) => setPart(index, { mode })}
+          />
           <input
             className="ab-ref ab-split-amt"
             type="number"
@@ -480,18 +475,13 @@ export default function ArrivalBill({
                 <td className="ab-amt">{rupees(line.amount)}</td>
                 {!covered && (
                   <td>
-                    <select
+                    <CounterSelect
                       className="ab-pay"
-                      aria-label={`How ${line.name} is paid`}
+                      ariaLabel={`How ${line.name} is paid`}
                       value={choices.paid[line.itemId] || COLLECT}
-                      onChange={(e) => setPaid(line.itemId, e.target.value)}
-                    >
-                      {SOURCES.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                      options={SOURCES}
+                      onChange={(source) => setPaid(line.itemId, source)}
+                    />
                     {choices.paid[line.itemId] === PREPAID && (
                       <input
                         className="ab-ref ab-paid-ref"

@@ -38,7 +38,7 @@ import {
   formatAllergyNote,
 } from "../../../shared/giniflowAllergy";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import StationBar from "../../components/giniflow/StationBar";
 import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
@@ -664,25 +664,19 @@ export default function VitalsStationPage() {
   return (
     <div className="gf">
       <StationNotice station="vitals" />
-      <div className="top-rail station-rail">
-        <div className="tr-logo">Gini Flow</div>
-        <div className="tr-role" style={{ background: "var(--blu-l)", color: "var(--blu)" }}>
-          <Ico as={Scale} /> Vitals Station
-        </div>
-        <div className="rail-right">
-          <span className="badge b-blu">{queue.length} in queue</span>
-          <span className="badge b-grn">
-            {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
-          </span>
-          {/* A real link, not a router push: this is navigation to another page,
-              it works without JS, and it keeps the station screen free of a
-              router dependency. */}
-          <LiveBadge live={live} className="tr-live" />
-          <a className="tr-back" href="/giniflow/stations">
-            <Ico as={ArrowLeft} /> Stations
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={Scale} size={16} />}
+        title="Vitals Station"
+        live={live}
+        tools={
+          <>
+            <span className="badge b-blu">{queue.length} in queue</span>
+            <span className="badge b-grn">
+              {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
+            </span>
+          </>
+        }
+      />
 
       <div className={`station-layout ld-layout${mobileView === "detail" ? " is-detail" : ""}`}>
         <div className="squeue">

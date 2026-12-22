@@ -4,6 +4,7 @@ import { CONSULTANTS, USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import {
   autoConsultation,
@@ -215,18 +216,18 @@ test.describe.serial("P4C-41 every bill has a consultant, Hospital Admin when te
       .getByRole("button", { name: `P4 ConsScreen ${tag}` })
       .click();
 
-    const consultant = page.getByRole("combobox", { name: /^Consultant/ });
-    await expect(consultant).toHaveValue(String(hospitalAdmin));
+    const consultant = page.getByRole("button", { name: /^Consultant/ });
+    await expect(consultant).toContainText("Hospital Admin (tests only)");
     await expect(page.getByRole("button", { name: "Change consultant" })).toBeDisabled();
 
-    await consultant.selectOption({ label: CONSULTANTS.banshali.name });
+    await chooseOption(consultant, CONSULTANTS.banshali.name);
     await expect(page.getByText("This doctor's consultation fee will be added")).toBeVisible();
     await page.getByRole("button", { name: "Change consultant" }).click();
 
     await expect(page.getByRole("table", { name: "Bill lines" })).toContainText(
       `Consultation Dr New ${tag}`,
     );
-    await expect(consultant).toHaveValue(String(CONSULTANTS.banshali.id));
+    await expect(consultant).toContainText(CONSULTANTS.banshali.name);
   });
 
   test("10. the printed bill names Hospital Admin on a tests-only bill and the doctor otherwise", async () => {

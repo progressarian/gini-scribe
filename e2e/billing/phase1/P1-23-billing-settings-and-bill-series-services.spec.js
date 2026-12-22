@@ -165,30 +165,30 @@ test.describe.serial("P1-23 billing settings and bill series services", () => {
 
   test("6. a bill series is created with its prefix and shows the next number", async () => {
     const main = await series.saveSeries(
-      { series: "main", fy: "2031-32", prefix: "GAC/26-27/" },
+      { series: "main", fy: "2031-32", prefix: "GAC/" },
       ctx,
       db,
     );
     expect(main).toMatchObject({
       series: "MAIN",
       fy: "2031-32",
-      prefix: "GAC/26-27/",
+      prefix: "GAC",
       number_width: 6,
       next_no: 1,
-      next_number: "GAC/26-27/000001",
+      next_number: "GAC/3132-000001",
     });
     const again = await series.saveSeries(
-      { series: "Main", fy: "2031-32", prefix: "GAC/2627/" },
+      { series: "Main", fy: "2031-32", prefix: "OPD-" },
       ctx,
       db,
     );
-    expect(again.prefix, "the same series in another case updates it").toBe("GAC/2627/");
+    expect(again.prefix, "the same series in another case updates it").toBe("OPD");
     const receipt = await series.saveSeries(
       { series: "RCPT", fy: "2031-32", prefix: "R/", number_width: 4 },
       ctx,
       db,
     );
-    expect(receipt.next_number).toBe("R/0001");
+    expect(receipt.next_number, "deposits always use DEP").toBe("DEP/3132-0001");
     const list = (await series.listSeries(db)).filter((s) => s.fy === "2031-32");
     expect(list.map((s) => s.series)).toEqual(["MAIN", "RCPT"]);
     const audit = await query(
@@ -205,7 +205,7 @@ test.describe.serial("P1-23 billing settings and bill series services", () => {
       ctx,
       db,
     );
-    expect(raised).toMatchObject({ next_no: 14413, next_number: "GAC/2627/014413" });
+    expect(raised).toMatchObject({ next_no: 14413, next_number: "OPD/3132-014413" });
     await refused(
       series.saveSeries({ series: "MAIN", fy: "2031-32", next_no: 100 }, ctx, db),
       409,
@@ -221,7 +221,7 @@ test.describe.serial("P1-23 billing settings and bill series services", () => {
       ctx,
       db,
     );
-    expect(wider.next_number).toBe("R/10000");
+    expect(wider.next_number).toBe("DEP/3132-10000");
     await refused(
       series.saveSeries({ series: "MAIN", fy: "2031-32" }, ctx, db),
       400,
@@ -252,6 +252,9 @@ test.describe.serial("P1-23 billing settings and bill series services", () => {
     expect(series.financialYear("2026-04-01")).toBe("2026-27");
     expect(series.financialYear("2099-06-01")).toBe("2099-00");
     expect(series.formatNumber({ prefix: "GAC/", number_width: 6 }, 42)).toBe("GAC/000042");
+    expect(
+      series.formatNumber({ series: "MAIN", fy: "2026-27", prefix: "OPD", number_width: 5 }, 13961),
+    ).toBe("OPD/2627-13961");
   });
 
   test("10. saving without changing anything writes no audit row", async () => {

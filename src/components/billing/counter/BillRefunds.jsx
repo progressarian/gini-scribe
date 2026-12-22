@@ -9,6 +9,8 @@ import {
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { payOutText, refundLegsText, refundModeText } from "./lineText";
 import { HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
+import useAuthStore from "../../../stores/authStore";
+import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import RefundDialog from "./RefundDialog";
 import { PdfButton } from "./PdfViewer";
 import { discountText } from "./ManualDiscountFields";
@@ -191,7 +193,11 @@ const prefillFor = (lines) => ({
 });
 
 export default function BillRefunds({ bill, onRefunded }) {
-  const refundable = bill.bill_type === "invoice" && bill.status === "final";
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const refundable =
+    hasCapability(role, REFUND_CAPABILITY) &&
+    bill.bill_type === "invoice" &&
+    bill.status === "final";
   const { data } = useBillRefunds(bill.id, { enabled: refundable });
   const [note, setNote] = useState(null);
   const [refunding, setRefunding] = useState(null);
