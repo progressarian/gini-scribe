@@ -16,6 +16,8 @@ import DepositMoves, { AmountField } from "./DepositMoves";
 import VoidDepositDialog from "./VoidDepositDialog";
 import { DEFAULT_UPI_APP, DEPOSIT_MAX } from "../../../../shared/billingVocab.js";
 import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
+import { CounterSelectField } from "./CounterSelect";
+import { optionsOf } from "../../pharmacy/Fields";
 
 const KIND_LABEL = {
   received: "Deposit taken",
@@ -205,29 +207,19 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
             }}
             aria-label="Take a deposit"
           >
-            <label className="bc-field">
-              <span className="bc-field__lbl">Mode</span>
-              <select
-                className="bc-field__in"
-                value={form.mode}
-                onChange={(e) =>
-                  change({
-                    mode: e.target.value,
-                    reference: "",
-                    upiApp: needsUpiApp(e.target.value) ? DEFAULT_UPI_APP : "",
-                  })
-                }
-              >
-                <option value="" disabled>
-                  Choose mode
-                </option>
-                {Object.entries(TAKE_MODE_LABEL).map(([mode, label]) => (
-                  <option key={mode} value={mode}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <CounterSelectField
+              label="Mode"
+              placeholder="Choose mode"
+              value={form.mode}
+              options={optionsOf(TAKE_MODE_LABEL)}
+              onChange={(mode) =>
+                change({
+                  mode,
+                  reference: "",
+                  upiApp: needsUpiApp(mode) ? DEFAULT_UPI_APP : "",
+                })
+              }
+            />
             <AmountField
               value={form.amount}
               available={DEPOSIT_MAX * 100}

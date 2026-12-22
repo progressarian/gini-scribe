@@ -4,6 +4,8 @@ import { useEditMembershipCard } from "../../../queries/hooks/useBilling";
 import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
 import { errorOf } from "../format";
 import { fmtDate } from "../../../utils/helpers";
+import { CounterSelectField } from "./CounterSelect";
+import CounterDateInput from "./CounterDateInput";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 
@@ -264,42 +266,39 @@ export default function MembershipCardEdit({ card, onDone, onCancel }) {
       aria-label="Edit membership card"
     >
       <h4 className="bc-card__heading">Edit card</h4>
-      <label className="bc-field" htmlFor={`${id}-plan`}>
-        <span className="bc-field__lbl">Plan</span>
-        <select
-          id={`${id}-plan`}
-          className="bc-field__in"
-          value={form.plan_id}
-          disabled={plans.isLoading}
-          onChange={(e) => choosePlan(e.target.value)}
-        >
-          {!planList.some((plan) => String(plan.id) === String(card.plan.id)) && (
-            <option value={String(card.plan.id)}>{card.plan.name}</option>
-          )}
-          {planList.map((plan) => (
-            <option key={plan.id} value={String(plan.id)}>
-              {plan.name}
-              {plan.is_active ? "" : " (not on sale)"}
-            </option>
-          ))}
-        </select>
+      <CounterSelectField
+        label="Plan"
+        value={form.plan_id}
+        disabled={plans.isLoading}
+        options={[
+          ...(planList.some((plan) => String(plan.id) === String(card.plan.id))
+            ? []
+            : [{ value: card.plan.id, label: card.plan.name }]),
+          ...planList.map((plan) => ({
+            value: plan.id,
+            label: `${plan.name}${plan.is_active ? "" : " (not on sale)"}`,
+          })),
+        ]}
+        onChange={choosePlan}
+      >
         {plans.isError && (
           <span className="bc-err">Plans could not be loaded — the plan can't be changed now.</span>
         )}
-      </label>
-      <label className="bc-field" htmlFor={`${id}-since`}>
-        <span className="bc-field__lbl">Member since</span>
-        <input
+      </CounterSelectField>
+      <div className="bc-field">
+        <label className="bc-field__lbl" htmlFor={`${id}-since`}>
+          Member since
+        </label>
+        <CounterDateInput
           id={`${id}-since`}
-          type="date"
-          className="bc-field__in"
-          max={todayText()}
+          clearable
+          maxDate={todayText()}
           value={form.started_on}
           aria-invalid={Boolean(problems.started_on)}
-          onChange={(e) => set("started_on")(e.target.value)}
+          onChange={set("started_on")}
         />
         {problems.started_on && <span className="bc-err">{problems.started_on}</span>}
-      </label>
+      </div>
       <div className="bc-member__wide bc-member__countrow">
         {KINDS.map((kind) => (
           <CountGroup

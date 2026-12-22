@@ -14,7 +14,10 @@ import {
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { ClipboardList } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
+import SearchBox from "../../components/ui/SearchBox";
 import useDismiss from "../../components/giniflow/lab/useDismiss";
 import StationNotice from "../../components/giniflow/StationNotice";
 import PdfViewerModal, { printPdf } from "../../components/visit/PdfViewerModal";
@@ -824,30 +827,28 @@ export default function RxStationPage() {
   return (
     <div className="gf">
       <StationNotice station="rx" />
-      <div className="rail rx-rail">
-        <div className="rl">Prescription Explain</div>
-        <div className="rsep" />
-        <span className="rail-title rx-rail__counts">
-          {data
+      <StationBar
+        icon={<Ico as={ClipboardList} size={16} />}
+        title="Prescription Explain"
+        sub={
+          data
             ? `${atDesk.length} at the desk · ${waiting.length} waiting · ${notTaken.length} not given · ${done.length} done`
-            : "Loading the queue…"}
-        </span>
-        <div className="rr">
-          <input
-            className="rail-search"
-            type="search"
-            value={search}
-            placeholder="Search name, file no, doctor, medicine…"
-            aria-label={`Search the Prescription Explain queue ${onDay(date)}`}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <StationDateFilter date={date} today={today} onDate={setDate} inline />
-          <LiveBadge live={live} className="tr-live" />
-          <a className="rbtn" href="/giniflow/stations">
-            ← Stations
-          </a>
-        </div>
-      </div>
+            : "Loading the queue…"
+        }
+        live={live}
+        tools={
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label={`Search the Prescription Explain queue ${onDay(date)}`}
+              placeholder="Search name, file no, doctor, medicine…"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
+          </>
+        }
+      />
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll scroll--fill">

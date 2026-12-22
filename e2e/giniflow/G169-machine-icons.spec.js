@@ -89,7 +89,7 @@ test.describe.serial("G169 icons on the machine station", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(wider).toBeLessThanOrEqual(0);
-    const tools = page.locator(".mroom__bar");
+    const tools = page.locator(".station-bar");
     for (const part of [
       tools.getByLabel(/^Search machine tests/),
       tools.getByRole("group", { name: "Queue date" }),

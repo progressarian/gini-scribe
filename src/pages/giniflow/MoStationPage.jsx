@@ -52,7 +52,9 @@ import {
 import useAuthStore from "../../stores/authStore";
 import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { Stethoscope } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
 import QueueSkeleton from "../../components/giniflow/QueueSkeleton";
 import ReportsList from "../../components/giniflow/ReportsList";
 import "../../styles/giniflow-station.css";
@@ -1142,33 +1144,27 @@ export default function MoStationPage() {
   return (
     <div className="gf">
       <StationNotice station="mo" />
-      <div className="top-rail">
-        <div className="tr-logo">Gini Flow</div>
-        <div className="tr-role" style={{ background: "var(--tl-l)", color: "var(--tl)" }}>
-          👨‍⚕️ Chief Endocrinologist Station
-        </div>
-        {/* Whose queue this is, and for which day — a station tablet is shared,
-            and an MO must be able to see at a glance that it is signed in as
-            them. Plan §2.1. */}
-        <div className="tr-who">
-          {me?.short_name || me?.name || "Not signed in as an SD"}
-          {me?.assists?.chief && ` · for ${me.assists.short_name || me.assists.name}`}
-          {queue?.date ? ` · ${dayLabel(queue.date)}` : ""}
-        </div>
-        <div className="rail-right">
-          {/* Colours are §2.2's table; "missing reports" is not in it and takes
-              §2.3's 🔴, because it is the group nobody else can unblock. */}
-          <span className="badge b-tl">{queue?.counters?.withMe ?? 0} with me now</span>
-          <span className="badge b-red">{queue?.counters?.waitingForMe ?? 0} waiting for me</span>
-          <span className="badge b-amb">{queue?.counters?.awaitingResults ?? 0} on results</span>
-          <span className="badge b-red">{queue?.counters?.missingReports ?? 0} no reports</span>
-          <span className="badge b-ink">{queue?.counters?.closedByMe ?? 0} passed on</span>
-          <LiveBadge live={live} className="tr-live" />
-          <a className="tr-back" href="/giniflow/stations">
-            ← Stations
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={Stethoscope} size={16} />}
+        title="Chief Endocrinologist Station"
+        sub={[
+          me?.short_name || me?.name || "Not signed in as an SD",
+          me?.assists?.chief && `for ${me.assists.short_name || me.assists.name}`,
+          queue?.date && dayLabel(queue.date),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        live={live}
+        tools={
+          <>
+            <span className="badge b-tl">{queue?.counters?.withMe ?? 0} with me now</span>
+            <span className="badge b-red">{queue?.counters?.waitingForMe ?? 0} waiting for me</span>
+            <span className="badge b-amb">{queue?.counters?.awaitingResults ?? 0} on results</span>
+            <span className="badge b-red">{queue?.counters?.missingReports ?? 0} no reports</span>
+            <span className="badge b-ink">{queue?.counters?.closedByMe ?? 0} passed on</span>
+          </>
+        }
+      />
 
       <div className="station-layout">
         <div className="squeue">

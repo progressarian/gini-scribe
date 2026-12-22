@@ -7,6 +7,7 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import ManualDiscountFields, { discountDraft, discountProblem } from "./ManualDiscountFields";
+import { CounterSelectField } from "./CounterSelect";
 
 const WHOLE_BILL = "";
 
@@ -120,23 +121,20 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
             a share of the full bill — what was already given is taken off. If the patient has
             already paid, the difference is paid back to them the way they paid.
           </p>
-          <label className="bc-field">
-            <span className="bc-field__lbl">Applies to</span>
-            <select
-              className="bc-field__in"
-              value={form.lineId}
-              onChange={(e) => setForm({ ...form, lineId: e.target.value })}
-            >
-              <option value={WHOLE_BILL}>Whole bill</option>
-              {bill.lines
+          <CounterSelectField
+            label="Applies to"
+            value={form.lineId}
+            options={[
+              { value: WHOLE_BILL, label: "Whole bill" },
+              ...bill.lines
                 .filter((line) => line.patient_payable > 0)
-                .map((line) => (
-                  <option key={line.id} value={line.id}>
-                    {line.bill_name} · {fromPaise(line.patient_payable)}
-                  </option>
-                ))}
-            </select>
-          </label>
+                .map((line) => ({
+                  value: line.id,
+                  label: `${line.bill_name} · ${fromPaise(line.patient_payable)}`,
+                })),
+            ]}
+            onChange={(lineId) => setForm({ ...form, lineId })}
+          />
           <ManualDiscountFields
             id="bc-final-discount"
             value={form.value}

@@ -7,6 +7,7 @@ import {
   Bell,
   Check,
   CircleCheck,
+  ConciergeBell,
   FlaskConical,
   Footprints,
   Hospital,
@@ -43,7 +44,7 @@ import {
   useGiniflowPauseVisit,
   useGiniflowResumeVisit,
 } from "../../queries/hooks/useGiniflowQueue";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import StationBar from "../../components/giniflow/StationBar";
 import BillingDesk, { DESK_TABS } from "../../components/billing/counter/BillingDesk";
 import TokenQueue from "../../components/giniflow/TokenQueue";
 import { errorOf } from "../../components/billing/format";
@@ -64,6 +65,7 @@ import {
   useDeskSettings,
 } from "../../queries/hooks/useBilling";
 import "../../styles/giniflow-station.css";
+import "../../components/giniflow/StationBar.css";
 import useAuthStore from "../../stores/authStore";
 import useDebounced from "../../hooks/useDebounced";
 import { CAPABILITIES as CAPS, hasCapability } from "../../../shared/permissions.js";
@@ -2003,11 +2005,11 @@ function HealthraySync({ onNote }) {
   return (
     <>
       <span
-        className={`tr-live${blocked || workerLate || quiet ? " is-stale" : ""}`}
+        className={`station-bar-live${blocked || workerLate || quiet ? " is-stale" : ""}`}
         role={quiet ? "alert" : undefined}
         title={
           blocked
-            ? data.blockedReason || ""
+            ? "HealthRay is not accepting requests right now. Scribe retries by itself — check patients in by hand meanwhile."
             : quiet
               ? "No successful HealthRay sync for over 15 minutes. New walk-ins will not appear until it recovers — tell an administrator."
               : "Last successful sync with HealthRay"
@@ -2023,7 +2025,7 @@ function HealthraySync({ onNote }) {
       </span>
       <button
         type="button"
-        className="rbtn"
+        className="station-bar-btn"
         disabled={running || refresh.isPending || blocked}
         onClick={onRefresh}
       >
@@ -2366,25 +2368,19 @@ export default function ReceptionStationPage() {
   return (
     <div className="gf">
       <StationNotice station="reception" />
-      <div className="rail rc-rail">
-        <div className="rl">Reception</div>
-        <div className="rsep" />
-        <span className="rail-title">
-          {new Date().toLocaleDateString("en-IN", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}
-        </span>
-        <div className="rr">
-          <LiveBadge live={live} className="tr-live" />
-          <HealthraySync onNote={showToast} />
-          <a className="rbtn" href="/giniflow/stations">
-            <Ico as={ArrowLeft} size={13} /> Stations
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={ConciergeBell} size={16} />}
+        title="Reception"
+        sub={new Date().toLocaleDateString("en-IN", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })}
+        live={live}
+      >
+        <HealthraySync onNote={showToast} />
+      </StationBar>
 
       {onDesk ? (
         <div className="rc-desk">
@@ -2417,50 +2413,53 @@ export default function ReceptionStationPage() {
           />
         </div>
       ) : (
-        <div className="scroll">
-          <div className="inner">
-            {tabs}
-
-            {tab === TAB.arrivals ? (
-              <div className="stats stats--pay" aria-label="Arrivals today">
-                <div className="stat" title="Booked, not here yet">
-                  <div className="sv sv-amb">{counts.expected}</div>
-                  <div className="sl">Expected</div>
-                </div>
-                <div className="stat" title="In the building">
-                  <div className="sv sv-grn">{counts.onFloorHere ?? counts.onFloor}</div>
-                  <div className="sl">
-                    On the floor
-                    {counts.onFloorAway > 0 ? ` · ${counts.onFloorAway} on break` : ""}
-                    {counts.onFloorLeft > 0 ? ` · ${counts.onFloorLeft} left today` : ""}
+        <>
+          <div className="rc-desk__tabs">{tabs}</div>
+          <div className="scroll">
+            <div className="inner">
+              {tab === TAB.arrivals ? (
+                <div className="stats stats--pay" aria-label="Arrivals today">
+                  <div className="stat" title="Booked, not here yet">
+                    <div className="sv sv-amb">{counts.expected}</div>
+                    <div className="sl">Expected</div>
+                  </div>
+                  <div className="stat" title="In the building">
+                    <div className="sv sv-grn">{counts.onFloorHere ?? counts.onFloor}</div>
+                    <div className="sl">
+                      On the floor
+                      {counts.onFloorAway > 0 ? ` · ${counts.onFloorAway} on break` : ""}
+                      {counts.onFloorLeft > 0 ? ` · ${counts.onFloorLeft} left today` : ""}
+                    </div>
+                  </div>
+                  <div className="stat" title="No-show or cancelled">
+                    <div className="sv sv-ink">{counts.notComing}</div>
+                    <div className="sl">Not coming</div>
                   </div>
                 </div>
-                <div className="stat" title="No-show or cancelled">
-                  <div className="sv sv-ink">{counts.notComing}</div>
-                  <div className="sl">Not coming</div>
-                </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {tab === TAB.tokens ? (
-              <TokenQueue />
-            ) : (
-              <ArrivalsTab
-                onCheckedIn={onCheckedIn}
-                onFailed={(e) => failed(e, "Could not check this patient in — nothing was changed")}
-                onNote={showToast}
-                search={search}
-                setSearch={setSearch}
-                data={arrivals}
-                isLoading={arrivalsLoading}
-                onAct={onAct}
-                onPauseToggle={onPauseToggle}
-                breakBusy={pauseVisit.isPending || resumeVisit.isPending}
-                busy={arrivalAction.isPending}
-              />
-            )}
+              {tab === TAB.tokens ? (
+                <TokenQueue />
+              ) : (
+                <ArrivalsTab
+                  onCheckedIn={onCheckedIn}
+                  onFailed={(e) =>
+                    failed(e, "Could not check this patient in — nothing was changed")
+                  }
+                  onNote={showToast}
+                  search={search}
+                  setSearch={setSearch}
+                  data={arrivals}
+                  isLoading={arrivalsLoading}
+                  onAct={onAct}
+                  onPauseToggle={onPauseToggle}
+                  breakBusy={pauseVisit.isPending || resumeVisit.isPending}
+                  busy={arrivalAction.isPending}
+                />
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       <ArrivedAfterBill

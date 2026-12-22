@@ -4,6 +4,7 @@ import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { desk, extraVisit, newTag, refused, setUp, tearDown } from "./p4-bills-fixture.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
@@ -192,7 +193,7 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     await expect(received).toContainText("Cash");
     await page.getByRole("button", { name: /^Correct .* payment$/ }).click();
     const form = page.getByRole("form", { name: "Correct how it was paid" });
-    await form.getByRole("combobox", { name: /^Really paid by/ }).selectOption("upi");
+    await chooseOption(form.getByLabel("Really paid by"), "UPI");
     await form.getByRole("textbox", { name: "Reference" }).fill(`UPI-S-${tag}`);
     await form.getByRole("textbox", { name: "Reason" }).fill("Paid by UPI, typed as cash");
     await form.getByRole("button", { name: "Save correction" }).click();

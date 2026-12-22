@@ -1354,6 +1354,10 @@ export const billingItemSearchQuerySchema = z.strictObject({
   category: z.string().trim().max(60).optional(),
 });
 
+export const billingPatientSearchQuerySchema = z.strictObject({
+  q: z.string().trim().min(3, "Type at least 3 characters to search").max(60),
+});
+
 export const billingConsultationSuggestionQuerySchema = z.strictObject({
   bill_id: uuid,
 });

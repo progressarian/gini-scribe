@@ -1,5 +1,8 @@
 import TokenQueue from "../../components/giniflow/TokenQueue";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { Link } from "react-router-dom";
+import { Ticket } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import "../../styles/giniflow-station.css";
 import "./TokenQueuePage.css";
@@ -8,18 +11,16 @@ export default function TokenQueuePage() {
   const live = useGiniflowLive();
   return (
     <div className="gf">
-      <div className="top-rail">
-        <div className="tr-logo">Gini Flow</div>
-        <div className="tr-role" style={{ background: "var(--blu-l)", color: "var(--blu)" }}>
-          Tokens
-        </div>
-        <div className="rail-right">
-          <LiveBadge live={live} />
-          <a className="tr-back" href="/giniflow/manager">
-            ← Flow board
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={Ticket} size={16} />}
+        title="Tokens"
+        live={live}
+        showStations={false}
+      >
+        <Link className="station-bar-btn" to="/giniflow/manager">
+          Flow board
+        </Link>
+      </StationBar>
       <main className="tq-page">
         <header>
           <h1 className="tq-page__title">Chief Endocrinologist tokens</h1>

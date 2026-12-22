@@ -9,6 +9,7 @@ import {
 import { errorOf, fromPaise } from "../format";
 import { PAYMENT_MODE_LABEL, refundLegsText, refundModeText } from "./lineText";
 import { PdfButton } from "./PdfViewer";
+import CounterDateInput from "./CounterDateInput";
 
 const SEARCH_MIN = 2;
 
@@ -391,27 +392,33 @@ export default function RefundsBoard({ onOpen }) {
               placeholder="Search name, file no, bill or CN no"
               onChange={(e) => setSearch(e.target.value)}
             />
-            <input
-              className="bc-field__in bc-refunds__date"
-              type="date"
-              aria-label="Rejected or paid back from"
+            <div
+              className="bc-refunds__date"
               title="Rejected or paid back from — approved and waiting refunds always show"
-              value={from || data?.from || ""}
-              max={to || data?.to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
-            />
+            >
+              <CounterDateInput
+                ariaLabel="Rejected or paid back from"
+                clearable={Boolean(from)}
+                value={from || data?.from || ""}
+                maxDate={to || data?.to || undefined}
+                onChange={setFrom}
+              />
+            </div>
             <span className="bc-head__meta" aria-hidden="true">
               –
             </span>
-            <input
-              className="bc-field__in bc-refunds__date"
-              type="date"
-              aria-label="Rejected or paid back to"
+            <div
+              className="bc-refunds__date"
               title="Rejected or paid back to — approved and waiting refunds always show"
-              value={to || data?.to || ""}
-              min={from || data?.from || undefined}
-              onChange={(e) => setTo(e.target.value)}
-            />
+            >
+              <CounterDateInput
+                ariaLabel="Rejected or paid back to"
+                clearable={Boolean(to)}
+                value={to || data?.to || ""}
+                minDate={from || data?.from || undefined}
+                onChange={setTo}
+              />
+            </div>
           </div>
         </div>
         {isLoading && <div className="empty-note">Loading…</div>}

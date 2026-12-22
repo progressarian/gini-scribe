@@ -18,7 +18,7 @@ import {
 } from "../../../shared/billingVocab.js";
 import { holdFor, recordApplied, restoreToDeposit } from "./deposits.js";
 import { writeAudit } from "./audit.js";
-import { nextNumber, seriesFor } from "./billNumber.js";
+import { billReceiptNumber } from "./receiptNumber.js";
 import {
   cashOutShift,
   DRAWER_MODE,
@@ -713,7 +713,7 @@ async function collectOnBill(billId, version, plan, ctx, db) {
     await holdFor(client, bill.patient_id, fromDeposit);
     const taken = [];
     for (const payment of wanted) {
-      const receipt = await nextNumber(client, seriesFor("receipt"), null, ctx);
+      const receiptNo = await billReceiptNumber(client, bill, payment.mode);
       const { rows } = await client.query(
         `INSERT INTO payments (bill_id, mode, amount, reference, receipt_no, shift_id,
                                received_by, created_by, updated_by, upi_app, paid_via)
@@ -724,7 +724,7 @@ async function collectOnBill(billId, version, plan, ctx, db) {
           payment.mode,
           rupees(payment.amount),
           payment.reference,
-          receipt.number,
+          receiptNo,
           shiftFor(payment.mode, shiftId),
           ctx?.actorId ?? null,
           payment.upi_app ?? null,

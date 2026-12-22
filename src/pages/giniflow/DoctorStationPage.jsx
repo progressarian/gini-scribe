@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Stethoscope } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
+import SearchBox from "../../components/ui/SearchBox";
 import { useDoctorQueue, useStartConsult } from "../../queries/hooks/useGiniflowDoctor";
 import "../../styles/giniflow-station.css";
 import StationDateFilter, {
@@ -312,50 +316,50 @@ export default function DoctorStationPage() {
   return (
     <div className={`gf${fullscreen ? " gf--full" : ""}`} ref={pageRef}>
       <StationNotice station="doctor" />
-      <div className="top-rail">
-        <div className="tr-logo">Gini Flow</div>
-        <div className="tr-role" style={{ background: "var(--blu-l)", color: "var(--blu)" }}>
-          {rxMo ? "🩺 MO — prescriptions · your assigned patients" : "🧑‍⚕️ Consultant"}
-        </div>
-        <div className="rail-right">
-          <input
-            className="rail-search"
-            type="search"
-            value={search}
-            placeholder="Search name or file no…"
-            aria-label={`Search patients ${onDay(date)}`}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <StationDateFilter date={date} today={today} onDate={setDate} inline />
-          {!rxMo && (
-            <div className="scope-toggle" role="group" aria-label="Whose patients">
-              <button
-                type="button"
-                className={scope === "mine" ? "on" : ""}
-                onClick={() => setScope("mine")}
-              >
-                My patients
-              </button>
-              <button
-                type="button"
-                className={scope === "all" ? "on" : ""}
-                onClick={() => setScope("all")}
-              >
-                All
-              </button>
-            </div>
-          )}
-          <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} what="queue" />
-          <a className="tr-back" href="/giniflow/stations">
-            ← Stations
-          </a>
-          {!rxMo && (
-            <a className="tr-back" href="/giniflow/manager">
-              ← Board
-            </a>
-          )}
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={Stethoscope} size={16} />}
+        title={rxMo ? "MO — prescriptions" : "Consultant"}
+        sub={rxMo ? "Your assigned patients" : undefined}
+        tools={
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label={`Search patients ${onDay(date)}`}
+              placeholder="Search name or file no…"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
+            {!rxMo && (
+              <div className="scope-toggle" role="group" aria-label="Whose patients">
+                <button
+                  type="button"
+                  className={scope === "mine" ? "on" : ""}
+                  aria-pressed={scope === "mine"}
+                  onClick={() => setScope("mine")}
+                >
+                  My patients
+                </button>
+                <button
+                  type="button"
+                  className={scope === "all" ? "on" : ""}
+                  aria-pressed={scope === "all"}
+                  onClick={() => setScope("all")}
+                >
+                  All
+                </button>
+              </div>
+            )}
+          </>
+        }
+      >
+        <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} what="queue" />
+        {!rxMo && (
+          <Link className="station-bar-btn" to="/giniflow/manager">
+            Board
+          </Link>
+        )}
+      </StationBar>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="dstats">

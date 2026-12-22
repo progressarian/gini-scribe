@@ -5,13 +5,26 @@ const pageOf = (scope) => (typeof scope.page === "function" ? scope.page() : sco
 export const fieldName = (label) =>
   label instanceof RegExp ? label : new RegExp(`^${escape(label)}(\\s|$)`);
 
-export async function pickOption(scope, label, option) {
-  await scope.getByRole("button", { name: fieldName(label) }).click();
-  await pageOf(scope)
-    .locator("[data-popover-layer]")
-    .last()
+const openList = (control) => control.page().locator("[data-popover-layer]").last();
+
+export async function chooseOption(control, option) {
+  await control.click();
+  await openList(control)
     .getByRole("option", { name: option, exact: typeof option === "string" })
     .click();
+}
+
+export async function optionTexts(control) {
+  await control.click();
+  const options = openList(control).getByRole("option");
+  await options.first().waitFor();
+  const texts = await options.allTextContents();
+  await control.click();
+  return texts;
+}
+
+export async function pickOption(scope, label, option) {
+  await chooseOption(scope.getByRole("button", { name: fieldName(label) }), option);
 }
 
 const MONTHS = [

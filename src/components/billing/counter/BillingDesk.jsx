@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router-dom";
 import {
   useCounterPatients,
-  useDeposit,
   useDiscardBillEdit,
   useDiscardDraft,
   useOpenDraft,
@@ -18,6 +17,8 @@ import {
 import PatientList, { counterRows } from "./PatientList";
 import PatientHeader, { BillOpening } from "./PatientHeader";
 import PreviousBills from "./PreviousBills";
+import PatientBillsView from "./PatientBillsView";
+import OtherPatients from "./OtherPatients";
 import AllBillsFinal from "./AllBillsFinal";
 import BillLinesTable from "./BillLinesTable";
 import PaidAtReception from "./PaidAtReception";
@@ -246,28 +247,6 @@ function useLeaveGuard(bill) {
   return { dialog, adopt, followReread, release };
 }
 
-function DepositOnly({ patientId }) {
-  const { data } = useDeposit(patientId);
-  const [open, setOpen] = useState(true);
-  return (
-    <div className="bc-depositonly">
-      <div className="bc-empty">
-        <strong>{data?.patient?.name ?? "This patient"}</strong>
-        {data?.patient?.file_no ? `${data.patient.file_no} · ` : ""}No visit on the floor today, so
-        there is no bill to open. Their deposit is below.
-      </div>
-      <DepositPanel
-        key={`deposit-${patientId}`}
-        patientId={patientId}
-        patientName={data?.patient?.name}
-        patientFileNo={data?.patient?.file_no}
-        open={open}
-        onToggle={() => setOpen((was) => !was)}
-      />
-    </div>
-  );
-}
-
 function Panel({ tab, children }) {
   return (
     <div className="bc-panel" role="tabpanel" id={tab.panelId} aria-labelledby={tab.tabId}>
@@ -326,6 +305,10 @@ export default function BillingDesk({
     error: listError,
     refetch: reloadList,
   } = useCounterPatients(debounced.trim(), { date });
+  const { data: wholeDay } = useCounterPatients("", {
+    date,
+    enabled: Boolean(patientId) && !visitId && !billId,
+  });
   const pastDay = Boolean(date) && data?.isToday === false;
   const openDraft = useOpenDraft();
   const reread = useRereadBill();
@@ -339,6 +322,7 @@ export default function BillingDesk({
   const { data: schemes } = usePatientSchemeList();
 
   const rows = useMemo(() => counterRows(data), [data]);
+  const dayRows = useMemo(() => counterRows(wholeDay), [wholeDay]);
   const shownFeeChanges = useMemo(() => {
     const q = debounced.trim().toLowerCase();
     if (q.length < 2) return feeChanges;
@@ -365,6 +349,12 @@ export default function BillingDesk({
     setListOpen(false);
     if (id && id === visitId && !billId) setFresh((n) => n + 1);
     onOpen(id ? { visit: id } : {});
+  };
+
+  const pickPatient = (id) => {
+    setDuePatient(null);
+    setListOpen(false);
+    onOpen({ patient: id });
   };
 
   const openEarlier = (earlierBill) => {
@@ -400,9 +390,9 @@ export default function BillingDesk({
 
   useEffect(() => {
     if (!patientId || visitId) return;
-    const match = rows.find((row) => String(row.patientId) === patientId);
+    const match = dayRows.find((row) => String(row.patientId) === patientId);
     if (match) onOpen({ visit: match.visitId }, { replace: true });
-  }, [patientId, visitId, rows, onOpen]);
+  }, [patientId, visitId, dayRows, onOpen]);
 
   useEffect(() => {
     const wanted = billId ? `bill:${billId}` : visitId ? `visit:${visitId}:${fresh}` : "";
@@ -486,9 +476,8 @@ export default function BillingDesk({
     Boolean(patientId) &&
     !visitId &&
     !billId &&
-    !isLoading &&
-    !debounced.trim() &&
-    !rows.some((row) => String(row.patientId) === patientId);
+    Boolean(wholeDay) &&
+    !dayRows.some((row) => String(row.patientId) === patientId);
   const showList = tab === DESK_TABS.bill.key;
 
   return (
@@ -527,7 +516,8 @@ export default function BillingDesk({
                 className="bc-list__search"
                 type="search"
                 value={search}
-                placeholder="Search name, file no, phone…"
+                placeholder="Name, file no, ref no or phone"
+                title="Search any patient by name, file no, ref no or phone"
                 aria-label={pastDay ? "Search this day's patients" : "Search today's patients"}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -557,7 +547,18 @@ export default function BillingDesk({
                 onPick={pick}
                 feeChanges={shownFeeChanges}
                 feeFocus={feeFocus}
-              />
+              >
+                <OtherPatients
+                  query={debounced}
+                  ready={
+                    listFailed ||
+                    (data?.query === debounced.trim() && (!date || data.date === date))
+                  }
+                  listedIds={rows.map((row) => row.patientId)}
+                  patientId={patientId}
+                  onPick={pickPatient}
+                />
+              </PatientList>
             </div>
           </aside>
 
@@ -569,7 +570,14 @@ export default function BillingDesk({
         <div className="bc-detail">
           {tab === DESK_TABS.bill.key && (
             <Panel tab={DESK_TABS.bill}>
-              {missing && <DepositOnly patientId={Number(patientId)} />}
+              {missing && (
+                <PatientBillsView
+                  key={patientId}
+                  patientId={Number(patientId)}
+                  pastDay={pastDay}
+                  onOpenBill={takePaymentOn}
+                />
+              )}
               {!visitId && !billId && !missing && (
                 <div className="bc-empty">
                   <strong>No patient chosen</strong>

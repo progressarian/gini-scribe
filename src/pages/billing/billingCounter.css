@@ -83,6 +83,12 @@
   color: var(--ink3);
   background: var(--white);
 }
+.gf .bc-others {
+  border-top: 1px solid var(--bd);
+}
+.gf .bc-others .bc-group {
+  margin: 0;
+}
 .gf .bc-list__empty {
   padding: 8px 14px 12px;
   font-size: 12px;
@@ -2519,7 +2525,6 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
   align-items: center;
   gap: 4px;
 }
-.gf .bc-ldisc__kind,
 .gf .bc-ldisc__value {
   font: inherit;
   font-size: 12px;
@@ -2530,14 +2535,10 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
   border: 1px solid var(--bd2);
   border-radius: 6px;
 }
-.gf .bc-ldisc__kind {
-  width: 40px;
-}
 .gf .bc-ldisc__value {
   width: 64px;
   text-align: right;
 }
-.gf .bc-ldisc__kind:focus-visible,
 .gf .bc-ldisc__value:focus-visible {
   outline: 2px solid var(--tl);
   outline-offset: 1px;
@@ -3132,17 +3133,9 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   gap: 6px;
   min-width: 0;
 }
-.gf .bc-date__input {
+.gf .bc-date__field {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--white);
-  border: 1px solid var(--bd);
-  border-radius: 8px;
 }
 .gf .bc-date__step {
   display: inline-flex;
@@ -3164,7 +3157,6 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.gf .bc-date__input:focus-visible,
 .gf .bc-date__step:focus-visible {
   outline: none;
   border-color: var(--tl);
@@ -3183,6 +3175,15 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   background: var(--amb-l);
   color: var(--ink);
   font-size: 13px;
+}
+.gf .bc-viewday__text {
+  flex: 1;
+  min-width: 0;
+}
+.gf .bc-viewday__hint {
+  display: block;
+  font-size: 11px;
+  color: var(--ink2);
 }
 .gf .bc-pay__olddate {
   border-left: 3px solid var(--amb);
@@ -3209,7 +3210,7 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 }
 
 .gf .rc-desk__tabs {
-  padding: 8px 12px 6px;
+  padding: 8px max(12px, calc((100% - 1480px) / 2 + 12px));
 }
 .gf .bc-list__head {
   gap: 8px;
@@ -3296,7 +3297,7 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   max-width: 100%;
 }
 .gf .bc-refunds__filters .bc-refunds__date {
-  width: 140px;
+  width: 152px;
 }
 .gf .bc-refunds .bc-card > .bc-card__title {
   margin-bottom: 0;
@@ -3762,4 +3763,51 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
     padding: 8px 0 0;
     border-top: 0;
   }
+}
+
+.bc-dd,
+.bc-dd .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+}
+.bc-dd .doc-dd__btn {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.gf .bc-dd .doc-dd__btn {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--white);
+  border-color: var(--bd2);
+  border-radius: 6px;
+}
+.gf .bc-pay__fields .bc-dd .doc-dd__btn {
+  font-size: 13px;
+  border-radius: 8px;
+}
+.bc-dd .doc-dd__btn:focus-visible,
+.bc-dd .doc-dd__btn[aria-expanded="true"] {
+  outline: none;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+}
+.bc-dd .doc-dd__btn[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+.gf .bc-dd.bc-ldisc__kind {
+  width: 46px;
+}
+.gf .bc-ldisc__kind .doc-dd__btn {
+  height: 26px;
+  gap: 2px;
+  padding: 0 5px;
 }

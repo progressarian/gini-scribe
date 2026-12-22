@@ -6,6 +6,7 @@ import { writeAudit } from "./audit.js";
 import { DRAWER_MODE, refreshClosedDrawer, shiftHoldingPayment, TAKE_MODES } from "./cashShifts.js";
 import { auditFields } from "./common.js";
 import { cleanPaidMode } from "./paymentMode.js";
+import { renumberReceipt } from "./receiptNumber.js";
 import { httpError, inTransaction } from "./transaction.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,6 +83,7 @@ export async function correctPaymentMode(paymentId, input, ctx, db = pool) {
     if (unchanged(before.mode, before, wanted)) {
       throw httpError(400, "That is already the payment's mode and reference");
     }
+    const receiptNo = await renumberReceipt(client, before, before.bill_no, wanted.mode);
     const { rows: updated } = await client.query(
       `UPDATE payments SET mode = $2, reference = $3, upi_app = $5, updated_at = NOW(),
                            updated_by = $4
@@ -94,11 +96,17 @@ export async function correctPaymentMode(paymentId, input, ctx, db = pool) {
       entity: "payments",
       entityId: id,
       action: "update",
-      before: { mode: before.mode, reference: before.reference, upi_app: before.upi_app },
+      before: {
+        mode: before.mode,
+        reference: before.reference,
+        upi_app: before.upi_app,
+        receipt_no: before.receipt_no,
+      },
       after: {
         mode: wanted.mode,
         reference: wanted.reference,
         upi_app: wanted.upi_app,
+        receipt_no: receiptNo,
         reason: wanted.reason,
       },
       ...auditFields(ctx),

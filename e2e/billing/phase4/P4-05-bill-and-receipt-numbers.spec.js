@@ -13,7 +13,7 @@ const failure = (promise) => promise.then(() => null).catch((e) => e);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ids = {};
 
-const FYS = ["2035-36", "2036-37", "2037-38", "2044-45", "2045-46"];
+const FYS = ["2035-36", "2036-37", "2037-38", "2038-39", "2044-45", "2045-46"];
 
 const refused = async (promise, status, message, label) => {
   const error = await failure(promise);
@@ -88,35 +88,37 @@ test.describe.serial("P4-05 bill and receipt numbers", () => {
   });
 
   test("1. the financial year runs April to March", async () => {
-    await seed("MAIN", "2035-36", "A/35-36/", 4, 1);
-    await seed("MAIN", "2036-37", "B/36-37/", 6, 1);
+    await seed("MAIN", "2035-36", "A", 4, 1);
+    await seed("MAIN", "2036-37", "B", 6, 1);
     const last = await issue("MAIN", "2036-03-31");
     const first = await issue("MAIN", "2036-04-01");
-    expect(last).toMatchObject({ series: "MAIN", fy: "2035-36", number: "A/35-36/0001", no: 1 });
-    expect(first).toMatchObject({ series: "MAIN", fy: "2036-37", number: "B/36-37/000001" });
+    expect(last).toMatchObject({ series: "MAIN", fy: "2035-36", number: "A/3536-0001", no: 1 });
+    expect(first).toMatchObject({ series: "MAIN", fy: "2036-37", number: "B/3637-000001" });
     expect(series.financialYear("2036-03-31")).toBe("2035-36");
   });
 
-  test("2. the number takes its shape from the prefix and width, and next_no advances", async () => {
+  test("2. a bill number is prefix/year code-number at the set width, and next_no advances", async () => {
     expect(await nextNo("MAIN", "2035-36")).toBe(2);
     const second = await issue("MAIN", "2035-06-01");
     const third = await issue("MAIN", "2035-12-01");
-    expect([second.number, third.number]).toEqual(["A/35-36/0002", "A/35-36/0003"]);
+    expect([second.number, third.number]).toEqual(["A/3536-0002", "A/3536-0003"]);
     expect(await nextNo("MAIN", "2035-36")).toBe(4);
-    await seed("MAIN", "2035-36", "A/35-36/", 4, 9999);
-    expect((await issue("MAIN", "2035-12-01")).number).toBe("A/35-36/9999");
+    await seed("MAIN", "2035-36", "A", 4, 9999);
+    expect((await issue("MAIN", "2035-12-01")).number).toBe("A/3536-9999");
     await refused(issue("MAIN", "2035-12-01"), 409, /used every 4-digit number/);
-    await seed("MAIN", "2035-36", "A/35-36/", 4, 4);
+    await seed("MAIN", "2035-36", "A", 4, 4);
   });
 
-  test("3. with no series row for that year it asks the admin to set one", async () => {
-    const error = await refused(
-      issue("MAIN", "2038-09-01"),
-      409,
-      /^Ask the admin to set the bill series for 2038-39$/,
-    );
-    expect(error).toMatchObject({ series: "MAIN", fy: "2038-39" });
-    await refused(issue("RCPT", "2038-09-01"), 409, /for 2038-39/);
+  test("3. a new year carries the bill and deposit series forward from 1, with the same prefix", async () => {
+    expect(await issue("MAIN", "2038-09-01")).toMatchObject({
+      series: "MAIN",
+      fy: "2038-39",
+      number: "B/3839-000001",
+      no: 1,
+    });
+    expect((await issue("MAIN", "2038-09-02")).number).toBe("B/3839-000002");
+    expect((await issue("RCPT", "2038-09-01")).number).toMatch(/^DEP\/3839-0*1$/);
+    await refused(issue("PH", "2038-09-01"), 409, /pharmacy bill number series \(PH\) for 2038-39/);
   });
 
   test("4. two finalises at the same time get consecutive numbers with no gap", async () => {
@@ -163,15 +165,15 @@ test.describe.serial("P4-05 bill and receipt numbers", () => {
     expect((await issue("MAIN", "2035-06-01")).no).toBe(start);
   });
 
-  test("6. receipts are numbered in their own series", async () => {
+  test("6. deposit receipts are numbered DEP in their own series", async () => {
     await seed("RCPT", "2035-36", "R/35-36/", 3, 1);
     const billNo = await nextNo("MAIN", "2035-36");
     const receipt = await issue("RCPT", "2035-08-01");
-    expect(receipt).toMatchObject({ series: "RCPT", fy: "2035-36", number: "R/35-36/001", no: 1 });
+    expect(receipt).toMatchObject({ series: "RCPT", fy: "2035-36", number: "DEP/3536-001", no: 1 });
     expect(await nextNo("MAIN", "2035-36"), "the bill series is untouched").toBe(billNo);
-    expect((await issue("RCPT", "2035-08-01")).number).toBe("R/35-36/002");
+    expect((await issue("RCPT", "2035-08-01")).number).toBe("DEP/3536-002");
     expect((await issue("MAIN", "2035-08-01")).number).toBe(
-      `A/35-36/${String(billNo).padStart(4, "0")}`,
+      `A/3536-${String(billNo).padStart(4, "0")}`,
     );
   });
 
@@ -189,45 +191,32 @@ test.describe.serial("P4-05 bill and receipt numbers", () => {
     await refused(issue("MAIN", "01-06-2035"), 400, /must look like 2026-04-01/);
   });
 
-  test("8. once a bill is numbered, that year's prefix and width are fixed", async () => {
-    await seed("MAIN", "2037-38", "C/37-38/", 6, 1);
-    const free = await series.saveSeries(
-      { series: "MAIN", fy: "2037-38", prefix: "D/37-38/", number_width: 5 },
-      ctx,
-      db,
-    );
-    expect(free).toMatchObject({ prefix: "D/37-38/", number_width: 5 });
+  test("8. the bill prefix and width can change mid-year, but the next number only goes up", async () => {
+    await seed("MAIN", "2037-38", "C", 6, 1);
     const issued = await issue("MAIN", "2037-07-01");
+    expect(issued.number).toBe("C/3738-000001");
     await addBill(issued.number, "2037-38");
     expect(await series.hasIssuedNumber("MAIN", "2037-38", db)).toBe(true);
-    await refused(
-      series.saveSeries({ series: "MAIN", fy: "2037-38", prefix: "E/" }, ctx, db),
-      409,
-      /already been issued for 2037-38, so the prefix can't change/,
-    );
-    await refused(
-      series.saveSeries({ series: "MAIN", fy: "2037-38", number_width: 8 }, ctx, db),
-      409,
-      /so the number of digits can't change/,
-    );
-    const raised = await series.saveSeries(
-      { series: "MAIN", fy: "2037-38", next_no: 500 },
+    const renamed = await series.saveSeries(
+      { series: "MAIN", fy: "2037-38", prefix: "OPD/", number_width: 5, next_no: 13961 },
       ctx,
       db,
     );
-    expect(raised, "raising the next number stays allowed").toMatchObject({ next_no: 500 });
-    const same = await series.saveSeries(
-      { series: "MAIN", fy: "2037-38", prefix: "D/37-38/", next_no: 600 },
-      ctx,
-      db,
-    );
-    expect(same, "resending the same prefix is not a change").toMatchObject({
-      prefix: "D/37-38/",
-      next_no: 600,
+    expect(renamed).toMatchObject({
+      prefix: "OPD",
+      number_width: 5,
+      next_no: 13961,
+      next_number: "OPD/3738-13961",
     });
+    expect((await issue("MAIN", "2037-08-01")).number).toBe("OPD/3738-13961");
+    await refused(
+      series.saveSeries({ series: "MAIN", fy: "2037-38", next_no: 500 }, ctx, db),
+      409,
+      /can only go up/,
+    );
   });
 
-  test("9. a receipt locks its own year, and each series is judged on its own", async () => {
+  test("9. deposit numbers stay DEP, and each series is judged on its own", async () => {
     await seed("RCPT", "2037-38", "S/37-38/", 6, 1);
     const widened = await series.saveSeries(
       { series: "RCPT", fy: "2037-38", number_width: 7 },
@@ -249,10 +238,13 @@ test.describe.serial("P4-05 bill and receipt numbers", () => {
       await series.hasIssuedNumber("RCPT", "2036-37", db),
       "a September receipt belongs to the year that started that April",
     ).toBe(false);
-    await refused(
-      series.saveSeries({ series: "RCPT", fy: "2037-38", prefix: "T/" }, ctx, db),
-      409,
-      /RCPT numbers have already been issued for 2037-38/,
+    const renamed = await series.saveSeries(
+      { series: "RCPT", fy: "2037-38", prefix: "T/" },
+      ctx,
+      db,
+    );
+    expect(renamed.next_number, "a deposit is always DEP, whatever the stored prefix").toMatch(
+      /^DEP\/3738-/,
     );
     const raised = await series.saveSeries(
       { series: "RCPT", fy: "2037-38", next_no: 900 },

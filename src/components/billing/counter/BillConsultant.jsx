@@ -4,6 +4,7 @@ import { useChangeToLabOnly } from "../../../queries/hooks/useGiniflowJourney";
 import { toast } from "../../../stores/uiStore";
 import { labOnlyNote } from "../../giniflow/LabOnlyDialog";
 import { errorOf } from "../format";
+import { CounterSelectField } from "./CounterSelect";
 
 const hasConsultation = (bill) =>
   (bill.lines || []).some((line) => line.is_live && line.item_kind === "consultation");
@@ -58,6 +59,17 @@ export default function BillConsultant({ bill, onBill }) {
     ...(options?.hospital_admin ? [options.hospital_admin] : []),
   ];
   const value = picked ?? current;
+  const inGroup = (group) => (doctor) => ({ value: doctor.id, label: doctor.name, group });
+  const consultantOptions = [
+    ...(current && !listed.some((d) => String(d.id) === current)
+      ? [{ value: current, label: bill.consultant.name }]
+      : []),
+    ...(options?.today || []).map(inGroup("Booked today")),
+    ...(options?.others || []).map(inGroup("Other consultants")),
+    ...(options?.hospital_admin
+      ? [{ value: options.hospital_admin.id, label: "Hospital Admin (tests only)" }]
+      : []),
+  ];
   const hint = changeHint(bill, picked ? Number(picked) : null, options);
   const offersLabOnly =
     options?.can_become_lab_only &&
@@ -89,41 +101,14 @@ export default function BillConsultant({ bill, onBill }) {
 
   return (
     <form className="bc-head__row" onSubmit={save}>
-      <label className="bc-field">
-        <span className="bc-field__lbl">Consultant</span>
-        <select
-          className="bc-field__in"
-          value={value}
-          disabled={isLoading || saving}
-          onChange={(e) => setPicked(e.target.value === current ? null : e.target.value)}
-        >
-          {!current && <option value="">Choose a consultant</option>}
-          {current && !listed.some((d) => String(d.id) === current) && (
-            <option value={current}>{bill.consultant.name}</option>
-          )}
-          {options?.today?.length > 0 && (
-            <optgroup label="Booked today">
-              {options.today.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {options?.others?.length > 0 && (
-            <optgroup label="Other consultants">
-              {options.others.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {options?.hospital_admin && (
-            <option value={options.hospital_admin.id}>Hospital Admin (tests only)</option>
-          )}
-        </select>
-      </label>
+      <CounterSelectField
+        label="Consultant"
+        placeholder="Choose a consultant"
+        value={value}
+        options={consultantOptions}
+        disabled={isLoading || saving}
+        onChange={(next) => setPicked(next === current ? null : next)}
+      />
       <button
         type="submit"
         className="st-btn st-btn-grn"

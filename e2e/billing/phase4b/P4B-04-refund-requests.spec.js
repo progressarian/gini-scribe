@@ -25,7 +25,7 @@ const tag = newTag();
 let ids;
 
 const seriesNext = () =>
-  one(`SELECT next_no::int AS n FROM bill_series WHERE series = 'CN' AND fy = $1`, [ids.fy]);
+  one(`SELECT count(*)::int AS n FROM bills WHERE original_bill_id = $1`, [ids.bill.id]);
 
 test.describe.serial("P4B-04 refund requests: ask and approve", () => {
   test.beforeAll(async () => {
@@ -137,6 +137,7 @@ test.describe.serial("P4B-04 refund requests: ask and approve", () => {
       { mode: "upi", amount: approved.credit_note.refund.due },
     ]);
     expect((await seriesNext()).n).toBe(before.n + 1);
+    expect(approved.credit_note.bill_no).toBe(`${ids.bill.bill_no}-CN`);
     expect(await auditActions("billing_requests", ids.request.id)).toEqual(["create", "approve"]);
     await refused(
       requests.approveRequest(ids.request.id, {}, admin, db),
@@ -193,6 +194,9 @@ test.describe.serial("P4B-04 refund requests: ask and approve", () => {
     expect(stored).toMatchObject({ status: "pending", credit_note_id: null });
     expect((await seriesNext()).n).toBe(before.n);
     const approved = await requests.approveRequest(ids.again.id, {}, admin, db);
+    expect(approved.credit_note.bill_no, "a second credit note on the same bill").toBe(
+      `${ids.bill.bill_no}-CN-2`,
+    );
     expect(approved.refund.approved_mode).toBe("as_paid");
     expect(approved.refund.mode_reason).toBeNull();
     expect(approved.credit_note.refund.legs).toEqual([

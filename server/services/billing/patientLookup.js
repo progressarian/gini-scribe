@@ -1,0 +1,58 @@
+import pool from "../../config/db.js";
+import { toLocal10 } from "../../../shared/phone.js";
+import { patientSearchCondition } from "../patientSearch.js";
+import { listPatientBills } from "./bills.js";
+import { httpError } from "./transaction.js";
+
+const RESULTS_MAX = 20;
+const PHONE_TEXT = /^\+?[\d\s()-]{10,}$/;
+
+const shapePatient = (row) => ({
+  id: row.id,
+  name: row.name,
+  file_no: row.file_no,
+  ref_no: row.ref_no,
+  phone: row.phone,
+  age: row.age,
+  sex: row.sex,
+});
+
+const searchText = (q) => {
+  const text = String(q ?? "").trim();
+  if (!PHONE_TEXT.test(text)) return text;
+  return toLocal10(text);
+};
+
+export async function searchCounterPatients(q, db = pool) {
+  const match = await patientSearchCondition(searchText(q));
+  if (!match) return { patients: [], more: false };
+  const { rows } = await db.query(
+    `SELECT p.id, p.name, p.file_no, p.ref_no, p.phone, p.age, p.sex,
+            (SELECT MAX(v.visit_date)::text FROM giniflow_visits v WHERE v.patient_id = p.id)
+              AS last_visit
+       FROM patients p
+      WHERE ${match.sql} AND NOT COALESCE(p.is_blocked, FALSE)
+      ORDER BY last_visit DESC NULLS LAST, p.name, p.id
+      LIMIT ${RESULTS_MAX + 1}`,
+    match.params,
+  );
+  return {
+    patients: rows
+      .slice(0, RESULTS_MAX)
+      .map((row) => ({ ...shapePatient(row), last_visit: row.last_visit })),
+    more: rows.length > RESULTS_MAX,
+  };
+}
+
+export async function patientBills(patientId, db = pool) {
+  const id = Number(patientId);
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+    throw httpError(400, "That patient could not be found");
+  }
+  const { rows } = await db.query(
+    `SELECT id, name, file_no, ref_no, phone, age, sex FROM patients WHERE id = $1`,
+    [id],
+  );
+  if (!rows.length) throw httpError(404, "That patient could not be found");
+  return { patient: shapePatient(rows[0]), bills: await listPatientBills(id, db) };
+}

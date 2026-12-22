@@ -12,6 +12,7 @@ import { cardBalanceText } from "./MembershipBox";
 import MembershipCardEdit from "./MembershipCardEdit";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
+import { CounterSelectField } from "./CounterSelect";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 const STATUS_BADGE = { active: "b-grn", exhausted: "b-amb", cancelled: "b-red" };
@@ -76,21 +77,12 @@ function DietitianForm({ card }) {
           {card.dietitian_left} of {card.dietitian_total} left
         </span>
       </h4>
-      <label className="bc-field" htmlFor={`${id}-who`}>
-        <span className="bc-field__lbl">Who saw the dietitian</span>
-        <select
-          id={`${id}-who`}
-          className="bc-field__in"
-          value={who}
-          onChange={(e) => setWho(e.target.value)}
-        >
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CounterSelectField
+        label="Who saw the dietitian"
+        value={who}
+        options={people.map((person) => ({ value: person.id, label: person.label }))}
+        onChange={setWho}
+      />
       <label className="bc-field" htmlFor={`${id}-note`}>
         <span className="bc-field__lbl">
           Note <span aria-hidden="true">*</span>

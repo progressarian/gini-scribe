@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   useTriageDay,
   useTriageStaff,
@@ -9,7 +9,9 @@ import {
 } from "../../queries/hooks/useGiniflowTriage";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import usePatientStore from "../../stores/patientStore.js";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { ListFilter } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
 import PipelineBar from "./triage/PipelineBar";
 import TriageColumn from "./triage/TriageColumn";
 import AssignMenu, { rxMosForDoctor } from "./triage/AssignMenu";
@@ -217,21 +219,16 @@ export default function TriageBoardPage() {
 
   return (
     <div className="gf gf-triage">
-      <div className="rail">
-        <div className="rl">Gini Flow</div>
-        <div className="rsep" />
-        <span className="rail-title">Triage</span>
-        <LiveBadge live={live} />
-        <span className="rail-date-label">{longDate(date)}</span>
-        <div className="rr">
-          <a className="rbtn" href="/giniflow/stations">
-            Stations
-          </a>
-          <a className="rbtn" href="/giniflow/manager">
-            Floor board
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={ListFilter} size={16} />}
+        title="Triage"
+        sub={longDate(date)}
+        live={live}
+      >
+        <Link className="station-bar-btn" to="/giniflow/manager">
+          Floor board
+        </Link>
+      </StationBar>
 
       <div className="tri-main">
         <div className="tri-head">

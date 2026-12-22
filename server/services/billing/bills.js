@@ -5,6 +5,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { decryptAadhaarFull, encryptAadhaar } from "../../utils/aadhaarCrypt.js";
 import { writeAudit, writeAuditMany } from "./audit.js";
 import { nextNumber, seriesFor } from "./billNumber.js";
+import { numberBillReceipts } from "./receiptNumber.js";
 import { addsConsultation, getSettings } from "./billingSettings.js";
 import {
   announceUsed,
@@ -1019,12 +1020,9 @@ export async function readBill(billId, db = pool) {
   });
 }
 
-export async function listVisitBills(visitId, db = pool) {
-  const id = cleanUuid(visitId, "visit");
-  const { rows } = await db.query(
-    `SELECT ${BILL_COLUMNS} FROM bills WHERE visit_id = $1 ORDER BY created_at, id`,
-    [id],
-  );
+const PATIENT_BILLS_MAX = 30;
+
+async function shapeListedBills(db, rows) {
   const clearedOn = await claimClearedOn(db, rows);
   const bills = [];
   for (const row of rows) {
@@ -1042,6 +1040,27 @@ export async function listVisitBills(visitId, db = pool) {
     );
   }
   return bills;
+}
+
+export async function listVisitBills(visitId, db = pool) {
+  const id = cleanUuid(visitId, "visit");
+  const { rows } = await db.query(
+    `SELECT ${BILL_COLUMNS} FROM bills WHERE visit_id = $1 ORDER BY created_at, id`,
+    [id],
+  );
+  return shapeListedBills(db, rows);
+}
+
+export async function listPatientBills(patientId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT ${BILL_COLUMNS} FROM bills
+      WHERE patient_id = $1 AND bill_type = 'invoice'
+        AND (status <> 'draft' OR saved_at IS NOT NULL OR paid_amount > 0)
+      ORDER BY bill_date DESC, created_at DESC, id
+      LIMIT ${PATIENT_BILLS_MAX}`,
+    [patientId],
+  );
+  return shapeListedBills(db, rows);
 }
 
 async function itemRow(client, itemId) {
@@ -2482,6 +2501,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
       ],
     );
     await syncMemberships(client, bill.id, ctx);
+    await numberBillReceipts(client, rows[0], ctx);
     await settleTestOrders(client, rows[0], ctx);
     await syncLabSteps(client, rows[0].visit_id);
     await writeAudit(client, {

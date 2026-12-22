@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
+import { PREPAID_LABEL } from "../../../shared/billingVocab.js";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "./p4-bills-fixture.mjs";
 
@@ -387,7 +389,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill).toContainText("from the last visit");
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,250");
 
-    await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
+    await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     await bill.getByRole("radio", { name: "Card" }).check();
@@ -597,14 +599,14 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill).toContainText("from the last visit");
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,250");
 
-    await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
+    await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     await bill.getByRole("radio", { name: "Split" }).check();
     const split = bill.getByRole("group", { name: "Split payment" });
     await expect(bill.getByRole("alert")).toHaveText("Choose how part 1 was paid.");
-    await split.getByLabel("Part 1 paid by").selectOption("card");
-    await split.getByLabel("Part 2 paid by").selectOption("upi");
+    await chooseOption(split.getByLabel("Part 1 paid by"), "Card");
+    await chooseOption(split.getByLabel("Part 2 paid by"), "UPI");
     await split.getByLabel("Part 1 reference").fill(`SC-${tag}`);
     await split.getByLabel("Part 2 amount").fill("400");
     await expect(split.getByLabel("Part 1 amount")).toHaveValue("1600");
@@ -719,7 +721,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill).toContainText("from the last visit");
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,250");
 
-    await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
+    await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     const press = panel.getByRole("button", { name: "Check in & collect ₹2,000" });
@@ -737,12 +739,12 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
         .filter({ hasText: name })
         .getByRole("button", { name: "✓ Arrived" })
         .click();
-      await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
+      await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
       await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
       await bill.getByRole("radio", { name: "Split" }).check();
       const split = bill.getByRole("group", { name: "Split payment" });
-      await split.getByLabel("Part 1 paid by").selectOption("cash");
-      await split.getByLabel("Part 2 paid by").selectOption("upi");
+      await chooseOption(split.getByLabel("Part 1 paid by"), "Cash");
+      await chooseOption(split.getByLabel("Part 2 paid by"), "UPI");
       await split.getByLabel("Part 1 amount").fill("1200");
       await split.getByLabel("Part 2 amount").fill("800");
       await split.getByLabel("Part 2 reference").fill(`CU-${tag}`);
@@ -907,7 +909,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill).toContainText("from the last visit");
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,250");
 
-    await bill.getByLabel(/^How HbA1c .* is paid$/).selectOption("prepaid");
+    await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
     await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
     await expect(bill.getByRole("row", { name: /To collect now/ })).toContainText("₹2,000");
     await bill.getByRole("button", { name: /^Remove Consultation/ }).click();

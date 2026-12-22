@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
-import { financialYearOf } from "../../../shared/billingVocab.js";
+import { financialYearCode, financialYearOf } from "../../../shared/billingVocab.js";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const TAX = `P133_${tag}`;
@@ -381,21 +381,17 @@ test.describe.serial("P1-33 billing settings page", () => {
     await table.getByLabel("Bills prefix", { exact: true }).fill(`GH/${tag}/`);
     await table.getByLabel("Bills digits", { exact: true }).fill("5");
     await table.getByLabel("Bills next number", { exact: true }).fill("41");
-    await expect(bills).toContainText(`GH/${tag}/00041`);
+    await expect(bills).toContainText(`GH/${tag}/${financialYearCode(saved.fy)}-00041`);
     await table.getByRole("button", { name: "Save Bills series", exact: true }).click();
     await expect(bills).not.toContainText("Not set up yet");
-    await table.getByLabel("Receipts prefix", { exact: true }).fill(`RC/${tag}/`);
-    await table.getByRole("button", { name: "Save Receipts series", exact: true }).click();
-    await expect(table.getByRole("row", { name: /^Receipts/ })).not.toContainText("Not set up yet");
 
     await gotoReady(page, "/settings/billing", () => card(page, "Bills"));
     const again = section(page, "Number series").getByRole("table", {
       name: `Number series ${saved.fy}`,
     });
-    await expect(again.getByLabel("Bills prefix", { exact: true })).toHaveValue(`GH/${tag}/`);
+    await expect(again.getByLabel("Bills prefix", { exact: true })).toHaveValue(`GH/${tag}`);
     await expect(again.getByLabel("Bills digits", { exact: true })).toHaveValue("5");
     await expect(again.getByLabel("Bills next number", { exact: true })).toHaveValue("41");
-    await expect(again.getByLabel("Receipts prefix", { exact: true })).toHaveValue(`RC/${tag}/`);
 
     await again.getByLabel("Bills next number", { exact: true }).fill("7");
     await again.getByRole("button", { name: "Save Bills series", exact: true }).click();
@@ -406,24 +402,19 @@ test.describe.serial("P1-33 billing settings page", () => {
       `SELECT series, fy, prefix, number_width, next_no::int FROM bill_series ORDER BY series`,
     );
     expect(rows.rows).toEqual([
-      { series: "MAIN", fy: saved.fy, prefix: `GH/${tag}/`, number_width: 5, next_no: 41 },
-      { series: "RCPT", fy: saved.fy, prefix: `RC/${tag}/`, number_width: 6, next_no: 1 },
+      { series: "MAIN", fy: saved.fy, prefix: `GH/${tag}`, number_width: 5, next_no: 41 },
     ]);
   });
 
-  test("6. next year's series can be set up ahead of April", async ({ page }) => {
+  test("6. only the Bills series is shown, with no financial year to pick", async ({ page }) => {
     await openSettings(page);
     const series = section(page, "Number series");
-    const start = Number(saved.fy.slice(0, 4)) + 1;
-    const next = `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
-    await series.getByLabel("Financial year", { exact: true }).selectOption(next);
-    const table = series.getByRole("table", { name: `Number series ${next}` });
-    await expect(table.getByRole("row", { name: /^Bills/ })).toContainText("Not set up yet");
-    await table.getByLabel("Bills prefix", { exact: true }).fill(`NX/${tag}/`);
-    await table.getByRole("button", { name: "Save Bills series", exact: true }).click();
-    await expect
-      .poll(async () => (await query(`SELECT prefix FROM bill_series WHERE fy = $1`, [next])).rows)
-      .toEqual([{ prefix: `NX/${tag}/` }]);
+    await expect(series.getByLabel("Financial year", { exact: true })).toHaveCount(0);
+    const table = series.getByRole("table", { name: `Number series ${saved.fy}` });
+    await expect(table.getByRole("row")).toHaveCount(2);
+    await expect(table.getByRole("row", { name: /^Bills/ })).toContainText(
+      `Adds /${financialYearCode(saved.fy)}- after the prefix`,
+    );
   });
 
   test("7. reception_admin can't open billing settings", async ({ page }) => {

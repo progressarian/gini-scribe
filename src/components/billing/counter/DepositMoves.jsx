@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import useAuthStore from "../../../stores/authStore";
-import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
+import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import {
   depositSlipPdfHref,
   useDepositPatientSearch,
@@ -14,6 +14,8 @@ import { errorOf, fromPaise, moneyTyped } from "../format";
 import { PAYMENT_MODE_LABEL } from "./lineText";
 import { readFile } from "./PatientHeader";
 import { PdfButton } from "./PdfViewer";
+import { CounterSelectField } from "./CounterSelect";
+import { optionsOf } from "../../pharmacy/Fields";
 
 const CONSENT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const REFERENCE_HINT = { card: "Card reversal slip no.", upi: "UPI transaction ID" };
@@ -460,20 +462,12 @@ function PayBack({ patient, available, openRefund, onDone }) {
         available={available}
         onChange={(amount) => setForm((was) => ({ ...was, amount }))}
       />
-      <label className="bc-field">
-        <span className="bc-field__lbl">Pay back by</span>
-        <select
-          className="bc-field__in"
-          value={form.mode}
-          onChange={(e) => setForm((was) => ({ ...was, mode: e.target.value }))}
-        >
-          {Object.entries(PAYMENT_MODE_LABEL).map(([mode, label]) => (
-            <option key={mode} value={mode}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CounterSelectField
+        label="Pay back by"
+        value={form.mode}
+        options={optionsOf(PAYMENT_MODE_LABEL)}
+        onChange={(mode) => setForm((was) => ({ ...was, mode }))}
+      />
       <label className="bc-field bc-deposit__note">
         <span className="bc-field__lbl">Reason *</span>
         <input
@@ -514,7 +508,11 @@ export default function DepositMoves({ patient, deposit }) {
   const [result, setResult] = useState(null);
   const available = deposit?.available ?? 0;
   const openRefund = deposit?.open_refund ?? null;
-  const shown = ACTIONS.filter((item) => !item.master || canMove);
+  const canRefund = hasCapability(role, REFUND_CAPABILITY);
+  const shown = ACTIONS.filter((item) =>
+    item.key === "pay_back" ? canRefund : !item.master || canMove,
+  );
+  if (!shown.length && !result) return null;
   if (!available && !openRefund && !result) return null;
 
   const done = (outcome) => {

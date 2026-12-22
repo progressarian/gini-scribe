@@ -3,6 +3,7 @@ import { useAddBillLine, useConsultationSuggestion } from "../../../queries/hook
 import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
 import FreeConsultationDialog from "./FreeConsultationDialog";
+import { CounterSelectField } from "./CounterSelect";
 
 const priceOf = (choice, needsCategory) =>
   needsCategory || choice.price === null ? null : fromPaise(choice.price);
@@ -75,21 +76,16 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
           Free
         </button>
         {choices.length > (suggested ? 1 : 0) && (
-          <label className="bc-field">
-            <span className="bc-field__lbl">Change doctor</span>
-            <select
-              className="bc-field__in"
-              value={chosen ? String(chosen.item_id) : ""}
-              onChange={(e) => setPicked(e.target.value)}
-            >
-              {!suggested && <option value="">Choose a doctor</option>}
-              {choices.map((choice) => (
-                <option key={choice.item_id} value={String(choice.item_id)}>
-                  {choiceText(choice, needsCategory)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CounterSelectField
+            label="Change doctor"
+            placeholder="Choose a doctor"
+            value={chosen ? chosen.item_id : ""}
+            options={choices.map((choice) => ({
+              value: choice.item_id,
+              label: choiceText(choice, needsCategory),
+            }))}
+            onChange={setPicked}
+          />
         )}
       </div>
       {error && !freeing && <div className="bc-err">{error}</div>}

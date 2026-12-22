@@ -70,9 +70,9 @@ test.describe.serial("P1-27 settings routes", () => {
     const created = await expectOk("put", `${S}/series`, {
       series: "main",
       fy: "2041-42",
-      prefix: "GAC/41-42/",
+      prefix: "OPD",
     });
-    expect(created).toMatchObject({ series: "MAIN", next_number: "GAC/41-42/000001" });
+    expect(created).toMatchObject({ series: "MAIN", next_number: "OPD/4142-000001" });
     await expectOk("put", `${S}/series`, { series: "MAIN", fy: "2041-42", next_no: 14413 });
     const lower = await call(api, "put", `${S}/series`, {
       series: "MAIN",
@@ -89,7 +89,7 @@ test.describe.serial("P1-27 settings routes", () => {
     expect(typo.body.error).toBe("Series must be one of: MAIN, RCPT, CN");
     const list = await expectOk("get", `${S}/series`);
     expect(list.find((s) => s.series === "MAIN" && s.fy === "2041-42").next_number).toBe(
-      "GAC/41-42/014413",
+      "OPD/4142-014413",
     );
   });
 

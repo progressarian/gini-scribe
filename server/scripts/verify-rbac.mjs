@@ -43,15 +43,15 @@ const ROUTE_CASES = [
   ["/api/ai/clinical-intelligence", "reception", false],
   ["/api/ai/complete", "obt", true],
   ["/api/ai/agent", "obt", false],
-  // Flow: the base any-of gate lets every flow role advance a visit...
-  ["/api/flow/visits/12/advance", "nurse", true],
+  // Flow: the base any-of gate lets every role holding a FLOW_* key advance a visit...
+  ["/api/flow/visits/12/advance", "nurse", false],
   ["/api/flow/visits/12/advance", "pharmacy", true],
   ["/api/flow/visits/12/advance", "reception", true],
   ["/api/flow/visits/12/advance", "obt", false],
   // ...while the narrower sub-prefixes stay owned by one part of the floor.
   ["/api/flow/checkin", "reception", true],
   ["/api/flow/checkin", "nurse", false],
-  ["/api/flow/queue/vitals", "nurse", true],
+  ["/api/flow/queue/vitals", "nurse", false],
   ["/api/flow/queue/vitals", "reception", true], // holds FLOW_COORDINATOR
   ["/api/flow/queue/vitals", "obt", false],
   ["/api/flow/queue/vitals_associate", "coordinator", true],

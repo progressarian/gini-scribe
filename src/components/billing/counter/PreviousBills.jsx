@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { billPdfHref, creditNotePdfHref } from "../../../queries/hooks/useBilling";
 import { fromPaise } from "../format";
+import { fmtDate } from "../../../utils/helpers";
 import { when } from "../importText";
 import { billStatusText } from "./lineText";
+import useAuthStore from "../../../stores/authStore";
+import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import RefundDialog from "./RefundDialog";
 import { PdfButton } from "./PdfViewer";
 
@@ -46,18 +49,28 @@ const isEmptyDraft = (b) =>
   b.totals.actual === 0 &&
   b.totals.paid === 0;
 
-export default function PreviousBills({ bills, onOpen }) {
+export const listedInvoices = (bills) =>
+  bills.filter((b) => b.bill_type !== "credit_note" && !isEmptyDraft(b));
+
+export default function PreviousBills({
+  bills,
+  onOpen,
+  title = "Earlier bills on this visit",
+  openDrafts = false,
+}) {
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const mayRefund = hasCapability(role, REFUND_CAPABILITY);
   const [refunding, setRefunding] = useState(null);
   const [showReplaced, setShowReplaced] = useState(false);
-  const invoices = bills.filter((b) => b.bill_type !== "credit_note" && !isEmptyDraft(b));
+  const invoices = listedInvoices(bills);
   const replaced = invoices.filter((b) => b.replaced_by_bill_id).length;
   const shown = showReplaced ? invoices : invoices.filter((b) => !b.replaced_by_bill_id);
   if (!invoices.length) return null;
 
   return (
-    <section className="bc-card" aria-label="Earlier bills on this visit">
+    <section className="bc-card" aria-label={title}>
       <h3 className="bc-card__title">
-        Earlier bills on this visit
+        {title}
         {replaced > 0 && (
           <button
             type="button"
@@ -92,6 +105,9 @@ export default function PreviousBills({ bills, onOpen }) {
                   {(b.finalised_at || b.cancelled_at) && (
                     <div className="bc-head__meta">{when(b.finalised_at || b.cancelled_at)}</div>
                   )}
+                  {openDrafts && b.status === "draft" && (
+                    <div className="bc-head__meta">{fmtDate(b.bill_date)}</div>
+                  )}
                   {b.editing && <span className="badge b-amb">Being edited</span>}
                   {!b.editing && b.revision_no > 0 && (
                     <span className="badge b-blu">Revision {b.revision_no}</span>
@@ -105,7 +121,7 @@ export default function PreviousBills({ bills, onOpen }) {
                 <td data-label="Patient pays">{fromPaise(b.totals.payable)}</td>
                 <td data-label="Paid">{fromPaise(b.totals.paid)}</td>
                 <td data-label="" className="bc-cell-actions">
-                  {onOpen && b.status !== "draft" && (
+                  {onOpen && (openDrafts || b.status !== "draft") && (
                     <button
                       type="button"
                       className="st-btn st-btn-g"
@@ -115,7 +131,8 @@ export default function PreviousBills({ bills, onOpen }) {
                       Open
                     </button>
                   )}
-                  {b.status === "final" &&
+                  {mayRefund &&
+                    b.status === "final" &&
                     !b.editing &&
                     b.credits?.request?.status !== "pending" && (
                       <button

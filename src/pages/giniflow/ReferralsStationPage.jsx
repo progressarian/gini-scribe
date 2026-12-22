@@ -10,7 +10,10 @@ import {
   useRecordResponse,
 } from "../../queries/hooks/useGiniflowReferrals";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import LiveBadge from "../../components/giniflow/LiveBadge";
+import { ArrowUpRight, Plus, X } from "lucide-react";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
+import SearchBox from "../../components/ui/SearchBox";
 import ReferralForm from "./referrals/ReferralForm";
 import ReferralCard from "./referrals/ReferralCard";
 import "../../styles/giniflow-station.css";
@@ -182,35 +185,33 @@ export default function ReferralsStationPage() {
 
   return (
     <div className="gf">
-      <div className="rail">
-        <div className="rl">Referrals</div>
-        <div className="rsep" />
-        <span className="rail-title">
-          {date ? `External referrals · ${longDay(date)}` : "Today's external referrals"}
-        </span>
-        <div className="rr">
-          <input
-            className="rail-search"
-            type="search"
-            value={search}
-            placeholder="Search name, file no, doctor…"
-            aria-label="Search referrals"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <StationDateFilter date={date} today={istDay} onDate={setDate} inline />
-          <LiveBadge live={live} className="tr-live" />
-          <button
-            type="button"
-            className={`rbtn grn${formOpen ? " act" : ""}`}
-            onClick={() => setFormOpen((v) => !v)}
-          >
-            {formOpen ? "✕ Close" : "+ New referral"}
-          </button>
-          <a className="rbtn" href="/giniflow/stations">
-            ← Stations
-          </a>
-        </div>
-      </div>
+      <StationBar
+        icon={<Ico as={ArrowUpRight} size={16} />}
+        title="Referrals"
+        sub={date ? `External referrals · ${longDay(date)}` : "Today's external referrals"}
+        live={live}
+        tools={
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label="Search referrals"
+              placeholder="Search name, file no, doctor…"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={istDay} onDate={setDate} inline />
+          </>
+        }
+      >
+        <button
+          type="button"
+          className="station-bar-btn station-bar-btn--primary"
+          aria-expanded={formOpen}
+          onClick={() => setFormOpen((v) => !v)}
+        >
+          <Ico as={formOpen ? X : Plus} /> {formOpen ? "Close" : "New referral"}
+        </button>
+      </StationBar>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">

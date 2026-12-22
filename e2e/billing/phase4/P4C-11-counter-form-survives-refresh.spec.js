@@ -15,6 +15,7 @@ import {
   tearDown,
 } from "./p4-bills-fixture.mjs";
 import { openAddItems } from "../../helpers/addItems.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const bills = await import("../../../server/services/billing/bills.js");
@@ -69,11 +70,11 @@ const everyStoredValue = (page) =>
 const settle = (page) => page.waitForTimeout(500);
 
 async function typeSplitPayment(page) {
-  await pad(page).getByLabel("Mode").selectOption("card");
+  await chooseOption(pad(page).getByLabel("Mode"), "Card");
   await pad(page).getByLabel("Amount").fill("300");
   await pad(page).getByLabel("Reference").fill(`CARD-${tag}`);
   await pad(page).getByRole("button", { name: "Split payment" }).click();
-  await pad(page).getByLabel("Mode").nth(1).selectOption("upi");
+  await chooseOption(pad(page).getByLabel("Mode").nth(1), "UPI");
   await pad(page).getByLabel("Amount").nth(1).fill("500");
   await pad(page).getByLabel("Reference").nth(1).fill(`UPI-${tag}`);
 }
@@ -169,7 +170,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await loginAs(page, "reception");
     await open(page, bill.visit);
 
-    await header(page).getByLabel("Category").selectOption(ids.pensioner);
+    await chooseOption(header(page).getByLabel("Category"), "Pensioner");
     await settle(page);
     await reload(page);
 
@@ -226,7 +227,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await typeSplitPayment(page);
     await pad(page).getByLabel("Pay later").check();
     await codeBox(page).getByLabel("Discount code", { exact: true }).fill(CODE);
-    await header(page).getByLabel("Category").selectOption(ids.pensioner);
+    await chooseOption(header(page).getByLabel("Category"), "Pensioner");
     await settle(page);
 
     await open(page, second.visit);
@@ -267,7 +268,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await typeSplitPayment(page);
     await pad(page).getByLabel("Pay later").check();
     await codeBox(page).getByLabel("Discount code", { exact: true }).fill(CODE);
-    await header(page).getByLabel("Category").selectOption(ids.pensioner);
+    await chooseOption(header(page).getByLabel("Category"), "Pensioner");
     await openAddItems(page);
     await page.getByRole("region", { name: "Add items" }).getByLabel("Search items").fill("zz");
     await settle(page);
@@ -307,7 +308,7 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     await loginAs(page, "reception");
     await open(page, bill.visit);
 
-    await pad(page).getByLabel("Mode").selectOption("upi");
+    await chooseOption(pad(page).getByLabel("Mode"), "UPI");
     await pad(page).getByLabel("Amount").fill("300");
     await pad(page).getByLabel("Reference").fill(`UPI-PAY-${tag}`);
     await settle(page);

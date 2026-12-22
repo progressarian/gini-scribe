@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { BILL_SERIES, STACKING_MODES } from "../../../shared/billingVocab.js";
+import { OPD_SETTINGS_SERIES, STACKING_MODES } from "../../../shared/billingVocab.js";
 import {
   useBillingSettings,
   useBillingTaxCodes,
@@ -32,7 +32,7 @@ const STACKING_LABEL = {
   best_only: "Only the best discount",
   per_rule: "Each rule's discount, one after another",
 };
-const SERIES_LABEL = { MAIN: "Bills", RCPT: "Receipts", CN: "Credit notes" };
+const SERIES_LABEL = { MAIN: "Bills" };
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const gstinTyped = (value) => value.toUpperCase().replace(/[^0-9A-Z]/g, "");
@@ -731,11 +731,12 @@ export default function BillingSettingsPage() {
           <CancelChargeCard settings={settings} />
           <TaxCodesCard onBlocked={setBlocked} />
           <SeriesCard
-            series={BILL_SERIES}
+            series={OPD_SETTINGS_SERIES}
             labels={SERIES_LABEL}
             useSeries={useBillSeries}
             useSave={useSaveBillSeries}
-            description="Bill, receipt and credit note numbers start again each financial year (April–March). Set up all three before the year starts — a refund can't be approved without a credit note series. The next number can only go up, so a number is never used twice."
+            pickYear={false}
+            description="Bill numbers take the financial year automatically, so a prefix of OPD gives OPD/2627-13961, and start again at 1 every April with the same prefix. A payment's receipt is its bill number and method (OPD/2627-13961-CASH) and a credit note is its bill number with CN (OPD/2627-13961-CN). The next number can only go up, so a number is never used twice."
           />
         </div>
       )}

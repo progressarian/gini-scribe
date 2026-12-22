@@ -3,6 +3,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { closePdfViewer, expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import { dropShifts, finalBill, inCash, openDeskShift, prepareCategory } from "./p4b-refunds.mjs";
@@ -15,7 +16,6 @@ const SETTINGS = "/settings/billing";
 const INBOX = "/desk-requests";
 let ids;
 let fixtureSeries;
-let prefix;
 
 const actions = (page) => page.getByRole("region", { name: "Bill actions" });
 const refunds = (page) => page.getByRole("region", { name: "Refunds" });
@@ -42,7 +42,7 @@ async function openInbox(page) {
   await gotoReady(page, INBOX, () => page.getByRole("heading", { name: "Billing requests" }));
 }
 
-test.describe.serial("P4B-19 the credit note series is set up in Billing settings", () => {
+test.describe.serial("P4B-19 a credit note is numbered from its bill", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
     await prepareCategory(ids);
@@ -50,16 +50,11 @@ test.describe.serial("P4B-19 the credit note series is set up in Billing setting
     ids.bill = (await finalBill(ids, "CnSetup", [{ item: ids.brace }], { pay: inCash })).bill;
     fixtureSeries = await creditSeries();
     await query(`DELETE FROM bill_series WHERE series = 'CN' AND fy = $1`, [ids.fy]);
-    prefix = `CN${tag.toUpperCase()}/`;
   });
 
   test.afterAll(async () => {
     try {
       await query(`DELETE FROM bills WHERE original_bill_id = $1`, [ids.bill.id]).catch(() => {});
-      await query(`DELETE FROM bill_series WHERE series = 'CN' AND fy = $1 AND prefix = $2`, [
-        ids.fy,
-        prefix,
-      ]);
       if (fixtureSeries) {
         await query(
           `INSERT INTO bill_series (series, fy, prefix, number_width, next_no)
@@ -77,58 +72,17 @@ test.describe.serial("P4B-19 the credit note series is set up in Billing setting
     await loginAs(page, "reception");
     await openBill(page, ids.bill);
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await dialog(page).getByLabel("Refund by").selectOption("as_paid");
-    await dialog(page)
-      .getByRole("combobox", { name: /^Reason/ })
-      .selectOption("long_wait");
+    await chooseOption(dialog(page).getByLabel("Refund by"), "As paid");
+    await chooseOption(dialog(page).getByRole("button", { name: /^Reason/ }), "Long waiting time");
     await dialog(page).getByRole("button", { name: "Send request" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(refunds(page)).toContainText("Refund requested — waiting for admin.");
   });
 
-  test("2. with no CN series, the admin's approval is refused in plain words and nothing changes", async ({
+  test("2. with no CN series set up, the admin approves and the credit note takes the bill number with -CN", async ({
     page,
   }) => {
-    await openInbox(page);
-    await waitingRow(page, ids.bill.bill_no)
-      .getByRole("button", { name: `Approve refund on bill ${ids.bill.bill_no}` })
-      .click();
-    await dialog(page).getByRole("button", { name: "Approve refund" }).click();
-    await expect(dialog(page)).toContainText(
-      `The credit note number series (CN) for ${ids.fy} isn't set up yet`,
-    );
-    await expect(dialog(page)).toContainText("Billing settings, under Number series");
-    const request = await one(
-      `SELECT status FROM billing_requests WHERE bill_id = $1 AND kind = 'refund'`,
-      [ids.bill.id],
-    );
-    expect(request.status).toBe("pending");
-  });
-
-  test("3. the admin sets up Credit notes in Billing settings → Number series", async ({
-    page,
-  }) => {
-    await loginAs(page, "admin");
-    await gotoReady(page, SETTINGS, () => page.getByRole("region", { name: "Number series" }));
-    const card = page.getByRole("region", { name: "Number series" });
-    await card.getByLabel("Financial year").selectOption(ids.fy);
-    const row = card
-      .getByRole("table", { name: `Number series ${ids.fy}` })
-      .getByRole("row")
-      .filter({ hasText: "Credit notes" });
-    await expect(row).toContainText("Not set up yet");
-    await row.getByLabel("Credit notes prefix").fill(prefix);
-    await row.getByLabel("Credit notes digits").fill("6");
-    await row.getByLabel("Credit notes next number").fill("1");
-    await expect(row).toContainText(`${prefix}000001`);
-    await row.getByRole("button", { name: "Save Credit notes series" }).click();
-    await expect(page.getByText(`Saved the Credit notes series for ${ids.fy}`)).toBeVisible();
-    expect(await creditSeries()).toMatchObject({ prefix, number_width: 6 });
-  });
-
-  test("4. now the admin approves and the credit note takes the first CN number", async ({
-    page,
-  }) => {
+    expect(await creditSeries()).toBeNull();
     await openInbox(page);
     await waitingRow(page, ids.bill.bill_no)
       .getByRole("button", { name: `Approve refund on bill ${ids.bill.bill_no}` })
@@ -136,19 +90,32 @@ test.describe.serial("P4B-19 the credit note series is set up in Billing setting
     await dialog(page).getByRole("button", { name: "Approve refund" }).click();
     await expect(dialog(page)).toHaveCount(0);
     const note = await one(
-      `SELECT c.bill_no FROM billing_requests r JOIN bills c ON c.id = r.credit_note_id
+      `SELECT c.bill_no, c.series FROM billing_requests r JOIN bills c ON c.id = r.credit_note_id
         WHERE r.bill_id = $1 AND r.kind = 'refund' AND r.status = 'approved'`,
       [ids.bill.id],
     );
-    expect(note.bill_no).toBe(`${prefix}000001`);
-    expect(Number((await creditSeries()).next_no)).toBe(2);
+    expect(note).toEqual({ bill_no: `${ids.bill.bill_no}-CN`, series: "CN" });
+    expect(await creditSeries(), "no CN series row is needed or created").toBeNull();
+  });
+
+  test("3. Billing settings shows only the Bills series, with no financial year to pick", async ({
+    page,
+  }) => {
+    await loginAs(page, "admin");
+    await gotoReady(page, SETTINGS, () => page.getByRole("region", { name: "Number series" }));
+    const card = page.getByRole("region", { name: "Number series" });
+    await expect(card.getByLabel("Financial year")).toHaveCount(0);
+    await expect(card.getByLabel("Bills prefix")).toBeVisible();
+    await expect(card.getByLabel("Credit notes prefix")).toHaveCount(0);
+    await expect(card.getByLabel("Receipts prefix")).toHaveCount(0);
+    await expect(card.getByLabel("Deposits prefix")).toHaveCount(0);
   });
 
   test("5. reception pays the cash back from the open shift and the refund receipt prints", async ({
     page,
     request,
   }) => {
-    const cn = `${prefix}000001`;
+    const cn = `${ids.bill.bill_no}-CN`;
     await loginAs(page, "reception");
     await openBill(page, ids.bill);
     await expect(refunds(page)).toContainText(`Credit note ${cn}`);

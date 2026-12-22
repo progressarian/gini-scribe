@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
 import { loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { CONSULTANTS, USERS } from "../fixtures/data.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { db } from "../billing/phase4b/p4b-refunds.mjs";
@@ -230,9 +231,10 @@ test.describe.serial("G171 lab-only check-in and changing a consult visit to lab
       .getByRole("complementary", { name: "Today's patients" })
       .getByRole("button", { name: `P4 Bill ${tag}` })
       .click();
-    await page
-      .getByRole("combobox", { name: /^Consultant/ })
-      .selectOption({ label: "Hospital Admin (tests only)" });
+    await chooseOption(
+      page.getByRole("button", { name: /^Consultant/ }),
+      "Hospital Admin (tests only)",
+    );
     await expect(
       page.getByRole("checkbox", { name: /Also change today's visit to lab only/ }),
     ).toBeChecked();

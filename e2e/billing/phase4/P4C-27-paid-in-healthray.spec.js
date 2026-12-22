@@ -4,6 +4,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import {
   autoConsultation,
@@ -169,7 +170,7 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     const mark = dialog(page).getByRole("button", { name: "Mark ₹2,150 paid" });
     await expect(mark).toBeDisabled();
     await expect(dialog(page)).toContainText("Choose how the patient paid");
-    await paidBy(page).selectOption("card");
+    await chooseOption(paidBy(page), "Card");
     await expect(mark).toBeEnabled();
     await dialog(page).getByLabel("Reference").fill("4242");
     await mark.click();
@@ -445,7 +446,7 @@ test.describe.serial("P4C-27 Paid in HealthRay clears the bill in one click", ()
     expect(button.x).toBeGreaterThanOrEqual(0);
     expect(button.x + button.width).toBeLessThanOrEqual(390);
     await clearButton(page).click();
-    await paidBy(page).selectOption("cash");
+    await chooseOption(paidBy(page), "Cash");
     const confirm = dialog(page).getByRole("button", { name: "Mark ₹500 paid" });
     await expect(confirm).toBeVisible();
     const box = await confirm.boundingBox();

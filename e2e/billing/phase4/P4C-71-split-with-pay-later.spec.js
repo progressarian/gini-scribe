@@ -3,6 +3,7 @@ import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { closePdfViewer, expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
+import { chooseOption, optionTexts } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { fromPaise } from "../../../src/components/billing/format.js";
@@ -75,10 +76,10 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     await open(page, made.visit);
     await expect(totalRow(page, "Amount Due").getByRole("cell")).toHaveText(fromPaise(80000));
 
-    await mode(page, 0).selectOption("cash");
+    await chooseOption(mode(page, 0), "Cash");
     await pad(page).getByLabel("Amount Received").fill("500");
     await pad(page).getByRole("button", { name: "Split payment" }).click();
-    await mode(page, 1).selectOption({ label: "Pay later" });
+    await chooseOption(mode(page, 1), "Pay later");
     await expect(pad(page).getByLabel("Amount to Pay Later")).toHaveValue("300");
     await expect(pad(page).locator(".bc-pay__laterdue dd")).toHaveText(fromPaise(30000));
     await expect(pad(page).getByLabel("Remaining balance")).toHaveText(fromPaise(0));
@@ -125,10 +126,10 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     await loginAs(page, "reception");
     await open(page, made.visit);
 
-    await mode(page, 0).selectOption("card");
+    await chooseOption(mode(page, 0), "Card");
     await pad(page).getByLabel("Amount Received").fill("600");
     await pad(page).getByRole("button", { name: "Split payment" }).click();
-    await mode(page, 1).selectOption({ label: "Pay later" });
+    await chooseOption(mode(page, 1), "Pay later");
     await pad(page).getByLabel("Amount to Pay Later").fill("100");
 
     const go = pad(page).getByRole("button", { name: /Take payment/ });
@@ -139,7 +140,7 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     await expect(pad(page).getByRole("tooltip")).toContainText(
       `The payments and pay later add up to ${fromPaise(70000)} — they must add up to ${fromPaise(80000)}.`,
     );
-    await expect(mode(page, 0).locator("option", { hasText: "Pay later" })).toHaveCount(0);
+    expect(await optionTexts(mode(page, 0))).not.toContain("Pay later");
 
     await pad(page)
       .getByRole("button", { name: /^Fill payment 2/ })
@@ -160,7 +161,7 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     await loginAs(page, "reception");
     await open(page, made.visit);
 
-    await mode(page, 0).selectOption({ label: "Pay later" });
+    await chooseOption(mode(page, 0), "Pay later");
     await expect(pad(page).getByLabel("Amount to Pay Later")).toHaveValue("800");
     await pad(page).getByRole("button", { name: "Finalise & print" }).click();
     await expectPdfInViewer(page, `/api/billing/bills/${made.bill}/bill.pdf`);
@@ -180,7 +181,7 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     try {
       await loginAs(page, "reception");
       await open(page, made.visit);
-      await expect(mode(page, 0).locator("option", { hasText: "Pay later" })).toHaveCount(0);
+      expect(await optionTexts(mode(page, 0))).not.toContain("Pay later");
     } finally {
       await setPayLater(true);
     }
@@ -198,9 +199,9 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
     await expect(totalRow(page, "Amount Due (pay later)").getByRole("cell")).toHaveText(
       fromPaise(30000),
     );
-    await expect(mode(page, 0).locator("option", { hasText: "Pay later" })).toHaveCount(0);
+    expect(await optionTexts(mode(page, 0))).not.toContain("Pay later");
 
-    await mode(page, 0).selectOption("upi");
+    await chooseOption(mode(page, 0), "UPI");
     await pad(page).getByLabel("Amount Received").fill("300");
     await pad(page).getByRole("button", { name: "Take payment", exact: false }).click();
     await expect(pad(page).getByText("Payment taken.")).toBeVisible();

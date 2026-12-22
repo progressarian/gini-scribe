@@ -8,7 +8,7 @@ import {
   useStartBillEdit,
 } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
-import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
+import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import BillEditBar from "./BillEditBar";
 import { errorOf } from "../format";
 import { claimBadgeText } from "./lineText";
@@ -70,6 +70,12 @@ export default function BillActions({
   }, [offerFinalise, paidInFull]);
   const badge = claimBadgeText(bill.claim_status, bill.claim_cleared_on);
   const editing = Boolean(bill.editing);
+  const mayRefund =
+    hasCapability(role, REFUND_CAPABILITY) &&
+    bill.status === "final" &&
+    bill.bill_type === "invoice" &&
+    !refundWaiting &&
+    !editing;
   const mayEdit =
     hasCapability(role, CAPABILITIES.BILLING_EDIT_FINAL) &&
     bill.status === "final" &&
@@ -254,7 +260,7 @@ export default function BillActions({
           </PdfButton>
         )}
 
-        {bill.status === "final" && bill.bill_type === "invoice" && !refundWaiting && !editing && (
+        {mayRefund && (
           <button
             type="button"
             className="st-btn st-btn-g"

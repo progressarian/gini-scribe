@@ -29,8 +29,6 @@ const admin = { actorId: USERS.admin.id, ip: "10.9.5.9", role: USERS.admin.role 
 let ids;
 let payLaterWas = null;
 
-const receiptNo = (row) => Number(row.receipt_no.slice(ids.receiptPrefix.length));
-
 const closeOpenShifts = () =>
   query(
     `UPDATE cash_shifts
@@ -138,7 +136,10 @@ test.describe.serial("P4-15 take payments", () => {
     );
     expect(taken.payments).toHaveLength(2);
     expect(taken.totals).toMatchObject({ payable: 265000, paid: 265000, outstanding: 0 });
-    expect(receiptNo(taken.payments[1])).toBe(receiptNo(taken.payments[0]) + 1);
+    expect(taken.payments.map((row) => row.receipt_no)).toEqual([
+      `${final.bill_no}-CARD`,
+      `${final.bill_no}-CASH`,
+    ]);
     expect(taken.payments[0].mode).toBe("card");
     expect(taken.payments[1].shift_id).toBe(ids.shift);
 
@@ -229,7 +230,7 @@ test.describe.serial("P4-15 take payments", () => {
     ids.overVersion = part.version;
   });
 
-  test("4. card and UPI need a reference; the mode and the amount are checked", async () => {
+  test("4. the mode and the amount are checked", async () => {
     const version = ids.overVersion;
     const bad = async (input, message, label) =>
       refused(
@@ -238,16 +239,6 @@ test.describe.serial("P4-15 take payments", () => {
         message,
         label,
       );
-    await bad(
-      { mode: "card", amount: 10 },
-      /card payment needs its reference/,
-      "a card with no reference",
-    );
-    await bad(
-      { mode: "upi", upi_app: "paytm", amount: 10, reference: "   " },
-      /UPI payment needs its reference/,
-      "UPI with a blank reference",
-    );
     await bad({ mode: "cheque", amount: 10 }, /cash, card, upi/, "an unknown mode");
     await bad({ mode: "cash", amount: 0 }, /more than zero/, "nothing at all");
     await bad({ mode: "cash", amount: -5 }, /can't be negative/, "a negative amount");
@@ -382,52 +373,55 @@ test.describe.serial("P4-15 take payments", () => {
     expect(audit.rows[0]).toMatchObject({ action: "create", actor_id: desk.actorId });
   });
 
-  test("8. receipt numbers run on without a gap", async () => {
+  test("8. every receipt is its bill number and payment method, and none repeats", async () => {
     const { rows } = await query(
-      `SELECT receipt_no FROM payments
-        WHERE bill_id IN (SELECT id FROM bills WHERE patient_id IN
-              (SELECT id FROM patients WHERE name LIKE $1))
-        ORDER BY receipt_no`,
+      `SELECT p.receipt_no, p.mode, b.bill_no FROM payments p JOIN bills b ON b.id = p.bill_id
+        WHERE p.direction = 'in' AND b.patient_id IN
+              (SELECT id FROM patients WHERE name LIKE $1)`,
       [`P4 %${tag}`],
     );
-    const numbers = rows.map((row) => Number(row.receipt_no.slice(ids.receiptPrefix.length)));
-    expect(numbers.length).toBeGreaterThan(4);
+    const numbered = rows.filter((row) => row.bill_no);
+    expect(numbered.length).toBeGreaterThanOrEqual(2);
+    for (const row of numbered) {
+      expect(row.receipt_no.startsWith(`${row.bill_no}-${row.mode.toUpperCase()}`)).toBe(true);
+    }
+    for (const row of rows.filter((entry) => !entry.bill_no)) expect(row.receipt_no).toBeNull();
+    const numbers = numbered.map((row) => row.receipt_no);
     expect(new Set(numbers).size).toBe(numbers.length);
-    expect(numbers.at(-1) - numbers[0]).toBe(numbers.length - 1);
   });
 
-  test("9. a receipt is numbered from the day it is written, not the bill's date", async () => {
-    const { visit } = await extraVisit(ids, "Lastyear");
+  test("9. a payment on a draft gets its receipt number when the bill is finalised", async () => {
+    const { visit } = await extraVisit(ids, "DraftPaid");
     const draft = await bills.openDraft(visit, desk, db);
     await bills.addLine(draft.id, { item_id: ids.dressing }, desk, db);
     const ready = await bills.setCategory(draft.id, { category: ids.pensioner }, desk, db);
-    const { bill_date } = await one(
-      `UPDATE bills SET bill_date = ($2::date - INTERVAL '2 years')::date
-        WHERE id = $1 RETURNING bill_date::text`,
-      [draft.id, ids.day],
-    );
-    const billFy = billSeries.financialYear(bill_date);
-    expect(billFy, `${bill_date} falls in a different financial year`).not.toBe(ids.fy);
-    const receiptSeries = async (fy) =>
-      (await one(`SELECT next_no FROM bill_series WHERE series = 'RCPT' AND fy = $1`, [fy]))
-        ?.next_no ?? null;
-    const oldYearBefore = await receiptSeries(billFy);
-    const thisYearBefore = await receiptSeries(ids.fy);
-
-    const taken = await payments.takePayments(
+    const first = await payments.takePayments(
       draft.id,
-      { version: ready.version, mode: "cash", amount: 500 },
+      { version: ready.version, mode: "cash", amount: 1 },
       desk,
       db,
     );
-    expect(taken.payments[0].receipt_no.startsWith(ids.receiptPrefix)).toBe(true);
-    expect(await receiptSeries(billFy), `${billFy} numbered nothing`).toBe(oldYearBefore);
-    expect(receiptNo(taken.payments[0]), `${ids.fy} numbered the receipt`).toBeGreaterThanOrEqual(
-      Number(thisYearBefore),
+    expect(first.status).toBe("draft");
+    expect(first.payments[0].receipt_no, "no bill number yet, so no receipt number").toBeNull();
+    const second = await payments.takePayments(
+      draft.id,
+      { version: first.version, mode: "cash", amount: 1 },
+      desk,
+      db,
     );
-    expect(
-      Number(await receiptSeries(ids.fy)),
-      `${ids.fy} is the series that moved`,
-    ).toBeGreaterThan(Number(thisYearBefore));
+    const final = await bills.finaliseBill(
+      draft.id,
+      { version: second.version, pay_later: true },
+      desk,
+      db,
+    );
+    const { rows } = await query(
+      `SELECT receipt_no FROM payments WHERE bill_id = $1 ORDER BY received_at, id`,
+      [draft.id],
+    );
+    expect(rows.map((row) => row.receipt_no)).toEqual([
+      `${final.bill_no}-CASH`,
+      `${final.bill_no}-CASH-2`,
+    ]);
   });
 });

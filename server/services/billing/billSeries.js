@@ -3,7 +3,13 @@ import { writeAudit } from "./audit.js";
 import { indiaToday } from "./categoryResolver.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { auditFields, hasField, readNumber } from "./common.js";
-import { BILL_SERIES, financialYearOf } from "../../../shared/billingVocab.js";
+import {
+  BILL_SERIES,
+  cleanYearCodedPrefix,
+  financialYearOf,
+  isYearCoded,
+  seriesNumber,
+} from "../../../shared/billingVocab.js";
 import { PHARMACY_SERIES } from "../../../shared/pharmacyVocab.js";
 
 const FY = /^([0-9]{4})-([0-9]{2})$/;
@@ -16,8 +22,7 @@ export const NUMBER_SERIES = [...BILL_SERIES, ...PHARMACY_BILL_SERIES];
 
 export const financialYear = (date = indiaToday()) => financialYearOf(date);
 
-export const formatNumber = ({ prefix, number_width: width }, number) =>
-  `${prefix}${String(number).padStart(width, "0")}`;
+export const formatNumber = seriesNumber;
 
 function cleanSeries(value, allowed = BILL_SERIES) {
   const series = typeof value === "string" ? value.trim().toUpperCase() : "";
@@ -36,10 +41,11 @@ function cleanFy(value) {
   return fy;
 }
 
-function cleanPrefix(value) {
+function cleanPrefix(value, series) {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") throw httpError(400, "Prefix must be text");
-  const prefix = value.trim();
+  const typed = value.trim();
+  const prefix = isYearCoded(series) ? cleanYearCodedPrefix(typed) : typed;
   if (/\s/.test(prefix)) throw httpError(400, "Prefix can't contain spaces");
   if (prefix.length > 30) throw httpError(400, "Prefix can be at most 30 characters");
   return prefix;
@@ -132,7 +138,7 @@ export async function saveSeries(input, ctx, db = pool, allowed = BILL_SERIES) {
   const series = cleanSeries(input?.series, allowed);
   const fy = cleanFy(input?.fy);
   const values = {};
-  if (hasField(input, "prefix")) values.prefix = cleanPrefix(input.prefix);
+  if (hasField(input, "prefix")) values.prefix = cleanPrefix(input.prefix, series);
   if (hasField(input, "number_width")) {
     const width = cleanWhole(input.number_width, "Digits", 1, 12);
     if (width !== undefined) values.number_width = width;
@@ -152,7 +158,7 @@ export async function saveSeries(input, ctx, db = pool, allowed = BILL_SERIES) {
           (key) => values[key] !== undefined && String(values[key]) !== String(before[key]),
         )
       : [];
-    if (locked.length && (await hasIssuedNumber(series, fy, client))) {
+    if (locked.length && !isYearCoded(series) && (await hasIssuedNumber(series, fy, client))) {
       throw httpError(
         409,
         `${series} numbers have already been issued for ${fy}, so the ${WORDS[locked[0]]} can't change; a GST series must stay the same all year. The next number can still be raised.`,

@@ -1,7 +1,12 @@
 import { useId, useState } from "react";
 import { toast } from "../../stores/uiStore";
 import { codeTyped, digitsTyped, errorOf } from "./format";
-import { financialYearOf } from "../../../shared/billingVocab.js";
+import {
+  financialYearCode,
+  financialYearOf,
+  isYearCoded,
+  seriesNumber,
+} from "../../../shared/billingVocab.js";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const indiaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -16,10 +21,10 @@ const changedOnly = (after, before) =>
     Object.entries(after).filter(([key, value]) => String(value) !== String(before[key])),
   );
 
-function SeriesRow({ series, fy, row, labels, useSave }) {
+function SeriesRow({ series, fy, row, template, labels, useSave }) {
   const initial = {
-    prefix: text(row?.prefix),
-    number_width: text(row?.number_width ?? 6),
+    prefix: text(row?.prefix ?? template?.prefix),
+    number_width: text(row?.number_width ?? template?.number_width ?? 6),
     next_no: text(row?.next_no ?? 1),
   };
   const [form, setForm] = useState(initial);
@@ -30,8 +35,12 @@ function SeriesRow({ series, fy, row, labels, useSave }) {
   const width = Number(form.number_width) || 0;
   const preview =
     width > 0 && /^\d+$/.test(form.next_no)
-      ? `${form.prefix.trim()}${form.next_no.padStart(width, "0")}`
+      ? seriesNumber(
+          { series, fy, prefix: form.prefix.trim(), number_width: width },
+          Number(form.next_no),
+        )
       : "—";
+  const yearCoded = isYearCoded(series);
   const set = (key) => (e) => setForm({ ...form, [key]: typed(key, e.target.value) });
   const submit = async () => {
     setError("");
@@ -48,6 +57,11 @@ function SeriesRow({ series, fy, row, labels, useSave }) {
       <td data-label="Series">
         {label}
         {row ? null : <div className="flow-muted bill-items__sub">Not set up yet</div>}
+        {yearCoded ? (
+          <div className="flow-muted bill-items__sub">
+            Adds /{financialYearCode(fy)}- after the prefix
+          </div>
+        ) : null}
       </td>
       <td data-label="Prefix">
         <input
@@ -108,26 +122,36 @@ export default function SeriesCard({
   useSeries,
   useSave,
   description,
+  pickYear = true,
 }) {
   const { data: rows = [], isLoading, isError } = useSeries();
   const current = financialYearOf(indiaToday());
   const [fy, setFy] = useState(current);
   const id = useId();
+  const latest = (series) =>
+    pickYear ? null : (rows.find((r) => r.series === series && r.fy < fy) ?? null);
   return (
     <section className="flow-card bill-stack" aria-label="Number series">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Number series</h2>
       </div>
       <div className="fset__cardsub">{description}</div>
-      <div className="bill-form bill-set__fy">
-        <div className="fset__field fset__field--narrow bill-rates__asof">
-          <label htmlFor={id}>Financial year</label>
-          <select id={id} className="jb-assign" value={fy} onChange={(e) => setFy(e.target.value)}>
-            <option value={current}>{current}</option>
-            <option value={nextYear(current)}>{nextYear(current)}</option>
-          </select>
+      {pickYear ? (
+        <div className="bill-form bill-set__fy">
+          <div className="fset__field fset__field--narrow bill-rates__asof">
+            <label htmlFor={id}>Financial year</label>
+            <select
+              id={id}
+              className="jb-assign"
+              value={fy}
+              onChange={(e) => setFy(e.target.value)}
+            >
+              <option value={current}>{current}</option>
+              <option value={nextYear(current)}>{nextYear(current)}</option>
+            </select>
+          </div>
         </div>
-      </div>
+      ) : null}
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>
       ) : isError ? (
@@ -154,6 +178,7 @@ export default function SeriesCard({
                     series={series}
                     fy={fy}
                     row={row}
+                    template={row ? null : latest(series)}
                     labels={labels}
                     useSave={useSave}
                   />

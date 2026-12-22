@@ -8,6 +8,7 @@ import { USERS } from "../../fixtures/data.mjs";
 import { rupees } from "../../../src/components/billing/format.js";
 import { PRICES, ensureSeries, newDayTag, seedDay, tearDownDay } from "./p438-floor-day.mjs";
 import { openAddItems } from "../../helpers/addItems.mjs";
+import { optionTexts } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const visitLines = await import("../../../server/services/billing/visitLines.js");
@@ -203,10 +204,8 @@ test.describe.serial("P4-38c counter fixes found by the floor-trial rehearsal", 
     await openCounter(page, patient.visit);
     const header = region(page, "Patient");
     await expect(header.locator(".bc-head__cat")).toHaveText("General");
-    await expect(header.getByLabel("Category")).toHaveValue("");
-    await expect(header.getByLabel("Category").locator("option").first()).toHaveText(
-      "General (no category)",
-    );
+    await expect(header.getByLabel("Category")).toHaveText("General (no category)");
+    expect((await optionTexts(header.getByLabel("Category")))[0]).toBe("General (no category)");
     await ensureSeries(day);
     await region(page, "Totals and payment").getByLabel("Pay later").check();
     const finalise = region(page, "Totals and payment").getByRole("button", {

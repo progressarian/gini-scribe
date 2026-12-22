@@ -3,6 +3,7 @@ import { getPool, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { closePdfViewer, expectPdfInViewer } from "../../helpers/pdfViewer.mjs";
+import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { desk, extraVisit, newTag, payRule, setUp, tearDown } from "./p4-bills-fixture.mjs";
@@ -74,7 +75,7 @@ test.describe.serial("P4-33 actions and printing", () => {
     await loginAs(page, "reception");
     await open(page, ids.visit);
     const owed = await bills.readBill(ids.bill, db);
-    await pad(page).getByLabel("Mode").selectOption("cash");
+    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
     await pad(page)
       .getByLabel("Amount")
       .fill(String(owed.totals.payable / 100));

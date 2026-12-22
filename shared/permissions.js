@@ -697,6 +697,8 @@ export function hasCapability(who, capability) {
 // (reception/coordinator have FLOW_RECEPTION, clinicians have FLOW_STATION,
 // pharmacy has FLOW_PHARMACY). An any-of gate expresses that without inventing
 // a synthetic "can touch flow" capability that duplicates the other four.
+export const REFUND_CAPABILITY = CAPABILITIES.GINIFLOW_STATION_RECEPTION;
+
 export function hasAnyCapability(who, capabilities) {
   if (GRANT_ALL_CAPABILITIES) return true;
   const list = Array.isArray(capabilities) ? capabilities : [capabilities];

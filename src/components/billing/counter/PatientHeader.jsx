@@ -10,6 +10,7 @@ import { cardBalanceText } from "./MembershipBox";
 import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
 import BillConsultant from "./BillConsultant";
+import { CounterSelectField } from "./CounterSelect";
 import { CGHS } from "../../../../shared/cghsSubCategory.js";
 
 export const readFile = (file) =>
@@ -126,7 +127,20 @@ export default function PatientHeader({
   }, [form.clears]);
 
   const list = useMemo(() => schemes || [], [schemes]);
-  const subsOf = (code) => list.filter((s) => s.parent_code === code);
+  const categoryOptions = useMemo(
+    () => [
+      { value: "", label: "General (no category)" },
+      ...list
+        .filter((s) => !s.parent_code)
+        .flatMap((top) => {
+          const subs = list.filter((s) => s.parent_code === top.code);
+          return subs.length
+            ? subs.map((sub) => ({ value: sub.code, label: sub.label, group: top.label }))
+            : [{ value: top.code, label: top.label }];
+        }),
+    ],
+    [list],
+  );
   const scheme = list.find((s) => s.code === bill.category) || null;
   const parent = scheme ? list.find((s) => s.code === scheme.parent_code) : null;
   const needs = (flag) => Boolean(scheme?.[flag] || parent?.[flag]);
@@ -280,36 +294,12 @@ export default function PatientHeader({
             save({ category: chosen });
           }}
         >
-          <label className="bc-field">
-            <span className="bc-field__lbl">Category</span>
-            <select
-              className="bc-field__in"
-              value={chosen}
-              onChange={(e) =>
-                form.set("chosen", e.target.value === current ? null : e.target.value)
-              }
-            >
-              <option value="">General (no category)</option>
-              {list
-                .filter((s) => !s.parent_code)
-                .map((top) => {
-                  const subs = subsOf(top.code);
-                  return subs.length ? (
-                    <optgroup key={top.code} label={top.label}>
-                      {subs.map((sub) => (
-                        <option key={sub.code} value={sub.code}>
-                          {sub.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : (
-                    <option key={top.code} value={top.code}>
-                      {top.label}
-                    </option>
-                  );
-                })}
-            </select>
-          </label>
+          <CounterSelectField
+            label="Category"
+            value={chosen}
+            options={categoryOptions}
+            onChange={(next) => form.set("chosen", next === current ? null : next)}
+          />
           <button type="submit" className="st-btn st-btn-grn" disabled={setCategory.isPending}>
             Confirm category
           </button>

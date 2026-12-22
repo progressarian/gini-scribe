@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import CounterDateInput from "./CounterDateInput";
+import "../../giniflow/stationDate.css";
 
 const DAY_MS = 86400000;
 export const shiftDay = (day, days) =>
@@ -12,6 +14,15 @@ const LONG_DAY = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
   timeZone: "UTC",
 });
+
+const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+const shortDay = (day) => SHORT_DAY.format(new Date(`${day}T00:00:00Z`));
 
 export const longDay = (day) => LONG_DAY.format(new Date(`${day}T00:00:00Z`));
 
@@ -45,18 +56,15 @@ export default function CounterDate({ date, today, firstDay, onDate }) {
       <label className="sr-only" htmlFor={id}>
         Counter date
       </label>
-      <input
-        id={id}
-        type="date"
-        className="bc-date__input"
-        value={shown}
-        min={firstDay || undefined}
-        max={today}
-        onChange={(e) => {
-          const day = e.target.value;
-          if (day && day <= today && (!firstDay || day >= firstDay)) go(day);
-        }}
-      />
+      <div className="bc-date__field">
+        <CounterDateInput
+          id={id}
+          value={shown}
+          minDate={firstDay || undefined}
+          maxDate={today}
+          onChange={go}
+        />
+      </div>
       <button
         type="button"
         className="bc-date__step"
@@ -72,12 +80,12 @@ export default function CounterDate({ date, today, firstDay, onDate }) {
 
 export function PastDayBanner({ date, onToday }) {
   return (
-    <div className="bc-pastday" role="status">
-      <span>
-        <strong>Viewing {longDay(date)} — not today.</strong> New payments are recorded today, in
-        your shift, against that day&apos;s bills.
+    <div className="sd-pastday bc-viewday" role="status">
+      <span className="bc-viewday__text">
+        <strong>{shortDay(date)} · not today</strong>
+        <span className="bc-viewday__hint">Payments go to today&apos;s shift</span>
       </span>
-      <button type="button" className="st-btn st-btn-g" onClick={onToday}>
+      <button type="button" className="sd-pastday__today" onClick={onToday}>
         Back to today
       </button>
     </div>
