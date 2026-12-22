@@ -154,7 +154,7 @@ export const refOf = (order) =>
 
 async function byFileNumber(client, barcode, foreign, wanted) {
   const { rows: patients } = await client.query(
-    `SELECT id FROM patients WHERE upper(file_no) = upper($1) LIMIT 3`,
+    `SELECT id FROM patients WHERE upper(file_no) = upper($1) OR upper(ref_no) = upper($1) LIMIT 3`,
     [foreign.fileNo],
   );
   if (!patients.length) return noTube(`No patient has file number ${foreign.fileNo}`);

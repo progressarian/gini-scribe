@@ -88,6 +88,17 @@ export const messagesRefused = (patientId, db = pool) =>
     return Boolean(rows.length) && rows[0].status !== "granted";
   }, false);
 
+export const patientsRefusingMessages = (patientIds, db = pool) =>
+  whenReady(async () => {
+    const { rows } = await db.query(
+      `SELECT DISTINCT ON (patient_id) patient_id AS id, status FROM patient_consents
+        WHERE patient_id = ANY($1::int[]) AND purpose = 'messages'
+        ORDER BY patient_id, id DESC`,
+      [patientIds],
+    );
+    return new Set(rows.filter((r) => r.status !== "granted").map((r) => r.id));
+  }, new Set());
+
 export const patientsWithoutConsent = (patientIds, db = pool) =>
   whenReady(async () => {
     const ids = [...new Set(patientIds)];

@@ -133,7 +133,7 @@ export const AGENT_TOOLS = [
   {
     name: "get_prescriptions",
     description:
-      "Patient's prescription documents (rows from `documents` where doc_type='prescription'). Use when the patient asks to see / view / share / download / open their prescription, or 'meri prescription do/dikha', 'parchi chahiye'. Returns id, title, file_name, doc_date, source, notes, file_url, storage_path, consultation_id — newest first. scope='latest' returns just the most recent row; scope='all' returns up to `limit` rows (default 5). Quote the doc_date verbatim. Always pair with `open_document` so the patient can actually view the PDF in chat.",
+      "Patient's prescription documents (rows from `documents` where doc_type='prescription'). Use when the patient asks to see / view / share / download / open their prescription, or 'meri prescription do/dikha', 'parchi chahiye'. Returns id, title, file_name, doc_date, source, notes, file_url, storage_path, consultation_id — newest first. scope='latest' returns just the most recent row; scope='all' returns up to `limit` rows (default 5). Quote the doc_date verbatim. Pass the id to `open_document`, when you have it, so the patient can view the file.",
     input_schema: {
       type: "object",
       properties: {
@@ -141,28 +141,6 @@ export const AGENT_TOOLS = [
         limit: { type: "number" },
       },
       required: ["scope"],
-    },
-  },
-  {
-    name: "open_document",
-    description:
-      "UI tool — open a document (typically a prescription PDF) inline in the chat for the patient to view. Call this AFTER get_prescriptions when the patient wants to see / download / share the file. Pass through the id, file_url, and a short title (e.g. 'Prescription · 12 May 2026'). Always follow with respond_to_patient and a one-line note ('I've opened your latest prescription from 12 May.').",
-    input_schema: {
-      type: "object",
-      properties: {
-        document_id: { type: "number", description: "documents.id" },
-        file_url: {
-          type: "string",
-          description: "Signed/public URL from get_prescriptions.file_url",
-        },
-        title: { type: "string", description: "Short label shown above the inline viewer." },
-        doc_type: {
-          type: "string",
-          enum: ["prescription", "lab_report", "imaging", "discharge", "other"],
-        },
-        doc_date: { type: "string", description: "YYYY-MM-DD shown next to the title (optional)." },
-      },
-      required: ["document_id", "file_url", "title"],
     },
   },
   {
@@ -240,11 +218,18 @@ export const AGENT_TOOLS = [
             "CPeptide",
             "Lab",
             "Food",
+            "Exercise",
             "Symptom",
           ],
         },
-        value1: { type: "string", description: "Primary value (e.g. systolic, sugar mg/dL)." },
-        value2: { type: "string", description: "Secondary value (e.g. diastolic)." },
+        value1: {
+          type: "string",
+          description: "Primary value (e.g. systolic, sugar mg/dL, minutes of Exercise).",
+        },
+        value2: {
+          type: "string",
+          description: "Secondary value (e.g. diastolic, or the activity for Exercise: 'Walking').",
+        },
         context: {
           type: "string",
           description:
@@ -708,7 +693,7 @@ export const AGENT_TOOLS = [
   {
     name: "open_reception_chat",
     description:
-      "Surface an inline 'Chat with reception' card in the patient's chat for ADMIN / SCHEDULING / NON-CLINICAL requests the app cannot fulfil directly — e.g. book appointment, reschedule visit, book lab test, home sample pickup, general queries about timings, billing, reports delivery. The card lets the patient tap to open the Gini Advanced Care (reception) chat with the seed pre-filled. Do NOT use this for clinical/medical questions (use open_doctor_chat) or for things you can answer with patient data tools.",
+      "Show a 'Chat with reception' card with a message ready to send, for admin matters the app cannot handle itself. Follow the prompt on when to use it. Never use it for medical questions (use open_doctor_chat).",
     input_schema: {
       type: "object",
       properties: {
@@ -2645,23 +2630,6 @@ export function buildClientAction(name, input, conversation = []) {
       },
     };
   }
-  if (name === "open_document") {
-    const ca = {
-      type: "open_document",
-      document_id: input.document_id,
-      file_url: input.file_url,
-      title: input.title,
-      doc_type: input.doc_type || "prescription",
-      doc_date: input.doc_date || null,
-    };
-    return {
-      clientAction: ca,
-      ack: {
-        status: "queued_for_client",
-        note: "The document viewer will open in chat with this file.",
-      },
-    };
-  }
   if (name === "open_doctor_chat") {
     const ca = {
       type: "open_doctor_chat",
@@ -2669,7 +2637,10 @@ export function buildClientAction(name, input, conversation = []) {
     };
     return {
       clientAction: ca,
-      ack: { status: "queued_for_client", note: "Care → Team chat will open." },
+      ack: {
+        status: "queued_for_client",
+        note: "A button to message the doctor will appear under your reply.",
+      },
     };
   }
   if (name === "open_reception_chat") {
@@ -2787,7 +2758,6 @@ export const UI_TOOL_NAMES = new Set([
   "propose_log",
   "open_doctor_chat",
   "open_reception_chat",
-  "open_document",
   "classify_and_extract_attachment",
   "propose_med_dose",
   "propose_med_reminder",
@@ -2795,4 +2765,3 @@ export const UI_TOOL_NAMES = new Set([
   "propose_pre_visit_symptoms",
   "call_clinic",
 ]);
-export const FINAL_TOOL_NAME = "respond_to_patient";

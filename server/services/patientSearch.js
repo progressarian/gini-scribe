@@ -13,17 +13,17 @@ export async function patientSearchCondition(q, startIdx = 1) {
   // Exact-match short-circuit: file_no/phone/abha_id are unique identifiers,
   // so a full paste of one should return only that patient (not substring matches).
   const exactHit = await pool.query(
-    `SELECT 1 FROM patients WHERE file_no = $1 OR phone = $1 OR $1 = ANY(alt_phone) OR abha_id = $1 LIMIT 1`,
+    `SELECT 1 FROM patients WHERE file_no = $1 OR upper(ref_no) = upper($1) OR phone = $1 OR $1 = ANY(alt_phone) OR abha_id = $1 LIMIT 1`,
     [trimmed],
   );
   if (exactHit.rowCount > 0) {
     return {
-      sql: `(p.file_no = $${i} OR p.phone = $${i} OR $${i} = ANY(p.alt_phone) OR p.abha_id = $${i})`,
+      sql: `(p.file_no = $${i} OR upper(p.ref_no) = upper($${i}) OR p.phone = $${i} OR $${i} = ANY(p.alt_phone) OR p.abha_id = $${i})`,
       params: [trimmed],
     };
   }
   return {
-    sql: `(p.name ILIKE $${i} OR p.phone LIKE $${i} OR p.file_no ILIKE $${i} OR p.abha_id ILIKE $${i}
+    sql: `(p.name ILIKE $${i} OR p.phone LIKE $${i} OR p.file_no ILIKE $${i} OR p.ref_no ILIKE $${i} OR p.abha_id ILIKE $${i}
             OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.alt_phone, '{}')) alt WHERE alt LIKE $${i})
             OR EXISTS (
               SELECT 1 FROM appointments a

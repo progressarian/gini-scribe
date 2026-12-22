@@ -12,6 +12,7 @@ import {
 import { consentProblems } from "../../../shared/privacyConsent.js";
 import CaptureSlot from "./CaptureSlot.jsx";
 import ConsentFields from "./ConsentFields.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 
 export const EMPTY_IDENTITY = {
   scheme_code: "",
@@ -33,7 +34,11 @@ const requiresCard = (code) => {
 export const requiredScan = (code, identity) =>
   !code ? (hasIdNumber(identity) ? "id_proof" : null) : requiresCard(code) ? "scheme_card" : null;
 
-export function registrationProblems(identity, files, { withFiles = true } = {}) {
+export function registrationProblems(
+  identity,
+  files,
+  { withFiles = true, withConsent = withFiles } = {},
+) {
   const problems = identityProblems(identity, {
     requiresCard: requiresCard(identity.scheme_code),
     useOtherId: !identity.scheme_code && identity.use_other_id,
@@ -43,7 +48,7 @@ export function registrationProblems(identity, files, { withFiles = true } = {})
     problems[scan] =
       scan === "scheme_card" ? "Scan or upload the card." : "Scan or upload the ID proof.";
   }
-  return withFiles ? { ...problems, ...consentProblems(identity.consents) } : problems;
+  return withConsent ? { ...problems, ...consentProblems(identity.consents) } : problems;
 }
 
 export function identityPayload(identity) {
@@ -89,10 +94,17 @@ export async function uploadRegistrationFiles(patientId, files) {
 
 export const FILE_LABELS = { id_proof: "ID proof", scheme_card: "Card scan" };
 
+const CATEGORY_OPTIONS = PATIENT_CATEGORIES.map((c) => ({
+  value: c.value,
+  label: c.value ? `${c.sub ? "\u00a0\u00a0" : ""}${c.label}` : "General",
+}));
+
+const GOVT_ID_OPTIONS = GOVT_ID_TYPES.map((t) => ({ value: t, label: t }));
+
 function Field({ id, label, error, children }) {
   return (
     <div className="regid__field">
-      <label className="regid__label" htmlFor={id}>
+      <label className="regid__label" htmlFor={id} id={`${id}-label`}>
         {label}
       </label>
       {children}
@@ -112,6 +124,7 @@ export default function RegistrationIdentityFields({
   files,
   onFilesChange,
   withFiles = true,
+  withConsent = withFiles,
 }) {
   const uid = useId();
   const [touched, setTouched] = useState({});
@@ -145,21 +158,18 @@ export default function RegistrationIdentityFields({
     <div className="regid">
       <div className="regid__grid">
         <Field id={`${uid}-scheme_code`} label="Patient category *" error={shown("scheme_code")}>
-          <select
-            className="regid__input"
+          <Dropdown
+            className="regid__dropdown"
             value={code}
-            onChange={(e) => {
-              set({ scheme_code: e.target.value, scheme_ref: "" });
+            options={CATEGORY_OPTIONS}
+            onChange={(next) => {
+              set({ scheme_code: next, scheme_ref: "" });
               setTouched({});
             }}
-            {...inputProps("scheme_code")}
-          >
-            {PATIENT_CATEGORIES.map((c) => (
-              <option key={c.value || "general"} value={c.value}>
-                {c.value ? `${c.sub ? "\u00a0\u00a0" : ""}${c.label}` : "General"}
-              </option>
-            ))}
-          </select>
+            id={`${uid}-scheme_code`}
+            aria-invalid={shown("scheme_code") ? true : undefined}
+            aria-describedby={shown("scheme_code") ? `${uid}-scheme_code-err` : undefined}
+          />
         </Field>
 
         {cardNeeded && (
@@ -199,17 +209,19 @@ export default function RegistrationIdentityFields({
         {general && value.use_other_id && (
           <>
             <Field id={`${uid}-govt_id_type`} label="Govt ID type *" error={shown("govt_id_type")}>
-              <select
-                className="regid__input"
+              <Dropdown
+                className="regid__dropdown"
                 value={value.govt_id_type}
-                onChange={(e) => set({ govt_id_type: e.target.value })}
-                {...inputProps("govt_id_type")}
-              >
-                <option value="">Select type</option>
-                {GOVT_ID_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+                options={GOVT_ID_OPTIONS}
+                placeholder="Select type"
+                onChange={(next) => {
+                  set({ govt_id_type: next });
+                  touch("govt_id_type")();
+                }}
+                id={`${uid}-govt_id_type`}
+                aria-invalid={shown("govt_id_type") ? true : undefined}
+                aria-describedby={shown("govt_id_type") ? `${uid}-govt_id_type-err` : undefined}
+              />
             </Field>
             <Field id={`${uid}-govt_id`} label="ID number *" error={shown("govt_id")}>
               <input
@@ -264,7 +276,7 @@ export default function RegistrationIdentityFields({
         </div>
       )}
 
-      {withFiles && (
+      {withConsent && (
         <ConsentFields
           value={value.consents}
           onChange={(consents) => set({ consents })}

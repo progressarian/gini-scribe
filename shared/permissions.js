@@ -229,6 +229,9 @@ export const CAPABILITIES = {
   // the app's pre-visit lab bill. Separate from BILLING_MASTER because these
   // are marketing offers, not counter billing rules.
   APP_OFFERS_MANAGE: "APP_OFFERS_MANAGE",
+  // Messages to app patients and the switches for each notification category.
+  // Admin only: one press can reach every patient's phone.
+  APP_NOTIFICATIONS_MANAGE: "APP_NOTIFICATIONS_MANAGE",
   PHARMACY_STOCK_VIEW: "PHARMACY_STOCK_VIEW",
   PHARMACY_STOCK_UPLOAD: "PHARMACY_STOCK_UPLOAD",
   PHARMACY_MASTER: "PHARMACY_MASTER",

@@ -81,3 +81,14 @@ export function identityProblems(p, { requiresCard = false, useOtherId = false }
 }
 
 export const hasIdNumber = (p) => filled(p?.aadhaar) || filled(p?.govt_id);
+
+export const ageFromDob = (dob) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dob || ""))) return "";
+  const b = new Date(`${dob}T00:00:00`);
+  if (Number.isNaN(b.getTime())) return "";
+  const now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  const m = now.getMonth() - b.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age -= 1;
+  return age >= 0 && age <= 120 ? String(age) : "";
+};

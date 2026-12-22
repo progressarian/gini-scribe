@@ -6,7 +6,19 @@ export const MODELS = {
   sonnet: process.env.AI_MODEL_SONNET || "claude-sonnet-5-5",
   haiku: process.env.AI_MODEL_HAIKU || "claude-haiku-5-5",
   opus: process.env.AI_MODEL_OPUS || "claude-opus-5-5",
+  // Ask Gini in the patient app: it picks between ~25 tools on every message.
+  agent: process.env.AI_MODEL_AGENT || "claude-sonnet-5-6",
 };
+
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+const FALLBACK_MODELS = new Set(["claude-sonnet-5-5", "claude-sonnet-5-6"]);
+
+// Medical questions can trip a safety check by mistake; these models can hand
+// such a request to another model inside the same call.
+export const refusalFallback = (model) =>
+  FALLBACK_MODELS.has(model)
+    ? { body: { fallbacks: "default" }, headers: { "anthropic-beta": FALLBACK_BETA } }
+    : { body: {}, headers: {} };
 
 const THINKING_OFF = {
   "claude-sonnet-5-5": { type: "between_tools" },
@@ -51,12 +63,12 @@ function aiError(message, { status = null, retryable = false } = {}) {
   return Object.assign(new Error(message), { status, retryable });
 }
 
-export async function callAnthropic(feature, body, { signal } = {}) {
+export async function callAnthropic(feature, body, { signal, headers } = {}) {
   if (!aiConfigured()) throw aiError("ANTHROPIC_API_KEY not configured on server");
 
   const resp = await fetch(API_URL, {
     method: "POST",
-    headers: anthropicHeaders(),
+    headers: { ...anthropicHeaders(), ...headers },
     body: JSON.stringify({ ...thinkingOff(body.model), ...body }),
     signal,
   });
@@ -88,4 +100,4 @@ export function textOf(message) {
 }
 
 export const withoutThinking = (blocks) =>
-  (blocks || []).filter((b) => b?.type !== "thinking" && b?.type !== "redacted_thinking");
+  (blocks || []).filter((b) => !["thinking", "redacted_thinking", "fallback"].includes(b?.type));

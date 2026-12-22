@@ -312,8 +312,147 @@ export async function snoozeNudge(patientId, appointmentId, db = pool) {
   return { snoozed_until: saved[0].snoozed_until };
 }
 
+// The address the app pre-fills: whatever the patient typed for their last
+// home collection, so a corrected address sticks without a profile edit.
+// Patients who never booked one get the free-text address from their hospital
+// record, with the pincode pulled out when it has one.
+export async function savedAddress(patientId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT address_house AS house, address_street AS street,
+            address_landmark AS landmark, address_pincode AS pincode
+       FROM lab_test_requests
+      WHERE patient_id = $1 AND collection_type = 'home' AND address_house IS NOT NULL
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1`,
+    [patientId],
+  );
+  if (rows[0]) return { ...rows[0], source: "last_booking" };
+  const { rows: profile } = await db.query(`SELECT address FROM patients WHERE id = $1`, [
+    patientId,
+  ]);
+  return addressFromProfile(profile[0]?.address);
+}
+
+export function addressFromProfile(text) {
+  const address = String(text || "").trim();
+  if (!address) return null;
+  const pincode = address.match(/(?<!\d)\d{6}(?!\d)/)?.[0] ?? null;
+  const street = (pincode ? address.replace(pincode, "") : address)
+    .replace(/[\s,.-]+$/, "")
+    .replace(/^[\s,.-]+/, "")
+    .replace(/\s*,\s*,+/g, ",")
+    .slice(0, 200);
+  return { house: null, street: street || null, landmark: null, pincode, source: "profile" };
+}
+
+const addressWords = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+// "Looks like the same address": same pincode, same house and street once case
+// and punctuation are ignored. The landmark is left out on purpose, since
+// patients describe it differently from one booking to the next.
+export const sameAddress = (a, b) =>
+  addressWords(a.address_pincode) === addressWords(b.address_pincode) &&
+  addressWords(a.address_house) === addressWords(b.address_house) &&
+  addressWords(a.address_street) === addressWords(b.address_street);
+
+// Only requests the lab team has not answered yet can take more tests: once a
+// request is approved a /ghm home booking exists for it, and changing its
+// tests from the app would bypass the staff who made that booking.
+async function sameDayHomeRequest(patientId, input, db) {
+  const { rows } = await db.query(
+    `SELECT r.id, r.test_names, r.items, r.offer_id, r.appointment_id,
+            r.preferred_collection_date::text AS preferred_day,
+            r.address_house, r.address_street, r.address_landmark, r.address_pincode,
+            r.est_total::float8 AS est_total, a.appointment_date::text AS visit_day
+       FROM lab_test_requests r
+       LEFT JOIN appointments a ON a.id = r.appointment_id
+      WHERE r.patient_id = $1 AND r.status = 'pending' AND r.collection_type = 'home'
+        AND r.preferred_collection_date = $2::date
+      ORDER BY r.created_at DESC, r.id DESC`,
+    [patientId, input.preferred_collection_date],
+  );
+  return rows.find((r) => sameAddress(r, input)) ?? null;
+}
+
+const duplicateError = (existing) =>
+  Object.assign(httpError(409, "You already have a home collection at this address on this day."), {
+    code: "duplicate_request",
+    details: {
+      request_id: existing.id,
+      tests: existing.test_names,
+      preferred_collection_date: existing.preferred_day,
+      est_total: existing.est_total,
+    },
+  });
+
+async function addToRequest(patientId, existing, input, db) {
+  checkCollectionDate(input.preferred_collection_date);
+  const asked = (existing.items ?? []).map((i) => ({
+    test_name: i.test_name,
+    service_item_id: i.service_item_id ?? null,
+  }));
+  const tests = [...asked, ...input.tests];
+  const doctorTests = new Set(
+    (existing.items ?? []).filter((i) => i.ordered_by_doctor).map((i) => i.test_name),
+  );
+  const quote = await quoteTests(
+    {
+      patientId,
+      appointmentId: existing.appointment_id,
+      tests,
+      visitDate: existing.visit_day,
+      offerId: input.offer_id ?? existing.offer_id ?? null,
+    },
+    db,
+  );
+  if (!quote.items.length) throw httpError(400, "Choose at least one test");
+  const { rows } = await db.query(
+    `UPDATE lab_test_requests
+        SET test_names = $3, items = $4::jsonb, subtotal = $5, offer_id = $6,
+            discount_amount = $7, est_total = $8, address_landmark = $9
+      WHERE id = $1 AND patient_id = $2 AND status = 'pending' AND test_names = $10
+      RETURNING id, status, test_names, collection_type, appointment_id, items,
+                subtotal::float8 AS subtotal, discount_amount::float8 AS discount_amount,
+                est_total::float8 AS est_total, offer_id, preferred_collection_date::text,
+                created_at`,
+    [
+      existing.id,
+      patientId,
+      quote.items.map((i) => i.test_name),
+      JSON.stringify(
+        quote.items.map((i) => ({ ...i, ordered_by_doctor: doctorTests.has(i.test_name) })),
+      ),
+      quote.subtotal,
+      quote.offer?.id ?? null,
+      quote.discount,
+      quote.est_total,
+      input.address_landmark,
+      existing.test_names,
+    ],
+  );
+  if (!rows.length)
+    throw httpError(409, "That booking was just updated by the lab team. Please book separately.");
+  return { request: rows[0], quote, updated: true };
+}
+
+// A patient who books twice for the same day and address is asked whether to
+// add the tests to the first request or keep a second one: on_duplicate is
+// unset on the first try, "update" or "new" once they have chosen.
 export async function placeLabOrder(patientId, input, db = pool) {
+  const home = input.collection_type === "home";
   const appointmentId = input.appointment_id ?? null;
+  if (home && input.preferred_collection_date && input.on_duplicate !== "new") {
+    const existing = await sameDayHomeRequest(patientId, input, db);
+    if (existing && input.on_duplicate === "update")
+      return addToRequest(patientId, existing, input, db);
+    if (existing) throw duplicateError(existing);
+    if (input.on_duplicate === "update")
+      throw httpError(409, "That booking can no longer be changed. Please book separately.");
+  }
   let visitDate = null;
   let doctorTests = new Set();
   if (appointmentId) {
@@ -329,14 +468,12 @@ export async function placeLabOrder(patientId, input, db = pool) {
   }
   if (input.preferred_collection_date)
     checkCollectionDate(input.preferred_collection_date, { visitDate });
-  if (input.collection_type === "home")
-    await assertAppHomeRoom({ date: input.preferred_collection_date, patientId }, db);
+  if (home) await assertAppHomeRoom({ date: input.preferred_collection_date, patientId }, db);
   const quote = await quoteTests(
     { patientId, appointmentId, tests: input.tests, visitDate, offerId: input.offer_id ?? null },
     db,
   );
   if (!quote.items.length) throw httpError(400, "Choose at least one test");
-  const home = input.collection_type === "home";
   const { rows } = await db.query(
     `INSERT INTO lab_test_requests
        (patient_id, test_names, collection_type,

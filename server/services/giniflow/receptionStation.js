@@ -1303,7 +1303,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
 
   const digits = raw.replace(/\D/g, "");
   const { rows } = await db.query(
-    `SELECT p.id, p.is_blocked, p.blocked_reason_code, p.name, p.file_no, p.age, p.sex, p.phone,
+    `SELECT p.id, p.is_blocked, p.blocked_reason_code, p.name, p.file_no, p.ref_no, p.age, p.sex, p.phone,
             v.id AS visit_id, v.current_status,
             a.id AS appointment_id,
             EXISTS (
@@ -1319,6 +1319,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
        ) a ON TRUE
       WHERE p.name ILIKE $2
          OR p.file_no ILIKE $2
+         OR p.ref_no ILIKE $2
          OR ($3::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $3)
          OR (
            $3::text IS NOT NULL
@@ -1346,6 +1347,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
     suggestedVisitTypeId: r.returning ? returning : firstTime,
     name: r.name,
     fileNo: r.file_no,
+    refNo: r.ref_no,
     age: r.age,
     sex: r.sex,
     phone: r.phone,

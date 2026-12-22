@@ -8,6 +8,7 @@
 // (an LLM-written paragraph) so per-turn token cost stays bounded.
 
 import { MODELS, aiConfigured, callAnthropic, textOf } from "../ai/anthropic.js";
+import { nowLine } from "./prompt.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuidPatient = (id) => typeof id === "string" && UUID_RE.test(id);
@@ -25,8 +26,11 @@ const freshConv = () => ({
 
 // Keep the most-recent N message blocks live (a "turn" here = one
 // role:user OR role:assistant entry; tool_result entries also count).
-// Older blocks get summarised. 16 ≈ 8 back-and-forths.
-const LIVE_WINDOW = 16;
+// Older blocks get summarised. A message takes 3-5 blocks, so 32 ≈ 8 messages.
+const LIVE_WINDOW = 32;
+// Opening the chat again within this time continues the same thread, since the
+// app still shows those messages.
+const RESUME_HOURS = 24;
 // Re-summarise once at least this many *new* blocks have been pushed out
 // since the last summary refresh.
 const SUMMARISE_EVERY = 8;
@@ -40,7 +44,7 @@ const UUID_CONV_PREFIX = "uuid:";
 
 function encodeUuidConv(messages, checkpoint_summary) {
   const payload = {
-    messages: (messages || []).slice(-LIVE_WINDOW),
+    messages: redactPriorToolResults((messages || []).slice(-LIVE_WINDOW)),
     checkpoint_summary: checkpoint_summary || null,
   };
   return UUID_CONV_PREFIX + Buffer.from(JSON.stringify(payload)).toString("base64");
@@ -74,6 +78,16 @@ export async function getOrCreateConversation(pool, patientId, conversationId) {
          FROM agent_conversations
         WHERE id = $1 AND patient_id = $2`,
       [conversationId, patientId],
+    );
+    if (rows[0]) return rows[0];
+  } else {
+    const { rows } = await pool.query(
+      `SELECT id, messages, checkpoint_summary, summary_covers_n, total_turns
+         FROM agent_conversations
+        WHERE patient_id = $1 AND last_message_at > NOW() - make_interval(hours => $2)
+        ORDER BY last_message_at DESC
+        LIMIT 1`,
+      [patientId, RESUME_HOURS],
     );
     if (rows[0]) return rows[0];
   }
@@ -242,9 +256,9 @@ function sanitizeForAnthropic(messages) {
     }
     break;
   }
-  // Also drop any leading orphan tool_result (rotation can leave one
-  // at the head when the matching tool_use just rolled out).
-  while (out.length > 0 && isOrphanToolResult(out[0])) out.shift();
+  // Rotation can cut a turn in half. The history must open with something the
+  // patient said, so drop what is left of that turn.
+  while (out.length > 0 && (out[0]?.role !== "user" || isOrphanToolResult(out[0]))) out.shift();
   return out;
 }
 
@@ -278,7 +292,11 @@ function patchAlternatingRoles(blocks) {
   const out = [];
   for (let i = 0; i < blocks.length; i++) {
     out.push(blocks[i]);
-    if (blocks[i].role === "user" && blocks[i + 1]?.role !== "assistant") {
+    if (
+      blocks[i].role === "user" &&
+      !isOrphanToolResult(blocks[i]) &&
+      blocks[i + 1]?.role !== "assistant"
+    ) {
       out.push({ role: "assistant", content: "(previous response)" });
     }
   }
@@ -309,48 +327,33 @@ export function buildOutgoingMessages(conversation, latestUserBlock) {
       },
     );
   }
-  // The latest user block was already wrapped by the caller in Messages-API
-  // shape ({role:'user', content:string|blocks}).
-  //
-  // Wrap the latest user message with a hard topic-isolation reminder. The
-  // model has repeatedly stitched prior topics (weight / snacks / progress)
-  // into responses about unrelated questions, even with strong system-prompt
-  // rules — putting the rule right next to the message it must obey is far
-  // more effective. The original content (string or blocks) is preserved and
-  // only the prefix changes; tool-use blocks (image / document) are kept
-  // intact by appending the guard as a leading text block.
-  const guardText =
-    `[FRESH TURN — YOUR ONLY TASK IS THE PATIENT MESSAGE WRITTEN BELOW THIS LINE. ` +
-    `Treat everything above as silent read-only history. ` +
-    `Do NOT reference, summarise, revisit, or continue any topic from prior turns ` +
-    `unless the patient's message below explicitly mentions it. ` +
-    `STRICT — EVERY SENTENCE in your respond_to_patient message must be about the topic asked below. ` +
-    `Not just the first sentence — every sentence, including the last. ` +
-    `If the question is about weight: zero medicine sentences allowed. ` +
-    `If the question is about medicines: zero weight/lab/history sentences allowed. ` +
-    `Read your draft before emitting — delete any sentence not directly answering the question below.]\n\n`;
-  const guardedLatest = (() => {
-    const c = latestUserBlock?.content;
-    if (typeof c === "string") {
-      return { ...latestUserBlock, content: guardText + c };
-    }
-    if (Array.isArray(c)) {
-      // Prepend a text block before any image/document blocks.
-      const firstTextIdx = c.findIndex((b) => b && b.type === "text");
-      if (firstTextIdx >= 0) {
-        const updated = c.slice();
-        updated[firstTextIdx] = {
-          ...updated[firstTextIdx],
-          text: guardText + (updated[firstTextIdx].text || ""),
-        };
-        return { ...latestUserBlock, content: updated };
-      }
-      return {
-        ...latestUserBlock,
-        content: [{ type: "text", text: guardText.trim() }, ...c],
-      };
-    }
-    return latestUserBlock;
-  })();
-  return [...prefix, ...redactPriorToolResults(patchAlternatingRoles(live)), guardedLatest];
+  return [
+    ...prefix,
+    ...redactPriorToolResults(patchAlternatingRoles(live)),
+    ...withTurnContext([latestUserBlock]),
+  ];
+}
+
+// Puts the current time in front of the patient's latest message. It is added
+// when sending and never saved, so an old message cannot carry an old date.
+export function withTurnContext(messages) {
+  const last = messages[messages.length - 1];
+  if (last?.role !== "user") return messages;
+  const line = { type: "text", text: nowLine() };
+  const content =
+    typeof last.content === "string"
+      ? `${line.text}\n${last.content}`
+      : [...(last.content || []), line];
+  return [...messages.slice(0, -1), { ...last, content }];
+}
+
+// What Gini last told the patient, or "" at the start of a thread.
+export function lastReplyText(conversation) {
+  const blocks = Array.isArray(conversation?.messages) ? conversation.messages : [];
+  const last = blocks.findLast((b) => b?.role === "assistant");
+  if (!last) return "";
+  if (typeof last.content === "string") return last.content;
+  return (last.content || [])
+    .map((c) => (c?.type === "text" ? c.text : c?.input?.message) || "")
+    .join(" ");
 }

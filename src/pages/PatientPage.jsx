@@ -146,6 +146,7 @@ export default function PatientPage() {
           { k: "name", l: "Full Name *", ph: "Rajinder Singh", span: 2 },
           { k: "phone", l: "Phone", ph: "+91 98765 43210" },
           { k: "fileNo", l: "File No.", ph: "GINI-2025-04821" },
+          { k: "refNo", l: "Ref No. (HealthRay)", ph: "P_155780" },
           { k: "dob", l: "DOB", type: "date" },
           { k: "age", l: "Age", ph: "77", disabled: !!patient.dob },
           { k: "address", l: "Address", ph: "House No, Sector, City", span: 2 },

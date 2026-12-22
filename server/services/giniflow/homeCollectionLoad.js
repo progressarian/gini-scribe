@@ -77,16 +77,15 @@ const LOAD_SQL = `
   taken AS (
     SELECT patient_id, day FROM picked
      WHERE collect_on = day AND home_collection_refused_at IS NULL
-    UNION
-    SELECT r.patient_id, r.preferred_collection_date FROM lab_test_requests r
-     WHERE $4::boolean AND r.status = 'pending' AND r.collection_type = 'home'
-       AND r.patient_id IS DISTINCT FROM $3::int
-       AND r.preferred_collection_date BETWEEN $1::date AND $2::date
   )
   SELECT day::text AS day, COUNT(*)::int AS n FROM taken GROUP BY day`;
 
-async function countsBetween(db, from, to, { patientId = null, waiting = false } = {}) {
-  const { rows } = await db.query(LOAD_SQL, [from, to, patientId, waiting]);
+// Only confirmed home collections take a place. Requests still waiting in the
+// app do not, so patients can keep asking for a day until approved collections
+// fill it; approval goes through withHomeCollectionRoom, which is the hard gate
+// that stops the lab going over the daily max.
+async function countsBetween(db, from, to, { patientId = null } = {}) {
+  const { rows } = await db.query(LOAD_SQL, [from, to, patientId]);
   return Object.fromEntries(rows.map((r) => [r.day, r.n]));
 }
 
@@ -130,7 +129,7 @@ export async function withHomeCollectionRoom(db, { date, patientId }, write) {
 export async function assertAppHomeRoom({ date, patientId }, db = pool) {
   const { maxPerDay } = await getHomeCollectionLimits();
   if (!maxPerDay || !date) return;
-  const taken = (await countsBetween(db, date, date, { patientId, waiting: true }))[date] || 0;
+  const taken = (await countsBetween(db, date, date, { patientId }))[date] || 0;
   if (taken >= maxPerDay) {
     throw fail(409, `Home collection is full on ${longDay(date)}. Please choose another day.`);
   }
@@ -141,7 +140,7 @@ export async function homeCollectionFullDays(db = pool) {
   if (!maxPerDay) return [];
   if (fresh(fullDaysCache)) return fullDaysCache.value;
   const today = indiaToday();
-  const counts = await countsBetween(db, today, addDays(today, APP_DAYS_AHEAD), { waiting: true });
+  const counts = await countsBetween(db, today, addDays(today, APP_DAYS_AHEAD));
   const value = Object.keys(counts)
     .filter((day) => counts[day] >= maxPerDay)
     .sort();

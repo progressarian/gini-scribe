@@ -127,6 +127,7 @@ import { toast } from "../stores/uiStore";
 import { visitStatus } from "../lib/visitStatus.js";
 import { isEarlierVisitDue, isNewVisitType, isOnlineRow } from "../../shared/patientLists.js";
 import { isInvestigationVisit, LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
+import { ageFromDob } from "../../shared/patientIdentity.js";
 import RegistrationIdentityFields, {
   EMPTY_IDENTITY,
   identityPayload,
@@ -990,19 +991,6 @@ const bookingStatusOptions = (row) => {
 
 // Gender values the patients table accepts — the column has a CHECK on them.
 const SEXES = ["Male", "Female", "Other"];
-
-// The desk usually knows the age, not the date of birth. Either is accepted;
-// when a DOB is there the age follows from it and is never typed by hand.
-const ageFromDob = (dob) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dob || ""))) return "";
-  const b = new Date(`${dob}T00:00:00`);
-  if (Number.isNaN(b.getTime())) return "";
-  const now = new Date();
-  let age = now.getFullYear() - b.getFullYear();
-  const m = now.getMonth() - b.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age -= 1;
-  return age >= 0 && age <= 120 ? String(age) : "";
-};
 
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : "");
 

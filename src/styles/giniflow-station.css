@@ -5982,6 +5982,17 @@ body.is-sorting-rows * {
 .gf .wi-panel .sq-search {
   margin-top: 0;
 }
+.gf .wi-head-acts {
+  display: flex;
+  gap: 8px;
+}
+.gf .wi-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .gf .wi-note {
   font-size: 10px;
   color: var(--blu);

@@ -1722,7 +1722,7 @@ export default function FlowCheckinPage() {
       {newPatientOpen && (
         <NewPatientModal
           onClose={() => setNewPatientOpen(false)}
-          onCreated={onPatientCreated}
+          onSaved={onPatientCreated}
           initial={{
             name: form.name,
             phone: form.phone,

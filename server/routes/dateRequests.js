@@ -17,8 +17,16 @@ import {
   requestById,
 } from "../services/patientApp/dateRequests.js";
 import { notifyLabDateDecision } from "../services/patientApp/labNotice.js";
+import { notifyVisitDateDecision } from "../services/patientApp/bookingNotice.js";
 
 const router = Router();
+
+const tellPatient = (request, status, note) =>
+  void (request.kind === "lab" ? notifyLabDateDecision : notifyVisitDateDecision)(
+    request,
+    status,
+    note,
+  );
 
 export const decidableKinds = (doctor) => [
   ...(hasCapability(doctor, CAP.APP_DATE_VISIT_DECIDE) ? ["visit"] : []),
@@ -95,7 +103,7 @@ router.post("/date-requests/:id/approve", async (req, res) => {
       throw e;
     }
     await markApplied(request.id);
-    if (request.kind === "lab") void notifyLabDateDecision(request, "approved");
+    tellPatient(request, "approved");
     res.json({ ok: true, id: request.id, status: "approved" });
   } catch (e) {
     sendError(res, e, "Approve date change");
@@ -111,7 +119,7 @@ router.post("/date-requests/:id/reject", async (req, res) => {
       .slice(0, 300);
     if (!note) return res.status(400).json({ error: "Tell the patient why" });
     const request = await claimForDecision(found.id, "rejected", actorOf(req), note);
-    if (request.kind === "lab") void notifyLabDateDecision(request, "rejected", note);
+    tellPatient(request, "rejected", note);
     res.json({ ok: true, id: found.id, status: "rejected" });
   } catch (e) {
     sendError(res, e, "Reject date change");

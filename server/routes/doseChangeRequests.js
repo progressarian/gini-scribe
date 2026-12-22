@@ -2,7 +2,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { doctorScope, latestDoctorIs, scopeParams } from "../services/patientScope.js";
 import { handleError } from "../utils/errorHandler.js";
-import { sendDoseDecisionNotification } from "../services/pushNotifier.js";
+import { notifyDoseDecision } from "../services/patientApp/medicineNotice.js";
 import { blockWriteGuardVia } from "../middleware/blockWriteGuard.js";
 
 const router = Router();
@@ -261,14 +261,7 @@ router.patch("/dose-change-requests/:id", async (req, res) => {
       ],
     );
 
-    // Fire-and-forget push (no-op if not configured).
-    sendDoseDecisionNotification(row.patient_id, {
-      kind: status,
-      medicationName: row.medication_name,
-      doctorNote: updated.rows[0].doctor_note,
-      rejectReason: updated.rows[0].reject_reason,
-      requestId: row.id,
-    }).catch((err) => console.warn("[doseChange] push failed:", err.message));
+    void notifyDoseDecision(updated.rows[0]);
 
     res.json(updated.rows[0]);
   } catch (e) {

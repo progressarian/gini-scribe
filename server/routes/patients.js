@@ -24,6 +24,12 @@ import { requireDoctor, requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import { patientDirectory } from "../services/patientDirectory.js";
 import { patientSearchCondition } from "../services/patientSearch.js";
+import {
+  findRefNoClash,
+  isRefNoUniqueViolation,
+  registrationDetails,
+  refNoClashResponse,
+} from "../services/patientRegistration.js";
 import { getGenieDb } from "../services/genieImport.js";
 import { ownFu } from "../services/ghmDayWindow.js";
 import {
@@ -306,6 +312,16 @@ router.get("/patients/genie-lookup", async (req, res) => {
     });
   } catch (e) {
     handleError(res, e, "Genie lookup");
+  }
+});
+
+router.get("/patients/:id/registration", async (req, res) => {
+  try {
+    const details = await registrationDetails(req.params.id);
+    if (!details) return res.status(404).json({ error: "Patient not found" });
+    res.json(details);
+  } catch (e) {
+    handleError(res, e, "Patient registration");
   }
 });
 
@@ -600,9 +616,11 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
     if (p.scheme_code && !(await isKnownScheme(p.scheme_code))) {
       return res.status(400).json({ error: `Unknown scheme: ${p.scheme_code}` });
     }
+    const refOwner = await findRefNoClash(n(p.ref_no), existing?.id ?? null);
+    if (refOwner) return res.status(409).json(refNoClashResponse(p.ref_no, refOwner));
     let deskIdentity = null;
     if (!existing && p.registration === "desk") {
-      const check = await checkNewPatientIdentity(p, pool, { askConsent: true });
+      const check = await checkNewPatientIdentity(p, pool, { askConsent: !p.consent_in_app });
       if (!check.identity) return identityFailure(res, check);
       deskIdentity = check;
     }
@@ -623,7 +641,8 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
          health_id=COALESCE($8,health_id), aadhaar=COALESCE($9,aadhaar),
          govt_id=COALESCE($10,govt_id), govt_id_type=COALESCE($11,govt_id_type),
          email=COALESCE($12,email), phone=COALESCE($13,phone),
-         scheme_code=COALESCE(NULLIF($14,''),scheme_code), scheme_ref=COALESCE($15,scheme_ref)
+         scheme_code=COALESCE(NULLIF($14,''),scheme_code), scheme_ref=COALESCE($15,scheme_ref),
+         ref_no=COALESCE($16,ref_no)
          WHERE id=$1 RETURNING *`,
         [
           existing.id,
@@ -641,6 +660,7 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
           n(p.phone),
           n(p.scheme_code),
           sealIdentity(p.scheme_ref),
+          n(p.ref_no),
         ],
       );
       const row = result.rows[0];
@@ -652,8 +672,8 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
       const result = await inTransaction(async (client) => {
         const created = await client.query(
           `INSERT INTO patients (name, phone, dob, age, sex, file_no, abha_id, health_id, aadhaar, govt_id, govt_id_type, email, address,
-                               blood_group, scheme_code, scheme_ref, id_pending)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+                               blood_group, scheme_code, scheme_ref, id_pending, ref_no)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
           [
             n(p.name),
             n(p.phone),
@@ -674,6 +694,7 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
             n(p.scheme_code),
             sealIdentity(p.scheme_ref),
             Boolean(deskIdentity?.requiredScan),
+            n(p.ref_no),
           ],
         );
         if (req.doctor)
@@ -693,6 +714,10 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
       res.json({ ...row, _isNew: true });
     }
   } catch (e) {
+    if (isRefNoUniqueViolation(e)) {
+      const owner = await findRefNoClash(req.body.ref_no);
+      if (owner) return res.status(409).json(refNoClashResponse(req.body.ref_no, owner));
+    }
     handleError(res, e, "Patient");
   }
 });
@@ -706,6 +731,8 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
     if (p.scheme_code && !(await isKnownScheme(p.scheme_code))) {
       return res.status(400).json({ error: `Unknown scheme: ${p.scheme_code}` });
     }
+    const refOwner = await findRefNoClash(n(p.ref_no), Number(req.params.id));
+    if (refOwner) return res.status(409).json(refNoClashResponse(p.ref_no, refOwner));
     const schemeBefore = (
       await pool.query(`SELECT scheme_code FROM patients WHERE id = $1`, [req.params.id])
     ).rows[0]?.scheme_code;
@@ -722,6 +749,8 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
                           WHEN $15 = '' THEN NULL ELSE $15 END,
        scheme_ref  = CASE WHEN $16::text IS NULL THEN scheme_ref
                           WHEN $16 = '' THEN NULL ELSE $16 END,
+       ref_no      = CASE WHEN $17::text IS NULL THEN ref_no
+                          WHEN $17 = '' THEN NULL ELSE $17 END,
        updated_at=NOW()
        WHERE id=$1 RETURNING *`,
       [
@@ -748,6 +777,7 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
           : p.scheme_ref
             ? encryptAadhaar(String(p.scheme_ref).trim())
             : "",
+        p.ref_no ?? null,
       ],
     );
     if (!result.rows[0]) return res.status(404).json({ error: "Patient not found" });
@@ -759,6 +789,10 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
     if (row.scheme_ref) row.scheme_ref = decryptAadhaarFull(row.scheme_ref);
     res.json(row);
   } catch (e) {
+    if (isRefNoUniqueViolation(e)) {
+      const owner = await findRefNoClash(req.body.ref_no, Number(req.params.id));
+      if (owner) return res.status(409).json(refNoClashResponse(req.body.ref_no, owner));
+    }
     handleError(res, e, "Patient update");
   }
 });
