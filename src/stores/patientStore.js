@@ -12,6 +12,7 @@ import useLabStore from "./labStore.js";
 import useHistoryStore from "./historyStore.js";
 import useRxReviewStore from "./rxReviewStore.js";
 import useChatStore from "./chatStore.js";
+import { normalizeRefNo } from "../../shared/patientRefNo.js";
 
 let dupCheckTimer = null;
 
@@ -20,6 +21,7 @@ const EMPTY_PATIENT = {
   phone: "",
   dob: "",
   fileNo: "",
+  refNo: "",
   age: "",
   sex: "Male",
   abhaId: "",
@@ -130,6 +132,7 @@ const usePatientStore = create((set, get) => ({
       age: patient.age ? parseInt(patient.age) : null,
       sex: patient.sex || null,
       file_no: patient.fileNo || null,
+      ref_no: normalizeRefNo(patient.refNo),
       abha_id: patient.abhaId || null,
       // "" is meaningful — it clears a lapsed card — so these are sent as-is
       // rather than coalesced to null.
@@ -192,6 +195,7 @@ const usePatientStore = create((set, get) => ({
           age: full.age || "",
           sex: full.sex || "Male",
           fileNo: full.file_no || "",
+          refNo: full.ref_no || "",
           dob: full.dob ? String(full.dob).slice(0, 10) : "",
           abhaId: full.abha_id || "",
           schemeCode: full.scheme_code || "",
@@ -302,6 +306,7 @@ const usePatientStore = create((set, get) => ({
         age: dbRecord.age || "",
         sex: dbRecord.sex || "Male",
         fileNo: dbRecord.file_no || "",
+        refNo: dbRecord.ref_no || "",
         dob: dbRecord.dob ? String(dbRecord.dob).slice(0, 10) : "",
         abhaId: dbRecord.abha_id || "",
         schemeCode: dbRecord.scheme_code || "",

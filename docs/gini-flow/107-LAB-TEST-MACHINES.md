@@ -87,7 +87,7 @@ lab PC is offline it answers from its saved copy, and those scans are not listed
 1. Run `2027-03-17_lab_test_machines.sql` and `2027-03-21_lab_analyzer_order_sends.sql` **before** deploying the API and worker. Label printing and
    order lookup both read the new tables.
 2. Settings → Lab → Tests → machine: the lab confirms the list.
-3. The lab PC runs app 0.7.0 in **Live** mode, with a two-way cable. Older versions still answer scans but
+3. The lab PC runs app 0.7.2 in **Live** mode, with a two-way cable. Older versions still answer scans but
    send nothing at printing.
 4. Start with the **e 411**, at a quiet time. Settings → Lab → Analyzers → **Host query**. The Roche
    engineer turns on the analyzer's order request to the host.

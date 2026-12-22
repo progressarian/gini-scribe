@@ -7,6 +7,7 @@ import { inflateSync } from "zlib";
 import { extractInvestigationSummary, isLabCasePrintable } from "./labHealthrayParser.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import { createLogger } from "../logger.js";
+import { notifySyncedReport } from "../patientApp/reportLinks.js";
 
 const { log: labLog } = createLogger("Lab PDF");
 
@@ -402,10 +403,11 @@ export async function downloadAndStoreLabPdf(
     }
 
     // Create a documents record for the lab report PDF
-    await pool.query(
+    const { rows: added } = await pool.query(
       `INSERT INTO documents (patient_id, doc_type, title, file_name, storage_path, mime_type, doc_date, source, notes)
        VALUES ($1, 'lab_report', $2, $3, $4, $5, $6, 'lab_healthray', $7)
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
       [
         patientId,
         `Lab Report - ${caseNo}`,
@@ -428,6 +430,7 @@ export async function downloadAndStoreLabPdf(
     );
 
     labLog("Stored", `${buffer.length} bytes for case ${caseNo} → ${storagePath}`);
+    if (added.length) void notifySyncedReport({ documentId: added[0].id, caseNo });
     return storagePath;
   } catch (e) {
     labLog("Error", `Storage failed for case ${caseNo}: ${e.message}`);

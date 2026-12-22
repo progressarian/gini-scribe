@@ -1,0 +1,222 @@
+.appn-send {
+  display: grid;
+  gap: 18px;
+}
+
+.appn-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px;
+  align-items: start;
+}
+
+.fset.bill-ui .appn-compose .bill-form {
+  margin-top: 0;
+}
+
+.appn-wide {
+  grid-column: 1 / -1;
+}
+
+.fset.bill-ui .appn-send textarea.jb-assign {
+  height: auto;
+  padding: 10px 12px;
+}
+
+.appn-phone {
+  margin: 0;
+  padding: 14px;
+  background: var(--ui-soft);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+}
+
+.appn-phone figcaption {
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-ink2);
+}
+
+.appn-phone__alert {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+.appn-phone__alert > div {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.appn-phone__alert svg {
+  flex-shrink: 0;
+  color: var(--ui-accent);
+}
+
+.appn-phone__alert p {
+  margin: 2px 0 0;
+  color: var(--ui-ink2);
+}
+
+.appn-filters {
+  display: grid;
+  gap: 18px;
+}
+
+.appn-filters .disc-section {
+  margin: 0;
+}
+
+.appn-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.appn-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.appn-picker__found,
+.appn-chosen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.appn-picker__found {
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+}
+
+.appn-picker__found li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.appn-picker__found li + li {
+  border-top: 1px solid var(--ui-line);
+}
+
+.appn-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appn-chosen li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 12px;
+  font-size: 13px;
+  background: var(--ui-accent-soft);
+  border-radius: 999px;
+}
+
+.appn-chosen button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ui-ink2);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.appn-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.appn-foot__count {
+  flex: 1 1 220px;
+  font-size: 13px;
+  color: var(--ui-ink2);
+}
+
+.appn-foot__count strong,
+.appn-foot__count span {
+  display: block;
+}
+
+.appn-foot__problem {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+
+.appn-review {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.appn-review dt {
+  font-weight: 600;
+}
+
+.appn-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.appn-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.appn-text {
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+.appn-status {
+  font-weight: 600;
+}
+
+.appn-status--sent {
+  color: #047857;
+}
+
+.appn-status--failed {
+  color: #b91c1c;
+}
+
+.appn-status--cancelled {
+  color: var(--ui-muted);
+}
+
+@media (max-width: 900px) {
+  .appn-compose {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appn-foot .flow-btn-primary {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

@@ -14,6 +14,7 @@
     "seed:lab-rooms": "node scripts/seed-lab-rooms-demo.mjs",
     "seed:machine-room": "node scripts/seed-machine-room-demo.mjs",
     "seed:xray": "node scripts/seed-xray-demo.mjs",
+    "smoke:agent-booking": "node scripts/smoke-agent-booking.mjs",
     "smoke:analytics": "node scripts/smoke-analytics.mjs",
     "smoke:opd-yoy": "node scripts/smoke-opd-yoy.mjs",
     "smoke:auth-refresh": "node scripts/smoke-auth-refresh.mjs",

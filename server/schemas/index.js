@@ -1,5 +1,6 @@
 import { RX_COLOR_PATTERN, RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../shared/rxLetterhead.js";
 import { DEFAULT_RX_SECTION_ORDER } from "../../shared/rxSections.js";
+import { isValidRefNo, normalizeRefNo, REF_NO_HINT } from "../../shared/patientRefNo.js";
 import { z } from "zod";
 import { registrationConsentsSchema } from "./privacy.js";
 import {
@@ -55,6 +56,10 @@ import {
   REASON_MAX,
   REASON_MIN,
 } from "../../shared/careFollowups.js";
+import {
+  CAMPAIGN_CATEGORIES,
+  NOTIFICATION_CATEGORY_VALUES,
+} from "../../shared/patientNotifications.js";
 
 // Canonical patient-facing "when to take" vocabulary. Must stay in sync
 // with src/config/medicationTimings.js and the Postgres when_to_take_pill
@@ -169,6 +174,13 @@ const phoneField = optStr.refine((v) => !v || !/[A-Za-z]/.test(v), {
   message: "Phone number cannot contain letters",
 });
 
+const refNoField = z
+  .string()
+  .transform(normalizeRefNo)
+  .refine(isValidRefNo, { message: REF_NO_HINT })
+  .optional()
+  .nullable();
+
 export const patientHealthrayFetchSchema = z.object({
   uhid: z
     .string()
@@ -184,6 +196,7 @@ export const patientCreateSchema = z
     age: optInt,
     sex: z.enum(["Male", "Female", "Other"]).optional().nullable(),
     file_no: optStr,
+    ref_no: refNoField,
     abha_id: optStr,
     health_id: optStr,
     aadhaar: z.string().trim().max(20).optional().nullable(),
@@ -213,6 +226,7 @@ export const patientCreateSchema = z
     allow_unattributed: z.boolean().optional(),
     registration: z.enum(["desk"]).optional(),
     consents: registrationConsentsSchema.optional(),
+    consent_in_app: z.boolean().optional(),
   })
   .passthrough();
 
@@ -2444,6 +2458,7 @@ export const appLabOrderSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .nullish(),
+    on_duplicate: z.enum(["update", "new"]).nullish(),
   })
   .refine(
     (v) =>
@@ -2477,8 +2492,82 @@ export const appServiceDateSchema = z.strictObject({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
 });
 
-export const notificationsReadSchema = z.object({
-  ids: z.array(z.coerce.number().int().positive()).min(1).max(100),
+export const notificationsReadSchema = z.union([
+  z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(100) }),
+  z.strictObject({ all: z.literal(true) }),
+]);
+export const notificationPrefSchema = z.strictObject({
+  category: z.enum(NOTIFICATION_CATEGORY_VALUES),
+  push_enabled: z.boolean(),
+});
+
+export const notificationCategorySchema = z.strictObject({ enabled: z.boolean() });
+
+const audienceDates = { from: z.iso.date().nullish(), to: z.iso.date().nullish() };
+const datesInOrder = (v) => !v.from || !v.to || v.from <= v.to;
+const DATES_IN_ORDER = { message: "The first date must be before the last date" };
+const pickedText = z.string().trim().min(1).max(120).nullish();
+const wholeYears = z.number().int().min(0).max(120).nullish();
+
+const audienceFiltersSchema = z.strictObject({
+  patient_ids: z.array(z.number().int().positive()).min(1).max(200).optional(),
+  appointment: z
+    .strictObject({
+      when: z.enum(["today", "tomorrow", "range"]),
+      ...audienceDates,
+      state: z.enum(["active", "booked", "arrived", "seen", "cancelled", "no_show"]).optional(),
+      doctor_id: z.number().int().positive().nullish(),
+      visit_type: pickedText,
+    })
+    .refine(datesInOrder, DATES_IN_ORDER)
+    .refine((v) => v.when !== "range" || v.from || v.to, {
+      message: "Choose the appointment dates",
+    })
+    .optional(),
+  booking: z
+    .strictObject({
+      service_id: pickedText,
+      status: z.enum(["pending", "accepted", "declined", "cancelled"]).nullish(),
+      ...audienceDates,
+    })
+    .refine(datesInOrder, DATES_IN_ORDER)
+    .optional(),
+  lab: z
+    .strictObject({ state: z.enum(["report_ready", "request_pending"]), ...audienceDates })
+    .refine(datesInOrder, DATES_IN_ORDER)
+    .optional(),
+  patient: z
+    .strictObject({
+      scheme_codes: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+      diagnosis_ids: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+      age_from: wholeYears,
+      age_to: wholeYears,
+      sex: z.enum(["Male", "Female", "Other"]).nullish(),
+      city: pickedText,
+      not_seen_days: z.number().int().min(1).max(3650).nullish(),
+      no_upcoming: z.boolean().optional(),
+    })
+    .refine((v) => v.age_from == null || v.age_to == null || v.age_from <= v.age_to, {
+      message: "The lower age must come first",
+    })
+    .optional(),
+  platform: z.enum(["android", "ios"]).nullish(),
+});
+
+const campaignCategory = z.enum(CAMPAIGN_CATEGORIES.map((c) => c.value));
+
+export const notificationPreviewSchema = z.strictObject({
+  category: campaignCategory,
+  filters: audienceFiltersSchema,
+});
+
+export const notificationCampaignSchema = z.strictObject({
+  request_key: z.uuid(),
+  category: campaignCategory,
+  title: z.string().trim().min(1, "Write a title").max(80),
+  message: z.string().trim().min(1, "Write the message").max(500),
+  filters: audienceFiltersSchema,
+  scheduled_at: z.iso.datetime({ offset: true }).nullish(),
 });
 
 export const serviceOfferSchema = z.strictObject({

@@ -14,9 +14,12 @@
 // upload that triggered it.
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
-import { sendToPatient } from "../pushNotifier.js";
+import { assertNotHeld } from "../giniflow/cancelHold.js";
+import { notifyPatient } from "./notifications.js";
 
 const LINK_TTL_DAYS = 30;
+const REPORT_KIND = "lab_report";
+const FRESH_REPORT_DAYS = 3;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 export const publicSiteUrl = () =>
@@ -62,19 +65,26 @@ export async function createShareLink(
   return { token, url: reportLinkUrl(token), document: doc };
 }
 
+const settleReportNotice = (document, db) =>
+  db
+    .query(
+      `UPDATE patient_notifications SET read_at = NOW()
+        WHERE patient_id = $1 AND kind = $2 AND data->>'documentId' = $3 AND read_at IS NULL`,
+      [document.patient_id, REPORT_KIND, String(document.id)],
+    )
+    .catch((e) => console.warn("[reportLinks] could not settle:", e.message));
+
 export async function notifyReportReady({ documentId = null, labOrderId = null }, db = pool) {
   try {
     const { token, url, document } = await createShareLink({ documentId, labOrderId }, db);
-    const result = await sendToPatient(document.patient_id, {
+    await settleReportNotice(document, db);
+    const result = await notifyPatient(document.patient_id, {
+      kind: REPORT_KIND,
       title: "Your lab report is ready",
-      body: `${document.title || "Your report"} is ready to view.`,
-      data: {
-        type: "lab_report",
-        documentId: document.id,
-        patientId: document.patient_id,
-        token,
-        url,
-      },
+      message: `${document.title || "Your report"} is ready to view.`,
+      pushText: "Open the app to see your report.",
+      data: { documentId: document.id },
+      pushData: { token, url },
     });
     return { url, ...result };
   } catch (e) {
@@ -85,6 +95,24 @@ export async function notifyReportReady({ documentId = null, labOrderId = null }
 
 export function notifyReportReadyQuietly(target) {
   notifyReportReady(target).catch(() => {});
+}
+
+export async function notifySyncedReport({ documentId, caseNo }, db = pool) {
+  try {
+    await assertNotHeld(db, { caseNo });
+    const { rows } = await db.query(
+      `SELECT 1 FROM documents d
+        WHERE d.id = $1
+          AND d.doc_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date - ${FRESH_REPORT_DAYS}
+          AND NOT EXISTS (SELECT 1 FROM documents o
+                           WHERE o.patient_id = d.patient_id AND o.notes = d.notes
+                             AND o.id <> d.id)`,
+      [documentId],
+    );
+    if (rows.length) await notifyReportReady({ documentId }, db);
+  } catch (e) {
+    console.warn("[reportLinks] synced report not announced:", e?.message || e);
+  }
 }
 
 export async function resolveShareLink(token, db = pool) {

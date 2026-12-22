@@ -20,7 +20,7 @@ const KIND_BY_MEANING = {
 const SPECIMEN_DESCRIPTOR = { S1: "1", S2: "2", S3: "3", S4: "4", S5: "5" };
 const NO_ALARM = "0";
 const DOWNLOADS = {
-  "cobas-c311": { instrumentName: "cobas c 311", idLength: 13 },
+  "cobas-c311": { instrumentName: "cobas c 311", idLength: 22 },
   "cobas-e411": { instrumentName: "cobas-e411", idLength: 0 },
 };
 const SAMPLE_TYPE = { serum: "S1", urine: "S2" };

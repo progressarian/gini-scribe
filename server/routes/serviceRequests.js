@@ -12,6 +12,12 @@ import { validate } from "../middleware/validate.js";
 import { actorOf } from "../services/appointmentHistory.js";
 import { bookOnGhm } from "../services/patientApp/bookOnGhm.js";
 import { notifyOffer, settleOfferNotice } from "../services/patientApp/offerNotice.js";
+import {
+  notifyRequestAccepted,
+  notifyRequestDateChanged,
+  notifyRequestDateKept,
+  notifyRequestDeclined,
+} from "../services/patientApp/bookingNotice.js";
 import { assertPlaceOpen, cancelOffer, sendOffer } from "../services/patientApp/serviceOffers.js";
 import { patchGhmAppointment } from "./ghm-appointments.js";
 import {
@@ -111,6 +117,7 @@ router.post("/service-requests/:id/accept", validate(serviceAcceptSchema), async
     const note = req.body.note?.trim() || null;
     if (lab) {
       await linkBooking(request.id, { id: null }, note);
+      void notifyRequestAccepted(request, { date: request.requested_day, note });
       return res.json({ ok: true, id: request.id, status: "accepted", appointment_id: null });
     }
     let booking;
@@ -122,6 +129,12 @@ router.post("/service-requests/:id/accept", validate(serviceAcceptSchema), async
     }
     await linkBooking(request.id, booking, note, date);
     await settleOfferNotice(request.id);
+    void notifyRequestAccepted(request, {
+      date,
+      slot: booking.time_slot,
+      doctor: booking.doctor_name,
+      note,
+    });
     res.json({ ok: true, id: request.id, status: "accepted", appointment_id: booking.id });
   } catch (e) {
     sendError(res, e, "Accept app service request");
@@ -160,6 +173,7 @@ router.post("/service-requests/:id/decline", validate(serviceDecisionSchema), as
     if (!found) return;
     await declineRequest(found.id, actorOf(req), req.body.note.trim());
     await settleOfferNotice(found.id);
+    void notifyRequestDeclined(found, req.body.note.trim());
     res.json({ ok: true, id: found.id, status: "declined" });
   } catch (e) {
     sendError(res, e, "Decline app service request");
@@ -184,6 +198,7 @@ router.post("/service-requests/:id/approve-change", async (req, res) => {
         throw ghmRefusal(e);
       }
     }
+    void notifyRequestDateChanged(found);
     res.json({ ok: true, id: found.id, status: "accepted", date: found.new_day });
   } catch (e) {
     sendError(res, e, "Approve app date change");
@@ -203,6 +218,7 @@ router.post(
         approved: false,
         note: req.body.note.trim(),
       });
+      void notifyRequestDateKept(found, req.body.note.trim());
       res.json({ ok: true, id: found.id, status: "accepted" });
     } catch (e) {
       sendError(res, e, "Decline app date change");

@@ -89,26 +89,3 @@ export async function sendToPatient(patientId, { title, body, data = {} }) {
   ]);
   return { sent: counts[0] + counts[1] };
 }
-
-export async function sendDoseDecisionNotification(patientId, payload) {
-  const { kind, medicationName, finalDose, doctorNote, rejectReason, requestId } = payload || {};
-  if (!kind) return { sent: 0, skipped: true };
-  const title =
-    kind === "approved"
-      ? "Dose change approved"
-      : kind === "rejected"
-        ? "Dose change rejected"
-        : "Dose change updated";
-  const med = medicationName || "your medication";
-  const body =
-    kind === "approved"
-      ? `${med} dose is now ${finalDose}.${doctorNote ? ` ${doctorNote}` : ""}`
-      : kind === "rejected"
-        ? `${med}: ${rejectReason || "Doctor declined the change."}`
-        : `Update on ${med}.`;
-  return sendToPatient(patientId, {
-    title,
-    body,
-    data: { kind: "dose_change", status: kind, requestId, medicationName: med },
-  });
-}

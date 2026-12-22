@@ -93,7 +93,7 @@ test("an order download follows the manual's batch message", () => {
   assert.equal(sent[1], patient);
   assert.equal(sent[2].replaceAll("\\", "/").replace(/\|\s+000051/, "| 000051"), orderLine);
   assert.equal(sent[3], end);
-  assert.equal(sent[2].split("|")[2].length, 13);
+  assert.equal(sent[2].split("|")[2].length, 22);
 });
 
 test("a urine tube, an e 411 and an unpadded number are written correctly", () => {

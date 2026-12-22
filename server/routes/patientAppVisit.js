@@ -9,10 +9,18 @@ import { authorizeAppPatient } from "../services/patientApp/access.js";
 import {
   nextVisitFor,
   placeLabOrder,
+  savedAddress,
   quoteTests,
   snoozeNudge,
 } from "../services/patientApp/nextVisit.js";
-import { listNotifications, markNotificationsRead } from "../services/patientApp/notifications.js";
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationsRead,
+} from "../services/patientApp/notifications.js";
+import { patientPrefs, setPatientPref } from "../services/patientApp/notificationRules.js";
+import { signalChannel } from "../services/patientApp/notificationSignal.js";
+import { NOTIFICATION_CATEGORY_VALUES } from "../../shared/patientNotifications.js";
 import { settleOfferNotice } from "../services/patientApp/offerNotice.js";
 import { homeCollectionFullDays } from "../services/giniflow/homeCollectionLoad.js";
 import { patientCategory, searchLabCatalog } from "../services/patientApp/labPricing.js";
@@ -43,6 +51,7 @@ import {
   appDateRequestSchema,
   appServiceDateSchema,
   appServiceRequestSchema,
+  notificationPrefSchema,
   notificationsReadSchema,
   appLabNudgeSchema,
   appVisitConfirmSchema,
@@ -54,18 +63,23 @@ const router = Router();
 
 const sendError = (res, e, label) =>
   e?.status && e.status < 500
-    ? res.status(e.status).json({ error: e.message })
+    ? res.status(e.status).json({
+        error: e.message,
+        ...(e.code ? { code: e.code } : {}),
+        ...(e.details ? { details: e.details } : {}),
+      })
     : handleError(res, e, label);
 
 router.get("/patient/app/next-visit/:patientId", async (req, res) => {
   try {
     const id = await authorizeAppPatient(req, res, req.params.patientId);
     if (!id) return;
-    const [next, fullDays] = await Promise.all([
+    const [next, fullDays, address] = await Promise.all([
       nextVisitFor(id),
       homeCollectionFullDays().catch(() => []),
+      savedAddress(id).catch(() => null),
     ]);
-    res.json({ ...next, home_collection_full_days: fullDays });
+    res.json({ ...next, home_collection_full_days: fullDays, saved_address: address });
   } catch (e) {
     sendError(res, e, "Patient next visit");
   }
@@ -190,7 +204,12 @@ router.get("/patient/app/notifications/:patientId", async (req, res) => {
   try {
     const id = await authorizeAppPatient(req, res, req.params.patientId);
     if (!id) return;
-    res.json(await listNotifications(id));
+    const { category, before } = req.query;
+    const list = await listNotifications(id, {
+      category: NOTIFICATION_CATEGORY_VALUES.includes(category) ? category : null,
+      before: /^\d{1,18}$/.test(before ?? "") ? before : null,
+    });
+    res.json({ ...list, channel: signalChannel(id) });
   } catch (e) {
     sendError(res, e, "Patient notifications");
   }
@@ -203,9 +222,37 @@ router.post(
     try {
       const id = await authorizeAppPatient(req, res, req.params.patientId);
       if (!id) return;
-      res.json(await markNotificationsRead(id, req.body.ids));
+      res.json(
+        await (req.body.all
+          ? markAllNotificationsRead(id)
+          : markNotificationsRead(id, req.body.ids)),
+      );
     } catch (e) {
       sendError(res, e, "Mark patient notifications read");
+    }
+  },
+);
+
+router.get("/patient/app/notification-prefs/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await patientPrefs(id));
+  } catch (e) {
+    sendError(res, e, "Patient notification settings");
+  }
+});
+
+router.put(
+  "/patient/app/notification-prefs/:patientId",
+  validate(notificationPrefSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.params.patientId);
+      if (!id) return;
+      res.json(await setPatientPref(id, req.body.category, req.body.push_enabled));
+    } catch (e) {
+      sendError(res, e, "Save patient notification settings");
     }
   },
 );

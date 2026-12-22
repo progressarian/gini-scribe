@@ -97,6 +97,7 @@ const DOCTOR_ONLY_PREFIXES = [
   "/api/lab-analyzers",
   "/api/lab-analyzer-review",
   "/api/app-offers",
+  "/api/app-notifications",
   "/api/app-service-options",
   "/api/pharmacy",
   "/api/active-visits",
@@ -127,6 +128,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/billing/audit", CAP.BILLING_AUDIT],
   ["/api/privacy", CAP.PRIVACY_MANAGE],
   ["/api/app-offers", CAP.APP_OFFERS_MANAGE],
+  ["/api/app-notifications", CAP.APP_NOTIFICATIONS_MANAGE],
   ["/api/app-service-options", CAP.APP_OFFERS_MANAGE],
   [
     "/api/approvals",

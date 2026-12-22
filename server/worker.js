@@ -29,6 +29,10 @@ import {
   stopPharmacyAlertsCron,
 } from "./services/cron/pharmacyAlertsSweep.js";
 import { startRateEndingCron, stopRateEndingCron } from "./services/cron/rateEndingSweep.js";
+import {
+  startNotificationCampaignsCron,
+  stopNotificationCampaignsCron,
+} from "./services/cron/notificationCampaigns.js";
 import { startJobWorkers, stopJobWorkers } from "./services/jobs/workers.js";
 import pool from "./config/db.js";
 
@@ -45,6 +49,7 @@ startHealthrayPatientsCron();
 startCareFollowupsCron();
 startPharmacyAlertsCron();
 startRateEndingCron();
+startNotificationCampaignsCron();
 startJobWorkers();
 startAppointmentInsertListener().catch((e) =>
   console.error("[Worker] appointment-insert listener failed to start:", e.message),
@@ -69,6 +74,7 @@ async function shutdown(signal) {
     stopCareFollowupsCron();
     stopPharmacyAlertsCron();
     stopRateEndingCron();
+    stopNotificationCampaignsCron();
     await stopAppointmentInsertListener();
   } catch (e) {
     console.error("[Worker] error stopping cron:", e.message);

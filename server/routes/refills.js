@@ -3,6 +3,7 @@ import pool from "../config/db.js";
 import { doctorScope, latestDoctorIs, scopeParams } from "../services/patientScope.js";
 import { handleError } from "../utils/errorHandler.js";
 import { blockWriteGuardVia } from "../middleware/blockWriteGuard.js";
+import { notifyRefillDecision } from "../services/patientApp/medicineNotice.js";
 
 const router = Router();
 
@@ -191,16 +192,20 @@ router.patch("/refill-requests/:id", async (req, res) => {
         ? reject_reason.trim()
         : null;
 
-    const { rowCount } = await pool.query(
-      `UPDATE medication_refill_requests
+    const { rows } = await pool.query(
+      `UPDATE medication_refill_requests r
           SET status = $1,
               reject_reason = CASE WHEN $1 = 'rejected' THEN $2 ELSE NULL END,
               status_updated_at = now(),
               status_updated_by = 'doctor'
-        WHERE id = $3`,
+         FROM (SELECT id, status AS was FROM medication_refill_requests
+                WHERE id = $3 FOR UPDATE) old
+        WHERE r.id = old.id
+        RETURNING r.id, r.patient_id, r.status, r.reject_reason, old.was`,
       [status, reason, req.params.id],
     );
-    if (rowCount === 0) return res.status(404).json({ error: "not found" });
+    if (!rows.length) return res.status(404).json({ error: "not found" });
+    if (rows[0].was !== rows[0].status) void notifyRefillDecision(rows[0]);
     res.json({ success: true });
   } catch (e) {
     handleError(res, e, "Update refill request");

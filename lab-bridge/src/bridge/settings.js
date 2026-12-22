@@ -144,7 +144,7 @@ export const SETTINGS = Object.freeze(
           "padTubeNumber",
           "Fill the tube number with spaces",
           true,
-          "Used when a printed order is sent to a cobas c 311. Its manual shows tube numbers filled to 13 places. Turn it off only if the analyzer does not find the order for a tube.",
+          "Used when a printed order is sent to a cobas c 311. The analyzer writes tube numbers filled with spaces to 22 places, and orders are sent the same way. Turn it off only if the analyzer does not find the order for a tube.",
         ),
         toggle(
           "dtr",

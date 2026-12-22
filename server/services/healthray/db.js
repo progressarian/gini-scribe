@@ -516,6 +516,42 @@ export async function findUnlinkedBooking(patientId, apptDate) {
   return rows[0]?.id || null;
 }
 
+async function patientHoldingRefNo(fileNo, healthId) {
+  const { rows } = await pool.query(
+    `SELECT id FROM patients
+      WHERE upper(ref_no) = upper($1)
+        AND (health_id IS NULL OR health_id = $2::text)
+      LIMIT 1`,
+    [fileNo, healthId == null ? null : String(healthId)],
+  );
+  return rows[0]?.id || null;
+}
+
+async function adoptScribePatient(
+  id,
+  { healthId, fileNo, name, phone, age, sex, address, dob, email, bloodGroup, abhaId },
+) {
+  if (fileNo) await releaseFileNoFromOthers(fileNo, id);
+  await pool.query(
+    `UPDATE patients SET
+       health_id = COALESCE(health_id, $2),
+       file_no = CASE WHEN file_no IS NULL OR file_no ~ '^GNI-[0-9]+$'
+                      THEN COALESCE($3, file_no) ELSE file_no END,
+       name = COALESCE($4, name),
+       phone = COALESCE(phone, $5),
+       age = COALESCE($6, age),
+       sex = COALESCE(NULLIF(sex, 'Other'), $7),
+       address = COALESCE(address, $8),
+       dob = COALESCE(dob, $9::date),
+       email = COALESCE(email, $10),
+       blood_group = COALESCE(blood_group, $11),
+       abha_id = COALESCE(abha_id, $12),
+       updated_at = NOW()
+     WHERE id = $1`,
+    [id, healthId, fileNo, name, phone, age, sex, address, dob, email, bloodGroup, abhaId],
+  );
+}
+
 export async function upsertPatient({
   name,
   phone,
@@ -529,6 +565,19 @@ export async function upsertPatient({
   abhaId,
   healthId,
 }) {
+  const incoming = {
+    name,
+    phone,
+    fileNo,
+    age,
+    sex,
+    address,
+    dob,
+    email,
+    bloodGroup,
+    abhaId,
+    healthId,
+  };
   if (!healthId) {
     log(
       "DB",
@@ -600,44 +649,20 @@ export async function upsertPatient({
         `file_no ${fileNo} reassigned: "${row.name}" → "${name}" — creating a separate patient`,
       );
     }
+    const refHolder = await patientHoldingRefNo(fileNo, healthId);
+    if (refHolder) {
+      await adoptScribePatient(refHolder, incoming);
+      log("DB", `adopted patient ${refHolder} for file_no=${fileNo} (${name}) — ref no match`);
+      await carryUhidToBookings(refHolder);
+      return refHolder;
+    }
     // Free the UHID from its previous owner before the new person claims it.
     await releaseFileNoFromOthers(fileNo, null);
   }
 
   const identitylessId = await matchIdentitylessByPhone(phone, name, sex);
   if (identitylessId) {
-    if (fileNo) await releaseFileNoFromOthers(fileNo, identitylessId);
-    await pool.query(
-      `UPDATE patients SET
-         health_id = COALESCE(health_id, $2),
-         file_no = CASE WHEN file_no IS NULL OR file_no ~ '^GNI-[0-9]+$'
-                        THEN COALESCE($3, file_no) ELSE file_no END,
-         name = COALESCE($4, name),
-         phone = COALESCE(phone, $5),
-         age = COALESCE($6, age),
-         sex = COALESCE(NULLIF(sex, 'Other'), $7),
-         address = COALESCE(address, $8),
-         dob = COALESCE(dob, $9::date),
-         email = COALESCE(email, $10),
-         blood_group = COALESCE(blood_group, $11),
-         abha_id = COALESCE(abha_id, $12),
-         updated_at = NOW()
-       WHERE id = $1`,
-      [
-        identitylessId,
-        healthId,
-        fileNo,
-        name,
-        phone,
-        age,
-        sex,
-        address,
-        dob,
-        email,
-        bloodGroup,
-        abhaId,
-      ],
-    );
+    await adoptScribePatient(identitylessId, incoming);
     log(
       "DB",
       `adopted identity-less patient ${identitylessId} for file_no=${fileNo || "?"} (${name}) — phone match`,

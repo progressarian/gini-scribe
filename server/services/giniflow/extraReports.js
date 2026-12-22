@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config
 import { storeReportObject } from "./labStation.js";
 import { assertNotHeld } from "./cancelHold.js";
 import { extractInBackground } from "./promote.js";
+import { notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 
 const MIME_BY_EXT = {
   pdf: "application/pdf",
@@ -67,6 +68,7 @@ export async function addExtraReport(
     ],
   );
 
+  notifyReportReadyQuietly({ documentId: written[0].id });
   await extractInBackground(written[0].id, db);
   return { orderId, documentId: written[0].id, fileName: safeName, bytes };
 }

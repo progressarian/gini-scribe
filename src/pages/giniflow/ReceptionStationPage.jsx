@@ -13,11 +13,13 @@ import {
   Hourglass,
   House,
   Pause,
+  Pencil,
   Play,
   RefreshCw,
   Smartphone,
   Square,
   TriangleAlert,
+  UserPlus,
 } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -126,6 +128,8 @@ import ConsultTypePicker from "../../components/giniflow/ConsultTypePicker";
 import { useLabSite } from "../../queries/hooks/useLabSite";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import NewPatientModal from "../../components/flow/NewPatientModal";
+import { toEntryDigits } from "../../../shared/phone.js";
 
 // Arrived and done. They stay on the floor list — the desk is asked about them
 // — but they are not in the building.
@@ -143,8 +147,16 @@ const clock = (iso) =>
 
 const identity = (p) =>
   `${p.age ?? "—"}${(p.sex || "")[0] || ""} · ${p.fileNo || "no file no"}${
-    p.phone ? ` · ${p.phone}` : ""
-  }`;
+    p.refNo ? ` · Ref ${p.refNo}` : ""
+  }${p.phone ? ` · ${p.phone}` : ""}`;
+
+const registrationPrefill = (term) => {
+  const digits = term.replace(/\D/g, "");
+  if (/^p_\d+$/i.test(term)) return { ref_no: term.toUpperCase() };
+  if (digits.length >= 6 && digits.length === term.replace(/[\s+-]/g, "").length)
+    return { phone: toEntryDigits(digits) };
+  return { name: term };
+};
 
 const visitCategory = (a) => {
   const booked = a.bookingType || "";
@@ -1370,22 +1382,38 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
     return () => clearTimeout(t);
   }, [search]);
 
+  const queryClient = useQueryClient();
+  const [registering, setRegistering] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const { data, isFetching } = useWalkInSearch(term);
   const results = data?.results || [];
+
+  const showPatient = (patient) => {
+    const key = patient.ref_no || patient.file_no || patient.name || "";
+    setSearch(key);
+    setTerm(key);
+    queryClient.invalidateQueries({ queryKey: ["giniflow", "reception", "walk-in-search"] });
+  };
 
   return (
     <div className="wi-panel">
       <div className="wi-head">
         <strong>Walk-in — patient with no appointment</strong>
-        <button className="st-btn st-btn-g" onClick={onClose}>
-          Close
-        </button>
+        <div className="wi-head-acts">
+          <button type="button" className="st-btn st-btn-blu" onClick={() => setRegistering({})}>
+            <Ico as={UserPlus} size={12} /> New patient
+          </button>
+          <button type="button" className="st-btn st-btn-g" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
       <div className="sq-search">
         <input
           autoFocus
           value={search}
-          placeholder="File no, phone or name"
+          aria-label="Search patients by file no, ref no, phone or name"
+          placeholder="File no, Ref no (P_…), phone or name"
           onChange={(e) => setSearch(e.target.value)}
         />
         <span className="sqs-count">{isFetching ? "…" : `${results.length} found`}</span>
@@ -1394,13 +1422,23 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
       {term.length < 2 && (
         <div className="wi-note">
           Search the patient first — a walk-in is booked against their existing record, never a new
-          one. A patient who has never been here is registered on the patients screen.
+          one. Someone who has never been here: use New patient to register them, then check them
+          in.
         </div>
       )}
       {term.length >= 2 && results.length === 0 && !isFetching && (
-        <div className="empty-note">
-          Nobody matches “{term}”. A patient HealthRay knows but Scribe does not comes in on its own
-          once they are booked in HealthRay for today.
+        <div className="empty-note wi-empty">
+          <span>
+            Nobody matches “{term}”. Register them as a new patient, or if they are booked in
+            HealthRay for today they come in on their own within about 3 minutes.
+          </span>
+          <button
+            type="button"
+            className="st-btn st-btn-blu"
+            onClick={() => setRegistering(registrationPrefill(term))}
+          >
+            <Ico as={UserPlus} size={12} /> Register “{term}” as a new patient
+          </button>
         </div>
       )}
 
@@ -1419,18 +1457,52 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
             )}
           </div>
           <div className="ar-acts">
+            <button
+              type="button"
+              className="st-btn st-btn-g"
+              aria-label={`Edit ${p.name}`}
+              onClick={() => setEditingId(p.patientId)}
+            >
+              <Ico as={Pencil} size={12} /> Edit
+            </button>
             {p.isBlocked ? (
               <span className="badge b-red">Blocked</span>
             ) : p.status ? (
               <span className="badge b-ink">Already on today's list — {p.statusLabel}</span>
             ) : (
-              <button className="st-btn st-btn-grn" disabled={busy} onClick={() => onCheckIn(p)}>
+              <button
+                type="button"
+                className="st-btn st-btn-grn"
+                disabled={busy}
+                onClick={() => onCheckIn(p)}
+              >
                 <Ico as={Check} size={12} /> Check in
               </button>
             )}
           </div>
         </div>
       ))}
+
+      {registering && (
+        <NewPatientModal
+          initial={registering}
+          onClose={() => setRegistering(null)}
+          onSaved={(patient) => {
+            setRegistering(null);
+            showPatient(patient);
+          }}
+        />
+      )}
+      {editingId && (
+        <NewPatientModal
+          patientId={editingId}
+          onClose={() => setEditingId(null)}
+          onSaved={() => {
+            setEditingId(null);
+            queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });
+          }}
+        />
+      )}
     </div>
   );
 }
