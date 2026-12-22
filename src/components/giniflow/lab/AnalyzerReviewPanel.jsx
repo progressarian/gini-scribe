@@ -15,7 +15,6 @@ import {
 } from "../../../queries/hooks/useLabAnalyzers";
 import { MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
-import AnalyzerPills from "./AnalyzerPills";
 import AnalyzerScansView from "./AnalyzerScansView";
 import AnalyzerSendsView from "./AnalyzerSendsView";
 import LinkTubeDialog from "./LinkTubeDialog";
@@ -521,7 +520,6 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
             </button>
           ))}
         </div>
-        <AnalyzerPills />
       </div>
       {mode === "sends" ? (
         <AnalyzerSendsView onToast={onToast} />

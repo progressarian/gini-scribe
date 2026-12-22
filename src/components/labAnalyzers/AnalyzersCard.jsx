@@ -18,6 +18,7 @@ import {
   TRANSPORT,
   TRANSPORT_OPTIONS,
 } from "../../../shared/labBridge";
+import AnalyzerPills from "./AnalyzerPills";
 import { lineText, linkLabel, linkTone, plural, seenText } from "./display";
 import "./labAnalyzers.css";
 
@@ -430,6 +431,7 @@ export default function AnalyzersCard({ analyzers, bridges, models }) {
         Each analyzer is cabled to one bridge. Start a new machine on Results only; switch to Host
         query once its codes are loaded and results have matched for a week.
       </div>
+      <AnalyzerPills />
       {analyzers.length ? (
         <div className="fset__scroll">
           <table className="flow-table" aria-label="Analyzers">

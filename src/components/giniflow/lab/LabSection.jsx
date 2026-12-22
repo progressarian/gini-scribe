@@ -1,0 +1,86 @@
+import { useId } from "react";
+import { ChevronRight } from "lucide-react";
+import Ico from "../Ico";
+
+export function LabEmpty({ icon, title, children, action }) {
+  return (
+    <div className="lab-empty">
+      {icon && (
+        <span className="lab-empty__icon">
+          <Ico as={icon} size={20} />
+        </span>
+      )}
+      <p className="lab-empty__title">{title}</p>
+      {children && <p className="lab-empty__text">{children}</p>}
+      {action && (
+        <button type="button" className="st-btn st-btn-g" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function LabGroup({ icon, title, hint, count, children }) {
+  const id = useId();
+  return (
+    <section className="lab-group" aria-labelledby={id}>
+      <h3 className="lab-group__title" id={id}>
+        {icon && <Ico as={icon} />}
+        <span>{title}</span>
+        <span className="lab-count">{count}</span>
+      </h3>
+      {hint && <p className="lab-group__hint">{hint}</p>}
+      <ul className="pt-list">{children}</ul>
+    </section>
+  );
+}
+
+export default function LabSection({
+  icon,
+  tone,
+  title,
+  count,
+  detail,
+  open = true,
+  onToggle,
+  className = "",
+  children,
+}) {
+  const id = useId();
+  const heading = (
+    <>
+      <span className="lab-stage__icon">
+        <Ico as={icon} size={15} />
+      </span>
+      <span className="lab-stage__title">{title}</span>
+      {detail && <span className="lab-stage__detail">{detail}</span>}
+      <span className="lab-count">{count}</span>
+    </>
+  );
+  return (
+    <section className={`lab-stage ${className}`.trim()} data-tone={tone} aria-labelledby={id}>
+      <h2 className="lab-stage__head" id={id}>
+        {onToggle ? (
+          <button
+            type="button"
+            className="lab-stage__toggle"
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            onClick={onToggle}
+          >
+            {heading}
+            <span className={`lab-stage__chev${open ? " open" : ""}`}>
+              <Ico as={ChevronRight} size={16} />
+            </span>
+          </button>
+        ) : (
+          heading
+        )}
+      </h2>
+      <div id={`${id}-body`} hidden={!open}>
+        {children}
+      </div>
+    </section>
+  );
+}

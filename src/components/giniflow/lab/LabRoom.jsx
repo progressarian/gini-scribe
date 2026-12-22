@@ -6,6 +6,7 @@ import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
   useLabQueue,
   useAdvanceSample,
+  useFinishWithoutRest,
   useCancelLabStart,
   useCancelLabTest,
   useCancelLabCase,
@@ -19,7 +20,26 @@ import {
   useOutsidePendingCount,
 } from "../../../queries/hooks/useGiniflowLab";
 import { useGiniflowLive } from "../../../queries/hooks/useGiniflowLive";
-import { FlaskConical } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  Check,
+  CircleCheck,
+  CirclePause,
+  FileText,
+  FlaskConical,
+  House,
+  Printer,
+  Receipt,
+  RefreshCw,
+  SearchX,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+  UserX,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import Ico from "../Ico";
 import StationBar from "../StationBar";
 import SearchBox from "../../ui/SearchBox";
@@ -37,6 +57,37 @@ import ServiceRequests from "../../requests/ServiceRequests";
 import LabAppRequests from "../../requests/LabAppRequests";
 import HomePlanBill, { useHomeBill } from "./HomePlanBill";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
+import LabViewTabs from "./LabViewTabs";
+import LabStageTiles from "./LabStageTiles";
+import LabSection, { LabEmpty, LabGroup } from "./LabSection";
+import LabNumber from "./LabNumber";
+import LabStepTrack from "./LabStepTrack";
+import ReportDropZone from "./ReportDropZone";
+import { ResultProgressPanel, dueText, resultsStillDue } from "./ResultProgress";
+import {
+  AwaitingCard,
+  BreakButton,
+  DoneHereCard,
+  HealthrayCard,
+  HomeCollectButton,
+  LabCard,
+  SENDS_FROM_THE_BENCH,
+  cannotBeWorked,
+  offersHomeCollection,
+  sendsFromTheBench,
+} from "./LabCards";
+import {
+  RECORD_ICON,
+  ROOM_ICONS,
+  STAGE_ICONS,
+  actionIcon,
+  clock,
+  plainLabel,
+  shortDate,
+  stationPill,
+} from "./labDisplay";
+import QueueSkeleton from "../QueueSkeleton";
+import "./labRoom.css";
 import LabSiteControl from "../LabSiteControl";
 import useDismiss from "./useDismiss";
 import LabResultsForm from "../LabResultsForm";
@@ -76,16 +127,6 @@ import {
 const orderTestNames = (order) => order.tests.map((t) => t.name);
 const orderOutsourced = (order) => order.tests.filter((t) => t.outsourced).map((t) => t.name);
 
-const STAT_COLOUR = {
-  pending: "var(--tl)",
-  collected: "var(--blu)",
-  sent: "var(--blu)",
-  received: "var(--pu)",
-  processing: "var(--pu)",
-  results: "var(--amb)",
-  reported: "var(--grn)",
-};
-
 const atLeast = (sampleStatus, stageKey) =>
   stageIndexOf(SAMPLE_STATUS_TO_STAGE[sampleStatus]) >= stageIndexOf(stageKey);
 
@@ -121,96 +162,6 @@ const CASE_ACTIONS = [
 
 const ACTION_LABEL = { ...ACTION_PAST_LABEL, [SENT_OUTSIDE]: "Sent to outside lab" };
 
-const shortDate = (iso) =>
-  iso
-    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-    : null;
-
-const stationPill = (r) => {
-  // One name for one thing. A patient booked under the lab-only provider and a
-  // patient who walked into the lab with no appointment at all do exactly the
-  // same thing here — a test and nothing else. Over the six days the flow has
-  // been writing visit rows, the no-appointment group recorded no vitals, no
-  // consultation and no appointment of any kind. Two different pills for that
-  // read as two situations and sent people looking for a clinical difference
-  // that does not exist.
-  //
-  // What DOES differ is only whether the floor knows they are here, so that
-  // goes on the sub-line: a booked patient is checked in and can be called
-  // over, a walk-in is known to the lab alone.
-  if (r.labOnly)
-    return {
-      cls: "sp-process",
-      text: "Lab only",
-      sub: r.finished ? "has left the floor" : "checked in · free to call",
-    };
-  if (!r.station)
-    return {
-      cls: "sp-process",
-      text: "Lab only",
-      sub: r.lastSeenOn ? `walk-in · last seen ${shortDate(r.lastSeenOn)}` : "walk-in · no booking",
-    };
-  if (r.finished) return { cls: "sp-done", text: r.station, sub: "has left the floor" };
-  if (r.inARoom) return { cls: "sp-ready", text: r.station, sub: "in the room — collect there" };
-  // What are they actually waiting ON? A patient with today's bloods still out is
-  // not waiting for the MO — the MO is waiting for the lab, which is exactly what
-  // `awaitingResults` says on the MO board and `waitingOnLab` on the consultant's.
-  // Naming the board column here instead had this screen call such a patient
-  // "With Chief Endocrinologist" while the MO board called them "awaiting
-  // results": one patient, two screens, opposite stories. On the LAB's own screen
-  // the honest line is that the floor is stopped on this sample.
-  if (r.awaitingResults) {
-    // Nothing has been drawn, so there is no report to be waiting for. Saying
-    // "waiting for lab reports" over an uncollected tube names the wrong problem
-    // and hides the urgent one: the patient is on the floor NOW and about to
-    // leave with their bloods untaken.
-    if (r.stage.key === "pending")
-      return {
-        cls: "sp-sample",
-        text: "Sample not taken",
-        sub: `${r.statusLabel || r.station} · nothing drawn yet`,
-      };
-    return {
-      cls: "sp-sample",
-      text: "Waiting for lab reports",
-      sub: `${r.statusLabel || r.station} · floor held on this sample`,
-    };
-  }
-  // Nothing outstanding — then the board column is the whole answer, and the
-  // status label draws the distinction the column erases (`vitals_done`,
-  // `sd_pending` and `with_sd` all share one column name).
-  return {
-    cls: "sp-sample",
-    text: r.statusLabel || r.station,
-    sub: "waiting — free to call",
-  };
-};
-
-const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
-const avatarColour = (id) => AVATAR_COLOURS[Math.abs(id ?? 0) % AVATAR_COLOURS.length];
-
-const clock = (iso) =>
-  iso
-    ? new Date(iso).toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Kolkata",
-      })
-    : "—";
-
-const minutesSince = (iso) =>
-  iso ? Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)) : null;
-
 const groupsFor = (room) =>
   visibleRungs(room).map((r) => ({
     key: r.bucket,
@@ -235,25 +186,25 @@ const ROOM_COPY = {
   all: {
     title: "Gini Lab",
     station: "Lab Station",
-    firstLabel: "📞 To call — start lab steps",
+    firstLabel: "To call — start lab steps",
     firstEmpty: "Nobody waiting to be called.",
-    lastLabel: "✅ Lab done",
+    lastLabel: "Lab done",
     lastEmpty: "No case has reported yet today.",
   },
   collection: {
     title: "Lab · Collection room",
     station: "Lab Station 1",
-    firstLabel: "📞 To call — test ordered",
+    firstLabel: "To call — test ordered",
     firstEmpty: "Nobody waiting to be called.",
-    lastLabel: "📤 Sent to the lab",
+    lastLabel: "Sent to the lab",
     lastEmpty: "Nothing sent to the lab yet today.",
   },
   processing: {
     title: "Lab · Processing room",
     station: "Lab Station 2",
-    firstLabel: "📥 Inbox — on the way from collection",
+    firstLabel: "Inbox — on the way from collection",
     firstEmpty: "No samples waiting to be received.",
-    lastLabel: "✅ Reports uploaded",
+    lastLabel: "Reports uploaded",
     lastEmpty: "No case has reported yet today.",
   },
 };
@@ -261,13 +212,15 @@ const ROOM_COPY = {
 const UNREACHABLE_GROUPS = [
   {
     key: "in_room",
-    label: "⏸ In a room — collect once free",
+    icon: CirclePause,
+    label: "In a room — collect once free",
     hint: "Somebody else has the patient right now. This clears itself when they come out.",
     holds: (r) => !r.finished,
   },
   {
     key: "gone",
-    label: "🚫 Left the floor — sample not taken",
+    icon: UserX,
+    label: "Left the floor — sample not taken",
     hint: "The patient has gone home, so this sample cannot be drawn today. Chase it separately.",
     holds: (r) => r.finished,
   },
@@ -317,162 +270,6 @@ const rowTime = (r) => {
   return Number.isFinite(t) ? t : Infinity;
 };
 const byTimeAsc = (a, b) => rowTime(a) - rowTime(b);
-
-// How long a report may sit in "results ready" before the wait itself is the
-// problem — the report exists, the MO just has not been told.
-const UPLOAD_WAIT_AMBER = 15;
-
-const SENDS_FROM_THE_BENCH = ["sample_sent", SENT_OUTSIDE];
-
-const sendsFromTheBench = (order) =>
-  order.sampleStatus === "drawing" && SENDS_FROM_THE_BENCH.includes(order.nextAction?.to);
-
-function BreakButton({ busy, onClick, full = false }) {
-  return (
-    <button
-      type="button"
-      className={`st-btn st-btn-g${full ? " btn-full" : ""}`}
-      disabled={busy}
-      title="The sample is sent and the patient is leaving for a while — their wait starts when they are back at vitals"
-      onClick={onClick}
-    >
-      ⏸ Send · patient on break
-    </button>
-  );
-}
-
-const offersHomeCollection = (order) => order.homeCollectable;
-
-function HomeCollectButton({ busy, onClick, full = false }) {
-  return (
-    <button
-      type="button"
-      className={`st-btn st-btn-tl${full ? " btn-full" : ""}`}
-      disabled={busy}
-      onClick={onClick}
-    >
-      ▶ Start collection
-    </button>
-  );
-}
-
-function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, busy }) {
-  const mins = minutesSince(group.key === "uploaded" ? order.uploadedAt : order.since);
-  const fileRef = useRef(null);
-  const waitingTooLong = group.key === "ready" && mins !== null && mins >= UPLOAD_WAIT_AMBER;
-  return (
-    <div
-      className={`pt-card${group.key === "uploaded" ? " is-uploaded" : ""}`}
-      onClick={(e) => {
-        // The card opens the detail pane; the action button and the file input
-        // inside it do their own thing.
-        if (e.target.closest("button, input, a")) return;
-        onOpen(order);
-      }}
-    >
-      <div className="pc-av" style={{ background: avatarColour(order.patientId) }}>
-        {initials(order.name)}
-      </div>
-      <div className="pc-body">
-        <div className="pc-name">
-          {order.name} <RecentConsultChip recent={order.recentConsult} />{" "}
-          {group.key === "uploaded" && order.uploadedAt ? (
-            <span className="badge b-grn">Uploaded {clock(order.uploadedAt)}</span>
-          ) : (
-            <span className="badge b-ink">{order.fileNo}</span>
-          )}{" "}
-          <HomeCollectionTag row={order} />
-        </div>
-        <div className="pc-meta">
-          {order.age}
-          {(order.sex || "")[0] || ""}
-          {order.orderedBy ? ` · Ordered by ${order.orderedBy}` : ""} · {clock(order.orderedAt)}
-          {order.fromDate ? ` · From ${shortDate(order.fromDate)}` : ""}
-        </div>
-        <div className="pc-tests">
-          🔬{" "}
-          {order.tests.length ? (
-            <TestNames names={orderTestNames(order)} outsourced={orderOutsourced(order)} />
-          ) : (
-            "no tests listed"
-          )}{" "}
-          ·{" "}
-          <strong>
-            {order.tests.length} test{order.tests.length === 1 ? "" : "s"}
-          </strong>
-        </div>
-        <TeamNote note={order.teamNote} />
-        <div className="steps">
-          {order.steps.map((s, i) => (
-            <span key={s.name}>
-              <span className={`step step-${s.state}`}>{s.name}</span>
-              {i < order.steps.length - 1 && <span className="step-arr">›</span>}
-            </span>
-          ))}
-        </div>
-        {order.blockedReason && (
-          <div className="lab-blocked">
-            {order.paid ? "" : "💰 "}
-            {order.blockedReason}
-          </div>
-        )}
-      </div>
-      <div className="pc-r">
-        {offersHomeCollection(order) && onHomeCollect ? (
-          <HomeCollectButton busy={busy} onClick={() => onHomeCollect(order)} />
-        ) : order.nextAction?.to === "uploaded" ? (
-          <>
-            {/* The last step needs a file, not just a tap: an order marked
-                uploaded with no report tells the MO a result exists when it
-                does not. */}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUpload(order, file);
-                e.target.value = "";
-              }}
-            />
-            <button
-              className="st-btn st-btn-tl"
-              disabled={busy}
-              onClick={() => fileRef.current?.click()}
-            >
-              📤 Upload report
-            </button>
-          </>
-        ) : order.nextAction ? (
-          <>
-            <button
-              className="st-btn st-btn-tl"
-              disabled={busy}
-              onClick={() => onAdvance(order, order.nextAction.to)}
-            >
-              {order.nextAction.label}
-            </button>
-            {sendsFromTheBench(order) && (
-              <BreakButton
-                busy={busy}
-                onClick={() => onAdvance(order, order.nextAction.to, true)}
-              />
-            )}
-          </>
-        ) : (
-          <div className={`sp ${group.pill}`}>{group.pillText}</div>
-        )}
-        {mins !== null && (
-          <>
-            <div className={`pc-time${waitingTooLong ? " late" : ""}`}>{mins}m</div>
-            <div className="pc-tlbl">{group.timerLabel}</div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const TEST_STATUS_LABEL = {
   ordered: "Ordered",
@@ -531,6 +328,9 @@ function LabDetailPane({
   onAdvance,
   onCancelStart,
   onUpload,
+  onFinish,
+  onReviewValues,
+  finishing,
   onResultsSaved,
   onResultsFailed,
   onCancelTest,
@@ -549,9 +349,7 @@ function LabDetailPane({
   // Same rule as the hospital-case pane: results belong to the analyzer bench.
   const atTheBench = room !== "collection";
   const paneRef = useRef(null);
-  const fileRef = useRef(null);
   const replaceRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
   const [askRemove, setAskRemove] = useState(false);
   useDismiss(!!order, onClose, paneRef);
   if (!order) return null;
@@ -565,19 +363,20 @@ function LabDetailPane({
     (order.outsourced && cleared && OUTSIDE_UPLOADABLE.includes(order.sampleStatus));
   const canEnterResults = atTheBench && atLeast(order.sampleStatus, "processing") && cleared;
 
-  // Refuse an oversized file here rather than spending a minute base64-encoding
-  // it only for the service to reject it. The limit is the one the zone states.
-  const take = (file) => file && onUpload(order, file);
-
   const takeReplacement = (file) => file && onReplaceReport(order, file);
 
   return (
     <div className="detail-overlay">
-      <div className="detail-pane results-pane" ref={paneRef} role="dialog" aria-label="Lab order">
+      <div
+        className="detail-pane results-pane lab-pane"
+        ref={paneRef}
+        role="dialog"
+        aria-label="Lab order"
+      >
         <div className="dp-head">
           <div className="dp-title-row">
-            <button type="button" className="rbtn" onClick={onClose}>
-              ← Back
+            <button type="button" className="st-btn st-btn-g" onClick={onClose}>
+              <Ico as={ArrowLeft} /> Back
             </button>
             <PatientIdentity
               name={order.name}
@@ -589,7 +388,7 @@ function LabDetailPane({
             <span className={`sp ${group.pill}`}>{group.pillText}</span>
           </div>
           <div className="dp-meta">
-            Tests:{" "}
+            <LabNumber numbers={[order.labNo]} pending /> Tests:{" "}
             {order.tests.length ? (
               <TestNames names={orderTestNames(order)} outsourced={orderOutsourced(order)} />
             ) : (
@@ -601,6 +400,104 @@ function LabDetailPane({
 
         <div className="dp-scroll">
           <div className="dp-inner">
+            {order.reportUrl && (
+              <div className="dp-sec">
+                <div className="dp-sec-title">Report</div>
+                <div className="dp-report-acts">
+                  {/* The same viewer every other screen opens a document in. The
+                    raw file link is kept only for the moment before the chart
+                    row exists — promotion into `documents` runs fire-and-forget
+                    after the upload, so a report opened straight away may not
+                    have one yet. */}
+                  {order.reportDocId ? (
+                    <button
+                      type="button"
+                      className="st-btn st-btn-g"
+                      onClick={() =>
+                        onViewReport({
+                          id: order.reportDocId,
+                          title: "Lab report",
+                          doc_type: "lab_report",
+                        })
+                      }
+                    >
+                      <Ico as={FileText} /> View uploaded report
+                    </button>
+                  ) : (
+                    <a
+                      className="st-btn st-btn-g"
+                      href={reportHref(order.orderId)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Ico as={FileText} /> View uploaded report
+                    </a>
+                  )}
+                  {order.reportDocId ? <ReportShareButtons documentId={order.reportDocId} /> : null}
+                  {canManageReport && (
+                    <>
+                      <input
+                        ref={replaceRef}
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        hidden
+                        onChange={(e) => {
+                          takeReplacement(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="st-btn st-btn-g"
+                        disabled={busy || removingReport}
+                        onClick={() => replaceRef.current?.click()}
+                      >
+                        <Ico as={RefreshCw} /> Replace report
+                      </button>
+                      <button
+                        type="button"
+                        className="st-btn st-btn-red"
+                        disabled={busy || removingReport}
+                        onClick={() => setAskRemove(true)}
+                      >
+                        <Ico as={Trash2} /> Remove report
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {canUpload && (
+              <div className="dp-sec">
+                <div className="dp-sec-title">Upload report — triggers MO notification</div>
+                <ReportDropZone busy={busy} onFile={(file) => onUpload(order, file)}>
+                  <p className="dp-trigger">
+                    <Ico as={Zap} />
+                    <span>
+                      Uploading this report automatically changes this patient's status to{" "}
+                      <strong>“Results ready”</strong> on the MO and SD dashboards.
+                    </span>
+                  </p>
+                </ReportDropZone>
+              </div>
+            )}
+
+            {order.resultProgress && (
+              <div className="dp-sec">
+                <div className="dp-sec-title">Results so far</div>
+                <ResultProgressPanel
+                  progress={order.resultProgress}
+                  patient={order}
+                  busy={finishing}
+                  onReview={onReviewValues}
+                  onFinish={
+                    canEnterResults ? (done) => onFinish({ orderId: order.orderId }, done) : null
+                  }
+                />
+              </div>
+            )}
+
             {order.visitId && <LabSiteControl visitId={order.visitId} />}
             {order.visitId && order.homeCollection && onBill ? (
               <button
@@ -608,7 +505,7 @@ function LabDetailPane({
                 className="st-btn st-btn-g"
                 onClick={() => onBill(order.visitId)}
               >
-                Create bill
+                <Ico as={Receipt} /> Create bill
               </button>
             ) : null}
             {order.homeCollected && !order.paid ? (
@@ -620,14 +517,16 @@ function LabDetailPane({
               />
             ) : null}
             <div className="dp-sec">
-              <div className="dp-sec-title">Tests ordered</div>
-              <button
-                type="button"
-                className="st-btn st-btn-g"
-                onClick={() => onPrintLabels(order)}
-              >
-                🏷 Print labels
-              </button>
+              <div className="lab-sec-head">
+                <div className="dp-sec-title">Tests ordered</div>
+                <button
+                  type="button"
+                  className="st-btn st-btn-g"
+                  onClick={() => onPrintLabels(order)}
+                >
+                  <Ico as={Printer} /> Print labels
+                </button>
+              </div>
               <TeamNote note={order.teamNote} />
               {order.tests.map((t) => (
                 <div className="test-row" key={t.name}>
@@ -669,35 +568,38 @@ function LabDetailPane({
                 </div>
               ))}
               {order.tests.length === 0 && <div className="dp-hint">No tests on this order.</div>}
-              {canCancelTest && order.tests.length > 1 && (
-                <div className="lab-cancel-all">
-                  {order.canCancel && (
-                    <CancelTestControl
-                      full
-                      what={`all ${order.tests.length} tests`}
-                      detail={`Cancels ${order.tests.map((t) => t.name).join(", ")}`}
-                      busy={busy}
-                      cases={order.cancellableCases}
-                      amount={order.amountTotal}
-                      refund={refundOnTestCancel(order, order.amountTotal)}
-                      sampleTaken={order.cancelStage === CANCEL_STAGE.request}
-                      patient={order.name}
-                      onCancel={(body, done) => onCancelAll(order, body, done)}
-                    />
-                  )}
-                  {offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
-                    <UrgentCancelControl
-                      full
-                      label={`Request to cancel all ${order.tests.length} tests`}
-                      stage={order.cancelStage}
-                      held={order.cancelHeld}
-                      target={{ orderId: order.orderId }}
-                      what={`all tests (${order.tests.map((t) => t.name).join(", ")})`}
-                      patient={{ name: order.name, fileNo: order.fileNo }}
-                    />
-                  )}
-                </div>
-              )}
+              {canCancelTest &&
+                order.tests.length > 1 &&
+                (order.canCancel ||
+                  offersUrgentCancel(room, order.cancelHeld, order.cancelStage)) && (
+                  <div className="lab-cancel-all">
+                    {order.canCancel && (
+                      <CancelTestControl
+                        full
+                        what={`all ${order.tests.length} tests`}
+                        detail={`Cancels ${order.tests.map((t) => t.name).join(", ")}`}
+                        busy={busy}
+                        cases={order.cancellableCases}
+                        amount={order.amountTotal}
+                        refund={refundOnTestCancel(order, order.amountTotal)}
+                        sampleTaken={order.cancelStage === CANCEL_STAGE.request}
+                        patient={order.name}
+                        onCancel={(body, done) => onCancelAll(order, body, done)}
+                      />
+                    )}
+                    {offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
+                      <UrgentCancelControl
+                        full
+                        label={`Request to cancel all ${order.tests.length} tests`}
+                        stage={order.cancelStage}
+                        held={order.cancelHeld}
+                        target={{ orderId: order.orderId }}
+                        what={`all tests (${order.tests.map((t) => t.name).join(", ")})`}
+                        patient={{ name: order.name, fileNo: order.fileNo }}
+                      />
+                    )}
+                  </div>
+                )}
             </div>
 
             <div className="dp-sec">
@@ -707,7 +609,9 @@ function LabDetailPane({
               ) : offersHomeCollection(order) && onHomeCollect ? (
                 <>
                   {order.blockedReason && (
-                    <div className="dp-hint lab-blocked">💰 {order.blockedReason}</div>
+                    <div className="dp-hint lab-blocked">
+                      <Ico as={Wallet} /> {order.blockedReason}
+                    </div>
                   )}
                   <div className="dp-hint">
                     Home collection patient. Mark the sample when you are back with it, or start the
@@ -717,8 +621,7 @@ function LabDetailPane({
                 </>
               ) : order.blockedReason ? (
                 <div className="dp-hint lab-blocked">
-                  {order.paid ? "" : "💰 "}
-                  {order.blockedReason}
+                  <Ico as={order.paid ? CirclePause : Wallet} /> {order.blockedReason}
                 </div>
               ) : order.nextAction && order.nextAction.to !== "uploaded" ? (
                 <>
@@ -737,7 +640,8 @@ function LabDetailPane({
                     disabled={busy}
                     onClick={() => onAdvance(order, order.nextAction.to)}
                   >
-                    {order.nextAction.label}
+                    <Ico as={actionIcon(order.nextAction.to)} />{" "}
+                    {plainLabel(order.nextAction.label)}
                   </button>
                   {sendsFromTheBench(order) && (
                     <BreakButton
@@ -753,15 +657,16 @@ function LabDetailPane({
                       disabled={busy}
                       onClick={() => onCancelStart(order)}
                     >
-                      ↩ Cancel start — free the patient for other stations
+                      <Ico as={Undo2} /> Cancel start — free the patient for other stations
                     </button>
                   )}
                 </>
               ) : (
                 <div className="dp-hint">
+                  {order.sampleStatus === "uploaded" && <Ico as={CircleCheck} />}{" "}
                   {order.sampleStatus === "uploaded"
-                    ? "✓ Report uploaded and the Chief Endocrinologist has been notified. This patient reads “Results ready” on every dashboard."
-                    : "Upload the report below to notify the Chief Endocrinologist instantly."}
+                    ? "Report uploaded and the Chief Endocrinologist has been notified. This patient reads “Results ready” on every dashboard."
+                    : "Upload the report above to notify the Chief Endocrinologist instantly."}
                 </div>
               )}
             </div>
@@ -784,121 +689,6 @@ function LabDetailPane({
                   onSaved={(r) => onResultsSaved?.(order, r)}
                   onFailed={(e) => onResultsFailed?.(e)}
                 />
-              </div>
-            )}
-
-            {canUpload && (
-              <div className="dp-sec">
-                <div className="dp-sec-title">Or upload a report — triggers MO notification</div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="application/pdf,image/jpeg,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  hidden
-                  onChange={(e) => {
-                    take(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  className={`upload-area${dragging ? " drag" : ""}`}
-                  disabled={busy}
-                  onClick={() => fileRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragging(false);
-                    take(e.dataTransfer.files?.[0]);
-                  }}
-                >
-                  <div className="ua-ico">📄</div>
-                  <div className="ua-t">
-                    {busy ? "Uploading…" : "Tap or drop the lab report here"}
-                  </div>
-                  <div className="ua-s">PDF · DOCX · JPG · PNG accepted · Max 5MB</div>
-                </button>
-                <p className="dp-trigger">
-                  <span className="wn-ico" aria-hidden="true">
-                    ⚡
-                  </span>
-                  <span>
-                    Uploading this report automatically changes this patient's status to{" "}
-                    <strong>“Results ready”</strong> on the MO and SD dashboards.
-                  </span>
-                </p>
-              </div>
-            )}
-
-            {order.reportUrl && (
-              <div className="dp-sec">
-                <div className="dp-sec-title">Report</div>
-                <div className="dp-report-acts">
-                  {/* The same viewer every other screen opens a document in. The
-                    raw file link is kept only for the moment before the chart
-                    row exists — promotion into `documents` runs fire-and-forget
-                    after the upload, so a report opened straight away may not
-                    have one yet. */}
-                  {order.reportDocId ? (
-                    <button
-                      type="button"
-                      className="st-btn st-btn-g"
-                      onClick={() =>
-                        onViewReport({
-                          id: order.reportDocId,
-                          title: "Lab report",
-                          doc_type: "lab_report",
-                        })
-                      }
-                    >
-                      📄 View uploaded report
-                    </button>
-                  ) : (
-                    <a
-                      className="st-btn st-btn-g"
-                      href={reportHref(order.orderId)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      📄 View uploaded report
-                    </a>
-                  )}
-                  {order.reportDocId ? <ReportShareButtons documentId={order.reportDocId} /> : null}
-                  {canManageReport && (
-                    <>
-                      <input
-                        ref={replaceRef}
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                        hidden
-                        onChange={(e) => {
-                          takeReplacement(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="st-btn st-btn-g"
-                        disabled={busy || removingReport}
-                        onClick={() => replaceRef.current?.click()}
-                      >
-                        🔁 Replace report
-                      </button>
-                      <button
-                        type="button"
-                        className="st-btn st-btn-red"
-                        disabled={busy || removingReport}
-                        onClick={() => setAskRemove(true)}
-                      >
-                        🗑 Remove report
-                      </button>
-                    </>
-                  )}
-                </div>
               </div>
             )}
 
@@ -928,221 +718,14 @@ function LabDetailPane({
   );
 }
 
-// How many of the day's finished uploads the column shows before it is asked.
-
-// Read-only states, so they borrow the queue's pills rather than earning new
-// ones: nothing here is a step a technician can move.
-// Two sides, and both are about a PERSON, not a tube.
-//
-// Left is the floor waiting on the lab: their sample is still out, so the card
-// says where they are standing while it runs — a result that is late matters
-// when the patient is sitting in the MO queue and matters differently when they
-// have already gone home. Right is the reverse: the lab is finished with them
-// and the delay, if any, is now somebody else's station.
-//
-// Patients whose lab is done AND who have left are neither — nobody is waiting
-// on anything — so they collapse into a single line rather than filling a column.
-// Longest wait first. A queue nobody works is ordered by whoever has been left
-// longest, not by whoever the sync happened to fetch first.
-
-// Anyone the lab can actually reach comes first; the rest are there to be seen,
-// not worked, so they sink and dim.
-
-// Inside "Waiting on the lab" the two halves are different problems, so the
-// column says which: a sample nobody has drawn is a patient who has not come to
-// the counter, and only the floor can move that. A sample already at the bench is
-// the lab's own turnaround and there is nothing to fetch.
-
-// The hospital lab's own pane. Same shell as the order pane above, with every
-// action removed: there is no sample here for this technician to advance and no
-// report for them to upload. What it adds is the per-case breakdown the card can
-// only summarise — a patient with three samples usually has three different
-// states, and "2 still out" does not say which two.
-// One patient's hospital-lab row. Extracted because the settled group below the
-// two columns renders exactly the same card — a patient who has gone home is
-// still worth opening, and duplicating this markup to say so would guarantee the
-// two drift apart.
-// Why the lab cannot get to this patient right now. A sample that is overdue but
-// unreachable is not the technician's failure, and a card that says "Collect now"
-// about someone sitting in the doctor's room is asking for the impossible.
-// Where the patient is matters only while the tube is still in their arm. Once
-// it is drawn, processing, reporting and entering the values have nothing to do
-// with them — so a case past collection stays openable after they have gone
-// home, and the lab can carry on with it.
-const stillNeedsThePatient = (row) => row.stage.key === "pending";
-
-const cannotBeWorked = (row) => stillNeedsThePatient(row) && !row.collectable;
-
-const blockedReason = (row) => {
-  if (row.stage.key !== "pending") return null;
-  if (row.finished) return "Patient has left — sample can no longer be taken";
-  return null;
-};
-
-// A samples-only patient with nothing registered anywhere. There is no order to
-// advance and no case to mark, so the card carries no action at all — it exists
-// to say this person is on the floor and the lab has never heard of them.
-function AwaitingCard({ row }) {
-  const mins = minutesSince(row.since);
-  return (
-    <div className="pt-card hr-case is-unreachable is-readonly" aria-disabled="true">
-      <div className="pc-av" style={{ background: avatarColour(row.patientId) }}>
-        {initials(row.name)}
-      </div>
-      <div className="pc-body">
-        <div className="pc-name">
-          {row.name}
-          {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
-          <RecentConsultChip recent={row.recentConsult} />
-        </div>
-        <div className="pc-meta">
-          {[
-            row.age && row.sex ? `${row.age}${row.sex[0]}` : row.age && `${row.age}y`,
-            row.station,
-            row.since && `arrived ${clock(row.since)}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        <div className="lab-blocked">⏸ {row.blockedReason}</div>
-      </div>
-      <div className="pc-r">
-        <div className="sp sp-process">No case</div>
-        {mins !== null && <div className="pc-since">{mins}m on the floor</div>}
-      </div>
-    </div>
-  );
-}
-
-// The bench's own output: a sample it drew and handed on, which every other list
-// on this screen has already let go of.
-function DoneHereCard({ row }) {
-  const rung = rungFor(row.stage);
-  return (
-    <div className="pt-card hr-case is-readonly" aria-disabled="true">
-      <div className="pc-av" style={{ background: avatarColour(row.patientId) }}>
-        {initials(row.name)}
-      </div>
-      <div className="pc-body">
-        <div className="pc-name">
-          {row.name}
-          {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
-        </div>
-        <div className="pc-meta">
-          {[
-            row.caseCount && `${row.caseCount} ${row.caseCount === 1 ? "case" : "cases"}`,
-            row.since && clock(row.since),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        {!!row.tests?.length && (
-          <div className="pc-tests">
-            🔬 <TestNames names={row.tests} outsourced={row.outsourcedTests} />
-          </div>
-        )}
-      </div>
-      <div className="pc-r">
-        <div className={`sp ${rung?.pill || "sp-process"}`}>{rung?.stageLabel || row.stage}</div>
-      </div>
-    </div>
-  );
-}
-
-function HealthrayCard({ row, onOpen, readOnly = false }) {
-  // A row nobody can act on must not be a button: it would take focus, look
-  // pressable and do nothing.
-  const Card = readOnly ? "div" : "button";
-  const pill = stationPill(row);
-  const mins = minutesSince(row.stageAt);
-  const blocked = blockedReason(row);
-  // A sample nobody has collected an hour after it was ordered is the one thing
-  // on this read-only list worth chasing, so it is the only thing marked.
-  const late = row.stage.key === "pending" && mins !== null && mins > 60;
-  return (
-    <Card
-      {...(readOnly
-        ? { className: "pt-card hr-case is-unreachable is-readonly", "aria-disabled": "true" }
-        : {
-            type: "button",
-            className: `pt-card hr-case${blocked ? " is-unreachable" : ""}`,
-            onClick: () => onOpen(row.patientId),
-          })}
-    >
-      <div className="pc-av" style={{ background: avatarColour(row.patientId) }}>
-        {initials(row.name)}
-      </div>
-      <div className="pc-body">
-        <div className="pc-name">
-          {row.name}
-          {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}{" "}
-          <HomeCollectionTag row={row} />
-        </div>
-        <div className="pc-meta">
-          {[
-            row.age && row.sex ? `${row.age}${row.sex[0]}` : row.age && `${row.age}y`,
-            row.orderedBy && `Ordered by ${row.orderedBy}`,
-            row.registeredAt && clock(row.registeredAt),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        <div className="pc-meta">
-          {[
-            `${row.cases} ${row.cases === 1 ? "case" : "cases"}`,
-            row.outstanding > 0
-              ? `${row.outstanding} still out`
-              : row.reportedOn
-                ? `all reported by ${clock(row.reportedOn)}`
-                : "all reported",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        <div className="pc-tests">
-          🔬{" "}
-          {row.tests.length ? (
-            <TestNames names={row.tests} outsourced={row.outsourcedTests} />
-          ) : (
-            "No tests listed"
-          )}
-        </div>
-        <TeamNote note={row.teamNote} />
-        {blocked && <div className="lab-blocked">⏸ {blocked}</div>}
-        <div className="steps">
-          {row.steps.map((step, i) => (
-            <span key={step.name}>
-              <span className={`step step-${step.state}`}>
-                {step.name}
-                {step.state === "done" ? " ✓" : ""}
-              </span>
-              {i < row.steps.length - 1 && <span className="step-arr">›</span>}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="pc-r">
-        <div className={`sp ${blocked ? "sp-process" : row.stage.pill}`}>
-          {blocked ? (row.finished ? "Not taken" : "Not free yet") : row.stage.label}
-        </div>
-        {mins !== null && <div className={`pc-time${late ? " late" : ""}`}>{mins}m</div>}
-        <div className="pc-tlbl">{row.stage.since}</div>
-        {/* Two different questions, so two pills: what the LAB is doing with the
-            sample, and where the PATIENT is standing while it happens. */}
-        <div className="hr-where">
-          <div className={`sp ${pill.cls}`}>{pill.text}</div>
-          <div className="pc-tlbl">{pill.sub}</div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 function HealthrayCasePane({
   row,
   onClose,
   onAction,
   onUploadCase,
+  onFinish,
+  onReviewValues,
+  finishing,
   onViewReport,
   onDeleteReport,
   onResultsSaved,
@@ -1171,7 +754,6 @@ function HealthrayCasePane({
   const paneRef = useRef(null);
   const caseFileRef = useRef(null);
   const [uploadFor, setUploadFor] = useState(null);
-  const [dragCase, setDragCase] = useState(null);
   useDismiss(!!row, onClose, paneRef);
   if (!row) return null;
 
@@ -1179,21 +761,22 @@ function HealthrayCasePane({
   return (
     <div className="detail-overlay">
       <div
-        className="detail-pane results-pane"
+        className="detail-pane results-pane lab-pane"
         ref={paneRef}
         role="dialog"
         aria-label="Hospital lab cases"
       >
         <div className="dp-head">
           <div className="dp-title-row">
-            <button type="button" className="rbtn" onClick={onClose}>
-              ← Back
+            <button type="button" className="st-btn st-btn-g" onClick={onClose}>
+              <Ico as={ArrowLeft} /> Back
             </button>
             <PatientIdentity name={row.name} age={row.age} sex={row.sex} fileNo={row.fileNo} />
             <span className={`sp ${pill.cls}`}>{pill.text}</span>
           </div>
           <div className="dp-meta">
-            {row.cases} {row.cases === 1 ? "case" : "cases"} today <HomeCollectionTag row={row} />
+            <LabNumber numbers={row.caseList.map((c) => c.labNo)} /> {row.cases}{" "}
+            {row.cases === 1 ? "case" : "cases"} today <HomeCollectionTag row={row} />
             {pill.sub && <span className="dp-pill-sub"> · {pill.sub}</span>}
           </div>
         </div>
@@ -1212,65 +795,6 @@ function HealthrayCasePane({
         />
         <div className="dp-scroll">
           <div className="dp-inner">
-            {row.visitId && <LabSiteControl visitId={row.visitId} />}
-            {row.visitId && row.homeCollection && onBill ? (
-              <button
-                type="button"
-                className="st-btn st-btn-g"
-                onClick={() => onBill(row.visitId, date)}
-              >
-                Create bill
-              </button>
-            ) : null}
-            {row.homePaymentPending ? (
-              <ReleaseRequestPanel
-                visitId={row.visitId}
-                patient={{ name: row.name, file_no: row.fileNo }}
-                request={row.releaseRequest}
-                onToast={onToast}
-              />
-            ) : null}
-            <div className="dp-sec">
-              <div className="dp-sec-title">Where this patient is</div>
-              <div className="dp-hint">
-                {row.labOnly && row.finished
-                  ? "Booked for the test only. The visit is closed in Scribe, so the sample can no longer be taken here."
-                  : row.labOnly
-                    ? "Booked for the test only — no consultation today, so nobody downstream is waiting on this result. They are checked in, so the lab can call them over."
-                    : row.station
-                      ? row.finished
-                        ? `The visit is over — ${row.station.toLowerCase()}. Any result still running will land on the chart after they have gone home.`
-                        : row.awaitingResults && row.stage.key === "pending"
-                          ? `Nothing has been drawn yet, so there is no report to wait for. They are at ${row.statusLabel || row.station} and still on the floor — collect now, before they leave.`
-                          : row.awaitingResults
-                            ? `Waiting for today's lab reports. On the board they sit at ${row.statusLabel || row.station}, and the result is what releases them.`
-                            : row.waiting
-                              ? `${row.statusLabel || row.station} — queued in the ${row.station} column, nobody has them in a room. Free to call.`
-                              : `${row.statusLabel || row.station} — somebody has them in a room right now. Collect once they are free.`
-                      : row.lastSeenOn
-                        ? `No OPD appointment today — consulted on ${shortDate(row.lastSeenOn)} and back for the sample only.`
-                        : "No OPD visit on record — the sample was taken outside the OPD floor."}
-              </div>
-              {row.awaitingResults && row.stage.key !== "pending" && (
-                <div className="dp-hint">
-                  Uploading the report sets them <strong>&ldquo;Results ready&rdquo;</strong> on the
-                  MO and consultant queues, which is what releases them. Until then they wait,
-                  whatever column the board files them under.
-                </div>
-              )}
-              <div className="steps" style={{ marginTop: 8 }}>
-                {row.steps.map((step, i) => (
-                  <span key={step.name}>
-                    <span className={`step step-${step.state}`}>
-                      {step.name}
-                      {step.state === "done" ? " ✓" : ""}
-                    </span>
-                    {i < row.steps.length - 1 && <span className="step-arr">›</span>}
-                  </span>
-                ))}
-              </div>
-            </div>
-
             <div className="dp-sec">
               <div className="dp-sec-title">
                 Cases at the hospital lab — {row.outstanding} of {row.cases} still out
@@ -1278,13 +802,105 @@ function HealthrayCasePane({
               {row.caseList.map((c) => (
                 <div className="hr-case-block" key={c.caseNo}>
                   <div className="hr-case-top">
-                    <span className="badge b-ink">Case {c.caseNo}</span>
+                    <LabNumber numbers={[c.labNo || c.caseNo]} />
                     {/* The STAGE, not the old `state` field. `state` is derived
                         from results_synced alone, so it called an uncollected
                         sample "Awaiting results" — true of the results and
                         nonsense about the case, which has not reached the lab. */}
                     <span className={`sp ${c.stage.pill}`}>{c.stage.label}</span>
                   </div>
+                  {/* The reference design's own upload section (gini-stations.html
+                      `lp-upload`): a drop zone reading "Tap to upload lab report
+                      PDF", not a button. Its ⚡ note is deliberately NOT copied —
+                      it promises the upload flips the patient to "Results ready"
+                      on the MO board, which is true of a Gini order and false
+                      here, where nothing we store changes the case at HealthRay.
+
+                      Gated on the case being able to HAVE a report, not on the
+                      sample having been drawn. A printed report may be in
+                      someone's hand before HealthRay stamps `reported_on`, so
+                      requiring that would keep a real result off the chart — but
+                      a tube the floor drew twenty minutes ago has nothing behind
+                      it, and offering to upload one there is the screen inviting
+                      a fiction. */}
+                  {canFileReport && atTheBench && !c.hasReport && c.canHaveReport && (
+                    <CaseSection id={`case-${c.caseNo}-upload`} title="Upload report">
+                      <ReportDropZone busy={busy} onFile={(file) => onUploadCase(c.caseNo, file)} />
+                      <div className="dp-hint">
+                        Stored on the patient&apos;s chart, where the doctor and the patient app
+                        read it. If nothing else is outstanding for them today it also turns the
+                        patient <strong>&ldquo;Results ready&rdquo;</strong> on the MO and
+                        consultant queues. It does not change the case at HealthRay.
+                      </div>
+                    </CaseSection>
+                  )}
+                  {/* Only says the file is missing once one could exist. Before
+                      the sample is drawn there is nothing to have a report of,
+                      and "No report file yet" reads as a problem rather than as
+                      the obvious. */}
+                  {(c.hasReport || (atTheBench && c.canHaveReport)) && (
+                    <CaseSection id={`case-${c.caseNo}-report`} title="Report file">
+                      <div className="dp-hint">
+                        {c.hasReport ? "Report file stored" : "No report file yet"}
+                      </div>
+                      {/* The file is openable from the moment it is stored, in the
+                      viewer the rest of the app uses. Replacing or removing it
+                      stops the moment the case is marked done: at that point the
+                      report is what the MO and the consultant were told about,
+                      and pulling it out from under them is not this screen's
+                      to do. Undo "Done" first. */}
+                      {c.hasReport && (
+                        <div className="hr-acts">
+                          <button
+                            type="button"
+                            className="st-btn"
+                            onClick={() => onViewReport(c)}
+                            disabled={!c.reportDocId}
+                          >
+                            <Ico as={FileText} /> View report
+                          </button>
+                          {!caseIsDone(c) && (
+                            <>
+                              <button
+                                type="button"
+                                className="st-btn"
+                                disabled={busy}
+                                onClick={() => {
+                                  setUploadFor(c.caseNo);
+                                  caseFileRef.current?.click();
+                                }}
+                              >
+                                <Ico as={RefreshCw} /> Replace
+                              </button>
+                              <button
+                                type="button"
+                                className="st-btn"
+                                disabled={busy}
+                                onClick={() => onDeleteReport(c.caseNo)}
+                              >
+                                <Ico as={Trash2} /> Remove
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </CaseSection>
+                  )}
+                  {c.resultProgress && (
+                    <CaseSection id={`case-${c.caseNo}-so-far`} title="Results so far">
+                      <ResultProgressPanel
+                        progress={c.resultProgress}
+                        patient={row}
+                        busy={finishing}
+                        onReview={onReviewValues}
+                        onFinish={
+                          atTheBench && c.canHaveReport && canFileReport
+                            ? (done) => onFinish({ caseNo: c.caseNo }, done)
+                            : null
+                        }
+                      />
+                    </CaseSection>
+                  )}
                   <CaseSection id={`case-${c.caseNo}-tests`} title="Tests">
                     {c.tests.map((t) => (
                       <div className="test-row" key={t}>
@@ -1402,13 +1018,26 @@ function HealthrayCasePane({
                         return (
                           <div className={`hr-time${at ? "" : " is-pending"}`} key={r.key}>
                             <span>
+                              {press?.site === "home" && <Ico as={House} size={12} />}
+                              {press?.site === "ghm" && <Ico as={Building2} size={12} />}{" "}
                               {press?.site === "home"
-                                ? "🏠 Collected at home"
+                                ? "Collected at home"
                                 : press?.site === "ghm"
-                                  ? "🏥 Collected at GHM"
+                                  ? "Collected at GHM"
                                   : r.timelineLabel}
                             </span>
-                            <strong>{at === "done" ? "✓" : at ? clock(at) : "—"}</strong>
+                            <strong>
+                              {at === "done" ? (
+                                <>
+                                  <Ico as={Check} />
+                                  <span className="lab-sr">Done</span>
+                                </>
+                              ) : at ? (
+                                clock(at)
+                              ) : (
+                                "—"
+                              )}
+                            </strong>
                             {press ? <em className="hr-time__by">{press.by}</em> : null}
                           </div>
                         );
@@ -1429,58 +1058,6 @@ function HealthrayCasePane({
                       </div>
                     ) : null}
                   </CaseSection>
-                  {/* Only says the file is missing once one could exist. Before
-                      the sample is drawn there is nothing to have a report of,
-                      and "No report file yet" reads as a problem rather than as
-                      the obvious. */}
-                  {(c.hasReport || (atTheBench && c.canHaveReport)) && (
-                    <CaseSection id={`case-${c.caseNo}-report`} title="Report file">
-                      <div className="dp-hint">
-                        {c.hasReport ? "Report file stored" : "No report file yet"}
-                      </div>
-                      {/* The file is openable from the moment it is stored, in the
-                      viewer the rest of the app uses. Replacing or removing it
-                      stops the moment the case is marked done: at that point the
-                      report is what the MO and the consultant were told about,
-                      and pulling it out from under them is not this screen's
-                      to do. Undo "Done" first. */}
-                      {c.hasReport && (
-                        <div className="hr-acts">
-                          <button
-                            type="button"
-                            className="st-btn"
-                            onClick={() => onViewReport(c)}
-                            disabled={!c.reportDocId}
-                          >
-                            📄 View report
-                          </button>
-                          {!caseIsDone(c) && (
-                            <>
-                              <button
-                                type="button"
-                                className="st-btn"
-                                disabled={busy}
-                                onClick={() => {
-                                  setUploadFor(c.caseNo);
-                                  caseFileRef.current?.click();
-                                }}
-                              >
-                                🔁 Replace
-                              </button>
-                              <button
-                                type="button"
-                                className="st-btn"
-                                disabled={busy}
-                                onClick={() => onDeleteReport(c.caseNo)}
-                              >
-                                🗑 Remove
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </CaseSection>
-                  )}
                   {/* 06-PHASE-2-PLAN §0.4: the lab screen confirms and attributes.
                       Nothing here reaches HealthRay, and the buttons say so rather
                       than implying they moved the sample. */}
@@ -1490,7 +1067,7 @@ function HealthrayCasePane({
                       className="st-btn st-btn-g"
                       onClick={() => onPrintLabels(c.caseNo)}
                     >
-                      🏷 Print labels
+                      <Ico as={Printer} /> Print labels
                     </button>
                   </CaseSection>
                   {(() => {
@@ -1529,7 +1106,7 @@ function HealthrayCasePane({
                               disabled={busy || !next}
                               onClick={() => onAction(c.caseNo, a.action, true)}
                             >
-                              ✓ {a.doneLabel}
+                              <Ico as={Check} /> {a.doneLabel}
                             </button>
                           ))}
                           {next &&
@@ -1548,7 +1125,8 @@ function HealthrayCasePane({
                                 disabled={busy || blocked}
                                 onClick={() => onAction(c.caseNo, next.action, false)}
                               >
-                                {c.nextAction.label}
+                                <Ico as={actionIcon(next.action)} />{" "}
+                                {plainLabel(c.nextAction.label)}
                               </button>
                             ))}
                           {SENDS_FROM_THE_BENCH.includes(next?.action) &&
@@ -1589,56 +1167,57 @@ function HealthrayCasePane({
                       />
                     </CaseSection>
                   )}
-                  {/* The reference design's own upload section (gini-stations.html
-                      `lp-upload`): a drop zone reading "Tap to upload lab report
-                      PDF", not a button. Its ⚡ note is deliberately NOT copied —
-                      it promises the upload flips the patient to "Results ready"
-                      on the MO board, which is true of a Gini order and false
-                      here, where nothing we store changes the case at HealthRay.
-
-                      Gated on the case being able to HAVE a report, not on the
-                      sample having been drawn. A printed report may be in
-                      someone's hand before HealthRay stamps `reported_on`, so
-                      requiring that would keep a real result off the chart — but
-                      a tube the floor drew twenty minutes ago has nothing behind
-                      it, and offering to upload one there is the screen inviting
-                      a fiction. */}
-                  {canFileReport && atTheBench && !c.hasReport && c.canHaveReport && (
-                    <CaseSection id={`case-${c.caseNo}-upload`} title="Upload report">
-                      <button
-                        type="button"
-                        className={`upload-area${dragCase === c.caseNo ? " drag" : ""}`}
-                        disabled={busy}
-                        onClick={() => {
-                          setUploadFor(c.caseNo);
-                          caseFileRef.current?.click();
-                        }}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setDragCase(c.caseNo);
-                        }}
-                        onDragLeave={() => setDragCase(null)}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setDragCase(null);
-                          const file = e.dataTransfer.files?.[0];
-                          if (file) onUploadCase(c.caseNo, file);
-                        }}
-                      >
-                        <div className="ua-ico">📄</div>
-                        <div className="ua-t">Tap to upload lab report PDF</div>
-                        <div className="ua-s">PDF · DOCX · JPG · PNG accepted · Max 5MB</div>
-                      </button>
-                      <div className="dp-hint">
-                        Stored on the patient&apos;s chart, where the doctor and the patient app
-                        read it. If nothing else is outstanding for them today it also turns the
-                        patient <strong>&ldquo;Results ready&rdquo;</strong> on the MO and
-                        consultant queues. It does not change the case at HealthRay.
-                      </div>
-                    </CaseSection>
-                  )}
                 </div>
               ))}
+            </div>
+
+            {row.visitId && <LabSiteControl visitId={row.visitId} />}
+            {row.visitId && row.homeCollection && onBill ? (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                onClick={() => onBill(row.visitId, date)}
+              >
+                <Ico as={Receipt} /> Create bill
+              </button>
+            ) : null}
+            {row.homePaymentPending ? (
+              <ReleaseRequestPanel
+                visitId={row.visitId}
+                patient={{ name: row.name, file_no: row.fileNo }}
+                request={row.releaseRequest}
+                onToast={onToast}
+              />
+            ) : null}
+            <div className="dp-sec">
+              <div className="dp-sec-title">Where this patient is</div>
+              <div className="dp-hint">
+                {row.labOnly && row.finished
+                  ? "Booked for the test only. The visit is closed in Scribe, so the sample can no longer be taken here."
+                  : row.labOnly
+                    ? "Booked for the test only — no consultation today, so nobody downstream is waiting on this result. They are checked in, so the lab can call them over."
+                    : row.station
+                      ? row.finished
+                        ? `The visit is over — ${row.station.toLowerCase()}. Any result still running will land on the chart after they have gone home.`
+                        : row.awaitingResults && row.stage.key === "pending"
+                          ? `Nothing has been drawn yet, so there is no report to wait for. They are at ${row.statusLabel || row.station} and still on the floor — collect now, before they leave.`
+                          : row.awaitingResults
+                            ? `Waiting for today's lab reports. On the board they sit at ${row.statusLabel || row.station}, and the result is what releases them.`
+                            : row.waiting
+                              ? `${row.statusLabel || row.station} — queued in the ${row.station} column, nobody has them in a room. Free to call.`
+                              : `${row.statusLabel || row.station} — somebody has them in a room right now. Collect once they are free.`
+                      : row.lastSeenOn
+                        ? `No OPD appointment today — consulted on ${shortDate(row.lastSeenOn)} and back for the sample only.`
+                        : "No OPD visit on record — the sample was taken outside the OPD floor."}
+              </div>
+              {row.awaitingResults && row.stage.key !== "pending" && (
+                <div className="dp-hint">
+                  Uploading the report sets them <strong>&ldquo;Results ready&rdquo;</strong> on the
+                  MO and consultant queues, which is what releases them. Until then they wait,
+                  whatever column the board files them under.
+                </div>
+              )}
+              <LabStepTrack steps={row.steps} full />
             </div>
           </div>
         </div>
@@ -1711,7 +1290,7 @@ export default function LabRoom({ room = null }) {
   // dead zone until this line and the query below reads it on the first render.
   const [filter, setFilter] = useState("all");
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading } = useLabQueue(date, debounced, filter, room);
+  const { data, isLoading, isError, refetch } = useLabQueue(date, debounced, filter, room);
 
   // The server has the last word on which room this is. A role that holds only
   // one bench is pinned to it whatever the page asked for (the route's own
@@ -1753,6 +1332,8 @@ export default function LabRoom({ room = null }) {
     CAP.GINIFLOW_OUTSIDE_REMOVE,
   );
   const upload = useUploadReport();
+  const finishWithoutRest = useFinishWithoutRest();
+  const [confirmDue, setConfirmDue] = useState(null);
   const [openOrderId, setOpenOrderId] = useState(null);
   const [openCaseId, setOpenCaseId] = useState(null);
   const [homeTarget, setHomeTarget] = useState(null);
@@ -1775,7 +1356,6 @@ export default function LabRoom({ room = null }) {
   const counts = Object.fromEntries(
     GROUPS.map((g) => [g.key, (bucket[g.key] ?? 0) + (stage[g.stageKey] ?? 0)]),
   );
-  const queueCounts = Object.fromEntries(GROUPS.map((g) => [g.key, data?.[g.key]?.length ?? 0]));
   const term = debounced.trim();
   // Which section the page is narrowed to. "all" is the full page as before.
 
@@ -1834,15 +1414,31 @@ export default function LabRoom({ room = null }) {
   };
   const visibleTotal = Object.values(filterCounts).reduce((a, b) => a + b, 0);
 
-  const unifiedTotal = Object.values(queueCounts).reduce((a, b) => a + b, 0) + healthray.length;
-
   const showToast = (msg, ms = TOAST_MS) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), ms);
   };
 
-  const onAdvance = (order, to, thenBreak = false) =>
+  const askIfDue = (progress, ask, run) => {
+    const due = resultsStillDue(progress);
+    if (due) setConfirmDue({ ...ask, due, run });
+    else run();
+  };
+
+  const onFinish = (target, done) =>
+    finishWithoutRest.mutate(target, {
+      onSuccess: (r) => {
+        done();
+        showToast(`Completed without ${r.missing.join(", ")} — the MO and doctor now see it`);
+      },
+      onError: (e) => {
+        done();
+        showToast(e?.response?.data?.error || "Could not complete — nothing was changed");
+      },
+    });
+
+  const advanceNow = (order, to, thenBreak = false) =>
     advance.mutate(
       { orderId: order.orderId, to, thenBreak },
       {
@@ -1854,16 +1450,23 @@ export default function LabRoom({ room = null }) {
             r.unchanged
               ? `${order.name} was already past that step`
               : r.onBreak
-                ? `⏸ ${order.name} — sample sent, on break. Their wait starts when they are back at vitals`
+                ? `${order.name} — sample sent, on break. Their wait starts when they are back at vitals`
                 : to === "uploaded"
-                  ? `📤 ${order.name}'s report uploaded — MO and doctor now see "Results ready"`
-                  : `✓ ${order.name} — ${to.replace(/_/g, " ")}`,
+                  ? `${order.name}'s report uploaded — MO and doctor now see "Results ready"`
+                  : `${order.name} — ${to.replace(/_/g, " ")}`,
           );
         },
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not update — nothing was changed"),
       },
     );
+
+  const onAdvance = (order, to, thenBreak = false) =>
+    to === "results_ready"
+      ? askIfDue(order.resultProgress, { kind: "advance", name: order.name }, () =>
+          advanceNow(order, to, thenBreak),
+        )
+      : advanceNow(order, to, thenBreak);
 
   const cancelFrom = inRoom === LAB_ROOMS.PROCESSING ? { room: inRoom } : {};
 
@@ -1878,7 +1481,7 @@ export default function LabRoom({ room = null }) {
           done();
           if (r.wholeOrder) closePane();
           showToast(
-            cancelledText(`✕ ${test.name} cancelled for ${order.name}`, r),
+            cancelledText(`${test.name} cancelled for ${order.name}`, r),
             cancelledToastMs(r),
           );
         },
@@ -1894,7 +1497,7 @@ export default function LabRoom({ room = null }) {
           done();
           closePane();
           showToast(
-            cancelledText(`✕ All ${order.tests.length} tests cancelled for ${order.name}`, r),
+            cancelledText(`All ${order.tests.length} tests cancelled for ${order.name}`, r),
             cancelledToastMs(r),
           );
         },
@@ -1910,7 +1513,7 @@ export default function LabRoom({ room = null }) {
           done();
           if ((row.caseList || []).length <= 1) closeCasePane();
           showToast(
-            cancelledText(`✕ Case ${c.caseNo} cancelled for ${row.name}`, r),
+            cancelledText(`Case ${c.caseNo} cancelled for ${row.name}`, r),
             cancelledToastMs(r),
           );
         },
@@ -1934,8 +1537,8 @@ export default function LabRoom({ room = null }) {
           showToast(
             cancelledText(
               r.wholeCase
-                ? `✕ Case ${c.caseNo} cancelled for ${row.name} — ${testName} was its last test`
-                : `✕ ${testName} cancelled from case ${c.caseNo} for ${row.name} — also remove it from the case in HealthRay`,
+                ? `Case ${c.caseNo} cancelled for ${row.name} — ${testName} was its last test`
+                : `${testName} cancelled from case ${c.caseNo} for ${row.name} — also remove it from the case in HealthRay`,
               r,
             ),
             Math.max(TOAST_MS * 2, cancelledToastMs(r)),
@@ -1953,7 +1556,7 @@ export default function LabRoom({ room = null }) {
           showToast(
             r.unchanged
               ? `${order.name}'s collection had already moved on`
-              : `↩ ${order.name} — collection start cancelled, other stations can call them`,
+              : `${order.name} — collection start cancelled, other stations can call them`,
           ),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not update — nothing was changed"),
@@ -1966,23 +1569,23 @@ export default function LabRoom({ room = null }) {
       // toast that counted it would send the technician away believing a number
       // is on the record that is not.
       r.skipped?.length
-        ? `🧪 ${r.saved} saved · ${r.skipped.join(", ")} already reported today from another source — not overwritten`
+        ? `${r.saved} saved · ${r.skipped.join(", ")} already reported today from another source — not overwritten`
         : r.waitingFor?.length
-          ? `🧪 ${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — still waiting for ${r.waitingFor.join(", ")}`
-          : `🧪 ${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — the doctor sees them as labs now`,
+          ? `${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — still waiting for ${r.waitingFor.join(", ")}`
+          : `${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — the doctor sees them as labs now`,
     );
 
   const onResultsFailed = (e) =>
     showToast(e?.response?.data?.error || "Could not save those results — nothing was written");
 
-  const onUpload = (order, file, confirmAdditional = false) => {
+  const uploadNow = (order, file, confirmAdditional = false) => {
     if (file.size > MAX_REPORT_BYTES)
       return showToast("Report is larger than 5 MB — nothing was uploaded");
     return upload.mutate(
       { orderId: order.orderId, file, confirmAdditional, outside: order.outsourced },
       {
         onSuccess: () =>
-          showToast(`📤 ${order.name}'s report uploaded — MO and doctor now see "Results ready"`),
+          showToast(`${order.name}'s report uploaded — MO and doctor now see "Results ready"`),
         onError: (e) => {
           const d = e?.response?.data;
           if (d?.needsConfirmation === "additional_report") {
@@ -1998,6 +1601,11 @@ export default function LabRoom({ room = null }) {
       },
     );
   };
+
+  const onUpload = (order, file) =>
+    askIfDue(order.resultProgress, { kind: "upload", name: order.name, file }, () =>
+      uploadNow(order, file),
+    );
 
   // Resolved from the live queue, not held in state: the pane then follows the
   // order as it moves buckets instead of showing a stale copy of it.
@@ -2025,7 +1633,7 @@ export default function LabRoom({ room = null }) {
     return upload.mutate(
       { orderId: order.orderId, file, replace: true, outside: order.outsourced },
       {
-        onSuccess: () => showToast(`🔁 ${order.name}'s report replaced with ${file.name}`),
+        onSuccess: () => showToast(`${order.name}'s report replaced with ${file.name}`),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not replace the report — nothing changed"),
       },
@@ -2040,8 +1648,8 @@ export default function LabRoom({ room = null }) {
           done();
           showToast(
             r?.sampleStatus === "uploaded"
-              ? `🗑 ${order.name}'s report removed — the typed results stay on the order`
-              : `🗑 ${order.name}'s report removed — upload the correct one when ready`,
+              ? `${order.name}'s report removed — the typed results stay on the order`
+              : `${order.name}'s report removed — upload the correct one when ready`,
           );
         },
         onError: (e) => {
@@ -2051,7 +1659,7 @@ export default function LabRoom({ room = null }) {
       },
     );
 
-  const onUploadCase = (caseNo, file, confirmAdditional = false) => {
+  const uploadCaseNow = (caseNo, file, confirmAdditional = false) => {
     if (file.size > MAX_REPORT_BYTES) return showToast("File is larger than 5 MB — not uploaded");
     caseUpload.mutate(
       { caseNo, file, confirmAdditional },
@@ -2062,8 +1670,8 @@ export default function LabRoom({ room = null }) {
         onSuccess: (res) =>
           showToast(
             res?.markedResultsReady
-              ? `📤 Report uploaded — MO and doctor now see "Results ready"`
-              : `📤 Report filed on the chart — other results still outstanding, so the queue is unchanged`,
+              ? `Report uploaded — MO and doctor now see "Results ready"`
+              : `Report filed on the chart — other results still outstanding, so the queue is unchanged`,
           ),
         onError: (e) => {
           const d = e?.response?.data;
@@ -2080,13 +1688,25 @@ export default function LabRoom({ room = null }) {
       },
     );
   };
+  const caseOf = (caseNo) => {
+    for (const row of healthray) {
+      const found = row.caseList.find((c) => c.caseNo === caseNo);
+      if (found) return { progress: found.resultProgress, name: row.name };
+    }
+    return {};
+  };
+
+  const onUploadCase = (caseNo, file) => {
+    const { progress, name } = caseOf(caseNo);
+    askIfDue(progress, { kind: "upload", name, file }, () => uploadCaseNow(caseNo, file));
+  };
   // The viewer the rest of the app uses, fed the chart row the file landed on.
 
   const onDeleteReport = (caseNo) =>
     deleteCaseReport.mutate(
       { caseNo },
       {
-        onSuccess: () => showToast("🗑 Report removed — the case is open again"),
+        onSuccess: () => showToast("Report removed — the case is open again"),
         onError: (e) => showToast(e?.response?.data?.error || "Could not remove that report"),
       },
     );
@@ -2144,7 +1764,7 @@ export default function LabRoom({ room = null }) {
     const count = (r.orders?.length || 0) + (r.cases?.length || 0);
     closeHome();
     showToast(
-      `🏠 ${target.name} — ${count > 1 ? `${count} samples` : "sample"} collected at home${
+      `${target.name} — ${count > 1 ? `${count} samples` : "sample"} collected at home${
         target.unpaid ? ". Payment pending — tell reception" : ""
       }`,
     );
@@ -2175,10 +1795,10 @@ export default function LabRoom({ room = null }) {
     if (!target) return;
     closeHome();
     if (target.kind === "order") onAdvance(target.order, "drawing");
-    else onCaseAction(target.caseNo, "drawing_started", false);
+    else markCase(target.caseNo, "drawing_started", false);
   };
 
-  const onCaseAction = (caseNo, action, undo, thenBreak = false) =>
+  const markCase = (caseNo, action, undo, thenBreak = false) =>
     action === SENT_OUTSIDE
       ? sendCaseOutside.mutate(
           { caseNo, thenBreak },
@@ -2186,8 +1806,8 @@ export default function LabRoom({ room = null }) {
             onSuccess: (r) =>
               showToast(
                 r.onBreak
-                  ? `⏸ Case ${caseNo} sent to the outside lab — patient on break until they are back at vitals`
-                  : `📮 Case ${caseNo} marked sent to the outside lab`,
+                  ? `Case ${caseNo} sent to the outside lab — patient on break until they are back at vitals`
+                  : `Case ${caseNo} marked sent to the outside lab`,
               ),
             onError: (e) => showToast(e?.response?.data?.error || "Could not mark the sample sent"),
           },
@@ -2201,16 +1821,83 @@ export default function LabRoom({ room = null }) {
                 undo
                   ? "Undone — nothing recorded"
                   : r.onBreak
-                    ? `⏸ Case ${caseNo} sent to the lab — patient on break until they are back at vitals`
-                    : `✓ Recorded on case ${caseNo}`,
+                    ? `Case ${caseNo} sent to the lab — patient on break until they are back at vitals`
+                    : `Recorded on case ${caseNo}`,
               );
             },
             onError: (e) => showToast(e?.response?.data?.error || "Could not record that"),
           },
         );
 
+  const onCaseAction = (caseNo, action, undo, thenBreak = false) => {
+    const run = () => markCase(caseNo, action, undo, thenBreak);
+    if (undo || !["results_ready", "report_uploaded"].includes(action)) return run();
+    const { progress, name } = caseOf(caseNo);
+    return askIfDue(progress, { kind: "advance", name }, run);
+  };
+
+  const reviewValues = canReviewAnalyzers
+    ? () => {
+        closePane();
+        closeCasePane();
+        setView("analyzer");
+      }
+    : null;
+
+  const roomIcons = ROOM_ICONS[inRoom] || ROOM_ICONS.all;
+  const homeView = homeOnly && showHome;
+  const filterLabel = LAB_FILTERS.find((f) => f.key === filter)?.label || "this group";
+  const showsEntry = filter === "all" || isEntryFilter(filter);
+  const showsLast = filter === "all" || filter === LAST_GROUP.filterKey;
+  const nothingToShow =
+    !(filter === "all" ? visibleTotal : filterCounts[filter]) &&
+    !(showsEntry && awaiting.length) &&
+    !(showsLast && doneHere.length);
+  const showSections = data && !homeView && !nothingToShow;
+
+  const pickFilter = (next) => {
+    setHomeOnly(false);
+    setFilter(next);
+  };
+
+  const queueRow = ({ source, row }, group, readOnly = false) =>
+    source === "giniflow" ? (
+      <LabCard
+        key={`g-${row.orderId}`}
+        order={row}
+        group={group}
+        onAdvance={onAdvance}
+        onUpload={onUpload}
+        onOpen={(order) => setOpenOrderId(order.orderId)}
+        onHomeCollect={openHomeForOrder}
+        busy={advance.isPending || upload.isPending}
+      />
+    ) : (
+      <HealthrayCard
+        key={`h-${caseRowKey(row)}`}
+        row={row}
+        onOpen={() => setOpenCaseId(caseRowKey(row))}
+        readOnly={readOnly}
+      />
+    );
+
+  const tabs = [
+    { key: "queue", label: "Today's queue" },
+    canHomePlan && { key: "home", label: "Home collection" },
+    canLabRequests && { key: "requests", label: "Lab requests" },
+    { key: "outside", label: "Outside reports pending", count: outsideCount },
+    { key: "cancelled", label: "Cancelled", count: cancelledCount },
+    canSeeReleases && { key: "releases", label: "Report release", count: releaseWaiting },
+    canReviewAnalyzers && {
+      key: "analyzer",
+      label: "Analyzer results",
+      count: analyzerWaiting,
+      critical: analyzerCounts?.critical,
+    },
+  ].filter(Boolean);
+
   return (
-    <div className="gf">
+    <div className="gf lab-room">
       <StationNotice station="lab" />
       <StationBar
         icon={<Ico as={FlaskConical} size={16} />}
@@ -2239,85 +1926,7 @@ export default function LabRoom({ room = null }) {
       ) : (
         <div className="scroll">
           <div className="inner">
-            <div className="st-tabs lab-tabs" role="tablist" aria-label="Lab work">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "queue"}
-                className={`st-tab${view === "queue" ? " on" : ""}`}
-                onClick={() => setView("queue")}
-              >
-                Today&apos;s queue
-              </button>
-              {canHomePlan ? (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "home"}
-                  className={`st-tab${view === "home" ? " on" : ""}`}
-                  onClick={() => setView("home")}
-                >
-                  🏠 Home collection
-                </button>
-              ) : null}
-              {canLabRequests ? (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "requests"}
-                  className={`st-tab${view === "requests" ? " on" : ""}`}
-                  onClick={() => setView("requests")}
-                >
-                  📅 Lab requests
-                </button>
-              ) : null}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "outside"}
-                className={`st-tab${view === "outside" ? " on" : ""}`}
-                onClick={() => setView("outside")}
-              >
-                📮 Outside reports pending <span className="st-tab-n">{outsideCount ?? "…"}</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "cancelled"}
-                className={`st-tab${view === "cancelled" ? " on" : ""}`}
-                onClick={() => setView("cancelled")}
-              >
-                Cancelled <span className="st-tab-n">{cancelledCount ?? "…"}</span>
-              </button>
-              {canSeeReleases ? (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "releases"}
-                  className={`st-tab${view === "releases" ? " on" : ""}`}
-                  onClick={() => setView("releases")}
-                >
-                  🔓 Report release <span className="st-tab-n">{releaseWaiting ?? "…"}</span>
-                </button>
-              ) : null}
-              {canReviewAnalyzers ? (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "analyzer"}
-                  className={`st-tab${view === "analyzer" ? " on" : ""}`}
-                  onClick={() => setView("analyzer")}
-                >
-                  🧪 Analyzer results <span className="st-tab-n">{analyzerWaiting ?? "…"}</span>
-                  {analyzerCounts?.critical ? (
-                    <span className="st-tab-n arv-tab-crit">
-                      {analyzerCounts.critical} critical
-                    </span>
-                  ) : null}
-                </button>
-              ) : null}
-            </div>
+            <LabViewTabs tabs={tabs} view={view} onView={setView} />
             {view === "requests" ? (
               <section className="lab-requests" aria-label="Lab requests from the app">
                 <h3 className="lab-requests__title">Lab tests patients booked in the app</h3>
@@ -2370,407 +1979,226 @@ export default function LabRoom({ room = null }) {
                 inTab
               />
             ) : (
-              <>
-                <div className="stats stats--compact">
-                  {visibleRungs(inRoom).map((r) => (
-                    <div className="stat" key={r.key}>
-                      <div className="sv" style={{ color: STAT_COLOUR[r.key] }}>
-                        {counts[r.bucket] ?? 0}
-                      </div>
-                      <div>
-                        <div className="sl">{r.statLabel}</div>
-                        <div className="ss">{r.statSub}</div>
-                      </div>
-                    </div>
-                  ))}
-                  {showHome && (
-                    <>
-                      <div className="stat">
-                        <div className="sv" style={{ color: "var(--tl)" }}>
-                          {homeCounts.homeCollected}
-                        </div>
-                        <div>
-                          <div className="sl">🏠 Home collected</div>
-                          <div className="ss">today</div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="stat"
-                        aria-pressed={homeOnly}
-                        onClick={() => {
-                          setHomeOnly(!homeOnly);
-                          setFilter("all");
-                        }}
-                      >
-                        <div className="sv" style={{ color: "var(--tl)" }}>
-                          {homeCounts.homePending}
-                        </div>
-                        <div>
-                          <div className="sl">🏠 Home pending</div>
-                          <div className="ss">
-                            {homeOnly ? "showing — tap for all" : "tap to show"}
-                          </div>
-                        </div>
-                      </button>
-                    </>
-                  )}
-                </div>
+              <div className="lab-queue">
+                <LabStageTiles
+                  rungs={visibleRungs(inRoom)}
+                  counts={filterCounts}
+                  cases={counts}
+                  total={visibleTotal}
+                  filter={filter}
+                  onFilter={pickFilter}
+                  home={showHome ? homeCounts : null}
+                  homeOnly={homeOnly}
+                  onHomeOnly={() => {
+                    setHomeOnly(!homeOnly);
+                    setFilter("all");
+                  }}
+                />
 
-                <p className="stats-note">
-                  Counted by case. A patient with several samples appears once per case here, and
-                  once by name in the columns below.
+                <p className="lab-tip">
+                  <Ico as={Zap} />
+                  <span>
+                    Uploading a report sets the patient to <strong>Results ready</strong> on the MO
+                    and SD dashboards straight away.
+                  </span>
                 </p>
 
-                <div className="workflow-note lab-note">
-                  <span className="wn-ico">⚡</span>
-                  <span>
-                    <strong>Workflow:</strong> When you upload a report → the patient's status on
-                    the MO and SD dashboard changes to <strong>"Results ready"</strong>{" "}
-                    automatically. MO sees it in real time.
-                  </span>
-                </div>
-
-                {isLoading && <div className="empty-note">Loading…</div>}
-
-                {!isLoading && homeOnly && showHome && (
-                  <section aria-label="Home collections not collected yet">
-                    <div className="grp-lbl">
-                      🏠 Home collection — sample not collected yet
-                      <span className="grp-split">{homeOrders.length + homeRows.length}</span>
-                    </div>
-                    {!homeOrders.length && !homeRows.length && (
-                      <div className="empty-note">
-                        Every home-collection sample for today is marked.{" "}
-                        <button
-                          type="button"
-                          className="sq-clearfilter"
-                          onClick={() => setHomeOnly(false)}
-                        >
-                          Show all
-                        </button>
-                      </div>
-                    )}
-                    <div className="pt-list">
-                      {homeOrders.map((order) => (
-                        <LabCard
-                          key={`home-${order.orderId}`}
-                          order={order}
-                          group={FIRST_GROUP}
-                          onAdvance={onAdvance}
-                          onUpload={onUpload}
-                          onOpen={(o) => setOpenOrderId(o.orderId)}
-                          onHomeCollect={openHomeForOrder}
-                          busy={advance.isPending || upload.isPending}
-                        />
-                      ))}
-                      {homeRows.map((row) => (
-                        <HealthrayCard
-                          key={`home-${caseRowKey(row)}`}
-                          row={row}
-                          onOpen={() => setOpenCaseId(caseRowKey(row))}
-                        />
-                      ))}
-                    </div>
-                  </section>
+                {isLoading && (
+                  <div className="lab-stage">
+                    <QueueSkeleton label="Loading the lab queue" />
+                  </div>
                 )}
 
-                {!isLoading && !(homeOnly && showHome) && (
-                  <div
-                    className="sq-filters sq-filters--page"
-                    role="group"
-                    aria-label="Filter the lab queue"
+                {isError && !data && (
+                  <LabEmpty
+                    icon={TriangleAlert}
+                    title="Unable to load the lab queue"
+                    action={{ label: "Try again", onClick: () => refetch() }}
                   >
-                    <button
-                      type="button"
-                      className={filter === "all" ? "on" : ""}
-                      aria-pressed={filter === "all"}
-                      onClick={() => setFilter("all")}
-                    >
-                      All
-                      <span className="sq-fcount">{visibleTotal}</span>
-                    </button>
-                    {/* A chip for a stage nobody is in filters to an empty page, so it
-                  is left out until it has somebody — except the one currently
-                  selected, which has to stay for the way back to All. */}
-                    {LAB_FILTERS.filter((f) => filterCounts[f.key] || filter === f.key).map((f) => (
-                      <button
-                        key={f.key}
-                        type="button"
-                        className={filter === f.key ? "on" : ""}
-                        aria-pressed={filter === f.key}
-                        onClick={() => setFilter(filter === f.key ? "all" : f.key)}
+                    Please try again. If the problem continues, contact an administrator.
+                  </LabEmpty>
+                )}
+
+                {data && homeView && (
+                  <LabSection
+                    icon={House}
+                    tone="home"
+                    title="Home collection — sample not collected yet"
+                    count={homeOrders.length + homeRows.length}
+                  >
+                    {homeOrders.length || homeRows.length ? (
+                      <ul className="pt-list">
+                        {[
+                          ...homeOrders.map((row) => ({ source: "giniflow", row })),
+                          ...homeRows.map((row) => ({ source: "healthray", row })),
+                        ].map((r) => queueRow(r, FIRST_GROUP))}
+                      </ul>
+                    ) : (
+                      <LabEmpty
+                        icon={House}
+                        title="Every home-collection sample for today is marked."
+                        action={{ label: "Show all", onClick: () => setHomeOnly(false) }}
+                      />
+                    )}
+                  </LabSection>
+                )}
+
+                {showSections &&
+                  MID_GROUPS.filter((g) => filter === "all" || filter === g.filterKey).map(
+                    (group) => {
+                      const orders = data[group.key] || [];
+                      const cases = healthray.filter(
+                        (r) => r.stage.key === GROUP_TO_STAGE[group.key],
+                      );
+                      const total = orders.length + cases.length;
+                      const open = total > 0 && (openStages[group.key] ?? true);
+                      return (
+                        <LabSection
+                          key={group.key}
+                          icon={STAGE_ICONS[group.stageKey]}
+                          tone={group.stageKey}
+                          title={plainLabel(group.label)}
+                          count={total}
+                          detail={total ? `${orders.length} Gini · ${cases.length} hospital` : null}
+                          open={open}
+                          onToggle={
+                            total
+                              ? () => setOpenStages((v) => ({ ...v, [group.key]: !open }))
+                              : null
+                          }
+                        >
+                          <ul className="pt-list">
+                            {[
+                              ...cases.map((row) => ({ source: "healthray", row })),
+                              ...orders.map((row) => ({ source: "giniflow", row })),
+                            ]
+                              .sort(byTimeAsc)
+                              .map((r) =>
+                                queueRow(
+                                  r,
+                                  group,
+                                  r.source === "healthray" && cannotBeWorked(r.row),
+                                ),
+                              )}
+                          </ul>
+                        </LabSection>
+                      );
+                    },
+                  )}
+
+                {showSections && (showsEntry || showsLast) && (
+                  <div className={`ar-split${filter === "all" ? "" : " ar-split--one"}`}>
+                    {showsEntry && (
+                      <LabSection
+                        className="ar-col"
+                        icon={roomIcons.first}
+                        tone="entry"
+                        title={rooming.firstLabel}
+                        count={toCall.length}
                       >
-                        {f.label}
-                        <span className="sq-fcount">{filterCounts[f.key]}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                        {toCall.length ? (
+                          <ul className="pt-list">{toCall.map((r) => queueRow(r, FIRST_GROUP))}</ul>
+                        ) : (
+                          <LabEmpty icon={roomIcons.first} title={rooming.firstEmpty} />
+                        )}
 
-                {!isLoading &&
-                  !(homeOnly && showHome) &&
-                  MID_GROUPS.some((g) => filter === "all" || filter === g.key) && (
-                    <div className="lab-running">
-                      {MID_GROUPS.filter((g) => filter === "all" || filter === g.key).map(
-                        (group) => {
-                          const orders = data?.[group.key] || [];
-                          const cases = healthray.filter(
-                            (r) => r.stage.key === GROUP_TO_STAGE[group.key],
-                          );
-                          const total = orders.length + cases.length;
-                          const open = openStages[group.key] ?? total > 0;
+                        {UNREACHABLE_GROUPS.map((g) => {
+                          const rows = unreachable.filter((r) => g.holds(r.row));
+                          if (!rows.length) return null;
                           return (
-                            <div key={group.key}>
-                              <h2 className="sq-gh">
-                                <button
-                                  type="button"
-                                  className="sq-toggle"
-                                  aria-expanded={open}
-                                  aria-controls={`lab-stage-${group.key}`}
-                                  onClick={() =>
-                                    setOpenStages((v) => ({ ...v, [group.key]: !open }))
-                                  }
-                                >
-                                  <span
-                                    className={`sq-chev${open ? " open" : ""}`}
-                                    aria-hidden="true"
-                                  >
-                                    ▸
-                                  </span>
-                                  {group.label}
-                                  <span className="sq-count">
-                                    {orders.length} Gini · {cases.length} hospital
-                                  </span>
-                                </button>
-                              </h2>
-                              <div id={`lab-stage-${group.key}`} hidden={!open}>
-                                {!total ? (
-                                  <div className="empty-note">—</div>
-                                ) : (
-                                  <div className="pt-list">
-                                    {[
-                                      ...cases.map((row) => ({ source: "healthray", row })),
-                                      ...orders.map((row) => ({ source: "giniflow", row })),
-                                    ]
-                                      .sort(byTimeAsc)
-                                      .map((r) =>
-                                        r.source === "healthray" ? (
-                                          <HealthrayCard
-                                            key={`hr-${caseRowKey(r.row)}`}
-                                            row={r.row}
-                                            onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                            readOnly={cannotBeWorked(r.row)}
-                                          />
-                                        ) : (
-                                          <LabCard
-                                            key={r.row.orderId}
-                                            order={r.row}
-                                            group={group}
-                                            onAdvance={onAdvance}
-                                            onUpload={onUpload}
-                                            onOpen={(o) => setOpenOrderId(o.orderId)}
-                                            onHomeCollect={openHomeForOrder}
-                                            busy={advance.isPending || upload.isPending}
-                                          />
-                                        ),
-                                      )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                            <LabGroup
+                              key={g.key}
+                              icon={g.icon}
+                              title={g.label}
+                              hint={g.hint}
+                              count={rows.length}
+                            >
+                              {rows.map((r) => queueRow(r, FIRST_GROUP, true))}
+                            </LabGroup>
                           );
-                        },
-                      )}
-                    </div>
-                  )}
+                        })}
 
-                {!isLoading &&
-                  !(homeOnly && showHome) &&
-                  (filter === "all" ||
-                    isEntryFilter(filter) ||
-                    filter === LAST_GROUP.filterKey) && (
-                    <div className={`ar-split${filter === "all" ? "" : " ar-split--one"}`}>
-                      {(filter === "all" || isEntryFilter(filter)) && (
-                        <div className="ar-col">
-                          <div className="grp-lbl">
-                            {rooming.firstLabel}
-                            <span className="grp-split">{toCall.length}</span>
-                          </div>
-                          {!toCall.length && <div className="empty-note">{rooming.firstEmpty}</div>}
-                          <div className="pt-list">
-                            {toCall.map((r) =>
-                              r.source === "giniflow" ? (
-                                <LabCard
-                                  key={`g-${r.row.orderId}`}
-                                  order={r.row}
-                                  group={FIRST_GROUP}
-                                  onAdvance={onAdvance}
-                                  onUpload={onUpload}
-                                  onOpen={(o) => setOpenOrderId(o.orderId)}
-                                  onHomeCollect={openHomeForOrder}
-                                  busy={advance.isPending || upload.isPending}
-                                />
-                              ) : (
-                                <HealthrayCard
-                                  key={`h-${caseRowKey(r.row)}`}
-                                  row={r.row}
-                                  onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                />
-                              ),
-                            )}
-                          </div>
+                        {!!awaiting.length && (
+                          <LabGroup
+                            icon={RECORD_ICON}
+                            title="Here for samples — no case registered"
+                            hint="Here for lab tests only, but no test has reached the lab yet. They join the queue above once their tests are paid for on the bill, or registered in HealthRay."
+                            count={awaiting.length}
+                          >
+                            {awaiting.map((row) => (
+                              <AwaitingCard key={row.key} row={row} />
+                            ))}
+                          </LabGroup>
+                        )}
+                      </LabSection>
+                    )}
 
-                          {UNREACHABLE_GROUPS.map((g) => {
-                            const rows = unreachable.filter((r) => g.holds(r.row));
-                            if (!rows.length) return null;
-                            return (
-                              <div key={g.key}>
-                                <div className="grp-lbl grp-sub">
-                                  {g.label}
-                                  <span className="grp-split">{rows.length}</span>
-                                </div>
-                                <div className="grp-hint">{g.hint}</div>
-                                <div className="pt-list">
-                                  {rows.map((r) => (
-                                    <HealthrayCard
-                                      key={`u-${caseRowKey(r.row)}`}
-                                      row={r.row}
-                                      onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                      readOnly
-                                    />
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })}
-
-                          {!!awaiting.length && (
-                            <div>
-                              <div className="grp-lbl grp-sub">
-                                🧾 Here for samples — no case registered
-                                <span className="grp-split">{awaiting.length}</span>
-                              </div>
-                              <div className="grp-hint">
-                                Here for lab tests only, but no test has reached the lab yet. They
-                                join the queue above once their tests are paid for on the bill, or
-                                registered in HealthRay.
-                              </div>
-                              <div className="pt-list">
-                                {awaiting.map((row) => (
-                                  <AwaitingCard key={row.key} row={row} />
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {(filter === "all" || filter === LAST_GROUP.filterKey) && (
-                        <div className="ar-col">
-                          {/* A heading over nothing, above a list of everything the
-                        bench did today, reads as a broken screen. It appears
-                        when it has samples to name and stays away otherwise. */}
-                          {!!doneTotal && (
-                            <div className="grp-lbl grp-lbl-sp">
-                              {rooming.lastLabel}
-                              <span className="grp-split">{doneTotal}</span>
-                            </div>
-                          )}
-                          {!doneTotal && !doneHere.length && (
-                            <div className="empty-note">{rooming.lastEmpty}</div>
-                          )}
-                          {doneSplit.map((part) => {
-                            const rows = doneRows.filter(part.holds);
-                            if (!rows.length) return null;
-                            return (
-                              <div key={part.key}>
-                                <div className="grp-lbl grp-sub">
-                                  {part.label}
-                                  <span className="grp-split">{rows.length}</span>
-                                </div>
-                                <div className="grp-hint">{part.hint}</div>
-                                <div className="pt-list">
-                                  {rows.map((r) =>
-                                    r.source === "giniflow" ? (
-                                      <LabCard
-                                        key={`dg-${r.row.orderId}`}
-                                        order={r.row}
-                                        group={LAST_GROUP}
-                                        onAdvance={onAdvance}
-                                        onUpload={onUpload}
-                                        onOpen={(o) => setOpenOrderId(o.orderId)}
-                                        onHomeCollect={openHomeForOrder}
-                                        busy={advance.isPending || upload.isPending}
-                                      />
-                                    ) : (
-                                      <HealthrayCard
-                                        key={`dh-${caseRowKey(r.row)}`}
-                                        row={r.row}
-                                        onOpen={() => setOpenCaseId(caseRowKey(r.row))}
-                                      />
-                                    ),
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-
-                          {/* The day's record for this bench. The lists above are work
-                        in progress and empty themselves as the next room takes
-                        each sample over, so without this the collection room
-                        finishes a forty-tube day showing nothing it did. */}
-                          {!!doneHere.length && (
-                            <div>
-                              <div className="grp-lbl grp-sub">
-                                ✅ Done here today — with the lab now
-                                <span className="grp-split">{doneHere.length}</span>
-                              </div>
-                              <div className="grp-hint">
-                                Collected and sent from this bench. The lab room has them — nothing
-                                here is waiting on you.
-                              </div>
-                              <div className="pt-list">
-                                {doneHere.map((row) => (
-                                  <DoneHereCard key={row.key} row={row} />
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                {/* A filter can land on a section that today has nobody in it, and an
-              empty page with no explanation reads as a fault rather than as an
-              empty filter. */}
-                {!isLoading && filter !== "all" && !filterCounts[filter] && (
-                  <div className="empty-note">
-                    Nobody in {LAB_FILTERS.find((f) => f.key === filter)?.label || "this group"}
-                    {term ? ` matching “${search.trim()}”` : ""}.{" "}
-                    <button
-                      type="button"
-                      className="sq-clearfilter"
-                      onClick={() => setFilter("all")}
-                    >
-                      Show all
-                    </button>
+                    {showsLast && (
+                      <LabSection
+                        className="ar-col"
+                        icon={roomIcons.last}
+                        tone="reported"
+                        title={rooming.lastLabel}
+                        count={doneTotal}
+                      >
+                        {!doneTotal && !doneHere.length && (
+                          <LabEmpty icon={roomIcons.last} title={rooming.lastEmpty} />
+                        )}
+                        {doneSplit.map((part) => {
+                          const rows = doneRows.filter(part.holds);
+                          if (!rows.length) return null;
+                          return (
+                            <LabGroup
+                              key={part.key}
+                              title={part.label}
+                              hint={part.hint}
+                              count={rows.length}
+                            >
+                              {rows.map((r) => queueRow(r, LAST_GROUP))}
+                            </LabGroup>
+                          );
+                        })}
+                        {!!doneHere.length && (
+                          <LabGroup
+                            icon={CircleCheck}
+                            title="Done here today — with the lab now"
+                            hint="Collected and sent from this bench. The lab room has them — nothing here is waiting on you."
+                            count={doneHere.length}
+                          >
+                            {doneHere.map((row) => (
+                              <DoneHereCard key={row.key} row={row} />
+                            ))}
+                          </LabGroup>
+                        )}
+                      </LabSection>
+                    )}
                   </div>
                 )}
 
-                {!isLoading && term && !visibleTotal && !doneHere.length && !awaiting.length && (
-                  <div className="empty-note">Nobody matches “{search.trim()}”.</div>
+                {data && !homeView && nothingToShow && (
+                  <LabEmpty
+                    icon={term ? SearchX : FlaskConical}
+                    title={
+                      term
+                        ? `Nobody matches “${search.trim()}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
+                        : filter === "all"
+                          ? `No lab work ${onDay(date)}`
+                          : `Nobody in ${filterLabel}.`
+                    }
+                    action={
+                      filter !== "all"
+                        ? { label: "Show all", onClick: () => setFilter("all") }
+                        : term
+                          ? { label: "Clear search", onClick: () => setSearch("") }
+                          : null
+                    }
+                  >
+                    {!term && filter === "all"
+                      ? "A patient lands here the moment tests are ordered on the Chief Endocrinologist station, or the hospital lab registers a case of their own."
+                      : null}
+                  </LabEmpty>
                 )}
-
-                {!isLoading && !term && !unifiedTotal && (
-                  <div className="empty-note">
-                    No lab work today — neither a Gini Flow order nor a hospital-lab case. A patient
-                    lands here the moment tests are ordered on the Chief Endocrinologist station, or
-                    the hospital lab registers a case of their own.
-                  </div>
-                )}
-              </>
+              </div>
             )}
           </div>
         </div>
@@ -2796,6 +2224,9 @@ export default function LabRoom({ room = null }) {
         onClose={closeCasePane}
         onAction={onCaseAction}
         onUploadCase={onUploadCase}
+        onFinish={onFinish}
+        onReviewValues={reviewValues}
+        finishing={finishWithoutRest.isPending}
         canFileReport={canFileReport}
         onCancelCase={onCancelCase}
         onCancelCaseTest={onCancelCaseTest}
@@ -2820,6 +2251,9 @@ export default function LabRoom({ room = null }) {
         onAdvance={onAdvance}
         onCancelStart={onCancelStart}
         onUpload={onUpload}
+        onFinish={onFinish}
+        onReviewValues={reviewValues}
+        finishing={finishWithoutRest.isPending}
         onResultsSaved={onResultsSaved}
         onResultsFailed={onResultsFailed}
         onCancelTest={onCancelTest}
@@ -2841,9 +2275,13 @@ export default function LabRoom({ room = null }) {
           printBlob={printBlob}
           onDone={(message) => {
             setLabelsFor(null);
+            refetch();
             showToast(message);
           }}
-          onClose={() => setLabelsFor(null)}
+          onClose={() => {
+            setLabelsFor(null);
+            refetch();
+          }}
         />
       )}
 
@@ -2858,46 +2296,65 @@ export default function LabRoom({ room = null }) {
         />
       )}
 
-      {confirmUpload && (
-        <div className="modal-back" onClick={() => setConfirmUpload(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title">A report is already here</h3>
-            <p className="modal-body">
+      <ConfirmModal
+        open={!!confirmDue}
+        title="Some results are still pending"
+        message={
+          confirmDue && (
+            <>
+              <strong>{confirmDue.name}</strong> — {confirmDue.due.done} of {confirmDue.due.total}{" "}
+              results in.
+              <br />
+              <br />
+              Not in yet: <strong>{dueText(confirmDue.due)}</strong>
+              <br />
+              <br />
+              {confirmDue.kind === "upload"
+                ? `Uploading ${confirmDue.file.name} marks everything complete and tells the MO. Go on only if this report has all the results.`
+                : "Go on only if the rest are not coming, or they are in the report you will upload."}
+            </>
+          )
+        }
+        confirmLabel={
+          confirmDue?.kind === "upload" ? "Upload — it has all results" : "Mark results done"
+        }
+        cancelLabel="Wait for the rest"
+        onCancel={() => setConfirmDue(null)}
+        onConfirm={() => {
+          const { run } = confirmDue;
+          setConfirmDue(null);
+          run();
+        }}
+      />
+
+      <ConfirmModal
+        open={!!confirmUpload}
+        variant="success"
+        title="A report is already here"
+        message={
+          confirmUpload && (
+            <>
               {confirmUpload.kind === "order"
                 ? `${confirmUpload.order.name} already has a report on this order${
                     confirmUpload.at ? `, uploaded at ${clock(confirmUpload.at)}` : ""
                   }.`
-                : `This case already has a report from the ${confirmUpload.source || "hospital lab"}.`}{" "}
-              {confirmUpload.kind === "order" ? (
-                <>
-                  Uploading <strong>{confirmUpload.file.name}</strong> replaces the current report.
-                </>
-              ) : (
-                <>
-                  Uploading <strong>{confirmUpload.file.name}</strong> adds it alongside — nothing
-                  is replaced or deleted.
-                </>
-              )}
-            </p>
-            <div className="modal-acts">
-              <button className="st-btn st-btn-g" onClick={() => setConfirmUpload(null)}>
-                Cancel
-              </button>
-              <button
-                className="st-btn st-btn-grn"
-                onClick={() => {
-                  const c = confirmUpload;
-                  setConfirmUpload(null);
-                  if (c.kind === "order") onUpload(c.order, c.file, true);
-                  else onUploadCase(c.caseNo, c.file, true);
-                }}
-              >
-                {confirmUpload.kind === "order" ? "Replace report" : "Add as another report"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                : `Case ${confirmUpload.caseNo} already has a report from the ${confirmUpload.source || "hospital lab"}.`}{" "}
+              Uploading <strong>{confirmUpload.file.name}</strong>{" "}
+              {confirmUpload.kind === "order"
+                ? "replaces the current report."
+                : "adds it alongside — nothing is replaced or deleted."}
+            </>
+          )
+        }
+        confirmLabel={confirmUpload?.kind === "order" ? "Replace report" : "Add as another report"}
+        onCancel={() => setConfirmUpload(null)}
+        onConfirm={() => {
+          const c = confirmUpload;
+          setConfirmUpload(null);
+          if (c.kind === "order") uploadNow(c.order, c.file, true);
+          else uploadCaseNow(c.caseNo, c.file, true);
+        }}
+      />
 
       {toast && <div className="toast show">{toast}</div>}
     </div>

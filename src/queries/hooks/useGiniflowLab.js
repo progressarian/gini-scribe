@@ -158,6 +158,21 @@ export function useSaveLabResults() {
   });
 }
 
+export function useFinishWithoutRest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ orderId, caseNo }) =>
+      (
+        await api.post(
+          caseNo
+            ? `/api/giniflow/lab/case/${encodeURIComponent(caseNo)}/complete`
+            : `/api/giniflow/lab/${orderId}/complete`,
+        )
+      ).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["giniflow"] }),
+  });
+}
+
 export function useAdvanceSample() {
   const queryClient = useQueryClient();
   return useMutation({
