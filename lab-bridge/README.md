@@ -17,6 +17,7 @@ npm test
 | --------------------- | ------------------------------------------------------------------------------------------------------ |
 | `src/astm/frame.js`   | Checksum; build, split (240 bytes, ETB/ETX) and read frames; frame numbers 1–7 then 0                  |
 | `src/astm/records.js` | Delimiters from the H record; fields, components, repeats, escapes; message tree                       |
+| `src/astm/plain.js`   | E1381-95 over TCP: records without ENQ, frames or ACK. Network lines detect it; COM ports stay framed  |
 | `src/astm/link.js`    | E1381 state machine over any duplex stream: ENQ/ACK/NAK/EOT, 15 s timeouts, 6 retries, contention      |
 | `src/astm/tap.js`     | Listen-only receiver: reads the analyzer's side of a conversation and never sends                      |
 | `src/bridge/`         | The program that runs on the lab PC                                                                    |

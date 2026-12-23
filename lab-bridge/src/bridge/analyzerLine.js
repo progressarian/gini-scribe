@@ -1,8 +1,8 @@
-import { AstmLink, LinkError, ROLE } from "../astm/link.js";
+import { AstmLink, FRAMING, LinkError, ROLE } from "../astm/link.js";
 import { AstmTap } from "../astm/tap.js";
 import { MESSAGE_KIND, createDriver } from "../drivers/index.js";
 import { HostSession } from "../host/session.js";
-import { openTransport } from "./transport.js";
+import { SERIAL, openTransport } from "./transport.js";
 
 export const MODE = Object.freeze({
   OFF: "off",
@@ -12,6 +12,11 @@ export const MODE = Object.freeze({
 });
 
 export const CONTACT = Object.freeze({ NONE: "none", TALKING: "talking", SILENT: "silent" });
+
+const FORMAT_NAME = Object.freeze({
+  [FRAMING.PLAIN]: "plain records (ASTM E1381-95)",
+  [FRAMING.FRAMED]: "framed messages (ASTM E1381-02)",
+});
 
 export class AnalyzerLine {
   constructor({
@@ -64,6 +69,9 @@ export class AnalyzerLine {
     this.timer = null;
     this.stopped = false;
     this.noiseLoggedAt = 0;
+    this.noiseBytes = 0;
+    this.framing = null;
+    this.network = analyzer.line.transport !== SERIAL;
     this.driver = createDriver(analyzer.model.driver);
     const qualitative = new Set(analyzer.qualitativeCodes ?? []);
     this.isQualitative = (code) => qualitative.has(code);
@@ -124,11 +132,15 @@ export class AnalyzerLine {
     const link = this.listenOnly ? this.tap(stream) : this.converse(stream);
     this.link = link;
     this.linkState = this.listenOnly ? "listening" : "connected";
+    if (stream.remoteAddress) {
+      this.log.info(`${this.analyzer.name}: connected to ${stream.remoteAddress}`);
+    }
     link.on("discarded", ({ reason, records }) => {
       this.discarded += 1;
       this.log.warn(`${this.analyzer.name}: a message was dropped, ${reason}`);
       this.onUnreadable(records, reason);
     });
+    link.on("noise", ({ bytes }) => this.unreadableBytes(bytes));
     link.on("heard", () => this.heard());
     link.on("send-failed", ({ code }) => {
       if (code === "no-response") this.setContact(CONTACT.SILENT);
@@ -161,18 +173,33 @@ export class AnalyzerLine {
         this.failed(error, records);
       }
     });
-    tap.on("noise", ({ bytes }) => {
-      if (Date.now() - this.noiseLoggedAt < this.noiseLogEveryMs) return;
-      this.noiseLoggedAt = Date.now();
-      this.log.warn(
-        `${this.analyzer.name}: ${bytes} unreadable bytes. Check the line speed and parity`,
-      );
-    });
     return tap;
   }
 
+  unreadableBytes(bytes) {
+    this.noiseBytes += bytes;
+    if (Date.now() - this.noiseLoggedAt < this.noiseLogEveryMs) return;
+    this.noiseLoggedAt = Date.now();
+    const advice = this.network
+      ? "Check that the host format on the machine is ASTM"
+      : "Check the line speed and parity";
+    this.log.warn(`${this.analyzer.name}: ${this.noiseBytes} unreadable bytes. ${advice}`);
+    this.noiseBytes = 0;
+  }
+
+  usesFraming(framing) {
+    if (this.framing === framing) return;
+    this.framing = framing;
+    this.log.info(`${this.analyzer.name}: the machine sends ${FORMAT_NAME[framing]}`);
+  }
+
   converse(stream) {
-    const link = new AstmLink(stream, { ...this.protocol, role: ROLE.HOST });
+    const link = new AstmLink(stream, {
+      ...this.protocol,
+      role: ROLE.HOST,
+      framing: this.network ? FRAMING.AUTO : FRAMING.FRAMED,
+    });
+    link.on("framing", (framing) => this.usesFraming(framing));
     const session = new HostSession({
       link,
       driver: this.driver,

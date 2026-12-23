@@ -23,4 +23,5 @@ export const DEFAULT_TIMERS = Object.freeze({
   contentionRetryMs: 1000,
   hostContentionWaitMs: 20000,
   receiveTimeoutMs: 30000,
+  plainEndMs: 500,
 });

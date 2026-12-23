@@ -22,7 +22,7 @@ export function checksum(bytes) {
   return sum.toString(16).toUpperCase().padStart(2, "0");
 }
 
-function assertSendable(text) {
+export function assertSendable(text) {
   for (const byte of Buffer.from(text, "latin1")) {
     if (FORBIDDEN_IN_TEXT.includes(byte)) {
       throw new Error(`Frame text may not contain control byte 0x${byte.toString(16)}`);
