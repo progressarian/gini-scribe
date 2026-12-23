@@ -506,9 +506,14 @@ export default function DoctorConsultPage() {
                   {consult.testsPending > 0
                     ? "Tests pending"
                     : consult.resultsStatus === "ready"
-                      ? "✓ ready"
+                      ? consult.missingResults?.length
+                        ? `${consult.missingResults.length} value${consult.missingResults.length === 1 ? "" : "s"} missing`
+                        : "✓ ready"
                       : consult.resultsStatus}
                 </strong>
+                {!consult.testsPending && consult.missingResults?.length > 0 && (
+                  <p className="cht-missing">{consult.missingResults.join(", ")}</p>
+                )}
               </div>
               <div className="cht">
                 <span>Compliance</span>

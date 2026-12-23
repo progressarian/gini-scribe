@@ -520,7 +520,7 @@ export default function FlowCheckinPage() {
 
   // Pick a row off today's GHM list. The appointment carries enough to fill the
   // form on its own, so a booked patient with no patients record still works —
-  // submit() mints the record and the GNI file number as it always has.
+  // submit() mints the record and the file number as it always has.
   const pickAppointment = async (a) => {
     if (a.flow_visit_id) return setDetailId(a.flow_visit_id); // already checked in
     applyPatient({
@@ -654,7 +654,7 @@ export default function FlowCheckinPage() {
     const errs = [];
     const hasPhone = !!form.phone.trim();
     if (!form.name.trim()) errs.push("Patient name is required");
-    // File number is NOT required — for new patients it's auto-generated (GNI-#####)
+    // File number is NOT required — for new patients it's auto-generated
     // by the patient record created at check-in.
     if (!selected?.walk && !form.appt_time.trim())
       errs.push("Appointment time is required for appointment visits");
@@ -691,7 +691,7 @@ export default function FlowCheckinPage() {
     setErrors([]);
     try {
       // Resolve the patient. If one wasn't picked from search, create/upsert a
-      // record — this mints a GNI-##### file number for new patients (reusing the
+      // record — this mints a file number for new patients (reusing the
       // app's existing generator) so reception never has to invent one.
       let fileNo = form.file_no.trim();
       let dbId = patientDbId;
@@ -985,7 +985,7 @@ export default function FlowCheckinPage() {
                 <input
                   value={form.file_no}
                   onChange={(e) => setForm({ ...form, file_no: e.target.value })}
-                  placeholder={patientDbId ? "" : "Auto-generated (GNI-…)"}
+                  placeholder={patientDbId ? "" : "Auto-generated"}
                   readOnly={!!patientDbId}
                 />
               </div>

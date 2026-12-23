@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, dateOf, pickDate, pickOption, shownDate } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
@@ -166,9 +167,9 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
   }) => {
     await openHome(page);
     await openFilters(page);
-    await expect(filterBar(page).getByLabel("Status")).toHaveValue("all");
-    await expect(filterBar(page).getByLabel("From")).toHaveValue(TODAY);
-    await expect(filterBar(page).getByLabel("To")).toHaveValue(TODAY);
+    await expect(choiceOf(filterBar(page), "Status")).toHaveText("All");
+    await expect(dateOf(filterBar(page), "From")).toHaveValue(shownDate(TODAY));
+    await expect(dateOf(filterBar(page), "To")).toHaveValue(shownDate(TODAY));
     await expect(filterBar(page).getByRole("button", { name: "Clear filters" })).toBeDisabled();
     await filterBar(page).getByRole("button", { name: "Done" }).click();
     for (const label of ["TodayWaiting", "TodayRejected"])
@@ -187,8 +188,8 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
     await page.getByRole("tab", { name: /^Test cancellations/ }).click();
     await expect(testsHeading(page)).toBeVisible();
     await openFilters(page);
-    await expect(filterBar(page).getByLabel("Status")).toHaveValue("all");
-    await expect(filterBar(page).getByLabel("From")).toHaveValue(TODAY);
+    await expect(choiceOf(filterBar(page), "Status")).toHaveText("All");
+    await expect(dateOf(filterBar(page), "From")).toHaveValue(shownDate(TODAY));
     await expect(
       cancelTable(page).getByRole("row").filter({ hasText: "P4B23CancelToday" }),
     ).toBeVisible();
@@ -200,10 +201,10 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
   test("2. the status filter narrows the list", async ({ page }) => {
     await openHome(page);
     await openFilters(page);
-    await filterBar(page).getByLabel("Status").selectOption("pending");
+    await pickOption(filterBar(page), "Status", "Waiting");
     await expect(rowOf(page, name("TodayRejected"))).toHaveCount(0);
     await expect(rowOf(page, name("TodayWaiting"))).toBeVisible();
-    await filterBar(page).getByLabel("Status").selectOption("rejected");
+    await pickOption(filterBar(page), "Status", "Rejected");
     await expect(rowOf(page, name("TodayRejected"))).toBeVisible();
     await expect(rowOf(page, name("TodayWaiting"))).toHaveCount(0);
     const rejected = await dbDesk(`${ASKED_DAY} = $1::date AND r.status = 'rejected'`, [TODAY]);
@@ -216,11 +217,11 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
   test("3. the kind filter shows only refunds", async ({ page }) => {
     await openHome(page);
     await openFilters(page);
-    await filterBar(page).getByLabel("Kind").selectOption("refund");
+    await pickOption(filterBar(page), "Kind", "Refund");
     await expect(rowOf(page, `Bill ${ids.refundBill.bill_no}`)).toBeVisible();
     await expect(rowOf(page, name("TodayWaiting"))).toHaveCount(0);
     await page.getByRole("tab", { name: /^Test cancellations/ }).click();
-    await expect(filterBar(page).getByLabel("Kind")).toHaveCount(0);
+    await expect(choiceOf(filterBar(page), "Kind")).toHaveCount(0);
   });
 
   test("4. a two-day range groups by day, newest first, waiting before answered", async ({
@@ -229,7 +230,7 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
     await openHome(page);
     await filterBar(page).getByLabel("Search").fill(tag);
     await openFilters(page);
-    await filterBar(page).getByLabel("From").fill(EARLIER);
+    await pickDate(filterBar(page), "From", EARLIER);
     await expect(rowOf(page, name("OldWaiting"))).toBeVisible();
     const headers = await dayHeaders(page).allTextContents();
     expect(headers.map((h) => h.split(" · ")[0])).toEqual([dayLabel(TODAY), dayLabel(EARLIER)]);
@@ -250,8 +251,8 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
     );
     await notice.getByRole("button", { name: "Show them" }).click();
     await openFilters(page);
-    await expect(filterBar(page).getByLabel("Status")).toHaveValue("pending");
-    await expect(filterBar(page).getByLabel("From")).toHaveValue("");
+    await expect(choiceOf(filterBar(page), "Status")).toHaveText("Waiting");
+    await expect(dateOf(filterBar(page), "From")).toHaveValue("");
     await expect(rowOf(page, name("OldWaiting"))).toBeVisible();
     await expect(notice).toHaveCount(0);
 
@@ -282,15 +283,15 @@ test.describe.serial("P4B-23 desk requests by date, with filters", () => {
     await openHome(page);
     const bar = filterBar(page);
     await openFilters(page);
-    await bar.getByLabel("From").fill(EARLIER);
+    await pickDate(bar, "From", EARLIER);
     await bar.getByRole("button", { name: "Today" }).click();
     await openFilters(page);
-    await expect(bar.getByLabel("From")).toHaveValue(TODAY);
+    await expect(dateOf(bar, "From")).toHaveValue(shownDate(TODAY));
     await expect(bar.getByRole("button", { name: "Today" })).toHaveCount(0);
-    await bar.getByLabel("Status").selectOption("rejected");
+    await pickOption(bar, "Status", "Rejected");
     await bar.getByLabel("Search").fill("zz");
     await bar.getByRole("button", { name: "Clear filters" }).click();
-    await expect(bar.getByLabel("Status")).toHaveValue("all");
+    await expect(choiceOf(bar, "Status")).toHaveText("All");
     await expect(bar.getByLabel("Search")).toHaveValue("");
     await expect(bar.getByRole("button", { name: "Clear filters" })).toBeDisabled();
   });

@@ -386,6 +386,54 @@ async function seedHealthrayCase() {
   await journey.ensurePlan(visit, appPool);
 }
 
+async function seedBenchCase() {
+  const person = await patient("Bhanu Hospitalbench");
+  const visit = await visitFor(person);
+  await query(
+    `INSERT INTO lab_cases (case_no, patient_case_no, case_uid, lab_case_id, patient_id,
+                            test_names, case_date, case_status, raw_list_json)
+     VALUES ('LT-HR-2', 'LT-HR-2', 'LT-HR-2', 998002, $1, ARRAY['HbA1c', 'Lipid Profile'],
+             $2::date, 'Registered', jsonb_build_object('registered_at', NOW()::text))`,
+    [person.id, day()],
+  );
+  await query(
+    `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role)
+     VALUES ('LT-HR-2', 'drawing_started', 'lab'), ('LT-HR-2', 'sample_taken', 'lab'),
+            ('LT-HR-2', 'sample_sent', 'lab')`,
+  );
+  await journey.ensurePlan(visit, appPool);
+}
+
+async function seedFailedMessage({ analyzerId, bridgeId }) {
+  const { person, orderId } = await paidAt("Chetan Failedsave", ["TSH", "FT4"], "processing");
+  const plan = await prepareSamples({ orderId }, USERS.lab.id, appPool);
+  const tube = plan.samples[0].accessionNo;
+  const result = { flag: "N", unit: null, rerun: false, alarms: [], comparator: null };
+  const started = `${day()}T09:15:51`;
+  await insertRow("lab_bridge_intake", {
+    bridge_id: bridgeId,
+    analyzer_id: analyzerId,
+    idempotency_key: `manual-failed-${tube}`,
+    status: "failed",
+    attempts: 5,
+    error: 'date/time field value out of range: "0000-00-00T00:00:00"',
+    payload: {
+      sample: {
+        sampleId: tube,
+        qc: false,
+        reportedAt: `${day()}T09:14:51`,
+        warnings: [],
+        barcodeError: false,
+        results: [
+          { ...result, code: "820", value: "3.10", numeric: 3.1, startedAt: started },
+          { ...result, code: "21", value: "1.20", numeric: 1.2, startedAt: "0000-00-00T00:00:00" },
+        ],
+      },
+    },
+  });
+  return { patient: person.name, tube };
+}
+
 async function seedAnalyzer() {
   const { key, prefix, hash } = generateBridgeKey();
   const bridge = await insertRow("lab_bridges", {
@@ -417,7 +465,7 @@ async function seedAnalyzer() {
     tubes.push({ patient: person.name, tube: plan.samples[0].accessionNo });
   }
   saveState({ bridgeKey: key, analyzerId: Number(analyzer.id), tubes });
-  return tubes;
+  return { analyzerId: analyzer.id, bridgeId: bridge.id, tubes };
 }
 
 async function attachReport({ orderId, person }) {
@@ -458,8 +506,10 @@ async function main() {
   await seedMachineTests();
   await seedAppRequests();
   await seedHealthrayCase();
-  const tubes = await seedAnalyzer();
+  const { tubes, ...machine } = await seedAnalyzer();
   await seedDoctorSide();
+  await seedBenchCase();
+  tubes.push(await seedFailedMessage(machine));
   const { rows } = await query(
     `SELECT p.name, v.visit_date::text, v.current_status,
             string_agg(o.kind || ':' || o.payment_status || ':' || o.sample_status, ', ') AS orders

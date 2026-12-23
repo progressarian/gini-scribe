@@ -154,7 +154,15 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
   test("1. only a live bridge key gets in", async () => {
     expect((await call(null, "get", "/config")).status).toBe(401);
     expect((await call("glb_000000000000_" + "x".repeat(43), "get", "/config")).status).toBe(401);
-    expect((await call(ids.lab.key.replace(/.$/, "Q"), "get", "/config")).status).toBe(401);
+    expect(
+      (
+        await call(
+          ids.lab.key.replace(/.$/, (last) => (last === "Q" ? "A" : "Q")),
+          "get",
+          "/config",
+        )
+      ).status,
+    ).toBe(401);
     const revoked = await bridge("LB01 Revoked PC");
     await query(`UPDATE lab_bridges SET key_revoked_at = now() WHERE id = $1`, [revoked.id]);
     expect((await call(revoked.key, "get", "/config")).status).toBe(401);
@@ -459,5 +467,62 @@ test.describe.serial("LB01 lab bridge API: orders out, results in", () => {
       status: "unmatched",
       unmatched_reason: "Host code 820 matches 2 tests ordered on this tube",
     });
+  });
+
+  test("a result with an all-zero run time saves with the rest of its tube", async () => {
+    const zero = "0000-00-00T00:00:00";
+    for (const qc of [false, true]) {
+      const { status, body } = await call(
+        ids.lab.key,
+        "post",
+        "/results",
+        results(
+          "LB01-ZERO",
+          [
+            ["820", "2.10", { startedAt: "2026-12-22T18:15:51" }],
+            ["21", "8.0", { startedAt: zero, completedAt: zero }],
+          ],
+          { qc, reportedAt: "2026-12-22T18:14:51" },
+        ),
+      );
+      expect(status).toBe(202);
+      await processIntake(body.intakeId);
+      const { rows } = await query(
+        `SELECT host_code, measured_at::text AS measured_at
+           FROM ${qc ? "lab_analyzer_qc_results" : "lab_analyzer_results"}
+          WHERE intake_id = $1 ORDER BY result_index`,
+        [body.intakeId],
+      );
+      expect(rows).toEqual([
+        { host_code: "820", measured_at: "2026-12-22 18:15:51" },
+        { host_code: "21", measured_at: "2026-12-22 18:15:51" },
+      ]);
+    }
+  });
+
+  test("a tube with no usable run time takes its report time, then the time it arrived", async () => {
+    const zero = "0000-00-00T00:00:00";
+    for (const reportedAt of ["2026-12-22T18:14:51", zero, null]) {
+      const { status, body } = await call(
+        ids.lab.key,
+        "post",
+        "/results",
+        results("LB01-NOTIME", [["820", "2.10", { startedAt: zero, completedAt: zero }]], {
+          reportedAt,
+        }),
+      );
+      expect(status).toBe(202);
+      await processIntake(body.intakeId);
+      const saved = await one(
+        `SELECT r.measured_at::text AS measured_at,
+                to_char(i.received_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI:SS') AS arrived
+           FROM lab_analyzer_results r JOIN lab_bridge_intake i ON i.id = r.intake_id
+          WHERE r.intake_id = $1`,
+        [body.intakeId],
+      );
+      expect(saved.measured_at).toBe(
+        reportedAt && reportedAt !== zero ? "2026-12-22 18:14:51" : saved.arrived,
+      );
+    }
   });
 });

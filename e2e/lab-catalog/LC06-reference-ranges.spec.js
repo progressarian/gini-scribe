@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { getPool, query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { LAB_FIELDS, removeLabCatalog, seedLabCatalog } from "../fixtures/labCatalog.mjs";
 import { catalogRowsFor } from "../../server/services/giniflow/labCatalog.js";
 import { flagFor } from "../../shared/labFormula.js";
@@ -180,7 +181,7 @@ test.describe.serial("LC06 reference ranges", () => {
     const count = await editor.getByRole("button", { name: /^Remove range/ }).count();
     await editor.getByRole("button", { name: "+ Add range" }).click();
     const n = count + 1;
-    await editor.getByLabel(`Range ${n} sex`).selectOption("Female");
+    await pickOption(editor, `Range ${n} sex`, "Female");
     await editor.getByLabel(`Range ${n} age to`, { exact: true }).fill("12");
     await editor.getByLabel(`Range ${n} low`, { exact: true }).fill("5");
     await editor.getByLabel(`Range ${n} high`, { exact: true }).fill("4");

@@ -8,6 +8,11 @@
 .gf .hp-toolbar .sd-filter {
   min-width: 230px;
 }
+.gf .hp-toolbar > .st-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
 .gf .hp-search {
   position: relative;
   flex: 1 1 300px;

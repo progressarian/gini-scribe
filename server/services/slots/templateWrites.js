@@ -1,6 +1,6 @@
 import { validateTemplate } from "../../../shared/slotTemplates.js";
 import { hasCapFields } from "../../../shared/slotCapacity.js";
-import { columnReady, slotCapsReady } from "./readiness.js";
+import { appCapsReady, columnReady, slotCapsReady } from "./readiness.js";
 
 export const clearsReady = columnReady("doctor_slot_templates", "clears");
 export const within3CapReady = columnReady("doctor_slot_template_hours", "cap_within3");
@@ -44,17 +44,21 @@ export async function insertTemplateVersion(
   const id = rows[0].id;
   const slotCaps = template.slotCaps || [];
   const within3 = template.hours.some((h) => h.capWithin3 != null);
+  const app = [...template.hours, ...slotCaps].some((r) => r.capApp != null);
   if (within3 && !(await within3CapReady(client))) throw notReady();
+  if (app && !(await appCapsReady(client))) throw notReady();
   if (slotCaps.length && !(await slotCapsReady(client))) throw notReady();
   await client.query(
     template.hours.some(hasCapFields)
       ? `INSERT INTO doctor_slot_template_hours
            (template_id, weekday, start_time, end_time, slot_minutes, cap_new, cap_followup, cap_walkin
-            ${within3 ? ", cap_within3" : ""})
+            ${within3 ? ", cap_within3" : ""}${app ? ", cap_app" : ""})
          SELECT $1, x.weekday, x.start::time, x."end"::time, x."slotMinutes",
                 x."capNew", x."capFollowup", x."capWalkin" ${within3 ? ', x."capWithin3"' : ""}
+                ${app ? ', x."capApp"' : ""}
            FROM jsonb_to_recordset($2::jsonb) AS x(weekday int, start text, "end" text,
-                "slotMinutes" int, "capNew" int, "capFollowup" int, "capWalkin" int, "capWithin3" int)`
+                "slotMinutes" int, "capNew" int, "capFollowup" int, "capWalkin" int, "capWithin3" int,
+                "capApp" int)`
       : `INSERT INTO doctor_slot_template_hours (template_id, weekday, start_time, end_time, slot_minutes)
          SELECT $1, x.weekday, x.start::time, x."end"::time, x."slotMinutes"
            FROM jsonb_to_recordset($2::jsonb) AS x(weekday int, start text, "end" text, "slotMinutes" int)`,
@@ -63,10 +67,12 @@ export async function insertTemplateVersion(
   if (slotCaps.length)
     await client.query(
       `INSERT INTO doctor_slot_template_slot_caps
-         (template_id, weekday, slot_start, cap_new, cap_followup, cap_walkin, cap_within3)
+         (template_id, weekday, slot_start, cap_new, cap_followup, cap_walkin, cap_within3
+          ${app ? ", cap_app" : ""})
        SELECT $1, x.weekday, x.start::time, x."capNew", x."capFollowup", x."capWalkin", x."capWithin3"
+              ${app ? ', x."capApp"' : ""}
          FROM jsonb_to_recordset($2::jsonb) AS x(weekday int, start text, "capNew" int,
-              "capFollowup" int, "capWalkin" int, "capWithin3" int)`,
+              "capFollowup" int, "capWalkin" int, "capWithin3" int, "capApp" int)`,
       [id, JSON.stringify(slotCaps)],
     );
   await client.query(

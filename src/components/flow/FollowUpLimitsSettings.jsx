@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../ui/InfoTip.jsx";
 import { useFollowUpLimits, useSaveFollowUpLimits } from "../../queries/hooks/useFollowUpLoad";
 import DailyLimitFields, { pairChanged, pairForm, parsePair } from "./DailyLimitFields";
 
@@ -53,13 +54,13 @@ export default function FollowUpLimitsSettings() {
         <h2 className="flow-sec-title" id="fset-follow-up-title">
           Follow-ups per day
         </h2>
+        <InfoTip label="follow-ups per day">
+          How many follow-up visits can be booked on one date, across the whole hospital. Physical
+          and online visits are counted separately. Above the allowed number staff see a warning but
+          can still book. At the maximum the date is closed for new follow-ups. Leave a box empty
+          for no limit.
+        </InfoTip>
       </div>
-      <p className="fset__cardsub">
-        How many follow-up visits can be booked on one date, across the whole hospital. Physical and
-        online visits are counted separately. Above the allowed number staff see a warning but can
-        still book. At the maximum the date is closed for new follow-ups. Leave a box empty for no
-        limit.
-      </p>
       {isError ? (
         <p className="fset__hint" role="alert">
           Unable to load the follow-up limits.{" "}

@@ -519,7 +519,7 @@ export default function ServiceRequests({ team = "desk" }) {
 
       <ConfirmModal
         open={!!accepting}
-        variant="primary"
+        variant="brand"
         title={
           accepting
             ? lab

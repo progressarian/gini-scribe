@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { getPool, query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { choiceOf, optionTexts, pickOption } from "../helpers/pickers.mjs";
 import {
   LAB_FIELDS,
   LAB_REPORTS,
@@ -154,9 +155,9 @@ test.describe.serial("LC07 formulas", () => {
     );
     const add = page.getByRole("form", { name: "Add a field to LIPID PROFILE" });
     await add.getByLabel("Name (required)").fill("LC07 Half TG");
-    await add.getByLabel("Type").selectOption("calculated");
+    await pickOption(add, "Type", "Calculated");
     await add.getByLabel("Unit", { exact: true }).fill("mg/dl");
-    await add.getByLabel("Field", { exact: true }).selectOption({ label: "Triglycerides" });
+    await pickOption(add, "Field", "Triglycerides");
     await add.getByRole("button", { name: "Insert divided by" }).click();
     await add.getByRole("button", { name: "Add field" }).click();
     await expect(add.getByText("The formula ends too early.")).toBeVisible();
@@ -180,16 +181,16 @@ test.describe.serial("LC07 formulas", () => {
     );
     await page.getByRole("button", { name: "Edit VLDL Cholesterol" }).click();
     const editor = page.getByRole("form", { name: "Edit VLDL Cholesterol" });
-    const picker = editor.getByLabel("Field", { exact: true });
-    await expect(picker.locator("option", { hasText: "Triglycerides" })).toHaveCount(1);
-    await expect(picker.locator("option", { hasText: "LC07 TG / HDL" })).toHaveCount(0);
-    await expect(picker.locator("option", { hasText: "VLDL Cholesterol" })).toHaveCount(0);
+    const offered = await optionTexts(choiceOf(editor, "Field"));
+    expect(offered.filter((text) => text.includes("Triglycerides"))).toHaveLength(1);
+    expect(offered.filter((text) => text.includes("LC07 TG / HDL"))).toHaveLength(0);
+    expect(offered.filter((text) => text.includes("VLDL Cholesterol"))).toHaveLength(0);
     await editor.getByRole("button", { name: "Cancel" }).click();
 
     const add = page.getByRole("form", { name: "Add a field to LIPID PROFILE" });
     await add.getByLabel("Name (required)").fill("LC07 One decimal");
     await add.getByLabel("Unit", { exact: true }).fill("mg/dl");
-    await add.getByLabel("Decimals").selectOption("1");
+    await pickOption(add, "Decimals", "1");
     await add.getByRole("button", { name: "Add field" }).click();
     await expect(page.getByRole("row", { name: /LC07 One decimal/ })).toBeVisible();
     expect((await field("LC07 One decimal")).decimals).toBe(1);

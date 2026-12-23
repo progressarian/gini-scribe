@@ -26,6 +26,8 @@ import {
   Check,
   CircleCheck,
   CirclePause,
+  Eye,
+  EyeOff,
   FileText,
   FlaskConical,
   House,
@@ -71,6 +73,7 @@ import {
   HealthrayCard,
   HomeCollectButton,
   LabCard,
+  OrderPill,
   SENDS_FROM_THE_BENCH,
   cannotBeWorked,
   offersHomeCollection,
@@ -85,14 +88,19 @@ import {
   plainLabel,
   shortDate,
   stationPill,
+  reportTitle,
 } from "./labDisplay";
-import QueueSkeleton from "../QueueSkeleton";
+import LoadingRows from "../LoadingRows";
+import LabHistorySearch from "./LabHistorySearch";
 import "./labRoom.css";
 import LabSiteControl from "../LabSiteControl";
 import useDismiss from "./useDismiss";
 import LabResultsForm from "../LabResultsForm";
+import useUnsavedResults from "./useUnsavedResults";
+import { REPORT_FILES, reportFileProblem } from "../../../../shared/reportFiles";
 import PdfViewerModal from "../../visit/PdfViewerModal";
 import ConfirmModal from "../../ui/ConfirmModal";
+import InfoTip from "../../ui/InfoTip";
 import StationNotice from "../StationNotice";
 import CancelTestControl from "../CancelTestControl";
 import TeamNote from "../TeamNote";
@@ -104,7 +112,7 @@ import { refundOnTestCancel } from "../../../../shared/labPayment.js";
 import { CANCEL_STAGE } from "../../../../shared/testCancelStages.js";
 import ReleaseRequestPanel from "./ReleaseRequestPanel";
 import AnalyzerReviewPanel from "./AnalyzerReviewPanel";
-import { useAnalyzerReview } from "../../../queries/hooks/useLabAnalyzers";
+import { useAnalyzerMessages, useAnalyzerReview } from "../../../queries/hooks/useLabAnalyzers";
 import ReportReleasesPage from "../../../pages/billing/ReportReleasesPage";
 import { useReleaseRequests } from "../../../queries/hooks/useReportReleases";
 import { testCancelReasonLabel } from "../../../../shared/testCancelReasons.js";
@@ -273,10 +281,13 @@ const byTimeAsc = (a, b) => rowTime(a) - rowTime(b);
 
 const TEST_STATUS_LABEL = {
   ordered: "Ordered",
+  payment_pending: "Ordered",
   paid: "Ordered",
   drawing: "Collecting",
   sample_collected: "Sample taken",
   sent_outside: "Sent to outside lab",
+  sample_sent: "Sent to lab",
+  sample_received: "Received",
   processing: "In analyzer",
   results_ready: "Result ready",
   uploaded: "Uploaded",
@@ -290,31 +301,29 @@ const TEST_STATUS_LABEL = {
 // only covers a server that has not shipped it yet.
 const caseRowKey = (r) => r.rowKey ?? r.patientId ?? `hr:${r.fileNo || "?"}`;
 
-function CaseSection({ id, title, note, children }) {
+function CaseSection({ id, title, children }) {
   return (
     <section className="hr-sub" aria-labelledby={id}>
       <h3 id={id} className="hr-sub__title">
         {title}
-        {note && <span className="hr-sub__note">{note}</span>}
       </h3>
       {children}
     </section>
   );
 }
 
-function PatientIdentity({ name, age, sex, fileNo, recentConsult }) {
+function PatientIdentity({ name, age, sex, fileNo, healthId, recentConsult }) {
   const ageSex = age ? `${age}${(sex || "")[0] || ""}` : "";
   return (
     <div className="dp-ident">
       <span className="dp-name">{name}</span>
       {ageSex && <span className="dp-ident-meta">({ageSex})</span>}
       {fileNo && <span className="dp-ident-meta">· {fileNo}</span>}
+      {healthId && <span className="dp-ident-meta">· Health ID {healthId}</span>}
       <RecentConsultChip recent={recentConsult} detail />
     </div>
   );
 }
-
-const MAX_REPORT_BYTES = 5 * 1024 * 1024;
 
 const offersUrgentCancel = (room, held, stage) =>
   held || (room !== LAB_ROOMS.PROCESSING && stage === CANCEL_STAGE.request);
@@ -351,7 +360,8 @@ function LabDetailPane({
   const paneRef = useRef(null);
   const replaceRef = useRef(null);
   const [askRemove, setAskRemove] = useState(false);
-  useDismiss(!!order, onClose, paneRef);
+  const unsaved = useUnsavedResults(onClose, order);
+  useDismiss(!!order, unsaved.requestClose, paneRef, { holdFocus: true });
   if (!order) return null;
 
   // 'uploaded' included: typing the values finishes the order, and the whole
@@ -375,7 +385,7 @@ function LabDetailPane({
       >
         <div className="dp-head">
           <div className="dp-title-row">
-            <button type="button" className="st-btn st-btn-g" onClick={onClose}>
+            <button type="button" className="st-btn st-btn-g" onClick={unsaved.requestClose}>
               <Ico as={ArrowLeft} /> Back
             </button>
             <PatientIdentity
@@ -383,16 +393,25 @@ function LabDetailPane({
               age={order.age}
               sex={order.sex}
               fileNo={order.fileNo}
+              healthId={order.healthId}
               recentConsult={order.recentConsult}
             />
-            <span className={`sp ${group.pill}`}>{group.pillText}</span>
+            <OrderPill order={order} group={group} />
           </div>
           <div className="dp-meta">
-            <LabNumber numbers={[order.labNo]} pending /> Tests:{" "}
+            <LabNumber numbers={[order.labNo]} pending />{" "}
             {order.tests.length ? (
-              <TestNames names={orderTestNames(order)} outsourced={orderOutsourced(order)} />
+              <InfoTip
+                trigger={`${order.tests.length} ${order.tests.length === 1 ? "test" : "tests"}`}
+              >
+                <TestNames
+                  names={orderTestNames(order)}
+                  outsourced={orderOutsourced(order)}
+                  separator={<br />}
+                />
+              </InfoTip>
             ) : (
-              "none listed"
+              "No tests listed"
             )}{" "}
             <HomeCollectionTag row={order} />
           </div>
@@ -416,7 +435,7 @@ function LabDetailPane({
                       onClick={() =>
                         onViewReport({
                           id: order.reportDocId,
-                          title: "Lab report",
+                          title: reportTitle("Lab report", order),
                           doc_type: "lab_report",
                         })
                       }
@@ -439,7 +458,7 @@ function LabDetailPane({
                       <input
                         ref={replaceRef}
                         type="file"
-                        accept="application/pdf,image/jpeg,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        accept={REPORT_FILES}
                         hidden
                         onChange={(e) => {
                           takeReplacement(e.target.files?.[0]);
@@ -468,7 +487,7 @@ function LabDetailPane({
               </div>
             )}
 
-            {canUpload && (
+            {canUpload && !(order.reportUrl && canManageReport) && (
               <div className="dp-sec">
                 <div className="dp-sec-title">Upload report — triggers MO notification</div>
                 <ReportDropZone busy={busy} onFile={(file) => onUpload(order, file)}>
@@ -489,6 +508,7 @@ function LabDetailPane({
                 <ResultProgressPanel
                   progress={order.resultProgress}
                   patient={order}
+                  unsaved={unsaved.byForm[order.orderId]}
                   busy={finishing}
                   onReview={onReviewValues}
                   onFinish={
@@ -686,12 +706,15 @@ function LabDetailPane({
                   // typed values and would save them onto the second's record.
                   key={order.orderId}
                   orderId={order.orderId}
+                  patient={order}
+                  onUnsaved={unsaved.onUnsaved}
                   onSaved={(r) => onResultsSaved?.(order, r)}
                   onFailed={(e) => onResultsFailed?.(e)}
                 />
               </div>
             )}
 
+            {unsaved.leaveDialog}
             <ConfirmModal
               open={askRemove}
               title={`Remove the report for ${order.name}?`}
@@ -754,7 +777,10 @@ function HealthrayCasePane({
   const paneRef = useRef(null);
   const caseFileRef = useRef(null);
   const [uploadFor, setUploadFor] = useState(null);
-  useDismiss(!!row, onClose, paneRef);
+  const [removingFrom, setRemovingFrom] = useState(null);
+  const [undoing, setUndoing] = useState(null);
+  const unsaved = useUnsavedResults(onClose, row);
+  useDismiss(!!row, unsaved.requestClose, paneRef, { holdFocus: true });
   if (!row) return null;
 
   const pill = stationPill(row);
@@ -768,10 +794,16 @@ function HealthrayCasePane({
       >
         <div className="dp-head">
           <div className="dp-title-row">
-            <button type="button" className="st-btn st-btn-g" onClick={onClose}>
+            <button type="button" className="st-btn st-btn-g" onClick={unsaved.requestClose}>
               <Ico as={ArrowLeft} /> Back
             </button>
-            <PatientIdentity name={row.name} age={row.age} sex={row.sex} fileNo={row.fileNo} />
+            <PatientIdentity
+              name={row.name}
+              age={row.age}
+              sex={row.sex}
+              fileNo={row.fileNo}
+              healthId={row.healthId}
+            />
             <span className={`sp ${pill.cls}`}>{pill.text}</span>
           </div>
           <div className="dp-meta">
@@ -784,7 +816,7 @@ function HealthrayCasePane({
         <input
           ref={caseFileRef}
           type="file"
-          accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          accept={REPORT_FILES}
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -854,7 +886,7 @@ function HealthrayCasePane({
                           <button
                             type="button"
                             className="st-btn"
-                            onClick={() => onViewReport(c)}
+                            onClick={() => onViewReport(c, row)}
                             disabled={!c.reportDocId}
                           >
                             <Ico as={FileText} /> View report
@@ -876,7 +908,7 @@ function HealthrayCasePane({
                                 type="button"
                                 className="st-btn"
                                 disabled={busy}
-                                onClick={() => onDeleteReport(c.caseNo)}
+                                onClick={() => setRemovingFrom(c)}
                               >
                                 <Ico as={Trash2} /> Remove
                               </button>
@@ -891,10 +923,11 @@ function HealthrayCasePane({
                       <ResultProgressPanel
                         progress={c.resultProgress}
                         patient={row}
+                        unsaved={unsaved.byForm[c.caseNo]}
                         busy={finishing}
                         onReview={onReviewValues}
                         onFinish={
-                          atTheBench && c.canHaveReport && canFileReport
+                          atTheBench && c.canEnterValues && canFileReport
                             ? (done) => onFinish({ caseNo: c.caseNo }, done)
                             : null
                         }
@@ -1104,7 +1137,13 @@ function HealthrayCasePane({
                               type="button"
                               className="st-btn is-done"
                               disabled={busy || !next}
-                              onClick={() => onAction(c.caseNo, a.action, true)}
+                              onClick={() =>
+                                setUndoing({
+                                  caseNo: c.caseNo,
+                                  action: a.action,
+                                  labels: done.slice(done.indexOf(a)).map((step) => step.doneLabel),
+                                })
+                              }
                             >
                               <Ico as={Check} /> {a.doneLabel}
                             </button>
@@ -1149,12 +1188,8 @@ function HealthrayCasePane({
                       Gated on the sample being in the lab's hands, the same rule
                       the Gini form uses, and available afterwards so a number can
                       be corrected or added late. */}
-                  {atTheBench && c.canHaveReport && (
-                    <CaseSection
-                      id={`case-${c.caseNo}-results`}
-                      title="Enter results"
-                      note="Values the doctor can trend"
-                    >
+                  {atTheBench && c.canEnterValues && (
+                    <CaseSection id={`case-${c.caseNo}-results`} title="Enter results">
                       <LabResultsForm
                         // Keyed on the case: the pane is reused when the
                         // technician clicks from one patient to the next, and
@@ -1162,6 +1197,8 @@ function HealthrayCasePane({
                         // typed values onto the second's record.
                         key={c.caseNo}
                         caseNo={c.caseNo}
+                        patient={row}
+                        onUnsaved={unsaved.onUnsaved}
                         onSaved={(r) => onResultsSaved?.(row, r)}
                         onFailed={(e) => onResultsFailed?.(e)}
                       />
@@ -1219,6 +1256,54 @@ function HealthrayCasePane({
               )}
               <LabStepTrack steps={row.steps} full />
             </div>
+            <ConfirmModal
+              open={!!removingFrom}
+              title={`Remove the report for ${row.name}?`}
+              message={
+                <>
+                  <strong>{row.name}</strong>
+                  {row.fileNo ? ` (${row.fileNo})` : ""} — case {removingFrom?.caseNo},{" "}
+                  {removingFrom?.tests.join(", ")}
+                  <br />
+                  <br />
+                  The uploaded file is deleted from the patient's chart and the MO and doctor stop
+                  seeing it. If typed results do not cover every test, the case waits for a report
+                  again. This cannot be undone.
+                </>
+              }
+              confirmLabel="Remove report"
+              busy={busy}
+              onCancel={() => setRemovingFrom(null)}
+              onConfirm={() => {
+                onDeleteReport(removingFrom.caseNo);
+                setRemovingFrom(null);
+              }}
+            />
+            <ConfirmModal
+              open={!!undoing}
+              title={`Undo “${undoing?.labels[0]}” for ${row.name}?`}
+              message={
+                <>
+                  <strong>{row.name}</strong>
+                  {row.fileNo ? ` (${row.fileNo})` : ""} — case {undoing?.caseNo}
+                  <br />
+                  <br />
+                  {undoing?.labels.length > 1
+                    ? "These steps are cleared and have to be marked again: "
+                    : "This step is cleared and has to be marked again: "}
+                  <strong>{undoing?.labels.join(", ")}</strong>.
+                </>
+              }
+              confirmLabel={undoing?.labels.length > 1 ? "Undo these steps" : "Undo step"}
+              cancelLabel="Keep"
+              busy={busy}
+              onCancel={() => setUndoing(null)}
+              onConfirm={() => {
+                onAction(undoing.caseNo, undoing.action, true);
+                setUndoing(null);
+              }}
+            />
+            {unsaved.leaveDialog}
           </div>
         </div>
       </div>
@@ -1238,6 +1323,8 @@ export default function LabRoom({ room = null }) {
   const canLabRequests = hasCapability(role, CAP.APP_DATE_LAB_DECIDE);
   const canReviewAnalyzers =
     room !== LAB_ROOMS.COLLECTION && hasCapability(role, CAP.LAB_ANALYZER_REVIEW);
+  const canSearchHistory =
+    room !== LAB_ROOMS.COLLECTION && hasCapability(role, CAP.GINIFLOW_STATION_LAB_PROCESS);
   const homeBill = useHomeBill();
   const billing = canBill && Boolean(homeBill.visitId || homeBill.billId);
   const views = [
@@ -1249,6 +1336,7 @@ export default function LabRoom({ room = null }) {
     ...(canLabRequests ? ["requests"] : []),
   ];
   const view = views.includes(asked) ? asked : "queue";
+  const onQueue = view === "queue";
   const setView = (next) =>
     setParams(
       (current) => {
@@ -1259,7 +1347,7 @@ export default function LabRoom({ room = null }) {
       },
       { replace: true },
     );
-  const outsideCount = useOutsidePendingCount().data?.pending;
+  const outsideCount = useOutsidePendingCount();
   const canSeeReleases = hasCapability(
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.LAB_REPORT_RELEASE_REQUEST,
@@ -1268,16 +1356,21 @@ export default function LabRoom({ room = null }) {
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.LAB_REPORT_RELEASE_DECIDE,
   );
-  const releaseWaiting = useReleaseRequests({ limit: 1, enabled: canSeeReleases }).data?.waiting;
+  const releaseWaiting = useReleaseRequests({ limit: 1, enabled: canSeeReleases });
   const canIgnoreAnalyzerCodes = hasCapability(
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.LAB_ANALYZER_CONFIG,
   );
-  const analyzerCounts = useAnalyzerReview({ enabled: canReviewAnalyzers }).data?.counts;
-  const analyzerWaiting = analyzerCounts ? analyzerCounts.pending + analyzerCounts.unmatched : null;
-  const cancelled = useCancelledTests("lab").data;
-  const cancelledCount = cancelled ? cancelled.filter((row) => !row.restoredAt).length : null;
+  const analyzerReview = useAnalyzerReview({ enabled: canReviewAnalyzers });
+  const analyzerCounts = analyzerReview.data?.counts;
+  const analyzerMessages = useAnalyzerMessages({ enabled: canReviewAnalyzers }).data;
+  const analyzerWaiting = analyzerCounts
+    ? analyzerCounts.pending + analyzerCounts.unmatched + (analyzerMessages?.length ?? 0)
+    : null;
+  const cancelled = useCancelledTests("lab");
+  const cancelledCount = cancelled.data?.filter((row) => !row.restoredAt).length;
   const [confirmUpload, setConfirmUpload] = useState(null);
+  const [showDoneStatus, setShowDoneStatus] = useState(true);
   const [openStages, setOpenStages] = useState({});
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -1290,7 +1383,12 @@ export default function LabRoom({ room = null }) {
   // dead zone until this line and the query below reads it on the first render.
   const [filter, setFilter] = useState("all");
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isError, refetch } = useLabQueue(date, debounced, filter, room);
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useLabQueue(
+    date,
+    debounced,
+    filter,
+    room,
+  );
 
   // The server has the last word on which room this is. A role that holds only
   // one bench is pinned to it whatever the page asked for (the route's own
@@ -1579,8 +1677,8 @@ export default function LabRoom({ room = null }) {
     showToast(e?.response?.data?.error || "Could not save those results — nothing was written");
 
   const uploadNow = (order, file, confirmAdditional = false) => {
-    if (file.size > MAX_REPORT_BYTES)
-      return showToast("Report is larger than 5 MB — nothing was uploaded");
+    const problem = reportFileProblem(file);
+    if (problem) return showToast(`${problem} — nothing was uploaded`);
     return upload.mutate(
       { orderId: order.orderId, file, confirmAdditional, outside: order.outsourced },
       {
@@ -1615,6 +1713,15 @@ export default function LabRoom({ room = null }) {
   const openGroup = openPair?.g || FIRST_GROUP;
   const closePane = useCallback(() => setOpenOrderId(null), []);
   const closeCasePane = useCallback(() => setOpenCaseId(null), []);
+  const openCaseRow =
+    openCaseId == null ? null : healthray.find((r) => caseRowKey(r) === openCaseId) || null;
+  const settled = Boolean(data) && !isPlaceholderData;
+  const orderGone = settled && openOrderId != null && !openOrder;
+  const caseGone = settled && openCaseId != null && !openCaseRow;
+  useEffect(() => {
+    if (orderGone) setOpenOrderId(null);
+    if (caseGone) setOpenCaseId(null);
+  }, [orderGone, caseGone]);
   const caseAction = useMarkLabCaseAction();
   const sendCaseOutside = useMarkCaseSentOutside();
   const caseUpload = useUploadLabCaseReport();
@@ -1628,8 +1735,8 @@ export default function LabRoom({ room = null }) {
     CAP.GINIFLOW_STATION_LAB_PROCESS,
   );
   const onReplaceReport = (order, file) => {
-    if (file.size > MAX_REPORT_BYTES)
-      return showToast("Report is larger than 5 MB — nothing was replaced");
+    const problem = reportFileProblem(file);
+    if (problem) return showToast(`${problem} — nothing was replaced`);
     return upload.mutate(
       { orderId: order.orderId, file, replace: true, outside: order.outsourced },
       {
@@ -1660,7 +1767,8 @@ export default function LabRoom({ room = null }) {
     );
 
   const uploadCaseNow = (caseNo, file, confirmAdditional = false) => {
-    if (file.size > MAX_REPORT_BYTES) return showToast("File is larger than 5 MB — not uploaded");
+    const problem = reportFileProblem(file);
+    if (problem) return showToast(`${problem} — nothing was uploaded`);
     caseUpload.mutate(
       { caseNo, file, confirmAdditional },
       {
@@ -1845,6 +1953,8 @@ export default function LabRoom({ room = null }) {
     : null;
 
   const roomIcons = ROOM_ICONS[inRoom] || ROOM_ICONS.all;
+  const waiting = isLoading || isPlaceholderData;
+  const dayLoaded = Boolean(data) && (!isPlaceholderData || data.date === (date || today));
   const homeView = homeOnly && showHome;
   const filterLabel = LAB_FILTERS.find((f) => f.key === filter)?.label || "this group";
   const showsEntry = filter === "all" || isEntryFilter(filter);
@@ -1853,14 +1963,14 @@ export default function LabRoom({ room = null }) {
     !(filter === "all" ? visibleTotal : filterCounts[filter]) &&
     !(showsEntry && awaiting.length) &&
     !(showsLast && doneHere.length);
-  const showSections = data && !homeView && !nothingToShow;
+  const showSections = data && !waiting && !homeView && !nothingToShow;
 
   const pickFilter = (next) => {
     setHomeOnly(false);
     setFilter(next);
   };
 
-  const queueRow = ({ source, row }, group, readOnly = false) =>
+  const queueRow = ({ source, row }, group, readOnly = false, showStatus = true) =>
     source === "giniflow" ? (
       <LabCard
         key={`g-${row.orderId}`}
@@ -1871,6 +1981,7 @@ export default function LabRoom({ room = null }) {
         onOpen={(order) => setOpenOrderId(order.orderId)}
         onHomeCollect={openHomeForOrder}
         busy={advance.isPending || upload.isPending}
+        showStatus={showStatus}
       />
     ) : (
       <HealthrayCard
@@ -1878,6 +1989,7 @@ export default function LabRoom({ room = null }) {
         row={row}
         onOpen={() => setOpenCaseId(caseRowKey(row))}
         readOnly={readOnly}
+        showStatus={showStatus}
       />
     );
 
@@ -1885,13 +1997,24 @@ export default function LabRoom({ room = null }) {
     { key: "queue", label: "Today's queue" },
     canHomePlan && { key: "home", label: "Home collection" },
     canLabRequests && { key: "requests", label: "Lab requests" },
-    { key: "outside", label: "Outside reports pending", count: outsideCount },
-    { key: "cancelled", label: "Cancelled", count: cancelledCount },
-    canSeeReleases && { key: "releases", label: "Report release", count: releaseWaiting },
+    {
+      key: "outside",
+      label: "Outside reports pending",
+      count: outsideCount.data?.pending,
+      loading: outsideCount.isLoading,
+    },
+    { key: "cancelled", label: "Cancelled", count: cancelledCount, loading: cancelled.isLoading },
+    canSeeReleases && {
+      key: "releases",
+      label: "Report release",
+      count: releaseWaiting.data?.waiting,
+      loading: releaseWaiting.isLoading,
+    },
     canReviewAnalyzers && {
       key: "analyzer",
       label: "Analyzer results",
       count: analyzerWaiting,
+      loading: analyzerReview.isLoading,
       critical: analyzerCounts?.critical,
     },
   ].filter(Boolean);
@@ -1902,16 +2025,23 @@ export default function LabRoom({ room = null }) {
       <StationBar
         icon={<Ico as={FlaskConical} size={16} />}
         title={rooming.title}
-        sub={`${rooming.station} · ${longDay(date || today)}`}
+        sub={`${rooming.station} · ${longDay((onQueue && date) || today)}`}
         live={live}
+        failed={onQueue && isError}
         tools={
-          view !== "home" && (
+          onQueue && (
             <>
               <SearchBox
                 value={search}
                 onChange={setSearch}
-                label={`Search lab patients ${onDay(date)}`}
-                placeholder="Search name, file no, test…"
+                label={
+                  canSearchHistory
+                    ? "Search lab patients on all dates"
+                    : `Search lab patients ${onDay(date)}`
+                }
+                placeholder={
+                  canSearchHistory ? "Name, file no, ref no, phone…" : "Name, lab no, phone…"
+                }
                 alwaysOpen
               />
               <StationDateFilter date={date} today={today} onDate={setDate} inline />
@@ -1920,7 +2050,7 @@ export default function LabRoom({ room = null }) {
         }
       />
 
-      <StationPastDayBanner date={date} onToday={() => setDate("")} />
+      {onQueue && <StationPastDayBanner date={date} onToday={() => setDate("")} />}
       {billing ? (
         <HomePlanBill bill={homeBill} />
       ) : (
@@ -1929,17 +2059,21 @@ export default function LabRoom({ room = null }) {
             <LabViewTabs tabs={tabs} view={view} onView={setView} />
             {view === "requests" ? (
               <section className="lab-requests" aria-label="Lab requests from the app">
-                <h3 className="lab-requests__title">Lab tests patients booked in the app</h3>
-                <p className="lab-requests__lead">
-                  The day the patient picked is shown with each request. Approving a home collection
-                  adds the patient to Home for that day.
-                </p>
+                <div className="lab-requests__head">
+                  <h3 className="lab-requests__title">Lab tests patients booked in the app</h3>
+                  <InfoTip label="lab tests booked in the app">
+                    The day the patient picked is shown with each request. Approving a home
+                    collection adds the patient to Home for that day.
+                  </InfoTip>
+                </div>
                 <LabAppRequests />
-                <h3 className="lab-requests__title">Lab date changes asked in the app</h3>
-                <p className="lab-requests__lead">
-                  Approving moves the home collection date or the doctor&apos;s “Lab tests at Gini”
-                  date.
-                </p>
+                <div className="lab-requests__head">
+                  <h3 className="lab-requests__title">Lab date changes asked in the app</h3>
+                  <InfoTip label="lab date changes">
+                    Approving moves the home collection date or the doctor&apos;s “Lab tests at
+                    Gini” date.
+                  </InfoTip>
+                </div>
                 <DateChangeRequests only="lab" />
                 <h3 className="lab-requests__title">
                   Scans and tests patients asked for in the app
@@ -1962,7 +2096,7 @@ export default function LabRoom({ room = null }) {
                 onViewReport={(row) =>
                   setViewingDoc({
                     id: row.docId,
-                    title: `Outside lab report — ${row.patient.name}`,
+                    title: reportTitle("Outside lab report", row.patient),
                     doc_type: "lab_report",
                   })
                 }
@@ -1981,6 +2115,8 @@ export default function LabRoom({ room = null }) {
             ) : (
               <div className="lab-queue">
                 <LabStageTiles
+                  ready={dayLoaded}
+                  loading={waiting}
                   rungs={visibleRungs(inRoom)}
                   counts={filterCounts}
                   cases={counts}
@@ -1995,17 +2131,13 @@ export default function LabRoom({ room = null }) {
                   }}
                 />
 
-                <p className="lab-tip">
-                  <Ico as={Zap} />
-                  <span>
-                    Uploading a report sets the patient to <strong>Results ready</strong> on the MO
-                    and SD dashboards straight away.
-                  </span>
-                </p>
+                {canSearchHistory && (
+                  <LabHistorySearch key={term} term={term} onViewReport={setViewingDoc} />
+                )}
 
-                {isLoading && (
+                {waiting && (
                   <div className="lab-stage">
-                    <QueueSkeleton label="Loading the lab queue" />
+                    <LoadingRows label="Loading the lab queue" rows={6} />
                   </div>
                 )}
 
@@ -2019,7 +2151,7 @@ export default function LabRoom({ room = null }) {
                   </LabEmpty>
                 )}
 
-                {data && homeView && (
+                {data && !waiting && homeView && (
                   <LabSection
                     icon={House}
                     tone="home"
@@ -2140,6 +2272,19 @@ export default function LabRoom({ room = null }) {
                         tone="reported"
                         title={rooming.lastLabel}
                         count={doneTotal}
+                        action={
+                          doneRows.length > 0 && (
+                            <button
+                              type="button"
+                              className="lab-stage__action"
+                              aria-expanded={showDoneStatus}
+                              onClick={() => setShowDoneStatus(!showDoneStatus)}
+                            >
+                              <Ico as={showDoneStatus ? EyeOff : Eye} size={13} />
+                              {showDoneStatus ? "Hide test status" : "Show test status"}
+                            </button>
+                          )
+                        }
                       >
                         {!doneTotal && !doneHere.length && (
                           <LabEmpty icon={roomIcons.last} title={rooming.lastEmpty} />
@@ -2154,7 +2299,7 @@ export default function LabRoom({ room = null }) {
                               hint={part.hint}
                               count={rows.length}
                             >
-                              {rows.map((r) => queueRow(r, LAST_GROUP))}
+                              {rows.map((r) => queueRow(r, LAST_GROUP, false, showDoneStatus))}
                             </LabGroup>
                           );
                         })}
@@ -2175,12 +2320,12 @@ export default function LabRoom({ room = null }) {
                   </div>
                 )}
 
-                {data && !homeView && nothingToShow && (
+                {data && !waiting && !homeView && nothingToShow && (
                   <LabEmpty
                     icon={term ? SearchX : FlaskConical}
                     title={
                       term
-                        ? `Nobody matches “${search.trim()}”${filter === "all" ? "" : ` in ${filterLabel}`}.`
+                        ? `Nobody matches “${search.trim()}” ${filter === "all" ? onDay(date) : `in ${filterLabel}`}.`
                         : filter === "all"
                           ? `No lab work ${onDay(date)}`
                           : `Nobody in ${filterLabel}.`
@@ -2193,7 +2338,7 @@ export default function LabRoom({ room = null }) {
                           : null
                     }
                   >
-                    {!term && filter === "all"
+                    {!term && !date && filter === "all"
                       ? "A patient lands here the moment tests are ordered on the Chief Endocrinologist station, or the hospital lab registers a case of their own."
                       : null}
                   </LabEmpty>
@@ -2208,19 +2353,17 @@ export default function LabRoom({ room = null }) {
 
       <HealthrayCasePane
         room={inRoom}
-        onViewReport={(c) =>
+        onViewReport={(c, patient) =>
           setViewingDoc({
             id: c.reportDocId,
-            title: `Lab report — case ${c.caseNo}`,
+            title: reportTitle(`Lab report, case ${c.caseNo}`, patient),
             doc_type: "lab_report",
           })
         }
         onDeleteReport={onDeleteReport}
         onResultsSaved={onResultsSaved}
         onResultsFailed={onResultsFailed}
-        row={
-          openCaseId == null ? null : healthray.find((r) => caseRowKey(r) === openCaseId) || null
-        }
+        row={openCaseRow}
         onClose={closeCasePane}
         onAction={onCaseAction}
         onUploadCase={onUploadCase}
@@ -2329,7 +2472,7 @@ export default function LabRoom({ room = null }) {
 
       <ConfirmModal
         open={!!confirmUpload}
-        variant="success"
+        variant="brand"
         title="A report is already here"
         message={
           confirmUpload && (

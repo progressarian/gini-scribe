@@ -58,7 +58,14 @@ export default function ShiftPanel() {
 
   return (
     <section className="bc-card" aria-label="Shift">
-      <h3 className="bc-card__title">Your shift</h3>
+      <header className="bc-shift__head">
+        <h3 className="bc-card__title">Your shift</h3>
+        {!isLoading && (
+          <span className={`badge ${shift?.is_open ? "b-grn" : "b-amb"}`}>
+            {shiftStateText(!!shift?.is_open)}
+          </span>
+        )}
+      </header>
       {isLoading && <div className="empty-note">Loading…</div>}
 
       {!isLoading && !shift?.is_open && (
@@ -102,6 +109,7 @@ export default function ShiftPanel() {
           </div>
           <div className="bc-shiftgrid">
             <div className="bc-shiftgrid__money">
+              <h4 className="bc-shift__sub">Cash in the drawer</h4>
               <table className="ltable bc-totals bc-totals--drawer" aria-label="Drawer">
                 <tbody>
                   {figure("Opening cash", shift.opening_cash, "opening")}
@@ -168,6 +176,7 @@ export default function ShiftPanel() {
             </div>
 
             <div className="bc-shiftgrid__close">
+              <h4 className="bc-shift__sub">Count and close</h4>
               <CountCashFields
                 count={count}
                 action={
@@ -202,6 +211,7 @@ export default function ShiftPanel() {
       )}
       {error && <div className="bc-err">{error}</div>}
 
+      {!!earlier.length && <h4 className="bc-shift__sub">Earlier shifts</h4>}
       {!!earlier.length && (
         <div className="ltablewrap bc-requests bc-stack">
           <table className="ltable" aria-label="Your earlier shifts">
@@ -209,9 +219,9 @@ export default function ShiftPanel() {
               <tr>
                 <th>Opened</th>
                 <th>Closed</th>
-                <th>Expected</th>
-                <th>Counted</th>
-                <th>Difference</th>
+                <th className="bc-shift__num">Expected</th>
+                <th className="bc-shift__num">Counted</th>
+                <th className="bc-shift__num">Difference</th>
                 <th>Status</th>
                 <th>
                   <span className="sr-only">Handover slip</span>
@@ -223,14 +233,20 @@ export default function ShiftPanel() {
                 <tr key={row.id}>
                   <td data-label="Opened">{clock(row.opened_at)}</td>
                   <td data-label="Closed">{clock(row.closed_at)}</td>
-                  <td data-label="Expected">{rupees(row.expected_cash)}</td>
-                  <td data-label="Counted">
+                  <td data-label="Expected" className="bc-shift__num">
+                    {rupees(row.expected_cash)}
+                  </td>
+                  <td data-label="Counted" className="bc-shift__num">
                     {row.not_counted ? "Not counted" : rupees(row.counted_cash)}
                   </td>
-                  <td data-label="Difference">
+                  <td data-label="Difference" className="bc-shift__num">
                     {row.difference === null ? "—" : rupees(row.difference)}
                   </td>
-                  <td data-label="Status">{shiftStateText(row.is_open)}</td>
+                  <td data-label="Status">
+                    <span className={`badge ${row.is_open ? "b-grn" : "b-pu"}`}>
+                      {shiftStateText(row.is_open)}
+                    </span>
+                  </td>
                   <td data-label="Slip">
                     <Link
                       to={`/billing/shift-slip/${row.id}`}

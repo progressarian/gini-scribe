@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
@@ -105,7 +106,7 @@ test.describe.serial("P4B-11 desk requests inbox: refunds", () => {
     await expect(dialog(page)).toContainText(`Approve refund on bill ${ids.mode.bill.bill_no}?`);
     await expect(dialog(page)).toContainText("₹500 goes back to the patient.");
     const approve = dialog(page).getByRole("button", { name: "Approve refund" });
-    await dialog(page).getByLabel("Money goes back as").selectOption("upi");
+    await pickOption(dialog(page), "Money goes back as", /^UPI/);
     await expect(approve).toBeDisabled();
     await dialog(page).getByLabel("Why another way than the desk asked").fill("Cash drawer empty");
     await expect(approve).toBeEnabled();

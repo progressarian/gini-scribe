@@ -61,6 +61,15 @@ export const VIEW_ICONS = {
   analyzer: FlaskConical,
 };
 
+export const VIEW_INFO = {
+  queue:
+    "Uploading a report sets the patient to Results ready on the MO and SD dashboards straight away.",
+  outside:
+    "Outsourced tests from every day whose report has not been uploaded yet, and the ones uploaded today. Mark the sample sent when it leaves, and upload the report when it comes back.",
+  cancelled:
+    "Tests cancelled at this station in the last 3 days. Restore one cancelled by mistake.",
+};
+
 export const ROOM_ICONS = {
   all: { first: PhoneCall, last: CircleCheck },
   collection: { first: PhoneCall, last: Send },
@@ -68,9 +77,6 @@ export const ROOM_ICONS = {
 };
 
 export const RECORD_ICON = ClipboardList;
-
-export const REPORT_FILES =
-  "application/pdf,image/jpeg,image/png,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export const plainLabel = (label) => (label || "").replace(/^[^\p{L}\p{N}“"]+/u, "");
 
@@ -92,8 +98,39 @@ export const shortDate = (iso) =>
 export const waitText = (minutes) => {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
+  if (hours >= 24)
+    return hours % 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours / 24}d`;
   const rest = minutes % 60;
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
+};
+
+const earliest = (times) => (times.length ? Math.min(...times) : null);
+const latest = (times) => (times.length ? Math.max(...times) : null);
+const timeOf = (iso) => (iso ? new Date(iso).getTime() : NaN);
+
+export const minutesBetween = (from, to) => {
+  const minutes = Math.round((timeOf(to) - timeOf(from)) / 60000);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
+};
+
+export const orderTurnaround = (order) =>
+  minutesBetween(order.collectedAt, order.resultsAt || order.uploadedAt);
+
+const caseTimes = (item) => {
+  const at = (name) => (item.actions || []).find((action) => action.action === name);
+  const taken = at("sample_taken");
+  return {
+    from: timeOf(taken?.collectedAt || taken?.at || item.collectedOn),
+    to: timeOf(
+      item.resultSavedOn || at("results_ready")?.at || item.reportedOn || at("report_uploaded")?.at,
+    ),
+  };
+};
+
+export const casesTurnaround = (cases) => {
+  const times = cases.map(caseTimes);
+  if (times.some(({ from, to }) => Number.isNaN(from) || Number.isNaN(to))) return null;
+  return minutesBetween(earliest(times.map(({ from }) => from)), latest(times.map(({ to }) => to)));
 };
 
 export const countOf = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -141,3 +178,6 @@ export const stationPill = (row) => {
         };
   return { cls: "sp-sample", text: at, sub: "waiting — free to call" };
 };
+
+export const reportTitle = (label, { name, fileNo }) =>
+  `${label} — ${name}${fileNo ? ` (${fileNo})` : ""}`;

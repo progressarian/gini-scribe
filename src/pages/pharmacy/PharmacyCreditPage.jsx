@@ -359,18 +359,6 @@ export default function PharmacyCreditPage() {
               : "Track the credit you asked for, and collect money still due on pharmacy bills."}
           </p>
         </div>
-        <span
-          className={`flow-live pcr-live${live === true ? "" : " is-off"}`}
-          role="status"
-          title={
-            live === true
-              ? "New credit requests and decisions appear here straight away."
-              : "This page refreshes itself every 15 seconds."
-          }
-        >
-          <span className="flow-dot" aria-hidden="true" />
-          {live === true ? "Live" : live === null ? "Connecting…" : "Refreshes every 15 sec"}
-        </span>
       </header>
 
       <div className="bst-tabs" role="tablist" aria-label="Credit views" onKeyDown={onKeyDown}>

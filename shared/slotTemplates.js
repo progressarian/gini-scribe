@@ -1,4 +1,4 @@
-import { CAP_KEYS, CAP_MAX, PATIENT_TYPES, capsOf } from "./slotCapacity.js";
+import { APP_TYPE, CAP_KEYS, CAP_MAX, CAP_TYPES, capsOf } from "./slotCapacity.js";
 
 export { CAP_MAX };
 
@@ -308,16 +308,17 @@ const CAP_NOUNS = {
   new: "new patients",
   followup: "follow-ups",
   within3: "within-3-days patients",
+  app: "app bookings",
 };
 
 function capErrors(row, field, where, add) {
-  for (const type of PATIENT_TYPES) {
+  for (const type of CAP_TYPES) {
     const key = CAP_KEYS[type];
     const cap = row[key];
     if (cap != null && cap !== "" && !(Number.isInteger(Number(cap)) && cap >= 0 && cap <= CAP_MAX))
       add(
         `${field}.${key}`,
-        `${where}: ${CAP_NOUNS[type]} per slot must be a whole number from 0 to ${CAP_MAX}, or blank for no limit.`,
+        `${where}: ${CAP_NOUNS[type]} per slot must be a whole number from 0 to ${CAP_MAX}, or blank for ${type === APP_TYPE ? "not offered in the app" : "no limit"}.`,
       );
   }
 }

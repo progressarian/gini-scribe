@@ -1,5 +1,6 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import FilterPopover from "./FilterPopover";
+import { Choice, DateField } from "./ReportFields";
 import { rangeLabel } from "../../../shared/billingDashboardText.js";
 
 export const todayInIndia = () =>
@@ -22,10 +23,6 @@ export function useRequestFilters({ status = STATUS_ALL } = {}) {
 export default function RequestFilters({ filters, statuses, kinds, searchPlaceholder, onChange }) {
   const ids = {
     q: useId(),
-    status: useId(),
-    kind: useId(),
-    from: useId(),
-    to: useId(),
   };
   const { value } = filters;
   const statusShown = statuses.some(([key]) => key === value.status) ? value.status : STATUS_ALL;
@@ -62,60 +59,32 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
           onChange?.();
         }}
       >
-        <div className="fset__field">
-          <label htmlFor={ids.status}>Status</label>
-          <select
-            id={ids.status}
-            className="jb-assign"
-            value={statusShown}
-            onChange={(e) => change({ status: e.target.value })}
-          >
-            {statuses.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Choice
+          label="Status"
+          value={statusShown}
+          onChange={(next) => change({ status: next })}
+          options={statuses.map(([key, label]) => ({ value: key, label }))}
+        />
         {kinds ? (
-          <div className="fset__field">
-            <label htmlFor={ids.kind}>Kind</label>
-            <select
-              id={ids.kind}
-              className="jb-assign"
-              value={value.kind}
-              onChange={(e) => change({ kind: e.target.value })}
-            >
-              {kinds.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Choice
+            label="Kind"
+            value={value.kind}
+            onChange={(kind) => change({ kind })}
+            options={kinds.map(([key, label]) => ({ value: key, label }))}
+          />
         ) : null}
-        <div className="fset__field">
-          <label htmlFor={ids.from}>From</label>
-          <input
-            id={ids.from}
-            type="date"
-            className="jb-assign"
-            value={value.from}
-            max={value.to || undefined}
-            onChange={(e) => change({ from: e.target.value })}
-          />
-        </div>
-        <div className="fset__field">
-          <label htmlFor={ids.to}>To</label>
-          <input
-            id={ids.to}
-            type="date"
-            className="jb-assign"
-            value={value.to}
-            min={value.from || undefined}
-            onChange={(e) => change({ to: e.target.value })}
-          />
-        </div>
+        <DateField
+          label="From"
+          value={value.from}
+          maxDate={value.to || undefined}
+          onChange={(from) => change({ from })}
+        />
+        <DateField
+          label="To"
+          value={value.to}
+          minDate={value.from || undefined}
+          onChange={(to) => change({ to })}
+        />
       </FilterPopover>
       {value.from !== today || value.to !== today ? (
         <button

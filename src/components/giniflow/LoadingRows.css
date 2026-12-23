@@ -1,0 +1,48 @@
+.ld-rows {
+  min-width: 0;
+}
+.ld-rows .shimmer {
+  background: #e2e8f0;
+}
+.ld-rows .shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.8) 50%,
+    transparent 100%
+  );
+}
+.ld-rows .shimmer-list-item {
+  padding: 14px 16px;
+}
+.ld-rows .shimmer-list-item:last-child {
+  border-bottom: 0;
+}
+.ld-rows .shimmer-list-title {
+  max-width: 260px;
+}
+.ld-rows .shimmer-list-sub {
+  max-width: 420px;
+}
+.ld-count {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.ld-count .shimmer {
+  width: 1.1em;
+  height: 0.8em;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-rows .shimmer::after {
+    animation: none;
+  }
+}
+.ld-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

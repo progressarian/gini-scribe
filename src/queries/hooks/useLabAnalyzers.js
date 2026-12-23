@@ -202,6 +202,9 @@ function useReviewWrite(request) {
 export const useSendOrderAgain = () =>
   useReviewWrite((id) => api.post(`${REVIEW}/sends/${id}/again`));
 
+export const useEditAnalyzerValue = () =>
+  useReviewWrite(({ id, ...body }) => api.post(`${REVIEW}/results/${id}/value`, body));
+
 export const useVerifyAnalyzerResults = () =>
   useReviewWrite(({ ids, overrideReason }) =>
     api.post(`${REVIEW}/verify`, overrideReason ? { ids, overrideReason } : { ids }),
@@ -254,6 +257,16 @@ export function useAnalyzerMessages({ enabled = true } = {}) {
     refetchInterval: REVIEW_REFRESH_MS,
   });
 }
+export function useAnalyzerMessage(id) {
+  return useQuery({
+    queryKey: ["lab-analyzer-message", id],
+    queryFn: async () => (await api.get(`${REVIEW}/messages/${id}`)).data,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+}
+export const useFixAnalyzerMessage = () =>
+  useReviewWrite(({ id, ...body }) => api.post(`${REVIEW}/messages/${id}/fix`, body));
 export const useRetryAnalyzerMessage = () =>
   useReviewWrite((id) => api.post(`${REVIEW}/messages/${id}/retry`));
 export const useResolveAnalyzerMessage = () =>

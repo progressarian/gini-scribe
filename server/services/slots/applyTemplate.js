@@ -25,6 +25,7 @@ const rulesKey = (t) =>
         h.capFollowup ?? null,
         h.capWalkin ?? null,
         h.capWithin3 ?? null,
+        h.capApp ?? null,
       ])
       .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])),
     slotCaps: [...(t.slotCaps || [])]
@@ -35,6 +36,7 @@ const rulesKey = (t) =>
         c.capFollowup ?? null,
         c.capWalkin ?? null,
         c.capWithin3 ?? null,
+        c.capApp ?? null,
       ])
       .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])),
     breaks: [...(t.breaks || [])]

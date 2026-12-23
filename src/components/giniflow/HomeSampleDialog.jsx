@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { House } from "lucide-react";
 import {
   HOME_AMOUNT_MAX,
   HOME_COLLECTORS,
@@ -9,8 +10,11 @@ import {
 } from "../../../shared/homeCollectors.js";
 import { istClock } from "../../../shared/homeCollection.js";
 import { requestErrorOf } from "../billing/format";
-import useDialog from "../billing/useDialog";
-import BillDialogLayer from "../billing/BillDialogLayer";
+import ConfirmModal from "../ui/ConfirmModal";
+import OptionCards from "../ui/OptionCards";
+import Dropdown from "../ui/Dropdown";
+import TimePicker from "../ui/TimePicker";
+import InfoTip from "../ui/InfoTip";
 import { useHomeSampleHistory, useSaveHomeSample } from "../../queries/hooks/useHomeSample";
 import "../../styles/flow.css";
 import "../../pages/billing/billing.css";
@@ -59,6 +63,20 @@ export const homePayload = (answer, { brief = false } = {}) =>
     ? { brief: true, sample: answer.sample, note: answer.note.trim() || null }
     : fullHomePayload(answer);
 
+const SAMPLE_OPTIONS = [
+  { value: "collected", label: "Collected at home" },
+  { value: "not_collected", label: "Not collected" },
+];
+
+const DEFAULT_MODE = HOME_PAY_MODES[0].value;
+
+const COLLECTOR_OPTIONS = HOME_COLLECTORS.map((name) => ({ value: name, label: name }));
+
+const PAYMENT_OPTIONS = [
+  { value: "paid", label: "Paid at home" },
+  { value: "pending", label: "Pending" },
+];
+
 function FieldError({ id, text }) {
   return text ? (
     <p id={id} className="bill-dialog__error">
@@ -86,90 +104,64 @@ export function HomeSampleFields({
 
   return (
     <>
-      <fieldset className="cxl-charge hs-set">
-        <legend>Sample</legend>
-        <div className="hs-choices" role="radiogroup" aria-describedby={described("sample")}>
-          <label className="cxl-radio">
-            <input
-              type="radio"
-              name={`${uid}-sample`}
-              checked={collected}
-              onChange={() => set({ sample: "collected" })}
-            />
-            Collected at home
-          </label>
-          <label className="cxl-radio">
-            <input
-              type="radio"
-              name={`${uid}-sample`}
-              checked={value.sample === "not_collected"}
-              onChange={() => set({ sample: "not_collected" })}
-            />
-            Not collected — the patient gives the sample at GHM
-          </label>
-        </div>
+      <div className="hs-set">
+        <OptionCards
+          legend="Sample"
+          compact
+          options={SAMPLE_OPTIONS}
+          value={value.sample}
+          onSelect={(sample) => set({ sample })}
+        />
         <FieldError id={ids("sample").err} text={err("sample")} />
         {details && (
           <div className="hs-row">
             <div className="fset__field">
-              <label htmlFor={ids("collectedTime").id}>Time (optional)</label>
-              <input
-                id={ids("collectedTime").id}
-                type="time"
-                className="jb-assign"
+              <span className="hs-label">Time (optional)</span>
+              <TimePicker
                 value={value.collectedTime}
-                onChange={(e) => set({ collectedTime: e.target.value })}
-                aria-invalid={Boolean(err("collectedTime"))}
-                aria-describedby={described("collectedTime")}
+                onChange={(collectedTime) => set({ collectedTime })}
+                ariaLabel="Time (optional)"
+                placeholder="Choose time"
+                tone="brand"
               />
               <FieldError id={ids("collectedTime").err} text={err("collectedTime")} />
             </div>
             <div className="fset__field">
-              <label htmlFor={ids("collectedBy").id}>Collected by (required)</label>
-              <select
+              <label htmlFor={ids("collectedBy").id} id={`${ids("collectedBy").id}-label`}>
+                Collected by (required)
+              </label>
+              <Dropdown
                 id={ids("collectedBy").id}
-                className="jb-assign"
                 value={value.collectedBy}
-                onChange={(e) => set({ collectedBy: e.target.value })}
-                aria-invalid={Boolean(err("collectedBy"))}
+                options={COLLECTOR_OPTIONS}
+                placeholder="Choose…"
+                onChange={(collectedBy) => set({ collectedBy })}
+                aria-invalid={err("collectedBy") ? true : undefined}
                 aria-describedby={described("collectedBy")}
-              >
-                <option value="">Choose…</option>
-                {HOME_COLLECTORS.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+              />
               <FieldError id={ids("collectedBy").err} text={err("collectedBy")} />
             </div>
           </div>
         )}
-      </fieldset>
+      </div>
 
       {details && (
-        <fieldset className="cxl-charge hs-set">
-          <legend>Payment</legend>
-          <div className="hs-choices" role="radiogroup" aria-describedby={described("payment")}>
-            <label className="cxl-radio">
-              <input
-                type="radio"
-                name={`${uid}-payment`}
-                checked={paid}
-                onChange={() => set({ payment: "paid" })}
-              />
-              Paid at home
-            </label>
-            <label className="cxl-radio">
-              <input
-                type="radio"
-                name={`${uid}-payment`}
-                checked={value.payment === "pending"}
-                onChange={() => set({ payment: "pending" })}
-              />
-              Pending
-            </label>
-          </div>
+        <div className="hs-set">
+          <OptionCards
+            legend={
+              <span className="hs-legend">
+                Payment
+                <InfoTip label="payment">
+                  A record of what the collector reported. It is not a payment on the bill — take
+                  the money on the bill when it reaches the desk.
+                </InfoTip>
+              </span>
+            }
+            compact
+            options={PAYMENT_OPTIONS}
+            value={value.payment}
+            onSelect={(payment) => set({ payment })}
+          />
           <FieldError id={ids("payment").err} text={err("payment")} />
           {paid && (
             <div className="hs-row">
@@ -191,31 +183,23 @@ export function HomeSampleFields({
                 <FieldError id={ids("amount").err} text={err("amount")} />
               </div>
               <div className="fset__field">
-                <label htmlFor={ids("mode").id}>Mode (required)</label>
-                <select
+                <label htmlFor={ids("mode").id} id={`${ids("mode").id}-label`}>
+                  Mode (required)
+                </label>
+                <Dropdown
                   id={ids("mode").id}
-                  className="jb-assign"
                   value={value.mode}
-                  onChange={(e) => set({ mode: e.target.value })}
-                  aria-invalid={Boolean(err("mode"))}
+                  options={HOME_PAY_MODES}
+                  placeholder="Choose…"
+                  onChange={(mode) => set({ mode })}
+                  aria-invalid={err("mode") ? true : undefined}
                   aria-describedby={described("mode")}
-                >
-                  <option value="">Choose…</option>
-                  {HOME_PAY_MODES.map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
+                />
                 <FieldError id={ids("mode").err} text={err("mode")} />
               </div>
             </div>
           )}
-          <p className="hs-help">
-            A record of what the collector reported. It is not a payment on the bill — take the
-            money on the bill when it reaches the desk.
-          </p>
-        </fieldset>
+        </div>
       )}
 
       {withNote && (
@@ -257,24 +241,52 @@ const historyLine = (r) => {
 
 export default function HomeSampleDialog({ arrival, onClose, onSaved }) {
   const save = useSaveHomeSample();
-  const [answer, setAnswer] = useState(() => answerFromRecord(arrival.homeRecord));
+  const [answer, setAnswer] = useState(() => {
+    const saved = arrival.homeRecord ? answerFromRecord(arrival.homeRecord) : null;
+    return saved
+      ? { ...saved, mode: saved.mode || DEFAULT_MODE }
+      : {
+          ...emptyHomeAnswer,
+          sample: "collected",
+          collectedBy: HOME_COLLECTORS[0],
+          mode: DEFAULT_MODE,
+        };
+  });
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const { data: history = [] } = useHomeSampleHistory(arrival.visitId);
-  const ref = useDialog(true, onClose);
-  const titleId = useId();
+  const body = useRef(null);
   const problems = homeProblemsNow(answer);
   const last = history[0] || arrival.homeRecord;
+  const who = [
+    arrival.name,
+    arrival.fileNo || "no file no",
+    arrival.age ? `${arrival.age}${(arrival.sex || "")[0] || ""}` : "",
+    arrival.slot ? `Booked ${arrival.slot}` : "No slot",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-  const submit = async (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    const opener = document.activeElement;
+    body.current?.querySelector("input:not([disabled])")?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  const close = () => {
+    if (!save.isPending) onClose();
+  };
+
+  const submit = async () => {
     setTouched(true);
     setError("");
     if (Object.keys(problems).length || save.isPending) return;
     try {
       await save.mutateAsync({ visitId: arrival.visitId, ...homePayload(answer) });
-      onSaved(`🏠 Home sample saved for ${arrival.name}`);
+      onSaved(`Home sample saved for ${arrival.name}`);
       onClose();
     } catch (err) {
       setError(requestErrorOf(err, "Could not save the home sample"));
@@ -282,31 +294,28 @@ export default function HomeSampleDialog({ arrival, onClose, onSaved }) {
   };
 
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={onClose} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog cxl-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={submit}
-          noValidate
-        >
-          <h2 id={titleId} className="bill-dialog__title">
-            🏠 Home sample — {arrival.name}
-          </h2>
-          <dl className="cxl-facts">
-            <dt>Patient</dt>
-            <dd>
-              {arrival.name} · {arrival.fileNo || "no file no"}
-              {arrival.age ? ` · ${arrival.age}${(arrival.sex || "")[0] || ""}` : ""}
-            </dd>
-            <dt>Booked</dt>
-            <dd>{arrival.slot || "No slot"}</dd>
-          </dl>
-
+    <ConfirmModal
+      open
+      title={
+        <span className="hs-title">
+          <span className="hs-title__icon">
+            <House size={18} aria-hidden="true" />
+          </span>
+          <span className="hs-title__text">
+            <span>Home sample</span>
+            <span className="hs-title__sub">{who}</span>
+          </span>
+        </span>
+      }
+      variant="brand"
+      width={520}
+      confirmLabel={save.isPending ? "Saving…" : "Save"}
+      busy={save.isPending}
+      error={error || null}
+      onConfirm={submit}
+      onCancel={close}
+      message={
+        <div ref={body} className="flow-root fset bill-ui hs-dialog">
           <HomeSampleFields
             value={answer}
             onChange={setAnswer}
@@ -344,22 +353,8 @@ export default function HomeSampleDialog({ arrival, onClose, onSaved }) {
               ))}
             </ol>
           )}
-
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="bill-dialog__actions">
-            <button type="button" className="flow-btn flow-btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="flow-btn flow-btn-primary" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </BillDialogLayer>
+        </div>
+      }
+    />
   );
 }

@@ -3,6 +3,7 @@ import { one, query } from "../helpers/db.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { choiceOf, chooseOption, pickOption } from "../helpers/pickers.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
@@ -74,10 +75,10 @@ test.describe
       await page.getByRole("checkbox", { name: day, exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "Mon", exact: true }).check();
     await page.getByLabel("Mon hours 1 to").fill("13:00");
-    await page.getByLabel("Mon hours 1 slot length").selectOption("20");
+    await pickOption(page, "Mon hours 1 slot length", "20 min");
     await page.getByRole("button", { name: "+ Add hours on Mon" }).click();
     await page.getByLabel("Mon hours 2 to").fill("16:00");
-    await page.getByLabel("Mon hours 2 slot length").selectOption("60");
+    await pickOption(page, "Mon hours 2 slot length", "1 h");
     await page.getByRole("button", { name: "+ Add break" }).click();
     await page.getByLabel("Break 1 name").fill("Lunch");
     await page.getByLabel("Lunch from").fill("11:00");
@@ -94,7 +95,7 @@ test.describe
     await expect(page.getByRole("checkbox", { name: "Mon", exact: true })).toHaveCount(0);
     await buildMondays(page);
     await page.getByLabel("Applies from").fill(MONDAY);
-    await page.getByLabel("Schedule preview day").selectOption(MONDAY);
+    await pickOption(page, "Schedule preview day", longDate(MONDAY));
     await expect(page.getByText("14 slots · Lunch 11 AM–11:20 AM skipped")).toBeVisible();
     const pills = page.getByLabel("Slots on the preview day").locator(".slotpill");
     await expect(pills).toHaveCount(15);
@@ -193,7 +194,10 @@ test.describe
     const modal = page.getByRole("dialog");
     await expect(modal).toContainText("G117 Evening patient");
     await expect(modal).not.toContainText("G117 Late patient");
-    await modal.getByRole("combobox").selectOption(String(CONSULTANTS.banshali.id));
+    await chooseOption(
+      modal.getByRole("button", { name: /^Reassign .+ to$/ }),
+      new RegExp(CONSULTANTS.banshali.name),
+    );
     await modal.getByRole("button", { name: "Reassign all" }).click();
     await expect(page.getByText("Reassignment complete")).toBeVisible();
     const row = await one(
@@ -212,7 +216,7 @@ test.describe
     await page.getByRole("button", { name: "Bulk schedule" }).click();
     const bulk = page.getByRole("region", { name: "Bulk schedule" });
     await expect(bulk.getByRole("heading", { name: "Bulk schedule" })).toBeVisible();
-    await expect(bulk.getByLabel("Start from")).toHaveValue("");
+    await expect(choiceOf(bulk, "Start from")).toContainText("Empty (set hours yourself)");
     await expect(bulk.getByText("Off").first()).toBeVisible();
     await bulk.getByRole("checkbox", { name: "Mon", exact: true }).check();
     await expect(bulk.getByLabel("Mon hours 1 from")).toHaveValue("09:00");

@@ -5,6 +5,7 @@ import {
 import { toast } from "../../stores/uiStore";
 import { AppListError, AppListSkeleton } from "../billing/AppListStates";
 import { requestErrorOf } from "../billing/format";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { whenText } from "./text";
 
@@ -54,11 +55,11 @@ export default function CategoriesCard() {
     <div className="flow-card bill-stack">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Notification categories</h2>
-      </div>
-      <div className="fset__cardsub">
-        Switch a category off to stop it for every patient. Nothing is saved in the app and no phone
-        alert goes out until you switch it on again. When a category is on, each patient can still
-        turn its phone alert off.
+        <InfoTip label="notification categories">
+          Switch a category off to stop it for every patient. Nothing is saved in the app and no
+          phone alert goes out until you switch it on again. When a category is on, each patient can
+          still turn its phone alert off.
+        </InfoTip>
       </div>
       {isLoading ? (
         <AppListSkeleton />

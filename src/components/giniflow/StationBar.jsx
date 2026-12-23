@@ -8,7 +8,7 @@ export default function StationBar({
   icon,
   title,
   sub,
-  live,
+  failed = false,
   tools,
   showStations = true,
   children,
@@ -24,7 +24,7 @@ export default function StationBar({
       </div>
       <div className="station-bar-tools">
         {tools}
-        {live !== undefined && <LiveBadge live={live} className="station-bar-live" />}
+        <LiveBadge failed={failed} className="station-bar-live" />
         {children}
         {showStations && (
           <Link className="station-bar-btn" to="/giniflow/stations">

@@ -180,12 +180,6 @@ export default function CodeImport({ modelId, modelName }) {
 
   return (
     <div className="bill-stack">
-      <div className="fset__cardsub">
-        Columns: host_code, machine_code, test_name, unit, value_factor, qualitative, loinc,
-        test_id. Only host_code and a test name or test id are needed; use test_id when two
-        catalogue tests share a name. Choosing a file shows what will change; nothing is saved until
-        you press Import.
-      </div>
       {jobId ? (
         <Progress jobId={jobId} onFinished={reset} />
       ) : (

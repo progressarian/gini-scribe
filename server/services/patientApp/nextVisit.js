@@ -32,7 +32,7 @@ const OPEN_REQUEST = ["pending", "approved"];
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
-async function bookedAppointment(patientId, db) {
+export async function bookedAppointment(patientId, db) {
   const { rows } = await db.query(
     `SELECT a.id, a.appointment_date::text AS date, a.doctor_name, a.status, a.visit_type,
             COALESCE(NULLIF(TRIM(a.time_slot), ''), NULLIF(TRIM(a.reporting_time_slot), ''))
@@ -50,7 +50,7 @@ async function bookedAppointment(patientId, db) {
   return rows[0] ?? null;
 }
 
-async function lastVisit(patientId, db) {
+export async function lastVisit(patientId, db) {
   const { rows } = await db.query(
     `SELECT a.id, a.appointment_date::text AS visit_date, a.doctor_name, a.follow_up_with,
             ${ownFu("a")}::text AS follow_up_date,

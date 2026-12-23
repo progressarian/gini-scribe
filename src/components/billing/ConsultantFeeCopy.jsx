@@ -4,29 +4,26 @@ import { toast } from "../../stores/uiStore";
 import { requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import InfoTip from "../ui/InfoTip.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 
 function Field({ label, children }) {
   const id = useId();
   return (
     <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
       {cloneElement(children, { id })}
     </div>
   );
 }
 
-function CategoryOptions({ tree }) {
-  return tree.flatMap((top) => [
-    <option key={top.code} value={top.code}>
-      {top.label}
-    </option>,
-    ...top.sub_categories.map((sub) => (
-      <option key={sub.code} value={sub.code}>
-        {`   ${sub.display_label}`}
-      </option>
-    )),
+const categoryOptions = (tree) =>
+  tree.flatMap((top) => [
+    { value: top.code, label: top.label },
+    ...top.sub_categories.map((sub) => ({ value: sub.code, label: `   ${sub.display_label}` })),
   ]);
-}
 
 export default function ConsultantFeeCopy({ tree, from: initialFrom, date, onClose }) {
   const copy = useCopyBillingConsultantFees();
@@ -46,9 +43,16 @@ export default function ConsultantFeeCopy({ tree, from: initialFrom, date, onClo
     setForm({ ...form, [key]: e.target.value });
   };
 
+  const pick = (key) => (value) => {
+    setConfirming(false);
+    setForm({ ...form, [key]: value });
+  };
+  const options = categoryOptions(tree);
+
   const review = (e) => {
     e.preventDefault();
     setError("");
+    if (!form.from || !form.to) return setError("Choose a category to copy from and to");
     if (form.from === form.to) return setError("Choose two different categories");
     return setConfirming(true);
   };
@@ -87,25 +91,31 @@ export default function ConsultantFeeCopy({ tree, from: initialFrom, date, onClo
           onClick={(e) => e.stopPropagation()}
           onSubmit={review}
         >
-          <h2 id={titleId} className="bill-dialog__title">
-            Copy a column
-          </h2>
-          <p className="fset__cardsub">
-            Copies every doctor's own fee, bill name, bill code and patient-pays rule from one
-            category to another. Inherited values are not copied.
-          </p>
+          <div className="info-tip-row">
+            <h2 id={titleId} className="bill-dialog__title">
+              Copy a column
+            </h2>
+            <InfoTip label="copying a column">
+              Copies every doctor's own fee, bill name, bill code and patient-pays rule from one
+              category to another. Inherited values are not copied.
+            </InfoTip>
+          </div>
           <div className="bill-form">
             <Field label="Copy from">
-              <select className="jb-assign" value={form.from} onChange={set("from")} required>
-                <option value="">Choose a category</option>
-                <CategoryOptions tree={tree} />
-              </select>
+              <Dropdown
+                value={form.from}
+                options={options}
+                onChange={pick("from")}
+                placeholder="Choose a category"
+              />
             </Field>
             <Field label="Copy to">
-              <select className="jb-assign" value={form.to} onChange={set("to")} required>
-                <option value="">Choose a category</option>
-                <CategoryOptions tree={tree} />
-              </select>
+              <Dropdown
+                value={form.to}
+                options={options}
+                onChange={pick("to")}
+                placeholder="Choose a category"
+              />
             </Field>
             <Field label="Starting (optional)">
               <input

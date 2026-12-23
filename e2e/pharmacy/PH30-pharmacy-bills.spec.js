@@ -158,14 +158,14 @@ test.describe("PH30 pharmacy counter bills", () => {
     expect((await nurse.get("/api/pharmacy/bills")).status()).toBe(403);
   });
 
-  test("a walk-in customer gets a GNI file number once, and is found again by phone", async () => {
+  test("a walk-in customer gets a file number once, and is found again by phone", async () => {
     const created = await pharmacist.post("/api/pharmacy/bills/patients", {
       data: { name: `${TAG} Walkin`, phone: PHONE, age: 34, sex: "Female" },
     });
     expect(created.status(), await created.text()).toBe(200);
     const body = await created.json();
     expect(body.existing).toBe(false);
-    expect(body.patient.file_no).toMatch(/^GNI-\d{5,}$/);
+    expect(body.patient.file_no).toMatch(/^P_\d{6,}$/);
     expect(body.patient.registration_source).toBe("pharmacy_walkin");
     walkin = body.patient;
 

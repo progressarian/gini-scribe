@@ -9,12 +9,17 @@ import {
   useBillingTaxCodeOptions,
   useDeleteBillingItem,
   useSetBillingItemActive,
+  useUpdateBillingItem,
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
 import GroupPanel from "../../components/billing/GroupPanel";
 import ConfirmDeleteDialog from "../../components/billing/ConfirmDeleteDialog";
 import ItemDialog from "../../components/billing/ItemDialog";
 import NodeToolbar from "../../components/billing/NodeToolbar";
+import ToggleSwitch from "../../components/ui/ToggleSwitch";
+import SearchBox from "../../components/ui/SearchBox";
+import FilterPopover from "../../components/billing/FilterPopover";
+import { Choice } from "../../components/billing/ReportFields";
 import NotPricedPanel from "../../components/billing/NotPricedPanel";
 import PriceHistoryDialog from "../../components/billing/PriceHistoryDialog";
 import UsedInDialog from "../../components/billing/UsedInDialog";
@@ -27,6 +32,16 @@ import "./billingUi.css";
 
 const STATUS_FILTER = { active: "true", inactive: "false", all: undefined };
 const LAB_FILTER = { outsourced: "true", inhouse: "false", all: undefined };
+const STATUS_OPTIONS = [
+  { value: "all", label: "Active and off" },
+  { value: "active", label: "Active only" },
+  { value: "inactive", label: "Off only" },
+];
+const LAB_OPTIONS = [
+  { value: "all", label: "In-house and outsourced" },
+  { value: "inhouse", label: "In-house tests only" },
+  { value: "outsourced", label: "Outsourced tests only" },
+];
 
 const linkOf = (item) => {
   if (item.kind === "consultation") {
@@ -43,6 +58,25 @@ function ItemRow({ item, showPath, onEdit, onHistory, onBlocked }) {
   const [confirming, setConfirming] = useState(false);
   const setActive = useSetBillingItemActive();
   const remove = useDeleteBillingItem();
+  const update = useUpdateBillingItem();
+
+  const setQuantity = async (allowed) => {
+    try {
+      await update.mutateAsync({
+        id: item.id,
+        allow_quantity: allowed,
+        ...(allowed ? {} : { max_quantity: null }),
+      });
+      toast(
+        allowed
+          ? `${item.name} can now be billed more than 1 at a time`
+          : `${item.name} is now billed one at a time`,
+        "success",
+      );
+    } catch (e) {
+      toast(errorOf(e), "error");
+    }
+  };
 
   const toggle = async () => {
     try {
@@ -83,9 +117,22 @@ function ItemRow({ item, showPath, onEdit, onHistory, onBlocked }) {
       </td>
       <td>{item.kind}</td>
       <td>{item.no_charge ? "No charge" : rupees(item.base_price)}</td>
+      <td>{item.unit}</td>
       <td>
-        {item.unit}
-        {item.allow_quantity ? ` · up to ${item.max_quantity ?? "any"}` : ""}
+        <ToggleSwitch
+          className="bill-items__qty"
+          checked={item.allow_quantity}
+          disabled={update.isPending}
+          label={
+            !item.allow_quantity
+              ? "Off"
+              : item.max_quantity
+                ? `On · up to ${item.max_quantity}`
+                : "On"
+          }
+          hint={`Quantity can be more than 1 for ${item.name}`}
+          onChange={setQuantity}
+        />
       </td>
       <td>{item.tax_code ?? "—"}</td>
       <td>{linkOf(item)}</td>
@@ -212,6 +259,7 @@ export default function ServicesSettingsPage() {
     groupId: selected?.level === "group" ? String(selected.id) : undefined,
     subgroupId: selected?.level === "subgroup" ? String(selected.id) : undefined,
   });
+  const activeFilters = (kind ? 1 : 0) + (status !== "all" ? 1 : 0) + (lab !== "all" ? 1 : 0);
   const rows = items.data?.items ?? [];
   const total = items.data?.total ?? 0;
 
@@ -271,7 +319,7 @@ export default function ServicesSettingsPage() {
         : "";
 
   return (
-    <div className="flow-root fset bill-ui">
+    <div className="flow-root fset bill-ui bill-ui--brand">
       <div className="bill-views" role="group" aria-label="Services view">
         <button
           type="button"
@@ -330,47 +378,40 @@ export default function ServicesSettingsPage() {
               />
             ) : null}
             <div className="bill-items__filters">
-              <input
-                className="jb-assign"
-                type="search"
-                aria-label="Search items"
+              <SearchBox
+                alwaysOpen
+                label="Search items"
                 placeholder="Search name or code"
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={setQ}
               />
-              <select
-                className="jb-assign"
-                aria-label="Kind"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
+              <FilterPopover
+                active={activeFilters}
+                cleared={activeFilters === 0}
+                onClear={() => {
+                  setKind("");
+                  setStatus("all");
+                  setLab("all");
+                }}
               >
-                <option value="">All kinds</option>
-                {(choices.data?.kinds ?? []).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
-              <select
-                className="jb-assign"
-                aria-label="Status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="all">Active and off</option>
-                <option value="active">Active only</option>
-                <option value="inactive">Off only</option>
-              </select>
-              <select
-                className="jb-assign"
-                aria-label="Lab"
-                value={lab}
-                onChange={(e) => setLab(e.target.value)}
-              >
-                <option value="all">In-house and outsourced</option>
-                <option value="inhouse">In-house tests only</option>
-                <option value="outsourced">Outsourced tests only</option>
-              </select>
+                <Choice
+                  label="Kind"
+                  value={kind}
+                  onChange={setKind}
+                  anyLabel="All kinds"
+                  options={(choices.data?.kinds ?? []).map((k) => ({
+                    value: k,
+                    label: k.charAt(0).toUpperCase() + k.slice(1),
+                  }))}
+                />
+                <Choice
+                  label="Status"
+                  value={status}
+                  onChange={setStatus}
+                  options={STATUS_OPTIONS}
+                />
+                <Choice label="Lab" value={lab} onChange={setLab} options={LAB_OPTIONS} />
+              </FilterPopover>
             </div>
             {items.isError ? (
               <div className="fset__cardsub">Could not load the items.</div>
@@ -388,6 +429,7 @@ export default function ServicesSettingsPage() {
                       <th>Kind</th>
                       <th>Price</th>
                       <th>Unit</th>
+                      <th>Quantity more than 1</th>
                       <th>Tax</th>
                       <th>Consultant / test</th>
                       <th>Lab</th>

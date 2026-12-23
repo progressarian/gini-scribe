@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { chooseOption, choiceOf } from "../../helpers/pickers.mjs";
 import { query } from "../../helpers/db.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { ERROR_COLUMN } from "../../../server/services/billing/importColumns.js";
@@ -70,7 +71,7 @@ const rowOf = (page, key) =>
   });
 const pager = (page) => page.getByRole("navigation", { name: "Row pages", exact: true });
 const search = (page) => card(page).getByLabel("Search", { exact: true });
-const sheetPicker = (page) => card(page).getByLabel("Sheet", { exact: true });
+const sheetPicker = (page) => choiceOf(card(page), "Sheet");
 const urlParam = (page, key) => new URL(page.url()).searchParams.get(key);
 
 const sessionRows = async (id) =>
@@ -199,7 +200,7 @@ test.describe.serial("P2b-09 import screen", () => {
     await expect(bodyRows(page)).toHaveCount(3);
 
     await chip(page, "All").click();
-    await sheetPicker(page).selectOption("Subgroups");
+    await chooseOption(sheetPicker(page), /^Subgroups \(/);
     expect(urlParam(page, "sheet")).toBe("Subgroups");
     await expect(bodyRows(page)).toHaveCount(2);
     await expect(chips(page).getByRole("button")).toHaveText([
@@ -210,7 +211,7 @@ test.describe.serial("P2b-09 import screen", () => {
       "Unchanged · 0",
     ]);
 
-    await sheetPicker(page).selectOption("");
+    await chooseOption(sheetPicker(page), /^All sheets/);
     await search(page).fill(`${P}-I0`);
     await expect.poll(() => urlParam(page, "q")).toBe(`${P}-I0`);
     await expect(bodyRows(page)).toHaveCount(10);

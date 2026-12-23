@@ -1,4 +1,5 @@
 import { cloneElement, useId, useState } from "react";
+import { X } from "lucide-react";
 import {
   BILLING_ROLES,
   DISCOUNT_KINDS,
@@ -19,11 +20,18 @@ import { KIND_LABEL, ROLE_LABEL, offLabel } from "./discountText";
 import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import Dropdown from "../ui/Dropdown.jsx";
 
 const METHOD_CHOICE = {
   code: "Code — the desk enters it",
   auto: "Automatic — applies by itself",
 };
+const METHOD_OPTIONS = DISCOUNT_METHODS.map((m) => ({ value: m, label: METHOD_CHOICE[m] }));
+const KIND_OPTIONS = DISCOUNT_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }));
+const GENDER_OPTIONS = [
+  { value: "", label: "Any" },
+  ...GENDERS.map((g) => ({ value: g, label: g })),
+];
 const LIMITS = [
   ["max_uses_total", "Uses in all", "e.g. 500"],
   ["max_uses_per_patient", "Uses per patient", "e.g. 1"],
@@ -109,7 +117,9 @@ function Field({ label, hint, className = "", children }) {
   const id = useId();
   return (
     <div className={`fset__field ${className}`.trim()}>
-      <label htmlFor={id}>{label}</label>
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
       {cloneElement(children, { id, "aria-describedby": hint ? `${id}-hint` : undefined })}
       {hint ? (
         <small id={`${id}-hint`} className="flow-muted">
@@ -154,7 +164,7 @@ function ChosenItems({ items, onRemove }) {
             aria-label={`Remove ${item.name}`}
             onClick={() => onRemove(item.id)}
           >
-            ×
+            <X size={14} aria-hidden="true" />
           </button>
         </li>
       ))}
@@ -221,6 +231,7 @@ export default function DiscountForm({ rule, onClose }) {
             ? TYPED[key](e.target.value)
             : e.target.value,
     );
+  const pick = (key) => (value) => put(key, value);
   const toggle = (key) => (value) => {
     setConfirmEvery(false);
     setForm((f) => ({
@@ -351,13 +362,7 @@ export default function DiscountForm({ rule, onClose }) {
                 />
               </Field>
               <Field label="How it applies">
-                <select className="jb-assign" value={form.method} onChange={set("method")}>
-                  {DISCOUNT_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {METHOD_CHOICE[m]}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={form.method} options={METHOD_OPTIONS} onChange={pick("method")} />
               </Field>
               {byCode ? (
                 <Field label="Code" className="fset__field--narrow disc-field--code">
@@ -374,13 +379,7 @@ export default function DiscountForm({ rule, onClose }) {
             </div>
             <div className="bill-form">
               <Field label="Kind">
-                <select className="jb-assign" value={form.kind} onChange={set("kind")}>
-                  {DISCOUNT_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={form.kind} options={KIND_OPTIONS} onChange={pick("kind")} />
               </Field>
               <Field
                 label={
@@ -416,19 +415,18 @@ export default function DiscountForm({ rule, onClose }) {
                 </Field>
               ) : null}
               <Field label="Applies to">
-                <select
-                  className="jb-assign"
+                <Dropdown
                   value={form.applies_per}
-                  onChange={set("applies_per")}
-                >
-                  <option value="line">Each line</option>
-                  <option
-                    value="bill"
-                    disabled={form.kind === "fixed_price" && !form.requires_all_items}
-                  >
-                    The whole bill
-                  </option>
-                </select>
+                  options={[
+                    { value: "line", label: "Each line" },
+                    {
+                      value: "bill",
+                      label: "The whole bill",
+                      disabled: form.kind === "fixed_price" && !form.requires_all_items,
+                    },
+                  ]}
+                  onChange={pick("applies_per")}
+                />
               </Field>
             </div>
           </fieldset>
@@ -521,14 +519,7 @@ export default function DiscountForm({ rule, onClose }) {
                 />
               </Field>
               <Field label="Gender">
-                <select className="jb-assign" value={form.gender} onChange={set("gender")}>
-                  <option value="">Any</option>
-                  {GENDERS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
+                <Dropdown value={form.gender} options={GENDER_OPTIONS} onChange={pick("gender")} />
               </Field>
             </div>
           </fieldset>

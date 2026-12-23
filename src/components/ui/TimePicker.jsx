@@ -59,6 +59,7 @@ export default function TimePicker({
   placeholder = "Any time",
   clearable = true,
   disabled = false,
+  tone,
 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
@@ -81,7 +82,7 @@ export default function TimePicker({
   const shown = timeText(value);
 
   return (
-    <div className="tpick" ref={anchorRef}>
+    <div className={tone ? `tpick tpick--${tone}` : "tpick"} ref={anchorRef}>
       <button
         type="button"
         className={`tpick__btn${shown ? "" : " tpick__btn--empty"}`}
@@ -106,7 +107,13 @@ export default function TimePicker({
         </button>
       ) : null}
       {open && (
-        <AnchoredPopover anchorRef={anchorRef} popoverRef={popRef} width={200} gap={6}>
+        <AnchoredPopover
+          anchorRef={anchorRef}
+          popoverRef={popRef}
+          width={200}
+          gap={6}
+          className={tone ? `tpick--${tone}` : ""}
+        >
           <div className="tpick__pop" role="dialog" aria-label={ariaLabel || "Choose a time"}>
             <div className="tpick__cols">
               <Column

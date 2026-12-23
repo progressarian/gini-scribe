@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const T = tag.toUpperCase();
@@ -104,10 +105,10 @@ test.describe.serial("P3-19 discounts page", () => {
     await page.getByRole("button", { name: "+ New discount" }).click();
     await expect(dialog(page).getByRole("heading", { name: "New discount" })).toBeVisible();
     await field(page, "Name").fill(CC50.name);
-    await field(page, "How it applies").selectOption("code");
+    await pickOption(dialog(page), "How it applies", "Code — the desk enters it");
     await field(page, "Code").fill(`CC50 ${T}`);
     await expect(field(page, "Code")).toHaveValue(CC50.code);
-    await field(page, "Kind").selectOption("percent");
+    await pickOption(dialog(page), "Kind", "Percent off");
     await field(page, "Percent").fill("50");
     await check(page, GROUP).check();
     await save(page, "Add discount");
@@ -195,7 +196,7 @@ test.describe.serial("P3-19 discounts page", () => {
     await openPage(page);
     await page.getByRole("button", { name: "+ New discount" }).click();
     await field(page, "Name").fill(AGE);
-    await field(page, "How it applies").selectOption("auto");
+    await pickOption(dialog(page), "How it applies", "Automatic — applies by itself");
     await expect(field(page, "Code")).toHaveCount(0);
     await expect(dialog(page).getByRole("group", { name: "Who may enter this code" })).toHaveCount(
       0,
@@ -227,7 +228,7 @@ test.describe.serial("P3-19 discounts page", () => {
     await expect(check(page, TOP.label)).toBeChecked();
     await field(page, "Percent").fill("15");
     await field(page, "To age").fill("120");
-    await field(page, "Gender").selectOption("Female");
+    await pickOption(dialog(page), "Gender", "Female");
     await check(page, TOP.label).uncheck();
     await check(page, `${TOP.label} › ${SUB.label}`).check();
     await save(page, "Save discount");
@@ -249,7 +250,7 @@ test.describe.serial("P3-19 discounts page", () => {
     await page.getByRole("button", { name: "+ New discount" }).click();
     await field(page, "Name").fill(COUPON.name);
     await field(page, "Code").fill(COUPON.code);
-    await field(page, "Kind").selectOption("flat");
+    await pickOption(dialog(page), "Kind", "Flat ₹ off");
     await expect(field(page, "Largest discount ₹")).toHaveCount(0);
     await field(page, "₹ off").fill("100");
     for (const name of DOCTORS) await check(page, name).check();
@@ -439,12 +440,12 @@ test.describe.serial("P3-19 discounts page", () => {
   }) => {
     await openPage(page);
     await page.getByRole("button", { name: "+ New discount" }).click();
-    await field(page, "Applies to").selectOption("bill");
+    await pickOption(dialog(page), "Applies to", "The whole bill");
     await expect(dialog(page)).toContainText(
       "On the whole bill it comes off the total of the lines it covers",
     );
-    await field(page, "Kind").selectOption("fixed_price");
-    await expect(field(page, "Applies to")).toHaveValue("line");
+    await pickOption(dialog(page), "Kind", "Fixed price");
+    await expect(choiceOf(dialog(page), "Applies to")).toContainText("Each line");
     await expect(dialog(page)).toContainText("Nothing chosen means every service.");
     await expect(field(page, "Uses in all")).toHaveAccessibleDescription("Empty = no limit");
     await expect(field(page, "Priority")).toHaveAccessibleDescription("Smaller wins a tie");
@@ -457,7 +458,7 @@ test.describe.serial("P3-19 discounts page", () => {
     await openPage(page);
     await page.getByRole("button", { name: "+ New discount" }).click();
     await field(page, "Name").fill(name);
-    await field(page, "How it applies").selectOption("auto");
+    await pickOption(dialog(page), "How it applies", "Automatic — applies by itself");
     await field(page, "Percent").fill("5");
     await field(page, "Valid from").fill("2099-01-01");
     await dialog(page).getByRole("button", { name: "Add discount", exact: true }).click();

@@ -5,6 +5,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const items = await import("../../../server/services/billing/serviceItems.js");
@@ -22,7 +23,7 @@ const dialog = (page) => page.getByRole("dialog");
 async function openDoctor(page, rows) {
   await loginAs(page, "reception_admin");
   await gotoReady(page, "/settings/consultant-fees", () => grid(page));
-  await page.getByLabel("Doctor", { exact: true }).selectOption(String(seed.doctor));
+  await pickOption(page, "Doctor", DOCTOR);
   await expect(grid(page).getByRole("rowheader")).toHaveCount(rows);
 }
 
@@ -177,9 +178,9 @@ test.describe.serial("P3-18d follow-up window fees on the Consultant fees page",
     const box = dialog(page);
     const days = box.getByLabel("Follow-up window (days)", { exact: true });
     await expect(days).toHaveValue("7");
-    await box.getByLabel("Visit type", { exact: true }).selectOption("New");
+    await pickOption(box, "Visit type", "New");
     await expect(days).toHaveCount(0);
-    await box.getByLabel("Visit type", { exact: true }).selectOption("Follow Up");
+    await pickOption(box, "Visit type", "Follow Up");
     await expect(days).toHaveValue("7");
     await box.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(box).toHaveCount(0);

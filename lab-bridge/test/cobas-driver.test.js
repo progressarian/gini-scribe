@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { astmTimestamp } from "../src/drivers/cobas.js";
 import { createDriver, listDrivers, registerDriver, MESSAGE_KIND } from "../src/drivers/index.js";
 import { loadFixture } from "./support/fixtures.js";
 
@@ -178,4 +179,12 @@ test("pipetting time comes from the record table example", () => {
     [result.code, result.value, result.unit, result.operator, result.startedAt, result.alarms],
     ["2", "8.60", "nmol/L", "BMSERV", "2005-09-12T16:53:12", ["16"]],
   );
+});
+
+test("a blank or impossible analyzer time is no time at all", () => {
+  for (const raw of ["00000000000000", "00000000", "00000101000000", "20260230101010", "", null]) {
+    assert.equal(astmTimestamp(raw), null);
+  }
+  assert.equal(astmTimestamp("20261222181551"), "2026-12-22T18:15:51");
+  assert.equal(astmTimestamp("20261222"), "2026-12-22T00:00:00");
 });

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 import {
   LAB_FIELDS,
@@ -192,9 +193,9 @@ test.describe.serial("LC09 patient values in formulas (eGFR)", () => {
     );
     const add = page.getByRole("form", { name: "Add a field to RFT" });
     await add.getByLabel("Name (required)").fill("LC09 Age-adjusted");
-    await add.getByLabel("Type").selectOption("calculated");
+    await pickOption(add, "Type", "Calculated");
     await add.getByLabel("No unit").check();
-    await add.getByLabel("Field", { exact: true }).selectOption({ label: "Creatinine, Serum" });
+    await pickOption(add, "Field", "Creatinine, Serum");
     await add.getByRole("button", { name: "Insert times" }).click();
     await expect(add.getByRole("button", { name: "Insert the patient's age (years)" })).toHaveCount(
       0,

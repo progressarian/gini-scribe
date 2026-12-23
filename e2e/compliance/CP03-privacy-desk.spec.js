@@ -4,6 +4,7 @@ import { anonymousApi, apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { buildPatient } from "../helpers/builders.mjs";
 import { one, query } from "../helpers/db.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 
 const REQUESTS = "/api/privacy/requests";
 const LOG = "/api/privacy/access-log";
@@ -74,7 +75,7 @@ test("an admin logs and closes a request on screen", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Find the patient").fill(patient.file_no);
   await dialog.getByRole("button", { name: patient.name }).click();
-  await dialog.getByLabel("What the patient is asking for").selectOption("deletion");
+  await pickOption(dialog, "What the patient is asking for", "Deletion");
   await dialog.getByLabel("Details").fill("Asked at the desk, ID checked");
   await dialog.getByRole("button", { name: "Log request" }).click();
   await expect(dialog).toHaveCount(0);
@@ -83,7 +84,7 @@ test("an admin logs and closes a request on screen", async ({ page }) => {
   await expect(row).toContainText("Open");
   await page.screenshot({ path: "e2e/.artifacts/privacy-requests.png" });
   await row.getByRole("button", { name: /Open request/ }).click();
-  await dialog.getByLabel("Move to").selectOption("rejected");
+  await pickOption(dialog, "Move to", "Rejected");
   await dialog.getByLabel(/What was done/).fill("Record must be kept by law");
   await page.screenshot({ path: "e2e/.artifacts/privacy-request-dialog.png" });
   await dialog.getByRole("button", { name: "Save update" }).click();

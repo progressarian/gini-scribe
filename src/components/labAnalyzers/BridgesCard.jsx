@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { KeyRound, Pencil, Power, PowerOff, ShieldOff } from "lucide-react";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import ConfirmModal from "../ui/ConfirmModal";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
@@ -260,7 +261,7 @@ function KeyShownOnce({ issued, onClose }) {
     <ConfirmModal
       open
       title={`Key for ${issued.bridge.name}`}
-      variant="primary"
+      variant="brand"
       confirmLabel="Done"
       cancelLabel="Close"
       onConfirm={onClose}
@@ -321,11 +322,11 @@ export default function BridgesCard({ bridges }) {
     <section className="flow-card bill-stack" aria-label="Bridges">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Bridges</h2>
+        <InfoTip label="bridges">
+          A bridge is the program on the lab PC that the analyzers are cabled to. It reads its
+          analyzer list from here, so changes below reach it within two minutes.
+        </InfoTip>
         <span className="fset__count">{bridges.filter((b) => b.isActive).length}</span>
-      </div>
-      <div className="fset__cardsub">
-        A bridge is the program on the lab PC that the analyzers are cabled to. It reads its
-        analyzer list from here, so changes below reach it within two minutes.
       </div>
       {bridges.length ? (
         <div className="fset__scroll">

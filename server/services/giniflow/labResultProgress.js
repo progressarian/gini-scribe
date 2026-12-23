@@ -164,6 +164,28 @@ const caseIsOpen = (item) =>
   !item.sentOutside &&
   !(item.actions || []).some((action) => action.action === "report_uploaded");
 
+const finishedWithoutReport = (queue) => [
+  ...LAB_BUCKETS.flatMap((bucket) => queue[bucket] || [])
+    .filter((order) => order.sampleStatus === "uploaded" && !order.reportUrl)
+    .map((order) => ({
+      target: order,
+      owner: order.orderId,
+      labNo: order.labNo,
+      tests: order.tests.map((test) => test.name),
+      finished: true,
+    })),
+  ...(queue.healthray || [])
+    .flatMap((row) => row.caseList || [])
+    .filter((item) => !caseIsOpen(item) && !item.reported && !item.hasReport && !item.sentOutside)
+    .map((item) => ({
+      target: item,
+      owner: caseKey(item.caseNo),
+      labNo: item.labNo,
+      tests: item.tests,
+      finished: true,
+    })),
+];
+
 const jobsIn = (queue) => [
   ...LAB_BUCKETS.flatMap((bucket) => queue[bucket] || [])
     .filter((order) => !FINISHED_ORDERS.includes(order.sampleStatus))
@@ -187,7 +209,7 @@ const jobsIn = (queue) => [
 ];
 
 export async function withResultProgress(queue, db = pool) {
-  const jobs = jobsIn(queue);
+  const jobs = [...jobsIn(queue), ...finishedWithoutReport(queue)];
   if (!jobs.length) return queue;
   const orderIds = jobs.filter((job) => job.target.orderId).map((job) => job.owner);
   const cases = jobs.filter((job) => job.target.caseNo);
@@ -202,19 +224,27 @@ export async function withResultProgress(queue, db = pool) {
   if (!shown.length) return queue;
   const names = [...new Set(shown.flatMap((job) => job.tests))];
   const groups = await groupsFor(names, db);
-  const router = await routerFor(names, shown.map((job) => job.labNo).filter(Boolean), db);
+  const open = shown.filter((job) => !job.finished);
+  const router = await routerFor(
+    [...new Set(open.flatMap((job) => job.tests))],
+    open.map((job) => job.labNo).filter(Boolean),
+    db,
+  );
   const machineName = new Map(router.machines.map((machine) => [machine.modelId, machine.name]));
   for (const job of shown) {
-    job.target.resultProgress = progressOf(
-      job.tests.map((test) =>
-        testProgress(
-          groups.get(test),
-          saved.get(job.owner) || [],
-          arrived.get(job.owner) || [],
-          router.route(test, job.labNo).modelIds.map((id) => machineName.get(id)),
-        ),
+    const tests = job.tests.map((test) =>
+      testProgress(
+        groups.get(test),
+        saved.get(job.owner) || [],
+        arrived.get(job.owner) || [],
+        job.finished ? [] : router.route(test, job.labNo).modelIds.map((id) => machineName.get(id)),
       ),
     );
+    if (job.finished) {
+      job.target.finishedStates = Object.fromEntries(tests.map((t) => [t.name, t.state]));
+    } else {
+      job.target.resultProgress = progressOf(tests);
+    }
   }
   return queue;
 }

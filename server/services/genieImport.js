@@ -1,5 +1,6 @@
 import { createRequire } from "module";
 import pool from "../config/db.js";
+import { withNewFileNo } from "./patientFileNo.js";
 import { encryptAadhaar } from "../utils/aadhaarCrypt.js";
 
 const require = createRequire(import.meta.url);
@@ -296,24 +297,22 @@ async function doConvert(db, geniePatient, opts = {}) {
     scribePatientId = existing?.id;
   }
   if (!scribePatientId) {
-    const seq = await pool.query(
-      `SELECT COALESCE(MAX(CAST(SUBSTRING(file_no FROM 'GNI-([0-9]+)') AS INTEGER)), 0) + 1 AS next
-       FROM patients WHERE file_no ~ '^GNI-[0-9]+$'`,
-    );
-    const fileNo = `GNI-${String(seq.rows[0].next).padStart(5, "0")}`;
-    const ins = await pool.query(
-      `INSERT INTO patients (name, phone, dob, sex, blood_group, file_no, email, health_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [
-        geniePatient.name,
-        geniePatient.phone,
-        geniePatient.dob,
-        geniePatient.sex,
-        geniePatient.blood_group,
-        fileNo,
-        geniePatient.email,
-        geniePatient.id, // store genie uuid as health_id for traceability
-      ],
+    const ins = await withNewFileNo((fileNo, client) =>
+      client.query(
+        `INSERT INTO patients (name, phone, dob, sex, blood_group, file_no, email, health_id,
+                               file_no_auto)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE) RETURNING id`,
+        [
+          geniePatient.name,
+          geniePatient.phone,
+          geniePatient.dob,
+          geniePatient.sex,
+          geniePatient.blood_group,
+          fileNo,
+          geniePatient.email,
+          geniePatient.id,
+        ],
+      ),
     );
     scribePatientId = ins.rows[0].id;
   }

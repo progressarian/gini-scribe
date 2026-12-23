@@ -72,7 +72,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
 
     await rft.click();
     await expect(page.getByLabel("Creatinine, Serum result")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "More fields from RFT" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More fields from RFT" })).toBeVisible();
 
     await page.getByRole("button", { name: "Close all" }).click();
     await expect(page.getByLabel("Total Cholesterol result")).toHaveCount(0);
@@ -81,7 +81,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await expect(page.getByLabel("Total Cholesterol result")).toHaveValue("250");
   });
 
-  test("a number field ignores letters as they are typed, and the server refuses words", async ({
+  test("a number field keeps every digit typed, blocks a wrong value, and the server refuses words", async ({
     page,
   }) => {
     await loginAs(page, "admin");
@@ -90,28 +90,41 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     const lipid = page.getByRole("button", { name: /^Lipid Profile \d/ });
     await lipid.click();
     const box = page.getByLabel("Triglycerides result");
-    await box.pressSequentially("hghfjj");
+    const type = async (text) => {
+      await box.fill("");
+      await box.pressSequentially(text);
+    };
+    await type("hghfjj");
     await expect(box).toHaveValue("");
-    await box.pressSequentially("1a2.5b");
-    await expect(box).toHaveValue("12.5");
-    await box.fill("");
-    await box.pressSequentially("123456789012");
-    await expect(box).toHaveValue("1234");
-    await box.fill("");
-    await box.pressSequentially("1.2345");
-    await expect(box).toHaveValue("1.23");
-    await box.fill("");
-    await box.pressSequentially("2000");
-    await expect(box).toHaveValue("200");
-    await expect(box.locator("xpath=..")).toContainText("HIGH");
-    await box.fill("");
-    await box.pressSequentially("-5");
-    await expect(box).toHaveValue("5");
-    await box.fill("");
-    await box.pressSequentially("<0.1");
+    for (const [text, message] of [
+      ["12,5", "Enter a number"],
+      ["1.2345", "Use up to 2 decimal places"],
+      ["-5", "This value can't be below zero"],
+    ]) {
+      await type(text);
+      await expect(box).toHaveValue(text);
+      await expect(box.locator("xpath=..")).toContainText(message);
+      await expect(page.getByRole("button", { name: /^Fix 1 value/ })).toBeDisabled();
+    }
+    await type("<0.1");
     await expect(box).toHaveValue("<0.1");
     await expect(box).not.toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("button", { name: /Save \d+ result/ })).toBeEnabled();
+
+    await type("2000");
+    await expect(box).toHaveValue("2000");
+    await expect(box.locator("xpath=..")).toContainText("Check this value");
+    await page.getByRole("button", { name: /^Save \d+ result/ }).click();
+    const check = page.getByRole("dialog").filter({ hasText: "Is this value correct?" });
+    await expect(check).toContainText(PATIENTS.general.name);
+    await expect(check).toContainText("2000");
+    await check.getByRole("button", { name: "Go back and correct" }).click();
+    await expect(box).toHaveValue("2000");
+
+    await page.keyboard.press("Escape");
+    const leave = page.getByRole("dialog").filter({ hasText: "Leave without saving?" });
+    await expect(leave).toContainText("Triglycerides");
+    await leave.getByRole("button", { name: "Go back and save" }).click();
+    await expect(box).toHaveValue("2000");
 
     const refused = saveResults(
       ids.order,

@@ -171,17 +171,6 @@ export function useReceptionHealthray({ enabled = true } = {}) {
   });
 }
 
-export function useReceptionHealthrayRefresh() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async () =>
-      (await api.post("/api/giniflow/stations/reception/healthray/refresh")).data,
-    onSuccess: (data) => {
-      queryClient.setQueryData(["giniflow", "reception", "healthray"], data);
-    },
-  });
-}
-
 const BILL_RECHECK_MS = { loading: 5_000, blocked: 60_000, no_bill: 60_000 };
 
 export function useHealthrayBill(patientId) {

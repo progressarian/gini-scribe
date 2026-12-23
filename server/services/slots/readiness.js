@@ -35,3 +35,7 @@ export const tableReady = (table) =>
 
 export const slotCapsReady = tableReady("doctor_slot_template_slot_caps");
 export const dateCapsReady = tableReady("doctor_slot_date_caps");
+
+// The app's own places per slot (2027-03-24_slot_cap_app.sql). The date-caps
+// column is the migration's last, so it being there means all three are.
+export const appCapsReady = columnReady("doctor_slot_date_caps", "cap_app");

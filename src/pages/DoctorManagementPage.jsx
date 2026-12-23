@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
+import { MoreHorizontal } from "lucide-react";
 import api from "../services/api";
 import useAuthStore from "../stores/authStore";
 import { toast } from "../stores/uiStore";
@@ -10,6 +11,8 @@ import ClinicHolidays from "../components/doctors/ClinicHolidays";
 import AddStaffModal from "../components/doctors/AddStaffModal";
 import ReassignModal, { enrichAffected } from "../components/doctors/ReassignModal";
 import ConfirmModal from "../components/ui/ConfirmModal";
+import InfoTip from "../components/ui/InfoTip.jsx";
+import Dropdown from "../components/ui/Dropdown.jsx";
 import { VITALS_REST_MINUTES } from "../../shared/giniflowStatus";
 import { SCHEDULED_ROLES, staffRoleLabel } from "../../shared/staffRoles";
 import { CAPABILITIES as CAP, hasAnyCapability, hasCapability } from "../../shared/permissions";
@@ -22,6 +25,13 @@ const TABS = [
   { id: "schedule", label: "Schedule", scheduled: true },
   { id: "timeoff", label: "Time off", scheduled: true },
   { id: "settings", label: "Settings" },
+];
+
+const TIME_OFF_TYPE_OPTIONS = [
+  { value: "leave", label: "Leave" },
+  { value: "holiday", label: "Holiday" },
+  { value: "break", label: "Break (some slots, one day)" },
+  { value: "emergency", label: "Emergency (now)" },
 ];
 
 const isScheduled = (d) => SCHEDULED_ROLES.includes(d?.role);
@@ -89,10 +99,12 @@ function RegistrationSetting({ doctor }) {
       }}
     >
       <div className="docmgmt-setting-text">
-        <label htmlFor="docmgmt-registration">Medical registration number</label>
-        <p className="docmgmt-hint">
-          Printed on medical certificates and prescriptions. Leave blank to omit it.
-        </p>
+        <span className="info-tip-row">
+          <label htmlFor="docmgmt-registration">Medical registration number</label>
+          <InfoTip label="where the registration prints">
+            Printed on medical certificates and prescriptions. Leave blank to omit it.
+          </InfoTip>
+        </span>
       </div>
       <div className="docmgmt-setting-control">
         <input
@@ -143,10 +155,12 @@ function LetterheadSection({ doctor, onSaved }) {
       }}
     >
       <div className="docmgmt-setting-text">
-        <label htmlFor="docmgmt-qualification">Qualification on letterhead</label>
-        <p className="docmgmt-hint">
-          Printed under the name on prescriptions and referral letters. Leave blank to omit it.
-        </p>
+        <span className="info-tip-row">
+          <label htmlFor="docmgmt-qualification">Qualification on letterhead</label>
+          <InfoTip label="where the degrees print">
+            Printed under the name on prescriptions and referral letters. Leave blank to omit it.
+          </InfoTip>
+        </span>
       </div>
       <div className="docmgmt-setting-control">
         <input
@@ -164,7 +178,17 @@ function LetterheadSection({ doctor, onSaved }) {
   );
 }
 
-function ToggleSetting({ doctor, field, checked, disabled, label, hint, successText, onSaved }) {
+function ToggleSetting({
+  doctor,
+  field,
+  checked,
+  disabled,
+  label,
+  about,
+  hint,
+  successText,
+  onSaved,
+}) {
   const [saving, setSaving] = useState(false);
   const toggle = async (next) => {
     setSaving(true);
@@ -181,8 +205,10 @@ function ToggleSetting({ doctor, field, checked, disabled, label, hint, successT
   return (
     <div className="docmgmt-setting docmgmt-setting--toggle">
       <div className="docmgmt-setting-text">
-        <label htmlFor={`docmgmt-${field}`}>{label}</label>
-        <p className="docmgmt-hint">{hint}</p>
+        <span className="info-tip-row">
+          <label htmlFor={`docmgmt-${field}`}>{label}</label>
+          <InfoTip label={about}>{hint}</InfoTip>
+        </span>
       </div>
       <div className="docmgmt-setting-control">
         <input
@@ -219,26 +245,26 @@ function AssistsSetting({ doctor, consultants, onSaved }) {
   return (
     <div className="docmgmt-setting">
       <div className="docmgmt-setting-text">
-        <label htmlFor="docmgmt-assists">Writes prescriptions for</label>
-        <p className="docmgmt-hint">
-          This login only sees and writes for this consultant's patients. The prescription prints
-          the consultant's name.
-        </p>
+        <span className="info-tip-row">
+          <label id="docmgmt-assists-label" htmlFor="docmgmt-assists">
+            Writes prescriptions for
+          </label>
+          <InfoTip label="the assisted consultant">
+            This login only sees and writes for this consultant's patients. The prescription prints
+            the consultant's name.
+          </InfoTip>
+        </span>
       </div>
       <div className="docmgmt-setting-control">
-        <select
+        <Dropdown
           id="docmgmt-assists"
-          value={doctor.assists_doctor_id ?? ""}
+          className="docmgmt-dd"
+          value={String(doctor.assists_doctor_id ?? "")}
           disabled={saving}
-          onChange={(e) => e.target.value && save(e.target.value)}
-        >
-          {!doctor.assists_doctor_id && <option value="">Choose a consultant…</option>}
-          {consultants.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          placeholder="Choose a consultant…"
+          options={consultants.map((c) => ({ value: String(c.id), label: c.name }))}
+          onChange={(v) => v && save(v)}
+        />
       </div>
     </div>
   );
@@ -303,10 +329,12 @@ function PinResetSetting({ doctor }) {
       }}
     >
       <div className="docmgmt-setting-text">
-        <h4 className="docmgmt-setting-title">Reset login PIN</h4>
-        <p className="docmgmt-hint">
-          Sets a new 4-digit PIN for {doctor.name}. The old PIN stops working straight away.
-        </p>
+        <div className="info-tip-row">
+          <h4 className="docmgmt-setting-title">Reset login PIN</h4>
+          <InfoTip label="resetting the PIN">
+            Sets a new 4-digit PIN for {doctor.name}. The old PIN stops working straight away.
+          </InfoTip>
+        </div>
         {error && (
           <p id="docmgmt-pin-error" className="docmgmt-pin-error" role="alert">
             {error}
@@ -353,7 +381,7 @@ function PinResetSetting({ doctor }) {
       <ConfirmModal
         open={confirming}
         title="Reset login PIN?"
-        variant="primary"
+        variant="brand"
         confirmLabel={saving ? "Resetting…" : "Reset PIN"}
         busy={saving}
         error={saveError}
@@ -388,8 +416,10 @@ function PinResetSetting({ doctor }) {
 function SettingsGroup({ title, hint, children }) {
   return (
     <section className="docmgmt-setgroup">
-      <h3 className="docmgmt-subhead first">{title}</h3>
-      {hint && <p className="docmgmt-hint">{hint}</p>}
+      <div className="info-tip-row">
+        <h3 className="docmgmt-subhead first">{title}</h3>
+        {hint && <InfoTip label={title.toLowerCase()}>{hint}</InfoTip>}
+      </div>
       <div className="docmgmt-settings">{children}</div>
     </section>
   );
@@ -414,6 +444,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="is_chief"
               checked={!!doctor.is_chief}
               label="Chief consultant"
+              about="routing to a Chief"
               hint="Used by patient-flow check-in to route patients to a Chief."
               successText={(on) => `${name} ${on ? "marked as" : "removed as"} Chief`}
               onSaved={onSaved}
@@ -425,6 +456,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="chief_step"
               checked={doctor.chief_step === true}
               label="Chief Endocrinologist step"
+              about="seeing the Chief after vitals"
               hint="Patients of this consultant see the Chief Endocrinologist after vitals. When off, they go straight from vitals to this consultant."
               successText={(on) =>
                 `${name}'s patients ${on ? "now see" : "now skip"} the Chief Endocrinologist`
@@ -438,6 +470,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="token_queue"
               checked={doctor.token_queue === true}
               label="Token queue at Chief Endocrinologist"
+              about="token order"
               hint="Reception gives this consultant's patients a token number. They see the Chief Endocrinologist in token order (lowest first, earliest arrival on a tie), ahead of patients without a token."
               successText={(on) =>
                 `${name}'s patients ${on ? "now take" : "no longer take"} a token for the Chief Endocrinologist`
@@ -451,6 +484,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="direct_consult"
               checked={doctor.direct_consult === true}
               label="Runs own floor"
+              about="a consultant-run floor"
               hint="HealthRay only marks this consultant's patients no-show or cancelled — the floor moves them. Never sends them to the Chief Endocrinologist. A same-day booking with another consultant is an echo referral, and tests ordered during the consult bring the patient back to this consultant."
               successText={(on) => `${name} ${on ? "now runs" : "no longer runs"} their own floor`}
               onSaved={onSaved}
@@ -462,6 +496,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="tests_optional"
               checked={doctor.tests_optional !== false}
               label="Prescribe before lab results"
+              about="pending lab results"
               hint="Pending tests never hold this consultant's patients: the MO and the consultant can call them in, prescribe and send them home with labs marked pending. When the results come in, the MO and doctor on the visit get a notification and can update the prescription."
               successText={(on) =>
                 `${name}'s patients ${on ? "no longer wait" : "now wait"} for lab results before the consult`
@@ -479,6 +514,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="vitals_rest"
               checked={doctor.vitals_rest !== false}
               label={`${VITALS_REST_MINUTES}-min rest before vitals`}
+              about="the wait after arrival"
               hint={`Patients rest ${VITALS_REST_MINUTES} minutes after arrival before the Vitals station can call them.`}
               successText={(on) =>
                 `${name}'s patients ${on ? `now rest ${VITALS_REST_MINUTES} minutes` : "no longer rest"} before vitals`
@@ -498,6 +534,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="new_patient_workup"
               checked={doctor.new_patient_workup === true}
               label="New-patient History & Examination"
+              about="the first-visit form"
               hint="A new patient's visit page asks for the general history and the examination checklist, and both print on the prescription."
               successText={(on) =>
                 `${name}'s new patients ${on ? "now get" : "no longer get"} the History & Examination form`
@@ -511,6 +548,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="rx_hide_history"
               checked={doctor.rx_hide_history === true}
               label="Leave clinical history off the prescription"
+              about="history on the printout"
               hint="The printed prescription has no history section. Allergies, examination, complaints and diagnosis still print. History is still recorded on screen."
               successText={(on) =>
                 `Clinical history ${on ? "no longer prints" : "now prints"} on ${name}'s prescriptions`
@@ -533,6 +571,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="can_assign_calls"
               checked={doctor.can_assign_calls === true}
               label="Can assign GHM calls"
+              about="GHM call assignment"
               hint={
                 doctor.role === "obt"
                   ? "Lets this person assign and unassign patients to the OBT team on the GHM Ops sheet."
@@ -550,6 +589,7 @@ function SettingsTab({ doctor, consultants, onSaved }) {
               field="can_assign_slots"
               checked={doctor.can_assign_slots === true}
               label="Can assign time slots"
+              about="slot assignment"
               hint="Shows the Time Slot column on the GHM Ops sheet and the time slot in its New Appointment form. Off by default — without it this person books without a slot."
               successText={(on) =>
                 `${name} ${on ? "can now assign" : "can no longer assign"} time slots`
@@ -758,7 +798,7 @@ function MoreActions({ doctor, isSelf, onDelete }) {
         aria-label={`More actions for ${doctor.name}`}
         onClick={() => setOpen((o) => !o)}
       >
-        ⋯
+        <MoreHorizontal size={16} aria-hidden="true" />
       </button>
       {open && (
         <div className="docmgmt-menu" role="menu">
@@ -876,11 +916,11 @@ export default function DoctorManagementPage() {
   return (
     <div className="docmgmt">
       <div className="docmgmt-head">
-        <div>
+        <div className="info-tip-row">
           <h1>Slot settings</h1>
-          <p className="docmgmt-hint">
+          <InfoTip label="this page">
             Doctor slot timings, patients per slot, time off and staff.
-          </p>
+          </InfoTip>
         </div>
         <div className="docmgmt-headactions">
           <button
@@ -956,9 +996,15 @@ export default function DoctorManagementPage() {
         <main className="docmgmt-main">
           {showHolidays ? (
             <section className="docmgmt-panel" aria-labelledby="docmgmt-holidays-title">
-              <h2 className="docmgmt-panel-title" id="docmgmt-holidays-title">
-                Clinic holidays
-              </h2>
+              <div className="info-tip-row">
+                <h2 className="docmgmt-panel-title" id="docmgmt-holidays-title">
+                  Clinic holidays
+                </h2>
+                <InfoTip label="days the clinic is shut">
+                  The clinic is closed for all staff on these days. Booking is blocked, follow-up
+                  fee windows skip them, and CRM working days leave them out.
+                </InfoTip>
+              </div>
               <ClinicHolidays />
             </section>
           ) : showBulk ? (
@@ -972,9 +1018,16 @@ export default function DoctorManagementPage() {
             </section>
           ) : showRemoved ? (
             <section className="docmgmt-panel" aria-labelledby="docmgmt-removed-title">
-              <h2 className="docmgmt-panel-title" id="docmgmt-removed-title">
-                Removed staff
-              </h2>
+              <div className="info-tip-row">
+                <h2 className="docmgmt-panel-title" id="docmgmt-removed-title">
+                  Removed staff
+                </h2>
+                <InfoTip label="removing and restoring staff">
+                  Removed staff can't log in and nothing can be billed under them. Restoring lets
+                  them log in again; their consultation items stay off until an admin reactivates
+                  them.
+                </InfoTip>
+              </div>
               <RemovedDoctors refresh={removedRefresh} onRestored={fetchDoctorsList} />
             </section>
           ) : !doctor ? (
@@ -1139,10 +1192,6 @@ function RemovedDoctors({ refresh, onRestored }) {
 
   return (
     <div>
-      <p className="docmgmt-hint">
-        Removed staff can't log in and nothing can be billed under them. Restoring lets them log in
-        again; their consultation items stay off until an admin reactivates them.
-      </p>
       <table className="docmgmt-list">
         <thead>
           <tr>
@@ -1402,11 +1451,11 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
   return (
     <div>
       <div className="docmgmt-sectionhead">
-        <div>
+        <div className="info-tip-row">
           <h3 className="docmgmt-subhead first">Time off</h3>
-          <p className="docmgmt-hint">
+          <InfoTip label="what counts as time off">
             Leave, holidays, emergencies and one-off breaks. Booking can't use these times.
-          </p>
+          </InfoTip>
         </div>
         {!formOpen && (
           <button type="button" className="docmgmt-primary" onClick={() => setFormOpen(true)}>
@@ -1424,15 +1473,18 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
           }}
         >
           <div className="docmgmt-form wrap">
-            <label>
-              Type
-              <select value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="leave">Leave</option>
-                <option value="holiday">Holiday</option>
-                <option value="break">Break (some slots, one day)</option>
-                <option value="emergency">Emergency (now)</option>
-              </select>
-            </label>
+            <div className="docmgmt-ddfield">
+              <label id="docmgmt-timeoff-type-label" htmlFor="docmgmt-timeoff-type">
+                Type
+              </label>
+              <Dropdown
+                id="docmgmt-timeoff-type"
+                className="docmgmt-dd"
+                value={type}
+                options={TIME_OFF_TYPE_OPTIONS}
+                onChange={setType}
+              />
+            </div>
             <label>
               {isBreak ? "Date" : "From"}
               <input
@@ -1504,11 +1556,11 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
             </div>
           )}
 
-          <p className="docmgmt-hint">
-            If patients are already booked in this time, you'll be asked to move them to another
-            doctor.
-          </p>
           <div className="docmgmt-form-actions">
+            <InfoTip label="patients already booked">
+              If patients are already booked in this time, you'll be asked to move them to another
+              doctor.
+            </InfoTip>
             <button type="button" className="docmgmt-secondary" onClick={() => setFormOpen(false)}>
               Cancel
             </button>

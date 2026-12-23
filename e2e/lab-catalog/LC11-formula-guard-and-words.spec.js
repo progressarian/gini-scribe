@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { getPool, query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import {
   LAB_FIELDS,
   LAB_REPORTS,
@@ -109,7 +110,7 @@ test.describe.serial("LC11 formula builder guards and formula from words", () =>
       page.getByRole("heading", { level: 2, name: "Lipid Profile", exact: true }),
     );
     const add = page.getByRole("form", { name: "Add a field to LIPID PROFILE" });
-    await add.getByLabel("Type").selectOption("calculated");
+    await pickOption(add, "Type", "Calculated");
     const button = (name) => add.getByRole("button", { name, exact: true });
     const picker = add.getByLabel("Field", { exact: true });
 
@@ -156,7 +157,7 @@ test.describe.serial("LC11 formula builder guards and formula from words", () =>
       page.getByRole("heading", { level: 2, name: "Lipid Profile", exact: true }),
     );
     const add = page.getByRole("form", { name: "Add a field to LIPID PROFILE" });
-    await add.getByLabel("Type").selectOption("calculated");
+    await pickOption(add, "Type", "Calculated");
     await add.getByLabel(/Write it in words/).fill("triglycerides divided by 5");
     await add.getByRole("button", { name: "Make formula" }).click();
     await expect(add.getByRole("alert")).toContainText("AI is not set up");

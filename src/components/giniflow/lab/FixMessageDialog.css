@@ -1,0 +1,102 @@
+.fmd {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink, #1e2a38);
+}
+
+.fmd p {
+  margin: 0;
+}
+
+.fmd__muted {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink3, #5b6b7c);
+}
+
+.fmd__tube {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.fmd input[type="text"] {
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--bd2, #cbd5e1);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.fmd input[type="text"]:focus-visible {
+  outline: 2px solid var(--blu, #2563eb);
+  outline-offset: 1px;
+}
+
+.fmd input[aria-invalid="true"] {
+  border-color: var(--red, #b42318);
+}
+
+.fmd__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fmd__table th,
+.fmd__table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--bd, #dde3ea);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fmd__table thead th {
+  font-size: 12px;
+}
+
+.fmd__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fmd__value input {
+  width: 120px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fmd__row--out th,
+.fmd__row--out input {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.fmd__problem {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--red, #b42318);
+}
+
+.fmd__remove {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--blu, #2563eb);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fmd__raw {
+  max-height: 160px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--bg2, #f4f6f9);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

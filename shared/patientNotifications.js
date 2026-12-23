@@ -22,7 +22,7 @@ export const NOTIFICATION_CATEGORIES = [
     value: "appointment",
     label: "Appointments",
     hint: "Changes and reminders about hospital visits",
-    kinds: ["visit_date"],
+    kinds: ["visit_date", "self_booking"],
     campaign: true,
   },
   {

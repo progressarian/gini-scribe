@@ -172,3 +172,22 @@ export function unitsDiffer(fromAnalyzer, expected) {
 }
 
 export const OVERRIDE_REASON_MAX = 300;
+
+const TYPED_NUMBER = /^([<>])?\s*(-?\d+(?:\.\d+)?)$/;
+export const TYPED_VALUE_MAX = 40;
+
+export function readTypedValue(text) {
+  const typed = String(text ?? "").trim();
+  const match = TYPED_NUMBER.exec(typed);
+  return match
+    ? { value: match[2], numeric: Number(match[2]), comparator: match[1] ?? null }
+    : { value: typed || null, numeric: null, comparator: null };
+}
+
+export function typedValueProblem(text, { textAllowed = false } = {}) {
+  const typed = String(text ?? "").trim();
+  if (!typed) return "Enter the value, or leave this test out";
+  if (typed.length > TYPED_VALUE_MAX) return `Use at most ${TYPED_VALUE_MAX} characters`;
+  if (textAllowed || TYPED_NUMBER.test(typed)) return null;
+  return "Enter a number, such as 4.5 or <0.1";
+}

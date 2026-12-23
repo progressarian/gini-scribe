@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
+import InfoTip from "../ui/InfoTip.jsx";
 import { formatTime, toMinutes } from "../../../shared/slotTemplates";
 import { SCHEDULED_ROLES, staffRoleLabel } from "../../../shared/staffRoles";
 
@@ -51,10 +52,13 @@ function todayText(slots) {
   };
 }
 
-function Stat({ label, children, sub }) {
+function Stat({ label, children, sub, tip }) {
   return (
     <div className="docmgmt-stat">
-      <dt>{label}</dt>
+      <dt className={tip ? "info-tip-row" : undefined}>
+        {label}
+        {tip && <InfoTip label="what is counted">{tip}</InfoTip>}
+      </dt>
       <dd>
         <span className="docmgmt-stat-value">{children}</span>
         {sub && <span className="docmgmt-stat-sub">{sub}</span>}
@@ -130,7 +134,7 @@ export default function StaffOverview({
             "Loading…"
           )}
         </Stat>
-        <Stat label="Booked from today" sub="Appointments not yet seen or cancelled">
+        <Stat label="Booked from today" tip="Appointments not yet seen or cancelled">
           {future === null ? "Loading…" : future === "error" ? "Could not load" : future}
         </Stat>
         <Stat

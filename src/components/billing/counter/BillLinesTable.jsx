@@ -745,7 +745,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
         open={!!pricing}
         title={pricing ? `Price of ${pricing.line.bill_name} for this patient` : ""}
         confirmLabel="Save price"
-        variant="primary"
+        variant="brand"
         busy={setPrice.isPending}
         error={error}
         confirmDisabled={!pricing?.rate.trim() || !pricing?.reason.trim()}

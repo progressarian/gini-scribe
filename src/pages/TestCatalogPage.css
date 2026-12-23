@@ -105,22 +105,34 @@
   color: var(--ui-muted);
 }
 .fset.bill-ui .tcat__table .jb-assign,
-.fset.bill-ui .tcat__station {
+.fset.bill-ui .tcat__station .doc-dd__btn,
+.fset.bill-ui .tcat__results .doc-dd__btn {
   height: 32px;
   font-size: 12.5px;
 }
 .fset.bill-ui .tcat__station {
-  width: 100%;
   min-width: 110px;
+}
+.fset.bill-ui .tcat__station .doc-dd__btn,
+.fset.bill-ui .tcat__results .doc-dd__btn {
   padding: 0 8px;
   font-family: inherit;
   color: var(--ui-ink);
   background: #fff;
   border: 1px solid var(--ui-field);
   border-radius: 8px;
-  cursor: pointer;
 }
-.fset.bill-ui .tcat__station:focus {
+.fset.bill-ui .tcat__results .doc-dd__btn {
+  min-width: 150px;
+}
+.fset.bill-ui .tcat__station .doc-dd__btn:hover,
+.fset.bill-ui .tcat__results .doc-dd__btn:hover {
+  border-color: #b8c3d1;
+}
+.fset.bill-ui .tcat__station .doc-dd__btn:focus-visible,
+.fset.bill-ui .tcat__results .doc-dd__btn:focus-visible,
+.fset.bill-ui .tcat__station .doc-dd__btn[aria-expanded="true"],
+.fset.bill-ui .tcat__results .doc-dd__btn[aria-expanded="true"] {
   outline: none;
   border-color: var(--ui-accent);
   box-shadow: 0 0 0 3px var(--ui-ring);
@@ -227,9 +239,4 @@
   outline: none;
   box-shadow: 0 0 0 3px var(--ui-ring);
   border-radius: 4px;
-}
-.fset.bill-ui .tcat__results {
-  width: auto;
-  height: 32px;
-  font-size: 12.5px;
 }

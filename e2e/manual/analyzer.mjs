@@ -9,6 +9,9 @@ const USAGE = `Usage: node e2e/manual/analyzer.mjs <command>
   result <tube> <code>=<value>    send results, e.g. 820=2.5 21=1.1
   rerun <tube> <code>=<value>     send a second run
   qc <control> <code>=<value>     send a QC run
+  alarm <tube> <code>=<value>     send results with an analyzer alarm
+  notime <tube> <code>=<value>    send results whose run time is all zeros
+  unreadable                      send a message Scribe cannot read
 Codes: 820 is TSH, 21 is FT4`;
 
 const localTime = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 19);
@@ -47,7 +50,9 @@ function parseResult(text, rerun) {
   };
 }
 
-const sendResults = (sampleId, values, { qc = false, rerun = false } = {}) =>
+const NO_TIME = "0000-00-00T00:00:00";
+
+const sendResults = (sampleId, values, { qc = false, rerun = false, extra = {} } = {}) =>
   call("/results", {
     idempotencyKey: `manual-${randomUUID()}`,
     analyzerId,
@@ -55,7 +60,7 @@ const sendResults = (sampleId, values, { qc = false, rerun = false } = {}) =>
       sampleId,
       qc,
       reportedAt: localTime(),
-      results: values.map((value) => parseResult(value, rerun)),
+      results: values.map((value) => ({ ...parseResult(value, rerun), ...extra })),
     },
   });
 
@@ -75,10 +80,19 @@ const COMMANDS = {
   result: (tube, ...values) => sendResults(tube, values),
   rerun: (tube, ...values) => sendResults(tube, values, { rerun: true }),
   qc: (control, ...values) => sendResults(control, values, { qc: true }),
+  alarm: (tube, ...values) => sendResults(tube, values, { extra: { alarms: ["Samp.S"] } }),
+  notime: (tube, ...values) =>
+    sendResults(tube, values, { extra: { startedAt: NO_TIME, completedAt: null } }),
+  unreadable: () =>
+    call("/results", {
+      idempotencyKey: `manual-${randomUUID()}`,
+      analyzerId,
+      unreadable: { reason: "The message was cut off", lines: ["H|\\^&|||e411", "R|1|^^^820"] },
+    }),
 };
 
 const [command, target, ...values] = process.argv.slice(2);
-const needsValues = ["result", "rerun", "qc"].includes(command);
+const needsValues = ["result", "rerun", "qc", "alarm", "notime"].includes(command);
 if (!COMMANDS[command] || (command === "scan" && !target) || (needsValues && !values.length)) {
   console.log(USAGE);
   process.exitCode = 1;

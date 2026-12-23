@@ -1,34 +1,20 @@
 const STATUS = {
+  failed: {
+    label: "Not updated",
+    hint: "The latest information could not be loaded. Try again.",
+  },
   stale: {
     label: "Reconnecting…",
     hint: "Connection lost — trying again. What you see may be a little out of date.",
   },
-  live: {
-    label: "Up to date",
-    hint: "Changes appear on this screen straight away.",
-  },
-  connecting: {
-    label: "Connecting…",
-    hint: "Getting the latest information.",
-  },
-  polling: {
-    label: "Refreshes every 15 sec",
-    hint: "This screen updates itself every 15 seconds. No need to reload.",
-  },
 };
 
-export default function LiveBadge({ live, stale = false, className = "rail-live" }) {
-  const status = stale
-    ? STATUS.stale
-    : live
-      ? STATUS.live
-      : live === null
-        ? STATUS.connecting
-        : STATUS.polling;
+export default function LiveBadge({ stale = false, failed = false, className = "rail-live" }) {
+  const status = failed ? STATUS.failed : stale ? STATUS.stale : null;
+  if (!status) return null;
   return (
-    <span className={`${className}${stale ? " is-stale" : ""}`} title={status.hint}>
-      <span className={`live-dot${live && !stale ? "" : " dead"}`} aria-hidden="true" />{" "}
-      {status.label}
+    <span className={`${className} is-stale`} role="status" title={status.hint}>
+      <span className="live-dot dead" aria-hidden="true" /> {status.label}
     </span>
   );
 }

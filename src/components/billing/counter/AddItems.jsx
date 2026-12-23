@@ -432,7 +432,7 @@ export default function AddItems({ bill, onBill, form }) {
 
       <ConfirmModal
         open={!!asking}
-        variant="primary"
+        variant="brand"
         title={asking ? `Ask admin to bill ${asking.name} again?` : ""}
         confirmLabel="Send request"
         busy={repeat.isPending}

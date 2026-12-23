@@ -14,7 +14,8 @@ import { needsUpiApp, PAYMENT_MODE_LABEL, TAKE_MODE_LABEL, takenModeText } from 
 import { PdfButton } from "./PdfViewer";
 import DepositMoves, { AmountField } from "./DepositMoves";
 import VoidDepositDialog from "./VoidDepositDialog";
-import { DEFAULT_UPI_APP, DEPOSIT_MAX } from "../../../../shared/billingVocab.js";
+import { DEFAULT_UPI_APP, DEPOSIT_MAX, UPI_MODE } from "../../../../shared/billingVocab.js";
+import InfoTip from "../../ui/InfoTip";
 import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
 import { CounterSelectField } from "./CounterSelect";
 import { optionsOf } from "../../pharmacy/Fields";
@@ -35,7 +36,13 @@ const REFERENCE_HINT = {
   upi: "e.g. UPI transaction ID",
 };
 
-const blankForm = () => ({ mode: "", amount: "", reference: "", upiApp: "", note: "" });
+const blankForm = () => ({
+  mode: UPI_MODE,
+  amount: "",
+  reference: "",
+  upiApp: DEFAULT_UPI_APP,
+  note: "",
+});
 
 function detailOf(entry) {
   if (entry.kind === "received") {
@@ -166,12 +173,6 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
             </div>
           ) : null}
 
-          <p className="bc-hint">
-            Money paid in advance, kept for {patientName || "this patient"}. It can pay any of their
-            bills — choose <strong>Deposit</strong> as the payment mode. Refunds of cancelled
-            services can be kept here too.
-          </p>
-
           {data && (data.held > 0 || data.balance > 0) && (
             <dl className="bc-pay__mini">
               <div>
@@ -198,7 +199,14 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
             />
           )}
 
-          <div className="bc-field__lbl">Take a deposit</div>
+          <div className="bc-field__lbl bc-deposit__lbl">
+            Take a deposit
+            <InfoTip label="deposits">
+              Money paid in advance, kept for {patientName || "this patient"}. It can pay any of
+              their bills — choose <strong>Deposit</strong> as the payment mode. Refunds of
+              cancelled services can be kept here too.
+            </InfoTip>
+          </div>
           <form
             className="bc-deposit__form"
             onSubmit={(event) => {

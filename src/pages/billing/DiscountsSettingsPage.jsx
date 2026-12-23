@@ -7,6 +7,8 @@ import {
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
 import Pagination from "../../components/ui/Pagination";
+import InfoTip from "../../components/ui/InfoTip.jsx";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import DiscountForm from "../../components/billing/DiscountForm";
 import RuleTestBox from "../../components/billing/RuleTestBox";
 import {
@@ -23,6 +25,12 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import "./discounts.css";
+
+const METHOD_FILTERS = [
+  { value: "", label: "Automatic and codes" },
+  { value: "auto", label: "Automatic only" },
+  { value: "code", label: "Codes only" },
+];
 
 function Lines({ parts }) {
   return parts.map((part) => <div key={part}>{part}</div>);
@@ -186,6 +194,9 @@ export default function DiscountsSettingsPage() {
       <div className="flow-card bill-stack">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Discounts</h2>
+          <InfoTip label="discounts">
+            Automatic discounts and codes the desk can enter, their limits and who they are for.
+          </InfoTip>
           <span className="fset__count">{shown.length}</span>
           <button
             type="button"
@@ -194,9 +205,6 @@ export default function DiscountsSettingsPage() {
           >
             + New discount
           </button>
-        </div>
-        <div className="fset__cardsub">
-          Automatic discounts and codes the desk can enter, their limits and who they are for.
         </div>
         <div className="bill-form disc-filters">
           <div className="fset__field">
@@ -211,17 +219,15 @@ export default function DiscountsSettingsPage() {
             />
           </div>
           <div className="fset__field">
-            <label htmlFor={`${id}-method`}>Show</label>
-            <select
+            <label id={`${id}-method-label`} htmlFor={`${id}-method`}>
+              Show
+            </label>
+            <Dropdown
               id={`${id}-method`}
-              className="jb-assign"
               value={method}
-              onChange={(e) => filter(setMethod)(e.target.value)}
-            >
-              <option value="">Automatic and codes</option>
-              <option value="auto">Automatic only</option>
-              <option value="code">Codes only</option>
-            </select>
+              options={METHOD_FILTERS}
+              onChange={filter(setMethod)}
+            />
           </div>
           <label className="fset__check">
             <input

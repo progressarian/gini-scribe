@@ -6,9 +6,12 @@ import {
   useUpdateBillingCategory,
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../ui/InfoTip.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 import { digitsTyped, errorOf, usesOf } from "./format";
 
 const COLORS = ["gray", "blue", "teal", "green", "purple", "amber", "red"];
+const COLOR_OPTIONS = COLORS.map((c) => ({ value: c, label: c }));
 const PAY_LATER = [
   { value: "", label: "Follow the billing setting" },
   { value: "true", label: "Allow pay later" },
@@ -40,11 +43,16 @@ const payloadOf = (form) => ({
   allow_pay_later: form.allow_pay_later === "" ? "" : form.allow_pay_later === "true",
 });
 
-function Field({ label, children }) {
+function Field({ label, tip, children }) {
   const id = useId();
   return (
     <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
+      <div className="bill-item__label">
+        <label id={`${id}-label`} htmlFor={id}>
+          {label}
+        </label>
+        {tip ? <InfoTip label={label.toLowerCase()}>{tip}</InfoTip> : null}
+      </div>
       {children(id)}
     </div>
   );
@@ -68,6 +76,8 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
             ? digitsTyped(e.target.value)
             : e.target.value,
     });
+
+  const pick = (key) => (value) => setForm({ ...form, [key]: value });
 
   const before = payloadOf(formOf(category));
   const after = payloadOf(form);
@@ -145,16 +155,13 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
         </Field>
         <Field label="Colour">
           {(id) => (
-            <select id={id} className="jb-assign" value={form.color} onChange={set("color")}>
-              {COLORS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <Dropdown id={id} value={form.color} options={COLOR_OPTIONS} onChange={pick("color")} />
           )}
         </Field>
-        <Field label="Patients per day">
+        <Field
+          label="Patients per day"
+          tip={parent ? `The daily limit of ${parent.label} counts its sub-categories too.` : null}
+        >
           {(id) => (
             <input
               id={id}
@@ -171,7 +178,10 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
         </Field>
       </div>
       <div className="bill-form">
-        <Field label="Payer name">
+        <Field
+          label="Payer name"
+          tip={parent ? `Leave the payer name empty to use ${parent.label}'s.` : null}
+        >
           {(id) => (
             <input
               id={id}
@@ -185,30 +195,18 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
         </Field>
         <Field label="Pay later">
           {(id) => (
-            <select
+            <Dropdown
               id={id}
-              className="jb-assign"
               value={form.allow_pay_later}
-              onChange={set("allow_pay_later")}
-            >
-              {PAY_LATER.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              options={PAY_LATER}
+              onChange={pick("allow_pay_later")}
+            />
           )}
         </Field>
       </div>
       {canSetCap ? null : (
         <p className="fset__hint">Only an admin can change the patients-per-day limit.</p>
       )}
-      {parent ? (
-        <p className="fset__hint">
-          The daily limit of {parent.label} counts its sub-categories too. Leave the payer name
-          empty to use {parent.label}'s.
-        </p>
-      ) : null}
       <div className="fset__checks bill-cat__flags">
         {FLAGS.map(([key, label]) => (
           <label key={key} className="fset__check">

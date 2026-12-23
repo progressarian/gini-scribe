@@ -115,6 +115,8 @@ File number is `LT_NN`, Health ID `LT-HID-NN`, phone `90001000NN`. All belong to
 | LT25 Yash Analyzer       | TSH + FT4, processing                    | Analyzer, normal         |
 | LT26 Zoya Analyzerhigh   | TSH + FT4, processing                    | Analyzer, critical       |
 | LT27 Anand Moorder       | Vitals done, no tests                    | Ordering tests           |
+| LT28 Bhanu Hospitalbench | HealthRay case LT-HR-2, sent to lab      | Hospital case at Lab 2   |
+| LT29 Chetan Failedsave   | TSH + FT4, analyzer message failed       | Retry a failed message   |
 
 **Prices:** HbA1c 500 · Lipid 600 · RFT 700 · Fasting Blood Sugar 100 · TSH 280 · FT4 350 · Vit D 900 · ABI 800 · VPT 700 · ECG 300 · 2D Echo 2,200 · X-Ray 500 · Consultation 1,500 new, 1,000 follow-up.
 
@@ -240,6 +242,8 @@ Collection → **Home collection** tab. Leave the date as it opens, **today**: i
 
 ## 8. Processing and results
 
+> The Lab 2 screen changed on 22 Dec 2026. Use `109-LAB-2-TEST-GUIDE.md` for this section.
+
 Login **E2E Lab Admin**, page Processing.
 
 - [ ] **8.1** **LT05** → **Mark sample received** → **Start processing**. **Expect:** both messages name the patient. ✔
@@ -254,6 +258,8 @@ Login **E2E Lab Admin**, page Processing.
 
 ## 9. Report release before payment
 
+> The Lab 2 screen changed on 22 Dec 2026. Use `109-LAB-2-TEST-GUIDE.md` for this section.
+
 Patient **LT15**, whose bill is unpaid.
 
 - [ ] **9.1** Lab Admin → Processing → open **LT15**. **Expect:** "💰 PAYMENT PENDING … The report can't be uploaded until it is paid, unless an admin approves releasing it." ✔
@@ -267,6 +273,8 @@ Patient **LT15**, whose bill is unpaid.
 ---
 
 ## 10. Analyzer results
+
+> The Lab 2 screen changed on 22 Dec 2026. Use `109-LAB-2-TEST-GUIDE.md` for this section.
 
 A small program pretends to be the cobas analyzer. Keep the API running and use another terminal. First get today's tube numbers, because they change at each reset:
 

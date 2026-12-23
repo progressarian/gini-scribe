@@ -5,6 +5,9 @@
 }
 
 .rsb__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;

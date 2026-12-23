@@ -41,7 +41,7 @@ function cleanFy(value) {
   return fy;
 }
 
-function cleanPrefix(value, series) {
+export function cleanPrefix(value, series) {
   if (value === undefined || value === null) return "";
   if (typeof value !== "string") throw httpError(400, "Prefix must be text");
   const typed = value.trim();
@@ -51,7 +51,7 @@ function cleanPrefix(value, series) {
   return prefix;
 }
 
-function cleanWhole(value, label, min, max) {
+export function cleanWhole(value, label, min, max) {
   const n = readNumber(value, `${label} must be a whole number`);
   if (n === undefined) return undefined;
   if (!Number.isInteger(n) || n < min || n > max) {

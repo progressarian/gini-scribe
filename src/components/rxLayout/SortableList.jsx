@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import useSortableRows from "../../hooks/useSortableRows";
 import "./SortableList.css";
 
@@ -33,7 +34,7 @@ export default function SortableList({ items, idOf, labelOf, onChange, renderIte
             onPointerDown={sortable.onPointerDown(id)}
           >
             <span className="sortl__grip" title="Drag to reorder" aria-hidden="true">
-              ⠿
+              <GripVertical size={15} />
             </span>
             <div className="sortl__content">{renderItem(item, index)}</div>
             <button
@@ -43,7 +44,7 @@ export default function SortableList({ items, idOf, labelOf, onChange, renderIte
               disabled={index === 0}
               onClick={() => move(index, index - 1)}
             >
-              ↑
+              <ArrowUp size={14} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -52,7 +53,7 @@ export default function SortableList({ items, idOf, labelOf, onChange, renderIte
               disabled={index === items.length - 1}
               onClick={() => move(index, index + 1)}
             >
-              ↓
+              <ArrowDown size={14} aria-hidden="true" />
             </button>
           </li>
         );

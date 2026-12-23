@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { giniMadeSql } from "../patientFileNo.js";
 import { noteSyncedWhileBlocked } from "../patientBlockGuard.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
 import { mapRecordType, toISTDate } from "./mappers.js";
@@ -454,15 +455,15 @@ export function sharesGivenName(existing, incomingName, incomingSex) {
   return existingGiven.length > 1 && existingGiven === incomingGiven;
 }
 
-async function matchIdentitylessByPhone(phone, name, sex) {
+export async function matchIdentitylessByPhone(phone, name, sex) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (digits.length < 10) return null;
   const local10 = digits.slice(-10);
 
   const { rows } = await pool.query(
-    `SELECT id, name, sex FROM patients
+    `SELECT id, name, sex FROM patients p
       WHERE health_id IS NULL
-        AND (file_no IS NULL OR file_no ~ '^GNI-[0-9]+$')
+        AND (file_no IS NULL OR ${giniMadeSql("p")})
         AND right(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1
       ORDER BY id`,
     [local10],
@@ -477,15 +478,23 @@ async function matchIdentitylessByPhone(phone, name, sex) {
 
 const GNI_FILE_NO = "^GNI-[0-9]+$";
 
-export async function carryUhidToBookings(patientId, db = pool) {
+async function giniMadeNumberOf(patientId) {
+  const { rows } = await pool.query(
+    `SELECT file_no FROM patients p WHERE p.id = $1 AND ${giniMadeSql("p")}`,
+    [patientId],
+  );
+  return rows[0]?.file_no ?? null;
+}
+
+export async function carryUhidToBookings(patientId, db = pool, previousNo = null) {
   const { rows } = await db.query(
     `WITH moved AS (
        UPDATE appointments a
           SET file_no = p.file_no, updated_at = NOW()
          FROM patients p, appointments old
         WHERE p.id = $1 AND a.patient_id = p.id AND old.id = a.id
-          AND a.file_no ~ $2
-          AND p.file_no IS NOT NULL AND p.file_no !~ $2
+          AND (a.file_no ~ $2 OR a.file_no = $3)
+          AND p.file_no IS NOT NULL AND p.file_no !~ $2 AND p.file_no <> a.file_no
        RETURNING a.id, old.file_no AS old_no, a.file_no AS new_no
      ), logged AS (
        INSERT INTO appointment_change_log
@@ -493,7 +502,7 @@ export async function carryUhidToBookings(patientId, db = pool) {
        SELECT id, 'file_no', 'UHID', old_no, new_no, 'HealthRay sync' FROM moved
      )
      SELECT id, old_no, new_no FROM moved`,
-    [patientId, GNI_FILE_NO],
+    [patientId, GNI_FILE_NO, previousNo],
   );
   if (rows.length) {
     log(
@@ -531,12 +540,14 @@ async function adoptScribePatient(
   id,
   { healthId, fileNo, name, phone, age, sex, address, dob, email, bloodGroup, abhaId },
 ) {
+  const previousNo = await giniMadeNumberOf(id);
   if (fileNo) await releaseFileNoFromOthers(fileNo, id);
   await pool.query(
     `UPDATE patients SET
        health_id = COALESCE(health_id, $2),
-       file_no = CASE WHEN file_no IS NULL OR file_no ~ '^GNI-[0-9]+$'
+       file_no = CASE WHEN file_no IS NULL OR file_no_auto OR file_no ~ '^GNI-[0-9]+$'
                       THEN COALESCE($3, file_no) ELSE file_no END,
+       file_no_auto = CASE WHEN $3::text IS NULL THEN file_no_auto ELSE FALSE END,
        name = COALESCE($4, name),
        phone = COALESCE(phone, $5),
        age = COALESCE($6, age),
@@ -550,6 +561,7 @@ async function adoptScribePatient(
      WHERE id = $1`,
     [id, healthId, fileNo, name, phone, age, sex, address, dob, email, bloodGroup, abhaId],
   );
+  return previousNo;
 }
 
 export async function upsertPatient({
@@ -591,12 +603,14 @@ export async function upsertPatient({
     ]);
     if (byHealth.rows[0]) {
       const id = byHealth.rows[0].id;
+      const previousNo = fileNo ? await giniMadeNumberOf(id) : null;
       if (fileNo) await releaseFileNoFromOthers(fileNo, id);
       await pool.query(
         `UPDATE patients SET
            name = COALESCE($2, name),
            phone = COALESCE($3, phone),
            file_no = COALESCE($4, file_no),
+           file_no_auto = CASE WHEN $4::text IS NULL THEN file_no_auto ELSE FALSE END,
            age = COALESCE($5, age),
            sex = COALESCE($6, sex),
            address = COALESCE($7, address),
@@ -608,7 +622,7 @@ export async function upsertPatient({
          WHERE id = $1`,
         [id, name, phone, fileNo, age, sex, address, dob, email, bloodGroup, abhaId],
       );
-      if (fileNo) await carryUhidToBookings(id);
+      if (fileNo) await carryUhidToBookings(id, pool, previousNo);
       return id;
     }
   }
@@ -651,9 +665,9 @@ export async function upsertPatient({
     }
     const refHolder = await patientHoldingRefNo(fileNo, healthId);
     if (refHolder) {
-      await adoptScribePatient(refHolder, incoming);
+      const previousNo = await adoptScribePatient(refHolder, incoming);
       log("DB", `adopted patient ${refHolder} for file_no=${fileNo} (${name}) — ref no match`);
-      await carryUhidToBookings(refHolder);
+      await carryUhidToBookings(refHolder, pool, previousNo);
       return refHolder;
     }
     // Free the UHID from its previous owner before the new person claims it.
@@ -662,12 +676,12 @@ export async function upsertPatient({
 
   const identitylessId = await matchIdentitylessByPhone(phone, name, sex);
   if (identitylessId) {
-    await adoptScribePatient(identitylessId, incoming);
+    const previousNo = await adoptScribePatient(identitylessId, incoming);
     log(
       "DB",
       `adopted identity-less patient ${identitylessId} for file_no=${fileNo || "?"} (${name}) — phone match`,
     );
-    if (fileNo) await carryUhidToBookings(identitylessId);
+    if (fileNo) await carryUhidToBookings(identitylessId, pool, previousNo);
     return identitylessId;
   }
 

@@ -28,7 +28,7 @@
 }
 .sortl__row.is-lifted {
   z-index: 2;
-  box-shadow: 0 0 0 2px #009e8c;
+  box-shadow: 0 0 0 2px var(--ftl, #009e8c);
   transition: none;
 }
 .sortl__grip {
@@ -41,7 +41,7 @@
 }
 .sortl__row:hover .sortl__grip,
 .sortl__row.is-held .sortl__grip {
-  color: #009e8c;
+  color: var(--ftl, #009e8c);
 }
 .sortl__content {
   display: flex;
@@ -67,8 +67,8 @@
   cursor: pointer;
 }
 .sortl__move:hover:not(:disabled) {
-  background: #e6f6f4;
-  color: #009e8c;
+  background: var(--ftll, #e6f6f4);
+  color: var(--ftl, #009e8c);
 }
 .sortl__move:disabled {
   color: #c4cdd8;
@@ -76,7 +76,7 @@
 }
 .sortl__move:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 35%, transparent);
 }
 body.is-sorting-rows,
 body.is-sorting-rows * {

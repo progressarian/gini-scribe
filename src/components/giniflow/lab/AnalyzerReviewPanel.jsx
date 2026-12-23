@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import Checkbox from "../../ui/Checkbox";
 import ConfirmModal from "../../ui/ConfirmModal";
-import QueueSkeleton from "../QueueSkeleton";
+import InfoTip from "../../ui/InfoTip";
+import LoadingRows from "../LoadingRows";
 import AnalyzerFilters from "./AnalyzerFilters";
 import ReasonField from "./ReasonField";
 import {
   useIgnoreAnalyzerCodes,
+  useAnalyzerMessages,
   useAnalyzerQc,
   useAnalyzerResultHistory,
   useAnalyzerReview,
@@ -17,6 +20,7 @@ import { MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
 import AnalyzerScansView from "./AnalyzerScansView";
 import AnalyzerSendsView from "./AnalyzerSendsView";
+import EditValueDialog from "./EditValueDialog";
 import LinkTubeDialog from "./LinkTubeDialog";
 import { istToday, time, valueText } from "./analyzerDisplay";
 import "./AnalyzerReviewPanel.css";
@@ -44,6 +48,16 @@ const MODES = [
   { key: "qc", label: "QC" },
 ];
 
+const MODE_INFO = {
+  review:
+    "Check each value against the tube and the analyzer before verifying. Verified results go to the patient's record; critical values are marked in red. Press Edit to correct a value that does not match the analyzer.",
+  sends:
+    "Printing a label sends the tube's tests to its machine. Adding a test sends nothing until the label is printed again.",
+  scans:
+    "Every tube an analyzer scanned, and the tests Scribe sent back. While the lab PC is offline it answers from its saved copy, and those scans are not listed.",
+  qc: "Control runs sent by the analyzers. These never reach a patient's record.",
+};
+
 const cautionOf = (result) =>
   ["W", ">"].includes(result.instrumentFlag) ? INSTRUMENT_FLAG[result.instrumentFlag].label : null;
 
@@ -67,7 +81,7 @@ function InstrumentFlag({ result }) {
 
 function History({ id }) {
   const { data = [], isLoading, isError } = useAnalyzerResultHistory(id);
-  if (isLoading) return <div className="arv-muted">Loading earlier runs…</div>;
+  if (isLoading) return <LoadingRows type="lines" rows={2} label="Loading earlier runs" />;
   if (isError) return <div className="arv-muted">Could not load the earlier runs.</div>;
   return (
     <ol className="arv-history" aria-label="All runs of this test on this tube">
@@ -82,7 +96,7 @@ function History({ id }) {
   );
 }
 
-function ResultRow({ result, checked, onCheck }) {
+function ResultRow({ result, checked, onCheck, onEdit, busy }) {
   const [showRuns, setShowRuns] = useState(false);
   return (
     <>
@@ -99,7 +113,16 @@ function ResultRow({ result, checked, onCheck }) {
           <div className="arv-muted">Code {result.hostCode}</div>
         </td>
         <td className={`arv-value${result.critical ? " arv-value--crit" : ""}`}>
-          {valueText(result)} <span className="arv-muted">{result.unit || ""}</span>
+          {valueText(result)} <span className="arv-muted">{result.unit || ""}</span>{" "}
+          <button
+            type="button"
+            className="st-btn st-btn-g arv-edit"
+            aria-label={`Edit ${result.testName}`}
+            disabled={busy}
+            onClick={() => onEdit(result)}
+          >
+            <Pencil size={12} aria-hidden="true" /> Edit
+          </button>
           {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
         </td>
         <td>{result.refRange || "—"}</td>
@@ -144,7 +167,7 @@ function ResultRow({ result, checked, onCheck }) {
   );
 }
 
-function TubeCard({ tube, onVerify, onReject, busy }) {
+function TubeCard({ tube, onVerify, onReject, onEdit, busy }) {
   const [selected, setSelected] = useState(() => new Set());
   const check = (id, on) =>
     setSelected((prev) => {
@@ -184,8 +207,8 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
       </header>
       {tube.warnings?.length ? (
         <div className="arv-warnings">
-          <strong>Analyzer warnings for this sample</strong>
-          <ul aria-label={`Analyzer warnings for tube ${tube.accession}`}>
+          <strong>Notes on this sample</strong>
+          <ul aria-label={`Notes for tube ${tube.accession}`}>
             {tube.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
@@ -219,6 +242,8 @@ function TubeCard({ tube, onVerify, onReject, busy }) {
                 result={result}
                 checked={selected.has(result.id)}
                 onCheck={check}
+                onEdit={(item) => onEdit(tube, item)}
+                busy={busy}
               />
             ))}
           </tbody>
@@ -263,15 +288,15 @@ function UnmatchedList({ tubes, onReject, onRetry, onIgnore, onLink, busy }) {
     <section className="arv-unmatched" aria-label="Results Scribe could not match">
       <div className="arv-unmatched__head">
         <h3>Could not match ({tubes.reduce((n, t) => n + t.results.length, 0)})</h3>
+        <InfoTip label="results that could not be matched">
+          Add the missing code in Settings → Lab → Codes &amp; ignored codes, link the tube to its
+          patient, or rerun it with the right barcode. Then try matching again. Reject results that
+          should never reach a patient record.
+        </InfoTip>
         <button type="button" className="st-btn st-btn-g" disabled={busy} onClick={onRetry}>
           Try matching again
         </button>
       </div>
-      <p className="op-intro">
-        Add the missing code in Settings → Lab → Codes &amp; ignored codes, link the tube to its
-        patient, or rerun it with the right barcode. Then try matching again. Reject results that
-        should never reach a patient record.
-      </p>
       <div className="ltablewrap">
         <table className="op-table arv-table" aria-label="Unmatched results">
           <thead>
@@ -356,7 +381,7 @@ function QcView() {
         onAnalyzer={setAnalyzerId}
       />
       {isLoading ? (
-        <QueueSkeleton rows={4} label="Loading QC runs" />
+        <LoadingRows rows={4} label="Loading QC runs" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the QC runs.{" "}
@@ -407,9 +432,11 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
   const [mode, setMode] = useState("review");
   const [confirm, setConfirm] = useState(null);
   const [linkTube, setLinkTube] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
-  const { data, isLoading, isError, refetch, isFetching } = useAnalyzerReview();
+  const { data, isLoading, isError, refetch } = useAnalyzerReview();
+  const messageCount = useAnalyzerMessages().data?.length ?? 0;
   const verify = useVerifyAnalyzerResults();
   const reject = useRejectAnalyzerResults();
   const retry = useRetryUnmatchedResults();
@@ -514,12 +541,13 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
               {label}
               {key === "review" ? (
                 <span className="st-tab-n">
-                  {data ? data.counts.pending + data.counts.unmatched : "…"}
+                  {data ? data.counts.pending + data.counts.unmatched + messageCount : "…"}
                 </span>
               ) : null}
             </button>
           ))}
         </div>
+        <InfoTip label={MODES.find((item) => item.key === mode).label}>{MODE_INFO[mode]}</InfoTip>
       </div>
       {mode === "sends" ? (
         <AnalyzerSendsView onToast={onToast} />
@@ -530,7 +558,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       ) : null}
       {mode === "review" ? <AnalyzerMessages onToast={onToast} /> : null}
       {mode !== "review" ? null : isLoading ? (
-        <QueueSkeleton rows={4} label="Loading analyzer results" />
+        <LoadingRows rows={4} label="Loading analyzer results" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the analyzer results.{" "}
@@ -545,11 +573,6 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         </div>
       ) : (
         <>
-          <p className="op-intro">
-            Check each value against the tube and the analyzer before verifying. Verified results go
-            to the patient&apos;s record; critical values are marked in red.
-            {isFetching ? " Updating…" : ""}
-          </p>
           {pendingOnly.map((tube) => (
             <TubeCard
               key={tube.accession}
@@ -557,6 +580,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
               busy={busy}
               onVerify={(t, ids) => setConfirm({ kind: "verify", tube: t, ids })}
               onReject={(t, ids) => setConfirm({ kind: "reject", tube: t, ids })}
+              onEdit={(t, result) => setEditing({ tube: t, result })}
             />
           ))}
           <UnmatchedList
@@ -587,7 +611,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       {confirm ? (
         <ConfirmModal
           open
-          variant={confirm.kind === "verify" ? "primary" : "danger"}
+          variant={confirm.kind === "verify" ? "brand" : "danger"}
           title={
             confirm.kind === "verify"
               ? `Verify ${confirm.ids.length} result${confirm.ids.length === 1 ? "" : "s"} for ${confirmTube.patient.name}?`
@@ -684,6 +708,9 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
             </div>
           }
         />
+      ) : null}
+      {editing ? (
+        <EditValueDialog {...editing} onClose={() => setEditing(null)} onToast={onToast} />
       ) : null}
       {linkTube ? (
         <LinkTubeDialog tube={linkTube} onClose={() => setLinkTube(null)} onToast={onToast} />

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
+import { withNewFileNo } from "../services/patientFileNo.js";
 import { isWithin3VisitType, patientTypeSql } from "../../shared/slotCapacity.js";
 import {
   slotFullAfterChange,
@@ -275,26 +276,23 @@ router.post("/appointments", validate(appointmentCreateSchema), async (req, res)
     // Auto-create patient if still unmatched — a genuinely new person with an
     // auto-generated file_no.
     if (!patient_id && patient_name) {
-      let autoFileNo = file_no || null;
-      if (!autoFileNo) {
-        const seq = await pool.query(
-          `SELECT COALESCE(MAX(CAST(SUBSTRING(file_no FROM 'GNI-([0-9]+)') AS INTEGER)), 0) + 1 AS next
-           FROM patients WHERE file_no ~ '^GNI-[0-9]+$'`,
+      const typedFileNo = file_no || null;
+      const insertPatient = (fileNo, db) =>
+        db.query(
+          `INSERT INTO patients (name, phone, file_no, file_no_auto)
+           VALUES ($1, $2, $3, $4) RETURNING id, file_no`,
+          [patient_name, phone || null, fileNo, !typedFileNo],
         );
-        autoFileNo = `GNI-${String(seq.rows[0].next).padStart(5, "0")}`;
-      }
       try {
-        const newPt = await pool.query(
-          `INSERT INTO patients (name, phone, file_no)
-           VALUES ($1, $2, $3) RETURNING id, file_no`,
-          [patient_name, phone || null, autoFileNo],
-        );
+        const newPt = typedFileNo
+          ? await insertPatient(typedFileNo, pool)
+          : await withNewFileNo(insertPatient);
         patient_id = newPt.rows[0].id;
         file_no = newPt.rows[0].file_no;
       } catch (dupErr) {
         const existing = await pool.query(
           `SELECT id, file_no FROM patients WHERE file_no = $1 LIMIT 1`,
-          [autoFileNo],
+          [typedFileNo],
         );
         if (existing.rows[0]) {
           patient_id = existing.rows[0].id;

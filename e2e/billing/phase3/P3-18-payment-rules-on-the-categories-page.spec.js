@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, chooseOption, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const T = tag.toUpperCase();
@@ -60,31 +61,38 @@ async function openAdd(page, name) {
   return addForm(page, name);
 }
 
+const PAYS = {
+  full: "Full price",
+  amount: "A fixed amount (₹)",
+  percent: "A percent of the price",
+  nothing: "Nothing",
+};
+
 async function fillRule(form, { name, subgroup, group, visits = [], pays, value }) {
   await form.getByLabel("Rule name", { exact: true }).fill(name);
   if (subgroup) {
-    await form.getByLabel("Applies to", { exact: true }).selectOption("subgroup");
-    await form.getByLabel("Subgroup", { exact: true }).selectOption({ label: subgroup });
+    await pickOption(form, "Applies to", "One subgroup");
+    await pickOption(form, "Subgroup", subgroup);
   }
   if (group) {
-    await form.getByLabel("Applies to", { exact: true }).selectOption("group");
-    await form.getByLabel("Group", { exact: true }).selectOption({ label: group });
+    await pickOption(form, "Applies to", "One group");
+    await pickOption(form, "Group", group);
   }
   for (const v of visits) await form.getByRole("checkbox", { name: v, exact: true }).check();
-  await form.getByLabel("Patient pays", { exact: true }).selectOption(pays);
+  await pickOption(form, "Patient pays", PAYS[pays]);
   if (value !== undefined) await form.getByLabel(/^(Amount \(₹\)|Percent \(%\))$/).fill(value);
 }
 
 async function previewItem(form, itemName) {
   await openTest(form);
   await form.getByLabel("Find preview item", { exact: true }).fill(itemName);
-  const select = form.getByLabel("Preview item", { exact: true });
-  await expect(select.locator("option", { hasText: itemName })).toHaveCount(1);
-  await select.selectOption({ label: await optionLabel(select, itemName) });
+  await chooseItem(form, "Preview item", itemName);
 }
 
-const optionLabel = async (select, itemName) =>
-  (await select.locator("option", { hasText: itemName }).textContent()).trim();
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const chooseItem = (form, label, itemName) =>
+  chooseOption(choiceOf(form, label), new RegExp(escaped(itemName)));
 
 const money = (amount) => {
   const rupee = amount / 100;
@@ -247,14 +255,14 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     await form.getByRole("button", { name: "Add payment rule", exact: true }).click();
     await expect(form.getByRole("alert")).toHaveText("Give the rule a name");
     await form.getByLabel("Rule name", { exact: true }).fill("P318 bad");
-    await form.getByLabel("Applies to", { exact: true }).selectOption("subgroup");
+    await pickOption(form, "Applies to", "One subgroup");
     await form.getByRole("button", { name: "Add payment rule", exact: true }).click();
     await expect(form.getByRole("alert")).toHaveText("Choose the subgroup the rule is for");
-    await form.getByLabel("Subgroup", { exact: true }).selectOption({ label: CONSULTS });
+    await pickOption(form, "Subgroup", CONSULTS);
     await form.getByRole("button", { name: "Add payment rule", exact: true }).click();
     await expect(form.getByRole("alert")).toHaveText("Enter the amount in rupees the patient pays");
 
-    await form.getByLabel("Patient pays", { exact: true }).selectOption("percent");
+    await pickOption(form, "Patient pays", PAYS.percent);
     const percent = form.getByLabel("Percent (%)", { exact: true });
     await percent.fill("15x0");
     await expect(percent).toHaveValue("150");
@@ -267,9 +275,9 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     await form.getByRole("button", { name: "Add payment rule", exact: true }).click();
     await expect(form.getByRole("alert")).toHaveText("To date can't be before the From date");
 
-    await form.getByLabel("Patient pays", { exact: true }).selectOption("full");
+    await pickOption(form, "Patient pays", PAYS.full);
     await expect(form.getByLabel("Percent (%)", { exact: true })).toHaveCount(0);
-    await expect(form.getByLabel("The rest", { exact: true })).toHaveCount(0);
+    await expect(choiceOf(form, "The rest")).toHaveCount(0);
     await form.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(addForm(page, nameOf(PAID))).toHaveCount(0);
     expect(await saved(PAID.code)).toEqual([]);
@@ -306,7 +314,7 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
       pays: "amount",
       value: "700",
     });
-    await expect(form.getByLabel("The rest", { exact: true })).toHaveValue("claim");
+    await expect(choiceOf(form, "The rest")).toContainText("Claimed from");
 
     await previewItem(form, NEW);
     await expect(preview(form)).toContainText("This item is always a New visit.");
@@ -474,12 +482,10 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     await openCategory(page, PAID);
     const form = await openAdd(page, nameOf(PAID));
     await form.getByLabel("Rule name", { exact: true }).fill(ODD_RULE);
-    await form.getByLabel("Applies to", { exact: true }).selectOption("item");
+    await pickOption(form, "Applies to", "One item");
     await form.getByLabel("Find item", { exact: true }).fill(ODD);
-    const select = form.getByLabel("Item", { exact: true });
-    await expect(select.locator("option", { hasText: ODD })).toHaveCount(1);
-    await select.selectOption({ label: await optionLabel(select, ODD) });
-    await form.getByLabel("Patient pays", { exact: true }).selectOption("percent");
+    await chooseItem(form, "Item", ODD);
+    await pickOption(form, "Patient pays", PAYS.percent);
     await form.getByLabel("Percent (%)", { exact: true }).fill("12.7");
     await openTest(form);
     const withRule = split(form, "With this rule");
@@ -545,12 +551,10 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
       await openCategory(page, PAID);
       const form = await openAdd(page, nameOf(PAID));
       await form.getByLabel("Rule name", { exact: true }).fill(DRAFT_RULE);
-      await form.getByLabel("Applies to", { exact: true }).selectOption("item");
+      await pickOption(form, "Applies to", "One item");
       await form.getByLabel("Find item", { exact: true }).fill(ODD);
-      const select = form.getByLabel("Item", { exact: true });
-      await expect(select.locator("option", { hasText: ODD })).toHaveCount(1);
-      await select.selectOption({ label: await optionLabel(select, ODD) });
-      await form.getByLabel("Patient pays", { exact: true }).selectOption("percent");
+      await chooseItem(form, "Item", ODD);
+      await pickOption(form, "Patient pays", PAYS.percent);
       await form.getByLabel("Percent (%)", { exact: true }).fill("12.7");
       await openTest(form);
 
@@ -582,8 +586,8 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     const form = panel(page, nameOf(PAID)).getByRole("form", {
       name: `Edit payment rule ${ODD_RULE}`,
     });
-    await form.getByLabel("Applies to", { exact: true }).selectOption("group");
-    await form.getByLabel("Group", { exact: true }).selectOption({ label: MISC_GROUP });
+    await pickOption(form, "Applies to", "One group");
+    await pickOption(form, "Group", MISC_GROUP);
     await form.getByRole("checkbox", { name: "Investigation", exact: true }).check();
     await form.getByRole("button", { name: "Save payment rule", exact: true }).click();
     await expect(row).toContainText(`Group: ${MISC_GROUP}`);
@@ -612,8 +616,8 @@ test.describe.serial("P3-18 payment rules on the categories page", () => {
     const form = panel(page, NOPAYER.label).getByRole("form", {
       name: `Edit payment rule ${STAFF_RULE}`,
     });
-    await form.getByLabel("Patient pays", { exact: true }).selectOption("nothing");
-    await expect(form.getByLabel("The rest", { exact: true })).toHaveValue("adjustment");
+    await pickOption(form, "Patient pays", PAYS.nothing);
+    await expect(choiceOf(form, "The rest")).toContainText("Adjustment — the hospital absorbs it");
     await form.getByRole("button", { name: "Save payment rule", exact: true }).click();
     await expect(form).toHaveCount(0);
     await expect(row).toContainText("Nothing");

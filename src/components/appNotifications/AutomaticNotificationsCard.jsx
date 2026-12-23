@@ -4,6 +4,7 @@ import useDebounced from "../../hooks/useDebounced";
 import { useAutomaticNotifications } from "../../queries/hooks/useAppNotifications";
 import { AppListEmpty, AppListError, AppListSkeleton } from "../billing/AppListStates";
 import Dropdown from "../ui/Dropdown";
+import InfoTip from "../ui/InfoTip.jsx";
 import Pagination from "../ui/Pagination";
 import SearchBox from "../ui/SearchBox";
 import { whenText } from "./text";
@@ -25,10 +26,11 @@ export default function AutomaticNotificationsCard() {
     <div className="flow-card bill-stack">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Automatic notifications</h2>
+        <InfoTip label="automatic notifications">
+          What the system told each patient, such as a report being ready or a request being
+          accepted.
+        </InfoTip>
         <span className="fset__count">{data?.total ?? 0}</span>
-      </div>
-      <div className="fset__cardsub">
-        What the system told each patient, such as a report being ready or a request being accepted.
       </div>
       <div className="appn-tools">
         <SearchBox

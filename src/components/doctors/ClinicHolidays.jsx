@@ -161,12 +161,7 @@ export default function ClinicHolidays() {
   return (
     <div>
       <div className="docmgmt-sectionhead">
-        <div>
-          <p className="docmgmt-hint">
-            The clinic is closed for all staff on these days. Booking is blocked, follow-up fee
-            windows skip them, and CRM working days leave them out.
-          </p>
-        </div>
+        <div />
         {!formOpen && (
           <button
             type="button"
@@ -325,7 +320,7 @@ export default function ClinicHolidays() {
 
       <ConfirmModal
         open={confirmAdd}
-        variant="primary"
+        variant="brand"
         title={`Close the clinic for ${form.title.trim()}?`}
         confirmLabel={busy ? "Adding…" : "Add holiday"}
         cancelLabel="Go back"

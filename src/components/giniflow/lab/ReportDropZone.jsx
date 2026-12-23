@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import Ico from "../Ico";
-import { REPORT_FILES } from "./labDisplay";
+import { REPORT_FILES } from "../../../../shared/reportFiles";
 
 export default function ReportDropZone({ busy, onFile, children }) {
   const input = useRef(null);

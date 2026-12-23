@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   Ban,
   Bandage,
   Bell,
   Check,
   CircleCheck,
+  Clock,
   ConciergeBell,
   FlaskConical,
   Footprints,
-  Hospital,
-  Hourglass,
   House,
+  MapPin,
   Pause,
   Pencil,
   Play,
-  RefreshCw,
+  SearchX,
   Smartphone,
   Square,
+  Stethoscope,
   TriangleAlert,
   UserPlus,
 } from "lucide-react";
@@ -31,7 +31,6 @@ import {
   useWalkInSearch,
   useCheckInWalkIn,
   useReceptionHealthray,
-  useReceptionHealthrayRefresh,
   useHealthrayBill,
   useArrivalBill,
   useCommitArrivalBill,
@@ -74,7 +73,6 @@ import UrgentCancelControl from "../../components/giniflow/UrgentCancelControl";
 import LabOnlyDialog from "../../components/giniflow/LabOnlyDialog";
 import HomeSampleDialog, {
   HomeSampleFields,
-  HomeSampleLine,
   emptyHomeAnswer,
   homePayload,
   homeProblemsNow,
@@ -82,8 +80,6 @@ import HomeSampleDialog, {
 import { useSaveHomeSample } from "../../queries/hooks/useHomeSample";
 import { REFUND_TOAST_MS, TOAST_MS } from "../../lib/testCancelText.js";
 import ConfirmModal from "../../components/ui/ConfirmModal";
-import IdPendingBadge from "../../components/patient/IdPendingBadge.jsx";
-import ConsentPendingBadge from "../../components/patient/ConsentPendingBadge.jsx";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
 import StationNotice from "../../components/giniflow/StationNotice";
 import JourneyBuilder, { TestPicker } from "../../components/giniflow/JourneyBuilder";
@@ -129,9 +125,30 @@ import ConsultChoiceControl from "../../components/giniflow/ConsultChoiceControl
 import ConsultTypePicker from "../../components/giniflow/ConsultTypePicker";
 import { useLabSite } from "../../queries/hooks/useLabSite";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
-import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import NewPatientModal from "../../components/flow/NewPatientModal";
 import { toEntryDigits } from "../../../shared/phone.js";
+import SearchBox from "../../components/ui/SearchBox";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import ReceptionTabs, {
+  RECEPTION_TAB as TAB,
+} from "../../components/giniflow/reception/ReceptionTabs";
+import ArrivalTiles, {
+  ARRIVAL_SECTION,
+  ARRIVAL_SECTION_ICONS,
+} from "../../components/giniflow/reception/ArrivalTiles";
+import ArrivalToolbar from "../../components/giniflow/reception/ArrivalToolbar";
+import ArrivalCard, {
+  LateChip,
+  arrivalIdentity,
+} from "../../components/giniflow/reception/ArrivalCard";
+import ArrivalPanelHead from "../../components/giniflow/reception/ArrivalPanelHead";
+import JourneyStops, {
+  FloorStops,
+  JourneySummary,
+} from "../../components/giniflow/reception/JourneyStops";
+import "../../components/giniflow/lab/labRoom.css";
+import "../../components/giniflow/reception/reception.css";
 
 // Arrived and done. They stay on the floor list — the desk is asked about them
 // — but they are not in the building.
@@ -147,10 +164,7 @@ const clock = (iso) =>
       })
     : "—";
 
-const identity = (p) =>
-  `${p.age ?? "—"}${(p.sex || "")[0] || ""} · ${p.fileNo || "no file no"}${
-    p.refNo ? ` · Ref ${p.refNo}` : ""
-  }${p.phone ? ` · ${p.phone}` : ""}`;
+const identity = arrivalIdentity;
 
 const registrationPrefill = (term) => {
   const digits = term.replace(/\D/g, "");
@@ -193,16 +207,6 @@ const ARRIVAL_FILTERS = [
   { key: "new", label: "New", match: (a) => /^\s*new\b/i.test(a.bookingType || "") },
   { key: "walk_in", label: "Walk-in", icon: Footprints, match: (a) => a.walkIn },
 ];
-
-function VisitCategory({ arrival }) {
-  const category = visitCategory(arrival);
-  if (!category) return null;
-  return (
-    <div className="dp-cat">
-      <span className={`badge ${category.cls}`}>{category.label}</span>
-    </div>
-  );
-}
 
 // The arrival itself: which visit this is, and the stops it will take. Opened by
 // "✓ Arrived" and by a walk-in check-in — nothing is written until it is
@@ -644,18 +648,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
       }}
     >
       <div className="detail-pane ci-pane" role="dialog" aria-label="Check in">
-        <div className="dp-head">
-          <div className="dp-name">
-            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
-          </div>
-          <div className="dp-meta">{identity(arrival)}</div>
-          <VisitCategory arrival={arrival} />
-          <div className="dp-acts">
-            <button className="rbtn" onClick={onClose}>
-              <Ico as={ArrowLeft} size={13} /> Back
-            </button>
-          </div>
-        </div>
+        <ArrivalPanelHead arrival={arrival} category={visitCategory(arrival)} onClose={onClose} />
 
         <div className="dp-scroll">
           <div className="dp-inner ci-panel">
@@ -907,17 +900,11 @@ function ProceduresPanel({ arrival, onClose }) {
   return (
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="detail-pane ci-pane" role="dialog" aria-label="Procedures">
-        <div className="dp-head">
-          <div className="dp-name">
-            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
-          </div>
-          <div className="dp-meta">{identity(arrival)} · procedures priced for this patient</div>
-          <div className="dp-acts">
-            <button className="rbtn" onClick={onClose}>
-              <Ico as={ArrowLeft} size={13} /> Back
-            </button>
-          </div>
-        </div>
+        <ArrivalPanelHead
+          arrival={arrival}
+          facts={[{ icon: Bandage, text: "Procedures priced for this patient" }]}
+          onClose={onClose}
+        />
         <div className="dp-sec">
           <OrderedServicesPanel station="reception" visitId={arrival.visitId} readOnly={!canBill} />
         </div>
@@ -949,19 +936,15 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
       onMouseDown={(e) => e.target === e.currentTarget && !send.isPending && onClose()}
     >
       <div className="detail-pane ci-pane" role="dialog" aria-label="Back for tests">
-        <div className="dp-head">
-          <div className="dp-name">
-            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
-          </div>
-          <div className="dp-meta">
-            {identity(arrival)} · {arrival.statusLabel} · tests ordered after the visit
-          </div>
-          <div className="dp-acts">
-            <button className="rbtn" onClick={onClose} disabled={send.isPending}>
-              <Ico as={ArrowLeft} size={13} /> Back
-            </button>
-          </div>
-        </div>
+        <ArrivalPanelHead
+          arrival={arrival}
+          facts={[
+            { icon: MapPin, text: arrival.statusLabel },
+            { icon: FlaskConical, text: "Tests ordered after the visit" },
+          ]}
+          onClose={onClose}
+          closeDisabled={send.isPending}
+        />
         <div className="dp-sec">
           <p className="ar-note">
             The visit reopens for these tests only. Consultation, Rx desk and pharmacy stay done;
@@ -1005,39 +988,21 @@ function JourneyPanel({ arrival, onClose }) {
 
   return (
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="detail-pane ci-pane" role="dialog" aria-label="Journey">
-        <div className="dp-head">
-          <div className="dp-name">
-            {arrival.name} <RecentConsultChip recent={arrival.recentConsult} detail />
-          </div>
-          <div className="dp-meta">
-            {identity(arrival)}
-            {arrival.slot ? ` · ${arrival.slot}` : ""}
-            {doctorName ? ` · ${doctorName}` : ""}
-          </div>
-          <VisitCategory arrival={arrival} />
-          <div className="dp-acts">
-            <button className="rbtn" onClick={onClose}>
-              <Ico as={ArrowLeft} size={13} /> Back
-            </button>
-          </div>
-        </div>
+      <div className="detail-pane ci-pane rec-jr-pane" role="dialog" aria-label="Journey">
+        <ArrivalPanelHead
+          arrival={arrival}
+          category={visitCategory(arrival)}
+          facts={[
+            { icon: Clock, text: arrival.slot },
+            { icon: Stethoscope, text: doctorName },
+          ]}
+          onClose={onClose}
+        />
 
         <div className="dp-scroll">
           <div className="dp-inner ci-panel">
-            {isLoading && <div className="empty-note">Loading…</div>}
-            {steps.length > 0 && (
-              <div className="dp-hint">
-                {data.doneCount} of {data.totalCount} stops done
-                {skippedCount ? ` · ${skippedCount} skipped` : ""} · ~{data.plannedTotalMin}m
-                planned
-                {data.currentStep
-                  ? ` · now: ${data.currentStep}`
-                  : data.nextStep
-                    ? ` · next: ${data.nextStep}`
-                    : ""}
-              </div>
-            )}
+            {isLoading && <LoadingRows label="Loading the journey" rows={5} />}
+            {steps.length > 0 && <JourneySummary journey={data} skippedCount={skippedCount} />}
             {!data?.finished && steps.length > 0 && (
               <ConsultChoiceControl
                 visitId={arrival.visitId}
@@ -1047,105 +1012,32 @@ function JourneyPanel({ arrival, onClose }) {
               />
             )}
             {floorSteps.length > 0 && (
-              <>
-                <div className="dp-hint">On the floor — stops outside this visit&apos;s plan</div>
-                {floorSteps.map((t) => (
-                  <div className="jp-row" key={`floor-${t.status}`}>
-                    <span className={`jp-dot ${t.isCurrent ? "jp-in_progress" : "jp-done"}`} />
-                    <span className="jp-name">{t.label}</span>
-                    <span className="jp-min">{clock(t.enteredAt)}</span>
-                    <span className="jp-status">{t.isCurrent ? "now" : "done"}</span>
-                  </div>
-                ))}
-                <div className="dp-hint">Planned stops</div>
-              </>
+              <section className="rec-jr-sec" aria-label="Stops outside this visit's plan">
+                <h3 className="rec-jr-sec__title">
+                  On the floor — stops outside this visit&apos;s plan
+                </h3>
+                <FloorStops stops={floorSteps} timeOf={clock} />
+              </section>
             )}
-            {steps.map((s, i) => {
-              // Its turn: everything before it is finished, one way or another.
-              // Billing sits at seven of eight in every template, and a tick
-              // offered from check-in invited "billed" on a patient who had not
-              // yet seen the doctor.
-              // Only the template's own stops are a sequence. One the desk added
-              // during the visit is appended to the end of the list but happened
-              // now, so it is theirs to tick when they say.
-              const ordered = s.source === "template" || s.source === "auto";
-              const blocker = ordered
-                ? steps.slice(0, i).find((e) => !["done", "skipped"].includes(e.status))
-                : null;
-              return (
-                <div className="jp-row" key={s.stepId}>
-                  <span className={`jp-dot jp-${s.status}`} />
-                  <span className="jp-name">
-                    {s.order}. {s.name}
-                    {s.staffName ? ` · ${s.staffName}` : ""}
-                  </span>
-                  <span className="jp-min">{s.minutes}m</span>
-                  {/* Only the steps the board cannot see are the desk's to tick.
-                      The rest follow the patient's status on their own, and a
-                      button that duplicated that would let two truths
-                      disagree. */}
-                  {data?.finished ? (
-                    // The patient has gone. What they did and did not do is a
-                    // record now, and a tick offered here would be somebody
-                    // writing history from memory.
-                    <span className="jp-status">
-                      {s.status === "skipped"
-                        ? `not done${s.skipNote ? ` · ${s.skipNote}` : ""}`
-                        : s.status.replace(/_/g, " ")}
-                    </span>
-                  ) : s.status === "skipped" && s.skipNote ? (
-                    <span className="jp-status">skipped · {s.skipNote}</span>
-                  ) : s.manual && s.status === "done" ? (
-                    <button
-                      className="st-btn st-btn-ghost"
-                      disabled={step.isPending}
-                      title="Mark it not done again"
-                      onClick={() =>
-                        step.mutate({ action: "status", stepId: s.stepId, status: "pending" })
-                      }
-                    >
-                      <Ico as={Check} size={12} /> done · undo
-                    </button>
-                  ) : s.manual && !blocker ? (
-                    <button
-                      className="st-btn st-btn-grn"
-                      disabled={step.isPending}
-                      onClick={() =>
-                        step.mutate({ action: "status", stepId: s.stepId, status: "done" })
-                      }
-                    >
-                      <Ico as={Check} size={12} /> Done
-                    </button>
-                  ) : s.manual && blocker ? (
-                    // Named, not just greyed: the desk needs to know WHAT comes
-                    // first, or a step that cannot be ticked reads as broken.
-                    <span className="jp-status">after {blocker.name}</span>
-                  ) : s.manual ? (
-                    <span className="jp-status">{s.status.replace(/_/g, " ")}</span>
-                  ) : (
-                    <span className="jp-status">{s.status.replace(/_/g, " ")}</span>
-                  )}
-                </div>
-              );
-            })}
+            {steps.length > 0 && (
+              <section className="rec-jr-sec" aria-label="Planned stops">
+                <h3 className="rec-jr-sec__title">Planned stops</h3>
+                <JourneyStops
+                  steps={steps}
+                  finished={!!data?.finished}
+                  busy={step.isPending}
+                  onStatus={(stepId, status) => step.mutate({ action: "status", stepId, status })}
+                />
+              </section>
+            )}
             {!isLoading && steps.length === 0 && (
-              <div className="empty-note">No journey recorded for this visit.</div>
+              <LabEmpty icon={Footprints} title="No journey recorded for this visit." />
             )}
           </div>
         </div>
       </div>
     </div>
   );
-}
-
-// How late they are against their own slot. The desk phones the patient 40
-// minutes past their appointment, so lateness reads louder the longer it runs;
-// a patient whose slot has not arrived yet is not a problem at all.
-function LateChip({ minutesLate }) {
-  if (minutesLate === null || minutesLate === undefined) return null;
-  if (minutesLate < 0) return <span className="ar-late">in {Math.abs(minutesLate)}m</span>;
-  const tone = minutesLate >= 30 ? " ar-late-r" : minutesLate >= 10 ? " ar-late-a" : "";
-  return <span className={`ar-late${tone}`}>{minutesLate}m past slot</span>;
 }
 
 const canRecordHome = (a) => a.homeCollection && a.homeRecordsOn;
@@ -1161,58 +1053,6 @@ function HomeSampleButton({ arrival, onHome }) {
     >
       <Ico as={House} size={12} /> Home sample
     </button>
-  );
-}
-
-function ArrivalRow({ arrival, children, note, warning, wide, showLabOnly }) {
-  const queryClient = useQueryClient();
-  return (
-    <div className="ar-row">
-      <div className="ar-slot">{arrival.slot || "—"}</div>
-      <div className="ar-who">
-        <div className="ar-name">
-          {arrival.name}
-          <RecentConsultChip recent={arrival.recentConsult} />
-          {arrival.priority !== "normal" && <span className="badge b-red">{arrival.priority}</span>}
-          {showLabOnly && arrival.samplesOnly && (
-            <span className="badge b-tl">
-              <Ico as={FlaskConical} size={12} /> Lab only
-            </span>
-          )}
-          {arrival.awaitsAppointment && (
-            <span className="badge b-amb">
-              <Ico as={Bell} size={12} /> Mark arrived for appointment
-            </span>
-          )}
-          {arrival.consentPending && (
-            <ConsentPendingBadge
-              patientId={arrival.patientId}
-              name={arrival.name}
-              fileNo={arrival.fileNo}
-            />
-          )}
-          {arrival.idPending && (
-            <IdPendingBadge
-              patientId={arrival.patientId}
-              name={arrival.name}
-              fileNo={arrival.fileNo}
-              onSaved={() =>
-                queryClient.invalidateQueries({ queryKey: ["giniflow", "reception", "arrivals"] })
-              }
-            />
-          )}
-        </div>
-        <div className="ar-meta">{identity(arrival)}</div>
-        {arrival.homeCollection && <HomeSampleLine record={arrival.homeRecord} />}
-        {note && <div className="ar-note">{note}</div>}
-        {warning && (
-          <div className="ar-dup" role="alert">
-            {warning}
-          </div>
-        )}
-      </div>
-      <div className={`ar-acts${wide ? " ar-acts-wide" : ""}`}>{children}</div>
-    </div>
   );
 }
 
@@ -1283,7 +1123,7 @@ function ArrivedAfterBill({ ask, onArrive, onLater }) {
   return (
     <ConfirmModal
       open
-      variant="primary"
+      variant="brand"
       title={`Has ${arrival.name} arrived?`}
       message={
         <>
@@ -1310,7 +1150,7 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
 
   if (reason !== null) {
     return (
-      <ArrivalRow arrival={arrival} wide showLabOnly>
+      <ArrivalCard arrival={arrival} showLabOnly>
         <form
           className="ar-reason"
           onSubmit={(e) => {
@@ -1334,15 +1174,16 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
             Back
           </button>
         </form>
-      </ArrivalRow>
+      </ArrivalCard>
     );
   }
 
   const twin = arrival.alreadyOnFloorAs;
   return (
-    <ArrivalRow
+    <ArrivalCard
       arrival={arrival}
       showLabOnly
+      status={<LateChip minutesLate={arrival.minutesLate} />}
       warning={
         twin && (
           <>
@@ -1352,13 +1193,18 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
         )
       }
     >
-      <LateChip minutesLate={arrival.minutesLate} />
       {/* Arriving is no longer one click: reception says what the patient is
           here for first, so the floor and the patient both know. */}
-      <button className="st-btn st-btn-grn" disabled={busy} onClick={() => onCheckIn(arrival)}>
+      <button
+        type="button"
+        className="st-btn st-btn-grn"
+        disabled={busy}
+        onClick={() => onCheckIn(arrival)}
+      >
         <Ico as={Check} size={12} /> Arrived
       </button>
       <button
+        type="button"
         className="st-btn st-btn-ghost"
         disabled={busy}
         onClick={() => onAct(arrival, "no-show")}
@@ -1367,12 +1213,17 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
       </button>
       {/* A cancel another station will see has to say why, so it asks before it
           writes rather than after. */}
-      <button className="st-btn st-btn-ghost" disabled={busy} onClick={() => setReason("")}>
+      <button
+        type="button"
+        className="st-btn st-btn-ghost"
+        disabled={busy}
+        onClick={() => setReason("")}
+      >
         Cancel
       </button>
       <BillButton visitId={arrival.visitId} bills={bills} />
       <HomeSampleButton arrival={arrival} onHome={onHome} />
-    </ArrivalRow>
+    </ArrivalCard>
   );
 }
 
@@ -1558,10 +1409,10 @@ function NotFoundHelp({ term, notInScribe }) {
 }
 
 export function ArrivalsTab({
-  search,
-  setSearch,
   data,
   isLoading,
+  isError,
+  onRetry,
   onAct,
   onCheckedIn,
   onFailed,
@@ -1579,6 +1430,8 @@ export function ArrivalsTab({
   const [homeFor, setHomeFor] = useState(null);
   const [labOnlyFor, setLabOnlyFor] = useState(null);
   const [filterKey, setFilterKey] = useState("all");
+  const [section, setSection] = useState(ARRIVAL_SECTION.all);
+  const [notComingOpen, setNotComingOpen] = useState(true);
   const canBill = useCanBill();
   const bills = useBillStates(canBill);
   const everyone = [
@@ -1601,91 +1454,391 @@ export function ArrivalsTab({
   const { data: healthray } = useReceptionHealthray();
   const notInScribe = healthray?.notInScribe?.items || [];
   const toMarkArrived = everyone.filter((a) => a.awaitsAppointment).length;
+  const counts = data?.counts || { expected: 0, onFloor: 0, notComing: 0 };
+  const shows = (key) => section === ARRIVAL_SECTION.all || section === key;
+  const showsExpected = shows(ARRIVAL_SECTION.expected);
+  const showsFloor = shows(ARRIVAL_SECTION.floor);
+  const showsNotComing =
+    section === ARRIVAL_SECTION.notComing || (showsExpected && notComing.length > 0);
+  const filtered = filterKey !== "all";
+  const clearFilter = filtered
+    ? { label: "Clear filter", onClick: () => setFilterKey("all") }
+    : null;
+  const failed = isError && !data;
 
   return (
-    <>
-      <div className="ar-controls ar-controls--compact">
-        <div className="sq-search">
-          <input
-            value={search}
-            placeholder="Search today — name, file no or phone"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button className="st-btn st-btn-g" onClick={() => setSearch("")}>
-              Clear
-            </button>
-          )}
-        </div>
-        <button className="st-btn st-btn-blu" onClick={() => setWalkIn((w) => !w)}>
-          + Walk-in
-        </button>
-        <div className="sq-filters" role="group" aria-label="Filter arrivals">
-          {ARRIVAL_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={filterKey === f.key ? "on" : ""}
-              aria-pressed={filterKey === f.key}
-              onClick={() => setFilterKey((on) => (on === f.key ? "all" : f.key))}
-            >
-              {f.icon && <Ico as={f.icon} size={12} />} {f.label}
-              <span className="sq-fcount">{everyone.filter(f.match).length}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {toMarkArrived > 0 && filterKey !== "for_appointment" && (
-        <div className="workflow-note is-warn" role="status">
-          <span className="wn-ico">
-            <Ico as={Bell} size={16} />
-          </span>
-          <span>
-            <strong>
-              {toMarkArrived} {toMarkArrived === 1 ? "patient needs" : "patients need"} “Arrived for
-              appointment”
-            </strong>{" "}
-            — mark them when they come back to the desk.
-          </span>
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            onClick={() => setFilterKey("for_appointment")}
-          >
-            Show them
-          </button>
-        </div>
-      )}
-
-      {walkIn && (
-        <WalkInPanel
-          onClose={() => setWalkIn(false)}
-          busy={busy}
-          // A walk-in has no appointment to infer anything from, so it gets the
-          // same question a booked patient gets — and the same promise: the
-          // visit is created by the press that plans it, not by this one.
-          onCheckIn={(patient) => {
-            setWalkIn(false);
-            setArriving({
-              patientId: patient.patientId,
-              appointmentId: patient.appointmentId,
-              suggestedVisitTypeId: patient.suggestedVisitTypeId,
-              walkIn: true,
-              name: patient.name,
-              fileNo: patient.fileNo,
-              age: patient.age,
-              sex: patient.sex,
-              phone: patient.phone,
-            });
-          }}
+    <div className="rec-arrivals">
+      <div className="lab-queue">
+        <ArrivalTiles
+          ready={!!data}
+          loading={isLoading}
+          counts={counts}
+          section={section}
+          onSection={setSection}
         />
-      )}
+        <ArrivalToolbar
+          filters={ARRIVAL_FILTERS}
+          filterKey={filterKey}
+          onFilter={setFilterKey}
+          countOf={(f) => everyone.filter(f.match).length}
+          walkIn={walkIn}
+          onWalkIn={() => setWalkIn((open) => !open)}
+        />
 
-      <NotInScribe items={notInScribe} />
-      {searching && !isLoading && expected.length === 0 && onFloor.length === 0 && (
-        <NotFoundHelp term={data.query} notInScribe={notInScribe} />
-      )}
+        {toMarkArrived > 0 && filterKey !== "for_appointment" && (
+          <div className="workflow-note is-warn" role="status">
+            <span className="wn-ico">
+              <Ico as={Bell} size={16} />
+            </span>
+            <span>
+              <strong>
+                {toMarkArrived} {toMarkArrived === 1 ? "patient needs" : "patients need"} “Arrived
+                for appointment”
+              </strong>{" "}
+              — mark them when they come back to the desk.
+            </span>
+            <button
+              type="button"
+              className="st-btn st-btn-g"
+              onClick={() => setFilterKey("for_appointment")}
+            >
+              Show them
+            </button>
+          </div>
+        )}
+
+        {walkIn && (
+          <WalkInPanel
+            onClose={() => setWalkIn(false)}
+            busy={busy}
+            // A walk-in has no appointment to infer anything from, so it gets the
+            // same question a booked patient gets — and the same promise: the
+            // visit is created by the press that plans it, not by this one.
+            onCheckIn={(patient) => {
+              setWalkIn(false);
+              setArriving({
+                patientId: patient.patientId,
+                appointmentId: patient.appointmentId,
+                suggestedVisitTypeId: patient.suggestedVisitTypeId,
+                walkIn: true,
+                name: patient.name,
+                fileNo: patient.fileNo,
+                age: patient.age,
+                sex: patient.sex,
+                phone: patient.phone,
+              });
+            }}
+          />
+        )}
+
+        <NotInScribe items={notInScribe} />
+        {searching && !isLoading && expected.length === 0 && onFloor.length === 0 && (
+          <NotFoundHelp term={data.query} notInScribe={notInScribe} />
+        )}
+
+        {failed && (
+          <LabEmpty
+            icon={TriangleAlert}
+            title="Unable to load today's arrivals"
+            action={{ label: "Try again", onClick: onRetry }}
+          >
+            Please try again. If the problem continues, contact an administrator.
+          </LabEmpty>
+        )}
+
+        {/* Two columns, because the desk uses them differently: Expected is the
+          worklist — the people to greet or chase — and On the floor is
+          reference, checked when somebody asks "is my father in yet?". Side by
+          side, the worklist stays visible while the long list scrolls. */}
+
+        {!failed && (showsExpected || showsFloor) && (
+          <div className={`ar-split${showsExpected && showsFloor ? "" : " ar-split--one"}`}>
+            {showsExpected && (
+              <LabSection
+                className="ar-col"
+                icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.expected]}
+                tone={ARRIVAL_SECTION.expected}
+                title="Expected — not here yet"
+                count={expected.length}
+              >
+                {isLoading ? (
+                  <LoadingRows label="Loading expected patients" rows={4} />
+                ) : expected.length ? (
+                  <ul className="pt-list">
+                    {expected.map((a) => (
+                      <ExpectedRow
+                        key={a.visitId}
+                        arrival={a}
+                        onAct={onAct}
+                        onCheckIn={setArriving}
+                        onHome={setHomeFor}
+                        busy={busy}
+                        bills={bills}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <LabEmpty
+                    icon={searching ? SearchX : CircleCheck}
+                    title={
+                      searching
+                        ? "Nobody expected matches that search."
+                        : filtered
+                          ? `No ${filter.label} patients still expected.`
+                          : "Everyone booked has arrived."
+                    }
+                    action={clearFilter}
+                  />
+                )}
+              </LabSection>
+            )}
+
+            {showsFloor && (
+              <LabSection
+                className="ar-col"
+                icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.floor]}
+                tone={ARRIVAL_SECTION.floor}
+                title="On the floor"
+                count={onFloor.length}
+                detail={
+                  onFloor.length
+                    ? [
+                        `${stillHere} here`,
+                        onBreak > 0 && `${onBreak} on break`,
+                        alreadyLeft > 0 && `${alreadyLeft} left`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : null
+                }
+              >
+                {isLoading ? (
+                  <LoadingRows label="Loading patients on the floor" rows={6} />
+                ) : onFloor.length ? (
+                  <ul className="pt-list">
+                    {onFloor.map((a) => (
+                      <ArrivalCard
+                        key={a.visitId}
+                        arrival={a}
+                        note={
+                          a.blockedReason && (
+                            <>
+                              <Ico as={Ban} size={12} /> {a.blockedReason}
+                            </>
+                          )
+                        }
+                        status={
+                          <>
+                            <span className="ar-where">{a.statusLabel}</span>
+                            {/* Check-in is the last moment before an OPD fee is keyed into
+                  HealthRay, and the only point a walk-in passes at all — so the
+                  scheme is shown here whether or not anyone set it upstream. */}
+                            {a.schemeCode && (
+                              <span
+                                className={`badge b-${categoryColor(a.schemeCode)}`}
+                                title={
+                                  a.schemeOpdFee !== null
+                                    ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. Key this into HealthRay; Gini cannot set it.`
+                                    : `${categoryLabel(a.schemeCode)} — no OPD rate entered for this scheme yet`
+                                }
+                              >
+                                {categoryLabel(a.schemeCode)}
+                                {a.schemeOpdFee !== null ? ` · ₹${a.schemeOpdFee}` : ""}
+                              </span>
+                            )}
+
+                            <span className="ar-since">
+                              {a.paused
+                                ? `${pauseReasonLabel(a.pausedReason) || "On break"} · on break since ${clock(a.pausedAt)}`
+                                : `in since ${clock(a.checkedInAt)}`}
+                            </span>
+                          </>
+                        }
+                      >
+                        {a.orderedServices && (
+                          <button
+                            type="button"
+                            className="badge b-tl ar-procs"
+                            title="Procedures priced for this patient"
+                            onClick={() => setProceduresFor(a)}
+                          >
+                            <Ico as={Bandage} size={12} /> {proceduresText(a.orderedServices)}
+                          </button>
+                        )}
+                        {/* Where they are in their OWN journey, which the columns cannot
+                  show: a patient with an ECG and an X-Ray still to do reads the
+                  same as one who is nearly finished. */}
+                        {/* Shown whether or not a journey exists yet: most patients are
+                  checked in by the HealthRay sync and have none, and opening
+                  this is what gives them one. A button that appeared only for
+                  patients who already had a plan could never seed the ones who
+                  did not. */}
+                        <button
+                          type="button"
+                          className="ar-journey"
+                          title="Their stops — and tick the ones the board cannot see"
+                          onClick={() =>
+                            setJourneyFor(journeyFor?.visitId === a.visitId ? null : a)
+                          }
+                        >
+                          {a.journey
+                            ? `${a.journey.done}/${a.journey.total}${
+                                a.journey.next ? ` · next: ${a.journey.next}` : " · done"
+                              }`
+                            : "Journey"}
+                        </button>
+                        {/* The desk sees the patient leave and come back, so the desk is
+                  who can say the clocks stop. One control showing the action that
+                  applies — never both.
+
+                  This list holds the whole day, not only the people still in the
+                  building: on the floor reads "18 here · 61 left". A finished
+                  visit has no clock to hold, so it gets no control — the server
+                  refuses those with a 409 and a button that only ever errors is
+                  worse than no button. */}
+                        {a.awaitsAppointment && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-grn"
+                            disabled={busy}
+                            title={`Their tests are done and they now have a consultant booking${
+                              a.awaitsAppointment.booking ? ` (${a.awaitsAppointment.booking})` : ""
+                            } — add the consultation to their journey`}
+                            onClick={() => setArriving({ ...a, forAppointment: true })}
+                          >
+                            <Ico as={Check} size={12} /> Arrived for appointment
+                          </button>
+                        )}
+                        {a.canBecomeLabOnly && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-ghost"
+                            disabled={busy}
+                            title="Checked in for a doctor by mistake — they are only here for lab tests"
+                            onClick={() => setLabOnlyFor(a)}
+                          >
+                            <Ico as={FlaskConical} size={12} /> Change to lab only
+                          </button>
+                        )}
+                        {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-ghost"
+                            title="A test was ordered after the patient left — reopen the visit for it"
+                            onClick={() => setBackForTestsFor(a)}
+                          >
+                            Back for tests
+                          </button>
+                        )}
+                        {!FINISHED_STATUSES.includes(a.status) && a.status !== "back_for_tests" && (
+                          <button
+                            type="button"
+                            className={`st-btn ${a.paused ? "st-btn-grn" : "st-btn-ghost"}`}
+                            disabled={breakBusy}
+                            title={
+                              a.paused && isSampleBreak(a.pausedReason) && hasNotStarted(a.status)
+                                ? "Back from their break — they go to the vitals queue and their wait starts now"
+                                : hasNotStarted(a.status)
+                                  ? a.paused
+                                    ? "They are back — their wait starts again from zero, because nobody had seen them yet"
+                                    : "They left before anyone saw them — stop their clock until they come back"
+                                  : a.paused
+                                    ? "They are back — start the clocks again and leave the break out of their waiting time"
+                                    : "They have stepped out — hold their clocks until they are back"
+                            }
+                            onClick={() => onPauseToggle(a)}
+                          >
+                            <Ico
+                              as={a.paused ? Play : hasNotStarted(a.status) ? Square : Pause}
+                              size={12}
+                            />{" "}
+                            {a.paused && isSampleBreak(a.pausedReason)
+                              ? "Back"
+                              : hasNotStarted(a.status)
+                                ? a.paused
+                                  ? "Restart"
+                                  : "Stop"
+                                : a.paused
+                                  ? "Resume"
+                                  : "Pause"}
+                          </button>
+                        )}
+                        <BillButton visitId={a.visitId} bills={bills} />
+                        <PrintRxButton
+                          visitId={a.visitId}
+                          patientName={a.name}
+                          className="st-btn st-btn-ghost"
+                          onToast={onNote}
+                        />
+                        {!FINISHED_STATUSES.includes(a.status) && (
+                          <HomeSampleButton arrival={a} onHome={setHomeFor} />
+                        )}
+                      </ArrivalCard>
+                    ))}
+                  </ul>
+                ) : (
+                  <LabEmpty
+                    icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.floor]}
+                    title={
+                      searching
+                        ? "Nobody on the floor matches that search."
+                        : filtered
+                          ? `No ${filter.label} patients on the floor.`
+                          : "Nobody in the building yet."
+                    }
+                    action={clearFilter}
+                  />
+                )}
+              </LabSection>
+            )}
+          </div>
+        )}
+
+        {!failed && !isLoading && showsNotComing && (
+          <LabSection
+            icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.notComing]}
+            tone={ARRIVAL_SECTION.notComing}
+            title="Not coming"
+            detail="no-show or cancelled"
+            count={notComing.length}
+            open={notComingOpen || !notComing.length}
+            onToggle={notComing.length ? () => setNotComingOpen((open) => !open) : null}
+          >
+            {notComing.length ? (
+              <ul className="pt-list">
+                {notComing.map((a) => (
+                  <ArrivalCard
+                    key={a.visitId}
+                    arrival={a}
+                    status={<span className="ar-where">{a.statusLabel}</span>}
+                  >
+                    {/* Undo returns them to booked; the desk then presses Arrived. A
+                  no-show who turns up is re-checked-in, not un-no-showed. */}
+                    <button
+                      type="button"
+                      className="st-btn st-btn-ghost"
+                      disabled={busy}
+                      onClick={() => onAct(a, "undo")}
+                    >
+                      Undo
+                    </button>
+                  </ArrivalCard>
+                ))}
+              </ul>
+            ) : (
+              <LabEmpty
+                icon={CircleCheck}
+                title={
+                  filtered
+                    ? `No ${filter.label} patients marked as not coming.`
+                    : "No no-shows or cancelled visits today."
+                }
+                action={clearFilter}
+              />
+            )}
+          </LabSection>
+        )}
+      </div>
 
       {journeyFor && <JourneyPanel arrival={journeyFor} onClose={() => setJourneyFor(null)} />}
       {proceduresFor && (
@@ -1727,318 +1880,9 @@ export function ArrivalsTab({
           }}
         />
       )}
-
-      {/* Two columns, because the desk uses them differently: Expected is the
-          worklist — the people to greet or chase — and On the floor is
-          reference, checked when somebody asks "is my father in yet?". Side by
-          side, the worklist stays visible while the long list scrolls. */}
-      <div className="ar-split">
-        <div className="ar-col">
-          <div className="grp-lbl grp-lbl-sp">
-            <Ico as={Hourglass} size={13} /> Expected — not here yet ({expected.length})
-          </div>
-          {isLoading && <div className="empty-note">Loading…</div>}
-          {!isLoading && expected.length === 0 && (
-            <div className="empty-note">
-              {searching
-                ? "Nobody expected matches that search."
-                : filterKey !== "all"
-                  ? `No ${filter.label} patients still expected.`
-                  : "Everyone booked has arrived."}
-            </div>
-          )}
-          {expected.map((a) => (
-            <ExpectedRow
-              key={a.visitId}
-              arrival={a}
-              onAct={onAct}
-              onCheckIn={setArriving}
-              onHome={setHomeFor}
-              busy={busy}
-              bills={bills}
-            />
-          ))}
-        </div>
-
-        <div className="ar-col">
-          <div className="grp-lbl grp-lbl-sp">
-            <Ico as={Hospital} size={13} /> On the floor ({stillHere} here
-            {onBreak > 0 ? ` · ${onBreak} on break` : ""}
-            {alreadyLeft > 0 ? ` · ${alreadyLeft} left` : ""})
-          </div>
-          {onFloor.length === 0 && (
-            <div className="empty-note">
-              {filterKey !== "all"
-                ? `No ${filter.label} patients on the floor.`
-                : "Nobody in the building yet."}
-            </div>
-          )}
-          {onFloor.map((a) => (
-            <ArrivalRow
-              key={a.visitId}
-              arrival={a}
-              note={
-                a.blockedReason && (
-                  <>
-                    <Ico as={Ban} size={12} /> {a.blockedReason}
-                  </>
-                )
-              }
-            >
-              <span className="ar-where">{a.statusLabel}</span>
-              {/* Check-in is the last moment before an OPD fee is keyed into
-                  HealthRay, and the only point a walk-in passes at all — so the
-                  scheme is shown here whether or not anyone set it upstream. */}
-              {a.schemeCode && (
-                <span
-                  className={`badge b-${categoryColor(a.schemeCode)}`}
-                  title={
-                    a.schemeOpdFee !== null
-                      ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. Key this into HealthRay; Gini cannot set it.`
-                      : `${categoryLabel(a.schemeCode)} — no OPD rate entered for this scheme yet`
-                  }
-                >
-                  {categoryLabel(a.schemeCode)}
-                  {a.schemeOpdFee !== null ? ` · ₹${a.schemeOpdFee}` : ""}
-                </span>
-              )}
-              {a.orderedServices && (
-                <button
-                  type="button"
-                  className="badge b-tl ar-procs"
-                  title="Procedures priced for this patient"
-                  onClick={() => setProceduresFor(a)}
-                >
-                  <Ico as={Bandage} size={12} /> {proceduresText(a.orderedServices)}
-                </button>
-              )}
-              {/* Where they are in their OWN journey, which the columns cannot
-                  show: a patient with an ECG and an X-Ray still to do reads the
-                  same as one who is nearly finished. */}
-              {/* Shown whether or not a journey exists yet: most patients are
-                  checked in by the HealthRay sync and have none, and opening
-                  this is what gives them one. A button that appeared only for
-                  patients who already had a plan could never seed the ones who
-                  did not. */}
-              <button
-                className="ar-journey"
-                title="Their stops — and tick the ones the board cannot see"
-                onClick={() => setJourneyFor(journeyFor?.visitId === a.visitId ? null : a)}
-              >
-                {a.journey
-                  ? `${a.journey.done}/${a.journey.total}${
-                      a.journey.next ? ` · next: ${a.journey.next}` : " · done"
-                    }`
-                  : "Journey"}
-              </button>
-              {/* The desk sees the patient leave and come back, so the desk is
-                  who can say the clocks stop. One control showing the action that
-                  applies — never both.
-
-                  This list holds the whole day, not only the people still in the
-                  building: on the floor reads "18 here · 61 left". A finished
-                  visit has no clock to hold, so it gets no control — the server
-                  refuses those with a 409 and a button that only ever errors is
-                  worse than no button. */}
-              {a.awaitsAppointment && (
-                <button
-                  type="button"
-                  className="st-btn st-btn-grn"
-                  disabled={busy}
-                  title={`Their tests are done and they now have a consultant booking${
-                    a.awaitsAppointment.booking ? ` (${a.awaitsAppointment.booking})` : ""
-                  } — add the consultation to their journey`}
-                  onClick={() => setArriving({ ...a, forAppointment: true })}
-                >
-                  <Ico as={Check} size={12} /> Arrived for appointment
-                </button>
-              )}
-              {a.canBecomeLabOnly && (
-                <button
-                  type="button"
-                  className="st-btn st-btn-ghost"
-                  disabled={busy}
-                  title="Checked in for a doctor by mistake — they are only here for lab tests"
-                  onClick={() => setLabOnlyFor(a)}
-                >
-                  <Ico as={FlaskConical} size={12} /> Change to lab only
-                </button>
-              )}
-              {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
-                <button
-                  type="button"
-                  className="st-btn st-btn-ghost"
-                  title="A test was ordered after the patient left — reopen the visit for it"
-                  onClick={() => setBackForTestsFor(a)}
-                >
-                  Back for tests
-                </button>
-              )}
-              {!FINISHED_STATUSES.includes(a.status) && a.status !== "back_for_tests" && (
-                <button
-                  className={`st-btn ${a.paused ? "st-btn-grn" : "st-btn-ghost"}`}
-                  disabled={breakBusy}
-                  title={
-                    a.paused && isSampleBreak(a.pausedReason) && hasNotStarted(a.status)
-                      ? "Back from their break — they go to the vitals queue and their wait starts now"
-                      : hasNotStarted(a.status)
-                        ? a.paused
-                          ? "They are back — their wait starts again from zero, because nobody had seen them yet"
-                          : "They left before anyone saw them — stop their clock until they come back"
-                        : a.paused
-                          ? "They are back — start the clocks again and leave the break out of their waiting time"
-                          : "They have stepped out — hold their clocks until they are back"
-                  }
-                  onClick={() => onPauseToggle(a)}
-                >
-                  <Ico as={a.paused ? Play : hasNotStarted(a.status) ? Square : Pause} size={12} />{" "}
-                  {a.paused && isSampleBreak(a.pausedReason)
-                    ? "Back"
-                    : hasNotStarted(a.status)
-                      ? a.paused
-                        ? "Restart"
-                        : "Stop"
-                      : a.paused
-                        ? "Resume"
-                        : "Pause"}
-                </button>
-              )}
-              <BillButton visitId={a.visitId} bills={bills} />
-              <PrintRxButton
-                visitId={a.visitId}
-                patientName={a.name}
-                className="st-btn st-btn-ghost"
-                onToast={onNote}
-              />
-              {!FINISHED_STATUSES.includes(a.status) && (
-                <HomeSampleButton arrival={a} onHome={setHomeFor} />
-              )}
-              <span className="ar-since">
-                {a.paused
-                  ? `${pauseReasonLabel(a.pausedReason) || "On break"} · on break since ${clock(a.pausedAt)}`
-                  : `in since ${clock(a.checkedInAt)}`}
-              </span>
-            </ArrivalRow>
-          ))}
-        </div>
-      </div>
-
-      {notComing.length > 0 && (
-        <div>
-          <div className="grp-lbl grp-lbl-sp">
-            <Ico as={Ban} size={13} /> Not coming ({notComing.length})
-          </div>
-          {notComing.map((a) => (
-            <ArrivalRow key={a.visitId} arrival={a}>
-              <span className="ar-where">{a.statusLabel}</span>
-              {/* Undo returns them to booked; the desk then presses Arrived. A
-                  no-show who turns up is re-checked-in, not un-no-showed. */}
-              <button
-                className="st-btn st-btn-ghost"
-                disabled={busy}
-                onClick={() => onAct(a, "undo")}
-              >
-                Undo
-              </button>
-            </ArrivalRow>
-          ))}
-        </div>
-      )}
-    </>
+    </div>
   );
 }
-
-const syncedAt = (iso) => {
-  if (!iso) return "never";
-  const d = new Date(iso);
-  const sameDay =
-    d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) ===
-    new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
-  return sameDay
-    ? clock(iso)
-    : `${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} ${clock(iso)}`;
-};
-
-const REFRESH_REFUSED = {
-  blocked: (s) =>
-    `HealthRay is blocking Scribe right now — it retries at ${clock(s.blockedUntil)}. Check patients in by hand meanwhile.`,
-  running: () => "A HealthRay refresh is already running — the list updates when it finishes",
-  too_soon: (s) =>
-    `Refreshed a moment ago — you can refresh again at ${clock(s.refresh?.nextAllowedAt)}`,
-};
-
-function HealthraySync({ onNote }) {
-  const queryClient = useQueryClient();
-  const { data } = useReceptionHealthray();
-  const refresh = useReceptionHealthrayRefresh();
-  const running = !!(data?.refresh?.running || data?.refresh?.queued);
-  const workerLate = !!data?.refresh?.workerLate;
-  const wasRunning = useRef(false);
-
-  useEffect(() => {
-    if (wasRunning.current && !running) {
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "reception", "arrivals"] });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
-      const r = data?.refresh;
-      if (r?.error) onNote(`HealthRay refresh failed — ${r.error}`);
-      else if (r?.outcome?.alreadyRunning)
-        onNote("HealthRay was already syncing — the list updates as soon as that finishes");
-      else if (r?.outcome)
-        onNote(`✓ Refreshed from HealthRay · ${r.outcome.addedToFloor} new on the list`);
-    }
-    wasRunning.current = running;
-  }, [running, data, queryClient, onNote]);
-
-  const onRefresh = () =>
-    refresh.mutate(undefined, {
-      onSuccess: (r) =>
-        onNote(
-          r.started
-            ? "Refreshing from HealthRay — new bookings appear in a minute or two"
-            : REFRESH_REFUSED[r.reason](r),
-        ),
-      onError: (e) => onNote(e?.response?.data?.error || "Could not start a HealthRay refresh"),
-    });
-
-  const blocked = !!data?.blockedUntil;
-  const quiet = !!data?.syncQuiet;
-  return (
-    <>
-      <span
-        className={`station-bar-live${blocked || workerLate || quiet ? " is-stale" : ""}`}
-        role={quiet ? "alert" : undefined}
-        title={
-          blocked
-            ? "HealthRay is not accepting requests right now. Scribe retries by itself — check patients in by hand meanwhile."
-            : quiet
-              ? "No successful HealthRay sync for over 15 minutes. New walk-ins will not appear until it recovers — tell an administrator."
-              : "Last successful sync with HealthRay"
-        }
-      >
-        {blocked
-          ? `HealthRay blocked · retry ${clock(data.blockedUntil)}`
-          : workerLate
-            ? "Refresh waiting — the background sync is not responding"
-            : quiet
-              ? `HealthRay sync stopped · last ${syncedAt(data?.lastSyncedAt)}`
-              : `HealthRay synced ${syncedAt(data?.lastSyncedAt)}`}
-      </span>
-      <button
-        type="button"
-        className="station-bar-btn"
-        disabled={running || refresh.isPending || blocked}
-        onClick={onRefresh}
-      >
-        <Ico as={RefreshCw} size={13} /> {running ? "Refreshing…" : "Refresh"}
-      </button>
-    </>
-  );
-}
-
-const TAB = {
-  arrivals: "arrivals",
-  tokens: "tokens",
-};
 
 const DESK_TAB_KEYS = Object.keys(DESK_TABS);
 
@@ -2110,108 +1954,6 @@ function useReceptionTab(canBill, canApprove, canCollectPharmacy, canToken) {
   };
 }
 
-function ReceptionTabs({
-  tab,
-  setTab,
-  deskTabs,
-  canToken,
-  arrivalsCount,
-  toMarkArrivedCount,
-  refundsCount,
-  requestsCount,
-  feeChangesCount,
-  testsToBillCount,
-}) {
-  return (
-    <div className="st-tabs rc-tabs" role="tablist" aria-label="Reception">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === TAB.arrivals}
-        className={`st-tab${tab === TAB.arrivals ? " on" : ""}`}
-        onClick={() => setTab(TAB.arrivals)}
-      >
-        Arrivals <span className="st-tab-n">{arrivalsCount}</span>
-        {toMarkArrivedCount > 0 && (
-          <span
-            className="st-tab-n st-tab-n--alert"
-            aria-label={`${toMarkArrivedCount} to mark arrived for appointment`}
-            title="Tests done and booked with a consultant — mark “Arrived for appointment”"
-          >
-            <Ico as={Bell} size={11} /> {toMarkArrivedCount}
-          </span>
-        )}
-      </button>
-      {canToken && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === TAB.tokens}
-          className={`st-tab${tab === TAB.tokens ? " on" : ""}`}
-          onClick={() => setTab(TAB.tokens)}
-        >
-          Chief tokens
-        </button>
-      )}
-      {deskTabs.map((entry) => (
-        <button
-          key={entry.key}
-          type="button"
-          role="tab"
-          id={entry.tabId}
-          aria-controls={tab === entry.key ? entry.panelId : undefined}
-          aria-selected={tab === entry.key}
-          aria-describedby={
-            entry.key === DESK_TABS.bill.key && testsToBillCount > 0
-              ? "rc-tests-to-bill"
-              : undefined
-          }
-          className={`st-tab${tab === entry.key ? " on" : ""}`}
-          onClick={() => setTab(entry.key)}
-        >
-          {entry.label}
-          {entry.key === DESK_TABS.bill.key && feeChangesCount > 0 && (
-            <span
-              className="st-tab-n st-tab-n--alert"
-              aria-label={`${feeChangesCount} consultant fee change${feeChangesCount === 1 ? "" : "s"} to settle`}
-              title="Consultant changed — fee to settle"
-            >
-              {feeChangesCount}
-            </span>
-          )}
-          {entry.key === DESK_TABS.bill.key && testsToBillCount > 0 && (
-            <>
-              <span
-                className="st-tab-n"
-                aria-hidden="true"
-                title="Tests ordered and not billed yet"
-              >
-                <Ico as={FlaskConical} size={11} /> {testsToBillCount}
-              </span>
-              <span id="rc-tests-to-bill" hidden>
-                {`${testsToBillCount} patient${testsToBillCount === 1 ? "" : "s"} with tests to bill`}
-              </span>
-            </>
-          )}
-          {entry.key === DESK_TABS.refunds.key && (
-            <span className="st-tab-n" aria-label={`${refundsCount} to pay back`}>
-              {refundsCount}
-            </span>
-          )}
-          {entry.key === DESK_TABS.requests.key && (
-            <span
-              className={`st-tab-n${requestsCount > 0 ? " st-tab-n--alert" : ""}`}
-              aria-label={`${requestsCount} request${requestsCount === 1 ? "" : "s"} waiting for you`}
-            >
-              {requestsCount}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export default function ReceptionStationPage() {
   const canBill = useCanBill();
   const approvals = useApprovalsWaiting();
@@ -2235,7 +1977,12 @@ export default function ReceptionStationPage() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const { data: arrivals, isLoading: arrivalsLoading } = useArrivals(undefined, term);
+  const {
+    data: arrivals,
+    isLoading: arrivalsLoading,
+    isError: arrivalsFailed,
+    refetch: refetchArrivals,
+  } = useArrivals(undefined, term);
   const { data: dayArrivals } = useArrivals(undefined, "");
   const [billArriving, setBillArriving] = useState(null);
   const [askArrived, setAskArrived] = useState(null);
@@ -2247,7 +1994,7 @@ export default function ReceptionStationPage() {
     const arrival = expectedVisit(bill.visit_id);
     if (arrival) setAskArrived({ arrival, billNo: bill.bill_no });
   };
-  const live = useGiniflowLive({ date: arrivals?.date });
+  useGiniflowLive({ date: arrivals?.date });
   const pauseVisit = useGiniflowPauseVisit();
   const resumeVisit = useGiniflowResumeVisit();
   const pauseErr = (e) =>
@@ -2283,7 +2030,7 @@ export default function ReceptionStationPage() {
   };
   const arrivalAction = useArrivalAction();
 
-  const counts = arrivals?.counts || { expected: 0, onFloor: 0, notComing: 0 };
+  const counts = arrivals?.counts || { expected: 0 };
 
   const showToast = (msg, ms = TOAST_MS) => {
     setToast(msg);
@@ -2366,7 +2113,7 @@ export default function ReceptionStationPage() {
   );
 
   return (
-    <div className="gf">
+    <div className="gf rec-room">
       <StationNotice station="reception" />
       <StationBar
         icon={<Ico as={ConciergeBell} size={16} />}
@@ -2377,10 +2124,19 @@ export default function ReceptionStationPage() {
           month: "short",
           year: "numeric",
         })}
-        live={live}
-      >
-        <HealthraySync onNote={showToast} />
-      </StationBar>
+        failed={tab === TAB.arrivals && arrivalsFailed}
+        tools={
+          tab === TAB.arrivals && (
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label="Search today's arrivals"
+              placeholder="Search today — name, file no or phone"
+              alwaysOpen
+            />
+          )
+        }
+      ></StationBar>
 
       {onDesk ? (
         <div className="rc-desk">
@@ -2417,27 +2173,6 @@ export default function ReceptionStationPage() {
           <div className="rc-desk__tabs">{tabs}</div>
           <div className="scroll">
             <div className="inner">
-              {tab === TAB.arrivals ? (
-                <div className="stats stats--pay" aria-label="Arrivals today">
-                  <div className="stat" title="Booked, not here yet">
-                    <div className="sv sv-amb">{counts.expected}</div>
-                    <div className="sl">Expected</div>
-                  </div>
-                  <div className="stat" title="In the building">
-                    <div className="sv sv-grn">{counts.onFloorHere ?? counts.onFloor}</div>
-                    <div className="sl">
-                      On the floor
-                      {counts.onFloorAway > 0 ? ` · ${counts.onFloorAway} on break` : ""}
-                      {counts.onFloorLeft > 0 ? ` · ${counts.onFloorLeft} left today` : ""}
-                    </div>
-                  </div>
-                  <div className="stat" title="No-show or cancelled">
-                    <div className="sv sv-ink">{counts.notComing}</div>
-                    <div className="sl">Not coming</div>
-                  </div>
-                </div>
-              ) : null}
-
               {tab === TAB.tokens ? (
                 <TokenQueue />
               ) : (
@@ -2447,10 +2182,10 @@ export default function ReceptionStationPage() {
                     failed(e, "Could not check this patient in — nothing was changed")
                   }
                   onNote={showToast}
-                  search={search}
-                  setSearch={setSearch}
                   data={arrivals}
                   isLoading={arrivalsLoading}
+                  isError={arrivalsFailed}
+                  onRetry={() => refetchArrivals()}
                   onAct={onAct}
                   onPauseToggle={onPauseToggle}
                   breakBusy={pauseVisit.isPending || resumeVisit.isPending}

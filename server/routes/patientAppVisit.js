@@ -41,6 +41,7 @@ import {
 } from "../services/patientApp/serviceRequests.js";
 import { bookOnGhm } from "../services/patientApp/bookOnGhm.js";
 import { acceptOffer } from "../services/patientApp/serviceOffers.js";
+import { bookSelf, daysFor, selfBookingFor, slotsFor } from "../services/patientApp/selfBooking.js";
 import { catalogFor as serviceCatalogFor } from "../services/patientApp/serviceOptions.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
@@ -51,6 +52,7 @@ import {
   appDateRequestSchema,
   appServiceDateSchema,
   appServiceRequestSchema,
+  appSelfBookingSchema,
   notificationPrefSchema,
   notificationsReadSchema,
   appLabNudgeSchema,
@@ -309,6 +311,61 @@ router.post(
       res.json(saved);
     } catch (e) {
       sendError(res, e, "Accept an offered slot");
+    }
+  },
+);
+
+// Self-booking for patients who missed a visit (services/patientApp/selfBooking.js).
+// Every rule is enforced there, on the server: the app's own filtering is only
+// for showing the right choices.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+router.get("/patient/app/self-booking/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json(await selfBookingFor(id));
+  } catch (e) {
+    sendError(res, e, "App self-booking");
+  }
+});
+
+router.get("/patient/app/self-booking/:patientId/days", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const doctorId = Number.parseInt(req.query.doctor_id, 10);
+    if (!(doctorId > 0)) return res.status(400).json({ error: "Choose a doctor." });
+    res.json(await daysFor(id, doctorId));
+  } catch (e) {
+    sendError(res, e, "App self-booking days");
+  }
+});
+
+router.get("/patient/app/self-booking/:patientId/slots", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    const doctorId = Number.parseInt(req.query.doctor_id, 10);
+    const date = String(req.query.date || "");
+    if (!(doctorId > 0)) return res.status(400).json({ error: "Choose a doctor." });
+    if (!ISO_DAY.test(date)) return res.status(400).json({ error: "Choose a date." });
+    res.json(await slotsFor(id, doctorId, date));
+  } catch (e) {
+    sendError(res, e, "App self-booking slots");
+  }
+});
+
+router.post(
+  "/patient/app/self-booking/:patientId",
+  validate(appSelfBookingSchema),
+  async (req, res) => {
+    try {
+      const id = await authorizeAppPatient(req, res, req.params.patientId);
+      if (!id) return;
+      res.status(201).json(await bookSelf(req, id, req.body));
+    } catch (e) {
+      sendError(res, e, "App self-booking create");
     }
   },
 );

@@ -208,13 +208,15 @@ test("each slot carries its block's per-type limits and counts bookings by type,
     ],
   });
   const s = slot(d, "10 AM to 10:30 AM");
-  assert.deepEqual(s.caps, { new: 3, followup: 2, walkin: null });
-  assert.deepEqual(s.counts, { new: 3, followup: 1, walkin: 4, pending: 1 });
+  assert.deepEqual(s.caps, { new: 3, followup: 2, walkin: null, within3: null, app: null });
+  assert.deepEqual(s.counts, { new: 3, followup: 1, walkin: 4, within3: 0, app: 0, pending: 1 });
   assert.equal(s.booked, 8);
   assert.equal(s.available, true);
   assert.deepEqual(slot(day(), "10 AM to 10:30 AM").caps, {
     new: null,
     followup: null,
     walkin: null,
+    within3: null,
+    app: null,
   });
 });

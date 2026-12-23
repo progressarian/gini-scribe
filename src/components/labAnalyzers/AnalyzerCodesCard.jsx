@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Archive, Pencil, X } from "lucide-react";
 import SearchBox from "../ui/SearchBox";
 import ConfirmModal from "../ui/ConfirmModal";
+import InfoTip from "../ui/InfoTip.jsx";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
 import { downloadFile } from "../../lib/downloadBlob";
@@ -229,7 +230,15 @@ function CodeList({ model }) {
       {panel === "import" ? (
         <section id="lan-panel-import" className="lan-panel" aria-label="Import codes from CSV">
           <div className="lan-panel__head">
-            <h3 className="lan-panel__title">Import codes from CSV</h3>
+            <div className="info-tip-row">
+              <h3 className="lan-panel__title">Import codes from CSV</h3>
+              <InfoTip label="the CSV columns">
+                Columns: host_code, machine_code, test_name, unit, value_factor, qualitative, loinc,
+                test_id. Only host_code and a test name or test id are needed; use test_id when two
+                catalogue tests share a name. Choosing a file shows what will change; nothing is
+                saved until you press Import.
+              </InfoTip>
+            </div>
             <button
               type="button"
               className="bill-icon-btn"
@@ -326,7 +335,14 @@ function CodeList({ model }) {
         </div>
       )}
       <section className="lan-ignored" aria-label="Ignored codes">
-        <h3 className="lan-panel__title">Ignored codes</h3>
+        <div className="info-tip-row">
+          <h3 className="lan-panel__title">Ignored codes</h3>
+          <InfoTip label="ignored codes">
+            Values {model.name} sends that no Scribe test uses (research items, extra parameters).
+            They are dropped without review instead of waiting in the unmatched list. A code mapped
+            to a test cannot be ignored.
+          </InfoTip>
+        </div>
         <IgnoredCodes key={model.id} model={model} />
       </section>
       {retiring ? (
@@ -360,12 +376,12 @@ export default function AnalyzerCodesCard({ models }) {
     <section className="flow-card bill-stack" aria-label="Analyzer codes">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Analyzer codes</h2>
+        <InfoTip label="analyzer codes">
+          Links the code each analyzer sends to a Scribe test. One code can fill several tests; the
+          result goes to whichever is ordered on the tube. Editing a code that already has results
+          keeps the old version for those results.
+        </InfoTip>
       </div>
-      <p className="fset__cardsub lan-intro">
-        Links the code each analyzer sends to a Scribe test. One code can fill several tests; the
-        result goes to whichever is ordered on the tube. Editing a code that already has results
-        keeps the old version for those results.
-      </p>
       <div className="lan-models" role="group" aria-label="Analyzer model">
         {active.map((m) => (
           <button

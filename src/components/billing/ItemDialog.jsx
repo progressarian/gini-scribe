@@ -2,6 +2,9 @@ import { cloneElement, useId, useState } from "react";
 import { useCreateBillingItem, useUpdateBillingItem } from "../../queries/hooks/useBillingMaster";
 import { codeTyped, digitsTyped, errorOf, moneyTyped } from "./format";
 import useDialog from "./useDialog";
+import Checkbox from "../ui/Checkbox";
+import Dropdown from "../ui/Dropdown";
+import InfoTip from "../ui/InfoTip";
 import BillDialogLayer from "./BillDialogLayer";
 import AlsoBilledAs from "./AlsoBilledAs";
 import {
@@ -10,13 +13,29 @@ import {
   RECENT_FOLLOW_UP,
 } from "../../../shared/billingVocab";
 
+function Option({ label, hint, checked, onChange }) {
+  return (
+    <div className="bill-item__opt">
+      <label className="fset__check">
+        <Checkbox checked={checked} onChange={onChange} />
+        {label}
+      </label>
+      {hint ? <InfoTip label={label}>{hint}</InfoTip> : null}
+    </div>
+  );
+}
+
 function Field({ label, hint, className = "", children }) {
   const id = useId();
   return (
     <div className={`fset__field ${className}`.trim()}>
-      <label htmlFor={id}>{label}</label>
+      <div className="bill-item__label">
+        <label id={`${id}-label`} htmlFor={id}>
+          {label}
+        </label>
+        {hint ? <InfoTip label={label}>{hint}</InfoTip> : null}
+      </div>
       {cloneElement(children, { id })}
-      {hint ? <small className="flow-muted">{hint}</small> : null}
     </div>
   );
 }
@@ -30,7 +49,7 @@ const formOf = (item, subgroupId, prefill = {}) => ({
   kind: item?.kind ?? "other",
   base_price: text(item?.base_price),
   unit: item?.unit ?? "each",
-  allow_quantity: item?.allow_quantity ?? false,
+  allow_quantity: item?.allow_quantity ?? true,
   max_quantity: text(item?.max_quantity),
   tax_code_id: text(item?.tax_code_id),
   price_includes_tax: item?.price_includes_tax ?? false,
@@ -123,12 +142,21 @@ export default function ItemDialog({
             : e.target.value,
     });
 
-  const setNoCharge = (e) =>
+  const pick = (key) => (value) => setForm({ ...form, [key]: value });
+
+  const setNoCharge = (checked) =>
     setForm({
       ...form,
-      no_charge: e.target.checked,
-      ...(e.target.checked ? { base_price: "0", price_per_patient: false } : {}),
+      no_charge: checked,
+      ...(checked ? { base_price: "0", price_per_patient: false } : {}),
     });
+
+  const missing = () => {
+    if (!consultation && !form.subgroup_id) return "Choose a subgroup";
+    if (consultation && !form.visit_type) return "Choose a visit type";
+    if (form.kind === "test" && !form.test_catalog_id) return "Choose a catalogue test";
+    return "";
+  };
 
   const before = editing ? payloadOf(formOf(item)) : null;
   const priceChanged =
@@ -139,6 +167,8 @@ export default function ItemDialog({
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    const gap = missing();
+    if (gap) return setError(gap);
     const payload = payloadOf(form);
     try {
       if (!editing) {
@@ -179,6 +209,20 @@ export default function ItemDialog({
     item?.doctor_id,
     () => ({ id: item.doctor_id, label: `${item.doctor_name ?? "Doctor"} (inactive)` }),
   );
+
+  const choice = ({ id, label }) => ({ value: String(id), label });
+  const subgroupOptions = [
+    { value: "", label: "Choose a subgroup" },
+    ...groups.flatMap((g) =>
+      g.subgroups
+        .filter((sub) => sub.is_active || String(sub.id) === form.subgroup_id)
+        .map((sub) => ({ value: String(sub.id), label: sub.name, group: g.name })),
+    ),
+  ];
+  const kindOptions = (choices?.kinds ?? [form.kind]).map((k) => ({
+    value: k,
+    label: k.charAt(0).toUpperCase() + k.slice(1),
+  }));
 
   return (
     <BillDialogLayer>
@@ -223,35 +267,15 @@ export default function ItemDialog({
                 hint="Required: every item sits in a subgroup, for reports and pricing rules"
                 className="bill-item__span2"
               >
-                <select
-                  className="jb-assign"
+                <Dropdown
                   value={form.subgroup_id}
-                  onChange={set("subgroup_id")}
-                  required
-                >
-                  <option value="">Choose a subgroup</option>
-                  {groups.map((g) => (
-                    <optgroup key={g.id} label={g.name}>
-                      {g.subgroups
-                        .filter((s) => s.is_active || String(s.id) === form.subgroup_id)
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-                </select>
+                  options={subgroupOptions}
+                  onChange={pick("subgroup_id")}
+                />
               </Field>
             )}
-            <Field label="Kind" className="bill-item__span2">
-              <select className="jb-assign" value={form.kind} onChange={set("kind")}>
-                {(choices?.kinds ?? [form.kind]).map((k) => (
-                  <option key={k} value={k}>
-                    {k.charAt(0).toUpperCase() + k.slice(1)}
-                  </option>
-                ))}
-              </select>
+            <Field label="Kind" className={consultation ? "bill-item__span4" : "bill-item__span2"}>
+              <Dropdown value={form.kind} options={kindOptions} onChange={pick("kind")} />
             </Field>
           </div>
 
@@ -278,14 +302,11 @@ export default function ItemDialog({
               />
             </Field>
             <Field label="Tax code" className="bill-item__span2">
-              <select className="jb-assign" value={form.tax_code_id} onChange={set("tax_code_id")}>
-                <option value="">No tax</option>
-                {taxOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              <Dropdown
+                value={form.tax_code_id}
+                options={[{ value: "", label: "No tax" }, ...taxOptions.map(choice)]}
+                onChange={pick("tax_code_id")}
+              />
             </Field>
             {priceChanged ? (
               <Field
@@ -304,14 +325,12 @@ export default function ItemDialog({
             ) : null}
           </div>
           <div className="bill-item__options">
-            <label className="fset__check">
-              <input
-                type="checkbox"
-                checked={form.allow_quantity}
-                onChange={set("allow_quantity")}
-              />
-              Quantity can be more than 1
-            </label>
+            <Option
+              label="Quantity can be more than 1"
+              hint="The counter can bill several of this item on one line. Leave Max quantity blank for no limit."
+              checked={form.allow_quantity}
+              onChange={pick("allow_quantity")}
+            />
             {form.allow_quantity ? (
               <Field label="Max quantity" className="bill-item__maxqty">
                 <input
@@ -325,38 +344,33 @@ export default function ItemDialog({
               </Field>
             ) : null}
             {form.tax_code_id ? (
-              <label className="fset__check">
-                <input
-                  type="checkbox"
-                  checked={form.price_includes_tax}
-                  onChange={set("price_includes_tax")}
-                />
-                Price includes tax
-              </label>
+              <Option
+                label="Price includes tax"
+                checked={form.price_includes_tax}
+                onChange={pick("price_includes_tax")}
+              />
             ) : null}
-            <label className="fset__check">
-              <input type="checkbox" checked={form.no_charge} onChange={setNoCharge} />
-              No charge (always billed at ₹0; a HealthRay bill price is never copied)
-            </label>
+            <Option
+              label="No charge"
+              hint="Always billed at ₹0; a HealthRay bill price is never copied."
+              checked={form.no_charge}
+              onChange={setNoCharge}
+            />
             {FIXED_PRICE_KINDS.includes(form.kind) || form.no_charge ? null : (
-              <label className="fset__check">
-                <input
-                  type="checkbox"
-                  checked={form.price_per_patient}
-                  onChange={set("price_per_patient")}
-                />
-                Price decided per patient (whoever adds it for a patient enters the price)
-              </label>
+              <Option
+                label="Price decided per patient"
+                hint="Whoever adds it for a patient enters the price."
+                checked={form.price_per_patient}
+                onChange={pick("price_per_patient")}
+              />
             )}
             {form.kind === "test" ? (
-              <label className="fset__check">
-                <input
-                  type="checkbox"
-                  checked={form.is_outsourced}
-                  onChange={set("is_outsourced")}
-                />
-                Outsourced test (sample is sent to an outside lab)
-              </label>
+              <Option
+                label="Outsourced test"
+                hint="The sample is sent to an outside lab."
+                checked={form.is_outsourced}
+                onChange={pick("is_outsourced")}
+              />
             ) : null}
           </div>
 
@@ -365,29 +379,24 @@ export default function ItemDialog({
               <h3 className="bill-item__section">Consultation</h3>
               <div className="bill-form">
                 <Field label="Consultant" className="bill-item__span2">
-                  <select className="jb-assign" value={form.doctor_id} onChange={set("doctor_id")}>
-                    <option value="">Hospital default (any consultant)</option>
-                    {consultants.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Dropdown
+                    value={form.doctor_id}
+                    options={[
+                      { value: "", label: "Hospital default (any consultant)" },
+                      ...consultants.map(choice),
+                    ]}
+                    onChange={pick("doctor_id")}
+                  />
                 </Field>
                 <Field label="Visit type" className="bill-item__span2">
-                  <select
-                    className="jb-assign"
+                  <Dropdown
                     value={form.visit_type}
-                    onChange={set("visit_type")}
-                    required
-                  >
-                    <option value="">Choose a visit type</option>
-                    {(choices?.visitTypes ?? []).map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Choose a visit type" },
+                      ...(choices?.visitTypes ?? []).map((v) => ({ value: v, label: v })),
+                    ]}
+                    onChange={pick("visit_type")}
+                  />
                 </Field>
                 {form.visit_type === "Follow Up" ? (
                   <Field
@@ -416,19 +425,11 @@ export default function ItemDialog({
                   hint="Links the bill line to the test the floor orders"
                   className="bill-item__span4"
                 >
-                  <select
-                    className="jb-assign"
+                  <Dropdown
                     value={form.test_catalog_id}
-                    onChange={set("test_catalog_id")}
-                    required
-                  >
-                    <option value="">Choose a test</option>
-                    {tests.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={[{ value: "", label: "Choose a test" }, ...tests.map(choice)]}
+                    onChange={pick("test_catalog_id")}
+                  />
                 </Field>
               </div>
               {editing && item.kind === "test" ? <AlsoBilledAs item={item} /> : null}

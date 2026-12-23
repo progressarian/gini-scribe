@@ -7,8 +7,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  gap: 4px 8px;
   margin: 12px 0;
 }
 
@@ -192,9 +191,8 @@
 .gf .arv-unmatched__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .gf .arv-unmatched__head h3 {
@@ -322,4 +320,13 @@
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.gf .arv-unmatched__head > .st-btn {
+  margin-left: auto;
+}
+
+.gf .arv-edit {
+  margin-left: 6px;
+  padding: 2px 8px;
 }

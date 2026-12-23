@@ -5,7 +5,7 @@ import { useAnalyzerSends, useSendOrderAgain } from "../../../queries/hooks/useL
 import { ORDER_SEND_PROBLEM, ORDER_SEND_STATUS } from "../../../../shared/labBridge";
 import { errorOf } from "../../billing/format";
 import AnalyzerFilters from "./AnalyzerFilters";
-import QueueSkeleton from "../QueueSkeleton";
+import LoadingRows from "../LoadingRows";
 import { istToday, time } from "./analyzerDisplay";
 
 const STATUS = {
@@ -79,10 +79,6 @@ export default function AnalyzerSendsView({ onToast }) {
 
   return (
     <section aria-label="Orders sent to machines">
-      <p className="op-intro">
-        Printing a label sends the tube&apos;s tests to its machine. Adding a test sends nothing
-        until the label is printed again.
-      </p>
       <AnalyzerFilters
         date={date}
         onDate={setDate}
@@ -100,7 +96,7 @@ export default function AnalyzerSendsView({ onToast }) {
         />
       </AnalyzerFilters>
       {isLoading ? (
-        <QueueSkeleton rows={4} label="Loading orders" />
+        <LoadingRows rows={4} label="Loading orders" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the orders.{" "}
@@ -177,7 +173,7 @@ export default function AnalyzerSendsView({ onToast }) {
       ) : null}
       <ConfirmModal
         open={Boolean(confirm)}
-        variant="primary"
+        variant="brand"
         title="Send this order again?"
         message={
           confirm ? (

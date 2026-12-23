@@ -55,11 +55,6 @@ export default function IgnoredCodes({ model }) {
 
   return (
     <div className="bill-stack">
-      <div className="fset__cardsub">
-        Values {model.name} sends that no Scribe test uses (research items, extra parameters). They
-        are dropped without review instead of waiting in the unmatched list. A code mapped to a test
-        cannot be ignored.
-      </div>
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>
       ) : isError ? (

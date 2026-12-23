@@ -513,3 +513,8 @@
   padding: 0;
   background: none;
 }
+
+.bill-rule-move .doc-dd__label {
+  flex: 1;
+  font-weight: 500;
+}

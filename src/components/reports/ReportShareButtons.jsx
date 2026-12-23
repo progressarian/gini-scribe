@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link2, MessageCircle } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import "./ReportShareButtons.css";
@@ -53,10 +54,10 @@ export default function ReportShareButtons({ documentId, className = "" }) {
   return (
     <span className={`rsb ${className}`.trim()} role="group" aria-label="Share report with patient">
       <button type="button" className="rsb__btn" onClick={copy} disabled={busy}>
-        🔗 Copy link
+        <Link2 size={14} aria-hidden="true" /> Copy link
       </button>
       <button type="button" className="rsb__btn rsb__btn--wa" onClick={whatsapp} disabled={busy}>
-        WhatsApp
+        <MessageCircle size={14} aria-hidden="true" /> WhatsApp
       </button>
     </span>
   );

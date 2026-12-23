@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import usePrintBlob from "../../hooks/usePrintBlob";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
@@ -140,10 +141,10 @@ export default function LabelSettingsCard({ settings }) {
     <form className="flow-card lbl-lay" aria-label="Label layout" onSubmit={submit} noValidate>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Label layout</h2>
-      </div>
-      <div className="fset__cardsub">
-        What is printed on each tube sticker. Match the size to the label roll in the thermal
-        printer.
+        <InfoTip label="label layout">
+          What is printed on each tube sticker. Match the size to the label roll in the thermal
+          printer.
+        </InfoTip>
       </div>
       <div className="lbl-lay__cols">
         <div className="lbl-lay__main">
@@ -242,7 +243,12 @@ export default function LabelSettingsCard({ settings }) {
           </fieldset>
         </div>
         <section className="lbl-lay__preview" aria-label="Preview">
-          <h3>Preview</h3>
+          <div className="info-tip-row">
+            <h3>Preview</h3>
+            <InfoTip label="the sample patient">
+              The preview uses a sample patient, not real data.
+            </InfoTip>
+          </div>
           {preview.error ? (
             <p className="bill-dialog__error" role="alert">
               {preview.error}
@@ -282,7 +288,6 @@ export default function LabelSettingsCard({ settings }) {
               Print a test label
             </button>
           </div>
-          <p className="fset__hint">The preview uses a sample patient, not real data.</p>
         </section>
       </div>
       {error ? (

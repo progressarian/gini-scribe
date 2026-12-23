@@ -11,6 +11,12 @@
   font-weight: 700;
   color: #0e2240;
 }
+.priv__titlerow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+}
 .priv__note {
   margin: 8px 0 16px;
   font-size: 13px;
@@ -42,7 +48,7 @@
 .priv__input:focus-visible,
 .priv__match:focus-visible,
 .priv__scroll:focus-visible {
-  outline: 2px solid #009e8c;
+  outline: 2px solid var(--ftl, #009e8c);
   outline-offset: 1px;
 }
 .priv__scroll {
@@ -154,4 +160,18 @@
     min-height: 44px;
     font-size: 16px;
   }
+}
+
+.priv__dd .doc-dd__btn {
+  width: 100%;
+  min-height: 36px;
+  border-width: 1px;
+  border-radius: 6px;
+}
+
+.priv__filters.bill-ui {
+  align-items: center;
+}
+.priv__filters .bfilter__box .fset__field {
+  flex: none;
 }

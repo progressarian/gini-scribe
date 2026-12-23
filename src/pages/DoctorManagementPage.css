@@ -1844,3 +1844,94 @@ button.docmgmt-gridcell[aria-pressed="true"] {
   color: var(--dm-primary-ink);
   font-weight: 600;
 }
+
+.docmgmt-form-actions .info-tip {
+  flex: none;
+}
+.docmgmt div.info-tip-row,
+.docmgmt-modal div.info-tip-row {
+  display: flex;
+  margin-bottom: 8px;
+}
+.docmgmt .info-tip-row > :is(h2, h3),
+.docmgmt-modal .info-tip-row > :is(h2, h3) {
+  margin-bottom: 0;
+}
+.docmgmt-head div.info-tip-row,
+.docmgmt-sectionhead div.info-tip-row,
+.docmgmt-dayhead div.info-tip-row,
+.docmgmt-setting-text div.info-tip-row {
+  margin-bottom: 0;
+}
+.docmgmt-field .info-tip,
+.docmgmt-stat .info-tip,
+.docmgmt-hoursday .info-tip {
+  margin: -4px 0;
+}
+.docmgmt-dd .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--dm-border-strong);
+  border-radius: var(--dm-radius);
+  background: var(--dm-surface);
+  color: var(--dm-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.docmgmt-dd .doc-dd__btn:focus-visible,
+.docmgmt-dd .doc-dd__btn[aria-expanded="true"] {
+  border-color: var(--dm-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--dm-primary-soft);
+}
+.docmgmt-dd .doc-dd__btn[aria-invalid="true"] {
+  border-color: var(--dm-danger);
+}
+.docmgmt-setting-control .docmgmt-dd {
+  width: 260px;
+}
+.docmgmt-ddfield {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.docmgmt-ddfield .docmgmt-dd {
+  min-width: 240px;
+}
+.docmgmt-copyfrom .docmgmt-dd {
+  min-width: 240px;
+}
+.docmgmt-dayhead .docmgmt-dd {
+  min-width: 220px;
+}
+.docmgmt-window .docmgmt-dd {
+  min-width: 180px;
+}
+.docmgmt-list .docmgmt-dd {
+  min-width: 200px;
+}
+.docmgmt-hourstable .docmgmt-dd {
+  min-width: 96px;
+}
+.docmgmt-hourstable .docmgmt-dd .doc-dd__btn {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .docmgmt-setting-control .docmgmt-dd {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .docmgmt-timeoff-form .docmgmt-form .docmgmt-ddfield,
+  .docmgmt-ddfield .docmgmt-dd {
+    width: 100%;
+  }
+}

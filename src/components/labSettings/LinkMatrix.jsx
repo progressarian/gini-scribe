@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import SearchBox from "../ui/SearchBox";
+import InfoTip from "../ui/InfoTip.jsx";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
 import "../labLabels/labLabels.css";
@@ -99,11 +100,11 @@ export default function LinkMatrix({
     <section className="flow-card bill-stack" aria-label={title}>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">{title}</h2>
+        {hint ? <InfoTip label={title.toLowerCase()}>{hint}</InfoTip> : null}
         <span className="fset__count">
           {rows.length} {rows.length === 1 ? noun : `${noun}s`} · {missing} without a {linkNoun}
         </span>
       </div>
-      {hint ? <p className="fset__cardsub">{hint}</p> : null}
       <div className="lbl-set__filters">
         <SearchBox
           value={search}

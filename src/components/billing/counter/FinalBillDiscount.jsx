@@ -159,7 +159,7 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
       <ConfirmModal
         open={Boolean(checked)}
         title="Give this discount?"
-        variant="primary"
+        variant="brand"
         confirmLabel={give.isPending ? "Giving discount…" : "Give discount"}
         busy={give.isPending}
         error={error}

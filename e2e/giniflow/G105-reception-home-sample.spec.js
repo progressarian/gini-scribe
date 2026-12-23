@@ -3,6 +3,7 @@ import { getPool, one, query } from "../helpers/db.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { USERS } from "../fixtures/data.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 
@@ -66,6 +67,24 @@ async function openArrivals(page) {
 
 const saveDirect = (visitId, body) => records.saveHomeSample(visitId, body, desk, db);
 
+const shownTime = (clock) => {
+  const [hour, minute] = clock.split(":");
+  const h = Number(hour);
+  return `${String(h % 12 || 12).padStart(2, "0")}:${minute} ${h < 12 ? "AM" : "PM"}`;
+};
+
+async function pickTime(page, scope, clock) {
+  const [hour, minute] = clock.split(":");
+  await scope.getByRole("button", { name: /^Time \(optional\)/ }).click();
+  const picker = page.getByRole("dialog", { name: "Time (optional)" });
+  await picker.getByRole("listbox", { name: "Hours" }).getByRole("option", { name: hour }).click();
+  await picker
+    .getByRole("listbox", { name: "Minutes" })
+    .getByRole("option", { name: minute })
+    .click();
+  await picker.getByRole("button", { name: "Done" }).click();
+}
+
 test.describe.serial("G105 reception records the home sample", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
@@ -100,16 +119,19 @@ test.describe.serial("G105 reception records the home sample", () => {
     const time = pastClock();
     await openArrivals(page);
     await rowOf(page, made.name).getByRole("button", { name: "🏠 Home sample" }).click();
-    const dialog = page.getByRole("dialog", { name: `🏠 Home sample — ${made.name}` });
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ hasText: "Home sample" })
+      .filter({ hasText: made.name });
     await dialog.getByRole("radio", { name: "Collected at home" }).check();
-    await dialog.getByLabel("Time (optional)").fill(time);
-    await dialog.getByLabel("Collected by (required)").selectOption("Harwinder");
+    await pickTime(page, dialog, time);
+    await pickOption(dialog, "Collected by (required)", "Harwinder");
     await dialog.getByRole("radio", { name: "Paid at home" }).check();
     await dialog.getByLabel("Amount in ₹ (required)").fill("1260");
-    await dialog.getByLabel("Mode (required)").selectOption("cash");
+    await pickOption(dialog, "Mode (required)", "Cash");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(`🏠 Home sample saved for ${made.name}`)).toBeVisible();
+    await expect(page.getByText(`Home sample saved for ${made.name}`)).toBeVisible();
 
     const line = rowOf(page, made.name).getByLabel("Home collection");
     await expect(line).toContainText(`Sample: Collected at home ${time} (Harwinder)`);
@@ -229,7 +251,10 @@ test.describe.serial("G105 reception records the home sample", () => {
     const made = await homeVisit("HsNot");
     await openArrivals(page);
     await rowOf(page, made.name).getByRole("button", { name: "🏠 Home sample" }).click();
-    const dialog = page.getByRole("dialog", { name: `🏠 Home sample — ${made.name}` });
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ hasText: "Home sample" })
+      .filter({ hasText: made.name });
     await dialog.getByRole("radio", { name: "Collected at home" }).check();
     await expect(dialog.getByRole("group", { name: "Payment" })).toBeVisible();
     await dialog.getByRole("radio", { name: /^Not collected/ }).check();
@@ -264,11 +289,14 @@ test.describe.serial("G105 reception records the home sample", () => {
     await expect(row.locator(".badge.b-amb", { hasText: "Payment pending" })).toBeVisible();
 
     await row.getByRole("button", { name: "🏠 Home sample" }).click();
-    const dialog = page.getByRole("dialog", { name: `🏠 Home sample — ${made.name}` });
-    await expect(dialog.getByLabel("Time (optional)")).toHaveValue(time);
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ hasText: "Home sample" })
+      .filter({ hasText: made.name });
+    await expect(dialog.getByLabel("Time (optional)")).toContainText(shownTime(time));
     await dialog.getByRole("radio", { name: "Paid at home" }).check();
     await dialog.getByLabel("Amount in ₹ (required)").fill("900");
-    await dialog.getByLabel("Mode (required)").selectOption("upi");
+    await pickOption(dialog, "Mode (required)", "UPI");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
     await expect(row.locator(".badge.b-amb", { hasText: "Payment pending" })).toHaveCount(0);
@@ -355,20 +383,19 @@ test.describe.serial("G105 reception records the home sample", () => {
 
     await openArrivals(page);
     await rowOf(page, made.name).getByRole("button", { name: "🏠 Home sample" }).click();
-    const dialog = page.getByRole("dialog", { name: `🏠 Home sample — ${made.name}` });
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ hasText: "Home sample" })
+      .filter({ hasText: made.name });
     await dialog.getByRole("radio", { name: "Collected at home" }).check();
     await dialog.getByRole("radio", { name: "Paid at home" }).check();
     await dialog.getByLabel("Amount in ₹ (required)").fill("0");
     await dialog.getByRole("button", { name: "Save" }).click();
-    await expect(dialog.getByText("Choose who collected it: Harwinder or Pratham")).toBeVisible();
+    await expect(dialog.getByLabel("Collected by (required)")).toContainText("Harwinder");
     await expect(
       dialog.getByText("Enter the amount in whole rupees, from ₹1 to ₹1,00,000"),
     ).toBeVisible();
-    await expect(dialog.getByText("Choose how the patient paid")).toBeVisible();
-    await expect(dialog.getByLabel("Collected by (required)")).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
+    await expect(dialog.getByLabel("Mode (required)")).toContainText("Cash");
     expect(await savedRows(made.visit)).toHaveLength(0);
   });
 
@@ -446,7 +473,10 @@ test.describe.serial("G105 reception records the home sample", () => {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       ).toBe(true);
       await row.getByRole("button", { name: "🏠 Home sample" }).click();
-      const dialog = page.getByRole("dialog", { name: `🏠 Home sample — ${made.name}` });
+      const dialog = page
+        .getByRole("dialog")
+        .filter({ hasText: "Home sample" })
+        .filter({ hasText: made.name });
       await expect(dialog.getByRole("radio", { name: "Collected at home" })).toBeFocused();
       const box = await dialog.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0);

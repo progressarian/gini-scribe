@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import LoadingRows from "../LoadingRows";
 import BillDialogLayer from "../../billing/BillDialogLayer";
 import useDialog from "../../billing/useDialog";
 import { useHomePlanHistory } from "../../../queries/hooks/useGiniflowLab";
@@ -134,7 +135,7 @@ export function HistoryDialog({ row, onClose }) {
     >
       <Who row={row} />
       {isLoading ? (
-        <p className="hp-dialog__note">Loading history…</p>
+        <LoadingRows type="lines" label="Loading history" />
       ) : isError ? (
         <p className="bill-dialog__error" role="alert">
           Unable to load the history.{" "}

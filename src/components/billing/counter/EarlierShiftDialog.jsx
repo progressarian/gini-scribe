@@ -109,7 +109,7 @@ export default function EarlierShiftDialog({ shift, onContinue, onCancel }) {
       <ConfirmModal
         open
         title="Count the cash and close the shift"
-        variant="primary"
+        variant="brand"
         confirmLabel={count.pending ? "Closing…" : "Close the shift"}
         cancelLabel="Back"
         confirmDisabled={!count.canClose}
@@ -173,7 +173,7 @@ export default function EarlierShiftDialog({ shift, onContinue, onCancel }) {
     <ConfirmModal
       open
       title="Close yesterday's shift first"
-      variant="primary"
+      variant="brand"
       confirmLabel="Close shift and continue"
       cancelLabel="Not now"
       secondaryLabel={skip.isPending ? "Carrying on…" : "Skip for now"}

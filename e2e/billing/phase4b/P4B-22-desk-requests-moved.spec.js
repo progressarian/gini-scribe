@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../../helpers/db.mjs";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
@@ -311,7 +312,7 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
     await expect(menuItem(page)).toContainText(String(after));
     await expect(waitingTable(page).getByRole("row").filter({ hasText: WANTED })).toHaveCount(0);
     await page.getByRole("button", { name: /^Filters/ }).click();
-    await page.getByLabel("Status", { exact: true }).selectOption("all");
+    await pickOption(page, "Status", "All");
     const answered = waitingTable(page).getByRole("row").filter({ hasText: WANTED });
     await expect(answered).toContainText("Rejected");
     await expect(answered.getByRole("button", { name: /^Reject request for/ })).toHaveCount(0);

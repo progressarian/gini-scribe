@@ -590,6 +590,7 @@ const slotCapFields = {
   capFollowup: capField,
   capWalkin: capField,
   capWithin3: capField,
+  capApp: capField,
 };
 
 export const openSundaySchema = z
@@ -625,6 +626,7 @@ export const slotTemplateSchema = z.object({
           capFollowup: z.number().int().min(0).max(99).nullable().optional(),
           capWalkin: z.number().int().min(0).max(99).nullable().optional(),
           capWithin3: z.number().int().min(0).max(99).nullable().optional(),
+          capApp: capField,
         }),
       )
       .max(28),
@@ -858,6 +860,10 @@ export const giniflowStationQuerySchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
     .optional(),
+});
+
+export const labPatientSearchSchema = z.object({
+  q: z.string().trim().min(3, "Type at least 3 characters").max(60),
 });
 
 const HOME_REPORT_DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "dates must be YYYY-MM-DD");
@@ -2486,6 +2492,12 @@ export const appServiceRequestSchema = z.strictObject({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date")
     .nullish(),
+});
+
+export const appSelfBookingSchema = z.strictObject({
+  doctor_id: z.number().int().positive(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
+  time_slot: z.string().trim().min(1).max(20),
 });
 
 export const appServiceDateSchema = z.strictObject({

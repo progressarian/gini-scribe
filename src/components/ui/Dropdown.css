@@ -36,7 +36,7 @@
 
 .doc-dd__btn:focus {
   outline: none;
-  border-color: #2563eb;
+  border-color: var(--dd-accent, #2563eb);
 }
 
 .doc-dd__label {
@@ -138,7 +138,7 @@
 }
 
 .doc-dd__item:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--dd-accent, #2563eb);
   outline-offset: -2px;
 }
 
@@ -149,14 +149,14 @@
 }
 
 .doc-dd__item--active {
-  background: #2563eb;
+  background: var(--dd-accent, #2563eb);
   color: #fff;
   font-weight: 600;
 }
 
 .doc-dd__item--active:hover,
 .doc-dd__item--active:focus-visible {
-  background: #1d4ed8;
+  background: var(--dd-accent-d, #1d4ed8);
 }
 
 .doc-dd__btn:disabled {

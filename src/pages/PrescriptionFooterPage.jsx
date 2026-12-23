@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../services/api.js";
 import { toast } from "../stores/uiStore.js";
+import InfoTip from "../components/ui/InfoTip.jsx";
 import {
   useRxParameterDefaults,
   useSaveRxParameterDefaults,
@@ -161,10 +162,6 @@ function LayoutEditor({ layout }) {
             onHospital={changePart("hospital")}
             onHeader={changePart("header")}
           />
-          <p className="rxf__hint">
-            This layout is used for printing here and in the patient app. HealthRay prescriptions
-            and copies issued before layout updates were supported keep their original look.
-          </p>
         </section>
 
         <div className="rxf__actions">
@@ -182,6 +179,10 @@ function LayoutEditor({ layout }) {
           <span className="rxf__note" aria-live="polite">
             {dirty ? "You have unsaved changes." : "All changes saved."}
           </span>
+          <InfoTip label="where this layout is used">
+            This layout is used for printing here and in the patient app. HealthRay prescriptions
+            and copies issued before layout updates were supported keep their original look.
+          </InfoTip>
         </div>
       </form>
       <RxPreview layout={preview} />

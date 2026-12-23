@@ -7,6 +7,7 @@ import { requestErrorOf, rupees } from "./format";
 import AppDialog, { AppField } from "./AppDialog";
 import DiscountItemPicker from "./DiscountItemPicker";
 import Dropdown from "../ui/Dropdown";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 
 export const PLAN_LABEL = {
@@ -254,9 +255,9 @@ export default function AppServiceOptionForm({ service, option, parentId, groups
       </AppField>
 
       <div className="app-dialog__switch">
-        <div>
+        <div className="info-tip-row">
           <strong>Show in the app</strong>
-          <span>Patients can pick this when they book.</span>
+          <InfoTip label="showing it in the app">Patients can pick this when they book.</InfoTip>
         </div>
         <ToggleSwitch
           checked={form.is_active}

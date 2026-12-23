@@ -369,9 +369,9 @@ test.describe.serial("LB07 Sysmex XN-330 end to end", () => {
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
     const tube = page.getByRole("region", { name: `Tube ${ids.accession} for ${patient.name}` });
-    await expect(
-      tube.getByRole("list", { name: `Analyzer warnings for tube ${ids.accession}` }),
-    ).toContainText("WBC Abn Scattergram");
+    await expect(tube.getByRole("list", { name: `Notes for tube ${ids.accession}` })).toContainText(
+      "WBC Abn Scattergram",
+    );
     await expect(tube.getByRole("row", { name: /LB07 Platelets/ })).toContainText(
       "Low reliability",
     );

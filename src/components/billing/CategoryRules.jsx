@@ -8,9 +8,16 @@ import {
   useUpdateBillingCategoryRule,
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../ui/InfoTip.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 import { digitsTyped, errorOf } from "./format";
 
 const MODE_LABEL = { suggest: "Suggest — the desk confirms", auto: "Automatic" };
+const GENDER_OPTIONS = [
+  { value: "", label: "Any" },
+  ...GENDERS.map((g) => ({ value: g, label: g })),
+];
+const MODE_OPTIONS = CATEGORY_RULE_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] ?? m }));
 const EMPTY = {
   name: "",
   min_age: "",
@@ -57,7 +64,9 @@ function Field({ label, narrow, hint, children }) {
   const id = useId();
   return (
     <div className={`fset__field${narrow ? " fset__field--narrow" : ""}`}>
-      <label htmlFor={id}>{label}</label>
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
       {children(id)}
       {hint ? <small className="flow-muted">{hint}</small> : null}
     </div>
@@ -79,6 +88,7 @@ function RuleForm({ schemeCode, rule, onDone }) {
             ? digitsTyped(e.target.value)
             : e.target.value,
     });
+  const pick = (key) => (value) => setForm({ ...form, [key]: value });
 
   const submit = async (e) => {
     e.preventDefault();
@@ -150,25 +160,17 @@ function RuleForm({ schemeCode, rule, onDone }) {
         </Field>
         <Field label="Gender">
           {(id) => (
-            <select id={id} className="jb-assign" value={form.gender} onChange={set("gender")}>
-              <option value="">Any</option>
-              {GENDERS.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              id={id}
+              value={form.gender}
+              options={GENDER_OPTIONS}
+              onChange={pick("gender")}
+            />
           )}
         </Field>
         <Field label="How it applies">
           {(id) => (
-            <select id={id} className="jb-assign" value={form.mode} onChange={set("mode")}>
-              {CATEGORY_RULE_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {MODE_LABEL[m] ?? m}
-                </option>
-              ))}
-            </select>
+            <Dropdown id={id} value={form.mode} options={MODE_OPTIONS} onChange={pick("mode")} />
           )}
         </Field>
         <Field label="Priority" narrow hint="Smaller is checked first">
@@ -307,22 +309,18 @@ function MoveRule({ rule, targets }) {
   return (
     <li className="bill-rule-move">
       <span>{rule.name}</span>
-      <label htmlFor={id} className="bill-visually-hidden">
+      <label id={`${id}-label`} htmlFor={id} className="bill-visually-hidden">
         Move {rule.name} to
       </label>
-      <select
+      <Dropdown
         id={id}
-        className="jb-assign"
         value={target}
-        onChange={(e) => setTarget(e.target.value)}
-      >
-        <option value="">Move to…</option>
-        {targets.map((t) => (
-          <option key={t.code} value={t.code}>
-            {t.label}
-          </option>
-        ))}
-      </select>
+        options={[
+          { value: "", label: "Move to…" },
+          ...targets.map((t) => ({ value: t.code, label: t.label })),
+        ]}
+        onChange={setTarget}
+      />
       <button
         type="button"
         className="flow-btn flow-btn-primary flow-btn-mini"
@@ -351,10 +349,10 @@ export default function CategoryRules({ category }) {
     <section className="flow-card" aria-label={`Who belongs to ${name}`}>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Who belongs</h2>
+        <InfoTip label="who belongs">
+          Rules the Billing Counter uses to suggest (or set) {name} for a patient.
+        </InfoTip>
         <span className="fset__count">{rules.length}</span>
-      </div>
-      <div className="fset__cardsub">
-        Rules the Billing Counter uses to suggest (or set) {name} for a patient.
       </div>
       <p className="fset__hint">
         When a patient matches more than one rule, the one with the smaller priority number is used;

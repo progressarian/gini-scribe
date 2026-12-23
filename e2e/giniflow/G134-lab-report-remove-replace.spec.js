@@ -138,6 +138,23 @@ test.describe.serial("G134 a wrongly uploaded lab report can be removed", () => 
     expect((await orderRow()).sample_status).toBe("uploaded");
   });
 
+  test("6b. a file that is not a report is refused, even when it is named like one", async () => {
+    const before = await orderRow();
+    const bench = await apiAs("lab_admin");
+    const res = await bench.post(`/api/giniflow/stations/lab/${orderId}/report`, {
+      data: {
+        base64: Buffer.from("just some notes").toString("base64"),
+        fileName: "right.pdf",
+        mediaType: "application/pdf",
+        replace: true,
+      },
+    });
+    await bench.dispose();
+    expect(res.status()).toBe(415);
+    expect((await res.json()).error).toContain("not a PDF, DOCX, JPG or PNG");
+    expect((await orderRow()).report_file_url).toBe(before.report_file_url);
+  });
+
   test("7. the bench removes it from the order pane after a named confirmation", async ({
     page,
   }) => {
@@ -147,6 +164,7 @@ test.describe.serial("G134 a wrongly uploaded lab report can be removed", () => 
     await page.getByText(name).first().click();
     const pane = page.getByRole("dialog", { name: "Lab order" });
     await expect(pane.getByRole("button", { name: /Replace report/ })).toBeVisible();
+    await expect(pane.getByLabel("Lab report file")).toHaveCount(0);
     await pane.getByRole("button", { name: /Remove report/ }).click();
 
     const confirm = page.getByRole("dialog", { name: "" }).filter({

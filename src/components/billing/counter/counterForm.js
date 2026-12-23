@@ -1,4 +1,9 @@
-import { DEPOSIT_MODE, UPI_APPS } from "../../../../shared/billingVocab.js";
+import {
+  DEFAULT_UPI_APP,
+  DEPOSIT_MODE,
+  UPI_APPS,
+  UPI_MODE,
+} from "../../../../shared/billingVocab.js";
 import { PAY_LATER_MODE, TAKE_MODE_LABEL } from "./lineText";
 
 export const BILL_FORM_PREFIX = "billing.counter.form.";
@@ -9,7 +14,12 @@ export const SHIFT_FORM_PREFIX = "billing.counter.shift.";
 
 export const shiftFormKey = (userId) => (userId ? `${SHIFT_FORM_PREFIX}${userId}` : null);
 
-export const emptyPaymentRow = () => ({ mode: "", amount: "", reference: "", upiApp: "" });
+export const emptyPaymentRow = () => ({
+  mode: UPI_MODE,
+  amount: "",
+  reference: "",
+  upiApp: DEFAULT_UPI_APP,
+});
 
 const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -24,8 +34,7 @@ const text = (max) => ({ blank: "", valid: (value) => isText(value, max) });
 
 const isPaymentRow = (row) =>
   isObject(row) &&
-  (row.mode === "" ||
-    Object.hasOwn(TAKE_MODE_LABEL, row.mode) ||
+  (Object.hasOwn(TAKE_MODE_LABEL, row.mode) ||
     row.mode === DEPOSIT_MODE ||
     row.mode === PAY_LATER_MODE) &&
   (row.upiApp === undefined || row.upiApp === "" || UPI_APPS.includes(row.upiApp)) &&

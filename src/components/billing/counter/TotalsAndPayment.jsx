@@ -1,9 +1,7 @@
 import { useId, useState } from "react";
 import { CreditCard, Plus, X } from "lucide-react";
-import ConfirmModal from "../../ui/ConfirmModal";
 import {
   useBillPayments,
-  useClearInHealthray,
   useCurrentShift,
   useDeposit,
   useDeskSettings,
@@ -12,13 +10,13 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { DEFAULT_UPI_APP, DEPOSIT_MODE, HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
+import InfoTip from "../../ui/InfoTip";
 import {
   HEALTHRAY_LABEL,
   needsUpiApp,
   PAY_LATER_LABEL,
   PAY_LATER_MODE,
   TAKE_MODE_LABEL,
-  takenModeText,
 } from "./lineText";
 import { balanceOf, finaliseBlockers, payLaterAllowed } from "./finaliseChecks";
 import { emptyPaymentRow } from "./counterForm";
@@ -28,7 +26,6 @@ import { announcePaid } from "./paidSignal";
 import { useMakeFinal } from "./useMakeFinal";
 import { SavedOpenShiftForm } from "./OpenShiftForm";
 import PdfViewer from "./PdfViewer";
-import PaidModeFields, { paidModeBody, paidModeProblem } from "./PaidModeFields";
 import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
 import { longDay } from "./CounterDate";
 import { CounterSelectField } from "./CounterSelect";
@@ -43,36 +40,10 @@ const NO_REFERENCE = ["cash", DEPOSIT_MODE, PAY_LATER_MODE];
 
 const toRupees = (paise) => (Math.max(0, paise) / 100).toFixed(2).replace(/\.00$/, "");
 
-const NO_PAID_MODE = { mode: "", upiApp: "", reference: "" };
-
 const REFERENCE_HINT = {
   card: "e.g. last 4 digits or slip no.",
   upi: "e.g. UPI transaction ID",
 };
-
-const hrPart = (amount = "") => ({ ...NO_PAID_MODE, amount });
-
-const hrPartProblem = (parts, balance) => {
-  if (parts.length === 1) return paidModeProblem(parts[0]);
-  for (const [index, part] of parts.entries()) {
-    if (paiseOf(part.amount) <= 0) return `Enter the amount for part ${index + 1}.`;
-    const problem = paidModeProblem(part);
-    if (problem) return `Part ${index + 1}: ${problem}`;
-  }
-  const entered = parts.reduce((sum, part) => sum + paiseOf(part.amount), 0);
-  return entered === balance
-    ? null
-    : `The parts add up to ${fromPaise(entered)} — they must add up to ${fromPaise(balance)}.`;
-};
-
-const hrPaidText = (parts) =>
-  parts.length === 1
-    ? `by ${takenModeText(parts[0].mode, parts[0].upiApp)}`
-    : `— ${parts
-        .map(
-          (part) => `${fromPaise(paiseOf(part.amount))} ${takenModeText(part.mode, part.upiApp)}`,
-        )
-        .join(" + ")}`;
 
 const healthrayPaidOf = (payments) =>
   (payments || [])
@@ -81,7 +52,6 @@ const healthrayPaidOf = (payments) =>
 
 export default function TotalsAndPayment({
   bill,
-  patient,
   onBill,
   schemes,
   payLater,
@@ -100,13 +70,9 @@ export default function TotalsAndPayment({
   const { data: deposit } = useDeposit(bill.patient_id);
   const depositAvailable = deposit?.available ?? 0;
   const take = useTakePayments();
-  const clear = useClearInHealthray();
   const shiftCheck = useEarlierShiftCheck();
   const reread = useRereadBill();
   const final = useMakeFinal({ onBill, onPricesChanged, form, onFinal });
-  const [confirming, setConfirming] = useState(false);
-  const [clearError, setClearError] = useState(null);
-  const [hrParts, setHrParts] = useState([hrPart()]);
   const rows = form.value.rows;
   const setRows = (next) => form.set("rows", next);
   const modeId = useId();
@@ -115,10 +81,6 @@ export default function TotalsAndPayment({
   const [capped, setCapped] = useState(null);
 
   const balance = balanceOf(bill);
-  const hrProblem = hrPartProblem(hrParts, balance);
-  const hrEntered = hrParts.reduce((sum, part) => sum + paiseOf(part.amount), 0);
-  const changeHrPart = (index, next) =>
-    setHrParts(hrParts.map((part, at) => (at === index ? next : part)));
   const isLaterRow = (row) => row.mode === PAY_LATER_MODE;
   const entered = rows.reduce((sum, row) => (isLaterRow(row) ? sum : sum + paiseOf(row.amount)), 0);
   const deferred = rows.reduce(
@@ -287,59 +249,7 @@ export default function TotalsAndPayment({
     }
   };
 
-  const clearInHealthray = async () => {
-    setClearError(null);
-    setError(null);
-    setNote(null);
-    try {
-      const cleared = await clear.mutateAsync({
-        billId: bill.id,
-        visitId: bill.visit_id,
-        version: bill.version,
-        ...(hrParts.length === 1
-          ? paidModeBody(hrParts[0])
-          : {
-              splits: hrParts.map((part) => ({
-                ...paidModeBody(part),
-                amount: part.amount.trim(),
-              })),
-            }),
-      });
-      onBill(cleared);
-      form.drop("rows", "payLater");
-      setCapped(null);
-      setConfirming(false);
-      const paidBy = hrPaidText(hrParts);
-      setNote(
-        cleared.status === "final" && bill.status === "draft"
-          ? `Marked ${fromPaise(balance)} as paid in HealthRay ${paidBy}. Bill ${cleared.bill_no} made final.`
-          : `Marked ${fromPaise(balance)} as paid in HealthRay ${paidBy}.`,
-      );
-      announcePaid(bill.id);
-    } catch (e) {
-      if (e?.paymentTaken) {
-        form.drop("rows", "payLater");
-        setConfirming(false);
-        setError(
-          "The bill was marked paid in HealthRay, but it could not be read back — press Save draft to see it.",
-        );
-        return;
-      }
-      setClearError(errorOf(e, "This bill could not be marked as paid in HealthRay"));
-      if (e?.response?.data?.version) {
-        try {
-          onBill(await reread.mutateAsync({ billId: bill.id }));
-        } catch {
-          setClearError("This bill changed and could not be read again — open it again");
-        }
-      }
-    }
-  };
-
   const healthrayPaid = healthrayPaidOf(billPayments);
-  const clearable =
-    bill.bill_type !== "credit_note" && (bill.status === "draft" || bill.status === "final");
-
   const shown = (label, amount, key, tone) => (amount ? total(label, amount, key, tone) : null);
   const total = (label, amount, key, tone = "") => (
     <tr key={key} className={tone ? `bc-t bc-t--${tone}` : "bc-t"}>
@@ -409,13 +319,15 @@ export default function TotalsAndPayment({
 
       {bill.status !== "cancelled" && balance > 0 && (
         <div className="bc-card bc-pay__take">
-          <h3 className="bc-card__heading">Payment</h3>
-          {shiftReminder(shift) === "earlier" && (
-            <div className="bc-hint" role="status">
-              Your shift has been open since an earlier day — close it on the Shift tab and open
-              today&apos;s, so each day&apos;s cash is handed over on its own.
-            </div>
-          )}
+          <h3 className="bc-card__heading bc-pay__heading">
+            Payment
+            {shiftReminder(shift) === "earlier" && (
+              <InfoTip label="your shift">
+                Your shift has been open since an earlier day — close it on the Shift tab and open
+                today&apos;s, so each day&apos;s cash is handed over on its own.
+              </InfoTip>
+            )}
+          </h3>
           {shiftClosed && (
             <div className="bc-pay__warn" role="group" aria-label="Open a shift">
               <p>No shift is open, so cash can&apos;t be taken yet. Open one here to carry on.</p>
@@ -631,21 +543,6 @@ export default function TotalsAndPayment({
             )}
           </div>
 
-          {clearable && (
-            <button
-              type="button"
-              className="bc-pay__hr"
-              disabled={busy || clear.isPending || opening}
-              onClick={shiftCheck.guard(() => {
-                setClearError(null);
-                setHrParts([hrPart()]);
-                setConfirming(true);
-              })}
-            >
-              {HEALTHRAY_LABEL}
-            </button>
-          )}
-
           {laterOffered && !hasLaterRow && (
             <label className="bc-pay__later">
               <input
@@ -671,116 +568,6 @@ export default function TotalsAndPayment({
       <PdfViewer pdf={final.printing} onClose={final.closePrinting} />
 
       {shiftCheck.dialog}
-
-      <ConfirmModal
-        open={confirming}
-        title="Mark as paid in HealthRay?"
-        variant="primary"
-        confirmLabel={clear.isPending ? "Marking…" : `Mark ${fromPaise(balance)} paid`}
-        cancelLabel="Cancel"
-        busy={clear.isPending}
-        confirmDisabled={!!hrProblem}
-        error={clearError}
-        message={
-          <div className="bc-hr-confirm">
-            <dl className="bc-hr-confirm__facts">
-              <div>
-                <dt>Patient</dt>
-                <dd>
-                  {patient?.name || "—"}
-                  {patient?.fileNo ? ` · ${patient.fileNo}` : ""}
-                </dd>
-              </div>
-              <div>
-                <dt>Bill</dt>
-                <dd>{bill.bill_no || "Draft"}</dd>
-              </div>
-              <div>
-                <dt>Amount</dt>
-                <dd>{fromPaise(balance)}</dd>
-              </div>
-            </dl>
-            {hrParts.map((part, index) => (
-              <div className="bc-hr-confirm__part" key={index}>
-                {hrParts.length > 1 && (
-                  <div className="bc-hr-confirm__parthead">
-                    <span>Part {index + 1}</span>
-                    <button
-                      type="button"
-                      className="bc-hr-confirm__remove"
-                      aria-label={`Remove part ${index + 1}`}
-                      title="Remove"
-                      disabled={clear.isPending}
-                      onClick={() => {
-                        const left = hrParts.filter((_, at) => at !== index);
-                        setHrParts(left.length === 1 ? [{ ...left[0], amount: "" }] : left);
-                      }}
-                    >
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-                <div className="bc-hr-confirm__mode">
-                  <PaidModeFields
-                    label={hrParts.length > 1 ? "Mode" : "How did the patient pay in HealthRay?"}
-                    placeholder="Choose mode"
-                    value={part}
-                    onChange={(next) => changeHrPart(index, next)}
-                  />
-                  {hrParts.length > 1 && (
-                    <label className="bc-field">
-                      <span className="bc-field__lbl">Amount</span>
-                      <input
-                        className="bc-field__in"
-                        inputMode="decimal"
-                        placeholder="₹"
-                        value={part.amount}
-                        aria-invalid={paiseOf(part.amount) <= 0 ? true : undefined}
-                        onChange={(e) =>
-                          changeHrPart(index, { ...part, amount: moneyTyped(e.target.value) })
-                        }
-                      />
-                    </label>
-                  )}
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="bc-hr-confirm__split"
-              disabled={clear.isPending || hrParts.length >= 10}
-              onClick={() =>
-                setHrParts(
-                  hrParts.length === 1
-                    ? [{ ...hrParts[0], amount: "" }, hrPart()]
-                    : [...hrParts, hrPart(toRupees(balance - hrEntered))],
-                )
-              }
-            >
-              <Plus size={14} aria-hidden="true" />
-              Split payment
-            </button>
-            {hrParts.length > 1 && (
-              <p className="bc-hr-confirm__sum" role="status">
-                Entered {fromPaise(hrEntered)} · Left {fromPaise(balance - hrEntered)}
-              </p>
-            )}
-            {hrProblem ? (
-              <p className="bc-hr-confirm__need" role="status">
-                {hrProblem}
-              </p>
-            ) : null}
-            <p className="bc-hr-confirm__note">
-              This clears the bill in Scribe. No money is taken here and it is not added to the cash
-              drawer.{bill.status === "draft" ? " The bill is also made final." : ""}
-            </p>
-          </div>
-        }
-        onConfirm={clearInHealthray}
-        onCancel={() => {
-          if (!clear.isPending) setConfirming(false);
-        }}
-      />
     </section>
   );
 }

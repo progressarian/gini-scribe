@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 const CONFIRM_COLORS = {
   danger: ["#dc2626", "#b91c1c"],
   primary: ["#2563eb", "#1d4ed8"],
+  brand: ["var(--gini)", "var(--gini-d)"],
   success: ["#047857", "#065f46"],
 };
 

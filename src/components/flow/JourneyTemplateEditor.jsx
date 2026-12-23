@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "../../stores/uiStore";
+import { X } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
+import InfoTip from "../ui/InfoTip.jsx";
 import { CONDITIONS } from "../../../shared/giniflowConditions.js";
 import { labOnlyKeepsStep, labOnlyName } from "../../../shared/labOnly.js";
 import {
@@ -35,6 +38,11 @@ import {
 // benchmark). The PUT endpoint reads them before it rewrites and lays them back
 // down behind the same step they followed, so leaving them out of this payload
 // does not delete them.
+
+const CONDITION_OPTIONS = [
+  { value: "", label: "Always" },
+  ...CONDITIONS.map((c) => ({ value: c.key, label: `Only if ${c.label.toLowerCase()}` })),
+];
 
 const fromApi = (rows) =>
   rows
@@ -171,11 +179,11 @@ export default function JourneyTemplateEditor({ types }) {
       <div className="fset__cardhead">
         <div className="flow-sec-title">Default journey per visit type</div>
         {activeType && <span className="fset__count">{activeType.label}</span>}
-      </div>
-      <div className="fset__cardsub">
-        {labOnly
-          ? "The journey for samples-only patients (booked under Dr. Hospital Admin). Consultation steps can't be added: these patients never see a doctor."
-          : "What reception is offered at check-in for this visit type. They can still add or drop steps for an individual patient — this is only the starting point."}
+        <InfoTip label="the default journey">
+          {labOnly
+            ? "The journey for samples-only patients (booked under Dr. Hospital Admin). Consultation steps can't be added: these patients never see a doctor."
+            : "What reception is offered at check-in for this visit type. They can still add or drop steps for an individual patient — this is only the starting point."}
+        </InfoTip>
       </div>
 
       <div className="fset__types">
@@ -268,28 +276,24 @@ export default function JourneyTemplateEditor({ types }) {
                       />
                     </td>
                     <td>
-                      <select
-                        className="jb-assign"
-                        value={s.condition_key}
+                      <Dropdown
+                        variant="cell"
+                        ariaLabel={`When ${s.name || "this step"} is added`}
                         title="Add this step only when reception answers yes at check-in"
-                        onChange={(e) => replace(i, { condition_key: e.target.value })}
-                      >
-                        <option value="">Always</option>
-                        {CONDITIONS.map((c) => (
-                          <option key={c.key} value={c.key}>
-                            Only if {c.label.toLowerCase()}
-                          </option>
-                        ))}
-                      </select>
+                        value={s.condition_key || ""}
+                        options={CONDITION_OPTIONS}
+                        onChange={(key) => replace(i, { condition_key: key })}
+                      />
                     </td>
                     <td>
                       <button
                         type="button"
                         className="jb-remove"
                         title="Remove from this journey"
+                        aria-label="Remove from this journey"
                         onClick={() => setSteps((prev) => prev.filter((_, idx) => idx !== i))}
                       >
-                        ✕
+                        <X size={14} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
@@ -299,20 +303,23 @@ export default function JourneyTemplateEditor({ types }) {
           </div>
 
           <div className="fset__actions">
-            <select className="jb-add" value="" onChange={(e) => add(e.target.value)}>
-              <option value="">+ Add step</option>
-              {catalog
+            <Dropdown
+              className="fset__addstep"
+              ariaLabel="Add a step to this journey"
+              placeholder="+ Add step"
+              value=""
+              options={catalog
                 .filter((c) => !steps.some((s) => s.step_catalog_id === c.id))
                 .filter(
                   (c) =>
                     !labOnly || labOnlyKeepsStep({ catalogId: c.id, chainStatus: c.chain_status }),
                 )
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.default_duration_min}m)
-                  </option>
-                ))}
-            </select>
+                .map((c) => ({
+                  value: c.id,
+                  label: `${c.name} (${c.default_duration_min}m)`,
+                }))}
+              onChange={add}
+            />
             <button
               className="flow-btn flow-btn-primary"
               disabled={!dirty || saveTemplate.isPending}
@@ -331,7 +338,7 @@ export default function JourneyTemplateEditor({ types }) {
 
       <ConfirmModal
         open={!!pendingType}
-        variant="primary"
+        variant="brand"
         title="Discard unsaved changes?"
         message={
           pendingType

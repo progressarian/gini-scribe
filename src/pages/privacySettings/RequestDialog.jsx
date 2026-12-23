@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import FormField from "../../components/ui/FormField";
+import Dropdown from "../../components/ui/Dropdown";
 import {
   usePrivacyRequest,
   useRecordCopy,
@@ -53,7 +54,7 @@ export default function RequestDialog({ id, onClose }) {
     <ConfirmModal
       open
       width={560}
-      variant="primary"
+      variant="brand"
       title={request ? `${labelIn(REQUEST_KINDS, request.kind)} request` : "Privacy request"}
       message={
         request ? (
@@ -87,18 +88,16 @@ export default function RequestDialog({ id, onClose }) {
             {choices.length > 0 && (
               <>
                 <FormField label="Move to" required>
-                  <select
-                    className="priv__input"
+                  <Dropdown
+                    className="priv__dd"
+                    placeholder="Choose a status"
                     value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">Choose a status</option>
-                    {choices.map((value) => (
-                      <option key={value} value={value}>
-                        {labelIn(REQUEST_STATUSES, value)}
-                      </option>
-                    ))}
-                  </select>
+                    options={choices.map((value) => ({
+                      value,
+                      label: labelIn(REQUEST_STATUSES, value),
+                    }))}
+                    onChange={setStatus}
+                  />
                 </FormField>
                 <FormField
                   label="What was done, or why it was rejected"

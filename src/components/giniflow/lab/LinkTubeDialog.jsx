@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
+import InfoTip from "../../ui/InfoTip";
 import OptionCards from "../../ui/OptionCards";
 import SearchBox from "../../ui/SearchBox";
 import {
@@ -55,7 +56,7 @@ function Candidates({ term, picked, onPick }) {
           key={patient.id}
           compact
           legend={patient.name}
-          hint={`File ${patient.fileNo || "—"} · Health ID ${patient.healthId || "—"}${
+          hint={`File ${patient.fileNo || "—"}${
             patient.age || patient.sex
               ? ` · ${[patient.age && `${patient.age} y`, patient.sex].filter(Boolean).join(" / ")}`
               : ""
@@ -123,8 +124,17 @@ export default function LinkTubeDialog({ tube, onClose, onToast }) {
     <ConfirmModal
       open
       width={620}
-      variant="primary"
-      title={`Link tube ${tube.accession} to a patient`}
+      variant="brand"
+      title={
+        <span className="ltd__title">
+          Link tube {tube.accession} to a patient
+          <InfoTip label="linking this tube">
+            The analyzer read {tube.accession}, which is not a Scribe label. Find the patient whose
+            tube this is and pick the lab order it was drawn for. The results go to review, not
+            straight to the record.
+          </InfoTip>
+        </span>
+      }
       confirmLabel={link.isPending ? "Linking…" : tubes ? "Link to this tube" : "Link tube"}
       confirmDisabled={!picked || (tubes && !tubeId)}
       busy={link.isPending}
@@ -133,11 +143,6 @@ export default function LinkTubeDialog({ tube, onClose, onToast }) {
       onCancel={onClose}
       message={
         <div className="ltd">
-          <p>
-            The analyzer read <strong>{tube.accession}</strong>, which is not a Scribe label. Find
-            the patient whose tube this is and pick the lab order it was drawn for. The results go
-            to review, not straight to the record.
-          </p>
           <SearchBox
             alwaysOpen
             value={search}
@@ -164,7 +169,7 @@ export default function LinkTubeDialog({ tube, onClose, onToast }) {
           {picked ? (
             <p className="ltd__summary" role="status">
               Linking <strong>{tube.accession}</strong> to <strong>{picked.patient.name}</strong>{" "}
-              (file {picked.patient.fileNo || "—"}, Health ID {picked.patient.healthId || "—"}),{" "}
+              (file {picked.patient.fileNo || "—"}),{" "}
               {picked.order.kind === "case" ? "lab case" : "lab order"} of{" "}
               {dateText(picked.order.orderedAt)}.
             </p>

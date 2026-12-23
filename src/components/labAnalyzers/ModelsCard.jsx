@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import Dropdown from "../ui/Dropdown";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
@@ -217,10 +218,10 @@ export default function ModelsCard({ models, drivers }) {
     <section className="flow-card bill-stack" aria-label="Analyzer models">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Analyzer models</h2>
+        <InfoTip label="analyzer models">
+          Codes are kept per model, so two machines of the same model share one code list.
+        </InfoTip>
         <span className="fset__count">{models.length}</span>
-      </div>
-      <div className="fset__cardsub">
-        Codes are kept per model, so two machines of the same model share one code list.
       </div>
       <div className="fset__scroll">
         <table className="flow-table" aria-label="Analyzer models">

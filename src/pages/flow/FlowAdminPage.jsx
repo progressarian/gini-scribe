@@ -1,6 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
 import { toast } from "../../stores/uiStore";
+import { Plus, Stethoscope, X } from "lucide-react";
 import ConfirmModal from "../../components/ui/ConfirmModal.jsx";
+import ToggleSwitch from "../../components/ui/ToggleSwitch.jsx";
+import Checkbox from "../../components/ui/Checkbox.jsx";
+import InfoTip from "../../components/ui/InfoTip.jsx";
 import {
   useFlowVisitTypes,
   useFlowStepCatalog,
@@ -19,6 +23,7 @@ import {
   useGiniflowFloorSettings,
   useSetGiniflowFloorSetting,
 } from "../../queries/hooks/useGiniflowFloorSettings";
+import FileNumberSeriesCard from "../../components/flow/FileNumberSeriesCard";
 import "../../styles/flow.css";
 import "./FlowSettings.css";
 import "../billing/billingUi.css";
@@ -169,77 +174,67 @@ export default function FlowAdminPage() {
         <div className="flow-card fset__section">
           <div className="fset__cardhead">
             <div className="flow-sec-title">Samples-only patients</div>
+            <InfoTip label="samples-only patients">
+              Patients booked for lab samples alone, no consultation. Lab Collection, Lab Processing
+              and the Bill tab always show them. This switch hides them from the coordinator board
+              and the other station screens.
+            </InfoTip>
           </div>
-          <div className="fset__cardsub">
-            Patients booked for lab samples alone, no consultation. Lab Collection, Lab Processing
-            and the Bill tab always show them. This switch hides them from the coordinator board and
-            the other station screens.
-          </div>
-          <label
+          <ToggleSwitch
             className="fset__toggle"
-            title="Show samples-only patients on the board and the other station screens"
-          >
-            <input
-              type="checkbox"
-              checked={floorSettings.hide_lab_only_patients !== false}
-              onChange={(e) => {
-                const hide = e.target.checked;
-                setFloorSetting.mutate(
-                  { key: "hide_lab_only_patients", value: hide },
-                  {
-                    onSuccess: () =>
-                      toast(
-                        hide
-                          ? "Samples-only patients hidden again"
-                          : "Samples-only patients are visible on the board and every station",
-                        "success",
-                      ),
-                    onError: (e) => toast(e?.response?.data?.error || "Could not save", "error"),
-                  },
-                );
-              }}
-            />
-            Hide samples-only patients from the board and the other stations
-          </label>
+            checked={floorSettings.hide_lab_only_patients !== false}
+            label="Hide samples-only patients from the board and the other stations"
+            onChange={(hide) =>
+              setFloorSetting.mutate(
+                { key: "hide_lab_only_patients", value: hide },
+                {
+                  onSuccess: () =>
+                    toast(
+                      hide
+                        ? "Samples-only patients hidden again"
+                        : "Samples-only patients are visible on the board and every station",
+                      "success",
+                    ),
+                  onError: (e) => toast(e?.response?.data?.error || "Could not save", "error"),
+                },
+              )
+            }
+          />
         </div>
+
+        <FileNumberSeriesCard />
 
         <div className="flow-card fset__section">
           <div className="fset__cardhead">
             <div className="flow-sec-title">GHM time slots</div>
+            <InfoTip label="GHM time slots">
+              The Time Slot column on GHM Ops. Off: the same twelve one-hour windows (8 AM to 8 PM)
+              for every consultant. On: each row lists its consultant's own slots for that day from
+              their weekly schedule, with breaks and leave greyed out and the patients already in
+              each slot. Rows with no consultant, or a consultant without a schedule, keep the
+              one-hour windows.
+            </InfoTip>
           </div>
-          <div className="fset__cardsub">
-            The Time Slot column on GHM Ops. Off: the same twelve one-hour windows (8 AM to 8 PM)
-            for every consultant. On: each row lists its consultant's own slots for that day from
-            their weekly schedule, with breaks and leave greyed out and the patients already in each
-            slot. Rows with no consultant, or a consultant without a schedule, keep the one-hour
-            windows.
-          </div>
-          <label
+          <ToggleSwitch
             className="fset__toggle"
-            title="List each consultant's own slots in the GHM Time Slot column"
-          >
-            <input
-              type="checkbox"
-              checked={floorSettings.ghm_slots_from_schedule === true}
-              onChange={(e) => {
-                const on = e.target.checked;
-                setFloorSetting.mutate(
-                  { key: "ghm_slots_from_schedule", value: on },
-                  {
-                    onSuccess: () =>
-                      toast(
-                        on
-                          ? "GHM now lists each consultant's own time slots"
-                          : "GHM is back to the one-hour windows",
-                        "success",
-                      ),
-                    onError: (e) => toast(e?.response?.data?.error || "Could not save", "error"),
-                  },
-                );
-              }}
-            />
-            Use each consultant's own time slots in GHM
-          </label>
+            checked={floorSettings.ghm_slots_from_schedule === true}
+            label="Use each consultant's own time slots in GHM"
+            onChange={(on) =>
+              setFloorSetting.mutate(
+                { key: "ghm_slots_from_schedule", value: on },
+                {
+                  onSuccess: () =>
+                    toast(
+                      on
+                        ? "GHM now lists each consultant's own time slots"
+                        : "GHM is back to the one-hour windows",
+                      "success",
+                    ),
+                  onError: (e) => toast(e?.response?.data?.error || "Could not save", "error"),
+                },
+              )
+            }
+          />
         </div>
 
         <FollowUpLimitsSettings />
@@ -252,10 +247,10 @@ export default function FlowAdminPage() {
             <div className="fset__cardhead">
               <div className="flow-sec-title">Visit-time benchmarks</div>
               <span className="fset__count">{types.length}</span>
-            </div>
-            <div className="fset__cardsub">
-              How long each kind of visit should take. The board times a patient against the
-              benchmark for their type.
+              <InfoTip label="visit-time benchmarks">
+                How long each kind of visit should take. The board times a patient against the
+                benchmark for their type.
+              </InfoTip>
             </div>
             <div className="fset__scroll">
               <table className="flow-table" style={{ border: "none" }}>
@@ -296,15 +291,15 @@ export default function FlowAdminPage() {
                         />
                       </td>
                       <td>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={t.is_active !== false}
                           title="Offer this visit type at check-in"
-                          onChange={(e) =>
+                          aria-label={`${t.label} is active`}
+                          onChange={(on) =>
                             saveType(
                               t.id,
-                              { is_active: e.target.checked },
-                              e.target.checked
+                              { is_active: on },
+                              on
                                 ? `${t.label} is selectable again`
                                 : `${t.label} switched off — visits already on it keep running`,
                             )
@@ -313,12 +308,14 @@ export default function FlowAdminPage() {
                       </td>
                       <td>
                         <button
+                          type="button"
                           className="jb-remove"
                           title="Delete visit type"
+                          aria-label={`Delete visit type ${t.label}`}
                           disabled={deleteType.isPending}
                           onClick={() => setDeleteTypeTarget(t)}
                         >
-                          ✕
+                          <X size={14} aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -329,7 +326,13 @@ export default function FlowAdminPage() {
 
             {/* Add a new visit type */}
             <div className="fset__add">
-              <div className="fset__addtitle">Add visit type</div>
+              <div className="fset__addtitle">
+                Add visit type
+                <InfoTip label="adding a visit type">
+                  New types get a code from the name. Build its journey in the journey builder
+                  before check-ins can use it. Built-in types can’t be deleted (they’re in use).
+                </InfoTip>
+              </div>
               <div className="fset__addrow">
                 <input
                   className="jb-assign"
@@ -349,16 +352,14 @@ export default function FlowAdminPage() {
                   onChange={(e) => setNewType((n) => ({ ...n, min: e.target.value }))}
                 />
                 <button
+                  type="button"
                   className="flow-btn flow-btn-primary"
                   disabled={createType.isPending}
                   onClick={addType}
                 >
-                  + Add
+                  <Plus size={14} aria-hidden="true" />
+                  Add
                 </button>
-              </div>
-              <div className="fset__hint">
-                New types get a code from the name. Build its journey in the journey builder before
-                check-ins can use it. Built-in types can’t be deleted (they’re in use).
               </div>
             </div>
           </div>
@@ -368,10 +369,10 @@ export default function FlowAdminPage() {
             <div className="fset__cardhead">
               <div className="flow-sec-title">Step catalog</div>
               <span className="fset__count">{catalog.length}</span>
-            </div>
-            <div className="fset__cardsub">
-              Every stop that can appear in a journey. Switching one off keeps it out of new
-              journeys without disturbing visits already running.
+              <InfoTip label="the step catalog">
+                Every stop that can appear in a journey. Switching one off keeps it out of new
+                journeys without disturbing visits already running.
+              </InfoTip>
             </div>
             <div className="fset__scroll fset__scroll--tall">
               <table className="flow-table" style={{ border: "none" }}>
@@ -399,9 +400,12 @@ export default function FlowAdminPage() {
                               aria-expanded={machineStepId === c.id}
                               onClick={() => setMachineStepId(machineStepId === c.id ? null : c.id)}
                             >
-                              {c.machine
-                                ? `${c.machine_icon || "🩺"} Machine test · edit`
-                                : "+ Machine test"}
+                              {c.machine ? (
+                                <Stethoscope size={12} aria-hidden="true" />
+                              ) : (
+                                <Plus size={12} aria-hidden="true" />
+                              )}
+                              {c.machine ? "Machine test · edit" : "Machine test"}
                             </button>
                           )}
                         </td>
@@ -419,22 +423,22 @@ export default function FlowAdminPage() {
                           />
                         </td>
                         <td>
-                          <input
-                            type="checkbox"
-                            defaultChecked={c.is_active}
-                            onChange={(e) =>
-                              saveStep(c.id, { is_active: e.target.checked }, "Saved")
-                            }
+                          <Checkbox
+                            checked={!!c.is_active}
+                            aria-label={`${c.name} is active`}
+                            onChange={(on) => saveStep(c.id, { is_active: on }, "Saved")}
                           />
                         </td>
                         <td>
                           <button
+                            type="button"
                             className="jb-remove"
                             title="Delete step"
+                            aria-label={`Delete step ${c.name}`}
                             disabled={deleteStep.isPending}
                             onClick={() => setDeleteTarget(c)}
                           >
-                            ✕
+                            <X size={14} aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -501,11 +505,13 @@ export default function FlowAdminPage() {
                   onChange={(e) => setNewStep((n) => ({ ...n, min: e.target.value }))}
                 />
                 <button
+                  type="button"
                   className="flow-btn flow-btn-primary"
                   disabled={createStep.isPending}
                   onClick={addStep}
                 >
-                  + Add
+                  <Plus size={14} aria-hidden="true" />
+                  Add
                 </button>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { RX_HEADER_LIMITS } from "../../../shared/rxLetterhead.js";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch.jsx";
 import RxColorField from "./RxColorField.jsx";
 import RxField from "./RxField.jsx";
@@ -9,10 +10,10 @@ export default function RxHeaderForm({ hospital, savedHospital, header, onHospit
     <>
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Hospital details</legend>
-        <p className="rxf__hint">
+        <InfoTip label="hospital details">
           Also printed on referral letters, medical certificates and medicine cards. The name keeps
           its current value if left blank; a blank tagline is dropped.
-        </p>
+        </InfoTip>
         <RxField
           label="Hospital name"
           value={hospital.name}
@@ -54,6 +55,10 @@ export default function RxHeaderForm({ hospital, savedHospital, header, onHospit
 
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Show in the header</legend>
+        <InfoTip label="what always prints in the header">
+          The doctor&apos;s name always prints. It comes from the appointment, and the qualification
+          from their entry in Doctors. Keep the logo or the hospital name on.
+        </InfoTip>
         <div className="rxf__field">
           <div className="rxf__toggles">
             <ToggleSwitch
@@ -82,10 +87,6 @@ export default function RxHeaderForm({ hospital, savedHospital, header, onHospit
             />
           </div>
         </div>
-        <p className="rxf__hint">
-          The doctor&apos;s name always prints. It comes from the appointment, and the qualification
-          from their entry in Doctors. Keep the logo or the hospital name on.
-        </p>
       </fieldset>
     </>
   );

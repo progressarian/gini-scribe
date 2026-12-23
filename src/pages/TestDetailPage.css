@@ -262,8 +262,40 @@
   align-items: center;
   gap: 6px 8px;
 }
-.fset.bill-ui .tdet__formula-tools select {
+.fset.bill-ui .tdet__fieldpick .doc-dd__btn {
+  min-width: 200px;
   max-width: 260px;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ui-ink);
+  background: #fff;
+  border: 1px solid var(--ui-field);
+  border-radius: 8px;
+}
+.fset.bill-ui .tdet__celldd .doc-dd__btn {
+  height: 30px;
+  min-width: 64px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ui-ink);
+  background: #fff;
+  border: 1px solid var(--ui-field);
+  border-radius: 8px;
+}
+.fset.bill-ui .tdet__fieldpick .doc-dd__btn:hover:not(:disabled),
+.fset.bill-ui .tdet__celldd .doc-dd__btn:hover {
+  border-color: #b8c3d1;
+}
+.fset.bill-ui .tdet__fieldpick .doc-dd__btn:focus-visible,
+.fset.bill-ui .tdet__celldd .doc-dd__btn:focus-visible,
+.fset.bill-ui .tdet__fieldpick .doc-dd__btn[aria-expanded="true"],
+.fset.bill-ui .tdet__celldd .doc-dd__btn[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-ring);
 }
 .fset.bill-ui .tdet__ops {
   display: inline-flex;
@@ -292,7 +324,7 @@
 .fset.bill-ui .tdet__optionrow input {
   width: 220px;
 }
-.fset.bill-ui .tdet__rangetable td:first-child .tdet__cellinput {
+.fset.bill-ui .tdet__rangetable td:first-child .tdet__celldd {
   min-width: 96px;
 }
 .fset.bill-ui .tdet__words {
@@ -329,7 +361,7 @@
   cursor: pointer;
 }
 .fset.bill-ui .tdet__tabs .set__tab--on {
-  border-bottom-color: #009e8c;
+  border-bottom-color: var(--ftl, #009e8c);
 }
 .fset.bill-ui .tdet__tabs .set__tab:focus-visible {
   outline: 2px solid var(--ui-ring, #009e8c);
@@ -338,7 +370,7 @@
 .fset.bill-ui .tdet__table td[data-label="Unit"] {
   white-space: nowrap;
 }
-.fset.bill-ui .tdet__age select {
+.fset.bill-ui .tdet__age .tdet__celldd {
   min-width: 86px;
 }
 .fset.bill-ui .tdet__table td[data-label="Reference ranges"] {

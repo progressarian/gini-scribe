@@ -8,6 +8,7 @@ import {
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
 import ImportSession from "../../components/billing/ImportSession";
+import InfoTip from "../../components/ui/InfoTip.jsx";
 import { requestErrorOf } from "../../components/billing/format";
 import { saveBlob, when } from "../../components/billing/importText";
 import "../../styles/flow.css";
@@ -212,21 +213,23 @@ export default function BillingImportPage() {
           <h2 id="import-upload-title" className="flow-sec-title">
             Bulk import
           </h2>
-        </div>
-        <div className="fset__cardsub">
-          Add or update groups, services, categories and rates in one go. Nothing is saved until you
-          press Commit: every row is checked first and sorted into Ready, Needs override, Failed and
-          Unchanged. A change to a row already in Scribe is saved only if you choose Override for
-          it. An import only adds and updates — to retire a row, set active to no.
+          <InfoTip label="bulk import">
+            Add or update groups, services, categories and rates in one go. Nothing is saved until
+            you press Commit: every row is checked first and sorted into Ready, Needs override,
+            Failed and Unchanged. A change to a row already in Scribe is saved only if you choose
+            Override for it. An import only adds and updates — to retire a row, set active to no.
+          </InfoTip>
         </div>
         <ol className="bill-import__steps">
           <li className="bill-import__step">
             <span className="bill-import__num">1</span>
             <div className="bill-import__body">
-              <strong>Download the template</strong>
-              <span className="bill-import__hint">
-                One sheet per kind of data, with the columns already named.
-              </span>
+              <strong className="info-tip-row">
+                Download the template
+                <InfoTip label="the template">
+                  One sheet per kind of data, with the columns already named.
+                </InfoTip>
+              </strong>
               <button
                 type="button"
                 className="flow-btn flow-btn-ghost"
@@ -241,11 +244,13 @@ export default function BillingImportPage() {
           <li className="bill-import__step">
             <span className="bill-import__num">2</span>
             <div className="bill-import__body">
-              <strong>Fill it in</strong>
-              <span className="bill-import__hint">
-                Keep the column names in row 1. Leave a cell empty to use its default — the Read me
-                sheet lists them.
-              </span>
+              <strong className="info-tip-row">
+                Fill it in
+                <InfoTip label="filling in the template">
+                  Keep the column names in row 1. Leave a cell empty to use its default — the Read
+                  me sheet lists them.
+                </InfoTip>
+              </strong>
             </div>
           </li>
           <li className="bill-import__step">

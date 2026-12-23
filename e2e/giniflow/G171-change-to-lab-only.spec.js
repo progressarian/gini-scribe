@@ -209,7 +209,7 @@ test.describe.serial("G171 lab-only check-in and changing a consult visit to lab
     );
     const row = page.locator(".ar-row").filter({ hasText: `P4 Button ${tag}` });
     await row.getByRole("button", { name: "Change to lab only" }).click();
-    const dialog = page.getByRole("dialog", { name: "Change this visit to lab only?" });
+    const dialog = page.getByRole("dialog").filter({ hasText: "Change this visit to lab only?" });
     await expect(dialog).toContainText(`P4 Button ${tag}`);
     await dialog.getByRole("button", { name: "Change to lab only" }).click();
     await expect(dialog).toBeHidden();

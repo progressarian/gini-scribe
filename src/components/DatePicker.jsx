@@ -367,7 +367,11 @@ export default function DatePicker({
             ...(error
               ? { borderColor: "#dc2626", boxShadow: "0 0 0 3px rgba(220,38,38,0.15)" }
               : focused
-                ? { borderColor: "#0d9488", boxShadow: "0 0 0 3px rgba(13,148,136,0.15)" }
+                ? {
+                    borderColor: "var(--gini, #7c3aed)",
+                    boxShadow:
+                      "0 0 0 3px color-mix(in srgb, var(--gini, #7c3aed) 15%, transparent)",
+                  }
                 : null),
           }}
         />

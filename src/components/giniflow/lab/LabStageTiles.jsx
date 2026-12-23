@@ -1,14 +1,15 @@
 import { House, Layers } from "lucide-react";
 import Ico from "../Ico";
+import { LoadingCount } from "../LoadingRows";
 import { STAGE_ICONS, countOf } from "./labDisplay";
 
-function Tile({ icon, tone, value, label, sub, pressed, onPress }) {
+export function Tile({ ready, loading, icon, tone, value, label, sub, pressed, onPress }) {
   const Box = onPress ? "button" : "div";
   const press = onPress ? { type: "button", "aria-pressed": pressed, onClick: onPress } : {};
   return (
     <Box
       {...press}
-      className={`stat lab-tile${value ? "" : " is-zero"}${pressed ? " is-on" : ""}`}
+      className={`stat lab-tile${ready && value ? "" : " is-zero"}${pressed ? " is-on" : ""}`}
       data-tone={tone}
     >
       <span className="lab-tile__icon">
@@ -18,12 +19,25 @@ function Tile({ icon, tone, value, label, sub, pressed, onPress }) {
         <span className="sl">{label}</span>
         <span className="ss">{sub}</span>
       </span>
-      <span className="sv">{value}</span>
+      <span className="sv">
+        {ready ? (
+          value
+        ) : loading ? (
+          <LoadingCount />
+        ) : (
+          <>
+            <span aria-hidden="true">–</span>
+            <span className="sr-only">count not available</span>
+          </>
+        )}
+      </span>
     </Box>
   );
 }
 
 export default function LabStageTiles({
+  ready,
+  loading,
   rungs,
   counts,
   cases,
@@ -37,6 +51,8 @@ export default function LabStageTiles({
   return (
     <div className="stats lab-tiles" role="group" aria-label="Filter the lab queue">
       <Tile
+        ready={ready}
+        loading={loading}
         icon={Layers}
         tone="all"
         value={total}
@@ -52,6 +68,8 @@ export default function LabStageTiles({
         return (
           <Tile
             key={rung.key}
+            ready={ready}
+            loading={loading}
             icon={STAGE_ICONS[rung.key]}
             tone={rung.key}
             value={value}
@@ -65,6 +83,8 @@ export default function LabStageTiles({
       {home && (
         <>
           <Tile
+            ready={ready}
+            loading={loading}
             icon={House}
             tone="home"
             value={home.homeCollected}
@@ -72,6 +92,8 @@ export default function LabStageTiles({
             sub="today"
           />
           <Tile
+            ready={ready}
+            loading={loading}
             icon={House}
             tone="home"
             value={home.homePending}

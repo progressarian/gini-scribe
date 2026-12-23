@@ -1422,8 +1422,8 @@ body > [role="dialog"][aria-modal="true"] .bc-field__in {
   resize: vertical;
 }
 body > [role="dialog"][aria-modal="true"] .bc-field__in:focus {
-  outline: 2px solid #2563eb33;
-  border-color: #2563eb;
+  outline: 2px solid color-mix(in srgb, var(--blu, #2563eb) 20%, transparent);
+  border-color: var(--blu, #2563eb);
 }
 body > [role="dialog"][aria-modal="true"] .bc-shiftask {
   display: flex;
@@ -1499,7 +1499,7 @@ body > [role="dialog"][aria-modal="true"] .bc-shiftask .bc-linkbtn {
   padding: 0;
   border: 0;
   background: none;
-  color: #2563eb;
+  color: var(--blu, #2563eb);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -1521,7 +1521,7 @@ body > [role="dialog"][aria-modal="true"] .bc-shiftask .st-btn:disabled {
 }
 body > [role="dialog"][aria-modal="true"] .bc-shiftask .st-btn:focus-visible,
 body > [role="dialog"][aria-modal="true"] .bc-shiftask .bc-linkbtn:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--blu, #2563eb);
   outline-offset: 2px;
 }
 body > [role="dialog"][aria-modal="true"] .bc-refund {
@@ -2140,7 +2140,8 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
 }
 .gf .bc-pay__rest:hover:not(:disabled) {
   color: var(--white);
-  filter: brightness(0.95);
+  background: color-mix(in srgb, var(--tl) 88%, black);
+  border-color: color-mix(in srgb, var(--tl) 88%, black);
 }
 .gf .bc-pay__mini {
   display: flex;
@@ -2363,163 +2364,6 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
   border-color: var(--grn);
   cursor: default;
 }
-.bc-hr-confirm__facts {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-}
-.bc-hr-confirm__facts > div {
-  display: flex;
-  gap: 12px;
-}
-.bc-hr-confirm__facts dt {
-  flex: none;
-  width: 64px;
-  color: #64748b;
-}
-.bc-hr-confirm__facts dd {
-  margin: 0;
-  font-weight: 600;
-  color: #0f172a;
-  overflow-wrap: anywhere;
-}
-.bc-hr-confirm__mode {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 12px;
-}
-
-.bc-hr-confirm__mode .bc-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.bc-hr-confirm__mode .bc-field:first-child {
-  grid-column: 1 / -1;
-}
-
-.bc-hr-confirm .bc-field__lbl {
-  font-size: 12px;
-  font-weight: 600;
-  color: #334155;
-}
-
-.bc-hr-confirm .bc-field__in {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: 13px;
-  color: #0f172a;
-  background: #fff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-}
-
-.bc-hr-confirm .bc-field__in:focus {
-  outline: none;
-  border-color: #0d9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
-}
-
-@media (max-width: 420px) {
-  .bc-hr-confirm__mode {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.bc-hr-confirm__part + .bc-hr-confirm__part {
-  padding-top: 12px;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.bc-hr-confirm__parthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 4px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #475569;
-}
-
-.bc-hr-confirm__remove {
-  display: inline-flex;
-  padding: 4px;
-  color: #64748b;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.bc-hr-confirm__remove:hover:not(:disabled) {
-  color: #b91c1c;
-  background: #fef2f2;
-}
-
-.bc-hr-confirm__split {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 12px -8px;
-  padding: 5px 8px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #0f766e;
-  background: none;
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.bc-hr-confirm__split:hover:not(:disabled) {
-  background: #f0fdfa;
-}
-
-.bc-hr-confirm__split:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.bc-hr-confirm .bc-hr-confirm__sum {
-  margin: 0 0 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.bc-hr-confirm .bc-hr-confirm__need {
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 6px;
-  font-size: 12.5px;
-}
-
-.bc-hr-confirm .bc-hr-confirm__note {
-  padding-top: 12px;
-  border-top: 1px solid #e2e8f0;
-  font-size: 12.5px;
-  color: #64748b;
-}
-
-.bc-hr-confirm p {
-  margin: 0;
-}
-
 .gf .bc-ldisc {
   display: inline-flex;
   align-items: center;
@@ -2861,6 +2705,14 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
 .gf .bc-deposit__form > .bc-head__row {
   flex-basis: 100%;
 }
+.gf .bc-pay__heading {
+  align-items: center;
+}
+.gf .bc-deposit__lbl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .gf .bc-deposit__history {
   display: flex;
   flex-direction: column;
@@ -3036,16 +2888,16 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__choice {
   cursor: pointer;
 }
 body > [role="dialog"][aria-modal="true"] .bc-cc__choice:has(input:checked) {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--blu, #2563eb);
+  background: var(--blu-l, #eff6ff);
 }
 body > [role="dialog"][aria-modal="true"] .bc-cc__choice:has(input:focus-visible) {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--blu, #2563eb);
   outline-offset: 1px;
 }
 body > [role="dialog"][aria-modal="true"] .bc-cc__choice input {
   margin: 3px 0 0;
-  accent-color: #2563eb;
+  accent-color: var(--blu, #2563eb);
 }
 body > [role="dialog"][aria-modal="true"] .bc-cc__choice span {
   display: flex;
@@ -3594,25 +3446,6 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   width: 100%;
   min-width: 0;
 }
-.gf .bc-member__status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.gf .bc-member__status legend {
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 0;
-}
-.gf .bc-member__radio {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
 .gf .bc-member__changes {
   margin: 0;
   padding-left: 16px;
@@ -3642,9 +3475,6 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   .gf .bc-member__facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-  }
-  .gf .bc-member__status {
-    flex-direction: column;
   }
   .gf .bc-member__sell.bc-member__diet {
     grid-template-columns: minmax(0, 1fr);
@@ -3797,8 +3627,8 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 .bc-dd .doc-dd__btn:focus-visible,
 .bc-dd .doc-dd__btn[aria-expanded="true"] {
   outline: none;
-  border-color: #0d9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+  border-color: var(--tl, #0d9488);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tl, #0d9488) 15%, transparent);
 }
 .bc-dd .doc-dd__btn[aria-invalid="true"] {
   border-color: #dc2626;

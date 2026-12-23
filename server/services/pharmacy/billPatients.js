@@ -1,3 +1,4 @@
+import { nextPatientFileNo } from "../patientFileNo.js";
 import pool from "../../config/db.js";
 import { writeAudit } from "../billing/audit.js";
 import { inTransaction } from "../billing/transaction.js";
@@ -42,15 +43,6 @@ export async function getBillPatient(id, db = pool) {
   return rows[0] ?? null;
 }
 
-async function nextGniFileNo(client) {
-  await client.query(`SELECT pg_advisory_xact_lock(hashtext('patients_gni_file_no'))`);
-  const { rows } = await client.query(
-    `SELECT COALESCE(MAX(CAST(SUBSTRING(file_no FROM 'GNI-([0-9]+)') AS INTEGER)), 0) + 1 AS next
-       FROM patients WHERE file_no ~ '^GNI-[0-9]+$'`,
-  );
-  return `GNI-${String(rows[0].next).padStart(5, "0")}`;
-}
-
 export async function createWalkinPatient(input, ctx = {}, db = pool) {
   return inTransaction(async (client) => {
     const phone10 = input.phone.slice(-10);
@@ -65,12 +57,13 @@ export async function createWalkinPatient(input, ctx = {}, db = pool) {
     }
     let rows = null;
     for (let attempt = 1; !rows; attempt += 1) {
-      const fileNo = await nextGniFileNo(client);
+      const fileNo = await nextPatientFileNo(client);
       await client.query("SAVEPOINT walkin_file_no");
       try {
         ({ rows } = await client.query(
-          `INSERT INTO patients (name, phone, age, sex, address, file_no, registration_source)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+          `INSERT INTO patients (name, phone, age, sex, address, file_no, registration_source,
+                                 file_no_auto)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
            RETURNING id`,
           [
             input.name,

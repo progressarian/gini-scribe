@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../ui/InfoTip.jsx";
 import {
   useHomeCollectionLimits,
   useSaveHomeCollectionLimits,
@@ -36,12 +37,13 @@ export default function HomeCollectionLimitsSettings() {
         <h2 className="flow-sec-title" id="fset-home-collection-title">
           Home collections per day
         </h2>
+        <InfoTip label="home collections per day">
+          How many patients the lab can visit at home on one date. Samples taken at the hospital are
+          not counted. Above the allowed number staff see a warning but can still accept. At the
+          maximum the date is closed for staff and in the patient app. Leave a box empty for no
+          limit.
+        </InfoTip>
       </div>
-      <p className="fset__cardsub">
-        How many patients the lab can visit at home on one date. Samples taken at the hospital are
-        not counted. Above the allowed number staff see a warning but can still accept. At the
-        maximum the date is closed for staff and in the patient app. Leave a box empty for no limit.
-      </p>
       {isError ? (
         <p className="fset__hint" role="alert">
           Unable to load the home collection limits.{" "}

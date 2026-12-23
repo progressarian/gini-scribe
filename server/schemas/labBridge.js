@@ -12,6 +12,7 @@ import {
   OVERRIDE_REASON_MAX,
   PARITIES,
   TRANSPORT,
+  TYPED_VALUE_MAX,
 } from "../../shared/labBridge.js";
 
 const astmTime = z
@@ -206,6 +207,12 @@ export const labReviewVerifySchema = z.object({
     .optional(),
 });
 
+export const labReviewValueSchema = z.object({
+  value: z.string().trim().min(1, "Enter the value").max(TYPED_VALUE_MAX),
+  was: z.string().max(80),
+  reason: z.string().trim().min(3, "Say why the value is changed").max(200),
+});
+
 export const labReviewRejectSchema = z.object({
   ids: resultIds,
   reason: z.string().trim().min(3, "Say why these results are rejected").max(300),
@@ -217,6 +224,20 @@ export const labReviewMessageSchema = z.object({
     .trim()
     .min(3, "Say what was done, e.g. values entered by hand from the analyzer printout")
     .max(300),
+});
+
+export const labReviewFixSchema = z.object({
+  barcode: z.string().trim().min(1, "Enter the tube number").max(40),
+  results: z
+    .array(
+      z.object({
+        index: z.number().int().min(0).nullable(),
+        code: z.string().trim().regex(HOST_CODE_PATTERN, HOST_CODE_HINT),
+        value: z.string().trim().max(TYPED_VALUE_MAX),
+      }),
+    )
+    .min(1, "Keep at least one value")
+    .max(200),
 });
 
 export const labAnalyzerIgnoreSchema = z.object({

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, optionTexts, pickOption } from "../../helpers/pickers.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { repoRoot } from "../../setup/testEnv.mjs";
@@ -155,7 +156,7 @@ const card = (page) => page.getByRole("region", { name: /^Import( report)?$/ });
 const commitButton = (page) => card(page).getByRole("button", { name: "Commit", exact: true });
 const summary = (page) =>
   page.getByRole("list", { name: "All rows", exact: true }).getByRole("listitem");
-const sheetOptions = (page) => card(page).getByLabel("Sheet", { exact: true }).locator("option");
+const sheetOptions = (page) => optionTexts(choiceOf(card(page), "Sheet"));
 const table = (page) => page.getByRole("table", { name: "Import rows", exact: true });
 const bodyRows = (page) => table(page).locator("tbody tr");
 const rowOf = (page, key) => bodyRows(page).filter({ has: page.getByText(key, { exact: true }) });
@@ -219,7 +220,7 @@ test.describe.serial("P2-12 smoke files through the Bulk import page", () => {
     await open(page);
     await upload(page, fileName("good"), await workbook(goodSheets()));
     await expect(summary(page)).toHaveText(["12 ready"]);
-    await expect(sheetOptions(page)).toHaveText(sheetList());
+    expect(await sheetOptions(page)).toEqual(sheetList());
     await expect(rowOf(page, code("TEST"))).toContainText(
       `subgroup_code: ${TEST_NAME} is a Lab test, but P212 procedures is in the P212 group ${tag} group`,
     );
@@ -275,8 +276,8 @@ test.describe.serial("P2-12 smoke files through the Bulk import page", () => {
     await open(page);
     await upload(page, fileName("again"), await workbook(goodSheets()));
     await expect(summary(page)).toHaveText(["12 unchanged"]);
-    await expect(sheetOptions(page)).toHaveText(sheetList());
-    await card(page).getByLabel("Sheet", { exact: true }).selectOption("Items");
+    expect(await sheetOptions(page)).toEqual(sheetList());
+    await pickOption(card(page), "Sheet", /^Items \(/);
     await expect(bodyRows(page)).toHaveCount(3);
     for (const item of ["DRESS", "FEE", "TEST"]) {
       await expect(rowOf(page, code(item)).getByRole("cell").nth(2)).toHaveText("Unchanged");

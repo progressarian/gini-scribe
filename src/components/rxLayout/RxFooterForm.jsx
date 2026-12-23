@@ -1,4 +1,5 @@
 import { RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../../shared/rxLetterhead.js";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch.jsx";
 import RxColorField from "./RxColorField.jsx";
 import RxField from "./RxField.jsx";
@@ -36,6 +37,10 @@ export default function RxFooterForm({
 
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Doctor and next visit</legend>
+        <InfoTip label="what always prints here">
+          The doctor&apos;s name and registration number always print here, from their entry in
+          Doctors.
+        </InfoTip>
         <div className="rxf__field">
           <ToggleSwitch
             label="Next visit date"
@@ -52,15 +57,13 @@ export default function RxFooterForm({
           placeholder="e.g. In an emergency, call the hospital number below."
           onChange={(note) => onFooter({ note })}
         />
-        <p className="rxf__hint">
-          The doctor&apos;s name and registration number always print here, from their entry in
-          Doctors.
-        </p>
       </fieldset>
 
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Clinic services</legend>
-        <p className="rxf__hint">Up to {MAX_LINES} lines. Drag them into the order to print.</p>
+        <InfoTip label="clinic service lines">
+          Up to {MAX_LINES} lines. Drag them into the order to print.
+        </InfoTip>
         {serviceLines.length > 0 && (
           <SortableList
             items={serviceLines}
@@ -111,7 +114,7 @@ export default function RxFooterForm({
 
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Patient app</legend>
-        <p className="rxf__hint">Leave a line blank to drop it.</p>
+        <InfoTip label="blank app lines">Leave a line blank to drop it.</InfoTip>
         <RxField
           label="App line"
           value={appLine}
@@ -137,11 +140,11 @@ export default function RxFooterForm({
 
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Hospital address and contact</legend>
-        <p className="rxf__hint">
+        <InfoTip label="the contact block">
           Printed at the very bottom, also on referral letters, medical certificates and medicine
           cards. Address and phone keep their current value if left blank; the other lines are
           dropped.
-        </p>
+        </InfoTip>
         <RxField
           label="Address"
           value={hospital.address}

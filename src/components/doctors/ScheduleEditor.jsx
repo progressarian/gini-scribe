@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import queryClient from "../../queries/client";
 import { qk } from "../../queries/keys";
 import ConfirmModal from "../ui/ConfirmModal";
+import InfoTip from "../ui/InfoTip.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 import ReassignModal, { enrichAffected } from "./ReassignModal";
 import BookingAvailability from "./BookingAvailability";
 import OpenSundays from "./OpenSundays";
@@ -24,7 +27,7 @@ import {
   validateTemplate,
   weekdayOf,
 } from "../../../shared/slotTemplates";
-import { CAP_KEYS, PATIENT_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
+import { APP_TYPE, CAP_KEYS, CAP_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const SLOT_LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180, 240];
@@ -93,7 +96,11 @@ const periodShortcuts = (today) => {
   ];
 };
 
-const CAP_FIELDS = PATIENT_TYPES.map((t) => [CAP_KEYS[t], PATIENT_TYPE_LABELS[t]]);
+const CAP_FIELDS = CAP_TYPES.map((t) => [CAP_KEYS[t], PATIENT_TYPE_LABELS[t]]);
+// The app column is places patients who missed a visit can book themselves in
+// the patient app. Blank there means "not offered", not "no limit".
+const APP_CAP_KEY = CAP_KEYS[APP_TYPE];
+const blankCapText = (key) => (key === APP_CAP_KEY ? "Off" : "No limit");
 
 const capsText = (h) => {
   const parts = CAP_FIELDS.filter(([key]) => h[key] != null).map(
@@ -772,49 +779,55 @@ export default function ScheduleEditor({
       {editing && (
         <>
           <div className="docmgmt-sectionhead">
-            <div>
+            <div className="info-tip-row">
               <h3 className="docmgmt-subhead first">
                 {bulk ? "Bulk schedule" : "Edit weekly schedule"}
               </h3>
-              <p className="docmgmt-hint">
+              <InfoTip label="how saving works">
                 {bulk
                   ? "Build one weekly schedule and save it for many consultants and MOs at once. "
                   : ""}
                 Nothing changes until you save. Saving never moves or cancels booked patients.
-              </p>
+              </InfoTip>
             </div>
             {bulk && (
-              <label className="docmgmt-check docmgmt-copyfrom">
-                Start from
-                <select
+              <div className="docmgmt-check docmgmt-copyfrom">
+                <label id="docmgmt-copyfrom-label" htmlFor="docmgmt-copyfrom">
+                  Start from
+                </label>
+                <Dropdown
+                  id="docmgmt-copyfrom"
+                  className="docmgmt-dd"
                   value={copyFrom}
-                  onChange={(e) => {
-                    setCopyFrom(e.target.value);
+                  options={[
+                    { value: "", label: "Empty (set hours yourself)" },
+                    ...scheduled.map((d) => ({
+                      value: String(d.id),
+                      label: `Copy from ${d.name}`,
+                    })),
+                  ]}
+                  onChange={(value) => {
+                    setCopyFrom(value);
                     resetResults();
                   }}
-                >
-                  <option value="">Empty (set hours yourself)</option>
-                  {scheduled.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      Copy from {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                />
+              </div>
             )}
           </div>
           {bulk && manyResultBlock}
           <section className="docmgmt-step">
-            <h3 className="docmgmt-steptitle">
-              <span className="docmgmt-stepnum" aria-hidden="true">
-                1
-              </span>
-              Working hours
-            </h3>
-            <p className="docmgmt-hint">
-              Tick the days the doctor works. Leave a patients-per-slot box empty for no limit.
-              Hours ending at or before they start run overnight into the next day.
-            </p>
+            <div className="info-tip-row">
+              <h3 className="docmgmt-steptitle">
+                <span className="docmgmt-stepnum" aria-hidden="true">
+                  1
+                </span>
+                Working hours
+              </h3>
+              <InfoTip label="filling in the week">
+                Tick the days the doctor works. Leave a patients-per-slot box empty for no limit.
+                Hours ending at or before they start run overnight into the next day.
+              </InfoTip>
+            </div>
             <div className="docmgmt-hourswrap">
               <table className="docmgmt-hourstable">
                 <thead>
@@ -849,17 +862,19 @@ export default function ScheduleEditor({
                       rowSpan={Math.max(rows.length, 1) + (extraRow ? 1 : 0)}
                       className="docmgmt-hoursday"
                     >
-                      <label className="docmgmt-check">
-                        <input
-                          type="checkbox"
-                          checked={rows.length > 0}
-                          onChange={() => toggleDay(weekday)}
-                        />
-                        {day}
-                      </label>
-                      {weekday === SUNDAY && (
-                        <span className="docmgmt-hint">Only on opened Sundays</span>
-                      )}
+                      <span className="info-tip-row">
+                        <label className="docmgmt-check">
+                          <input
+                            type="checkbox"
+                            checked={rows.length > 0}
+                            onChange={() => toggleDay(weekday)}
+                          />
+                          {day}
+                        </label>
+                        {weekday === SUNDAY && (
+                          <InfoTip label="when these hours apply">Only on opened Sundays</InfoTip>
+                        )}
+                      </span>
                     </th>
                   );
                   return (
@@ -912,21 +927,18 @@ export default function ScheduleEditor({
                               {overnight && <span className="docmgmt-hint">ends next day</span>}
                             </td>
                             <td>
-                              <label>
-                                <span className="docmgmt-visually-hidden">{name} slot length</span>
-                                <select
-                                  value={h.slotMinutes}
-                                  onChange={(e) =>
-                                    setHour(h.index, { slotMinutes: Number(e.target.value) })
-                                  }
-                                >
-                                  {lengths.map((m) => (
-                                    <option key={m} value={m}>
-                                      {m < 60 || m % 60 ? `${m} min` : `${m / 60} h`}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
+                              <Dropdown
+                                className="docmgmt-dd"
+                                ariaLabel={`${name} slot length`}
+                                value={h.slotMinutes}
+                                options={lengths.map((m) => ({
+                                  value: m,
+                                  label: m < 60 || m % 60 ? `${m} min` : `${m / 60} h`,
+                                }))}
+                                onChange={(value) =>
+                                  setHour(h.index, { slotMinutes: Number(value) })
+                                }
+                              />
                             </td>
                             {CAP_FIELDS.map(([key, label]) => (
                               <td key={key} className="docmgmt-capcol">
@@ -935,7 +947,7 @@ export default function ScheduleEditor({
                                   min="0"
                                   max={CAP_MAX}
                                   inputMode="numeric"
-                                  placeholder="No limit"
+                                  placeholder={blankCapText(key)}
                                   aria-label={`${name} ${label.toLowerCase()} per slot`}
                                   value={h[key] ?? ""}
                                   aria-invalid={
@@ -956,7 +968,7 @@ export default function ScheduleEditor({
                                 aria-label={`Remove ${day} ${clockRange(h.start, h.end)}`}
                                 onClick={() => removeWindow(h.index)}
                               >
-                                ✕
+                                <X size={16} aria-hidden="true" />
                               </button>
                             </td>
                           </tr>
@@ -1199,15 +1211,17 @@ export default function ScheduleEditor({
             )}
           </section>
           <section className="docmgmt-step">
-            <h3 className="docmgmt-steptitle">
-              <span className="docmgmt-stepnum" aria-hidden="true">
-                3
-              </span>
-              Breaks
-            </h3>
-            <p className="docmgmt-hint">
-              No slots are made during a break; slots start again when it ends.
-            </p>
+            <div className="info-tip-row">
+              <h3 className="docmgmt-steptitle">
+                <span className="docmgmt-stepnum" aria-hidden="true">
+                  3
+                </span>
+                Breaks
+              </h3>
+              <InfoTip label="pauses in the day">
+                No slots are made during a break; slots start again when it ends.
+              </InfoTip>
+            </div>
             {draft.breaks.length === 0 && <p className="docmgmt-empty">No breaks.</p>}
             <div className="docmgmt-breaks">
               {draft.breaks.map((b, index) => {
@@ -1243,31 +1257,28 @@ export default function ScheduleEditor({
                           onChange={(e) => setBreak(index, { end: e.target.value })}
                         />
                       </label>
-                      <label>
-                        <span className="docmgmt-visually-hidden">{label} days</span>
-                        <select
-                          value={b.weekday == null ? "" : b.weekday}
-                          onChange={(e) =>
-                            setBreak(index, {
-                              weekday: e.target.value === "" ? null : Number(e.target.value),
-                            })
-                          }
-                        >
-                          <option value="">Every working day</option>
-                          {WEEK_ORDER.map((w) => (
-                            <option key={w} value={w}>
-                              {WEEKDAY_NAMES[w]} only
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <Dropdown
+                        className="docmgmt-dd"
+                        ariaLabel={`${label} days`}
+                        value={b.weekday == null ? "" : Number(b.weekday)}
+                        options={[
+                          { value: "", label: "Every working day" },
+                          ...WEEK_ORDER.map((w) => ({
+                            value: w,
+                            label: `${WEEKDAY_NAMES[w]} only`,
+                          })),
+                        ]}
+                        onChange={(value) =>
+                          setBreak(index, { weekday: value === "" ? null : Number(value) })
+                        }
+                      />
                       <button
                         type="button"
                         className="docmgmt-iconbtn"
                         aria-label={`Remove ${label}`}
                         onClick={() => removeBreak(index)}
                       >
-                        ✕
+                        <X size={16} aria-hidden="true" />
                       </button>
                     </div>
                     <FieldErrors errors={fieldErrors(`breaks.${index}`)} />
@@ -1283,17 +1294,21 @@ export default function ScheduleEditor({
             <FieldErrors errors={fieldErrors("breaks").filter((e) => e.field === "breaks")} />
           </section>
           <section className="docmgmt-step">
-            <h3 className="docmgmt-steptitle">
-              <span className="docmgmt-stepnum" aria-hidden="true">
-                4
-              </span>
-              Patients per slot
-            </h3>
-            <p className="docmgmt-hint">
-              Each slot takes the numbers set on its working hours above unless you set its own
-              here. Slots with their own numbers are highlighted. The week repeats every week, so it
-              covers every month until you change it.
-            </p>
+            <div className="info-tip-row">
+              <h3 className="docmgmt-steptitle">
+                <span className="docmgmt-stepnum" aria-hidden="true">
+                  4
+                </span>
+                Patients per slot
+              </h3>
+              <InfoTip label="per-slot numbers">
+                Each slot takes the numbers set on its working hours above unless you set its own
+                here. Slots with their own numbers are highlighted. The week repeats every week, so
+                it covers every month until you change it. App (missed) is how many patients who
+                missed a visit can book that slot themselves in the patient app; leave it blank to
+                keep the slot out of the app.
+              </InfoTip>
+            </div>
             <SlotGrid
               template={draft}
               onChange={setSlotCaps}
@@ -1310,16 +1325,15 @@ export default function ScheduleEditor({
                 Preview of the new slots
               </h3>
               {previewDates.length > 0 && (
-                <label className="docmgmt-check">
-                  <span className="docmgmt-visually-hidden">Schedule preview day</span>
-                  <select value={shownDate} onChange={(e) => setPreviewDate(e.target.value)}>
-                    {previewDates.map((d) => (
-                      <option key={d} value={d}>
-                        {longDate(d)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="docmgmt-check">
+                  <Dropdown
+                    className="docmgmt-dd"
+                    ariaLabel="Schedule preview day"
+                    value={shownDate}
+                    options={previewDates.map((d) => ({ value: d, label: longDate(d) }))}
+                    onChange={setPreviewDate}
+                  />
+                </div>
               )}
             </div>
             {!plan ? (
@@ -1350,18 +1364,18 @@ export default function ScheduleEditor({
             )}
           </section>
           <section className="docmgmt-step">
-            <h3 className="docmgmt-steptitle">
-              <span className="docmgmt-stepnum" aria-hidden="true">
-                6
-              </span>
-              Check existing bookings
-            </h3>
-            {!check && !many && !progress && (
-              <p className="docmgmt-hint">
+            <div className="info-tip-row">
+              <h3 className="docmgmt-steptitle">
+                <span className="docmgmt-stepnum" aria-hidden="true">
+                  6
+                </span>
+                Check existing bookings
+              </h3>
+              <InfoTip label="what the check lists">
                 Check bookings lists patients already booked who would fall outside the new
                 schedule. You can save without checking; the list is shown after saving.
-              </p>
-            )}
+              </InfoTip>
+            </div>
             {check && !viaApply && <BookingImpact result={check} effectiveFrom={effectiveFrom} />}
             {many && viaApply && !manyResult && (
               <ManyImpact doctors={many} effectiveFrom={effectiveFrom} until={until} />
@@ -1419,7 +1433,7 @@ export default function ScheduleEditor({
         title={`Save this schedule for ${many?.filter((d) => !d.unchanged).length || 0} doctor${
           many?.filter((d) => !d.unchanged).length === 1 ? "" : "s"
         }?`}
-        variant="primary"
+        variant="brand"
         message={
           many && (
             <>

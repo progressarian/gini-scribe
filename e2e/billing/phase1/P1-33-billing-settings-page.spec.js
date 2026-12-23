@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 import { financialYearCode, financialYearOf } from "../../../shared/billingVocab.js";
 
 const tag = crypto.randomBytes(3).toString("hex");
@@ -80,9 +81,11 @@ test.describe.serial("P1-33 billing settings page", () => {
   test("1. the bill settings save and are still there after a reload", async ({ page }) => {
     await openSettings(page);
     const bills = card(page, "Bills");
-    await bills
-      .getByLabel("When several discounts apply", { exact: true })
-      .selectOption("per_rule");
+    await pickOption(
+      bills,
+      "When several discounts apply",
+      "Each rule's discount, one after another",
+    );
     await bills.getByLabel("Most codes on one bill", { exact: true }).fill("5");
     await bills.getByLabel(/Allow pay later/).check();
     await bills.getByLabel("Bill footer", { exact: true }).fill(`Thank you ${tag}`);
@@ -103,8 +106,8 @@ test.describe.serial("P1-33 billing settings page", () => {
 
     await gotoReady(page, "/settings/billing", () => card(page, "Bills"));
     const again = card(page, "Bills");
-    await expect(again.getByLabel("When several discounts apply", { exact: true })).toHaveValue(
-      "per_rule",
+    await expect(choiceOf(again, "When several discounts apply")).toContainText(
+      "Each rule's discount, one after another",
     );
     await expect(again.getByLabel("Most codes on one bill", { exact: true })).toHaveValue("5");
     await expect(again.getByLabel(/Allow pay later/)).toBeChecked();

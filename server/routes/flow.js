@@ -13,6 +13,11 @@ import { redactBlock } from "../services/patientBlockView.js";
 import { livePreferredOn } from "../services/ghmDayWindow.js";
 import { actorOf, logBookingCreated } from "../services/appointmentHistory.js";
 import { requireCapability } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { BILLING_FIELD_LABELS, patientFileSeriesSaveSchema } from "../schemas/index.js";
+import { billingRoute } from "./billingHttp.js";
+import { auditContext } from "../services/billing/audit.js";
+import { getFileSeries, saveFileSeries } from "../services/patientFileNo.js";
 import {
   CAPABILITIES as CAP,
   hasAnyCapability,
@@ -667,6 +672,20 @@ router.post("/flow/demo/clean", requireCapability(CAP.ADMIN), async (req, res) =
     handleError(res, e, "Flow demo clean");
   }
 });
+
+router.get(
+  "/flow/file-series",
+  requireCapability(CAP.ADMIN),
+  billingRoute("Patient file series list", 200, () => getFileSeries()),
+);
+router.put(
+  "/flow/file-series",
+  requireCapability(CAP.ADMIN),
+  validate(patientFileSeriesSaveSchema, BILLING_FIELD_LABELS),
+  billingRoute("Patient file series save", 200, (req) =>
+    saveFileSeries(req.body, auditContext(req)),
+  ),
+);
 
 // ── Admin settings: edit benchmarks + catalog (ADMIN only) ──
 router.patch("/flow/visit-types/:id", requireCapability(CAP.ADMIN), async (req, res) => {
