@@ -145,8 +145,23 @@ const statusTone = (r) =>
         ? "muted"
         : "later";
 
-const bookingFor = (r) => ({
-  doctor_name: r?.offer?.doctor_name || "",
+// A doctor request names the doctor the patient picked in the app as its option
+// ("Diabetes · Dr. Beant Kaur"). When that doctor is on the /ghm list the slot
+// form starts on them; staff can still choose another. Names are compared
+// without the "Dr." prefix, dots and case, since the two lists are typed apart.
+const plainName = (name) =>
+  String(name || "")
+    .toLowerCase()
+    .replace(/^\s*dr\.?\s*/, "")
+    .replace(/[^a-z]/g, "");
+const askedDoctor = (r, doctors) => {
+  if (r?.category !== "doctor" || !r.option_name) return "";
+  const asked = plainName(r.option_name.split(" · ").pop());
+  return (asked && doctors.find((d) => plainName(d) === asked)) || "";
+};
+
+const bookingFor = (r, doctors = []) => ({
+  doctor_name: r?.offer?.doctor_name || askedDoctor(r, doctors),
   date: (isWaiting(r || {}) ? r.offer.date : r?.requested_date) || "",
   time_slot: isWaiting(r || {}) ? r.offer.time_slot || "" : "",
   visit_type: r?.offer?.visit_type || DEFAULT_TYPE[r?.category] || "Follow-Up",
@@ -220,7 +235,7 @@ export default function ServiceRequests({ team = "desk" }) {
   };
 
   const openAccept = (r) => {
-    setBooking(bookingFor(r));
+    setBooking(bookingFor(r, doctors.data ?? []));
     setAcceptError(null);
     setAccepting(r);
   };
@@ -524,7 +539,7 @@ export default function ServiceRequests({ team = "desk" }) {
           accepting
             ? lab
               ? `Accept ${accepting.service_name} for ${accepting.patient_name}`
-              : `Offer a slot to ${accepting.patient_name} for ${accepting.service_name}`
+              : `Offer a slot to ${accepting.patient_name} for ${accepting.option_name || accepting.service_name}`
             : ""
         }
         width={560}
