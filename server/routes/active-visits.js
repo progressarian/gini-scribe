@@ -8,14 +8,6 @@ import {
 
 const router = Router();
 
-// Idempotent migrations
-pool
-  .query(`ALTER TABLE active_visits ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'scheduled'`)
-  .catch(() => {});
-pool
-  .query(`ALTER TABLE active_visits ADD COLUMN IF NOT EXISTS step_data JSONB DEFAULT '{}'`)
-  .catch(() => {});
-
 // Get active visit for the logged-in doctor
 // ?patient_id=X  → return the in-progress visit for that specific patient
 // (no param)     → return the most recent in-progress visit (used for restore on page load)

@@ -37,7 +37,6 @@ import {
   buildCompliance,
 } from "../healthray/mappers.js";
 import {
-  ensureSyncColumns,
   findAppointment,
   findAppointmentWithNotes,
   syncFollowUpDate,
@@ -1266,8 +1265,6 @@ export async function runSync(date, prefetched = null, opts = {}) {
   log("Sync", `Starting for ${date}...`);
 
   try {
-    await ensureSyncColumns();
-
     const rayDoctors = prefetched?.rayDoctors || (await fetchDoctors());
     const doctorMap = prefetched?.doctorMap || (await syncDoctors(rayDoctors));
     if (!prefetched) log("Sync", `${doctorMap.size} doctors mapped`);
@@ -1818,7 +1815,6 @@ export function syncWalkingAppointments() {
 export const syncTodayWalkingAppointments = syncWalkingAppointments;
 
 export async function forceResyncAppointment(date, healthrayId) {
-  await ensureSyncColumns();
   const rayDoctors = await fetchDoctors();
   const doctorMap = await syncDoctors(rayDoctors);
   for (const doc of rayDoctors.filter((d) => !d.is_deactivated)) {

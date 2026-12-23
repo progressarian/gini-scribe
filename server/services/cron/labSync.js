@@ -10,7 +10,6 @@ import {
   countInhouseProgress,
 } from "../lab/labHealthrayParser.js";
 import {
-  ensureLabCasesTable,
   insertLabCase,
   refreshLabCaseSamples,
   markLabCaseSynced,
@@ -225,8 +224,6 @@ export async function runLabSync(dateStr, { listOnly = false } = {}) {
   const date = dateStr || todayIST();
 
   try {
-    await ensureLabCasesTable();
-
     const allCases = await fetchLabCasesForDate(date);
 
     // Skip cancelled — dedup handled inside processCase via ON CONFLICT
@@ -662,7 +659,6 @@ export async function runPdfRetryRecovery({ concurrency = 1 } = {}) {
   const releaseLock = await tryAcquireCronLock("Lab PDF Retry", CRON_LOCK_KEYS.LAB_PDF_RETRY);
   if (!releaseLock) return { total: 0, downloaded: 0, skipped: 0, errors: 0 };
   try {
-    await ensureLabCasesTable();
     const rows = await getPdfPendingCases({ limit: 30 });
     if (!rows.length) {
       log("PDF Retry", "no cases due for retry");
