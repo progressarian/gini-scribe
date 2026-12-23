@@ -38,10 +38,8 @@ const dotenv = await import("dotenv");
 dotenv.config({ path: join(__dirname, "..", ".env") });
 
 const { default: pool } = await import("../config/db.js");
-const { downloadAndStoreLabPdf, ensureLabCasesTable } = await import("../services/lab/db.js");
+const { downloadAndStoreLabPdf } = await import("../services/lab/db.js");
 const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = await import("../config/storage.js");
-
-await ensureLabCasesTable();
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");

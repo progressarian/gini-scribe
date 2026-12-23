@@ -20,59 +20,6 @@ const SOURCE_PRIORITY = {
   healthray: 6,
 };
 
-let tableReady = false;
-export async function ensureLabCasesTable() {
-  if (tableReady) return;
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS lab_cases (
-      id              SERIAL PRIMARY KEY,
-      case_no         TEXT UNIQUE NOT NULL,
-      patient_case_no TEXT NOT NULL,
-      case_uid        TEXT NOT NULL,
-      lab_case_id     INTEGER NOT NULL,
-      lab_user_id     INTEGER,
-      patient_id      INTEGER REFERENCES patients(id),
-      appointment_id  INTEGER REFERENCES appointments(id),
-      lab_branch_id   INTEGER DEFAULT 226,
-      test_names      TEXT[],
-      case_date       DATE,
-      case_status     TEXT,
-      pdf_file_name   TEXT,
-      results_synced  BOOLEAN DEFAULT FALSE,
-      raw_list_json   JSONB,
-      raw_detail_json JSONB,
-      investigation_summary JSONB,
-      fetched_at      TIMESTAMPTZ DEFAULT NOW(),
-      synced_at       TIMESTAMPTZ
-    );
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS investigation_summary JSONB;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS case_source TEXT;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS retry_count INTEGER DEFAULT 0;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS last_retry_at TIMESTAMPTZ;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS retry_abandoned BOOLEAN DEFAULT FALSE;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_storage_path TEXT;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_unavailable BOOLEAN DEFAULT FALSE;
-    -- PDF download backoff schedule. Initial attempt happens at sync time;
-    -- failures schedule a retry via pdf_next_attempt_at (30–40 min, then 4 h
-    -- repeating for up to 3 days from pdf_first_attempt_at).
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_attempt_count INTEGER DEFAULT 0;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_first_attempt_at TIMESTAMPTZ;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_last_attempt_at TIMESTAMPTZ;
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_next_attempt_at TIMESTAMPTZ;
-    -- Safety net: even with the in-flight gates (isLabCasePrintable +
-    -- looksLikeBlankLabPdf), a placeholder PDF could slip through. The blank
-    -- sweep re-validates each stored PDF once it is at least 2 hours old.
-    -- pdf_blank_checked_at = NOW() means we have confirmed the file is real.
-    ALTER TABLE lab_cases ADD COLUMN IF NOT EXISTS pdf_blank_checked_at TIMESTAMPTZ;
-    CREATE INDEX IF NOT EXISTS idx_lab_cases_patient    ON lab_cases(patient_id);
-    CREATE INDEX IF NOT EXISTS idx_lab_cases_appt       ON lab_cases(appointment_id);
-    CREATE INDEX IF NOT EXISTS idx_lab_cases_date       ON lab_cases(case_date);
-    CREATE INDEX IF NOT EXISTS idx_lab_cases_pending    ON lab_cases(results_synced) WHERE results_synced = FALSE;
-    CREATE INDEX IF NOT EXISTS idx_lab_cases_pdf_retry  ON lab_cases(pdf_next_attempt_at)
-      WHERE pdf_storage_path IS NULL AND COALESCE(pdf_unavailable, FALSE) = FALSE;
-  `);
-  tableReady = true;
-}
 export async function getMaxCaseNo() {
   const { rows } = await pool.query(
     `SELECT MAX(case_no::integer) AS max_no FROM lab_cases WHERE case_no ~ '^[0-9]+$'`,

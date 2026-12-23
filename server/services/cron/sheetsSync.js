@@ -10,17 +10,6 @@ import { tryAcquireCronLock, CRON_LOCK_KEYS } from "./lowPriority.js";
 
 const { log, error } = createLogger("Sheets Sync");
 
-// ── Ensure source column exists ────────────────────────────────────────────
-let columnsReady = false;
-async function ensureSheetColumns() {
-  if (columnsReady) return;
-  await pool.query(`
-    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS source TEXT;
-    ALTER TABLE appointments ADD COLUMN IF NOT EXISTS sheet_condition TEXT;
-  `);
-  columnsReady = true;
-}
-
 // ── Parse DOB from formats like "21/May/1979", "29 yrs", etc. ──────────────
 function parseDOB(raw) {
   if (!raw) return { dob: null, age: null };
@@ -384,7 +373,6 @@ export async function syncFromSheets() {
   if (!releaseLock) return { totalCreated: 0, totalUpdated: 0, totalSkipped: 0, totalErrors: 0 };
 
   try {
-    await ensureSheetColumns();
     const tabsData = await readUpcomingAppointments();
 
     let totalCreated = 0,

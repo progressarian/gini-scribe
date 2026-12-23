@@ -35,13 +35,8 @@ dotenv.config({ path: join(__dirname, "..", ".env") });
 
 const { default: pool } = await import("../config/db.js");
 const { fetchMedicalRecords } = await import("../services/healthray/client.js");
-const { syncDocuments, ensureSyncColumns } = await import("../services/healthray/db.js");
+const { syncDocuments } = await import("../services/healthray/db.js");
 const { runPrescriptionExtraction } = await import("../routes/documents.js");
-
-// Make sure the medications schema is up to date before any sync writes —
-// ensureSyncColumns is idempotent and normally runs at server startup, but
-// this script runs standalone.
-await ensureSyncColumns();
 
 const args = process.argv.slice(2);
 const DRY = !args.includes("--apply");

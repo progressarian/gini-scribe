@@ -825,17 +825,6 @@ router.get("/sync/healthray/range/status", (req, res) => {
 // POST /api/sync/backfill/vitals
 router.post("/sync/backfill/vitals", async (req, res) => {
   try {
-    // Ensure columns exist (added after initial schema)
-    await pool
-      .query(
-        `
-      ALTER TABLE vitals ADD COLUMN IF NOT EXISTS appointment_id INTEGER;
-      ALTER TABLE vitals ADD COLUMN IF NOT EXISTS waist REAL;
-      ALTER TABLE vitals ADD COLUMN IF NOT EXISTS body_fat REAL;
-    `,
-      )
-      .catch(() => {});
-
     const { rows } = await pool.query(`
       SELECT id, patient_id, appointment_date, opd_vitals
       FROM appointments

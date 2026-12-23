@@ -64,12 +64,8 @@ const { default: pool } = await import("../config/db.js");
 const { fetchLabCaseDetail } = await import("../services/lab/labHealthrayApi.js");
 const { isLabCasePrintable, normalizeCaseStatus } =
   await import("../services/lab/labHealthrayParser.js");
-const { downloadAndStoreLabPdf, ensureLabCasesTable } = await import("../services/lab/db.js");
+const { downloadAndStoreLabPdf } = await import("../services/lab/db.js");
 const { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } = await import("../config/storage.js");
-
-// Apply any pending ALTER TABLEs (e.g. pdf_unavailable). Normally this runs
-// when the cron service boots; the script bypasses that, so call it here.
-await ensureLabCasesTable();
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");

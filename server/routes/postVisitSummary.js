@@ -27,17 +27,6 @@ router.param("id", blockWriteGuard);
 // Single-flight map (see server/routes/summary.js for rationale).
 const inFlight = new Map();
 
-// Cache columns
-pool
-  .query(
-    `
-  ALTER TABLE appointments
-    ADD COLUMN IF NOT EXISTS post_visit_summary JSONB,
-    ADD COLUMN IF NOT EXISTS post_visit_summary_generated_at TIMESTAMPTZ
-`,
-  )
-  .catch(() => {});
-
 const SYSTEM_PROMPT = `You are a junior endocrinology resident giving a verbal post-visit handoff to your senior consultant, immediately after the consultation has ended and the prescription has been finalised. Write the way a junior doctor would brief a senior — clinical, concise, respectful, in flowing prose.
 
 Tone & style:

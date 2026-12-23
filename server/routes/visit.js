@@ -110,87 +110,6 @@ router.use("/visit/:patientId", (req, res, next) => {
   next();
 });
 
-// Ensure visit_symptoms table exists
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS visit_symptoms (
-  id SERIAL PRIMARY KEY,
-  patient_id INTEGER NOT NULL REFERENCES patients(id),
-  symptom_id TEXT NOT NULL,
-  label TEXT NOT NULL,
-  since_date DATE,
-  severity TEXT DEFAULT 'Mild',
-  related_to TEXT,
-  status TEXT DEFAULT 'Active',
-  appointment_id INTEGER,
-  is_active BOOLEAN DEFAULT TRUE,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(patient_id, symptom_id)
-)`,
-  )
-  .catch(() => {});
-
-// Ensure referrals table exists (with appointment_id)
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS referrals (
-  id SERIAL PRIMARY KEY, patient_id INTEGER NOT NULL,
-  doctor_name TEXT, speciality TEXT, reason TEXT,
-  appointment_id INTEGER,
-  status TEXT DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT NOW()
-)`,
-  )
-  .catch(() => {});
-// Add appointment_id column if table already exists without it
-pool.query(`ALTER TABLE referrals ADD COLUMN IF NOT EXISTS appointment_id INTEGER`).catch(() => {});
-
-// Ensure medications.history column exists (timeline of edits)
-pool
-  .query(`ALTER TABLE medications ADD COLUMN IF NOT EXISTS history JSONB DEFAULT '[]'::jsonb`)
-  .catch(() => {});
-
-// Genie master medications mirror — populated by syncPatientLogsFromGenie so the
-// scribe visit page can show medicines the patient has added in the Genie app
-// even before any dose has been logged (see genie-sync.cjs).
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS patient_medications_genie (
-  id SERIAL PRIMARY KEY,
-  patient_id INTEGER NOT NULL REFERENCES patients(id),
-  genie_id TEXT UNIQUE,
-  name TEXT,
-  dose TEXT,
-  frequency TEXT,
-  timing TEXT,
-  instructions TEXT,
-  is_active BOOLEAN DEFAULT TRUE,
-  for_conditions TEXT[],
-  source TEXT DEFAULT 'genie',
-  synced_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ
-)`,
-  )
-  .catch(() => {});
-
-// Genie conditions mirror — conditions the patient or scribe has added on the
-// Genie side so doctors can see them without waiting for the next consultation.
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS patient_conditions_genie (
-  id SERIAL PRIMARY KEY,
-  patient_id INTEGER NOT NULL REFERENCES patients(id),
-  genie_id TEXT UNIQUE,
-  name TEXT,
-  status TEXT,
-  diagnosed_date DATE,
-  notes TEXT,
-  synced_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ
-)`,
-  )
-  .catch(() => {});
-
 // GET /api/visit/:patientId — comprehensive visit-page data
 router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
   const pid = Number(req.params.patientId);
@@ -2606,28 +2525,6 @@ router.patch("/visit/:patientId/symptom/:id", async (req, res) => {
 // ── doctor_summaries: per-version doctor narrative for a patient ─────────────
 // Each row = one immutable version. Editing creates a new row pointing at
 // the prior one via prev_version_id. Latest row per patient is the current.
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS doctor_summaries (
-       id SERIAL PRIMARY KEY,
-       patient_id INTEGER NOT NULL,
-       appointment_id INTEGER,
-       version INTEGER NOT NULL,
-       content TEXT NOT NULL,
-       change_note TEXT,
-       prev_version_id INTEGER,
-       author_name TEXT,
-       author_id TEXT,
-       created_at TIMESTAMPTZ DEFAULT NOW()
-     )`,
-  )
-  .catch(() => {});
-pool
-  .query(
-    `CREATE INDEX IF NOT EXISTS idx_doctor_summaries_patient
-       ON doctor_summaries (patient_id, version DESC)`,
-  )
-  .catch(() => {});
 
 // GET /visit/:patientId/doctor-summary — return all versions (latest first)
 router.get("/visit/:patientId/doctor-summary", async (req, res) => {
@@ -2731,39 +2628,9 @@ router.post("/visit/:patientId/doctor-summary", async (req, res) => {
 // Plain-language summary (written for the patient to read). This is the text
 // that prints on the prescription PDF "Visit summary" block. Internal doctor
 // notes live in doctor_summaries — keep these tables separate.
-pool
-  .query(
-    `CREATE TABLE IF NOT EXISTS patient_summaries (
-       id SERIAL PRIMARY KEY,
-       patient_id INTEGER NOT NULL,
-       appointment_id INTEGER,
-       version INTEGER NOT NULL,
-       content TEXT NOT NULL,
-       change_note TEXT,
-       prev_version_id INTEGER,
-       author_name TEXT,
-       author_id TEXT,
-       source TEXT,
-       created_at TIMESTAMPTZ DEFAULT NOW()
-     )`,
-  )
-  .catch(() => {});
-pool
-  .query(
-    `CREATE INDEX IF NOT EXISTS idx_patient_summaries_patient
-       ON patient_summaries (patient_id, version DESC)`,
-  )
-  .catch(() => {});
 // Tone-aware Hinglish heading the AI returns alongside the body. greeting is
 // the leading phrase ("Bahut khoob, Test ji,"); accent is the italic-yellow
 // ending phrase ("kuch dekhna hai"). Both null for legacy / manual rows.
-pool
-  .query(
-    `ALTER TABLE patient_summaries
-       ADD COLUMN IF NOT EXISTS heading_greeting TEXT,
-       ADD COLUMN IF NOT EXISTS heading_accent  TEXT`,
-  )
-  .catch(() => {});
 
 // GET /visit/:patientId/patient-summary — return all versions (latest first)
 router.get("/visit/:patientId/patient-summary", async (req, res) => {

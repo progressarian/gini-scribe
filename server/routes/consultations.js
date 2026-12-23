@@ -40,9 +40,6 @@ const router = Router();
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
 
-// Idempotent migration — add exam_data column if not present
-pool.query(`ALTER TABLE consultations ADD COLUMN IF NOT EXISTS exam_data JSONB`).catch(() => {});
-
 // Save consultation (full visit)
 router.post("/consultations", validate(consultationCreateSchema), async (req, res) => {
   const client = await pool.connect();
