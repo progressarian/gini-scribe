@@ -356,7 +356,8 @@ test.describe
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
     const tube = page.getByRole("region", { name: `Tube ${ids.accession} for ${patient.name}` });
-    await expect(tube).toContainText(`Health ID ${patient.health_id}`);
+    await expect(tube).toContainText(`File ${patient.file_no}`);
+    await expect(tube).not.toContainText("Health ID");
     await expect(tube.getByRole("row", { name: /LB06 TSH/ }).first()).toContainText(
       "Critical high",
     );

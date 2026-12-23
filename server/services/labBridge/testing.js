@@ -6,7 +6,8 @@ const MAX_ROWS = 500;
 export async function testingResults({ analyzerId = null, date }, db = pool) {
   const { rows } = await db.query(
     `SELECT r.id, r.accession_no, r.host_code, r.map_id, r.value_text, r.comparator, r.unit,
-            r.alarms, r.sample_warnings, r.unmatched_reason, r.measured_at, r.created_at,
+            r.alarms, r.sample_warnings, r.unmatched_reason,
+            r.measured_at AT TIME ZONE 'Asia/Kolkata' AS measured_at, r.created_at,
             r.patient_id, c.name AS test_name, a.name AS analyzer_name,
             p.name AS patient_name, p.health_id, p.file_no
        FROM lab_analyzer_results r

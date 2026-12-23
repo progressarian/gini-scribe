@@ -535,13 +535,16 @@ export async function removeCaseReportAndReopen(caseNo, db = pool) {
   return deleteLabCaseReport(caseNo, { testsMissing: missing.length > 0 }, db);
 }
 
+const groupsAllIn = (groups, results) =>
+  groups.filter((group) => !missingValues(group, results).length);
+
 async function saveCalculatedValues(db, ctx, column, groups, results) {
   const params = groups.flatMap((group) => group.params).filter((param) => param.testId);
   const saved = new Map(results.map((result) => [result.testName, result]));
   const measured = params
     .filter((param) => isMeasured(param) && param.inputType === "numeric")
     .filter((param) => saved.has(param.testName));
-  const calculated = params.filter((param) => param.calculated && !saved.has(param.testName));
+  const calculated = params.filter((param) => param.calculated);
   if (!calculated.length || !measured.length) return;
   const entryOf = (param, result = null) => ({
     testId: param.testId,
@@ -566,11 +569,10 @@ export async function completeOrderIfAllIn(orderId, actorId, db = pool) {
   const groups = await suggestedRows(orderId, db);
   const results = await getResults(orderId, db);
   const ready = everyValueIn(groups, results);
-  if (ready) {
-    const order = await orderContext(orderId, db);
-    await saveCalculatedValues(db, order, "lab_order_id", groups, results);
-    await finishOrder(order, orderId, actorId, db);
-  }
+  const order = await orderContext(orderId, db);
+  const calculable = ready ? groups : groupsAllIn(groups, results);
+  await saveCalculatedValues(db, order, "lab_order_id", calculable, results);
+  if (ready) await finishOrder(order, orderId, actorId, db);
   return ready;
 }
 
@@ -578,11 +580,10 @@ export async function completeCaseIfAllIn(caseNo, { actorId, actorRole = "lab" }
   const groups = await suggestedCaseRows(caseNo, db);
   const results = await getCaseResults(caseNo, db);
   const ready = everyValueIn(groups, results);
-  if (ready) {
-    const c = await caseContext(caseNo, db);
-    await saveCalculatedValues(db, c, "lab_case_no", groups, results);
-    await finishCase(c, caseNo, { actorRole, actorId }, db);
-  }
+  const c = await caseContext(caseNo, db);
+  const calculable = ready ? groups : groupsAllIn(groups, results);
+  await saveCalculatedValues(db, c, "lab_case_no", calculable, results);
+  if (ready) await finishCase(c, caseNo, { actorRole, actorId }, db);
   return ready;
 }
 

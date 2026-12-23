@@ -154,7 +154,8 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
       "true",
     );
     const tube = page.getByRole("region", { name: `Tube ${ids.accession} for ${patient.name}` });
-    await expect(tube).toContainText(`Health ID ${patient.health_id}`);
+    await expect(tube).toContainText(`File ${patient.file_no}`);
+    await expect(tube).not.toContainText("Health ID");
     const tsh = tube.getByRole("row", { name: /LB05 TSH/ });
     await expect(tsh).toContainText("61.0");
     await expect(tsh).toContainText("Critical high");
@@ -180,6 +181,36 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     await expect(page.getByRole("tab", { name: /Analyzer results/ })).toHaveCount(0);
     await page.goto("/giniflow/station/lab?view=analyzer");
     await expect(page).toHaveURL(/\/giniflow\/station\/lab\/processing\?view=analyzer/);
+  });
+
+  test("1c. the edit popup shows the patient without the Health ID and keeps details behind the info icon", async ({
+    page,
+  }) => {
+    await loginAs(page, "lab_admin");
+    await page.goto("/giniflow/station/lab/processing?view=analyzer");
+    const tube = page.getByRole("region", { name: `Tube ${ids.accession} for ${patient.name}` });
+    await tube.getByRole("button", { name: "Edit LB05 Prolactin" }).click();
+    const popup = page.getByRole("dialog");
+    await expect(popup).toContainText(patient.name);
+    await expect(popup).toContainText(`File ${patient.file_no}`);
+    await expect(popup).toContainText(`Tube ${ids.accession}`);
+    await expect(popup).not.toContainText("Health ID");
+    await popup.getByRole("button", { name: "About this result" }).hover();
+    await expect(page.getByRole("tooltip")).toContainText("your name are saved");
+    await expect(page.getByRole("tooltip")).toContainText("Analyzer");
+    await popup.getByLabel("New value (required)").hover();
+    const save = popup.getByRole("button", { name: "Save value" });
+    await expect(save).toBeDisabled();
+    await popup.getByLabel("New value (required)").fill("abc");
+    await expect(popup.getByRole("alert")).toContainText("Enter a number");
+    await popup.getByLabel("New value (required)").fill("12.5");
+    await popup.getByLabel("Reason (required)").fill("Read from the analyzer screen");
+    await expect(popup.getByRole("status")).toContainText("different from the current one");
+    await expect(save).toBeDisabled();
+    await popup.getByLabel("New value (required)").fill("14.2");
+    await save.click();
+    await expect(popup).toHaveCount(0);
+    await expect(tube.getByRole("row", { name: /LB05 Prolactin/ })).toContainText("14.2");
   });
 
   test("2. rejecting needs a reason; verifying names the patient and writes the record", async ({
