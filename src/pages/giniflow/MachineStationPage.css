@@ -458,3 +458,524 @@
 .gf .scroll[hidden] {
   display: none;
 }
+
+.gf.mroom {
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+  --tl-m: color-mix(in srgb, var(--gini) 16%, transparent);
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+  --pu: var(--gini);
+  --pu-l: var(--gini-l);
+  --tone: var(--gini);
+  --tone-l: var(--gini-l);
+}
+.mroom [data-tone="report"] {
+  --tone: var(--amb);
+  --tone-l: var(--amb-l);
+}
+.mroom [data-tone="done"] {
+  --tone: var(--grn);
+  --tone-l: var(--grn-l);
+}
+.gf.mroom .station-bar-icon {
+  background: var(--gini);
+}
+.gf.mroom .station-bar .sbox__input:focus {
+  border-color: var(--gini);
+}
+.gf.mroom button:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+.gf.mroom .inner.lab-queue {
+  gap: 14px;
+}
+
+.gf.mroom .mroom__tabs {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  max-width: none;
+  padding: 0 max(14px, calc((100% - 1480px) / 2 + 14px));
+  border-bottom: 1px solid var(--bd);
+  background: var(--white);
+}
+.gf.mroom .mroom__tabs .st-tab {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 8px 14px 10px;
+  border: 0;
+  border-radius: var(--r) var(--r) 0 0;
+  background: none;
+  font-size: 13px;
+  color: var(--ink3);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.gf.mroom .mroom__tabs .st-tab:hover {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+.gf.mroom .mroom__tabs .st-tab.on {
+  color: var(--ink);
+}
+.gf.mroom .mroom__tabs .st-tab.on::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--gini);
+}
+.gf.mroom .mroom__tabs .st-tab.on .lu-ico {
+  color: var(--gini);
+}
+.gf.mroom .mroom__tabs .st-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.gf.mroom .mroom__machines {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.gf.mroom .mroom__machine {
+  display: grid;
+  grid-template-columns: 28px minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+  padding: 6px 10px;
+  font: inherit;
+  line-height: 1.35;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.gf.mroom .mroom__machine:hover {
+  border-color: var(--gini);
+}
+.gf.mroom .mroom__machine.on {
+  border-color: var(--gini);
+  background: var(--gini-l);
+  box-shadow: inset 0 0 0 1px var(--gini);
+}
+.gf.mroom .mroom__top {
+  display: contents;
+}
+.gf.mroom .mroom__icon {
+  grid-row: 1 / span 2;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--gini-l);
+  color: var(--gini);
+}
+.gf.mroom .mroom__machine.on .mroom__icon {
+  background: var(--gini);
+  color: #fff;
+}
+.gf.mroom .mroom__mname {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.gf.mroom .mroom__busy {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--ink2);
+}
+.gf.mroom .mroom__busy.is-busy {
+  color: var(--amb);
+}
+.gf.mroom .mroom__queue {
+  grid-column: 2 / -1;
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.gf.mroom .sq-filters--page {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.gf.mroom .sq-filters--page button {
+  min-height: 32px;
+  font-size: 12.5px;
+}
+.gf.mroom .sq-fcount {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf.mroom .mroom__now {
+  margin: 0;
+  border-color: var(--gini-b);
+}
+.gf.mroom .mroom__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, var(--record, 520px));
+}
+.gf.mroom .mroom__col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.gf.mroom .mroom__split > .bc-resizer {
+  align-items: flex-start;
+}
+.gf.mroom .mroom__split > .bc-resizer .bc-resizer__grip {
+  position: sticky;
+  top: 160px;
+  margin-top: 60px;
+}
+.gf.mroom .mroom__none {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--bd);
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+.gf.mroom .mroom__tip {
+  flex: none;
+  padding-right: 12px;
+}
+
+.gf.mroom .mroom__list {
+  gap: 0;
+  container-type: inline-size;
+}
+.gf.mroom .mc-card {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-top: 1px solid var(--bd);
+  border-radius: 0;
+  transition: background 0.15s;
+}
+.gf.mroom .mc-card:hover {
+  background: var(--gini-l);
+}
+.gf.mroom .mc-card.is-blocked {
+  opacity: 1;
+}
+.gf.mroom .mc-card__main {
+  flex: 1;
+  gap: 12px;
+  padding: 12px 14px;
+  font: inherit;
+  color: inherit;
+}
+.gf.mroom .mc-card__main:focus-visible {
+  outline-offset: -2px;
+}
+.gf.mroom .mc-av {
+  width: 36px;
+  height: 36px;
+  background: var(--gini-l);
+  box-shadow: inset 0 0 0 1px var(--gini-b);
+  color: var(--gini-d);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.gf.mroom .mc-name {
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gf.mroom .mc-meta,
+.gf.mroom .mc-blocked {
+  font-size: 12px;
+}
+.gf.mroom .mc-machine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 0;
+  color: var(--gini-d);
+}
+.gf.mroom .mc-right {
+  gap: 4px;
+}
+.gf.mroom .mc-right .sp,
+.gf.mroom .lab-pt .sp {
+  font-size: 11px;
+}
+.gf.mroom .mc-body {
+  flex: 1 1 0;
+}
+.gf.mroom .mc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.gf.mroom .mc-time {
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+.gf.mroom .mc-tlbl,
+.gf.mroom .pc-tlbl {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+.gf.mroom .st-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+.gf.mroom .st-btn-tl {
+  transition: background 0.15s;
+}
+.gf.mroom .st-btn-tl:hover:not(:disabled) {
+  background: var(--gini-d);
+  opacity: 1;
+}
+.gf.mroom .st-btn-r {
+  border-color: var(--red);
+  background: var(--red-l);
+  color: var(--red);
+}
+.gf.mroom .mc-card > .mc-act {
+  flex: none;
+  justify-content: center;
+  width: auto;
+  min-width: 116px;
+  margin-right: 14px;
+  border: 1px solid var(--gini);
+  border-radius: var(--r);
+}
+@container (max-width: 520px) {
+  .gf.mroom .mc-card {
+    flex-wrap: wrap;
+  }
+  .gf.mroom .mc-card__main {
+    flex: 1 1 100%;
+  }
+  .gf.mroom .mc-card > .mc-act {
+    flex: 1;
+    margin: 0 14px 12px;
+  }
+}
+
+.gf.mroom .lab-queue .lab-pt:not(.is-static):hover {
+  background: var(--gini-l);
+}
+.gf.mroom .pc-tests--filed {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.gf.mroom .pc-tests--filed .pc-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--gini-l);
+  color: var(--gini-d);
+  font-weight: 600;
+}
+.gf.mroom .pc-tests--filed .pc-recheck {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -7px;
+  padding: 0;
+  border: 1px solid var(--gini-b);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--gini-d);
+  cursor: pointer;
+}
+.gf.mroom .pc-tests--filed .pc-recheck:hover {
+  background: var(--gini);
+  color: #fff;
+}
+.gf.mroom .dp-name {
+  font-family: var(--fb);
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+}
+.gf.mroom .dp-meta,
+.gf.mroom .dp-hint {
+  font-size: 12.5px;
+}
+.gf.mroom .dp-sec {
+  border: 1px solid var(--bd);
+  background: var(--white);
+}
+.gf.mroom .dp-sec-title {
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.gf.mroom .dp-sec .step {
+  font-size: 12px;
+}
+.gf.mroom .dp-sec > .btn-full {
+  min-height: 42px;
+  margin-top: 8px;
+}
+.gf.mroom .upload-area {
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.gf.mroom .upload-area:hover:not(:disabled) {
+  border-color: var(--gini);
+  background: var(--gini-l);
+}
+body:has(.gf.mroom) {
+  --blu: var(--gini);
+  --cal-accent: var(--gini);
+  --ui-accent: var(--gini);
+  --ui-accent-soft: var(--gini-l);
+  --ui-ring: color-mix(in srgb, var(--gini) 18%, transparent);
+  --dd-accent: var(--gini);
+  --dd-accent-d: var(--gini-d);
+}
+.gf.mroom .mrep {
+  border-radius: var(--r-lg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+.gf.mroom .mrep-download {
+  border-color: var(--gini);
+  background: var(--gini);
+}
+.gf.mroom .mrep-download:hover:not(:disabled) {
+  border-color: var(--gini-d);
+  background: var(--gini-d);
+  opacity: 1;
+}
+.gf.mroom .mrep-download:disabled {
+  border-color: var(--bd2);
+  background: #eef1f5;
+  color: #566274;
+  opacity: 1;
+}
+.gf.mroom .sbox__input:focus {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px var(--tl-m);
+}
+.gf.mroom .fpop__btn:hover {
+  background: var(--gini-l);
+}
+.gf.mroom .fpop__btn--on {
+  border-color: var(--gini);
+  color: var(--gini);
+}
+.gf.mroom .fpop__badge,
+.gf.mroom .fpop__apply {
+  background: var(--gini);
+}
+.gf.mroom .fpop__apply:hover {
+  background: var(--gini-d);
+}
+.gf.mroom .mrep-tests__option input {
+  accent-color: var(--gini);
+}
+.gf.mroom .mrep-total {
+  padding: 10px 14px;
+}
+.gf.mroom .mrep-total dt .lu-ico {
+  color: var(--gini);
+}
+.gf.mroom .mrep-total--main {
+  border-color: var(--gini-b);
+  background: var(--gini-l);
+}
+.gf.mroom .mrep-total--main dd {
+  color: var(--gini-d);
+}
+.gf.mroom .mrep-table thead th {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+.gf.mroom .mrep-table tbody tr {
+  transition: background 0.15s;
+}
+.gf.mroom .mrep-table tbody tr:hover {
+  background: var(--gini-l);
+}
+.gf.mroom .pgn__btn:hover:not(:disabled) {
+  border-color: var(--gini);
+  color: var(--gini-d);
+}
+.gf.mroom .pgn__btn:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+.gf.mroom .cx-panel {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+}
+.gf.mroom .cx-panel > .grp-lbl {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.gf.mroom .cx-panel .sq-toggle {
+  padding: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink2);
+}
+.gf.mroom .cx-panel .pc-meta,
+.gf.mroom .cx-panel .pc-tests {
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  .gf.mroom .mroom__split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .gf.mroom .mroom__split > .bc-resizer {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .gf.mroom .mroom__machines {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  .gf.mroom .mc-right {
+    padding-left: 48px;
+  }
+  .gf.mroom .mc-card > .mc-act {
+    min-height: 42px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf.mroom * {
+    transition: none;
+  }
+}

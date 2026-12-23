@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  TriangleAlert,
   Undo2,
   Upload,
 } from "lucide-react";
@@ -66,6 +67,11 @@ import Ico from "../../components/giniflow/Ico";
 import SearchBox from "../../components/ui/SearchBox";
 import MachineIcon from "../../components/giniflow/MachineIcon";
 import "./MachineStationPage.css";
+import "../../components/giniflow/lab/labRoom.css";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import InfoTip from "../../components/ui/InfoTip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 
 // The machine room: ABI, VPT, Fundus, TMT, ECG
@@ -92,6 +98,8 @@ const REPORT_REMOVE_CAP = {
   xray: C.GINIFLOW_XRAY_REPORT_REMOVE,
 };
 
+const RECORD_WIDTH = { min: 340, max: 860, initial: 520, key: "giniflow.machine.recordWidth" };
+
 const clock = (iso) =>
   iso
     ? new Date(iso).toLocaleTimeString("en-IN", {
@@ -113,9 +121,6 @@ const initials = (name = "") =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-const AVATAR = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
-const avatarColour = (id) => AVATAR[Math.abs(id ?? 0) % AVATAR.length];
-
 // A wait nobody can act on is worth saying out loud; one of five minutes is not.
 const waitLabel = (m) =>
   m.waitMinutes >= 60
@@ -123,13 +128,6 @@ const waitLabel = (m) =>
     : m.waitMinutes
       ? `${m.waitMinutes}m wait`
       : "free now";
-
-const STAGE_ICONS = {
-  ordered: Hourglass,
-  in_progress: Play,
-  done: CircleCheck,
-  reported: Upload,
-};
 
 const ACTION_ICONS = { in_progress: Play, done: Check, reported: Upload };
 
@@ -149,7 +147,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
   return (
     <div className={`mc-card${order.blockedReason ? " is-blocked" : ""}`}>
       <button type="button" className="mc-card__main" onClick={() => onOpen(order)}>
-        <span className="mc-av" style={{ background: avatarColour(order.patientId) }}>
+        <span className="mc-av" aria-hidden="true">
           {initials(order.name)}
         </span>
         <span className="mc-body">
@@ -199,6 +197,80 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
         </button>
       )}
     </div>
+  );
+}
+
+function TestList({ rows, busy, onAdvance, onOpen }) {
+  return (
+    <div className="mroom__list">
+      {rows.map((o) => (
+        <TestCard key={o.orderId} order={o} busy={busy} onAdvance={onAdvance} onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
+function DoneRow({ row, catalogue, onOpenOrder, onOpenDoc }) {
+  const nameOf = (id) => machineFor(catalogue, id)?.name || id;
+  const withOrder = row.machines.find((m) => m.orderId);
+  const withDoc = row.machines.find((m) => m.docId);
+  const open = withOrder
+    ? () => onOpenOrder(withOrder.orderId)
+    : withDoc
+      ? () => onOpenDoc(withDoc.docId, nameOf(withDoc.id))
+      : null;
+  return (
+    <li className={`pt-card lab-pt${open ? "" : " is-static"}`}>
+      <span className="mc-av" aria-hidden="true">
+        {initials(row.name)}
+      </span>
+      <div className="pc-body">
+        <div className="pc-name">
+          {open ? (
+            <button type="button" className="lab-pt__open" aria-haspopup="dialog" onClick={open}>
+              {row.name}
+            </button>
+          ) : (
+            <span>{row.name}</span>
+          )}
+          {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
+        </div>
+        <div className="pc-meta">
+          {[
+            row.age && row.sex ? `${row.age}${row.sex[0]}` : row.age,
+            row.filedBy && `Uploaded by Dr. ${row.filedBy}`,
+            row.orderedBy && `Ordered by ${row.orderedBy}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+        <div className="pc-tests pc-tests--filed">
+          {row.machines.map((m) => (
+            <span key={m.id} className="pc-test">
+              <MachineIcon id={m.id} /> {nameOf(m.id)}
+              {m.docId && (
+                <button
+                  type="button"
+                  className="pc-recheck"
+                  title="Recheck submitted report"
+                  aria-label={`Recheck ${nameOf(m.id)} report for ${row.name}`}
+                  onClick={() => onOpenDoc(m.docId, nameOf(m.id))}
+                >
+                  <Ico as={Search} size={13} />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="pc-r">
+        <span className="sp sp-done">
+          <Ico as={Check} /> {row.machines.length} done
+        </span>
+        <span className="pc-tlbl">reported {clock(row.at)}</span>
+        <span className="pc-tlbl">{row.gone ? "Has left" : row.where || "On the floor"}</span>
+      </div>
+    </li>
   );
 }
 
@@ -646,6 +718,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   // the machines are still run outside Scribe the record IS the story — a tap
   // to reveal it buried the only number worth reading.
   const [showDone, setShowDone] = useState(true);
+  const [recordWidth, setRecordWidth] = useListWidth(RECORD_WIDTH);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
 
@@ -667,7 +740,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
       },
       { replace: true },
     );
-  const { data, isLoading } = useMachineQueue({
+  const { data, isLoading, isError, refetch } = useMachineQueue({
     date,
     machine: machineFilter,
     group,
@@ -675,7 +748,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
     station,
   });
   const reconciliation = useMachineReconciliation(station, date);
-  const live = useGiniflowLive({ date: data?.date });
+  useGiniflowLive({ date: data?.date });
   const advance = useAdvanceMachineTest(station);
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canRemoveReport = hasCapability(
@@ -713,7 +786,15 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   const awaitingReport = rowsFor(doneRung);
   const running = allRows.filter((o) => o.stage === "in_progress");
   const openOrder = allRows.find((o) => o.orderId === openId) || null;
-  const machines = data?.machines || catalogue.map((m) => ({ ...m, total: 0, waiting: 0 }));
+  const machines = data?.machines || [];
+  const shownMachines = machines.filter((m) => m.total > 0 || machineFilter === m.id);
+  const listProps = {
+    busy,
+    onAdvance: (...args) => onAdvance(...args),
+    onOpen: (o) => setOpenId(o.orderId),
+  };
+  const openDoc = (id, name) =>
+    setViewingDoc({ id, title: `${name} report`, doc_type: "lab_report" });
   const counts = data?.counts || {};
   const unassigned = data?.unassigned || [];
 
@@ -883,7 +964,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           }
           title={label}
           sub={catalogue.map((m) => m.name).join(" · ")}
-          live={live}
+          failed={isError}
           tools={
             !showReport && (
               <>
@@ -929,7 +1010,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           </div>
         )}
         <div className="scroll" hidden={showReport}>
-          <div className="inner">
+          <div className="inner lab-queue">
             {/* One tile per machine: what is on it now, and how long the queue
               behind it will take. The only question this station can answer that
               nothing else on the floor can. */}
@@ -944,7 +1025,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                 >
                   <span className="mroom__top">
                     <span className="mroom__icon">
-                      <MachineIcon id={m.id} size={18} />
+                      <MachineIcon id={m.id} size={16} />
                     </span>
                     <span className="mroom__mname">{m.name}</span>
                   </span>
@@ -974,7 +1055,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
               room, and reading "All 0" directly above a record listing five
               patients only invites the question of why it says zero — they are
               different things, and the bar cannot say so by itself. */}
-            {!isLoading && openTotal > 0 && (
+            {!!data && (openTotal > 0 || group !== "all") && (
               <div
                 className="sq-filters sq-filters--page"
                 role="group"
@@ -1009,304 +1090,162 @@ export default function MachineStationPage({ station = "machine", label = "Machi
               </div>
             )}
 
-            {!isLoading && running.length > 0 && (
-              <div className="mroom__now">
-                <div className="grp-lbl">
-                  <Ico as={Play} /> On the machine now
-                  <span className="grp-split">{running.length}</span>
-                </div>
-                <div className="mroom__now-grid">
-                  {catalogue
-                    .filter((m) => running.some((o) => o.machine === m.id))
-                    .map((m) => (
-                      <section key={m.id} className="mroom__now-machine">
-                        <h2 className="sq-gh">
-                          <MachineIcon id={m.id} /> {m.name}
-                          <span className="sq-count">{m.fullName}</span>
-                        </h2>
-                        <div className="mroom__list">
-                          {running
-                            .filter((o) => o.machine === m.id)
-                            .map((o) => (
-                              <TestCard
-                                key={o.orderId}
-                                order={o}
-                                busy={busy}
-                                onAdvance={onAdvance}
-                                onOpen={(x) => setOpenId(x.orderId)}
-                              />
-                            ))}
-                        </div>
-                      </section>
-                    ))}
-                </div>
+            {isLoading && (
+              <div className="lab-stage">
+                <LoadingRows label="Loading the machine queue" rows={6} />
               </div>
             )}
 
-            {isLoading && <div className="empty-note">Loading…</div>}
+            {isError && !data && (
+              <LabEmpty
+                icon={TriangleAlert}
+                title="Unable to load the machine queue"
+                action={{ label: "Try again", onClick: () => refetch() }}
+              >
+                Please try again. If the problem continues, contact an administrator.
+              </LabEmpty>
+            )}
 
-            {!isLoading && (
-              <div className="ar-split mroom__split">
-                <div className="ar-col">
-                  <div className="grp-lbl">
-                    <Ico as={Hourglass} /> Pending
-                    <span className="grp-split">{openTotal}</span>
-                  </div>
-                  {/* Grouped by MACHINE, not by stage — the machine is the category
-              here, and the whole premise of this station is that each one is its
-              own queue. Inside a machine the tests read in ladder order, so the
-              technician sees who is on it, then who is next, then what is still
-              waiting on a report. Collapsible like every other station's
-              sections, and a machine with nothing today folds away. */}
-                  {!isLoading &&
-                    machines
-                      .filter((m) => m.total > 0 || machineFilter === m.id)
-                      .map((m) => {
-                        const mine = allRows.filter((o) => o.machine === m.id);
-                        const open = openMachines[m.id] ?? true;
-                        return (
-                          <div key={m.id} className="mroom__stage">
-                            <h2 className="sq-gh">
-                              <button
-                                type="button"
-                                className="sq-toggle"
-                                aria-expanded={open}
-                                aria-controls={`machine-${m.id}`}
-                                onClick={() => setOpenMachines((v) => ({ ...v, [m.id]: !open }))}
-                              >
-                                <span
-                                  className={`sq-chev${open ? " open" : ""}`}
-                                  aria-hidden="true"
-                                >
-                                  ▸
-                                </span>
-                                <MachineIcon id={m.id} /> {m.name}
-                                <span className="sq-count">
-                                  {m.onIt ? (
-                                    <>
-                                      <Ico as={Play} size={11} /> {m.onIt.name}
-                                    </>
-                                  ) : (
-                                    waitLabel(m)
-                                  )}{" "}
-                                  · {mine.filter((o) => o.stage !== "reported").length} open
-                                </span>
-                              </button>
-                            </h2>
-                            <div id={`machine-${m.id}`} hidden={!open}>
-                              {!mine.some((o) => o.stage === "ordered") && (
-                                <div className="empty-note">Nothing waiting on this machine.</div>
-                              )}
-                              {/* `reported` is left out here on purpose: a filed test is
-                          finished work, and it belongs in the day's record at the
-                          foot of the page rather than padding the queue a
-                          technician is working from. `done` (test finished, report not
-                          filed) is left out too — it has its own section at the top of
-                          the right column across every machine, so a technician reads
-                          it there once rather than per machine here. */}
-                              {MACHINE_RUNGS.filter((r) => r.key === "ordered").map((rung) => {
-                                const rows = mine.filter((o) => o.stage === rung.key);
-                                if (!rows.length) return null;
-                                return (
-                                  <div key={rung.key} className="mroom__sub">
-                                    <div className="grp-lbl grp-sub">
-                                      <Ico as={STAGE_ICONS[rung.key]} /> {rung.sectionLabel}
-                                      <span className="grp-split">{rows.length}</span>
-                                    </div>
-                                    <div className="mroom__list">
-                                      {rows.map((o) => (
-                                        <TestCard
-                                          key={o.orderId}
-                                          order={o}
-                                          busy={busy}
-                                          onAdvance={onAdvance}
-                                          onOpen={(x) => setOpenId(x.orderId)}
-                                        />
-                                      ))}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })}
+            {running.length > 0 && (
+              <LabSection
+                icon={Play}
+                tone="running"
+                title="On the machine now"
+                count={running.length}
+                className="mroom__now"
+              >
+                <TestList rows={running} {...listProps} />
+              </LabSection>
+            )}
 
-                  {!isLoading && !allRows.length && !unassigned.length && (
-                    <div className="empty-note">
-                      No machine tests ordered today. A test reaches this screen when the consultant
-                      bills it in HealthRay, or when you add one here — every step after that is
-                      yours to record.
-                    </div>
+            {!!data && (
+              <div className="mroom__split" style={{ "--record": `${recordWidth}px` }}>
+                <div className="mroom__col">
+                  {shownMachines.map((m) => {
+                    const mine = allRows.filter((o) => o.machine === m.id);
+                    const waiting = mine.filter((o) => o.stage === "ordered");
+                    const open =
+                      openMachines[m.id] ?? (waiting.length > 0 || machineFilter === m.id);
+                    return (
+                      <LabSection
+                        key={m.id}
+                        iconNode={<MachineIcon id={m.id} size={16} />}
+                        tone="waiting"
+                        title={m.name}
+                        detail={m.onIt ? `${m.onIt.name} is on it` : waitLabel(m)}
+                        count={waiting.length}
+                        open={open}
+                        onToggle={() => setOpenMachines((v) => ({ ...v, [m.id]: !open }))}
+                      >
+                        {waiting.length ? (
+                          <TestList rows={waiting} {...listProps} />
+                        ) : (
+                          <p className="mroom__none">Nothing waiting on this machine.</p>
+                        )}
+                      </LabSection>
+                    );
+                  })}
+
+                  {!shownMachines.length && !unassigned.length && (
+                    <LabSection icon={Hourglass} tone="waiting" title="Waiting" count={0}>
+                      <LabEmpty
+                        icon={debounced ? Search : Activity}
+                        title={
+                          debounced
+                            ? `Nobody matches “${debounced.trim()}” ${onDay(date)}.`
+                            : `No machine tests ordered ${onDay(date)}.`
+                        }
+                      >
+                        {debounced
+                          ? null
+                          : "A test appears here when the consultant bills it in HealthRay."}
+                      </LabEmpty>
+                    </LabSection>
                   )}
 
                   {unassigned.length > 0 && (
-                    <div className="mroom__stage">
-                      <h2 className="sq-gh">
-                        <Ico as={CircleHelp} /> Not matched to a machine
-                        <span className="sq-count">{unassigned.length}</span>
-                      </h2>
-                      <div className="grp-hint">
-                        Ordered as machine tests, but the test name matches none of the five
-                        machines.
-                      </div>
-                      <div className="mroom__list">
-                        {unassigned.map((o) => (
-                          <TestCard
-                            key={o.orderId}
-                            order={o}
-                            busy={busy}
-                            onAdvance={onAdvance}
-                            onOpen={(x) => setOpenId(x.orderId)}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    <LabSection
+                      icon={CircleHelp}
+                      tone="report"
+                      title="Not matched to a machine"
+                      count={unassigned.length}
+                    >
+                      <p className="mroom__none">
+                        Ordered as machine tests, but the test name matches no machine here.
+                      </p>
+                      <TestList rows={unassigned} {...listProps} />
+                    </LabSection>
                   )}
                 </div>
 
-                {/* The day's record, kept beside the queue rather than under it —
-                the same split the lab rooms use, so a technician reads what is
-                still to do on the left and what is finished on the right. */}
-                <div className="ar-col">
+                <ListResizer
+                  width={recordWidth}
+                  limits={RECORD_WIDTH}
+                  onChange={setRecordWidth}
+                  label="Resize the done today panel"
+                  panelAfter
+                />
+
+                <div className="mroom__col">
                   {awaitingReport.length > 0 && (
-                    <div className="mroom__stage">
-                      <div className="grp-lbl">
-                        <Ico as={STAGE_ICONS[doneRung.key]} /> {doneRung.sectionLabel}
-                        <span className="grp-split">{awaitingReport.length}</span>
-                      </div>
-                      <div className="mroom__list">
-                        {awaitingReport.map((o) => (
-                          <TestCard
-                            key={o.orderId}
-                            order={o}
-                            busy={busy}
-                            onAdvance={onAdvance}
-                            onOpen={(x) => setOpenId(x.orderId)}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    <LabSection
+                      icon={FileUp}
+                      tone="report"
+                      title={doneRung.sectionLabel}
+                      count={awaitingReport.length}
+                    >
+                      <TestList rows={awaitingReport} {...listProps} />
+                    </LabSection>
                   )}
 
-                  <div className="grp-lbl grp-lbl-sp">
-                    <button
-                      type="button"
-                      className="sq-toggle"
-                      aria-expanded={showDone}
-                      aria-controls="machine-done"
-                      onClick={() => setShowDone((v) => !v)}
-                    >
-                      <span className={`sq-chev${showDone ? " open" : ""}`} aria-hidden="true">
-                        ▸
+                  <LabSection
+                    icon={CircleCheck}
+                    tone="done"
+                    title={date ? "Done that day" : "Done today"}
+                    count={doneToday.length}
+                    open={showDone}
+                    onToggle={() => setShowDone((v) => !v)}
+                    action={
+                      <span className="mroom__tip">
+                        <InfoTip label="About this list">
+                          One row per patient. These reports are on the patients&apos; charts.
+                          &ldquo;Uploaded by&rdquo; is the login that filed the report, not who ran
+                          the test.
+                        </InfoTip>
                       </span>
-                      <Ico as={CircleCheck} /> Done today
-                    </button>
-                    <span className="grp-split">{doneToday.length}</span>
-                  </div>
-                  {!doneToday.length ? (
-                    <div className="empty-note">Nothing filed from the machines yet today.</div>
-                  ) : (
-                    <div className="mroom__stage">
-                      <div id="machine-done" hidden={!showDone}>
-                        <div className="grp-hint">
-                          Finished — the reports are on the patients&apos; charts and there is
-                          nothing to action here. One row per patient: a foot screen is three tests
-                          on one person, not three people. &ldquo;Uploaded by&rdquo; is the login
-                          that filed the PDF, not who ran the test — that is only recorded when the
-                          technician works this screen.
-                        </div>
-                        <div className="pt-list">
-                          {doneToday.map((r) => (
-                            <div
-                              key={r.patientId}
-                              className="pt-card"
-                              onClick={(e) => {
-                                if (e.target.closest("button, input, a")) return;
-                                const withOrder = r.machines.find((m) => m.orderId);
-                                if (withOrder) return setOpenId(withOrder.orderId);
-                                const withDoc = r.machines.find((m) => m.docId);
-                                if (!withDoc) return;
-                                const name = machineFor(catalogue, withDoc.id)?.name || withDoc.id;
-                                setViewingDoc({
-                                  id: withDoc.docId,
-                                  title: `${name} report`,
-                                  doc_type: "lab_report",
-                                });
-                              }}
-                            >
-                              <div
-                                className="pc-av"
-                                style={{ background: avatarColour(r.patientId) }}
-                              >
-                                {initials(r.name)}
-                              </div>
-                              <div className="pc-body">
-                                <div className="pc-name">
-                                  {r.name}
-                                  {r.fileNo && <span className="badge b-ink">{r.fileNo}</span>}
-                                </div>
-                                <div className="pc-meta">
-                                  {[
-                                    r.age && r.sex ? `${r.age}${r.sex[0]}` : r.age,
-                                    // The login that uploaded the PDF, which is the
-                                    // ORDERING doctor's — HealthRay names it in the
-                                    // filename. It is emphatically not who stood at the
-                                    // machine: nothing records that unless the
-                                    // technician works this screen.
-                                    r.filedBy && `Uploaded by Dr. ${r.filedBy}`,
-                                    r.orderedBy && `Ordered by ${r.orderedBy}`,
-                                    clock(r.at),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </div>
-                                <div className="pc-tests pc-tests--filed">
-                                  {r.machines.map((m) => {
-                                    const name = machineFor(catalogue, m.id)?.name || m.id;
-                                    return (
-                                      <span key={m.id} className="pc-test">
-                                        <MachineIcon id={m.id} /> {name}
-                                        {m.docId && (
-                                          <button
-                                            type="button"
-                                            className="pc-recheck"
-                                            title="Recheck submitted report"
-                                            aria-label={`Recheck ${name} report for ${r.name}`}
-                                            onClick={() =>
-                                              setViewingDoc({
-                                                id: m.docId,
-                                                title: `${name} report`,
-                                                doc_type: "lab_report",
-                                              })
-                                            }
-                                          >
-                                            <Ico as={Search} size={12} />
-                                          </button>
-                                        )}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                              <div className="pc-r">
-                                <div className="sp sp-done">
-                                  <Ico as={Check} /> {r.machines.length} done
-                                </div>
-                                <div className="pc-tlbl">reported {clock(r.at)}</div>
-                                <div className="hr-where">
-                                  <div className={`sp ${r.gone ? "sp-process" : "sp-ready"}`}>
-                                    {r.gone ? "Has left" : "On the floor"}
-                                  </div>
-                                  <div className="pc-tlbl">{r.where}</div>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    }
+                  >
+                    {reconciliation.isError && (
+                      <p className="mroom__none" role="alert">
+                        Reports from HealthRay could not be loaded, so this list may be incomplete.{" "}
+                        <button
+                          type="button"
+                          className="sq-clearfilter"
+                          onClick={() => reconciliation.refetch()}
+                        >
+                          Try again
+                        </button>
+                      </p>
+                    )}
+                    {doneToday.length ? (
+                      <ul className="pt-list">
+                        {doneToday.map((r) => (
+                          <DoneRow
+                            key={r.patientId}
+                            row={r}
+                            catalogue={catalogue}
+                            onOpenOrder={setOpenId}
+                            onOpenDoc={openDoc}
+                          />
+                        ))}
+                      </ul>
+                    ) : (
+                      <LabEmpty
+                        icon={CircleCheck}
+                        title={`Nothing filed from the machines ${onDay(date)}.`}
+                      />
+                    )}
+                  </LabSection>
                 </div>
               </div>
             )}

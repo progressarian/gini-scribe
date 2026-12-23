@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Hospital, House, Microscope, Wallet } from "lucide-react";
 import Ico from "../Ico";
+import TimePicker from "../../ui/TimePicker";
 import { plainLabel } from "./labDisplay";
 import useDismiss from "./useDismiss";
 import { homeSampleText } from "../../../../shared/homeCollection.js";
@@ -71,19 +72,22 @@ export default function HomeCollectDialog({ target, busy, error, onHome, onGhm, 
             tell reception.
           </p>
         )}
-        <label className="home-collect-field">
+        <div className="home-collect-field">
           <span>Collected at</span>
-          <input
-            type="time"
+          <TimePicker
             value={time}
-            max={istClock()}
-            aria-invalid={!!timeError}
-            aria-describedby={timeError ? `${titleId}-time` : undefined}
-            onChange={(e) => setTime(e.target.value)}
+            onChange={(next) => {
+              setTime(next);
+              setTimeError(null);
+            }}
+            ariaLabel="Collected at"
+            placeholder="Choose time"
+            clearable={false}
+            tone="brand"
           />
-        </label>
+        </div>
         {timeError && (
-          <p className="home-collect-error" id={`${titleId}-time`} role="alert">
+          <p className="home-collect-error" role="alert">
             {timeError}
           </p>
         )}

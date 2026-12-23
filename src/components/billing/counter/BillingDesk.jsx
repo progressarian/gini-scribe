@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router-dom";
 import {
   useCounterPatients,
@@ -54,6 +54,7 @@ import LeaveDraftDialog from "./LeaveDraftDialog";
 import { dropStaleForms, useSavedForm } from "./useSavedForm";
 import { BILL_FORM, BILL_FORM_PREFIX, SHIFT_FORM_PREFIX, billFormKey } from "./counterForm";
 import { errorOf } from "../format";
+import ListResizer, { useListWidth } from "../../ui/ListResizer";
 import "../../../styles/giniflow-station.css";
 import "../../../pages/billing/billingCounter.css";
 
@@ -87,77 +88,7 @@ export const DESK_TABS = {
   },
 };
 
-const LIST_WIDTH = { min: 220, max: 560, initial: 300, step: 16, key: "billing.counter.listWidth" };
-
-const clampWidth = (value) => Math.min(LIST_WIDTH.max, Math.max(LIST_WIDTH.min, value));
-
-function savedWidth() {
-  try {
-    const saved = Number(localStorage.getItem(LIST_WIDTH.key));
-    return saved ? clampWidth(saved) : LIST_WIDTH.initial;
-  } catch {
-    return LIST_WIDTH.initial;
-  }
-}
-
-function useListWidth() {
-  const [width, setWidth] = useState(savedWidth);
-  const change = useCallback((next) => {
-    const value = clampWidth(Math.round(next));
-    setWidth(value);
-    try {
-      localStorage.setItem(LIST_WIDTH.key, String(value));
-    } catch {
-      return;
-    }
-  }, []);
-  return [width, change];
-}
-
-function Resizer({ width, onChange }) {
-  const drag = (e) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = width;
-    const move = (ev) => onChange(startWidth + ev.clientX - startX);
-    const stop = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      document.body.classList.remove("bc-resizing");
-    };
-    document.body.classList.add("bc-resizing");
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-  };
-  const keys = {
-    ArrowLeft: () => onChange(width - LIST_WIDTH.step),
-    ArrowRight: () => onChange(width + LIST_WIDTH.step),
-    Home: () => onChange(LIST_WIDTH.min),
-    End: () => onChange(LIST_WIDTH.max),
-  };
-  return (
-    <div
-      className="bc-resizer"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the patient list"
-      aria-valuemin={LIST_WIDTH.min}
-      aria-valuemax={LIST_WIDTH.max}
-      aria-valuenow={width}
-      tabIndex={0}
-      title="Drag to resize · double-click to reset"
-      onPointerDown={drag}
-      onDoubleClick={() => onChange(LIST_WIDTH.initial)}
-      onKeyDown={(e) => {
-        if (!keys[e.key]) return;
-        e.preventDefault();
-        keys[e.key]();
-      }}
-    >
-      <span className="bc-resizer__grip" aria-hidden="true" />
-    </div>
-  );
-}
+const LIST_WIDTH = { min: 220, max: 560, initial: 300, key: "billing.counter.listWidth" };
 
 const openedFrom = (location) => {
   const params = new URLSearchParams(location.search);
@@ -287,7 +218,7 @@ export default function BillingDesk({
   const [listOpen, setListOpen] = useState(!visitId && !billId);
   const [addingTo, setAddingTo] = useState(null);
   const opened = useRef(null);
-  const [listWidth, setListWidth] = useListWidth();
+  const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
   const form = useSavedForm(billFormKey(bill?.id), BILL_FORM);
   const leave = useLeaveGuard(bill);
   const payLater = form.value.payLater;
@@ -567,7 +498,7 @@ export default function BillingDesk({
             </div>
           </aside>
 
-          <Resizer width={listWidth} onChange={setListWidth} />
+          <ListResizer width={listWidth} limits={LIST_WIDTH} onChange={setListWidth} />
         </>
       ) : null}
 

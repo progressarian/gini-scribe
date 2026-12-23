@@ -34,6 +34,8 @@ const ICON_MAP = {
 
 const ICON_SIZE = 16;
 
+const OPEN_ERROR = "This document could not be opened. Please close it and try again.";
+
 const PDF_ZOOM_MIN = 0.5;
 const PDF_ZOOM_MAX = 3;
 const PDF_ZOOM_STEP = 0.25;
@@ -79,7 +81,7 @@ function PdfFrame({ src }) {
         if (cancelled) return;
         console.error("[PdfFrame] pdf.js load failed:", e);
         setStatus("error");
-        setErrorMsg(e?.message || "Failed to load PDF");
+        setErrorMsg(OPEN_ERROR);
       }
     })();
 
@@ -128,7 +130,7 @@ function PdfFrame({ src }) {
         if (cancelled) return;
         console.error("[PdfFrame] pdf.js render failed:", e);
         setStatus("error");
-        setErrorMsg(e?.message || "Failed to render PDF");
+        setErrorMsg(OPEN_ERROR);
       }
     })();
 
@@ -145,8 +147,17 @@ function PdfFrame({ src }) {
   return (
     <div className="pdf-js-shell pdf-js-shell--rx">
       <div className="pdf-js-pages pdf-js-pages--scroll" ref={containerRef} />
-      {status === "loading" && <div className="pdf-js-overlay">Rendering PDF…</div>}
-      {status === "error" && <div className="pdf-js-overlay pdf-js-error">{errorMsg}</div>}
+      {status === "loading" && (
+        <div className="pdf-js-overlay" role="status">
+          <span className="pdf-spinner" aria-hidden="true" />
+          Rendering PDF…
+        </div>
+      )}
+      {status === "error" && (
+        <div className="pdf-js-overlay pdf-js-error" role="alert">
+          {errorMsg}
+        </div>
+      )}
       <div className="pdf-zoom-bar" onMouseDown={(e) => e.stopPropagation()}>
         <button
           className="pdf-zoom-btn"
@@ -596,7 +607,7 @@ const PdfViewerModal = memo(function PdfViewerModal({
                 {printable && (
                   <button
                     type="button"
-                    className="pdf-btn"
+                    className="pdf-btn pdf-btn--label pdf-btn--primary"
                     onClick={() =>
                       printDocument(
                         typeof url === "string" ? url : url.url,
@@ -607,6 +618,7 @@ const PdfViewerModal = memo(function PdfViewerModal({
                     aria-label="Print"
                   >
                     <Printer size={ICON_SIZE} />
+                    <span className="pdf-btn__text">Print</span>
                   </button>
                 )}
               </>

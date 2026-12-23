@@ -17,7 +17,7 @@ export default function RxVisitDates({ visitId, doctor, fromDate, dates, readOnl
           visitId={visitId}
           fromDate={fromDate}
           required={false}
-          title="📅 Change next visit & dates"
+          title="Change next visit & dates"
           doctor={doctor}
           useSave={useSaveRxVisitDates}
           onToast={onToast}
@@ -38,7 +38,7 @@ export default function RxVisitDates({ visitId, doctor, fromDate, dates, readOnl
 
   return (
     <div className="dp-sec rx-dates">
-      <div className="dp-sec-title">📅 Next visit &amp; dates</div>
+      <div className="dp-sec-title">Next visit &amp; dates</div>
       <dl className="rx-dates-list">
         <div>
           <dt>Clinic visit</dt>

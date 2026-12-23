@@ -14,7 +14,31 @@ import {
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
-import { ClipboardList } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  Check,
+  CircleCheck,
+  ClipboardList,
+  Clock,
+  Download,
+  Handshake,
+  HeartPulse,
+  Hospital,
+  Hourglass,
+  Info,
+  LogOut,
+  MessageCircle,
+  Pencil,
+  Printer,
+  RefreshCw,
+  Search,
+  Send,
+  Smartphone,
+  TriangleAlert,
+  Undo2,
+  UserCheck,
+} from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
 import SearchBox from "../../components/ui/SearchBox";
@@ -39,18 +63,16 @@ import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import MedicineGroup from "../../components/giniflow/MedicineGroup";
 import DoctorPrescription from "../../components/giniflow/DoctorPrescription";
 import RxVisitDates from "../../components/giniflow/RxVisitDates";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import Tag, { Avatar } from "../../components/giniflow/StationTag";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import InfoTip from "../../components/ui/InfoTip";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import "../../components/giniflow/lab/labRoom.css";
+import "./RxStationPage.css";
 
-const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
-const avatarColour = (id) => AVATAR_COLOURS[Math.abs(id ?? 0) % AVATAR_COLOURS.length];
+const QUEUE_WIDTH = { min: 320, max: 720, initial: 440, key: "giniflow.rx.queueWidth" };
+const DONE_WIDTH = { min: 320, max: 720, initial: 420, key: "giniflow.rx.doneWidth" };
 
 const RESOLVE_ACTIONS = [...RX_FOLLOWUP_RESOLVES, "note"];
 
@@ -92,26 +114,36 @@ const whatsappHref = (phone, name) => {
 
 const notesWaitText = (wait) =>
   wait.unreadable
-    ? "⚠ Today's HealthRay notes couldn't be read — showing the HealthRay prescription"
+    ? "Today's HealthRay notes couldn't be read — showing the HealthRay prescription"
     : wait.healthrayRxId
-      ? "⏳ Today's HealthRay notes not read yet — showing the HealthRay prescription"
-      : `⏳ Waiting for today's HealthRay notes${wait.since ? ` — since ${clock(wait.since)}` : ""}`;
+      ? "Today's HealthRay notes not read yet — showing the HealthRay prescription"
+      : `Waiting for today's HealthRay notes${wait.since ? ` — since ${clock(wait.since)}` : ""}`;
 
 function NotesWait({ wait }) {
   if (!wait) return null;
   return (
     <div className="rx-notes-wait" role="status">
-      {notesWaitText(wait)}
+      <Ico as={wait.unreadable ? TriangleAlert : Hourglass} size={13} />
+      <span>{notesWaitText(wait)}</span>
     </div>
   );
 }
 
 function ExplainedBadge({ explained, online }) {
-  if (!explained && online) return <span className="badge b-ink">📱 Online visit</span>;
+  if (!explained && online)
+    return (
+      <Tag tone="ink" icon={Smartphone}>
+        Online visit
+      </Tag>
+    );
   return explained ? (
-    <span className="badge b-grn">✓ Explained</span>
+    <Tag tone="grn" icon={Check}>
+      Explained
+    </Tag>
   ) : (
-    <span className="badge b-amb">⚠ Not explained</span>
+    <Tag tone="amb" icon={TriangleAlert}>
+      Not explained
+    </Tag>
   );
 }
 
@@ -132,9 +164,13 @@ function RxUpdatedBadge({ amendedAt, afterExplained }) {
     timeZone: "Asia/Kolkata",
   });
   return afterExplained ? (
-    <span className="badge b-amb">⚠ Prescription updated {at} — explain the changes</span>
+    <Tag tone="amb" icon={TriangleAlert}>
+      Prescription updated {at} — explain the changes
+    </Tag>
   ) : (
-    <span className="badge b-ink">✎ Prescription updated {at}</span>
+    <Tag tone="ink" icon={Pencil}>
+      Prescription updated {at}
+    </Tag>
   );
 }
 
@@ -144,9 +180,9 @@ const toneClass = (colour) =>
 function CoordinatorBadge({ hold }) {
   if (!hold?.waiting) return null;
   return (
-    <span className="badge b-amb">
-      🤝 With Care Coordinator{hold.minutes != null ? ` · ${hold.minutes}m` : ""}
-    </span>
+    <Tag tone="amb" icon={Handshake}>
+      With Care Coordinator{hold.minutes != null ? ` · ${hold.minutes}m` : ""}
+    </Tag>
   );
 }
 
@@ -171,13 +207,7 @@ function QueueRow({ row, active, onPick }) {
       }
       onClick={() => onPick(row.visitId)}
     >
-      <span
-        className="pc-av"
-        style={{ background: avatarColour(row.patientId) }}
-        aria-hidden="true"
-      >
-        {initials(row.name)}
-      </span>
+      <Avatar name={row.name} />
       <span className="rxq-row__body">
         <span className="si-name">
           {row.name} <RecentConsultChip recent={row.recentConsult} />
@@ -196,7 +226,11 @@ function QueueRow({ row, active, onPick }) {
           <span className="rxq-row__tags">
             {row.coordinator?.waiting && <CoordinatorBadge hold={row.coordinator} />}
             <RxUpdatedBadge amendedAt={row.amendedAt} afterExplained={row.amendedAfterExplained} />
-            {row.testsPending > 0 && <span className="badge b-amb">⏳ Tests pending</span>}
+            {row.testsPending > 0 && (
+              <Tag tone="amb" icon={Hourglass}>
+                Tests pending
+              </Tag>
+            )}
             {row.rxFromHealthray && <span className="badge b-ink">HealthRay Rx</span>}
           </span>
         )}
@@ -211,7 +245,7 @@ function QueueRow({ row, active, onPick }) {
           className={`si-tmr ${toneClass(row.colour)}`}
           title={`${row.statusLabel} · ${row.minutes ?? 0} min`}
         >
-          ⏱ {row.minutes ?? 0}m
+          <Ico as={Clock} size={12} /> {row.minutes ?? 0}m
         </span>
       </span>
     </button>
@@ -238,7 +272,8 @@ function RowDocuments({ row, printing, onPrint, onDownload }) {
           disabled={!!printing}
           onClick={() => onPrint(row.visitId, name, "rx", side)}
         >
-          {printing === printKey(row.visitId, "rx", side) ? "🖨 Preparing…" : `🖨 Print${of}`}
+          <Ico as={Printer} />
+          {printing === printKey(row.visitId, "rx", side) ? "Preparing…" : `Print${of}`}
         </button>
         {onDownload && (
           <button
@@ -248,9 +283,8 @@ function RowDocuments({ row, printing, onPrint, onDownload }) {
             disabled={!!printing}
             onClick={() => onDownload(row.visitId, name, side)}
           >
-            {printing === printKey(row.visitId, "download", side)
-              ? "⬇ Preparing…"
-              : `⬇ Download${of}`}
+            <Ico as={Download} />
+            {printing === printKey(row.visitId, "download", side) ? "Preparing…" : `Download${of}`}
           </button>
         )}
       </Fragment>
@@ -278,7 +312,7 @@ function Pane({
   busy,
   onToast,
 }) {
-  const { data, isLoading } = useRxPatient(visitId);
+  const { data, isLoading, isError, refetch } = useRxPatient(visitId);
   const paneRef = useRef(null);
   useDismiss(!!visitId, onClose, paneRef);
   const heldByCoordinator = !!data?.coordinator?.blocking;
@@ -306,11 +340,25 @@ function Pane({
         <div className="dp-head">
           <div className="dp-title-row">
             <button type="button" className="rbtn" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} /> Back
             </button>
-            <div className="dp-name">
-              {data?.name || "…"} <RecentConsultChip recent={data?.recentConsult} detail />
+            <div className="rx-pane__who">
+              <div className="dp-name">
+                {data?.name || "…"} <RecentConsultChip recent={data?.recentConsult} detail />
+              </div>
+              {data && (
+                <div className="dp-meta">
+                  {[
+                    `${data.age ?? ""}${(data.sex || "")[0] || ""}`,
+                    data.fileNo || "—",
+                    data.doctorName,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+              )}
             </div>
+            {readOnly && data && <ExplainedBadge explained={data.explained} online={data.online} />}
             {!readOnly && data?.status === "with_rx" && (
               <button
                 type="button"
@@ -319,34 +367,14 @@ function Pane({
                 title="Opening a patient puts them at the desk — this puts them back in the queue"
                 onClick={() => onReturn(visitId)}
               >
-                {returning ? "↩ Returning…" : "↩ Not this patient"}
+                <Ico as={Undo2} /> {returning ? "Returning…" : "Not this patient"}
               </button>
             )}
           </div>
-          <div className="dp-meta">
-            {data ? `${data.age}${(data.sex || "")[0] || ""} · ${data.fileNo || "—"}` : ""}
-            {data?.doctorName ? ` · ${data.doctorName}` : ""}
-            {readOnly && data && (
-              <>
-                {" "}
-                <ExplainedBadge explained={data.explained} online={data.online} />{" "}
-                <ExplainedBy mark={data.explainedBy} />
-              </>
-            )}
-            {data?.amendedAt && (
-              <>
-                {" "}
-                <RxUpdatedBadge
-                  amendedAt={data.amendedAt}
-                  afterExplained={data.amendedAfterExplained}
-                />
-              </>
-            )}
-          </div>
           {data?.needsAdmission && (
-            <div className="dp-hint" role="alert">
-              <strong>🏥 Needs admission</strong> — the doctor has advised admission. Tell the
-              patient and help them with the admission desk.
+            <div className="dp-hint is-alert" role="alert">
+              <Ico as={Hospital} /> <strong>Needs admission</strong> — the doctor has advised
+              admission. Tell the patient and help them with the admission desk.
             </div>
           )}
           {data?.coordinator?.waiting && (
@@ -391,21 +419,17 @@ function Pane({
                     disabled={!!printing}
                     onClick={() => onPrint(visitId, data.name, "rx")}
                   >
+                    <Ico as={Printer} />
                     {printing === `${visitId}:rx`
-                      ? "🖨 Preparing…"
+                      ? "Preparing…"
                       : data.rxFromHealthray
-                        ? "🖨 Print HealthRay Rx"
+                        ? "Print HealthRay Rx"
                         : data.rxDraft
-                          ? "🖨 Print draft"
-                          : "🖨 Print prescription"}
+                          ? "Print draft"
+                          : "Print prescription"}
                   </button>
                 </>
               ) : (
-                /* No printable copy is two situations and only one of them had a
-                 way out. A stale copy offered "re-issue"; a missing one read
-                 "🖨 Preparing…", disabled, with nothing the desk could do but
-                 wait for a file that in some cases never arrives. Both are the
-                 same fix — build it from the consultation — so both offer it. */
                 <button
                   type="button"
                   className="st-btn"
@@ -417,11 +441,12 @@ function Pane({
                   }
                   onClick={() => onReissue(visitId)}
                 >
+                  <Ico as={reissuing || data?.rxStale ? RefreshCw : Printer} />
                   {reissuing
-                    ? "↻ Working…"
+                    ? "Working…"
                     : data?.rxStale
-                      ? "↻ Re-issue prescription"
-                      : "🖨 Generate prescription"}
+                      ? "Re-issue prescription"
+                      : "Generate prescription"}
                 </button>
               )}
               {data && (
@@ -446,7 +471,8 @@ function Pane({
                     title={data.card?.counts?.total ? undefined : "No medicines on the card"}
                     onClick={() => onPrint(visitId, data.name, "card")}
                   >
-                    {printing === `${visitId}:card` ? "🖨 Preparing…" : "🖨 Print medicine card"}
+                    <Ico as={Printer} />
+                    {printing === `${visitId}:card` ? "Preparing…" : "Print medicine card"}
                   </button>
                 </>
               )}
@@ -456,7 +482,29 @@ function Pane({
 
         <div className="dp-scroll">
           <div className="dp-inner">
-            {isLoading && <div className="empty-note">Loading…</div>}
+            {isLoading && <LoadingRows label="Loading the prescription" rows={5} />}
+
+            {isError && !data && (
+              <div role="alert">
+                <LabEmpty
+                  icon={TriangleAlert}
+                  title="Unable to load this prescription"
+                  action={{ label: "Try again", onClick: () => refetch() }}
+                >
+                  Please try again. If the problem continues, contact an administrator.
+                </LabEmpty>
+              </div>
+            )}
+
+            {((readOnly && data?.explainedBy) || data?.amendedAt) && (
+              <div className="dp-sec rx-pane__record">
+                {readOnly && <ExplainedBy mark={data.explainedBy} />}
+                <RxUpdatedBadge
+                  amendedAt={data.amendedAt}
+                  afterExplained={data.amendedAfterExplained}
+                />
+              </div>
+            )}
 
             {prescriptions.map((prescription) => (
               <DoctorPrescription
@@ -559,7 +607,7 @@ function Pane({
           <div className="dp-foot">
             {wa && (
               <a className="st-btn" href={wa} target="_blank" rel="noopener noreferrer">
-                📱 Open WhatsApp
+                <Ico as={MessageCircle} /> Open WhatsApp
               </a>
             )}
             {listed ? (
@@ -568,7 +616,7 @@ function Pane({
                 className="st-btn st-btn-grn"
                 onClick={() => onFollowup(followupPatient, RESOLVE_ACTIONS)}
               >
-                ✓ Mark done / remark
+                <Ico as={Check} /> Mark done / remark
               </button>
             ) : (
               <>
@@ -578,7 +626,7 @@ function Pane({
                   onClick={() => onFollowup(followupPatient, ["not_taken"])}
                   title="The patient left without the prescription — keep them in Prescription not given"
                 >
-                  ⚠ Not taken
+                  <Ico as={TriangleAlert} /> Not taken
                 </button>
                 <button
                   type="button"
@@ -597,24 +645,20 @@ function Pane({
             <button
               type="button"
               className="st-btn st-btn-grn"
-              disabled={busy || data?.status === "pharmacy_pending"}
+              disabled={busy || !data || data.status === "pharmacy_pending"}
               onClick={() => onExplained(visitId)}
             >
-              ✓ Explained — send to pharmacy
+              <Ico as={Check} /> Explained — send to pharmacy
             </button>
-            {/* Most patients never reach a dispense: they take the prescription
-              from the counter and go, buying medicines elsewhere or having none
-              to collect. HealthRay's checkout used to close those; the counter
-              says it now (38-MANUAL-FLOOR-PLAN.md). */}
             {canEndVisit && (
               <button
                 type="button"
                 className="st-btn"
-                disabled={busy}
+                disabled={busy || !data}
                 onClick={() => onEndVisit(visitId, data?.name)}
                 title="The patient has taken the prescription and gone"
               >
-                🚪 Explained — patient leaving
+                <Ico as={LogOut} /> Explained — patient leaving
               </button>
             )}
           </div>
@@ -650,8 +694,8 @@ export default function RxStationPage() {
   }, [search]);
 
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading } = useRxQueue(date, debounced);
-  const live = useGiniflowLive({ date: data?.date });
+  const { data, isLoading, isError, refetch } = useRxQueue(date, debounced);
+  useGiniflowLive({ date: data?.date });
   const start = useStartRxExplain();
   const explained = useMarkRxExplained();
   const returnToQueue = useReturnRxToQueue();
@@ -662,10 +706,14 @@ export default function RxStationPage() {
     reissue.mutate(
       { visitId, doctor },
       {
-        onSuccess: () => setToast("✓ Prescription ready — it is current now"),
+        onSuccess: () => setToast("Prescription ready — it is current now"),
         onError: (e) => setToast(e?.response?.data?.error || "Could not build the prescription"),
       },
     );
+
+  const [queueWidth, setQueueWidth] = useListWidth(QUEUE_WIDTH);
+  const [doneWidth, setDoneWidth] = useListWidth(DONE_WIDTH);
+  const searching = debounced.trim();
 
   const atDesk = data?.atDesk || [];
   const waiting = data?.waiting || [];
@@ -687,7 +735,7 @@ export default function RxStationPage() {
       {
         onSuccess: () => {
           setToast(
-            `✓ Echo report handed over — ${row.name} goes to vitals, then ${row.doctorName || "their doctor"}`,
+            `Echo report handed over — ${row.name} goes to vitals, then ${row.doctorName || "their doctor"}`,
           );
           setTimeout(() => setToast(""), 3500);
         },
@@ -782,7 +830,7 @@ export default function RxStationPage() {
       {
         onSuccess: () => {
           setOpenId(null);
-          setToast("↩ Put back in the queue — nothing was recorded");
+          setToast("Put back in the queue — nothing was recorded");
           setTimeout(() => setToast(""), 3500);
         },
         onError: (e) => setToast(e?.response?.data?.error || "Could not return them to the queue"),
@@ -804,7 +852,7 @@ export default function RxStationPage() {
           setToast(
             r.unchanged
               ? `${name || "That patient"}'s visit was already closed`
-              : `🚪 ${name || "Patient"} — visit closed`,
+              : `${name || "Patient"} — visit closed`,
           ),
         onError: (e) => setToast(e?.response?.data?.error || "Could not close that visit"),
       },
@@ -816,7 +864,7 @@ export default function RxStationPage() {
       {
         onSuccess: () => {
           setOpenId(null);
-          setToast("✓ Explained — the patient is on their way to the pharmacy");
+          setToast("Explained — the patient is on their way to the pharmacy");
           setTimeout(() => setToast(""), 3500);
         },
         onError: (e) => setToast(e?.response?.data?.error || "Could not record that"),
@@ -825,7 +873,7 @@ export default function RxStationPage() {
   };
 
   return (
-    <div className="gf">
+    <div className="gf rx-room">
       <StationNotice station="rx" />
       <StationBar
         icon={<Ico as={ClipboardList} size={16} />}
@@ -833,9 +881,10 @@ export default function RxStationPage() {
         sub={
           data
             ? `${atDesk.length} at the desk · ${waiting.length} waiting · ${notTaken.length} not given · ${done.length} done`
-            : "Loading the queue…"
+            : isError
+              ? "Queue not loaded"
+              : "Loading the queue…"
         }
-        live={live}
         tools={
           <>
             <SearchBox
@@ -852,124 +901,268 @@ export default function RxStationPage() {
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll scroll--fill">
-        <div className="inner inner--full">
-          <div className="workflow-note lab-note">
-            <span className="wn-ico">⚡</span>
+        <div className="inner inner--full lab-queue">
+          <p className="rx-flow">
+            <Ico as={Info} size={15} />
             <span>
-              <strong>Workflow:</strong> the consultant finalises → the patient arrives here → you
-              explain the medicines and hand them the printed prescription → they go to the pharmacy
-              to collect.
+              The consultant finalises, the patient arrives here, you explain the medicines and hand
+              over the printed prescription, then they collect from the pharmacy.
             </span>
-          </div>
+          </p>
 
-          {isLoading && <div className="empty-note">Loading…</div>}
-
-          {!isLoading && !atDesk.length && !waiting.length && !done.length && !notTaken.length && (
-            <div className="empty-note">
-              {debounced.trim()
-                ? `Nobody matches “${debounced.trim()}”.`
-                : "Nobody here yet. A patient appears the moment the consultant finalises their prescription."}
+          {isLoading && (
+            <div className="lab-stage rx-loading">
+              <LoadingRows label="Loading the prescription queue" rows={6} />
             </div>
           )}
 
-          <div className="ar-split ar-split--three">
-            <div className="ar-col">
-              {handovers.length > 0 && (
-                <>
-                  <div className="grp-lbl grp-lbl-sp">
-                    🫀 Echo reports to hand over
-                    <span className="grp-split">{handovers.length}</span>
-                  </div>
-                  <div className="grp-hint">
-                    Referred only for an echo — give them the report, then send them to vitals and
-                    their doctor.
-                  </div>
-                  {handovers.map((r) => (
-                    <div className="rxq-row" key={r.visitId}>
+          {isError && !data && (
+            <div role="alert">
+              <LabEmpty
+                icon={TriangleAlert}
+                title="Unable to load the prescription queue"
+                action={{ label: "Try again", onClick: () => refetch() }}
+              >
+                Please try again. If the problem continues, contact an administrator.
+              </LabEmpty>
+            </div>
+          )}
+
+          {!!data && (
+            <div
+              className="ar-split rx-split"
+              style={{ "--rx-queue": `${queueWidth}px`, "--rx-done": `${doneWidth}px` }}
+            >
+              <div className="ar-col rx-col">
+                {handovers.length > 0 && (
+                  <LabSection
+                    icon={HeartPulse}
+                    tone="report"
+                    title="Echo reports to hand over"
+                    count={handovers.length}
+                    action={
+                      <InfoTip label="echo reports to hand over">
+                        Referred only for an echo — give them the report, then send them to vitals
+                        and their doctor.
+                      </InfoTip>
+                    }
+                  >
+                    {handovers.map((r) => (
+                      <div className="rxq-row rxq-row--stack" key={r.visitId}>
+                        <Avatar name={r.name} />
+                        <div className="rxq-row__body">
+                          <div className="si-name">{r.name}</div>
+                          <div className="si-meta">
+                            {r.fileNo || "—"} · {r.echoTests.join(", ") || "Echo"} · then{" "}
+                            {r.doctorName || "their doctor"}
+                          </div>
+                        </div>
+                        <div className="rxq-row__acts">
+                          <button
+                            type="button"
+                            className={`st-btn ${r.reportReady ? "st-btn-grn" : "st-btn-g"}`}
+                            disabled={!r.reportReady || handOver.isPending}
+                            aria-label={`Hand over the echo report to ${r.name}`}
+                            onClick={() => onHandOver(r)}
+                          >
+                            {r.reportReady ? "Hand over report" : "Waiting for echo report"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </LabSection>
+                )}
+
+                <LabSection
+                  icon={UserCheck}
+                  tone="desk"
+                  title="At the desk"
+                  count={atDesk.length}
+                  className="rx-desk"
+                >
+                  {!atDesk.length && <p className="rx-none">Nobody at the desk.</p>}
+                  {atDesk.map((r) => (
+                    <QueueRow key={r.visitId} row={r} active={r.visitId === openId} onPick={pick} />
+                  ))}
+                </LabSection>
+
+                <LabSection
+                  icon={Hourglass}
+                  tone="waiting"
+                  title="Waiting"
+                  detail={waiting.length > 1 ? "Longest wait first" : undefined}
+                  count={waiting.length}
+                >
+                  {!waiting.length && (
+                    <LabEmpty
+                      icon={searching ? Search : Activity}
+                      title={
+                        searching ? `Nobody waiting matches “${searching}”.` : "Nobody waiting."
+                      }
+                    >
+                      {searching || date
+                        ? null
+                        : "A patient appears when the consultant finalises their prescription."}
+                    </LabEmpty>
+                  )}
+                  {waiting.map((r) => (
+                    <QueueRow key={r.visitId} row={r} active={r.visitId === openId} onPick={pick} />
+                  ))}
+                </LabSection>
+              </div>
+
+              <ListResizer
+                width={queueWidth}
+                limits={QUEUE_WIDTH}
+                onChange={setQueueWidth}
+                label="Resize the waiting panel"
+              />
+
+              <LabSection
+                icon={Send}
+                tone="report"
+                title="Prescription not given"
+                count={notTaken.length}
+                className="ar-col"
+                action={
+                  <>
+                    <InfoTip label="prescriptions not given">
+                      Left without their prescription. Send it on WhatsApp, then mark done — they
+                      stay here until someone does.
+                    </InfoTip>
+                    {notTaken.length > 0 && (
+                      <button
+                        type="button"
+                        className="lab-stage__action"
+                        onClick={() => setMarkingAll(true)}
+                      >
+                        <Ico as={Check} size={13} /> Mark all done ({notTaken.length})
+                      </button>
+                    )}
+                  </>
+                }
+              >
+                {!notTaken.length && (
+                  <LabEmpty
+                    icon={searching ? Search : CircleCheck}
+                    title={searching ? `No match for “${searching}”.` : "Nothing to send."}
+                  />
+                )}
+                {notTaken.map((r) => {
+                  const wa = whatsappHref(r.phone, r.name);
+                  return (
+                    <div className="rxq-row rxq-row--stack" key={r.visitId}>
+                      <Avatar name={r.name} />
                       <div className="rxq-row__body">
                         <div className="si-name">{r.name}</div>
                         <div className="si-meta">
-                          {r.fileNo || "—"} · {r.echoTests.join(", ") || "Echo"} · then{" "}
-                          {r.doctorName || "their doctor"}
+                          {r.fileNo || "—"} · {visitLabel(r.visitDate, today)}
+                          {r.doctorName ? ` · ${r.doctorName}` : ""}
+                          {r.phone ? ` · ${r.phone}` : " · no phone"}
                         </div>
+                        <div className="rxq-row__tags">
+                          <Tag tone="amb" icon={TriangleAlert}>
+                            {RX_NOT_TAKEN_REASON_LABEL[r.reason]}
+                          </Tag>
+                        </div>
+                        <ExplainedBy mark={r.explainedBy} />
+                        <NotesWait wait={r.notesWait} />
+                        {r.lastFollowup && (
+                          <div className="rx-fu-last">
+                            {RX_FOLLOWUP_LABEL[r.lastFollowup.action]}: {r.lastFollowup.remark} —{" "}
+                            {r.lastFollowup.by || "—"}, {clock(r.lastFollowup.at)}
+                          </div>
+                        )}
                       </div>
                       <div className="rxq-row__acts">
                         <button
                           type="button"
-                          className={`st-btn ${r.reportReady ? "st-btn-grn" : "st-btn-g"}`}
-                          disabled={!r.reportReady || handOver.isPending}
-                          aria-label={`Hand over the echo report to ${r.name}`}
-                          onClick={() => onHandOver(r)}
+                          className="st-btn st-btn-grn"
+                          aria-label={`Mark ${r.name}'s prescription done or add a remark`}
+                          onClick={() =>
+                            setFollowup({ patient: followupFor(r), actions: RESOLVE_ACTIONS })
+                          }
                         >
-                          {r.reportReady ? "Hand over report" : "Waiting for echo report"}
+                          <Ico as={Check} /> Mark done
                         </button>
+                        {wa && (
+                          <a
+                            className="st-btn"
+                            href={wa}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open WhatsApp chat with ${r.name}`}
+                          >
+                            <Ico as={MessageCircle} /> WhatsApp
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="st-btn"
+                          aria-label={`Open ${r.name}'s prescription and medicine card`}
+                          onClick={() => openExplained(r.visitId)}
+                        >
+                          Open
+                        </button>
+                        <RowDocuments
+                          row={r}
+                          printing={printing}
+                          onPrint={onPrint}
+                          onDownload={onDownload}
+                        />
                       </div>
                     </div>
-                  ))}
-                </>
-              )}
+                  );
+                })}
+              </LabSection>
 
-              <div className="grp-lbl grp-lbl-sp">
-                🟢 At the desk<span className="grp-split">{atDesk.length}</span>
-              </div>
-              {!atDesk.length && <div className="empty-note">Nobody at the desk.</div>}
-              {atDesk.map((r) => (
-                <QueueRow key={r.visitId} row={r} active={r.visitId === openId} onPick={pick} />
-              ))}
+              <ListResizer
+                width={doneWidth}
+                limits={DONE_WIDTH}
+                onChange={setDoneWidth}
+                label="Resize the done panel"
+                panelAfter
+              />
 
-              <div className="grp-lbl grp-lbl-sp rxq-subhead">
-                ⏳ Waiting<span className="grp-split">{waiting.length}</span>
-              </div>
-              <div className="grp-hint">Longest wait first — call them in.</div>
-              {!waiting.length && <div className="empty-note">Nobody waiting.</div>}
-              {waiting.map((r) => (
-                <QueueRow key={r.visitId} row={r} active={r.visitId === openId} onPick={pick} />
-              ))}
-            </div>
-
-            <div className="ar-col">
-              <div className="grp-lbl grp-lbl-sp">
-                📱 Prescription not given<span className="grp-split">{notTaken.length}</span>
-              </div>
-              <div className="grp-hint">
-                Left without their prescription. Send it on WhatsApp, then mark done — they stay
-                here until someone does.
-              </div>
-              {notTaken.length > 0 && (
-                <button
-                  type="button"
-                  className="st-btn st-btn-grn rxq-markall"
-                  onClick={() => setMarkingAll(true)}
-                >
-                  ✓ Mark all done ({notTaken.length})
-                </button>
-              )}
-              {!notTaken.length && <div className="empty-note">Nothing to send.</div>}
-              {notTaken.map((r) => {
-                const wa = whatsappHref(r.phone, r.name);
-                return (
+              <LabSection
+                icon={CircleCheck}
+                tone="done"
+                title={date ? "Done that day" : "Done today"}
+                count={done.length}
+                className="ar-col"
+                action={
+                  <InfoTip label="the done list">
+                    Passed the desk or left. Not explained ones move to Prescription not given once
+                    they leave.
+                  </InfoTip>
+                }
+              >
+                {!done.length && (
+                  <LabEmpty
+                    icon={searching ? Search : CircleCheck}
+                    title={
+                      searching ? `No match for “${searching}”.` : `Nobody done ${onDay(date)}.`
+                    }
+                  />
+                )}
+                {done.map((r) => (
                   <div className="rxq-row rxq-row--stack" key={r.visitId}>
-                    <div className="pc-av" style={{ background: avatarColour(r.patientId) }}>
-                      {initials(r.name)}
-                    </div>
+                    <Avatar name={r.name} />
                     <div className="rxq-row__body">
                       <div className="si-name">{r.name}</div>
                       <div className="si-meta">
-                        {r.fileNo || "—"} · {visitLabel(r.visitDate, today)}
-                        {r.doctorName ? ` · ${r.doctorName}` : ""}
-                        {r.phone ? ` · ${r.phone}` : " · no phone"}
+                        {r.fileNo || "—"} · {r.statusLabel}
                       </div>
                       <div className="rxq-row__tags">
-                        <span className="badge b-amb">⚠ {RX_NOT_TAKEN_REASON_LABEL[r.reason]}</span>
+                        <ExplainedBadge explained={r.explained} online={r.online} />
+                        <RxUpdatedBadge
+                          amendedAt={r.amendedAt}
+                          afterExplained={r.amendedAfterExplained}
+                        />
+                        {r.rxFromHealthray && <span className="badge b-ink">HealthRay Rx</span>}
                       </div>
                       <ExplainedBy mark={r.explainedBy} />
                       <NotesWait wait={r.notesWait} />
-                      {r.lastFollowup && (
-                        <div className="rx-fu-last">
-                          {RX_FOLLOWUP_LABEL[r.lastFollowup.action]}: {r.lastFollowup.remark} —{" "}
-                          {r.lastFollowup.by || "—"}, {clock(r.lastFollowup.at)}
-                        </div>
-                      )}
                     </div>
                     <div className="rxq-row__acts">
                       <button
@@ -980,84 +1173,13 @@ export default function RxStationPage() {
                       >
                         Open
                       </button>
-                      <RowDocuments
-                        row={r}
-                        printing={printing}
-                        onPrint={onPrint}
-                        onDownload={onDownload}
-                      />
-                      {wa && (
-                        <a
-                          className="st-btn"
-                          href={wa}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open WhatsApp chat with ${r.name}`}
-                        >
-                          📱 WhatsApp
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        className="st-btn st-btn-grn"
-                        aria-label={`Mark ${r.name}'s prescription done or add a remark`}
-                        onClick={() =>
-                          setFollowup({ patient: followupFor(r), actions: RESOLVE_ACTIONS })
-                        }
-                      >
-                        ✓ Mark done
-                      </button>
+                      <RowDocuments row={r} printing={printing} onPrint={onPrint} />
                     </div>
                   </div>
-                );
-              })}
+                ))}
+              </LabSection>
             </div>
-
-            <div className="ar-col">
-              <div className="grp-lbl grp-lbl-sp">
-                ✅ Done today<span className="grp-split">{done.length}</span>
-              </div>
-              <div className="grp-hint">
-                Passed the desk or left. ⚠ Not explained ones move to Prescription not given once
-                they leave.
-              </div>
-              {!done.length && <div className="empty-note">Nobody yet.</div>}
-              {done.map((r) => (
-                <div className="rxq-row" key={r.visitId}>
-                  <div className="pc-av" style={{ background: avatarColour(r.patientId) }}>
-                    {initials(r.name)}
-                  </div>
-                  <div className="rxq-row__body">
-                    <div className="si-name">{r.name}</div>
-                    <div className="si-meta">
-                      {r.fileNo || "—"} · {r.statusLabel}
-                    </div>
-                    <div className="rxq-row__tags">
-                      <ExplainedBadge explained={r.explained} online={r.online} />
-                      <RxUpdatedBadge
-                        amendedAt={r.amendedAt}
-                        afterExplained={r.amendedAfterExplained}
-                      />
-                      {r.rxFromHealthray && <span className="badge b-ink">HealthRay Rx</span>}
-                    </div>
-                    <ExplainedBy mark={r.explainedBy} />
-                    <NotesWait wait={r.notesWait} />
-                  </div>
-                  <div className="rxq-row__acts">
-                    <button
-                      type="button"
-                      className="st-btn"
-                      aria-label={`Open ${r.name}'s prescription and medicine card`}
-                      onClick={() => openExplained(r.visitId)}
-                    >
-                      Open
-                    </button>
-                    <RowDocuments row={r} printing={printing} onPrint={onPrint} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -1115,7 +1237,7 @@ export default function RxStationPage() {
           onClose={() => setFollowup(null)}
           onDone={(message) => {
             setFollowup(null);
-            setToast(`✓ ${message}`);
+            setToast(message);
             setTimeout(() => setToast(""), 3500);
           }}
         />
@@ -1128,13 +1250,17 @@ export default function RxStationPage() {
           onClose={() => setMarkingAll(false)}
           onDone={(message) => {
             setMarkingAll(false);
-            setToast(`✓ ${message}`);
+            setToast(message);
             setTimeout(() => setToast(""), 3500);
           }}
         />
       )}
 
-      {toast && <div className="toast show">{toast}</div>}
+      {toast && (
+        <div className="toast show" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,595 @@
+.gf.vitals-room {
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+  --tl-m: color-mix(in srgb, var(--gini) 16%, transparent);
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+  --pu: var(--gini);
+  --pu-l: var(--gini-l);
+}
+.gf.vitals-room .station-bar-icon {
+  background: var(--gini);
+}
+.gf.vitals-room .station-bar .badge {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.gf.vitals-room button:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+
+.gf.vitals-room .station-layout {
+  grid-template-columns: var(--v-list, 320px) 10px minmax(0, 1fr);
+}
+.gf.vitals-room .sq-header {
+  padding: 14px 14px 10px;
+  background: var(--white);
+}
+.gf.vitals-room .sq-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.gf.vitals-room .sq-sub {
+  margin: 0;
+  font-size: 12px;
+}
+.gf.vitals-room input.sq-search {
+  height: 36px;
+  border-radius: var(--r);
+  font-size: 13px;
+}
+.gf.vitals-room input.sq-search:focus {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px var(--tl-m);
+}
+.gf.vitals-room .sq-filters {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin-right: 0;
+  background: var(--white);
+}
+.gf.vitals-room .sq-filters button {
+  min-height: 30px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.gf.vitals-room .sq-fcount,
+.gf.vitals-room .sq-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.gf.vitals-room .sq-gh {
+  position: static;
+  background: var(--white);
+  border-bottom: 0;
+}
+.gf.vitals-room .sq-toggle {
+  min-height: 38px;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink2);
+}
+.gf.vitals-room .sq-toggle:hover {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+.gf.vitals-room .sq-toggle:focus-visible,
+.gf.vitals-room .sq-item:focus-visible {
+  outline-offset: -2px;
+}
+.gf.vitals-room .sq-count {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+.gf.vitals-room .sq-foot {
+  border-top: 0;
+  margin-top: 0;
+  font-size: 13px;
+}
+
+.gf.vitals-room .sq-item,
+.gf.vitals-room .sq-done,
+.gf.vitals-room .sq-held {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  align-content: start;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.gf.vitals-room .sq-item > :not(.v-av),
+.gf.vitals-room .sq-done > :not(.v-av),
+.gf.vitals-room .sq-held > :not(.v-av) {
+  grid-column: 2;
+}
+.gf.vitals-room .sq-item {
+  padding: 12px 14px 12px 11px;
+  border-top: 0;
+  border-right: 0;
+}
+.gf.vitals-room .sq-item:hover:not(:disabled) {
+  background: var(--gini-l);
+}
+.gf.vitals-room .sq-item.active {
+  background: color-mix(in srgb, var(--gini) 10%, white);
+}
+.gf.vitals-room .sq-item.active:not(.pri-urgent, .pri-high) {
+  border-left-color: var(--gini);
+}
+.gf.vitals-room .sq-item.is-readonly {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+.gf.vitals-room .sq-done,
+.gf.vitals-room .sq-held {
+  padding: 10px 12px;
+}
+.gf.vitals-room .sq-done:hover,
+.gf.vitals-room .sq-done.active {
+  border-color: var(--gini);
+  background: var(--gini-l);
+}
+.gf.vitals-room .si-name {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.gf.vitals-room .sq-done .si-name,
+.gf.vitals-room .sq-held .si-name {
+  padding-right: 0;
+}
+.gf.vitals-room .si-meta,
+.gf.vitals-room .si-reason,
+.gf.vitals-room .si-since,
+.gf.vitals-room .si-nowat,
+.gf.vitals-room .si-slot {
+  font-size: 11.5px;
+}
+.gf.vitals-room .si-tmr,
+.gf.vitals-room .si-pri,
+.gf.vitals-room .sbio {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--fb);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.gf.vitals-room .si-slot {
+  font-family: var(--fb);
+  font-variant-numeric: tabular-nums;
+}
+.gf.vitals-room .si-wait {
+  flex-wrap: wrap;
+}
+
+.v-av {
+  display: inline-flex;
+  grid-row: 1 / span 6;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gini-l);
+  box-shadow: inset 0 0 0 1px var(--gini-b);
+  color: var(--gini-d);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.v-av--lg {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.active > .v-av,
+.v-av--lg {
+  background: var(--gini);
+  box-shadow: none;
+  color: #fff;
+}
+
+.gf.vitals-room .station-detail {
+  scroll-padding: 84px 0 96px;
+}
+.gf.vitals-room .sd-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  align-items: center;
+  padding: 12px 20px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.05);
+}
+.gf.vitals-room .sdh-name {
+  margin: 0;
+  font-family: var(--fb);
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.gf.vitals-room .sdh-meta {
+  font-size: 12.5px;
+}
+.gf.vitals-room .sdh-acts .tr-back {
+  min-height: 34px;
+  padding: 0 12px;
+  border-color: var(--bd2);
+  border-radius: var(--r);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gf.vitals-room .sdh-acts .tr-back:hover:not(:disabled) {
+  border-color: var(--gini-b);
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+.gf.vitals-room .sd-body {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 20px 0;
+}
+.gf.vitals-room .sd-body > * {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.v-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.v-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--gini-l);
+  color: var(--gini);
+}
+.v-empty__title,
+.v-empty__text {
+  margin: 0;
+  font-size: 13px;
+}
+.v-empty__title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.v-loading {
+  padding: 20px;
+}
+
+.gf.vitals-room .voice-bar {
+  border-color: var(--gini-b);
+}
+.gf.vitals-room .voice-pill {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.gf.vitals-room .voice-pill:hover:not(:disabled) {
+  background: var(--gini-d);
+}
+.gf.vitals-room .voice-pill.listening,
+.gf.vitals-room .voice-pill.listening:hover:not(:disabled) {
+  background: var(--red);
+}
+.gf.vitals-room .vb-desc,
+.gf.vitals-room .voice-note,
+.gf.vitals-room .vn-detail {
+  font-size: 12.5px;
+}
+.gf.vitals-room .last-visit {
+  padding: 9px 14px;
+  border: 1px solid var(--bd);
+  background: var(--white);
+  font-size: 12.5px;
+}
+.gf.vitals-room .last-visit strong {
+  color: var(--ink);
+}
+
+.v-card,
+.gf.vitals-room .vf-allergy {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.v-card:focus-within,
+.gf.vitals-room .vf-allergy:focus-within {
+  border-color: var(--gini-b);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--gini) 10%, transparent);
+}
+.v-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.v-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gini-l);
+  color: var(--gini);
+}
+.v-card__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.v-card__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink3);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.v-card.is-complete .v-card__count {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+
+.v-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+  gap: 12px;
+}
+.gf.vitals-room .vitals-grid {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 16px;
+  margin: 0;
+}
+.gf.vitals-room .vf {
+  min-width: 0;
+}
+.gf.vitals-room .vf-lbl {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink2);
+}
+.gf.vitals-room .vf-unit {
+  min-height: 18px;
+  font-size: 12px;
+}
+.gf.vitals-room .vf-unit.is-bad {
+  color: var(--red);
+  font-weight: 600;
+}
+.vr-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vr-unit {
+  flex: none;
+  min-width: 34px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf.vitals-room .vr-box .vf-inp {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--bd2);
+  background: var(--white);
+  font-family: var(--fb);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 42px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.vr-box .vf-inp::-webkit-inner-spin-button,
+.vr-box .vf-inp::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.gf.vitals-room .vf-inp::placeholder {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink4);
+}
+.gf.vitals-room .vr-box input.vf-inp:hover {
+  border-color: var(--gini);
+}
+.gf.vitals-room .vr-box .vf-inp.is-filled {
+  border-color: var(--gini-b);
+  background: var(--gini-l);
+}
+.gf.vitals-room .vr-box .vf-inp:focus {
+  border-color: var(--gini);
+  background: var(--white);
+  box-shadow: 0 0 0 3px var(--tl-m);
+}
+.gf.vitals-room .vr-box .vf-inp.bad {
+  border-color: var(--red);
+  background: var(--red-l);
+}
+.gf.vitals-room .vr-box .vf-calc {
+  border-style: dashed;
+  background: var(--bg);
+}
+
+.gf.vitals-room .allergy-choices {
+  gap: 10px;
+  margin-top: 0;
+}
+.gf.vitals-room .allergy-opt {
+  min-height: 56px;
+  font-size: 13px;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.gf.vitals-room .allergy-opt:hover:not(:disabled, .on) {
+  border-color: var(--gini);
+  background: var(--gini-l);
+}
+.gf.vitals-room .allergy-opt em {
+  font-size: 12px;
+}
+.gf.vitals-room .allergy-name {
+  margin-top: 10px;
+}
+.gf.vitals-room .allergy-name .vf-inp {
+  font-family: var(--fb);
+  font-size: 14px;
+}
+.gf.vitals-room .allergy-name .btn-sm {
+  min-height: 40px;
+  font-size: 13px;
+}
+.gf.vitals-room .allergy-chip {
+  font-size: 12.5px;
+}
+.gf.vitals-room .allergy-chip button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.gf.vitals-room .rc-title,
+.gf.vitals-room .vna-title {
+  font-size: 13.5px;
+}
+.gf.vitals-room .rc-detail,
+.gf.vitals-room .vna-sub {
+  font-size: 12.5px;
+}
+.gf.vitals-room .rc-btn {
+  min-height: 36px;
+  font-size: 12.5px;
+}
+
+.gf.vitals-room .sd-body > .done-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: auto -20px 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--gini-b);
+  border-radius: 0;
+  background: var(--white);
+  box-shadow: 0 -4px 14px rgb(15 23 42 / 0.06);
+}
+.gf.vitals-room .db-text {
+  min-width: 0;
+  color: var(--ink);
+}
+.gf.vitals-room .db-sub {
+  font-size: 12.5px;
+  color: var(--ink3);
+  opacity: 1;
+}
+.gf.vitals-room .db-btn {
+  flex: none;
+  justify-content: center;
+  min-width: 132px;
+  min-height: 44px;
+  border-color: var(--gini);
+  background: var(--gini);
+  color: #fff;
+  font-size: 14px;
+  transition: background 0.15s;
+}
+.gf.vitals-room .db-btn:hover:not(:disabled) {
+  background: var(--gini-d);
+}
+.gf.vitals-room .db-btn:disabled {
+  border-color: var(--bd2);
+  background: #eef1f5;
+  color: #566274;
+  opacity: 1;
+}
+.gf.vitals-room .toast {
+  bottom: 88px;
+}
+
+@media (max-width: 820px) {
+  .gf.vitals-room .station-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gf.vitals-room .bc-resizer {
+    display: none;
+  }
+  .gf.vitals-room .sd-header {
+    position: static;
+    padding: 12px 14px;
+  }
+  .gf.vitals-room .sdh-body {
+    flex: 1 1 0;
+  }
+  .gf.vitals-room .sdh-acts {
+    flex: 1 1 100%;
+  }
+  .gf.vitals-room .sd-body {
+    padding: 12px 14px 0;
+  }
+  .gf.vitals-room .vf-keys {
+    display: none;
+  }
+  .gf.vitals-room .voice-bar {
+    flex-wrap: wrap;
+  }
+  .gf.vitals-room .vb-desc {
+    flex: 1 1 100%;
+  }
+  .gf.vitals-room .sd-body > .done-bar {
+    margin: auto -14px 0;
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 480px) {
+  .gf.vitals-room .sd-body > .done-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf.vitals-room *,
+  .gf.vitals-room *::before {
+    animation: none;
+    transition: none;
+  }
+}

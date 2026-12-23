@@ -207,7 +207,7 @@ test.describe.serial("G107 prescriptions not given stay at the Rx desk until don
   }) => {
     await loginAs(page, "admin");
     await page.goto("/giniflow/station/rx");
-    await expect(page.getByText("📱 Prescription not given")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Prescription not given" })).toBeVisible();
     const name = `P4 RxLeft ${tag}`;
     await expect(
       page.getByRole("link", { name: `Open WhatsApp chat with ${name}` }),
@@ -274,17 +274,17 @@ test.describe.serial("G107 prescriptions not given stay at the Rx desk until don
       .first()
       .click();
     const pane = page.getByRole("dialog", { name: "Explain the prescription" });
-    await expect(pane.getByText("✓ Explained")).toBeVisible();
+    await expect(pane.getByText("Explained", { exact: true })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Add remark" })).toBeVisible();
-    await expect(pane.getByRole("button", { name: "✓ Mark done / remark" })).toHaveCount(0);
-    await pane.getByRole("button", { name: "⚠ Not taken" }).click();
+    await expect(pane.getByRole("button", { name: "Mark done / remark" })).toHaveCount(0);
+    await pane.getByRole("button", { name: "Not taken" }).click();
     const dialog = page.getByRole("dialog", { name: "Prescription not taken" });
     await dialog.getByLabel("Remark (required)").fill("Forgot it");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
     await expect(pane.getByText("Forgot it")).toBeVisible();
-    await expect(pane.getByRole("button", { name: "✓ Mark done / remark" })).toBeVisible();
-    await expect(pane.getByRole("button", { name: "⚠ Not taken" })).toHaveCount(0);
+    await expect(pane.getByRole("button", { name: "Mark done / remark" })).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Not taken" })).toHaveCount(0);
     expect(listed(await queue(), made.explained)?.reason).toBe("not_taken");
   });
 
@@ -318,8 +318,8 @@ test.describe.serial("G107 prescriptions not given stay at the Rx desk until don
 
     await loginAs(page, "admin");
     await page.goto("/giniflow/station/rx");
-    await page.getByLabel("Search today's Prescription Explain queue").fill("RxBulk");
-    const button = page.getByRole("button", { name: "✓ Mark all done (2)" });
+    await page.getByLabel("Search the Prescription Explain queue today").fill("RxBulk");
+    const button = page.getByRole("button", { name: "Mark all done (2)" });
     await expect(button).toBeVisible({ timeout: 15000 });
     await button.click();
     const dialog = page.getByRole("dialog", { name: "Mark all done — 2 patients" });

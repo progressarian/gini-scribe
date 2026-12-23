@@ -16,7 +16,7 @@
 
 import { useState } from "react";
 
-const T = "#009e8c";
+const T = "var(--cal-accent, #009e8c)";
 const WH = "#fff";
 const INK = "#1a2332";
 const INK2 = "#3d4f63";
