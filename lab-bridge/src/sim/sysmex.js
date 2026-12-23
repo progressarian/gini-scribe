@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { AstmLink, ROLE } from "../astm/link.js";
+import { AstmLink, FRAMING, ROLE } from "../astm/link.js";
 import { buildRecord, headerFields, parseMessage } from "../astm/records.js";
 
 const SAMPLE_ID_WIDTH = 22;
@@ -24,11 +24,14 @@ const header = (name) =>
   ]);
 
 export class SimulatedSysmex extends EventEmitter {
-  constructor(stream, { timers, replyTimeoutMs = 10000, instrumentName = "XN-330" } = {}) {
+  constructor(
+    stream,
+    { timers, replyTimeoutMs = 10000, instrumentName = "XN-330", framing = FRAMING.FRAMED } = {},
+  ) {
     super();
     this.instrumentName = instrumentName;
     this.replyTimeoutMs = replyTimeoutMs;
-    this.link = new AstmLink(stream, { role: ROLE.INSTRUMENT, timers });
+    this.link = new AstmLink(stream, { role: ROLE.INSTRUMENT, timers, framing });
     this.waiting = new Map();
     this.lateReplies = [];
     this.link.on("message", (records) => this.receive(records));

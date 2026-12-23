@@ -2,7 +2,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { runAgentLoop, structuredReply } from "../services/agent/agentLoop.js";
 import { agentPrompt } from "../services/agent/prompt.js";
-import { APP_CAPABILITY, agentToolsFor, runAgentTool } from "../services/agent/toolbox.js";
+import { agentToolsFor, appLevelOf, runAgentTool } from "../services/agent/toolbox.js";
 import {
   getOrCreateConversation,
   appendTurn,
@@ -240,8 +240,9 @@ router.post("/ai/agent", async (req, res) => {
   //     from the client, no server-side persistence. Kept so older app
   //     builds keep working during rollout.
   const { messages, message, scribePatientId, conversationId, capabilities } = req.body || {};
-  // Sent by app versions that can open booking sheets, pages and files.
-  const canOpenApp = Array.isArray(capabilities) && capabilities.includes(APP_CAPABILITY);
+  // What this app version can open from the chat (see toolbox.js): 0 nothing,
+  // 1 booking sheets, pages and files, 2 also filled popups and the new screens.
+  const canOpenApp = appLevelOf(capabilities);
   // Accept either a positive integer (hospital DB patient) or a UUID string
   // (app-only self-signup patient). For UUID patients the pool queries will
   // return empty results / errors per-tool; the agent responds as a general
@@ -323,7 +324,7 @@ router.post("/ai/agent", async (req, res) => {
     conversation = withTurnContext(compressed);
   }
 
-  const ctx = { pool, scribePatientId: pid };
+  const ctx = { pool, scribePatientId: pid, appLevel: canOpenApp };
 
   // Detect the language of the latest user message and tag it in the message
   // itself so the model's LANGUAGE RULE has a clear signal to act on.

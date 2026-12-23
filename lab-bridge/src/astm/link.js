@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
-import { ACK, ENQ, EOT, NAK, DEFAULT_TIMERS, MAX_RETRIES } from "./constants.js";
+import { ACK, CR, ENQ, EOT, LF, NAK, DEFAULT_TIMERS, MAX_RETRIES } from "./constants.js";
 import { FrameReader, RecordAssembler, frameRecords, nextFrameNumber } from "./frame.js";
+import { PlainReader, encodePlain } from "./plain.js";
 import { splitMessages } from "./records.js";
 
 export const LINK_STATE = Object.freeze({
@@ -14,6 +15,8 @@ export const LINK_STATE = Object.freeze({
 
 export const ROLE = Object.freeze({ HOST: "host", INSTRUMENT: "instrument" });
 
+export const FRAMING = Object.freeze({ FRAMED: "framed", PLAIN: "plain", AUTO: "auto" });
+
 export class LinkError extends Error {
   constructor(code, message) {
     super(message);
@@ -22,7 +25,10 @@ export class LinkError extends Error {
 }
 
 export class AstmLink extends EventEmitter {
-  constructor(stream, { role = ROLE.HOST, timers = {}, maxRetries = MAX_RETRIES } = {}) {
+  constructor(
+    stream,
+    { role = ROLE.HOST, timers = {}, maxRetries = MAX_RETRIES, framing = FRAMING.FRAMED } = {},
+  ) {
     super();
     this.stream = stream;
     this.role = role;
@@ -33,6 +39,10 @@ export class AstmLink extends EventEmitter {
     this.outgoing = null;
     this.timer = null;
     this.reader = new FrameReader();
+    this.plainReader = framing === FRAMING.FRAMED ? null : new PlainReader();
+    this.plainTimer = null;
+    this.framing = framing === FRAMING.AUTO ? null : framing;
+    this.understood = false;
     this.assembler = new RecordAssembler();
     this.received = [];
     this.expectedFn = 1;
@@ -57,13 +67,16 @@ export class AstmLink extends EventEmitter {
   }
 
   get busy() {
-    return this.state !== LINK_STATE.IDLE || this.queue.length > 0;
+    return (
+      this.state !== LINK_STATE.IDLE || this.queue.length > 0 || Boolean(this.plainReader?.active)
+    );
   }
 
   close(error = new LinkError("closed", "The link was closed")) {
     if (this.state === LINK_STATE.CLOSED) return;
     this.clearTimer();
     this.discardReceive("line closed");
+    this.endPlain("the line closed during a message");
     const pending = [...(this.outgoing ? [this.outgoing] : []), ...this.queue];
     this.outgoing = null;
     this.queue = [];
@@ -100,8 +113,27 @@ export class AstmLink extends EventEmitter {
     this.timer = null;
   }
 
+  setFraming(framing) {
+    if (this.framing === framing) return;
+    this.framing = framing;
+    this.emit("framing", framing);
+  }
+
+  sendPlain({ records, resolve, reject }) {
+    try {
+      this.write(encodePlain(records));
+      resolve({ frames: 0 });
+    } catch (error) {
+      reject(error);
+    }
+  }
+
   kick(delay = 0) {
     if (this.state !== LINK_STATE.IDLE || this.queue.length === 0) return;
+    if (this.framing === FRAMING.PLAIN) {
+      while (this.queue.length) this.sendPlain(this.queue.shift());
+      return;
+    }
     if (delay > 0) {
       this.setState(LINK_STATE.WAITING);
       this.wait(delay, () => {
@@ -134,14 +166,65 @@ export class AstmLink extends EventEmitter {
     this.kick();
   }
 
+  get quiet() {
+    return this.state === LINK_STATE.IDLE || this.state === LINK_STATE.WAITING;
+  }
+
   handleBytes(chunk) {
-    for (const event of this.reader.push(chunk)) {
+    const wasQuiet = this.quiet;
+    this.understood = false;
+    const events = this.reader.push(chunk);
+    for (const event of events) {
       if (this.state === LINK_STATE.CLOSED) return;
+      if (event.type === "noise" && this.plainReader && this.quiet) {
+        this.onPlainByte(event.byte);
+        continue;
+      }
       if (event.type === "frame") this.onFrame(event.frame);
       else if (event.type === "control") this.onControl(event.byte);
       else if (this.state === LINK_STATE.ESTABLISHING) this.onEstablishReply(NAK);
       else if (this.state === LINK_STATE.SENDING) this.onFrameReply(event.byte);
     }
+    if (this.plainReader?.active) {
+      this.understood = true;
+      this.armPlainTimer();
+    }
+    const onlyControl = events.length > 0 && events.every((event) => event.type === "control");
+    const onlyLineEnds = chunk.every((byte) => byte === CR || byte === LF);
+    if (wasQuiet && !this.understood && !onlyControl && !onlyLineEnds) {
+      this.emit("noise", { bytes: chunk.length });
+    }
+  }
+
+  onPlainByte(byte) {
+    const events = this.plainReader.push(byte);
+    if (events.length) this.understood = true;
+    this.deliverPlain(events);
+  }
+
+  deliverPlain(events) {
+    for (const { type, records, reason } of events) {
+      clearTimeout(this.plainTimer);
+      if (type === "message") {
+        this.setFraming(FRAMING.PLAIN);
+        this.emit("heard");
+        this.emit("message", records);
+      } else this.emit("discarded", { reason, records });
+    }
+  }
+
+  armPlainTimer() {
+    clearTimeout(this.plainTimer);
+    const { plainEndMs, receiveTimeoutMs } = this.timers;
+    this.plainTimer = setTimeout(
+      () => this.endPlain("timed out waiting for the rest of the message"),
+      this.plainReader.atTerminator ? plainEndMs : receiveTimeoutMs,
+    );
+  }
+
+  endPlain(reason) {
+    clearTimeout(this.plainTimer);
+    if (this.plainReader) this.deliverPlain(this.plainReader.end(reason));
   }
 
   onControl(byte) {
@@ -231,6 +314,9 @@ export class AstmLink extends EventEmitter {
 
   startReceiving() {
     this.clearTimer();
+    this.understood = true;
+    this.endPlain("a framed transfer started in the middle of a plain message");
+    this.setFraming(FRAMING.FRAMED);
     this.reader.reset();
     this.assembler.reset();
     this.received = [];

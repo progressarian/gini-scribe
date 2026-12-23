@@ -7,7 +7,8 @@ import { agentPrompt, nowLine } from "../../server/services/agent/prompt.js";
 // The tools load routes/opd.js, which starts database jobs on import. A closed
 // port means they fail at once and cannot reach a real database from a unit test.
 process.env.DATABASE_URL = "postgres://none:none@127.0.0.1:1/none";
-const { agentToolsFor, runAgentTool } = await import("../../server/services/agent/toolbox.js");
+const { agentToolsFor, appLevelOf, runAgentTool } =
+  await import("../../server/services/agent/toolbox.js");
 
 let ids = 0;
 const use = (name, input = {}) => ({ type: "tool_use", id: `t${++ids}`, name, input });
@@ -158,4 +159,42 @@ test("app-only patients can see the menu and book, without hospital data", async
   assert.ok((await go("open_booking", { service_id: "dentist" })).result.error);
   assert.ok((await go("open_booking", { service_id: "mri", date: "2020-01-01" })).result.error);
   assert.ok((await go("open_app_page", { page: "admin" })).result.error);
+});
+
+test("the newest apps also get the missed-visit screen and filled popups", async () => {
+  const names = (level) => agentToolsFor(level).map((t) => t.name);
+  assert.deepEqual([appLevelOf(null), appLevelOf(["app_actions_v1"])], [0, 1]);
+  assert.equal(appLevelOf(["app_actions_v1", "app_actions_v2"]), 2);
+  for (const tool of ["open_self_booking", "get_self_booking"]) {
+    assert.ok(names(2).includes(tool));
+    assert.ok(!names(1).includes(tool));
+  }
+  for (const level of [0, 1, 2])
+    for (const tool of ["get_notifications", "get_refill_status", "get_bills"])
+      assert.ok(names(level).includes(tool));
+  assert.equal(new Set(names(2)).size, names(2).length);
+  assert.match(agentPrompt(2), /YOU PREPARE, THE PATIENT DECIDES/);
+  assert.doesNotMatch(agentPrompt(1), /open_self_booking|get_bills/);
+  assert.doesNotMatch(agentPrompt(2), /undefined|20\d\d-\d\d-\d\d/);
+
+  // App-only patients have no hospital file: the new readers say so, and the
+  // older app level is refused the doctor list and the new pages.
+  const appOnly = { pool: null, scribePatientId: "0b9f7c1e-1111-4222-8333-444455556666" };
+  const go = (name, input, level) => runAgentTool(name, input, { ...appOnly, appLevel: level }, []);
+  for (const tool of ["get_notifications", "get_refill_status", "get_bills", "get_self_booking"])
+    assert.match((await go(tool, {}, 2)).result.error, /without a Gini hospital file/);
+  assert.ok((await go("open_self_booking", {}, 2)).result.error);
+  assert.ok((await go("open_booking", { service_id: "doctor" }, 1)).result.error);
+  assert.ok((await go("open_app_page", { page: "book" }, 1)).result.error);
+  assert.equal((await go("open_app_page", { page: "book" }, 2)).action.page, "book");
+  const blood = await go(
+    "open_booking",
+    { service_id: "blood", tests: ["HbA1c", " ", "Lipid Profile"] },
+    2,
+  );
+  assert.deepEqual(blood.action.tests, ["HbA1c", "Lipid Profile"]);
+  assert.equal(
+    (await go("open_booking", { service_id: "blood", tests: ["HbA1c"] }, 1)).action.tests,
+    undefined,
+  );
 });

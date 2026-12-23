@@ -121,7 +121,8 @@ A tap cable cannot be used in Full mode because it cannot reply.
 | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `COMx is not ticked in the Gini Lab Bridge app`            | Settings names a port that is not ticked on the lab PC                   |
 | `did not open: Access … denied`                            | Another program holds that port. Stop and check it is not HealthRay's    |
-| `unreadable bytes`                                         | Wrong speed, parity or data bits                                         |
+| `unreadable bytes` (COM port)                              | Wrong speed, parity or data bits                                         |
+| `unreadable bytes` (network)                               | The host format on the machine is not ASTM                               |
 | `frame N arrived, M expected`                              | The tap missed a frame; check the cable                                  |
 | `The item referred to by this shortcut cannot be accessed` | Version 0.4.0 only. Run the newest setup file over it; settings are kept |
 | Nothing heard, HealthRay receives                          | Tap is on the wrong pin                                                  |

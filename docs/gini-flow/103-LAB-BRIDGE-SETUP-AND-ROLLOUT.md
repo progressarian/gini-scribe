@@ -241,7 +241,7 @@ and rotating logs without patient names, in `C:\Program Files\GiniLabBridge\data
 | Analyzer            | Set on the machine                                                                                                                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | cobas c 311 / e 411 | Host communication ON, ASTM ("cobas type"), 9600 8N1; **no order query yet** (results only)                                                                               |
-| Sysmex XN-330       | Host protocol **ASTM 1381-02/1394-97**, TCP, host = lab PC IP, port 5000; results only first                                                                              |
+| Sysmex XN-330       | Host protocol **ASTM 1381-02/1394-97** or **ASTM 1381-95/1394-97** (bridge 0.7.4 and later detects which), TCP, host = lab PC IP, port 5000; results only first           |
 | Bio-Rad D-10        | Service software (`D-10setup`) → LIS: baud/bits/parity as in Settings; Export activated YES, send after each injection; check DATA screen: HbA1c unit **%** (or tell dev) |
 
 Also record each machine's software version and the D-10 control/calibrator sample IDs.
