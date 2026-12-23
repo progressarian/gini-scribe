@@ -1,12 +1,16 @@
 .pdf-modal-overlay,
-.pdf-modal-header {
-  --pdfm-surface: #f8fafc;
+.pdf-modal-header,
+.pdf-js-shell {
+  --pdfm-surface: #fff;
   --pdfm-border: #e2e8f0;
-  --pdfm-button: #f1f5f9;
   --pdfm-icon: #475569;
-  --pdfm-text: #1e293b;
+  --pdfm-text: #0f172a;
   --pdfm-muted: #64748b;
-  --pdfm-accent: #2563eb;
+  --pdfm-accent: var(--gini);
+  --pdfm-accent-d: var(--gini-d);
+  --pdfm-accent-l: var(--gini-l);
+  --pdfm-accent-b: var(--gini-b);
+  --pdfm-canvas: color-mix(in srgb, var(--gini) 4%, #eceef2);
 }
 
 .pdf-modal-overlay {
@@ -15,7 +19,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(15 23 42 / 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -26,14 +30,14 @@
 .pdf-modal {
   position: relative;
   background: white;
-  border-radius: 12px;
+  border-radius: 14px;
   width: 100%;
   max-width: none;
   height: 98vh;
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 24px 64px rgb(15 23 42 / 0.32);
   overflow: hidden;
 }
 
@@ -50,7 +54,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   background: var(--pdfm-surface);
   border-bottom: 1px solid var(--pdfm-border);
   flex-shrink: 0;
@@ -74,14 +78,16 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: var(--pdfm-button);
-  color: var(--pdfm-icon);
+  background: var(--pdfm-accent-l);
+  box-shadow: inset 0 0 0 1px var(--pdfm-accent-b);
+  color: var(--pdfm-accent);
   flex-shrink: 0;
 }
 
 .pdf-modal-name {
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
   color: var(--pdfm-text);
   overflow-wrap: anywhere;
 }
@@ -92,11 +98,66 @@
   margin-top: 2px;
 }
 
+.pdf-modal-meta:empty {
+  display: none;
+}
+
 .pdf-modal-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+.pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--pdfm-border);
+  background: var(--pdfm-surface);
+  color: var(--pdfm-icon);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.pdf-btn--label {
+  width: auto;
+  gap: 6px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pdf-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pdf-btn:hover:not(:disabled) {
+  border-color: var(--pdfm-accent);
+  background: var(--pdfm-accent-l);
+  color: var(--pdfm-accent-d);
+}
+
+.pdf-btn--primary {
+  border-color: var(--pdfm-accent);
+  background: var(--pdfm-accent);
+  color: #fff;
+}
+
+.pdf-btn--primary:hover:not(:disabled) {
+  border-color: var(--pdfm-accent-d);
+  background: var(--pdfm-accent-d);
+  color: #fff;
 }
 
 @media (max-width: 480px) {
@@ -108,43 +169,15 @@
     padding: 10px;
   }
 
-  .pdf-modal-icon {
+  .pdf-modal-icon,
+  .pdf-btn__text {
     display: none;
   }
-}
 
-.pdf-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: var(--pdfm-button);
-  color: var(--pdfm-icon);
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 16px;
-  text-decoration: none;
-  transition: all 0.15s;
-}
-
-.pdf-btn--label {
-  width: auto;
-  gap: 6px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.pdf-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.pdf-btn:hover:not(:disabled) {
-  background: var(--pdfm-accent);
-  color: white;
+  .pdf-btn--label:has(.pdf-btn__text) {
+    width: 34px;
+    padding: 0;
+  }
 }
 
 .pdf-btn:focus-visible,
@@ -156,7 +189,7 @@
 .pdf-modal-content {
   flex: 1;
   overflow: auto;
-  background: #f8fafc;
+  background: var(--pdfm-canvas);
   display: flex;
   min-height: 0;
   min-width: 0;
@@ -181,7 +214,7 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  background: #525659;
+  background: var(--pdfm-canvas);
   display: flex;
 }
 
@@ -196,7 +229,10 @@
   display: block;
   margin: 0 auto 16px auto;
   max-width: calc(100% - 32px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 3px rgb(15 23 42 / 0.12),
+    0 8px 24px rgb(15 23 42 / 0.1);
   background: white;
 }
 
@@ -217,15 +253,17 @@
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #f1f5f9;
+  gap: 12px;
+  color: var(--pdfm-icon);
   font-size: 13px;
   pointer-events: none;
 }
 
 .pdf-js-error {
-  color: #fca5a5;
+  color: #b91c1c;
   pointer-events: auto;
   padding: 20px;
   text-align: center;
@@ -299,20 +337,21 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 12px;
-  background: #0f172a;
-  color: #f1f5f9;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
+  background: var(--pdfm-surface);
+  color: var(--pdfm-text);
+  border-top: 1px solid var(--pdfm-border);
+  font-size: 12.5px;
+  font-weight: 600;
   user-select: none;
 }
 
 .pdf-zoom-btn {
-  background: rgba(255, 255, 255, 0.12);
-  color: inherit;
-  border: none;
-  border-radius: 6px;
-  min-width: 26px;
-  height: 26px;
+  background: var(--pdfm-surface);
+  color: var(--pdfm-icon);
+  border: 1px solid var(--pdfm-border);
+  border-radius: 8px;
+  min-width: 30px;
+  height: 30px;
   padding: 0 8px;
   cursor: pointer;
   font-size: 14px;
@@ -320,11 +359,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .pdf-zoom-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.22);
+  border-color: var(--pdfm-accent);
+  background: var(--pdfm-accent-l);
+  color: var(--pdfm-accent-d);
 }
 
 .pdf-zoom-btn:disabled {
@@ -334,7 +377,7 @@
 
 .pdf-zoom-slider {
   width: 140px;
-  accent-color: #2563eb;
+  accent-color: var(--pdfm-accent);
   cursor: pointer;
 }
 
@@ -352,4 +395,11 @@
   height: 0;
   border: 0;
   visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-btn,
+  .pdf-zoom-btn {
+    transition: none;
+  }
 }

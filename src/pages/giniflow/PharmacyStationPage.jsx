@@ -11,7 +11,25 @@ import {
   useHandoverDispenseAll,
 } from "../../queries/hooks/useGiniflowPharmacy";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import { Pill } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  CircleCheck,
+  CirclePause,
+  Clock,
+  DoorOpen,
+  HeartPulse,
+  Info,
+  LogOut,
+  PackageCheck,
+  Pill,
+  Printer,
+  Receipt,
+  Search,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
 import CounsellingNote from "./pharmacy/CounsellingNote";
@@ -34,6 +52,15 @@ import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
 import { isPathHiddenForRole } from "../../config/routes";
 import useDismiss from "../../components/giniflow/lab/useDismiss";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import Tag, { Avatar } from "../../components/giniflow/StationTag";
+import InfoTip from "../../components/ui/InfoTip";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import SearchBox from "../../components/ui/SearchBox";
+import "../../components/giniflow/lab/labRoom.css";
+import "./RxStationPage.css";
+import "./PharmacyStationPage.css";
 
 // The pharmacy station — gini-stations.html `#s-pharmacy` + `#pharmPane`.
 //
@@ -43,17 +70,7 @@ import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 // ends, so the blanket button confirms first and says what it does — the same
 // contract the board's Done drop follows (BQ-03).
 
-const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
-const avatarColour = (id) => AVATAR_COLOURS[Math.abs(id ?? 0) % AVATAR_COLOURS.length];
+const DONE_WIDTH = { min: 340, max: 860, initial: 520, key: "giniflow.pharmacy.doneWidth" };
 
 const clock = (iso) =>
   iso
@@ -88,13 +105,30 @@ const timerTone = (minutes, budget) => {
 };
 
 const PRIORITY_CHIP = {
-  urgent: { cls: "pri-urgent", label: "❗ Urgent" },
-  high: { cls: "pri-high", label: "⬆ High" },
+  urgent: { cls: "pri-urgent", label: "Urgent", icon: TriangleAlert },
+  high: { cls: "pri-high", label: "High", icon: ArrowUp },
 };
 
-// A patient prescribed on HealthRay: no Gini Flow prescription exists, so there
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const ageSex = (p) => `${p.age ?? ""}${(p.sex || "")[0] || ""}`;
+
+function PaneError({ onRetry }) {
+  return (
+    <div role="alert">
+      <LabEmpty
+        icon={TriangleAlert}
+        title="Unable to load this patient"
+        action={{ label: "Try again", onClick: onRetry }}
+      >
+        Please try again. If the problem continues, contact an administrator.
+      </LabEmpty>
+    </div>
+  );
+}
+
 function HandoverPane({ patientId, onClose, onToast }) {
-  const { data, isLoading } = useHandoverPatient(patientId);
+  const { data, isLoading, isError, refetch } = useHandoverPatient(patientId);
   const dispense = useHandoverDispense();
   const dispenseAll = useHandoverDispenseAll();
   const [reasonFor, setReasonFor] = useState(null);
@@ -117,7 +151,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
           setReasonFor(null);
           setReason("");
           setChanging(null);
-          onToast(status === "given" ? `✓ ${r.name} dispensed` : `${r.name} — not given`);
+          onToast(status === "given" ? `${r.name} dispensed` : `${r.name} — not given`);
         },
         onError: (e) => onToast(e?.response?.data?.error || "Could not record that"),
       },
@@ -137,7 +171,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
           onToast(
             r.alreadyDone
               ? "Nothing left to dispense"
-              : `✓ ${r.marked} ${r.marked === 1 ? "medicine" : "medicines"} dispensed`,
+              : `${r.marked} ${r.marked === 1 ? "medicine" : "medicines"} dispensed`,
           ),
         onError: (e) => onToast(e?.response?.data?.error || "Could not dispense those"),
       },
@@ -147,38 +181,46 @@ function HandoverPane({ patientId, onClose, onToast }) {
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="detail-pane" role="dialog" aria-label="Medicines owed">
         <div className="dp-head">
-          <div className="dp-name">
-            {data?.name || "Loading…"} <RecentConsultChip recent={data?.recentConsult} detail />
-          </div>
-          <div className="dp-meta">{data?.fileNo}</div>
-          <div className="dp-acts">
+          <div className="dp-title-row">
             <button className="rbtn" type="button" onClick={onClose}>
-              ← Back
+              <Ico as={ArrowLeft} /> Back
             </button>
+            <div className="rx-pane__who">
+              <div className="dp-name">
+                {data?.name || "…"} <RecentConsultChip recent={data?.recentConsult} detail />
+              </div>
+              <div className="dp-meta">{data?.fileNo}</div>
+            </div>
+            {data && (
+              <Tag tone={data.gone ? "ink" : "blu"}>{data.gone ? "Has left" : data.station}</Tag>
+            )}
           </div>
         </div>
         <div className="dp-scroll">
           <div className="dp-inner">
-            {isLoading && <div className="empty-note">Loading…</div>}
+            {isLoading && <LoadingRows label="Loading the medicines" rows={4} />}
+            {isError && !data && <PaneError onRetry={refetch} />}
             {data && (
               <>
                 <div className="dp-sec">
                   <div className="dp-hint">
                     Prescribed on HealthRay, so there is no Gini Flow prescription to close. Marking
                     a medicine here records the handover only — it does not end the visit.
-                    {data.gone ? " This patient has already left." : ` Currently: ${data.station}.`}
                   </div>
                   {data.blockedReason && (
-                    <div className="dp-hint lab-blocked">⏸ {data.blockedReason}</div>
+                    <div className="dp-hint lab-blocked">
+                      <Ico as={CirclePause} /> {data.blockedReason}
+                    </div>
                   )}
                 </div>
                 <div className="dp-sec">
-                  <div className="dp-sec-title">
-                    Medicines owed
-                    <span className="cs-sub">
-                      {" "}
-                      · {data.given} given · {data.notGiven} not given · {data.pending} owed
-                    </span>
+                  <div className="dp-sec-title">Medicines owed</div>
+                  <div className="ph-tally">
+                    <span className="ph-tally-g">{data.given} given</span>
+                    <span>{data.pending} owed</span>
+                    {data.notGiven > 0 && (
+                      <span className="ph-tally-r">{data.notGiven} not given</span>
+                    )}
                   </div>
                   <div className="pt-list">
                     {data.items.map((i) => (
@@ -192,7 +234,8 @@ function HandoverPane({ patientId, onClose, onToast }) {
                           </div>
                           {i.status && (
                             <div className="pc-tests">
-                              {i.status === "given" ? "✓ Given" : `✕ Not given`}
+                              <Ico as={i.status === "given" ? Check : X} size={12} />{" "}
+                              {i.status === "given" ? "Given" : "Not given"}
                               {i.reason ? ` — ${i.reason}` : ""}
                               {i.markedBy ? ` · by ${i.markedBy}` : ""}
                             </div>
@@ -209,6 +252,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
                             >
                               <input
                                 autoFocus
+                                aria-label={`Why ${i.name} was not given`}
                                 placeholder="Why not?"
                                 value={reason}
                                 onChange={(e) => setReason(e.target.value)}
@@ -229,9 +273,12 @@ function HandoverPane({ patientId, onClose, onToast }) {
                             </form>
                           ) : i.status && changing !== i.medicationId ? (
                             <>
-                              <span className={`badge ${i.status === "given" ? "b-grn" : "b-amb"}`}>
-                                {i.status === "given" ? "✓ Dispensed" : "✕ Not given"}
-                              </span>
+                              <Tag
+                                tone={i.status === "given" ? "grn" : "amb"}
+                                icon={i.status === "given" ? Check : X}
+                              >
+                                {i.status === "given" ? "Dispensed" : "Not given"}
+                              </Tag>
                               <button
                                 type="button"
                                 className="st-btn st-btn-ghost"
@@ -286,7 +333,7 @@ function HandoverPane({ patientId, onClose, onToast }) {
                       disabled={busy}
                       onClick={markAll}
                     >
-                      ✓ Dispense the remaining {data.pending}
+                      <Ico as={Check} /> Dispense the remaining {data.pending}
                     </button>
                     <div className="dp-hint">
                       Anything already marked &ldquo;not given&rdquo; is left exactly as it is.
@@ -306,35 +353,34 @@ function HandoverRow({ row, onOpen }) {
   return (
     <button
       type="button"
-      className={`pt-card ph-handover-row${row.gone ? " is-gone" : ""}`}
+      className="rxq-row rxq-row--btn ph-handover-row"
+      aria-haspopup="dialog"
       onClick={() => onOpen(row)}
     >
-      <div className="pc-av" style={{ background: avatarColour(row.patientId) }}>
-        {initials(row.name)}
-      </div>
-      <div className="pc-body">
-        <div className="pc-name">
-          {row.name}
-          {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
-          <RecentConsultChip recent={row.recentConsult} />
-        </div>
-        <div className="pc-meta">
+      <Avatar name={row.name} />
+      <span className="rxq-row__body">
+        <span className="si-name">
+          {row.name} <RecentConsultChip recent={row.recentConsult} />
+        </span>
+        <span className="si-meta">
           {[
-            row.age && row.sex ? `${row.age}${row.sex[0]}` : row.age && `${row.age}y`,
-            `${row.medicines} ${row.medicines === 1 ? "medicine" : "medicines"}`,
+            ageSex(row),
+            row.fileNo,
+            plural(row.medicines, "medicine"),
             `written ${clock(row.prescribedAt)}`,
           ]
             .filter(Boolean)
             .join(" · ")}
-        </div>
-        <div className="pc-tests">💊 {row.names.join(" · ")}</div>
-      </div>
-      <div className="pc-r">
-        <div className={`sp ${row.gone ? "sp-done" : "sp-sample"}`}>{row.station}</div>
-        <div className="pc-tlbl">
-          {row.gone ? "has left" : row.blockedReason ? "waiting for Rx explain" : "still here"}
-        </div>
-      </div>
+        </span>
+        <span className="ph-names">
+          <Ico as={Pill} size={13} />
+          <span>{row.names.join(" · ")}</span>
+        </span>
+      </span>
+      <span className="rxq-row__wait">
+        <Tag tone={row.gone ? "ink" : "blu"}>{row.gone ? "Has left" : row.station}</Tag>
+        {!row.gone && row.blockedReason && <span className="ph-when">waiting for Rx explain</span>}
+      </span>
     </button>
   );
 }
@@ -343,74 +389,80 @@ function QueueCard({ card, now, onOpen, done }) {
   const minutes = minutesSince(done ? card.dispensedAt : card.since, now);
   const priority = PRIORITY_CHIP[card.priority];
   const shown = card.medicines.slice(0, 5);
+  const hidden = card.medicines.length - shown.length;
+  const showTags =
+    priority ||
+    card.stock?.out > 0 ||
+    card.stock?.low > 0 ||
+    (done && (card.counts.notGiven > 0 || card.counselled));
 
   return (
-    <div
-      className={`pt-card ph-pt${done ? " is-uploaded" : ""}${priority ? ` ${priority.cls}` : ""}`}
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
+      className={`rxq-row rxq-row--btn ph-pt${priority ? ` ${priority.cls}` : ""}`}
+      aria-haspopup="dialog"
       onClick={() => onOpen(card)}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(card))}
     >
-      <div className="pc-av" style={{ background: avatarColour(card.patientId) }}>
-        {initials(card.name)}
-      </div>
-
-      <div className="pc-body">
-        <div className="pc-name">
-          {card.name}
-          <span className="badge b-ink">{card.fileNo}</span>
-          <RecentConsultChip recent={card.recentConsult} />
-          {priority && <span className="badge b-red">{priority.label}</span>}
-          {/* Stock chips are absent entirely while the inventory is empty —
-              never rendered as "all in stock" (16 §4.2). */}
-          {card.stock?.out > 0 && (
-            <span className="badge b-red">⚠ {card.stock.out} out of stock</span>
-          )}
-          {card.stock?.low > 0 && <span className="badge b-amb">{card.stock.low} low</span>}
-          {done && card.counts.notGiven > 0 && (
-            <span className="badge b-amb">{card.counts.notGiven} not given</span>
-          )}
-        </div>
-
-        <div className="pc-meta">
-          {card.age}
-          {(card.sex || "")[0] || ""}
-          {done
-            ? ` · Dispensed ${clock(card.dispensedAt)}`
-            : ` · Finalized ${clock(card.finalizedAt)}`}
-          {card.doctor ? ` · ${card.doctor}` : ""} · {card.counts.gini} medicine
-          {card.counts.gini === 1 ? "" : "s"}
-          {card.counts.external > 0 ? ` · ${card.counts.external} external` : ""}
-          {done && card.counselled ? " · Counselling done" : ""}
-        </div>
-
-        {/* The names, inline: the pharmacist starts pulling stock from this line
-            before opening anything. */}
+      <Avatar name={card.name} />
+      <span className="rxq-row__body">
+        <span className="si-name">
+          {card.name} <RecentConsultChip recent={card.recentConsult} />
+        </span>
+        <span className="si-meta">
+          {[
+            ageSex(card),
+            card.fileNo,
+            card.doctor,
+            plural(card.counts.gini, "medicine"),
+            card.counts.external > 0 && `${card.counts.external} external`,
+            done ? `Dispensed ${clock(card.dispensedAt)}` : `Finalized ${clock(card.finalizedAt)}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
         {shown.length > 0 && (
-          <div className="pc-tests">
-            💊 {shown.join(" · ")}
-            {card.medicines.length > shown.length
-              ? ` +${card.medicines.length - shown.length} more`
-              : ""}
-          </div>
+          <span className="ph-names">
+            <Ico as={Pill} size={13} />
+            <span>
+              {shown.join(" · ")}
+              {hidden > 0 ? ` +${hidden} more` : ""}
+            </span>
+          </span>
         )}
-      </div>
-
-      <div className="pc-r">
-        <div className={`sp ${done ? "sp-done" : card.blockedReason ? "sp-sample" : "sp-disp"}`}>
-          {done ? "✓ Done" : card.blockedReason ? "⏳ Rx explain" : "Dispense"}
-        </div>
+        {showTags && (
+          <span className="rxq-row__tags">
+            {priority && (
+              <Tag tone="red" icon={priority.icon}>
+                {priority.label}
+              </Tag>
+            )}
+            {card.stock?.out > 0 && (
+              <Tag tone="red" icon={TriangleAlert}>
+                {card.stock.out} out of stock
+              </Tag>
+            )}
+            {card.stock?.low > 0 && <Tag tone="amb">{card.stock.low} low</Tag>}
+            {done && card.counts.notGiven > 0 && (
+              <Tag tone="amb">{card.counts.notGiven} not given</Tag>
+            )}
+            {done && card.counselled && <Tag tone="ink">Counselling done</Tag>}
+          </span>
+        )}
+      </span>
+      <span className="rxq-row__wait">
+        <Tag
+          tone={done ? "grn" : card.blockedReason ? "amb" : "blu"}
+          icon={done ? Check : card.blockedReason ? CirclePause : undefined}
+        >
+          {done ? "Done" : card.blockedReason ? "Rx explain" : "Dispense"}
+        </Tag>
         {minutes !== null && (
-          <>
-            <div className={`pc-time${done ? "" : timerTone(minutes, card.waitBudget)}`}>
-              {minutes}m
-            </div>
-            <div className="pc-tlbl">{done ? "ago" : "since finalized"}</div>
-          </>
+          <span className={`ph-when${done ? "" : timerTone(minutes, card.waitBudget)}`}>
+            <Ico as={Clock} size={12} /> {minutes}m {done ? "ago" : "since finalized"}
+          </span>
         )}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }
 
@@ -433,7 +485,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
     );
   const paneRef = useRef(null);
   const [confirming, setConfirming] = useState(false);
-  const { data, isLoading } = usePharmacyPatient(visitId);
+  const { data, isLoading, isError, refetch } = usePharmacyPatient(visitId);
   const dispense = useDispenseItem();
   const dispenseAll = useDispenseAll();
   // The counter closes the visit; a station that cannot see the patient leave
@@ -448,7 +500,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
           onToast(
             r.unchanged
               ? `${name || "That patient"}'s visit was already closed`
-              : `🚪 ${name || "Patient"} — visit closed without a dispense`,
+              : `${name || "Patient"} — visit closed without a dispense`,
           );
           onClose();
         },
@@ -467,7 +519,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
         onSuccess: () =>
           onToast(
             status === "given"
-              ? `✓ ${medicine.name} dispensed`
+              ? `${medicine.name} dispensed`
               : `${medicine.name} marked not given — ${reason}`,
           ),
         onError: (e) =>
@@ -481,12 +533,12 @@ function PharmacyPane({ visitId, onClose, onToast }) {
       {
         onSuccess: (r) => {
           // The card send is not awaited by the API (PH-02), so this cannot
-          // claim it arrived — the pane's "✓ Card sent" line reports that once
+          // claim it arrived — the pane's "Card sent" line reports that once
           // `card_sent_at` comes back on the next poll.
           onToast(
             r.partial
-              ? `✓ ${data?.name} dispensed the rest · ${r.notGiven.join(", ")} not given · visit closed`
-              : `✓ ${data?.name} — all dispensed, visit closed · medicine card on its way`,
+              ? `${data?.name} dispensed the rest · ${r.notGiven.join(", ")} not given · visit closed`
+              : `${data?.name} — all dispensed, visit closed · medicine card on its way`,
           );
           setConfirming(false);
           onClose();
@@ -508,7 +560,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
         onSuccess: (r) =>
           onToast(
             r.sent
-              ? `📱 Medicine card sent to ${data?.name} on WhatsApp`
+              ? `Medicine card sent to ${data?.name} on WhatsApp`
               : r.reason || "The card was logged, not sent",
           ),
         onError: (e) => onToast(e?.response?.data?.error || "Could not send the card"),
@@ -528,122 +580,81 @@ function PharmacyPane({ visitId, onClose, onToast }) {
         aria-label="Pharmacy — dispense"
       >
         <div className="dp-head">
-          <div className="dp-name">
-            {data?.name || "Loading…"} <RecentConsultChip recent={data?.recentConsult} detail />
-          </div>
-          <div className="dp-meta">
-            {data
-              ? `${data.age ?? "—"}${(data.sex || "")[0] || ""} · ${data.fileNo} · ${
-                  data.doctor || "Gini Health"
-                } · Finalized ${clock(data.finalizedAt)} · ${totals.gini} Gini medicine${
-                  totals.gini === 1 ? "" : "s"
-                }${totals.external ? ` · ${totals.external} external` : ""}`
-              : "Opening the card…"}
-            {data?.amendedAt && (
-              <>
-                {" "}
-                <span className="badge b-amb">
-                  ⚠ Prescription updated {clock(data.amendedAt)} — check the medicines again
-                </span>
-              </>
-            )}
-          </div>
-          <div className="dp-acts">
-            <button className="rbtn" onClick={onClose}>
-              ← Back
+          <div className="dp-title-row">
+            <button type="button" className="rbtn" onClick={onClose}>
+              <Ico as={ArrowLeft} /> Back
             </button>
-            {canPrintRx &&
-              data?.visitId &&
-              rxCopiesOf(data).map(({ side, doctorName }) => (
-                <PdfButton
-                  key={side || "rx"}
-                  className="rbtn"
-                  href={printRxHref(data.visitId, side)}
-                  title={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}`}
-                  fileName={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}.pdf`}
-                >
-                  🖨 Print Rx{doctorName ? ` — ${doctorName}` : ""}
-                </PdfButton>
-              ))}
-            {canBill && data?.visitId && (
-              <button className="rbtn" disabled={createBill.isPending} onClick={onBill}>
-                🧾 {createBill.isPending ? "Opening bill…" : "Pharmacy bill"}
-              </button>
+            <div className="rx-pane__who">
+              <div className="dp-name">
+                {data?.name || "…"} <RecentConsultChip recent={data?.recentConsult} detail />
+              </div>
+              {data && (
+                <div className="dp-meta">
+                  {[ageSex(data), data.fileNo, data.doctor || "Gini Health"]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+              )}
+            </div>
+            {data?.finished && (
+              <Tag tone="grn" icon={Check}>
+                Visit closed
+              </Tag>
             )}
-            {data && !data.finished && (
-              <button
-                className="rbtn grn"
-                disabled={busy || awaitingRx || !totals.gini}
-                onClick={() => setConfirming(true)}
-              >
-                ✓ {blocked ? "Dispense the rest" : "Mark all dispensed"}
-              </button>
-            )}
-            {/* Nothing to dispense is the common case, not the edge: about nine
-                visits in ten end with the patient taking the prescription from
-                the counter and going. The button above is disabled for exactly
-                those, so without this one they could not be closed at all
-                (38-MANUAL-FLOOR-PLAN.md). */}
-            {data && !data.finished && canEndVisit && (
-              <button
-                className="rbtn"
-                disabled={busy || awaitingRx}
-                onClick={() => onEndVisit(visitId, data.name)}
-                title={
-                  awaitingRx
-                    ? "The Rx desk marks the prescription explained before this counter can close the visit"
-                    : "The patient has gone without collecting medicines here"
-                }
-              >
-                🚪 Patient left — close visit
-              </button>
-            )}
-            {data?.finished && <span className="sp sp-done">✓ Dispensed · visit closed</span>}
           </div>
+          {data?.visitId && (canPrintRx || canBill) && (
+            <div className="dp-acts rx-pane__acts">
+              {canPrintRx &&
+                rxCopiesOf(data).map(({ side, doctorName }) => (
+                  <PdfButton
+                    key={side || "rx"}
+                    className="st-btn"
+                    href={printRxHref(data.visitId, side)}
+                    title={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}`}
+                    fileName={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}.pdf`}
+                  >
+                    <Ico as={Printer} /> Print Rx{doctorName ? ` — ${doctorName}` : ""}
+                  </PdfButton>
+                ))}
+              {canBill && (
+                <button
+                  type="button"
+                  className="st-btn"
+                  disabled={createBill.isPending}
+                  onClick={onBill}
+                >
+                  <Ico as={Receipt} /> {createBill.isPending ? "Opening bill…" : "Pharmacy bill"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="dp-scroll">
           <div className="dp-inner">
-            {isLoading && <div className="empty-note">Loading the card…</div>}
+            {isLoading && <LoadingRows label="Loading the medicine card" rows={5} />}
+            {isError && !data && <PaneError onRetry={refetch} />}
+            {data && (
+              <div className="dp-sec rx-pane__record">
+                <span>
+                  Finalized {clock(data.finalizedAt)} · {plural(totals.gini, "Gini medicine")}
+                  {totals.external ? ` · ${totals.external} external` : ""}
+                </span>
+                {data.amendedAt && (
+                  <Tag tone="amb" icon={TriangleAlert}>
+                    Prescription updated {clock(data.amendedAt)} — check the medicines again
+                  </Tag>
+                )}
+              </div>
+            )}
             {awaitingRx && !data.finished && (
               <div className="dp-sec">
-                <div className="dp-hint lab-blocked">⏸ {data.blockedReason}</div>
-              </div>
-            )}
-
-            {data && confirming && (
-              <div className="confirm-box">
-                <div className="cb-title">
-                  {blocked ? "Dispense the rest and close the visit?" : "Close this visit?"}
-                </div>
-                <div className="cb-body">
-                  {totals.pending > 0
-                    ? `${totals.pending} medicine${totals.pending === 1 ? "" : "s"} will be marked given. `
-                    : "Every medicine is already marked. "}
-                  {blocked &&
-                    `${totals.notGiven} medicine${totals.notGiven === 1 ? " stays" : "s stay"} marked NOT given, with the reason. `}
-                  {data.name}&apos;s journey closes, the medicine card goes to them on WhatsApp, and
-                  the day&apos;s stats recompute. This cannot be undone.
-                </div>
-                <div className="cb-acts">
-                  <button className="st-btn st-btn-g" onClick={() => setConfirming(false)}>
-                    Cancel
-                  </button>
-                  <button className="st-btn st-btn-grn" disabled={busy} onClick={onDispenseAll}>
-                    {busy ? "Closing…" : blocked ? "Dispense the rest" : "Yes, all dispensed"}
-                  </button>
+                <div className="dp-hint lab-blocked">
+                  <Ico as={CirclePause} /> {data.blockedReason}
                 </div>
               </div>
             )}
 
-            {/* A closed visit nobody marked at the counter.
-                
-                This is not a bug and not an empty state: it is what the floor
-                actually does. The HealthRay sync closes the visit when the
-                hospital's own system says the patient left, so `exited` arrives
-                without a single medicine having been pressed here — and every
-                row then reads "Not marked", correctly and unhelpfully. The note
-                says which of the two happened. */}
             {data?.finished && totals.given === 0 && totals.notGiven === 0 && (
               <div className="dp-sec ph-unmarked">
                 Closed without anything being marked at the counter — the visit was ended by the
@@ -662,12 +673,10 @@ function PharmacyPane({ visitId, onClose, onToast }) {
               />
             )}
 
-            {/* Inert until the inventory has rows — which is the whole of §5.2
-                today. Rendered only when there is something true to say. */}
             {data?.stockWarnings?.length > 0 && (
               <div className="dp-sec ph-stock">
                 <div className="dp-sec-title ph-stock-title">
-                  ⚠ Stock warnings for this prescription
+                  <Ico as={TriangleAlert} /> Stock warnings for this prescription
                 </div>
                 {data.stockWarnings.map((w) => (
                   <div className="ph-stock-line" key={w.medicationId}>
@@ -698,6 +707,70 @@ function PharmacyPane({ visitId, onClose, onToast }) {
             )}
           </div>
         </div>
+
+        {data && !data.finished && !confirming && (
+          <div className="dp-foot">
+            <button
+              type="button"
+              className="st-btn st-btn-grn"
+              disabled={busy || awaitingRx || !totals.gini}
+              onClick={() => setConfirming(true)}
+            >
+              <Ico as={Check} /> {blocked ? "Dispense the rest" : "Mark all dispensed"}
+            </button>
+            {canEndVisit && (
+              <button
+                type="button"
+                className="st-btn"
+                disabled={busy || awaitingRx}
+                onClick={() => onEndVisit(visitId, data.name)}
+                title={
+                  awaitingRx
+                    ? "The Rx desk marks the prescription explained before this counter can close the visit"
+                    : "The patient has gone without collecting medicines here"
+                }
+              >
+                <Ico as={LogOut} /> Patient left — close visit
+              </button>
+            )}
+          </div>
+        )}
+
+        {data && !data.finished && confirming && (
+          <div className="dp-foot ph-confirm" role="group" aria-label="Confirm closing the visit">
+            <div className="cb-title">
+              {blocked
+                ? `Dispense the rest and close ${data.name}'s visit?`
+                : `Close ${data.name}'s visit?`}
+            </div>
+            <div className="cb-body">
+              {totals.pending > 0
+                ? `${plural(totals.pending, "medicine")} will be marked given. `
+                : "Every medicine is already marked. "}
+              {blocked &&
+                `${totals.notGiven} medicine${totals.notGiven === 1 ? " stays" : "s stay"} marked NOT given, with the reason. `}
+              The medicine card goes to the patient on WhatsApp. This cannot be undone.
+            </div>
+            <div className="cb-acts">
+              <button
+                type="button"
+                className="st-btn"
+                autoFocus
+                onClick={() => setConfirming(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="st-btn st-btn-grn"
+                disabled={busy}
+                onClick={onDispenseAll}
+              >
+                {busy ? "Closing…" : blocked ? "Dispense the rest" : "Yes, all dispensed"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -736,6 +809,7 @@ export default function PharmacyStationPage() {
   // are one press away rather than unreachable.
   const toastTimer = useRef(null);
   const now = useTick();
+  const [doneWidth, setDoneWidth] = useListWidth(DONE_WIDTH);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -747,8 +821,12 @@ export default function PharmacyStationPage() {
   const searching = term.length >= 2;
 
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading, isFetching } = usePharmacyQueue(date, filter, debouncedSearch);
-  const live = useGiniflowLive({ date: data?.date });
+  const { data, isLoading, isFetching, isError, refetch } = usePharmacyQueue(
+    date,
+    filter,
+    debouncedSearch,
+  );
+  useGiniflowLive({ date: data?.date });
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -786,11 +864,35 @@ export default function PharmacyStationPage() {
   const showLeft = filter === "all" || filter === "toDispense" || filter === "onFloor";
   const showRight = filter === "all" || filter === "dispensed" || filter === "gone";
   const shows = (key) => filter === "all" || filter === key;
-  // Both right-hand groups default closed. Picking one from the filter row makes
-  // it the only thing on screen, so it opens too — otherwise the filter lands on
-  // a collapsed heading with nothing under it.
   const doneExpanded = doneOpen || filter === "dispensed" || searching;
   const goneExpanded = goneOpen || filter === "gone" || searching;
+  const showAll =
+    filter === "all" ? undefined : { label: "Show all", onClick: () => setFilter("all") };
+  const noMatch = `No match for “${term}”.`;
+  const stats = [
+    { label: "To dispense", hint: "prescription ready", value: counts.toDispense, icon: Pill },
+    {
+      label: "Stock warnings",
+      hint: "low or out of stock",
+      value: counts.stockWarnings,
+      icon: TriangleAlert,
+      tone: "report",
+    },
+    {
+      label: "Dispensed here",
+      hint: "handed over at this counter",
+      value: counts.dispensed,
+      icon: PackageCheck,
+      tone: "done",
+    },
+    {
+      label: "Closed elsewhere",
+      hint: "no pharmacy record",
+      value: counts.closedElsewhere ?? 0,
+      icon: DoorOpen,
+      tone: "rest",
+    },
+  ];
 
   // The pane follows the live queue rather than a copy of it, so a card that
   // moves out of "to dispense" while it is open does not go stale.
@@ -802,15 +904,25 @@ export default function PharmacyStationPage() {
   const closePane = useCallback(() => setOpenVisitId(null), []);
 
   return (
-    <div className="gf gf--ph">
+    <div className="gf gf--ph rx-room ph-room">
       <StationNotice station="pharmacy" />
       <StationBar
         icon={<Ico as={Pill} size={16} />}
         title="Pharmacy Station"
         sub={longDay(date || today)}
-        live={live}
         showStations={!stationsHidden}
-        tools={<StationDateFilter date={date} today={today} onDate={setDate} inline />}
+        tools={
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label={`Search pharmacy patients ${onDay(date)}`}
+              placeholder="Search name, file no or phone"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
+          </>
+        }
       >
         {canReceiveGoods && (
           <Link className="station-bar-btn" to="/pharmacy/purchases">
@@ -821,270 +933,226 @@ export default function PharmacyStationPage() {
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
       <div className="scroll">
-        <div className="inner">
-          <div className="stats">
-            <div className="stat">
-              <div className="sv" style={{ color: "var(--pu)" }}>
-                {counts.toDispense}
-              </div>
-              <div>
-                <div className="sl">To dispense</div>
-                <div className="ss">prescription ready</div>
-              </div>
-            </div>
-            <div className="stat">
-              <div className="sv" style={{ color: "var(--amb)" }}>
-                {counts.stockWarnings}
-              </div>
-              <div>
-                <div className="sl">Stock warnings</div>
-                <div className="ss">low / out of stock</div>
-              </div>
-            </div>
-            <div className="stat">
-              <div className="sv" style={{ color: "var(--grn)" }}>
-                {counts.dispensed}
-              </div>
-              <div>
-                <div className="sl">Dispensed here</div>
-                <div className="ss">handed over at this counter</div>
-              </div>
-            </div>
-            {/* Held apart from Dispensed on purpose. This tile used to be inside
-                that one: `DONE_STATUSES` counts `exited` as well as `dispensed`,
-                so every visit the HealthRay sync closed read as dispensed — 72 of
-                them today, on a day the counter handed over nothing. */}
-            <div className="stat">
-              <div className="sv" style={{ color: "var(--ink3)" }}>
-                {counts.closedElsewhere ?? 0}
-              </div>
-              <div>
-                <div className="sl">Closed elsewhere</div>
-                <div className="ss">visit ended, no pharmacy record</div>
-              </div>
-            </div>
-            <input
-              className="sq-search sq-search--page"
-              type="search"
-              value={search}
-              placeholder="Search by patient name, file no. or phone"
-              aria-label={`Search pharmacy patients ${onDay(date)}`}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-
-          {searching && !isLoading && (
-            <div className="ph-search-state" role="status">
-              {isFetching
-                ? "Searching…"
-                : visibleTotal
-                  ? `${visibleTotal} matching “${term}”`
-                  : `Nobody ${onDay(date)} matches “${term}”.`}{" "}
-              <button type="button" className="sq-clearfilter" onClick={() => setSearch("")}>
-                Clear search
-              </button>
-            </div>
-          )}
-
-          <p className="stats-note">
-            A patient reaches the queue below when a consultant taps Finalize on the Gini Flow
-            consult screen. Prescriptions written on HealthRay never do, so they are listed as
-            &ldquo;Prescribed on HealthRay&rdquo; instead — the medicines are owed either way.
+        <div className="inner lab-queue">
+          <p className="rx-flow">
+            <Ico as={Info} size={15} />
+            <span>
+              The doctor finalizes, the patient appears here, you dispense each medicine and read
+              the counselling note, then <strong>Mark all dispensed</strong> closes the visit.
+            </span>
           </p>
 
-          <div className="workflow-note ph-note-strip">
-            <span className="wn-ico">⚡</span>
-            <span>
-              <strong>Workflow:</strong> The doctor finalizes → the patient appears here → you
-              dispense each medicine and read the counselling note →{" "}
-              <strong>Mark all dispensed</strong> closes the visit and sends the medicine card on
-              WhatsApp.
-            </span>
-          </div>
-
-          {isLoading && <div className="empty-note">Loading…</div>}
-
-          {/* The heading stays even with nothing under it.
-              
-              It used to be inside `toDispense.length > 0`, so on a day with 55
-              dispensed and none waiting the whole section vanished — no heading,
-              no note, just the Dispensed list where the queue should be. That
-              reads as a broken screen rather than a clear counter, and the
-              difference matters: one means wait, the other means nothing is
-              coming. */}
-          {/* Waiting on the left, done on the right.
-              
-              Two questions, and they are asked at different moments: "who is at
-              my counter" is the whole job, and "what did we hand out today" is a
-              lookup. Stacked, the second pushed the first off a full day's
-              screen. Same `.dsplit` the doctor station uses — one layout, not a
-              second one that drifts. */}
-
-          {!isLoading && (
-            <div
-              className="sq-filters sq-filters--page"
-              role="group"
-              aria-label="Filter the pharmacy queue"
-            >
-              <button
-                type="button"
-                className={filter === "all" ? "on" : ""}
-                aria-pressed={filter === "all"}
-                onClick={() => setFilter("all")}
-              >
-                All
-                <span className="sq-fcount">{visibleTotal}</span>
-              </button>
-              {PHARMACY_FILTERS.filter((f) => filterCounts[f.key] || filter === f.key).map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  className={filter === f.key ? "on" : ""}
-                  aria-pressed={filter === f.key}
-                  onClick={() => setFilter(filter === f.key ? "all" : f.key)}
-                >
-                  {f.label}
-                  <span className="sq-fcount">{filterCounts[f.key]}</span>
-                </button>
-              ))}
+          {isLoading && (
+            <div className="lab-stage rx-loading">
+              <LoadingRows label="Loading the pharmacy queue" rows={6} />
             </div>
           )}
 
-          {!isLoading && (
-            <div className={`dsplit${filter === "all" ? "" : " dsplit--one"}`}>
-              {showLeft && (
-                <div className="dcol">
-                  <div className="grp-lbl" style={{ marginBottom: 7 }}>
-                    💊 To dispense — prescription finalized by doctor
+          {isError && !data && (
+            <div role="alert">
+              <LabEmpty
+                icon={TriangleAlert}
+                title="Unable to load the pharmacy queue"
+                action={{ label: "Try again", onClick: () => refetch() }}
+              >
+                Please try again. If the problem continues, contact an administrator.
+              </LabEmpty>
+            </div>
+          )}
+
+          {!!data && (
+            <>
+              <dl className="ph-stats">
+                {stats.map((stat) => (
+                  <div className="ph-stat" data-tone={stat.tone} key={stat.label}>
+                    <dt>
+                      <span className="lab-stage__icon">
+                        <Ico as={stat.icon} size={16} />
+                      </span>
+                      <span>
+                        {stat.label}
+                        <small>{stat.hint}</small>
+                      </span>
+                    </dt>
+                    <dd>{stat.value}</dd>
                   </div>
-                  {shows("toDispense") && toDispense.length > 0 && (
-                    <div className="pt-list">
-                      {toDispense.map((card) => (
-                        <QueueCard
-                          key={card.visitId}
-                          card={card}
-                          now={now}
-                          onOpen={(c) => setOpenVisitId(c.visitId)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  {/* Same column, because it is the same job: someone in the
-                    building who has not been given their medicines. The Gini
-                    queue is empty all day, so keeping these two apart put the
-                    counter's only real work in a footnote. */}
-                  {shows("onFloor") && onFloor.length > 0 && (
-                    <div className="ph-group">
-                      <div className="ph-group-head">
-                        Prescribed on HealthRay · {onFloor.length}
-                      </div>
-                      <div className="ph-group-hint">
-                        No Gini Flow prescription to close —{" "}
-                        {onFloor.reduce((n, r) => n + r.medicines, 0)} medicines owed, nothing
-                        recorded as collected.
-                      </div>
-                      <div className="pt-list">
+                ))}
+              </dl>
+
+              {searching && (
+                <div className="ph-search-state" role="status">
+                  {isFetching
+                    ? "Searching…"
+                    : visibleTotal
+                      ? `${visibleTotal} matching “${term}”`
+                      : `Nobody ${onDay(date)} matches “${term}”.`}
+                </div>
+              )}
+
+              <div
+                className="sq-filters sq-filters--page"
+                role="group"
+                aria-label="Filter the pharmacy queue"
+              >
+                {[{ key: "all", label: "All" }, ...PHARMACY_FILTERS]
+                  .filter((f) => f.key === "all" || filterCounts[f.key] || filter === f.key)
+                  .map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={filter === f.key ? "on" : ""}
+                      aria-pressed={filter === f.key}
+                      onClick={() => setFilter(filter === f.key ? "all" : f.key)}
+                    >
+                      {f.label}
+                      <span className="sq-fcount">
+                        {f.key === "all" ? visibleTotal : filterCounts[f.key]}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+
+              <div
+                className={`ph-split${filter === "all" ? "" : " is-one"}`}
+                style={{ "--ph-done": `${doneWidth}px` }}
+              >
+                {showLeft && (
+                  <div className="ph-col">
+                    {shows("toDispense") && (
+                      <LabSection
+                        icon={Pill}
+                        tone="waiting"
+                        title="To dispense"
+                        detail="Prescription finalized by the doctor"
+                        count={toDispense.length}
+                      >
+                        {!toDispense.length && (
+                          <LabEmpty
+                            icon={searching ? Search : Pill}
+                            title={
+                              searching ? noMatch : "Nobody waiting on a finalized prescription."
+                            }
+                            action={showAll}
+                          />
+                        )}
+                        {toDispense.map((card) => (
+                          <QueueCard
+                            key={card.visitId}
+                            card={card}
+                            now={now}
+                            onOpen={(c) => setOpenVisitId(c.visitId)}
+                          />
+                        ))}
+                      </LabSection>
+                    )}
+                    {shows("onFloor") && (onFloor.length > 0 || filter === "onFloor") && (
+                      <LabSection
+                        icon={HeartPulse}
+                        tone="report"
+                        title="Prescribed on HealthRay"
+                        detail={`${plural(
+                          onFloor.reduce((n, r) => n + r.medicines, 0),
+                          "medicine",
+                        )} owed`}
+                        count={onFloor.length}
+                        action={
+                          <InfoTip label="prescribed on HealthRay">
+                            Still in the building, with no Gini Flow prescription to close. Nothing
+                            is recorded as collected yet.
+                          </InfoTip>
+                        }
+                      >
+                        {!onFloor.length && (
+                          <LabEmpty
+                            icon={searching ? Search : HeartPulse}
+                            title={searching ? noMatch : "Nobody in this group."}
+                            action={showAll}
+                          />
+                        )}
                         {onFloor.map((r) => (
                           <HandoverRow key={r.patientId} row={r} onOpen={setHandoverOf} />
                         ))}
-                      </div>
-                    </div>
-                  )}
-                  {!(shows("toDispense") && toDispense.length) &&
-                    !(shows("onFloor") && onFloor.length) && (
-                      <div className="empty-note">
-                        {searching
-                          ? `Nobody waiting on medicines matches “${term}”.`
-                          : "Nobody in the building is waiting on medicines."}
-                      </div>
+                      </LabSection>
                     )}
-                </div>
-              )}
+                  </div>
+                )}
 
-              {/* Recessed: a record, not a worklist, so the eye goes left. */}
-              {showRight && (
-                <div className="dcol dcol-done">
-                  <button
-                    type="button"
-                    className="ph-collapse-head grp-lbl"
-                    aria-expanded={doneExpanded}
-                    onClick={() => setDoneOpen((v) => !v)}
-                  >
-                    <span className={`ph-chev${doneExpanded ? " open" : ""}`} aria-hidden="true">
-                      ▸
-                    </span>
-                    ✅ Done today — {filterCounts.dispensed + filterCounts.gone}
-                  </button>
-                  {shows("dispensed") && doneExpanded && dispensed.length > 0 && (
-                    <div className="pt-list">
-                      {dispensed.map((card) => (
-                        <QueueCard
-                          key={card.visitId}
-                          card={card}
-                          now={now}
-                          done
-                          onOpen={(c) => setOpenVisitId(c.visitId)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  {/* Merged in, because both are the same fact to the counter: the
-                    patient is gone. Held as its own group so the day's record
-                    does not imply this pharmacy handed anything over. */}
-                  {/* Its own toggle, independent of Done today above — someone
-                    checking who left with medicines unrecorded should not have
-                    to open the dispensed list first to find it. */}
-                  {shows("gone") && gone.length > 0 && (
-                    <div className="ph-group">
-                      <button
-                        type="button"
-                        className="ph-collapse-head grp-lbl"
-                        aria-expanded={goneExpanded}
-                        onClick={() => setGoneOpen((v) => !v)}
+                {filter === "all" && (
+                  <ListResizer
+                    width={doneWidth}
+                    limits={DONE_WIDTH}
+                    onChange={setDoneWidth}
+                    label="Resize the done panel"
+                    panelAfter
+                  />
+                )}
+
+                {showRight && (
+                  <div className="ph-col">
+                    {shows("dispensed") && (
+                      <LabSection
+                        icon={CircleCheck}
+                        tone="done"
+                        title={date ? "Done that day" : "Done today"}
+                        count={filterCounts.dispensed}
+                        open={doneExpanded}
+                        onToggle={() => setDoneOpen((v) => !v)}
+                        className="ph-record"
                       >
-                        <span
-                          className={`ph-chev${goneExpanded ? " open" : ""}`}
-                          aria-hidden="true"
-                        >
-                          ▸
-                        </span>
-                        Left with medicines unrecorded · {gone.length}
-                      </button>
-                      <div className="ph-group-hint">
-                        Prescribed on HealthRay, {gone.reduce((n, r) => n + r.medicines, 0)}{" "}
-                        medicines, nothing recorded as collected before they left.
-                      </div>
-                      {goneExpanded && (
-                        <div className="pt-list">
-                          {gone.map((r) => (
-                            <HandoverRow key={r.patientId} row={r} onOpen={setHandoverOf} />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {!(shows("dispensed") && dispensed.length) && !(shows("gone") && gone.length) && (
-                    <div className="empty-note">
-                      {searching
-                        ? `Nobody done today matches “${term}”.`
-                        : "Nothing dispensed yet today."}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* A filter can land on a group that is empty today; a blank screen
-              with no explanation reads as a fault rather than an empty filter. */}
-          {!isLoading && filter !== "all" && !filterCounts[filter] && (
-            <div className="empty-note">
-              Nobody in {PHARMACY_FILTERS.find((f) => f.key === filter)?.label || "this group"}
-              {searching ? ` matching “${term}”` : ""}.{" "}
-              <button type="button" className="sq-clearfilter" onClick={() => setFilter("all")}>
-                Show all
-              </button>
-            </div>
+                        {!dispensed.length && (
+                          <LabEmpty
+                            icon={searching ? Search : CircleCheck}
+                            title={searching ? noMatch : `Nothing dispensed ${onDay(date)}.`}
+                            action={showAll}
+                          />
+                        )}
+                        {dispensed.map((card) => (
+                          <QueueCard
+                            key={card.visitId}
+                            card={card}
+                            now={now}
+                            done
+                            onOpen={(c) => setOpenVisitId(c.visitId)}
+                          />
+                        ))}
+                      </LabSection>
+                    )}
+                    {shows("gone") && (gone.length > 0 || filter === "gone") && (
+                      <LabSection
+                        icon={DoorOpen}
+                        tone="report"
+                        title="Left with medicines unrecorded"
+                        count={gone.length}
+                        open={goneExpanded}
+                        onToggle={() => setGoneOpen((v) => !v)}
+                        className="ph-record"
+                        action={
+                          <InfoTip label="left with medicines unrecorded">
+                            Prescribed on HealthRay,{" "}
+                            {plural(
+                              gone.reduce((n, r) => n + r.medicines, 0),
+                              "medicine",
+                            )}
+                            . Nothing was recorded as collected before they left.
+                          </InfoTip>
+                        }
+                      >
+                        {!gone.length && (
+                          <LabEmpty
+                            icon={searching ? Search : DoorOpen}
+                            title={searching ? noMatch : "Nobody in this group."}
+                            action={showAll}
+                          />
+                        )}
+                        {gone.map((r) => (
+                          <HandoverRow key={r.patientId} row={r} onOpen={setHandoverOf} />
+                        ))}
+                      </LabSection>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -1101,7 +1169,11 @@ export default function PharmacyStationPage() {
         />
       )}
 
-      {toast && <div className="toast show">{toast}</div>}
+      {toast && (
+        <div className="toast show" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

@@ -234,8 +234,8 @@ test.describe.serial("G132 the Scribe prescription waits for today's HealthRay n
     await expect(
       pane.getByRole("button", { name: /Print prescription|Generate prescription/ }),
     ).toHaveCount(0);
-    await expect(pane.getByRole("button", { name: "🖨 Print medicine card" })).toBeDisabled();
-    await page.getByRole("button", { name: "← Back" }).click();
+    await expect(pane.getByRole("button", { name: "Print medicine card" })).toBeDisabled();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
 
     await page.getByText(`P4 NotesFailed ${tag}`).first().click();
     await expect(
@@ -243,8 +243,8 @@ test.describe.serial("G132 the Scribe prescription waits for today's HealthRay n
         .getByRole("status")
         .filter({ hasText: "couldn't be read — showing the HealthRay prescription" }),
     ).toBeVisible();
-    await expect(pane.getByRole("button", { name: "🖨 Print HealthRay Rx" })).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Print HealthRay Rx" })).toBeVisible();
     await expect(pane.getByRole("button", { name: "View HealthRay Rx" })).toBeVisible();
-    await expect(pane.getByRole("button", { name: "🖨 Print medicine card" })).toBeDisabled();
+    await expect(pane.getByRole("button", { name: "Print medicine card" })).toBeDisabled();
   });
 });

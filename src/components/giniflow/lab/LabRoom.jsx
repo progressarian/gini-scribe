@@ -26,8 +26,6 @@ import {
   Check,
   CircleCheck,
   CirclePause,
-  Eye,
-  EyeOff,
   FileText,
   FlaskConical,
   House,
@@ -45,6 +43,7 @@ import {
 import Ico from "../Ico";
 import StationBar from "../StationBar";
 import SearchBox from "../../ui/SearchBox";
+import ListResizer, { useListWidth } from "../../ui/ListResizer";
 import "../../../styles/giniflow-station.css";
 import StationDateFilter, { StationPastDayBanner, onDay } from "../StationDateFilter";
 import useStationDate from "../../../hooks/useStationDate";
@@ -61,7 +60,7 @@ import HomePlanBill, { useHomeBill } from "./HomePlanBill";
 import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabViewTabs from "./LabViewTabs";
 import LabStageTiles from "./LabStageTiles";
-import LabSection, { LabEmpty, LabGroup } from "./LabSection";
+import LabSection, { LabEmpty, LabGroup, TestStatusToggle } from "./LabSection";
 import LabNumber from "./LabNumber";
 import LabStepTrack from "./LabStepTrack";
 import ReportDropZone from "./ReportDropZone";
@@ -1311,7 +1310,10 @@ function HealthrayCasePane({
   );
 }
 
+const ENTRY_WIDTH = { min: 340, max: 960, initial: 590, key: "giniflow.labProcessing.entryWidth" };
+
 export default function LabRoom({ room = null }) {
+  const [entryWidth, setEntryWidth] = useListWidth(ENTRY_WIDTH);
   const [toast, setToast] = useState("");
   const [labelsFor, setLabelsFor] = useState(null);
   const printBlob = usePrintBlob();
@@ -1370,7 +1372,7 @@ export default function LabRoom({ room = null }) {
   const cancelled = useCancelledTests("lab");
   const cancelledCount = cancelled.data?.filter((row) => !row.restoredAt).length;
   const [confirmUpload, setConfirmUpload] = useState(null);
-  const [showDoneStatus, setShowDoneStatus] = useState(true);
+  const [hiddenStatus, setHiddenStatus] = useState({});
   const [openStages, setOpenStages] = useState({});
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -1959,6 +1961,7 @@ export default function LabRoom({ room = null }) {
   const filterLabel = LAB_FILTERS.find((f) => f.key === filter)?.label || "this group";
   const showsEntry = filter === "all" || isEntryFilter(filter);
   const showsLast = filter === "all" || filter === LAST_GROUP.filterKey;
+  const resizable = room === "processing" && showsEntry && showsLast;
   const nothingToShow =
     !(filter === "all" ? visibleTotal : filterCounts[filter]) &&
     !(showsEntry && awaiting.length) &&
@@ -1969,6 +1972,15 @@ export default function LabRoom({ room = null }) {
     setHomeOnly(false);
     setFilter(next);
   };
+
+  const showsStatus = (section) => !hiddenStatus[section];
+  const statusToggle = (section, visible) =>
+    visible ? (
+      <TestStatusToggle
+        shown={showsStatus(section)}
+        onToggle={() => setHiddenStatus((v) => ({ ...v, [section]: !v[section] }))}
+      />
+    ) : null;
 
   const queueRow = ({ source, row }, group, readOnly = false, showStatus = true) =>
     source === "giniflow" ? (
@@ -2198,6 +2210,7 @@ export default function LabRoom({ room = null }) {
                               ? () => setOpenStages((v) => ({ ...v, [group.key]: !open }))
                               : null
                           }
+                          action={statusToggle(group.key, open)}
                         >
                           <ul className="pt-list">
                             {[
@@ -2210,6 +2223,7 @@ export default function LabRoom({ room = null }) {
                                   r,
                                   group,
                                   r.source === "healthray" && cannotBeWorked(r.row),
+                                  showsStatus(group.key),
                                 ),
                               )}
                           </ul>
@@ -2219,7 +2233,10 @@ export default function LabRoom({ room = null }) {
                   )}
 
                 {showSections && (showsEntry || showsLast) && (
-                  <div className={`ar-split${filter === "all" ? "" : " ar-split--one"}`}>
+                  <div
+                    className={`ar-split${filter === "all" ? "" : " ar-split--one"}${resizable ? " lab-split" : ""}`}
+                    style={resizable ? { "--lab-entry": `${entryWidth}px` } : undefined}
+                  >
                     {showsEntry && (
                       <LabSection
                         className="ar-col"
@@ -2227,9 +2244,14 @@ export default function LabRoom({ room = null }) {
                         tone="entry"
                         title={rooming.firstLabel}
                         count={toCall.length}
+                        action={statusToggle("entry", toCall.length + unreachable.length > 0)}
                       >
                         {toCall.length ? (
-                          <ul className="pt-list">{toCall.map((r) => queueRow(r, FIRST_GROUP))}</ul>
+                          <ul className="pt-list">
+                            {toCall.map((r) =>
+                              queueRow(r, FIRST_GROUP, false, showsStatus("entry")),
+                            )}
+                          </ul>
                         ) : (
                           <LabEmpty icon={roomIcons.first} title={rooming.firstEmpty} />
                         )}
@@ -2245,7 +2267,9 @@ export default function LabRoom({ room = null }) {
                               hint={g.hint}
                               count={rows.length}
                             >
-                              {rows.map((r) => queueRow(r, FIRST_GROUP, true))}
+                              {rows.map((r) =>
+                                queueRow(r, FIRST_GROUP, true, showsStatus("entry")),
+                              )}
                             </LabGroup>
                           );
                         })}
@@ -2265,6 +2289,15 @@ export default function LabRoom({ room = null }) {
                       </LabSection>
                     )}
 
+                    {resizable && (
+                      <ListResizer
+                        width={entryWidth}
+                        limits={ENTRY_WIDTH}
+                        onChange={setEntryWidth}
+                        label={`Resize the ${rooming.firstLabel} panel`}
+                      />
+                    )}
+
                     {showsLast && (
                       <LabSection
                         className="ar-col"
@@ -2272,19 +2305,7 @@ export default function LabRoom({ room = null }) {
                         tone="reported"
                         title={rooming.lastLabel}
                         count={doneTotal}
-                        action={
-                          doneRows.length > 0 && (
-                            <button
-                              type="button"
-                              className="lab-stage__action"
-                              aria-expanded={showDoneStatus}
-                              onClick={() => setShowDoneStatus(!showDoneStatus)}
-                            >
-                              <Ico as={showDoneStatus ? EyeOff : Eye} size={13} />
-                              {showDoneStatus ? "Hide test status" : "Show test status"}
-                            </button>
-                          )
-                        }
+                        action={statusToggle("last", doneRows.length > 0)}
                       >
                         {!doneTotal && !doneHere.length && (
                           <LabEmpty icon={roomIcons.last} title={rooming.lastEmpty} />
@@ -2299,7 +2320,7 @@ export default function LabRoom({ room = null }) {
                               hint={part.hint}
                               count={rows.length}
                             >
-                              {rows.map((r) => queueRow(r, LAST_GROUP, false, showDoneStatus))}
+                              {rows.map((r) => queueRow(r, LAST_GROUP, false, showsStatus("last")))}
                             </LabGroup>
                           );
                         })}

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Check, Pill, Stethoscope, TriangleAlert, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 
 // The medicine card with dispense controls — gini-stations.html #pharmPane.
 //
@@ -41,7 +43,8 @@ function TwoDoctorNote({ medicine }) {
     return <div className="mm-instr">Prescribed by both doctors — dispense it once</div>;
   return (
     <div className="mm-warn mm-warn-out">
-      ⚠ Both doctors prescribed this differently — check with them before dispensing:{" "}
+      <Ico as={TriangleAlert} size={13} /> Both doctors prescribed this differently — check with
+      them before dispensing:{" "}
       {medicine.prescribedBy
         .map(
           (p) =>
@@ -56,9 +59,23 @@ function StockChip({ stock }) {
   // Absent, not "in stock": a row with no inventory entry is unknown, and a
   // false in-stock sends a patient to a counter that cannot serve them.
   if (!stock) return null;
-  if (stock.out) return <span className="mm-stock out">✗ Out of stock</span>;
-  if (stock.low) return <span className="mm-stock low">⚠ Low · {stock.qty} left</span>;
-  return <span className="mm-stock">✓ {stock.qty} in stock</span>;
+  if (stock.out)
+    return (
+      <span className="mm-stock out">
+        <Ico as={X} size={12} /> Out of stock
+      </span>
+    );
+  if (stock.low)
+    return (
+      <span className="mm-stock low">
+        <Ico as={TriangleAlert} size={12} /> Low · {stock.qty} left
+      </span>
+    );
+  return (
+    <span className="mm-stock">
+      <Ico as={Check} size={12} /> {stock.qty} in stock
+    </span>
+  );
 }
 
 function MedicineRow({ medicine, onDispense, busy, closed }) {
@@ -84,7 +101,9 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
         refused ? " is-refused" : ""
       }${medicine.stock?.out ? " is-out" : ""}`}
     >
-      <div className="mm-ico">{medicine.stock?.out ? "⚠️" : "💊"}</div>
+      <div className="mm-ico">
+        <Ico as={medicine.stock?.out ? TriangleAlert : Pill} size={16} />
+      </div>
 
       <div className="mm-body">
         <div className="mm-name">
@@ -94,7 +113,11 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
           {medicine.external && <span className="mm-ext-tag">External</span>}
         </div>
         {doseLine(medicine) && <div className="mm-dose">{doseLine(medicine)}</div>}
-        {forLine(medicine) && <div className="mm-for">🩺 For: {forLine(medicine)}</div>}
+        {forLine(medicine) && (
+          <div className="mm-for">
+            <Ico as={Stethoscope} size={13} /> For: {forLine(medicine)}
+          </div>
+        )}
         {takeLine(medicine) && <div className="mm-instr">{takeLine(medicine)}</div>}
         {medicine.previousDose && medicine.changeType === "changed" && (
           <div className="mm-instr mm-was">Was {medicine.previousDose}</div>
@@ -119,7 +142,9 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
             never generated, so an unchecked pair simply shows nothing. */}
         <TwoDoctorNote medicine={medicine} />
         {medicine.interactionFlag && (
-          <div className="mm-warn mm-warn-out">⚠ {medicine.interactionFlag}</div>
+          <div className="mm-warn mm-warn-out">
+            <Ico as={TriangleAlert} size={13} /> {medicine.interactionFlag}
+          </div>
         )}
         {medicine.warning && (
           <div className={`mm-warn mm-warn-${medicine.warning.tone}`}>
@@ -143,7 +168,8 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
              the server refuses it, so the buttons are not offered. What was
              recorded still shows, because that is the point of the row. */
           <div className={`mm-final${done ? " is-done" : refused ? " is-refused" : ""}`}>
-            {done ? "✓ Dispensed" : refused ? "Not given" : "Not marked"}
+            {done && <Ico as={Check} size={13} />}
+            {done ? "Dispensed" : refused ? "Not given" : "Not marked"}
           </div>
         ) : askingReason ? (
           <div className="mm-reason">
@@ -160,6 +186,7 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
             <input
               className="mm-reason-input"
               value={reason}
+              aria-label={`Other reason ${medicine.name} was not given`}
               placeholder="Other reason…"
               onChange={(e) => setReason(e.target.value)}
               onKeyDown={(e) =>
@@ -180,7 +207,8 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
         ) : (done || refused) && !changing ? (
           <>
             <div className={`mm-final${done ? " is-done" : " is-refused"}`}>
-              {done ? "✓ Dispensed" : "Not given"}
+              {done && <Ico as={Check} size={13} />}
+              {done ? "Dispensed" : "Not given"}
             </div>
             <button
               type="button"
@@ -200,7 +228,7 @@ function MedicineRow({ medicine, onDispense, busy, closed }) {
               onClick={() => send("given")}
             >
               {done
-                ? "✓ Dispensed"
+                ? "Dispensed"
                 : alternative
                   ? `Use ${alternative}`
                   : medicine.stock?.out

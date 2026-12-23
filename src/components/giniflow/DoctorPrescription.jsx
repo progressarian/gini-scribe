@@ -1,3 +1,5 @@
+import { Printer, RefreshCw } from "lucide-react";
+import Ico from "./Ico";
 import RxVisitDates from "./RxVisitDates";
 import MedicineGroup from "./MedicineGroup";
 
@@ -10,9 +12,9 @@ function SharedMedicine({ other }) {
     <div className="pc-meta">
       <span className={`badge ${other.differs ? "b-amb" : "b-ink"}`}>
         {other.changeType === "paused"
-          ? `⚠ ${other.doctorName} put this on hold`
+          ? `${other.doctorName} put this on hold`
           : other.differs
-            ? `⚠ Also by ${other.doctorName} — different: ${differenceText(other)}`
+            ? `Also by ${other.doctorName} — different: ${differenceText(other)}`
             : `Prescribed by both — also ${other.doctorName}`}
       </span>
     </div>
@@ -35,11 +37,12 @@ function PrintActions({ prescription, printing, reissuing, onView, onPrint, onRe
             disabled={!!printing}
             onClick={() => onPrint(prescription, "rx")}
           >
+            <Ico as={Printer} />
             {printing === `rx:${side}`
-              ? "🖨 Preparing…"
+              ? "Preparing…"
               : rxDraft
-                ? "🖨 Print draft"
-                : "🖨 Print prescription"}
+                ? "Print draft"
+                : "Print prescription"}
           </button>
         </>
       ) : (
@@ -49,11 +52,8 @@ function PrintActions({ prescription, printing, reissuing, onView, onPrint, onRe
           disabled={reissuing}
           onClick={() => onReissue(prescription)}
         >
-          {reissuing
-            ? "↻ Working…"
-            : rxStale
-              ? "↻ Re-issue prescription"
-              : "🖨 Generate prescription"}
+          <Ico as={reissuing || rxStale ? RefreshCw : Printer} />
+          {reissuing ? "Working…" : rxStale ? "Re-issue prescription" : "Generate prescription"}
         </button>
       )}
       <button
@@ -63,7 +63,8 @@ function PrintActions({ prescription, printing, reissuing, onView, onPrint, onRe
         title={hasCard ? undefined : "No medicines on the card"}
         onClick={() => onPrint(prescription, "card")}
       >
-        {printing === `card:${side}` ? "🖨 Preparing…" : "🖨 Print medicine card"}
+        <Ico as={Printer} />
+        {printing === `card:${side}` ? "Preparing…" : "Print medicine card"}
       </button>
     </div>
   );
@@ -149,8 +150,8 @@ export default function DoctorPrescription({
                 {medicine.stillGivenBy && (
                   <div className="pc-meta">
                     <span className="badge b-amb">
-                      ⚠ {medicine.stillGivenBy} still prescribes this — check with the doctors
-                      before telling the patient
+                      {medicine.stillGivenBy} still prescribes this — check with the doctors before
+                      telling the patient
                     </span>
                   </div>
                 )}

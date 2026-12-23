@@ -124,19 +124,19 @@ test.describe.serial("G75 HealthRay medicines wait for Prescription Explain", ()
     await mark(gone, "not_given", "Out of stock");
     await loginAs(page, "admin");
     await gotoReady(page, "/giniflow/station/pharmacy", () =>
-      page.getByLabel("Search today's pharmacy patients"),
+      page.getByLabel("Search pharmacy patients today"),
     );
-    await page.getByLabel("Search today's pharmacy patients").fill(`HoEarly ${tag}`);
+    await page.getByLabel("Search pharmacy patients today").fill(`HoEarly ${tag}`);
     await page.locator(".ph-handover-row", { hasText: `HoEarly ${tag}` }).click();
     const pane = page.getByRole("dialog", { name: "Medicines owed" });
     await expect(pane.getByText(/Waiting for Prescription Explain/)).toBeVisible();
     await expect(pane.getByRole("button", { name: "Dispense", exact: true })).toBeDisabled();
-    await pane.getByRole("button", { name: "← Back" }).click();
+    await pane.getByRole("button", { name: "Back", exact: true }).click();
 
-    await page.getByLabel("Search today's pharmacy patients").fill(`HoGone ${tag}`);
+    await page.getByLabel("Search pharmacy patients today").fill(`HoGone ${tag}`);
     await page.locator(".ph-handover-row", { hasText: `HoGone ${tag}` }).click();
     const amla = pane.locator(".pt-card", { hasText: `Amla HoGone ${tag}` });
-    await expect(amla.getByText("✕ Not given — Out of stock")).toBeVisible();
+    await expect(amla.getByText("Not given — Out of stock")).toBeVisible();
     await expect(amla.getByRole("button", { name: "Dispense", exact: true })).toHaveCount(0);
     await expect(amla.getByRole("button", { name: "Not given" })).toHaveCount(0);
     await amla.getByRole("button", { name: "Change" }).click();
@@ -163,9 +163,9 @@ test.describe.serial("G75 HealthRay medicines wait for Prescription Explain", ()
     );
     await loginAs(page, "admin");
     await gotoReady(page, "/giniflow/station/pharmacy", () =>
-      page.getByLabel("Search today's pharmacy patients"),
+      page.getByLabel("Search pharmacy patients today"),
     );
-    await page.getByLabel("Search today's pharmacy patients").fill(`HoReady ${tag}`);
+    await page.getByLabel("Search pharmacy patients today").fill(`HoReady ${tag}`);
     await page.locator(".ph-pt", { hasText: `HoReady ${tag}` }).click();
     const amla = page.locator(".ph-med", { hasText: `Amla HoReady ${tag}` });
     await expect(amla.locator(".mm-final")).toHaveText("Not given");
@@ -176,7 +176,7 @@ test.describe.serial("G75 HealthRay medicines wait for Prescription Explain", ()
     await expect(amla.locator(".mm-final")).toHaveText("Not given");
 
     const zinc = page.locator(".ph-med", { hasText: `Zinc HoReady ${tag}` });
-    await expect(zinc.locator(".mm-final")).toHaveText("✓ Dispensed");
+    await expect(zinc.locator(".mm-final")).toHaveText("Dispensed");
     await expect(zinc.getByRole("button", { name: "Not given" })).toHaveCount(0);
   });
 });

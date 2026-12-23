@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,11 +9,14 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDot,
+  HeartPulse,
   Hourglass,
   List,
+  Mic,
   Pause,
   Plus,
   Scale,
+  ShieldAlert,
   Timer,
   TriangleAlert,
   X,
@@ -40,6 +43,7 @@ import {
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import StationBar from "../../components/giniflow/StationBar";
 import "../../styles/giniflow-station.css";
+import "./VitalsStationPage.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
@@ -50,6 +54,17 @@ import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import Ico from "../../components/giniflow/Ico";
 import QueueGroupHead from "../../components/giniflow/QueueGroupHead";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import VitalsForm, {
+  VITAL_BOUNDS,
+  num,
+  outOfRange,
+} from "../../components/giniflow/vitals/VitalsForm";
+import { initials } from "../../components/giniflow/lab/labDisplay";
+import { longDay } from "../../components/billing/counter/CounterDate";
+
+const LIST_WIDTH = { min: 240, max: 560, initial: 320, key: "giniflow.vitals.listWidth" };
 
 const CATEGORY_BADGE = {
   worse_out_of_range: { cls: "b-red", label: "HbA1c: Red", Icon: Circle },
@@ -67,22 +82,6 @@ const KEYBOARD_STOPS = {
   stops: ".allergy-opt, #allergy-note, .vitals-grid input, .rc-btn, .db-btn",
   end: ".db-btn",
   invalid: ".vitals-grid input.bad",
-};
-
-// Physiological bounds, matching the server's Zod schema. A typo here becomes a
-// number a doctor may act on, so the field says so before the save is allowed.
-const BOUNDS = {
-  weight: [1, 400],
-  height: [30, 260],
-  bpSys: [50, 300],
-  bpDia: [20, 200],
-  bpStandingSys: [50, 300],
-  bpStandingDia: [20, 200],
-  waist: [30, 250],
-  bodyFat: [2, 75],
-  pulse: [20, 250],
-  spo2: [50, 100],
-  temp: [90, 115],
 };
 
 const EMPTY = {
@@ -126,15 +125,6 @@ const nameList = (fields) => {
 // Height rarely changes and temperature is not always taken, so neither is
 // treated as a gap worth chasing out loud.
 const EXPECTED_SPOKEN = ["weight", "bpSys", "bpDia", "pulse", "spo2"];
-
-const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
-
-const outOfRange = (field, value) => {
-  const n = num(value);
-  if (n === null || Number.isNaN(n)) return value !== "";
-  const [lo, hi] = BOUNDS[field];
-  return n < lo || n > hi;
-};
 
 const countdown = (until, now) => {
   const seconds = Math.max(0, Math.ceil((new Date(until).getTime() - now) / 1000));
@@ -196,6 +186,28 @@ const SECTIONS = [
   },
 ];
 
+function Avatar({ name, large = false }) {
+  return (
+    <span className={`v-av${large ? " v-av--lg" : ""}`} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+function PaneEmpty({ icon, title, children }) {
+  return (
+    <div className="sd-empty">
+      <div className="v-empty">
+        <span className="v-empty__icon">
+          <Ico as={icon} size={22} />
+        </span>
+        <p className="v-empty__title">{title}</p>
+        {children && <p className="v-empty__text">{children}</p>}
+      </div>
+    </div>
+  );
+}
+
 // A patient the station can act on: at the station, or waiting to be called.
 function QueueRow({ q, active, now, onPick }) {
   const waited = minutesSince(q.statusSince, now) ?? q.waitMinutes ?? 0;
@@ -216,6 +228,7 @@ function QueueRow({ q, active, now, onPick }) {
       }
       onClick={() => onPick(q.visitId)}
     >
+      <Avatar name={q.name} />
       <div className="si-slot">{q.slot}</div>
       <div className="si-name">
         {q.name}
@@ -270,6 +283,7 @@ function BreakRow({ b, active, onPick }) {
       className={`sq-done${active ? " active" : ""}`}
       onClick={() => onPick(b.visitId)}
     >
+      <Avatar name={b.name} />
       <div className="si-name">{b.name}</div>
       <div className="si-meta">
         {b.age}
@@ -293,6 +307,7 @@ function DoneRow({ d, active, onPick }) {
       className={`sq-done${active ? " active" : ""}`}
       onClick={() => onPick(d.visitId)}
     >
+      <Avatar name={d.name} />
       <div className="si-name">{d.name}</div>
       <div className="si-meta">
         {d.age}
@@ -315,6 +330,7 @@ function DoneRow({ d, active, onPick }) {
 
 export default function VitalsStationPage() {
   const [selected, setSelected] = useState(null);
+  const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
   const [form, setForm] = useState(EMPTY);
   const [toast, setToast] = useState("");
   const [spokeAnything, setSpokeAnything] = useState(false);
@@ -352,8 +368,13 @@ export default function VitalsStationPage() {
 
   const now = useTick();
   const { date, setDate, today } = useStationDate();
-  const { data: queueData, isLoading } = useVitalsQueue(date, filter, debouncedSearch);
-  const live = useGiniflowLive({ date: queueData?.date });
+  const {
+    data: queueData,
+    isLoading,
+    isError,
+    refetch,
+  } = useVitalsQueue(date, filter, debouncedSearch);
+  useGiniflowLive({ date: queueData?.date });
   const saveVitals = useSaveVitals();
   const saveAllergy = useSaveAllergy();
   const [allergy, setAllergy] = useState({ status: "not_known", list: [], draft: "" });
@@ -397,7 +418,12 @@ export default function VitalsStationPage() {
   // saveVitals will store the correction without moving them. The bar must say
   // that rather than promising to send them on again.
   const correcting = !!activeVisitId && !queue.some((q) => q.visitId === activeVisitId);
-  const { data: patient } = useVitalsPatient(activeVisitId);
+  const {
+    data: patient,
+    isLoading: patientLoading,
+    isError: patientFailed,
+    refetch: refetchPatient,
+  } = useVitalsPatient(activeVisitId);
   const restingNow = !!patient && isResting(patient.restUntil, now);
 
   // A different patient means a fresh form — never carry one patient's numbers
@@ -459,22 +485,7 @@ export default function VitalsStationPage() {
     },
   });
 
-  const bmi = useMemo(() => {
-    const w = num(form.weight);
-    const h = num(form.height);
-    if (!w || !h) return null;
-    return (w / (h / 100) ** 2).toFixed(1);
-  }, [form.weight, form.height]);
-
   const last = patient?.lastVisit;
-  const weightDelta = useMemo(() => {
-    const w = num(form.weight);
-    if (!w || !last?.weight) return null;
-    const d = w - Number(last.weight);
-    if (Math.abs(d) < 0.05) return "same as last visit";
-    return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} kg since last visit`;
-  }, [form.weight, last]);
-
   const selectedId = activeVisitId;
 
   // What voice heard but the form still lacks — recomputed from the form, so
@@ -490,7 +501,7 @@ export default function VitalsStationPage() {
     last,
   );
 
-  const invalid = Object.keys(BOUNDS).filter((f) => form[f] !== "" && outOfRange(f, form[f]));
+  const invalid = Object.keys(VITAL_BOUNDS).filter((f) => form[f] !== "" && outOfRange(f, form[f]));
   const anyEntered = Object.values(form).some((v) => v !== "");
   const needsRecheck = changeFlags.length > 0 && !rechecked;
   const notCalled =
@@ -662,27 +673,33 @@ export default function VitalsStationPage() {
   const badge = CATEGORY_BADGE[patient?.category] || null;
 
   return (
-    <div className="gf">
+    <div className="gf vitals-room">
       <StationNotice station="vitals" />
       <StationBar
         icon={<Ico as={Scale} size={16} />}
         title="Vitals Station"
-        live={live}
+        sub={longDay(date || today)}
+        failed={isError}
         tools={
-          <>
-            <span className="badge b-blu">{queue.length} in queue</span>
-            <span className="badge b-grn">
-              {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
-            </span>
-          </>
+          !!queueData && (
+            <>
+              <span className="badge b-blu">{queue.length} in queue</span>
+              <span className="badge b-grn">
+                {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
+              </span>
+            </>
+          )
         }
       />
 
-      <div className={`station-layout ld-layout${mobileView === "detail" ? " is-detail" : ""}`}>
+      <div
+        className={`station-layout ld-layout${mobileView === "detail" ? " is-detail" : ""}`}
+        style={{ "--v-list": `${listWidth}px` }}
+      >
         <div className="squeue">
           <div className="sq-header">
-            <div className="sq-title">Vitals queue</div>
-            <div className="sq-sub">Tap patient to start</div>
+            <h2 className="sq-title">Vitals queue</h2>
+            <p className="sq-sub">Tap a patient to call them to the station</p>
             <input
               className="sq-search"
               type="search"
@@ -695,7 +712,7 @@ export default function VitalsStationPage() {
           </div>
           <StationPastDayBanner date={date} onToday={() => setDate("")} />
 
-          {!isLoading && (
+          {!!queueData && (
             <div className="sq-filters" role="group" aria-label="Filter the queue">
               <button
                 type="button"
@@ -722,8 +739,16 @@ export default function VitalsStationPage() {
             </div>
           )}
 
-          {isLoading && <div className="sq-foot">Loading…</div>}
-          {!isLoading && totalShown === 0 && (
+          {isLoading && <LoadingRows label="Loading the vitals queue" rows={6} />}
+          {isError && !queueData && (
+            <div className="sq-foot" role="alert">
+              Unable to load the vitals queue.{" "}
+              <button type="button" className="sq-clearfilter" onClick={() => refetch()}>
+                Try again
+              </button>
+            </div>
+          )}
+          {!!queueData && totalShown === 0 && (
             <div className="sq-foot">
               {term
                 ? `Nobody matches “${search.trim()}”.`
@@ -767,6 +792,7 @@ export default function VitalsStationPage() {
                   {g.key === "held"
                     ? rows.map((h) => (
                         <div className="sq-held" key={h.visitId}>
+                          <Avatar name={h.name} />
                           <div className="si-name">{h.name}</div>
                           <div className="si-meta">
                             {h.age}
@@ -810,13 +836,29 @@ export default function VitalsStationPage() {
           })}
         </div>
 
+        <ListResizer width={listWidth} limits={LIST_WIDTH} onChange={setListWidth} />
+
         <div className="station-detail">
           <div className="sd-mobile-bar">
             <button type="button" className="sd-mobile-back" onClick={() => setMobileView("list")}>
               <Ico as={List} /> Patient list
             </button>
           </div>
-          {!patient && <div className="sd-empty">Select a patient from the queue.</div>}
+          {!patient && patientLoading && (
+            <LoadingRows label="Loading the patient" rows={6} className="v-loading" />
+          )}
+          {!patient && !patientLoading && patientFailed && (
+            <PaneEmpty icon={TriangleAlert} title="Unable to load this patient">
+              <button type="button" className="sq-clearfilter" onClick={() => refetchPatient()}>
+                Try again
+              </button>
+            </PaneEmpty>
+          )}
+          {!patient && !patientLoading && !patientFailed && (
+            <PaneEmpty icon={HeartPulse} title="No patient selected">
+              Choose a patient from the queue to record their vitals.
+            </PaneEmpty>
+          )}
           {restingNow && (
             <div className="sd-empty" role="status">
               <div>
@@ -834,8 +876,9 @@ export default function VitalsStationPage() {
           {patient && !restingNow && (
             <>
               <div className="sd-header">
+                <Avatar name={patient.name} large />
                 <div className="sdh-body">
-                  <div className="sdh-name">{patient.name}</div>
+                  <h2 className="sdh-name">{patient.name}</h2>
                   <div className="sdh-meta">
                     {patient.age}
                     {(patient.sex || "")[0] || ""} · {patient.fileNo} · Visit {patient.visitNumber}
@@ -939,11 +982,12 @@ export default function VitalsStationPage() {
 
                 <div className="voice-bar">
                   <button
+                    type="button"
                     className={`voice-pill${voice.listening ? " listening" : ""}`}
                     onClick={voice.toggle}
                     disabled={voice.busy}
                   >
-                    <span className="voice-dot" />{" "}
+                    {voice.listening ? <span className="voice-dot" /> : <Ico as={Mic} />}{" "}
                     {voice.busy ? "Reading back…" : voice.listening ? "Stop" : "Speak vitals"}
                   </button>
                   <div className="vb-desc">
@@ -1044,8 +1088,15 @@ export default function VitalsStationPage() {
                     patient down. Recorded against the patient, so every station
                     reads one answer — and "not asked" stays visible until
                     somebody actually asks. */}
-                <div className="vf-allergy">
-                  <div className="vf-lbl">Allergies</div>
+                <section className="v-card vf-allergy" aria-labelledby="vitals-allergies">
+                  <div className="v-card__head">
+                    <span className="v-card__icon">
+                      <Ico as={ShieldAlert} size={15} />
+                    </span>
+                    <h3 className="v-card__title" id="vitals-allergies">
+                      Allergies
+                    </h3>
+                  </div>
                   <div className="allergy-choices" role="group" aria-label="Allergy status">
                     {ALLERGY_OPTIONS.map((o, index) => {
                       const on = allergy.status === o.value;
@@ -1130,7 +1181,7 @@ export default function VitalsStationPage() {
                       )}
                     </>
                   )}
-                </div>
+                </section>
 
                 <p className="vf-keys">
                   <kbd>Enter</kbd> or <kbd>Tab</kbd> next field · <kbd>Shift</kbd> + either to go
@@ -1138,167 +1189,8 @@ export default function VitalsStationPage() {
                   <kbd>Enter</kbd> jump to Done
                 </p>
 
-                <div className="vitals-grid">
-                  <div className="vf">
-                    <div className="vf-lbl">Weight (kg)</div>
-                    <input
-                      className={`vf-inp${outOfRange("weight", form.weight) ? " bad" : form.weight ? " ok" : ""}`}
-                      type="number"
-                      step="0.1"
-                      inputMode="decimal"
-                      value={form.weight}
-                      onChange={set("weight")}
-                    />
-                    <div className="vf-unit">{weightDelta || "kg"}</div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">Height (cm)</div>
-                    <input
-                      className={`vf-inp${outOfRange("height", form.height) ? " bad" : form.height ? " ok" : ""}`}
-                      type="number"
-                      inputMode="decimal"
-                      value={form.height}
-                      onChange={set("height")}
-                    />
-                    <div className="vf-unit">cm</div>
-                  </div>
-                  <div className="vf">
-                    <label className="vf-lbl" htmlFor="vitals-bmi">
-                      BMI
-                    </label>
-                    <output id="vitals-bmi" className="vf-inp vf-calc">
-                      {bmi ?? "—"}
-                    </output>
-                    <div className="vf-unit">
-                      {bmi ? "kg/m² · calculated" : "Enter weight and height"}
-                      {last?.bmi ? ` · Last: ${Number(last.bmi).toFixed(1)}` : ""}
-                    </div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">BP sitting</div>
-                    <div className="vf-bp">
-                      <input
-                        className={`vf-inp${outOfRange("bpSys", form.bpSys) ? " bad" : ""}`}
-                        type="number"
-                        inputMode="numeric"
-                        placeholder="Sys"
-                        aria-label="Sitting systolic"
-                        style={{ flex: 1 }}
-                        value={form.bpSys}
-                        onChange={set("bpSys")}
-                      />
-                      <span>/</span>
-                      <input
-                        className={`vf-inp${outOfRange("bpDia", form.bpDia) ? " bad" : ""}`}
-                        type="number"
-                        inputMode="numeric"
-                        placeholder="Dia"
-                        aria-label="Sitting diastolic"
-                        style={{ flex: 1 }}
-                        value={form.bpDia}
-                        onChange={set("bpDia")}
-                      />
-                    </div>
-                    <div className="vf-unit">
-                      mmHg{last?.bp_sys ? ` · Last: ${last.bp_sys}/${last.bp_dia}` : ""}
-                    </div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">BP standing</div>
-                    <div className="vf-bp">
-                      <input
-                        className={`vf-inp${outOfRange("bpStandingSys", form.bpStandingSys) ? " bad" : ""}`}
-                        type="number"
-                        inputMode="numeric"
-                        placeholder="Sys"
-                        aria-label="Standing systolic"
-                        style={{ flex: 1 }}
-                        value={form.bpStandingSys}
-                        onChange={set("bpStandingSys")}
-                      />
-                      <span>/</span>
-                      <input
-                        className={`vf-inp${outOfRange("bpStandingDia", form.bpStandingDia) ? " bad" : ""}`}
-                        type="number"
-                        inputMode="numeric"
-                        placeholder="Dia"
-                        aria-label="Standing diastolic"
-                        style={{ flex: 1 }}
-                        value={form.bpStandingDia}
-                        onChange={set("bpStandingDia")}
-                      />
-                    </div>
-                    <div className="vf-unit">
-                      mmHg
-                      {last?.bp_standing_sys
-                        ? ` · Last: ${Number(last.bp_standing_sys)}/${Number(last.bp_standing_dia)}`
-                        : ""}
-                    </div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">Waist (cm)</div>
-                    <input
-                      className={`vf-inp${outOfRange("waist", form.waist) ? " bad" : form.waist ? " ok" : ""}`}
-                      type="number"
-                      step="0.1"
-                      inputMode="decimal"
-                      placeholder="e.g. 92"
-                      value={form.waist}
-                      onChange={set("waist")}
-                    />
-                    <div className="vf-unit">
-                      cm{last?.waist ? ` · Last: ${Number(last.waist)}` : ""}
-                    </div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">Body fat (%)</div>
-                    <input
-                      className={`vf-inp${outOfRange("bodyFat", form.bodyFat) ? " bad" : form.bodyFat ? " ok" : ""}`}
-                      type="number"
-                      step="0.1"
-                      inputMode="decimal"
-                      placeholder="e.g. 28"
-                      value={form.bodyFat}
-                      onChange={set("bodyFat")}
-                    />
-                    <div className="vf-unit">
-                      %{last?.body_fat ? ` · Last: ${Number(last.body_fat)}` : ""}
-                    </div>
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">Pulse (bpm)</div>
-                    <input
-                      className={`vf-inp${outOfRange("pulse", form.pulse) ? " bad" : ""}`}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="e.g. 82"
-                      value={form.pulse}
-                      onChange={set("pulse")}
-                    />
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">SpO2 (%)</div>
-                    <input
-                      className={`vf-inp${outOfRange("spo2", form.spo2) ? " bad" : ""}`}
-                      type="number"
-                      inputMode="numeric"
-                      placeholder="e.g. 98"
-                      value={form.spo2}
-                      onChange={set("spo2")}
-                    />
-                  </div>
-                  <div className="vf">
-                    <div className="vf-lbl">Temperature (°F)</div>
-                    <input
-                      className={`vf-inp${outOfRange("temp", form.temp) ? " bad" : ""}`}
-                      type="number"
-                      step="0.1"
-                      inputMode="decimal"
-                      placeholder="98.6"
-                      value={form.temp}
-                      onChange={set("temp")}
-                    />
-                  </div>
+                <div className="v-cards">
+                  <VitalsForm form={form} last={last} onField={set} />
                 </div>
 
                 {changeFlags.length > 0 && (

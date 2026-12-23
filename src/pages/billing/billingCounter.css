@@ -263,48 +263,6 @@
   outline-offset: -2px;
 }
 
-.gf .bc-resizer {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: col-resize;
-  touch-action: none;
-  outline: none;
-}
-.gf .bc-resizer::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-  background: transparent;
-  transition: background 0.12s;
-}
-.gf .bc-resizer:hover::before,
-.gf .bc-resizer:focus-visible::before,
-body.bc-resizing .gf .bc-resizer::before {
-  background: var(--tl);
-}
-.gf .bc-resizer__grip {
-  position: relative;
-  width: 4px;
-  height: 36px;
-  background: var(--bd2);
-  border-radius: 999px;
-  transition: background 0.12s;
-}
-.gf .bc-resizer:hover .bc-resizer__grip,
-.gf .bc-resizer:focus-visible .bc-resizer__grip {
-  background: var(--tl);
-}
-body.bc-resizing {
-  cursor: col-resize;
-  user-select: none;
-}
-
 .gf .bc-main {
   position: relative;
   min-width: 0;
@@ -1028,7 +986,7 @@ body.bc-resizing {
   .gf .bc-list__panel--shut {
     display: none;
   }
-  .gf .bc-resizer {
+  .gf .bc-layout .bc-resizer {
     display: none;
   }
   .gf .bc-main {

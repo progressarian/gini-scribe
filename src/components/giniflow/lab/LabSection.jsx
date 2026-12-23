@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Eye, EyeOff } from "lucide-react";
 import InfoTip from "../../ui/InfoTip";
 import Ico from "../Ico";
 
@@ -39,8 +39,18 @@ export function LabGroup({ icon, title, hint, count, children }) {
   );
 }
 
+export function TestStatusToggle({ shown, onToggle }) {
+  return (
+    <button type="button" className="lab-stage__action" aria-expanded={shown} onClick={onToggle}>
+      <Ico as={shown ? EyeOff : Eye} size={13} />
+      {shown ? "Hide test status" : "Show test status"}
+    </button>
+  );
+}
+
 export default function LabSection({
   icon,
+  iconNode,
   tone,
   title,
   count,
@@ -56,9 +66,7 @@ export default function LabSection({
   const countBadge = <span className="lab-count">{count}</span>;
   const heading = (
     <>
-      <span className="lab-stage__icon">
-        <Ico as={icon} size={15} />
-      </span>
+      <span className="lab-stage__icon">{iconNode || <Ico as={icon} size={15} />}</span>
       <span className="lab-stage__title">{title}</span>
       {detail && <span className="lab-stage__detail">{detail}</span>}
       {!countAfterAction && countBadge}

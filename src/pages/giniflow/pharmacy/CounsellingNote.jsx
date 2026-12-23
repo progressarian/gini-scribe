@@ -1,3 +1,6 @@
+import { Check, MessageCircle, TriangleAlert } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+
 // The counselling note — gini-stations.html #pharmPane, first block.
 //
 // Hindi first, then English, because Hindi is the language the sentence is read
@@ -31,19 +34,21 @@ export default function CounsellingNote({ note, sentAt, lastSend, onSend, sendin
       )}
 
       <div className="ph-note-foot">
-        <button className="st-btn st-btn-tl" onClick={onSend} disabled={sending}>
-          📱{" "}
+        <button type="button" className="st-btn" onClick={onSend} disabled={sending}>
+          <Ico as={MessageCircle} />
           {sending ? "Sending…" : sentAt ? "Send again on WhatsApp" : "Send to patient on WhatsApp"}
         </button>
         {/* PH-01. Only a message that actually left the building gets the tick.
             While the WhatsApp template is unapproved MSG91 logs instead of
             sending, and the counter is told exactly that. */}
         {lastSend && !lastSend.sent && !lastSend.alreadySent && (
-          <span className="ph-unsent">⚠ {lastSend.reason || "Logged, not sent"}</span>
+          <span className="ph-unsent">
+            <Ico as={TriangleAlert} size={13} /> {lastSend.reason || "Logged, not sent"}
+          </span>
         )}
         {sentAt && (
           <span className="ph-sent">
-            ✓ Card sent{" "}
+            <Ico as={Check} size={13} /> Card sent{" "}
             {new Date(sentAt).toLocaleTimeString("en-IN", {
               hour: "2-digit",
               minute: "2-digit",

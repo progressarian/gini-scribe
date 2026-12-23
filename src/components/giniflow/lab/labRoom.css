@@ -853,6 +853,23 @@
   margin-top: 8px;
 }
 
+.gf .ar-split.lab-split {
+  grid-template-columns: minmax(0, var(--lab-entry, 590px)) 14px minmax(360px, 1fr);
+  gap: 0;
+}
+.gf .lab-split > .bc-resizer {
+  align-self: stretch;
+}
+
+@media (max-width: 1000px) {
+  .gf .ar-split.lab-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .gf .lab-split > .bc-resizer {
+    display: none;
+  }
+}
 @media (max-width: 640px) {
   .gf.lab-room .lab-tabs {
     padding-bottom: 0;

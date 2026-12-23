@@ -76,9 +76,9 @@ test.describe.serial("G74 the pharmacy station searches on the server", () => {
   }) => {
     await loginAs(page, "admin");
     await gotoReady(page, "/giniflow/station/pharmacy", () =>
-      page.getByLabel("Search today's pharmacy patients"),
+      page.getByLabel("Search pharmacy patients today"),
     );
-    const box = page.getByLabel("Search today's pharmacy patients");
+    const box = page.getByLabel("Search pharmacy patients today");
     await box.fill(`PhWait ${tag}`);
     await expect(page.getByRole("status").filter({ hasText: "1 matching" })).toBeVisible();
     await expect(page.getByText(`P4 PhWait ${tag}`)).toBeVisible();
