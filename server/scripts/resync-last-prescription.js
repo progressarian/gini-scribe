@@ -23,7 +23,6 @@ dotenv.config({ path: join(__dirname, "..", ".env") });
 const { default: pool } = await import("../config/db.js");
 const { parsePrescriptionWithAi } = await import("../services/healthray/parser.js");
 const {
-  ensureSyncColumns,
   syncDiagnoses,
   syncMedications,
   syncStoppedMedications,
@@ -45,13 +44,6 @@ if (!fileArg) {
   process.exit(1);
 }
 const fileNo = fileArg.toUpperCase();
-
-try {
-  await ensureSyncColumns();
-} catch (e) {
-  // Columns already exist on production — DDL lock timeout is harmless, continue.
-  console.warn("ensureSyncColumns skipped (lock timeout — columns already exist):", e.message);
-}
 
 function summary(parsed) {
   return {

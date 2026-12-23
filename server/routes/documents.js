@@ -84,19 +84,6 @@ function weeklyDayDefaults(med, rxDate) {
   return { frequency: `${base} · ${token}`, days_of_week: [RX_WEEKDAY_TO_INT[token]] };
 }
 
-// ── DB migration: ensure document_id columns exist ──────────────────────────
-pool
-  .query(
-    `ALTER TABLE lab_results ADD COLUMN IF NOT EXISTS document_id INTEGER;
-   ALTER TABLE medications ADD COLUMN IF NOT EXISTS document_id INTEGER;`,
-  )
-  .catch(() => {});
-
-// ── DB migration: reviewed flag for unread report rule ───────────────────────
-pool
-  .query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewed BOOLEAN DEFAULT FALSE`)
-  .catch(() => {});
-
 // ── Refresh OPD consultations when prescription data changes ────────────────
 async function refreshOpdConsultations(client, patientId) {
   // Get ALL prescription documents for this patient
@@ -988,11 +975,6 @@ router.patch("/documents/:id", async (req, res) => {
 
     // ── Sync extracted prescription data (diagnoses + medications) ──
     if (doc.patient_id && extracted_data?.medications && !(await pairPrescription(client, doc))) {
-      // Add document_id columns to medications if not yet there
-      await client
-        .query(`ALTER TABLE medications ADD COLUMN IF NOT EXISTS document_id INTEGER`)
-        .catch(() => {});
-
       // Remove previous entries synced from this document
       await client.query(`DELETE FROM medications WHERE document_id = $1`, [doc.id]);
 

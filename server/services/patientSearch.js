@@ -25,9 +25,9 @@ export async function patientSearchCondition(q, startIdx = 1) {
   return {
     sql: `(p.name ILIKE $${i} OR p.phone LIKE $${i} OR p.file_no ILIKE $${i} OR p.ref_no ILIKE $${i} OR p.abha_id ILIKE $${i}
             OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.alt_phone, '{}')) alt WHERE alt LIKE $${i})
-            OR EXISTS (
-              SELECT 1 FROM appointments a
-               WHERE a.patient_id = p.id
+            OR p.id IN (
+              SELECT a.patient_id FROM appointments a
+               WHERE a.patient_id IS NOT NULL
                  AND (a.file_no ILIKE $${i} OR a.patient_name ILIKE $${i} OR a.phone LIKE $${i})
             ))`,
     params: [`%${trimmed}%`],

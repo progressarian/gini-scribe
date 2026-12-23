@@ -65,65 +65,25 @@ const router = Router();
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
 
-// ── DB migration: ensure OPD columns exist ───────────────────────────────────
-pool
-  .query(
-    `
-  ALTER TABLE appointments
-    ADD COLUMN IF NOT EXISTS prep_steps     JSONB DEFAULT '{"biomarkers":false,"compliance":false,"categorized":false,"assigned":false}'::jsonb,
-    ADD COLUMN IF NOT EXISTS biomarkers     JSONB DEFAULT '{}'::jsonb,
-    ADD COLUMN IF NOT EXISTS compliance     JSONB DEFAULT '{}'::jsonb,
-    ADD COLUMN IF NOT EXISTS category       TEXT,
-    ADD COLUMN IF NOT EXISTS coordinator_notes JSONB DEFAULT '[]'::jsonb,
-    ADD COLUMN IF NOT EXISTS opd_vitals     JSONB DEFAULT '{}'::jsonb,
-    ADD COLUMN IF NOT EXISTS is_walkin      BOOLEAN DEFAULT false,
-    ADD COLUMN IF NOT EXISTS age            INTEGER,
-    ADD COLUMN IF NOT EXISTS sex            TEXT,
-    ADD COLUMN IF NOT EXISTS visit_count    INTEGER DEFAULT 1,
-    ADD COLUMN IF NOT EXISTS last_visit_date DATE,
-    ADD COLUMN IF NOT EXISTS consultation_id INTEGER,
-    ADD COLUMN IF NOT EXISTS checked_in_at  TIMESTAMPTZ;
-
-  ALTER TABLE lab_results  ADD COLUMN IF NOT EXISTS appointment_id INTEGER;
-  ALTER TABLE vitals       ADD COLUMN IF NOT EXISTS appointment_id INTEGER;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS opd_medications JSONB DEFAULT '[]'::jsonb;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS opd_diagnoses JSONB DEFAULT '[]'::jsonb;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS opd_stopped_medications JSONB DEFAULT '[]'::jsonb;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS healthray_investigations JSONB DEFAULT '[]'::jsonb;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS healthray_follow_up JSONB;
-  ALTER TABLE appointments ADD COLUMN IF NOT EXISTS healthray_clinical_notes TEXT;
-  ALTER TABLE medications  ADD COLUMN IF NOT EXISTS appointment_id INTEGER;
-  ALTER TABLE medications  ADD COLUMN IF NOT EXISTS source TEXT;
-`,
-  )
-  .then(() => {
-    console.log("✅ OPD columns ready");
-    // Backfill existing OPD consultations with prescription data from documents
-    backfillOpdConsultations().catch((e) => console.log("OPD backfill:", e.message));
-    // Auto-mark completed HealthRay appointments as "seen" if not already
-    backfillHealthraySeenStatus().catch((e) => console.log("HealthRay seen backfill:", e.message));
-    // One-time patch: copy weight/waist/BP from opd_vitals into biomarkers for Labs tab
-    pool
-      .query(
-        `
-      UPDATE appointments
-      SET biomarkers = biomarkers
-        || CASE WHEN opd_vitals->>'weight' IS NOT NULL THEN jsonb_build_object('weight', (opd_vitals->>'weight')::numeric) ELSE '{}'::jsonb END
-        || CASE WHEN opd_vitals->>'waist' IS NOT NULL THEN jsonb_build_object('waist', (opd_vitals->>'waist')::numeric) ELSE '{}'::jsonb END
-        || CASE WHEN opd_vitals->>'bpSys' IS NOT NULL THEN jsonb_build_object('bpSys', (opd_vitals->>'bpSys')::numeric) ELSE '{}'::jsonb END
-        || CASE WHEN opd_vitals->>'bpDia' IS NOT NULL THEN jsonb_build_object('bpDia', (opd_vitals->>'bpDia')::numeric) ELSE '{}'::jsonb END
+async function copyVitalsToBiomarkers() {
+  const { rowCount } = await pool.query(
+    `UPDATE appointments
+        SET biomarkers = COALESCE(biomarkers, '{}'::jsonb)
+          || CASE WHEN opd_vitals->>'weight' IS NOT NULL THEN jsonb_build_object('weight', (opd_vitals->>'weight')::numeric) ELSE '{}'::jsonb END
+          || CASE WHEN opd_vitals->>'waist' IS NOT NULL THEN jsonb_build_object('waist', (opd_vitals->>'waist')::numeric) ELSE '{}'::jsonb END
+          || CASE WHEN opd_vitals->>'bpSys' IS NOT NULL THEN jsonb_build_object('bpSys', (opd_vitals->>'bpSys')::numeric) ELSE '{}'::jsonb END
+          || CASE WHEN opd_vitals->>'bpDia' IS NOT NULL THEN jsonb_build_object('bpDia', (opd_vitals->>'bpDia')::numeric) ELSE '{}'::jsonb END
       WHERE healthray_id IS NOT NULL
-        AND opd_vitals != '{}'::jsonb
-        AND (biomarkers->>'weight' IS NULL OR biomarkers->>'waist' IS NULL OR biomarkers->>'bpSys' IS NULL)
-    `,
-      )
-      .then((r) => {
-        if (r.rowCount > 0)
-          console.log(`✅ Patched ${r.rowCount} appointments: vitals → biomarkers`);
-      })
-      .catch(() => {});
-  })
-  .catch((e) => console.log("OPD migration:", e.message));
+        AND ((biomarkers->>'weight' IS NULL AND opd_vitals->>'weight' IS NOT NULL)
+          OR (biomarkers->>'waist' IS NULL AND opd_vitals->>'waist' IS NOT NULL)
+          OR (biomarkers->>'bpSys' IS NULL AND opd_vitals->>'bpSys' IS NOT NULL))`,
+  );
+  if (rowCount > 0) console.log(`✅ Patched ${rowCount} appointments: vitals → biomarkers`);
+}
+
+backfillOpdConsultations().catch((e) => console.log("OPD backfill:", e.message));
+backfillHealthraySeenStatus().catch((e) => console.log("HealthRay seen backfill:", e.message));
+copyVitalsToBiomarkers().catch((e) => console.log("Vitals to biomarkers:", e.message));
 
 async function backfillOpdConsultations() {
   // Find OPD consultations with empty con_transcript

@@ -29,17 +29,6 @@ router.param("id", blockWriteGuard);
 // instead of each kicking off its own Anthropic call.
 const inFlight = new Map();
 
-// Add cache columns if not present
-pool
-  .query(
-    `
-  ALTER TABLE appointments
-    ADD COLUMN IF NOT EXISTS ai_summary JSONB,
-    ADD COLUMN IF NOT EXISTS ai_summary_generated_at TIMESTAMPTZ
-`,
-  )
-  .catch(() => {});
-
 // ── AI brief generation (server-side, same logic as patientBrief.js) ──────────
 
 const SYSTEM_PROMPT = `You are a junior endocrinology resident giving a verbal pre-visit handoff to your senior consultant just before they walk in to see the patient. Speak the way a junior doctor actually briefs a senior — flowing clinical prose, respectful, concise.
