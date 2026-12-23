@@ -957,7 +957,7 @@ body:has(.gf.lab-room) .docmgmt-primary:hover:not(:disabled) {
     .hp-text__add,
     .optc
   ),
-body:has(.gf.lab-room) :is(.fmd, .ltd, .arv-reason, .lbl-print) {
+body:has(.gf.lab-room) :is(.fmd, .evd, .ltd, .arv-reason, .lbl-print) {
   --blu: var(--gini);
   --blu-l: var(--gini-l);
   --blu-b: var(--gini-b);

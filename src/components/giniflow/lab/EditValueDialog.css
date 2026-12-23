@@ -1,0 +1,156 @@
+.evd {
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--ink, #0f172a);
+}
+
+.evd__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.evd__who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--gini-b);
+  border-radius: 8px;
+  background: var(--gini-l);
+}
+
+.evd__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.evd__tube {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--gini-b);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--gini-d);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.evd__muted {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink3, #5a6b7f);
+}
+
+.evd__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  border: 1px solid var(--bd, #e2e8f0);
+  border-radius: 8px;
+}
+
+.evd__facts > div {
+  padding: 10px 16px;
+}
+
+.evd__facts > div + div {
+  border-left: 1px solid var(--bd, #e2e8f0);
+}
+
+.evd__facts dt,
+.evd__info dt {
+  font-size: 12px;
+  color: var(--ink3, #5a6b7f);
+}
+
+.evd__facts dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.evd__facts dd.evd__crit {
+  color: var(--red, #b91c1c);
+}
+
+.evd__field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.evd__input {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--bd2, #cbd5e1);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.evd__input:focus-within {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px var(--gini-b);
+}
+
+.evd__input:has([aria-invalid="true"]) {
+  border-color: var(--red, #b91c1c);
+}
+
+.evd__input input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.evd__unit {
+  padding: 0 12px;
+}
+
+.evd__problem {
+  font-size: 13px;
+  color: var(--red, #b91c1c);
+}
+
+.evd .arv-reason {
+  gap: 6px;
+}
+
+.evd .arv-reason textarea {
+  padding: 8px 12px;
+}
+
+.evd__info {
+  display: grid;
+  gap: 8px;
+}
+
+.evd__info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.evd__info dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.evd__info p {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--bd, #e2e8f0);
+}

@@ -165,10 +165,28 @@ export function normalizeUnit(unit) {
   return text;
 }
 
-export function unitsDiffer(fromAnalyzer, expected) {
+const CELLS_PER_UL = {
+  "/ul": 1,
+  "/mm3": 1,
+  "/cumm": 1,
+  "10x3/ul": 1e3,
+  "x103/ul": 1e3,
+  "103/ul": 1e3,
+  "thou/mm3": 1e3,
+  "10x6/ul": 1e6,
+  "x106/ul": 1e6,
+  "106/ul": 1e6,
+  "mill/mm3": 1e6,
+};
+
+export function unitsDiffer(fromAnalyzer, expected, valueFactor = 1) {
   const sent = normalizeUnit(fromAnalyzer);
   const wanted = normalizeUnit(expected);
-  return Boolean(sent && wanted && sent !== wanted);
+  if (!sent || !wanted || sent === wanted) return false;
+  const sentScale = CELLS_PER_UL[sent];
+  const wantedScale = CELLS_PER_UL[wanted];
+  if (sentScale && wantedScale) return sentScale / wantedScale !== Number(valueFactor ?? 1);
+  return true;
 }
 
 export const OVERRIDE_REASON_MAX = 300;

@@ -8,6 +8,7 @@ import {
 } from "../giniflow/labResults.js";
 import { reresolveUnmatched } from "./process.js";
 import { BLOCKING_INSTRUMENT_FLAGS, MASKED_VALUE, unitsDiffer } from "../../../shared/labBridge.js";
+import { addCalculatedTests } from "./calculated.js";
 import { lastOrderTimes } from "./orderSends.js";
 
 const MAX_TUBES = 200;
@@ -16,7 +17,8 @@ const RESULT_COLUMNS = `
   r.id, r.accession_no, r.host_code, r.value_text, r.value_numeric, r.comparator, r.unit,
   r.instrument_flag, r.range_flag, r.ref_range, r.is_critical, r.alarms, r.sample_warnings,
   r.is_rerun, r.status, r.qualitative, r.analyzer_unit, r.match_method, r.override_reason,
-  r.sample_id, r.unmatched_reason, r.measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
+  r.sample_id, r.unmatched_reason,
+  r.measured_at AT TIME ZONE 'Asia/Kolkata' AS measured_at, r.created_at, r.lab_order_id, r.lab_case_no, r.patient_id,
   r.lab_test_catalog_id, c.name AS test_name, a.name AS analyzer_name, a.model_id,
   (SELECT count(*) FROM lab_analyzer_results h
     WHERE (h.sample_id = r.sample_id OR (r.sample_id IS NULL AND h.accession_no = r.accession_no))
@@ -25,7 +27,8 @@ const RESULT_COLUMNS = `
   EXISTS (SELECT 1 FROM lab_analyzer_test_map m
            WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped,
   COALESCE((SELECT m.qualitative FROM lab_analyzer_test_map m WHERE m.id = r.map_id), FALSE)
-    AS text_allowed`;
+    AS text_allowed,
+  (SELECT m.value_factor FROM lab_analyzer_test_map m WHERE m.id = r.map_id) AS value_factor`;
 
 const noValue = (row) =>
   !String(row.value_text ?? "").trim() &&
@@ -39,7 +42,7 @@ export const blockedReason = (row) => {
   if (BLOCKING_INSTRUMENT_FLAGS.includes(row.instrument_flag)) {
     return "The analyzer reported an error on this result — rerun the tube or reject it";
   }
-  if (unitsDiffer(row.analyzer_unit, row.unit)) {
+  if (unitsDiffer(row.analyzer_unit, row.unit, row.value_factor)) {
     return `The analyzer sent the unit ${row.analyzer_unit} but the code list says ${row.unit} — check the code list before verifying`;
   }
   return null;
@@ -114,6 +117,7 @@ export async function pendingReview({ analyzerId = null } = {}, db = pool) {
         firstReceivedAt: row.created_at,
         warnings: [],
         results: [],
+        calculated: [],
       });
     }
     const tube = tubes.get(key);
@@ -124,7 +128,7 @@ export async function pendingReview({ analyzerId = null } = {}, db = pool) {
   }
   const list = [...tubes.values()];
   return {
-    tubes: list.slice(0, MAX_TUBES),
+    tubes: await addCalculatedTests(list.slice(0, MAX_TUBES), db),
     total: list.length,
     counts: {
       pending: rows.filter((r) => r.status === "pending").length,
@@ -160,8 +164,9 @@ async function caseNoFor(patientCaseNo, db) {
 
 async function loadPending(ids, overrideReason, db) {
   const { rows } = await db.query(
-    `SELECT r.*, c.name AS test_name FROM lab_analyzer_results r
+    `SELECT r.*, c.name AS test_name, m.value_factor FROM lab_analyzer_results r
        JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+       LEFT JOIN lab_analyzer_test_map m ON m.id = r.map_id
       WHERE r.id = ANY($1::bigint[])`,
     [ids],
   );
@@ -311,7 +316,8 @@ export async function resultHistory(id, db = pool) {
 export async function qcResults({ analyzerId = null, date }, db = pool) {
   const { rows } = await db.query(
     `SELECT q.id, q.control_name, q.host_code, q.value_text, q.value_numeric, q.comparator, q.unit,
-            q.instrument_flag, q.alarms, q.measured_at, q.created_at, a.name AS analyzer_name,
+            q.instrument_flag, q.alarms,
+            q.measured_at AT TIME ZONE 'Asia/Kolkata' AS measured_at, q.created_at, a.name AS analyzer_name,
             c.name AS test_name
        FROM lab_analyzer_qc_results q
        JOIN lab_analyzers a ON a.id = q.analyzer_id

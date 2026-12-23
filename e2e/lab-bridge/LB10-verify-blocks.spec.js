@@ -247,4 +247,104 @@ test.describe.serial("LB10 values that must not be verified blindly", () => {
     );
     expect(after.qcToday).toBe(1);
   });
+
+  test("4. a cell count in another unit is accepted only when the multiplier fits", async () => {
+    const model = (await one(`SELECT id FROM lab_analyzer_models WHERE code = 'cobas-c311'`)).id;
+    const addTest = async (name, unit, formula = null) =>
+      (
+        await one(
+          `INSERT INTO lab_test_catalog (name, unit, input_type, formula)
+           VALUES ($1, $2, 'numeric', $3) RETURNING id`,
+          [name, unit, formula],
+        )
+      ).id;
+    const addReport = async (name, testIds) => {
+      const { id } = await one(`INSERT INTO lab_report_catalog (name) VALUES ($1) RETURNING id`, [
+        name,
+      ]);
+      for (const testId of testIds) {
+        await query(`INSERT INTO lab_report_tests (report_id, test_id) VALUES ($1, $2)`, [
+          id,
+          testId,
+        ]);
+      }
+      await query(
+        `INSERT INTO lab_report_sample_types SELECT $1, id FROM lab_sample_types WHERE suffix = 'S'`,
+        [id],
+      );
+    };
+    const tlc = await addTest("LB10 TLC", "/mm3");
+    const neut = await addTest("LB10 Neutrophil", "%");
+    const lymph = await addTest("LB10 Lymphocyte", "%");
+    const total = await addTest("LB10 DLC 100", null, `#${neut} + #${lymph}`);
+    await addReport("LB10 CBC", [tlc, neut, lymph, total]);
+    for (const [code, testId, unit, factor] of [
+      ["9101", tlc, "/mm3", 1],
+      ["9102", neut, "%", 1],
+      ["9103", lymph, "%", 1],
+    ]) {
+      await query(
+        `INSERT INTO lab_analyzer_test_map
+           (model_id, host_code, lab_test_catalog_id, unit, value_factor, notes)
+         VALUES ($1, $2, $3, $4, $5, 'LB10')`,
+        [model, code, testId, unit, factor],
+      );
+    }
+    const second = await patient("LB10 Count", "P_991002");
+    ids.countPatient = second.id;
+    ids.countOrder = await order(second.visit, ["LB10 CBC", "LB10 Glucose"]);
+    await query(`UPDATE giniflow_lab_orders SET sample_status = 'sample_received' WHERE id = $1`, [
+      ids.countOrder,
+    ]);
+    const send = () =>
+      upload("P_991002-S", [
+        ["9101", "5.58", { unit: "10*3/uL" }],
+        ["9102", "60.5", { unit: "%" }],
+        ["9103", "39.5", { unit: "%" }],
+      ]);
+    const count = async () =>
+      (await tubeFor("P_991002-S")).results.find((r) => r.testName === "LB10 TLC");
+
+    await send();
+    expect((await count()).blocked).toMatch(/sent the unit 10\*3\/uL/);
+
+    await query(
+      `UPDATE lab_analyzer_test_map SET value_factor = 1000 WHERE notes = 'LB10' AND host_code = '9101'`,
+    );
+    await send();
+    const fixed = await count();
+    expect(fixed.blocked).toBeNull();
+    expect(Number(fixed.value)).toBe(5580);
+  });
+
+  test("5. a formula is worked out when its own test is complete, and again after a rerun", async () => {
+    const verifyAll = async () => {
+      const tube = await tubeFor("P_991002-S");
+      return review("lab_admin", "post", "/verify", { ids: tube.results.map((r) => r.id) });
+    };
+    const savedValues = async () =>
+      Object.fromEntries(
+        (
+          await query(
+            `SELECT test_name, result::float AS result FROM lab_results WHERE patient_id = $1`,
+            [ids.countPatient],
+          )
+        ).rows.map((r) => [r.test_name, r.result]),
+      );
+    const tube = await tubeFor("P_991002-S");
+    const partial = await review("lab_admin", "post", "/verify", {
+      ids: tube.results.filter((r) => r.testName !== "LB10 Lymphocyte").map((r) => r.id),
+    });
+    expect(partial.status).toBe(200);
+    expect(await savedValues()).toEqual({ "LB10 TLC": 5580, "LB10 Neutrophil": 60.5 });
+
+    const done = await verifyAll();
+    expect(done.status).toBe(200);
+    expect(done.body.completed).toEqual([]);
+    expect((await savedValues())["LB10 DLC 100"]).toBe(100);
+
+    await upload("P_991002-S", [["9102", "58.5", { unit: "%", rerun: true }]]);
+    expect((await verifyAll()).status).toBe(200);
+    expect((await savedValues())["LB10 DLC 100"]).toBe(98);
+  });
 });
