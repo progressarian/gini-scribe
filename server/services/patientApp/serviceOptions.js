@@ -1,6 +1,8 @@
 // What the patient picks inside a "Request booking" service in the app: the
 // exact X-ray or machine test, an MRI/CT type, a physio session or package,
-// the kind of home care. Staff manage the list at /settings/app.
+// the kind of home care, the doctor to consult. Staff manage the list at
+// /settings/app. For "doctor" the groups are departments and the options inside
+// them are the doctors, so a request reads "Diabetes · Dr. Beant Kaur".
 // In-house tests (X-ray, machine tests) link to a billing master item. Staff can
 // give one its own app price; without it the app shows the master's rate for the
 // patient's category, the same way the app's lab bill does. Everything else
@@ -9,7 +11,7 @@ import pool from "../../config/db.js";
 import { itemRates } from "../billing/priceLine.js";
 import { patientCategory } from "./labPricing.js";
 
-export const OPTION_SERVICES = ["xray", "mri", "ct", "machine", "physio", "homecare"];
+export const OPTION_SERVICES = ["xray", "mri", "ct", "machine", "physio", "homecare", "doctor"];
 // In-house tests: every option must be a billing master item.
 export const MASTER_SERVICES = ["xray", "machine"];
 
@@ -106,6 +108,10 @@ async function check(next, id, db) {
 
 const duplicate = (e) => {
   if (e.code === "23505") throw fail(409, "That test is already in the list");
+  // The doctor list needs 2027-03-26_app_consult_doctors.sql; before it runs the
+  // table's check still refuses the "doctor" service.
+  if (e.constraint === "app_service_options_service_id_check")
+    throw fail(409, "Doctors are not switched on yet: the database update has not run.");
   if (e.constraint === "app_service_options_one_price")
     throw fail(
       409,

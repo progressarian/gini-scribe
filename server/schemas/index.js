@@ -2650,6 +2650,9 @@ export const appOfferCreateSchema = z.strictObject({
 });
 export const appOfferUpdateSchema = z.strictObject(appOfferFields).partial();
 
+// Kept in step with OPTION_SERVICES in services/patientApp/serviceOptions.js.
+const APP_OPTION_SERVICES = ["xray", "mri", "ct", "machine", "physio", "homecare", "doctor"];
+
 const appServiceOptionFields = {
   parent_id: z.number().int().positive().nullish(),
   name: z.string().trim().min(1, "Give the option a name").max(120),
@@ -2664,13 +2667,13 @@ const appServiceOptionFields = {
 
 export const appServiceOptionCreateSchema = z.strictObject({
   ...appServiceOptionFields,
-  service_id: z.enum(["xray", "mri", "ct", "machine", "physio", "homecare"]),
+  service_id: z.enum(APP_OPTION_SERVICES),
   plan: appServiceOptionFields.plan.default("single"),
   sort_order: appServiceOptionFields.sort_order.optional(),
   is_active: appServiceOptionFields.is_active.default(false),
 });
 export const appServiceOptionOrderSchema = z.strictObject({
-  service_id: z.enum(["xray", "mri", "ct", "machine", "physio", "homecare"]),
+  service_id: z.enum(APP_OPTION_SERVICES),
   parent_id: z.number().int().positive().nullish(),
   ids: z.array(z.number().int().positive()).min(1).max(500),
 });

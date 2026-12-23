@@ -18,7 +18,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // The services the app offers through this flow, keyed by the app's ids. The
 // name is taken from here, never from the app, so what staff read is fixed.
 // Blood tests and medicine refills have their own flows and are not listed.
+// "doctor" is what the app sends now: the patient picks the department and the
+// doctor as an option (see serviceOptions.js), so one id covers every specialty.
+// The six specialty ids below it stay for app versions from before that.
 export const SERVICES = {
+  doctor: { name: "Doctor consultation", category: "doctor" },
   diabetes: { name: "Diabetes doctor", category: "doctor" },
   physician: { name: "Physician", category: "doctor" },
   cardiology: { name: "Heart doctor", category: "doctor" },
@@ -264,7 +268,8 @@ const STAFF_SQL = `
      AND ($3::text IS NULL
           OR p.name ILIKE '%' || $3 || '%'
           OR p.file_no ILIKE '%' || $3 || '%'
-          OR p.phone ILIKE '%' || $3 || '%')
+          OR p.phone ILIKE '%' || $3 || '%'
+          OR r.option_name ILIKE '%' || $3 || '%')
      AND ($5::text IS NULL OR r.category = $5)
      AND ($6::text IS NULL OR r.plan = $6)
      AND ($7::date IS NULL OR r.requested_date >= $7::date)

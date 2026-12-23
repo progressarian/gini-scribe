@@ -69,7 +69,9 @@ export default function AppServiceOptionForm({ service, option, parentId, groups
   const busy = create.isPending || update.isPending;
   const id = useId();
   const isGroup = grouped && form.plan === "group";
-  const plans = grouped ? ["group", "single", "package"] : ["single", "package"];
+  const plans = (grouped ? ["group", "single", "package"] : ["single", "package"]).filter(
+    (p) => p !== "package" || service.packages !== false,
+  );
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -162,8 +164,8 @@ export default function AppServiceOptionForm({ service, option, parentId, groups
                   onChange={set("plan")}
                 />
                 <span>
-                  <strong>{PLAN_LABEL[p]}</strong>
-                  <small>{PLAN_HINT[p]}</small>
+                  <strong>{service.planLabels?.[p] ?? PLAN_LABEL[p]}</strong>
+                  <small>{service.planHints?.[p] ?? PLAN_HINT[p]}</small>
                 </span>
               </label>
             ))}

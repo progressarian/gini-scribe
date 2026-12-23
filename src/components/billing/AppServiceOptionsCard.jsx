@@ -15,7 +15,22 @@ import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf, rupees } from "./format";
 
+// A service may rename the plan types for its own list (planLabels, planHints)
+// and drop packages (packages: false). "doctor" uses both: its groups are
+// departments and its options are doctors, booked for one day.
 export const APP_SERVICES = {
+  doctor: {
+    id: "doctor",
+    label: "Doctors",
+    grouped: true,
+    packages: false,
+    addLabel: "Add department or doctor",
+    planLabels: { group: "Department", single: "Doctor" },
+    planHints: { group: "Holds its doctors", single: "Patient asks for this doctor" },
+    namePlaceholder: "e.g. Dr. Beant Kaur",
+    about:
+      "Consult a doctor in the app. Departments hold their doctors; the patient picks a department, then the doctor, and the request on Desk requests names that doctor. Put the qualification in Details. Price is optional.",
+  },
   xray: {
     id: "xray",
     label: "X-ray",
@@ -157,7 +172,7 @@ function OptionRow({ service, option, child, hiddenByGroup, kids = [], drag, onE
             `Group · ${kids.length} ${kids.length === 1 ? "option" : "options"}`
           ) : (
             <span className={`bill-status app-plan--${option.plan}`}>
-              {PLAN_LABEL[option.plan]}
+              {service.planLabels?.[option.plan] ?? PLAN_LABEL[option.plan]}
               {option.plan === "package" && option.sessions ? ` · ${option.sessions} sessions` : ""}
             </span>
           )}
@@ -339,11 +354,9 @@ export default function AppServiceOptionsCard({ serviceId }) {
     if (message) toast(message, "success");
   };
   const typeColumn = !service.inHouse && service.plans !== false;
-  const addLabel = service.inHouse
-    ? "Add test"
-    : service.grouped
-      ? "Add group or option"
-      : "Add option";
+  const addLabel =
+    service.addLabel ??
+    (service.inHouse ? "Add test" : service.grouped ? "Add group or option" : "Add option");
 
   return (
     <>

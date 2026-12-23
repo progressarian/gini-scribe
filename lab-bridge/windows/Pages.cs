@@ -430,8 +430,19 @@ namespace GiniLabBridge
 
         public IEnumerable<KeyValuePair<string, string>> NetworkPorts()
         {
-            return machines.Where(m => m.Transport == "tcp-server")
-                .Select(m => new KeyValuePair<string, string>(m.Field("port").Entered, "Network port " + m.Field("port").Entered + " (" + m.Name + ")"));
+            return machines.Where(m => m.Transport == "tcp-server" && IsNetworkPort(m.Field("port").Entered))
+                .Select(m => new KeyValuePair<string, string>(m.Field("port").Entered, NetworkLabel(m.Field("port").Entered, m.Name)));
+        }
+
+        public static bool IsNetworkPort(string port)
+        {
+            int number;
+            return int.TryParse(port, out number) && number > 0 && number <= 65535;
+        }
+
+        public static string NetworkLabel(string port, string machine)
+        {
+            return "Network port " + port + (machine == "" ? "" : " (" + machine + ")");
         }
     }
 
@@ -466,24 +477,16 @@ namespace GiniLabBridge
             var key = item["key"].ToString();
             var label = item["label"].ToString();
             var isSwitch = item["type"].ToString() == "boolean";
-            var row = new Row(12).Fill(Ui.Heading(label, item["help"].ToString(), Theme.Body));
-            Control input;
-            string note;
-            if (isSwitch)
-            {
-                input = new Toggle(label);
-                row.Fixed(input, 110);
-                note = "Default " + ((bool)item["default"] ? "on" : "off");
-            }
-            else
-            {
-                input = new NumberInput { Minimum = Convert.ToDecimal(item["min"]), Maximum = Convert.ToDecimal(item["max"]) };
-                row.Fixed(new InputFrame(input, label), 110);
-                note = item["unit"] + "  •  default " + item["default"] + "  •  " + item["min"] + " to " + item["max"];
-            }
+            var note = isSwitch
+                ? "Default " + ((bool)item["default"] ? "on" : "off")
+                : "Default " + item["default"] + "  •  " + item["min"] + " to " + item["max"];
+            var input = isSwitch ? (Control)new Toggle(label) : new NumberInput(label, Convert.ToInt32(item["min"]), Convert.ToInt32(item["max"]));
             defaults[key] = item["default"];
             inputs[key] = input;
-            return row.Fixed(new Txt(note, Theme.Small, Theme.Quiet), 250);
+            return new Row(12)
+                .Fill(new Stack(1, Ui.Heading(label, item["help"].ToString(), Theme.Body), new Txt(note, Theme.Small, Theme.Quiet)))
+                .Fixed(input, 104)
+                .Fixed(new Txt(isSwitch ? "" : item["unit"].ToString(), Theme.Body, Theme.Quiet) { TextAlign = ContentAlignment.MiddleLeft }, 64);
         }
 
         void Fill(IDictionary<string, object> values)
@@ -497,8 +500,7 @@ namespace GiniLabBridge
                     toggle.Checked = Convert.ToBoolean(value);
                     continue;
                 }
-                var number = (NumericUpDown)inputs[key];
-                number.Value = Math.Min(number.Maximum, Math.Max(number.Minimum, Convert.ToDecimal(value)));
+                ((NumberInput)inputs[key]).Value = Convert.ToInt32(value);
             }
         }
 
@@ -509,7 +511,7 @@ namespace GiniLabBridge
             foreach (var key in inputs.Keys)
             {
                 var toggle = inputs[key] as Toggle;
-                var value = toggle != null ? (object)toggle.Checked : (int)((NumericUpDown)inputs[key]).Value;
+                var value = toggle != null ? (object)toggle.Checked : ((NumberInput)inputs[key]).Value;
                 if (!value.Equals(defaults[key])) values[key] = value;
             }
             return values;

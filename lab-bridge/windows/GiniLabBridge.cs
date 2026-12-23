@@ -485,9 +485,15 @@ namespace GiniLabBridge
             await Working("Looking for COM ports…", async delegate
             {
                 var found = await Task.Run(() => bridge.Ports());
+                var network = machines.NetworkPorts().ToList();
                 ports.Clear();
                 foreach (var port in found) ports.Put(port.Key, port.Value, chosen.Contains(port.Key));
-                foreach (var missing in chosen.Where(p => found.All(f => f.Key != p))) ports.Put(missing, missing, true, true);
+                foreach (var port in network) ports.Put(port.Key, port.Value, chosen.Contains(port.Key));
+                foreach (var absent in chosen.Where(p => found.All(f => f.Key != p) && network.All(n => n.Key != p)))
+                {
+                    var listening = MachinesPage.IsNetworkPort(absent);
+                    ports.Put(absent, listening ? MachinesPage.NetworkLabel(absent, "") : absent, true, !listening);
+                }
                 Say(found.Count == 0 ? "No COM ports found. Plug in the new adapter, then press Refresh ports." : "", Theme.Quiet);
             }, ports.Rescan);
         }

@@ -914,6 +914,8 @@ namespace GiniLabBridge
     class InputFrame : Panel, IFit
     {
         readonly Control input;
+        protected Control Input { get { return input; } }
+        protected virtual int Trailing { get { return 0; } }
 
         public InputFrame(Control input, string name)
         {
@@ -933,7 +935,7 @@ namespace GiniLabBridge
         public int Fit(int width)
         {
             var height = Theme.Px(38);
-            input.SetBounds(Theme.Px(10), (height - input.Height) / 2, width - Theme.Px(16), input.Height);
+            input.SetBounds(Theme.Px(10), (height - input.Height) / 2, width - Theme.Px(16) - Trailing, input.Height);
             return height;
         }
 
@@ -959,10 +961,143 @@ namespace GiniLabBridge
         }
     }
 
-    class NumberInput : NumericUpDown
+    class NumberInput : InputFrame
     {
-        public NumberInput() { BorderStyle = BorderStyle.None; }
-        protected override void OnMouseWheel(MouseEventArgs e) { Page.PassWheel(this, e); }
+        readonly TextBox box;
+        readonly System.Windows.Forms.Timer repeat = new System.Windows.Forms.Timer();
+        readonly int minimum;
+        readonly int maximum;
+        int value;
+        int hover;
+        int held;
+
+        public NumberInput(string name, int minimum, int maximum) : base(new TextBox { BorderStyle = BorderStyle.None, MaxLength = 9 }, name)
+        {
+            this.minimum = minimum;
+            this.maximum = maximum;
+            value = minimum;
+            box = (TextBox)Input;
+            box.KeyPress += delegate(object sender, KeyPressEventArgs e) { e.Handled = !char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar); };
+            box.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down) return;
+                Step(e.KeyCode == Keys.Up ? 1 : -1);
+                e.Handled = true;
+            };
+            box.Leave += delegate { Value = Typed; };
+            box.TextChanged += delegate { Invalidate(); };
+            repeat.Tick += delegate
+            {
+                repeat.Interval = 60;
+                Step(held);
+            };
+        }
+
+        protected override int Trailing { get { return Theme.Px(28); } }
+
+        int Typed
+        {
+            get
+            {
+                int typed;
+                return int.TryParse(box.Text, out typed) ? Math.Min(maximum, Math.Max(minimum, typed)) : value;
+            }
+        }
+
+        public int Value
+        {
+            get { return Typed; }
+            set
+            {
+                this.value = Math.Min(maximum, Math.Max(minimum, value));
+                box.Text = this.value.ToString();
+                Invalidate();
+            }
+        }
+
+        void Step(int direction)
+        {
+            Value = Typed + direction;
+            box.SelectionStart = box.TextLength;
+        }
+
+        int Zone(Point at)
+        {
+            if (at.X < Width - Trailing) return 0;
+            return at.Y < Height / 2 ? 1 : -1;
+        }
+
+        void Hover(int zone)
+        {
+            if (hover == zone) return;
+            hover = zone;
+            Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            held = Zone(e.Location);
+            if (held == 0 || e.Button != MouseButtons.Left) return;
+            Step(held);
+            repeat.Interval = 400;
+            repeat.Start();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            repeat.Stop();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Hover(Zone(e.Location));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            repeat.Stop();
+            Hover(0);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var left = Width - Trailing;
+            using (var line = new Pen(Theme.Line)) e.Graphics.DrawLine(line, left, Theme.Px(7), left, Height - Theme.Px(7));
+            Arrow(e.Graphics, 1, Typed < maximum);
+            Arrow(e.Graphics, -1, Typed > minimum);
+        }
+
+        void Arrow(Graphics graphics, int direction, bool usable)
+        {
+            var half = Height / 2f;
+            var top = direction == 1 ? 0 : half;
+            var inset = Theme.Px(4);
+            if (usable && hover == direction)
+            {
+                using (var path = Theme.Round(new RectangleF(Width - Trailing + inset, top + (direction == 1 ? inset : 1), Trailing - inset * 2, half - inset - 1), Theme.Px(4)))
+                using (var fill = new SolidBrush(Theme.IndigoSoft)) graphics.FillPath(fill, path);
+            }
+            var x = Width - Trailing / 2f;
+            var y = top + half / 2f + (direction == 1 ? Theme.Px(2) : -Theme.Px(2));
+            var reach = Theme.Px(4);
+            var rise = Theme.Px(2) * direction;
+            using (var pen = new Pen(!usable ? Theme.LineStrong : hover == direction ? Theme.Indigo : Theme.Quiet, Math.Max(1.5f, Theme.Px(3) / 2f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                graphics.DrawLines(pen, new[] { new PointF(x - reach, y + rise), new PointF(x, y - rise), new PointF(x + reach, y + rise) });
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) repeat.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     class ChoiceInput : ComboBox
