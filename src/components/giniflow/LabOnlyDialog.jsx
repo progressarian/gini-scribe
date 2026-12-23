@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useChangeToLabOnly } from "../../queries/hooks/useGiniflowJourney";
-import AppDialog from "../billing/AppDialog";
+import ConfirmModal from "../ui/ConfirmModal";
 import { requestErrorOf } from "../billing/format";
 
 const refundNote = (bills) =>
@@ -15,8 +15,7 @@ export default function LabOnlyDialog({ arrival, onClose, onNote }) {
   const change = useChangeToLabOnly();
   const [error, setError] = useState("");
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     setError("");
     try {
       onNote(labOnlyNote(arrival.name, await change.mutateAsync(arrival.visitId)));
@@ -27,24 +26,35 @@ export default function LabOnlyDialog({ arrival, onClose, onNote }) {
   };
 
   return (
-    <AppDialog
+    <ConfirmModal
+      open
       title="Change this visit to lab only?"
-      subtitle={[arrival.name, arrival.fileNo, arrival.statusLabel].filter(Boolean).join(" · ")}
-      error={error}
+      variant="brand"
+      confirmLabel={change.isPending ? "Changing…" : "Change to lab only"}
       busy={change.isPending}
-      submitLabel="Change to lab only"
-      onSubmit={submit}
-      onClose={onClose}
-    >
-      <ul>
-        <li>
-          {arrival.assignedDoctorName
-            ? `They leave ${arrival.assignedDoctorName}'s queue and every consultation station.`
-            : "They leave every consultation station."}
-        </li>
-        <li>The lab stops are added, and tests already paid for go to the lab.</li>
-        <li>Any consultation fee on a draft bill is removed.</li>
-      </ul>
-    </AppDialog>
+      error={error || null}
+      onConfirm={submit}
+      onCancel={() => {
+        if (!change.isPending) onClose();
+      }}
+      message={
+        <>
+          <p style={{ margin: "0 0 8px" }}>
+            <strong>
+              {[arrival.name, arrival.fileNo, arrival.statusLabel].filter(Boolean).join(" · ")}
+            </strong>
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            <li>
+              {arrival.assignedDoctorName
+                ? `They leave ${arrival.assignedDoctorName}'s queue and every consultation station.`
+                : "They leave every consultation station."}
+            </li>
+            <li>The lab stops are added, and tests already paid for go to the lab.</li>
+            <li>Any consultation fee on a draft bill is removed.</li>
+          </ul>
+        </>
+      }
+    />
   );
 }

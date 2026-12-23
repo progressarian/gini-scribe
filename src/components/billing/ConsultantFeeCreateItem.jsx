@@ -5,19 +5,21 @@ import { FOLLOW_UP_WINDOW_MAX_DAYS } from "../../../shared/billingVocab";
 import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import InfoTip from "../ui/InfoTip.jsx";
 
 function Field({ label, className = "", hint, children }) {
   const id = useId();
-  const hintId = `${id}-hint`;
   return (
     <div className={`fset__field ${className}`.trim()}>
-      <label htmlFor={id}>{label}</label>
-      {cloneElement(children, { id, "aria-describedby": hint ? hintId : undefined })}
       {hint ? (
-        <p id={hintId} className="fset__hint">
-          {hint}
-        </p>
-      ) : null}
+        <div className="info-tip-row">
+          <label htmlFor={id}>{label}</label>
+          <InfoTip label={label}>{hint}</InfoTip>
+        </div>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
+      {cloneElement(children, { id })}
     </div>
   );
 }
@@ -114,10 +116,12 @@ export default function ConsultantFeeCreateItem({ doctor, onClose, onCreated }) 
           onClick={(e) => e.stopPropagation()}
           onSubmit={submit}
         >
-          <h2 id={titleId} className="bill-dialog__title">
-            {title}
-          </h2>
-          <p className="fset__cardsub">{intro}</p>
+          <div className="info-tip-row">
+            <h2 id={titleId} className="bill-dialog__title">
+              {title}
+            </h2>
+            <InfoTip label="this fee">{intro}</InfoTip>
+          </div>
           {doctor.window ? (
             <div className="bill-form">
               <Field

@@ -46,13 +46,13 @@
 }
 
 .secset__link:focus-visible {
-  outline: 2px solid #009e8c;
+  outline: 2px solid var(--ftl, #009e8c);
   outline-offset: 1px;
 }
 
 .secset__link--on {
-  background: #e6f6f4;
-  color: #007a6c;
+  background: var(--ftll, #e6f6f4);
+  color: color-mix(in srgb, var(--ftl, #009e8c) 82%, black);
 }
 
 .secset__main {

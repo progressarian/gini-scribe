@@ -34,6 +34,91 @@
   color: #009e8c;
   border-bottom-color: #009e8c;
 }
+.set > .set__tabs {
+  gap: 2px;
+  margin-bottom: 20px;
+  border-bottom-color: #e5e9f0;
+}
+.set > .set__tabs .set__tab {
+  padding: 10px 14px;
+  border-radius: 8px 8px 0 0;
+  transition:
+    color 150ms ease,
+    background 150ms ease;
+}
+.set > .set__tabs .set__tab:hover {
+  background: #f8fafc;
+}
+.set > .set__tabs .set__tab--on {
+  color: var(--gini);
+  border-bottom-color: var(--gini);
+}
+.set > .set__tabs .set__tab:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: -2px;
+}
+body:has(.set) {
+  --dd-accent: var(--gini);
+  --dd-accent-d: var(--gini-d);
+}
+.set,
+.set .flow-root,
+.set .fset.bill-ui,
+body:has(.set) .bill-dialog-layer {
+  --ftl: var(--gini);
+  --ftll: var(--gini-l);
+  --ui-accent: var(--gini);
+  --ui-accent-soft: var(--gini-l);
+  --ui-ring: color-mix(in srgb, var(--gini) 18%, transparent);
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+}
+.set .docmgmt,
+.set .docmgmt-modal-bg,
+body:has(.set) .docmgmt-modal-bg,
+body:has(.set) .docmgmt-confirmbody {
+  --dm-primary: var(--gini);
+  --dm-primary-hover: var(--gini-d);
+  --dm-primary-soft: var(--gini-l);
+  --dm-primary-line: var(--gini-b);
+  --dm-primary-ink: var(--gini-d);
+}
+.set input[type="radio"],
+.set input[type="checkbox"] {
+  accent-color: var(--gini);
+}
+.set .flow-btn-primary:hover:not(:disabled) {
+  border-color: var(--gini-d);
+  background: var(--gini-d);
+  color: #fff;
+}
+.set .flow-btn-primary:disabled {
+  border-color: #cbd5e1;
+  background: #eef1f5;
+  color: #566274;
+  opacity: 1;
+}
+body:has(.set) .sbox__input:focus {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 16%, transparent);
+}
+body:has(.set) .fpop__btn--on {
+  border-color: var(--gini);
+  color: var(--gini-d);
+}
+body:has(.set) .fpop__badge,
+body:has(.set) .fpop__apply {
+  background: var(--gini);
+}
+@media (prefers-reduced-motion: reduce) {
+  .set > .set__tabs .set__tab {
+    transition: none;
+  }
+}
 
 .set__tab-badge {
   display: inline-block;

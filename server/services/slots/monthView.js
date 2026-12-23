@@ -1,5 +1,5 @@
 import pool from "../../config/db.js";
-import { overLimitFor } from "../../../shared/slotCapacity.js";
+import { overLimitFor, PATIENT_TYPES } from "../../../shared/slotCapacity.js";
 import { daysAcrossDates, resolveDoctor } from "../availability.js";
 import { addDays, assertRange } from "../giniflow/dailyLimits.js";
 import { patientTypeFor } from "./capacityGuard.js";
@@ -9,7 +9,7 @@ const sum = (values) => values.reduce((total, n) => total + n, 0);
 
 const placesOf = (slot) => {
   if (slot.capacity != null) return { total: slot.capacity, booked: slot.booked || 0 };
-  const limited = Object.entries(slot.caps || {}).filter(([, cap]) => cap != null);
+  const limited = PATIENT_TYPES.map((t) => [t, slot.caps?.[t]]).filter(([, cap]) => cap != null);
   if (!limited.length) return { total: null, booked: slot.booked || 0 };
   return {
     total: sum(limited.map(([, cap]) => cap)),

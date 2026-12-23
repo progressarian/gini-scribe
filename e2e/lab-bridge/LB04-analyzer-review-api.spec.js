@@ -215,6 +215,33 @@ test.describe.serial("LB04 analyzer results: review, verify into the record, rej
     ids.results = Object.fromEntries(tube.results.map((r) => [r.testName, r.id]));
   });
 
+  test("1b. a waiting value can be corrected with a reason, and the change is kept", async () => {
+    const id = ids.results["LB04 TSH"];
+    const edit = (value, was, reason = "Analyzer screen shows this", role = "lab_admin") =>
+      review(role, "post", `/results/${id}/value`, { value, was, reason });
+    expect((await edit("6.2", "5.10", "")).status).toBe(400);
+    expect((await edit("6.2.1", "5.10")).status).toBe(400);
+    expect((await edit("5.10", "5.10")).status).toBe(400);
+    expect((await edit("6.2", "9.9")).status).toBe(409);
+    expect((await edit("6.2", "5.10", "Not allowed", "reception")).status).toBe(403);
+    expect((await edit("1.5", "5.10")).body).toMatchObject({ value: "1.5", flag: "N" });
+    const tube = await pendingFor(ids.accession);
+    const row = tube.results.find((r) => r.id === id);
+    expect(row).toMatchObject({ value: "1.5", flag: "N", status: "pending" });
+    expect(tube.warnings).toContain(
+      "Changed by hand: LB04 TSH 5.10 → 1.5 (Analyzer screen shows this)",
+    );
+    const audit = await one(
+      `SELECT before->>'value_text' AS before, after->>'reason' AS reason, actor_id
+         FROM lab_catalog_audit WHERE entity = 'analyzer_result' AND entity_id = $1
+          AND action = 'edit_value' ORDER BY id DESC LIMIT 1`,
+      [String(id)],
+    );
+    expect(audit).toMatchObject({ before: "5.10", reason: "Analyzer screen shows this" });
+    expect(audit.actor_id).not.toBeNull();
+    expect((await edit("5.10", "1.5")).body).toMatchObject({ value: "5.10", flag: "H" });
+  });
+
   test("2. verifying writes the patient's lab record through the normal lab entry rules", async () => {
     const { status, body } = await review("lab_admin", "post", "/verify", {
       ids: [ids.results["LB04 TSH"], ids.results["LB04 T4"]],
@@ -239,6 +266,15 @@ test.describe.serial("LB04 analyzer results: review, verify into the record, rej
     ]);
     expect(
       (await review("lab_admin", "post", "/verify", { ids: [ids.results["LB04 TSH"]] })).status,
+    ).toBe(409);
+    expect(
+      (
+        await review("lab_admin", "post", `/results/${ids.results["LB04 TSH"]}/value`, {
+          value: "7",
+          was: "5.10",
+          reason: "Too late",
+        })
+      ).status,
     ).toBe(409);
   });
 

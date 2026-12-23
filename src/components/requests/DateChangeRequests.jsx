@@ -279,7 +279,7 @@ export default function DateChangeRequests({ only = null }) {
 
       <ConfirmModal
         open={!!confirming}
-        variant="primary"
+        variant="brand"
         title={confirming ? `Move ${confirming.patient_name}'s home collection?` : ""}
         message={
           confirming && (

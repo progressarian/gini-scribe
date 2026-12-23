@@ -10,8 +10,8 @@
 }
 
 .patient-dialog {
-  --pd-accent: var(--ftl);
-  --pd-accent-soft: var(--ftll);
+  --pd-accent: var(--gini);
+  --pd-accent-soft: color-mix(in srgb, var(--gini) 9%, white);
   --pd-ink: #0f172a;
   --pd-ink-2: #334155;
   --pd-muted: #64748b;
@@ -219,7 +219,7 @@
 .patient-dialog .doc-dd__btn:focus-visible {
   outline: none;
   border-color: var(--pd-accent);
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pd-accent) 18%, transparent);
 }
 
 .patient-dialog .flow-field input[aria-invalid="true"],
@@ -438,7 +438,7 @@
 }
 
 .patient-dialog__btn--primary:hover:not(:disabled) {
-  background: #00897a;
+  background: var(--gini-d);
 }
 
 .patient-dialog__btn--ghost {
@@ -456,4 +456,16 @@
   padding: 32px 0;
   text-align: center;
   color: var(--pd-muted);
+}
+
+.patient-dialog .refsrc__input:focus {
+  border-color: var(--pd-accent);
+}
+.patient-dialog .refsrc__link,
+.patient-dialog .refsrc__picked-name {
+  color: var(--pd-accent);
+}
+.patient-dialog .refsrc__picked {
+  background: var(--pd-accent-soft);
+  border-color: color-mix(in srgb, var(--pd-accent) 35%, white);
 }

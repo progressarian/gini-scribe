@@ -8,6 +8,7 @@ import { codeTyped, moneyTyped, requestErrorOf } from "./format";
 import { cellSummary, visitLabel, whoOf } from "./consultantFeeText";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import Dropdown from "../ui/Dropdown.jsx";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const TYPED = { fee: moneyTyped, patient_value: moneyTyped, bill_code: codeTyped };
@@ -25,7 +26,9 @@ function Field({ label, className = "", children }) {
   const id = useId();
   return (
     <div className={`fset__field ${className}`.trim()}>
-      <label htmlFor={id}>{label}</label>
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
       {cloneElement(children, { id })}
     </div>
   );
@@ -82,6 +85,7 @@ export default function ConsultantFeeEditor({ target, parentLabel, today, date, 
   const who = `${whoOf(row)} (${visitLabel(row)})`;
   const set = (key) => (e) =>
     setForm({ ...form, [key]: TYPED[key] ? TYPED[key](e.target.value) : e.target.value });
+  const pick = (key) => (value) => setForm({ ...form, [key]: value });
   const hasOwn = Boolean(cell.own || cell.own_rule);
   const takesValue = TAKES_VALUE.includes(form.patient_pays);
   const hasRest = form.patient_pays && form.patient_pays !== "full";
@@ -150,18 +154,14 @@ export default function ConsultantFeeEditor({ target, parentLabel, today, date, 
               />
             </Field>
             <Field label="Patient pays">
-              <select
-                className="jb-assign"
+              <Dropdown
                 value={form.patient_pays}
-                onChange={set("patient_pays")}
-              >
-                {cell.own_rule ? null : <option value="">As inherited</option>}
-                {Object.entries(PAYS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  ...(cell.own_rule ? [] : [{ value: "", label: "As inherited" }]),
+                  ...Object.entries(PAYS_LABELS).map(([value, label]) => ({ value, label })),
+                ]}
+                onChange={pick("patient_pays")}
+              />
             </Field>
             {takesValue ? (
               <Field
@@ -179,12 +179,17 @@ export default function ConsultantFeeEditor({ target, parentLabel, today, date, 
             ) : null}
             {hasRest ? (
               <Field label="The rest goes to">
-                <select className="jb-assign" value={form.remainder} onChange={set("remainder")}>
-                  <option value="claim">
-                    Claim{column.effective_payer_name ? ` (${column.effective_payer_name})` : ""}
-                  </option>
-                  <option value="adjustment">Adjustment</option>
-                </select>
+                <Dropdown
+                  value={form.remainder}
+                  options={[
+                    {
+                      value: "claim",
+                      label: `Claim${column.effective_payer_name ? ` (${column.effective_payer_name})` : ""}`,
+                    },
+                    { value: "adjustment", label: "Adjustment" },
+                  ]}
+                  onChange={pick("remainder")}
+                />
               </Field>
             ) : null}
           </div>

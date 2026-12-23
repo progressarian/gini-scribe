@@ -16,6 +16,8 @@ import {
 import { toast } from "../../stores/uiStore";
 import UsedInDialog from "../../components/billing/UsedInDialog";
 import SeriesCard from "../../components/billing/SeriesCard";
+import InfoTip from "../../components/ui/InfoTip.jsx";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import {
   codeTyped,
   digitsTyped,
@@ -55,11 +57,22 @@ const changedOnly = (after, before) =>
     Object.entries(after).filter(([key, value]) => String(value) !== String(before[key])),
   );
 
-function Field({ label, hint, children }) {
+function Field({ label, hint, tip, tipLabel, children }) {
   const id = useId();
   return (
     <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
+      {tip ? (
+        <span className="info-tip-row">
+          <label id={`${id}-label`} htmlFor={id}>
+            {label}
+          </label>
+          <InfoTip label={tipLabel}>{tip}</InfoTip>
+        </span>
+      ) : (
+        <label id={`${id}-label`} htmlFor={id}>
+          {label}
+        </label>
+      )}
       {children(id)}
       {hint ? <small className="flow-muted">{hint}</small> : null}
     </div>
@@ -139,28 +152,29 @@ function GeneralCard({ settings }) {
     >
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Bills</h2>
-      </div>
-      <div className="fset__cardsub">
-        How discounts combine, whether patients can pay later, and the note printed on every bill.
+        <InfoTip label="bill settings">
+          How discounts combine, whether patients can pay later, and the note printed on every bill.
+        </InfoTip>
       </div>
       <div className="bill-form bill-set__bills">
         <Field label="When several discounts apply">
           {(id) => (
-            <select
+            <Dropdown
               id={id}
-              className="jb-assign"
               value={form.discount_stacking}
-              onChange={set("discount_stacking")}
-            >
-              {STACKING_MODES.map((mode) => (
-                <option key={mode} value={mode}>
-                  {STACKING_LABEL[mode] ?? mode}
-                </option>
-              ))}
-            </select>
+              options={STACKING_MODES.map((mode) => ({
+                value: mode,
+                label: STACKING_LABEL[mode] ?? mode,
+              }))}
+              onChange={(mode) => setForm({ ...form, discount_stacking: mode })}
+            />
           )}
         </Field>
-        <Field label="Most codes on one bill" hint="Leave empty for no limit">
+        <Field
+          label="Most codes on one bill"
+          tip="Leave empty for no limit"
+          tipLabel="the code limit"
+        >
           {(id) => (
             <input
               id={id}
@@ -190,31 +204,37 @@ function GeneralCard({ settings }) {
       <p id="bill-settings-consultation-hint" className="fset__hint">
         When off, the desk adds the consultation from Add items.
       </p>
-      <label className="fset__check bill-settings__check">
-        <input
-          type="checkbox"
-          checked={form.auto_add_lab_case_tests}
-          onChange={set("auto_add_lab_case_tests")}
-          aria-describedby="bill-settings-lab-case-hint"
-        />
-        Add tests from today's lab report to the bill automatically
-      </label>
-      <p id="bill-settings-lab-case-hint" className="fset__hint">
-        Priced tests the lab registered today are added when the bill opens. When off, the desk adds
-        them from the "From today's lab report" card.
-      </p>
-      <label className="fset__check bill-settings__check">
-        <input
-          type="checkbox"
-          checked={form.bill_at_check_in}
-          onChange={set("bill_at_check_in")}
-          aria-describedby="bill-settings-check-in-hint"
-        />
-        Show "Bill at arrival" when checking a patient in
-      </label>
-      <p id="bill-settings-check-in-hint" className="fset__hint">
-        When off, check-in only checks the patient in; the desk bills them from the Bill tab.
-      </p>
+      <div>
+        <span className="info-tip-row">
+          <label className="fset__check bill-settings__check">
+            <input
+              type="checkbox"
+              checked={form.auto_add_lab_case_tests}
+              onChange={set("auto_add_lab_case_tests")}
+            />
+            Add tests from today's lab report to the bill automatically
+          </label>
+          <InfoTip label="adding lab report tests automatically">
+            Priced tests the lab registered today are added when the bill opens. When off, the desk
+            adds them from the "From today's lab report" card.
+          </InfoTip>
+        </span>
+      </div>
+      <div>
+        <span className="info-tip-row">
+          <label className="fset__check bill-settings__check">
+            <input
+              type="checkbox"
+              checked={form.bill_at_check_in}
+              onChange={set("bill_at_check_in")}
+            />
+            Show "Bill at arrival" when checking a patient in
+          </label>
+          <InfoTip label="billing at arrival">
+            When off, check-in only checks the patient in; the desk bills them from the Bill tab.
+          </InfoTip>
+        </span>
+      </div>
       <Field label="Bill footer">
         {(id) => (
           <textarea
@@ -267,10 +287,11 @@ function CancelChargeCard({ settings }) {
     >
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Cancellation after collection</h2>
-      </div>
-      <div className="fset__cardsub">
-        When an admin approves cancelling a test whose sample is already collected, this collection
-        charge is pre-filled. They can change it on each approval. No GST is charged on it.
+        <InfoTip label="the cancellation charge">
+          When an admin approves cancelling a test whose sample is already collected, this
+          collection charge is pre-filled. They can change it on each approval. No GST is charged on
+          it.
+        </InfoTip>
       </div>
       <fieldset className="bill-form">
         <legend className="fset__hint">Default charge type</legend>
@@ -291,7 +312,12 @@ function CancelChargeCard({ settings }) {
         ))}
       </fieldset>
       <div className="bill-form">
-        <Field label="Default percentage (%)" hint={pctError || "0 to 100"}>
+        <Field
+          label="Default percentage (%)"
+          hint={pctError}
+          tip="0 to 100"
+          tipLabel="the default percentage"
+        >
           {(id) => (
             <input
               id={id}
@@ -304,7 +330,12 @@ function CancelChargeCard({ settings }) {
             />
           )}
         </Field>
-        <Field label="Default fixed amount (₹)" hint={amountError || "0 to 1,00,000"}>
+        <Field
+          label="Default fixed amount (₹)"
+          hint={amountError}
+          tip="0 to 1,00,000"
+          tipLabel="the default fixed amount"
+        >
           {(id) => (
             <input
               id={id}
@@ -336,9 +367,9 @@ function GstCard({ settings }) {
     <form className="flow-card" aria-label="GST" onSubmit={(e) => save(e, "Saved the GST details")}>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">GST</h2>
-      </div>
-      <div className="fset__cardsub">
-        Printed on GST bills. GST can only be switched on once all three details are filled in.
+        <InfoTip label="GST details">
+          Printed on GST bills. GST can only be switched on once all three details are filled in.
+        </InfoTip>
       </div>
       <label className="fset__check bill-settings__check">
         <input type="checkbox" checked={form.gst_enabled} onChange={set("gst_enabled")} />
@@ -357,7 +388,11 @@ function GstCard({ settings }) {
             />
           )}
         </Field>
-        <Field label="State code" hint="Filled from the GSTIN if left empty">
+        <Field
+          label="State code"
+          tip="Filled from the GSTIN if left empty"
+          tipLabel="the state code"
+        >
           {(id) => (
             <input
               id={id}
@@ -658,10 +693,10 @@ function TaxCodesCard({ onBlocked }) {
     <section className="flow-card bill-stack" aria-label="Tax codes">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Tax codes</h2>
+        <InfoTip label="tax codes">
+          The GST rates items can carry. A code used by an item can't be deleted, only switched off.
+        </InfoTip>
         <span className="fset__count">{taxes.length}</span>
-      </div>
-      <div className="fset__cardsub">
-        The GST rates items can carry. A code used by an item can't be deleted, only switched off.
       </div>
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>

@@ -6,6 +6,7 @@ import { TEAM_NOTE_SQL, cleanTeamNote, writeTeamNote } from "./orderNotes.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { outsourcedTestNames, TEST_MATCHES_SQL } from "../billing/testMatch.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
+import { MISSING_RESULTS_SQL, missingResultsText } from "./missingResults.js";
 import { LAB_SAMPLE_FLOW, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { finalizeConsult } from "./finalize.js";
 import { acknowledgeBlocking } from "./interactions.js";
@@ -109,13 +110,15 @@ const bioChips = (biomarkers) => {
 };
 
 // The line v2 and v3 put on every row: whether there is anything to work from.
-const reportsLine = (resultsStatus, hasBiomarkers, labPending = 0) => {
+const reportsLine = (resultsStatus, hasBiomarkers, labPending = 0, missing = []) => {
   if (labPending > 0) {
     return {
       label: `🧪 Lab pending · ${labPending} test${labPending === 1 ? "" : "s"}`,
       tone: "a",
     };
   }
+  if (resultsStatus === "ready" && missing?.length)
+    return { label: missingResultsText(missing), tone: "a" };
   if (resultsStatus === "ready") return { label: "✓ Reports complete", tone: "g" };
   if (resultsStatus === "partial") return { label: "Partial results", tone: "a" };
   if (hasBiomarkers) return { label: "✓ Previous reports on file", tone: "g" };
@@ -151,6 +154,7 @@ const QUEUE_SQL = (visits) => `
              ARRAY[${LAB_STAGE_ORDER_SQL}],
              o.sample_status) LIMIT 1) AS lab_stage,
          ${OPEN_LAB_CASES_SQL} AS open_cases,
+         ${MISSING_RESULTS_SQL("v", "p")} AS missing_results,
          (SELECT n.reports_outcome FROM giniflow_sd_notes n
            WHERE n.visit_id = v.id AND n.reports_outcome IS NOT NULL
            ORDER BY n.reports_reviewed_at DESC NULLS LAST LIMIT 1) AS reports_outcome,
@@ -306,6 +310,7 @@ export async function getMoQueue(
         r.results_status,
         !!r.biomarkers,
         r.tests_optional ? (r.tests_pending ?? 0) : 0,
+        r.missing_results,
       ),
       compliancePct,
       openOrders: r.open_orders + r.open_cases,

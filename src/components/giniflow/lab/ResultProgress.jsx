@@ -3,6 +3,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleDot,
+  FileUp,
   Hourglass,
   ListChecks,
   UserCheck,
@@ -56,9 +57,17 @@ function Summary({ progress }) {
   );
 }
 
-export function ResultProgressLine({ progresses }) {
+export function ResultProgressLine({ progresses, awaitingReport = false }) {
   const shown = progresses.filter(Boolean);
   if (!shown.length) return null;
+  if (awaitingReport && !shown.some((progress) => progress.started)) {
+    return (
+      <div className="lab-results-line">
+        <Ico as={FileUp} />
+        <span>No values typed — report still to upload</span>
+      </div>
+    );
+  }
   const sum = (field) => shown.reduce((total, progress) => total + progress[field], 0);
   const progress = {
     total: sum("total"),
@@ -135,7 +144,7 @@ function TestResult({ test }) {
   );
 }
 
-export function ResultProgressPanel({ progress, patient, onFinish, onReview, busy }) {
+export function ResultProgressPanel({ progress, patient, unsaved = [], onFinish, onReview, busy }) {
   const [asking, setAsking] = useState(false);
   if (!progress) return null;
   const canFinish = onFinish && progress.done + progress.valuesIn > 0 && !progress.complete;
@@ -174,7 +183,25 @@ export function ResultProgressPanel({ progress, patient, onFinish, onReview, bus
         )}
       </div>
       <ConfirmModal
-        open={asking}
+        open={asking && unsaved.length > 0}
+        title="Save the typed values first"
+        message={
+          <>
+            <strong>{patient.name}</strong>
+            {patient.fileNo ? ` (${patient.fileNo})` : ""}
+            <br />
+            <br />
+            Changed but not saved: <strong>{unsaved.join(", ")}</strong>
+            <br />
+            <br />
+            Save them below, then complete the order.
+          </>
+        }
+        cancelLabel="Go back and save"
+        onCancel={() => setAsking(false)}
+      />
+      <ConfirmModal
+        open={asking && unsaved.length === 0}
         title="Complete with results missing?"
         message={
           <>
@@ -185,8 +212,8 @@ export function ResultProgressPanel({ progress, patient, onFinish, onReview, bus
             Not in yet: <strong>{dueText(progress)}</strong>
             <br />
             <br />
-            The MO and doctor will see “Results ready” and stop waiting for these. A result that
-            arrives later can still be saved.
+            The MO and doctor will stop waiting, and will see that these values are missing. A
+            result that arrives later can still be saved.
           </>
         }
         confirmLabel={busy ? "Completing…" : "Complete without the rest"}

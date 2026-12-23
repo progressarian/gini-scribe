@@ -10,6 +10,7 @@ import useSortableRows from "../../hooks/useSortableRows";
 import { toast } from "../../stores/uiStore";
 import AppServiceOptionForm, { PLAN_LABEL } from "./AppServiceOptionForm";
 import AppDeleteDialog from "./AppDeleteDialog";
+import InfoTip from "../ui/InfoTip.jsx";
 import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf, rupees } from "./format";
@@ -349,6 +350,10 @@ export default function AppServiceOptionsCard({ serviceId }) {
       <div className="flow-card bill-stack">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">{service.label}</h2>
+          <InfoTip label={service.label}>
+            {service.about}
+            {options.length > 1 ? " Drag rows to set the order patients see." : ""}
+          </InfoTip>
           <span className="fset__count">{options.length}</span>
           <button
             type="button"
@@ -357,10 +362,6 @@ export default function AppServiceOptionsCard({ serviceId }) {
           >
             <Plus size={14} aria-hidden="true" /> {addLabel}
           </button>
-        </div>
-        <div className="fset__cardsub">
-          {service.about}
-          {options.length > 1 ? " Drag rows to set the order patients see." : ""}
         </div>
         {isLoading ? (
           <AppListSkeleton />

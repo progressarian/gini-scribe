@@ -8,6 +8,8 @@ import {
   useUpdateBillingPaymentRule,
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../ui/InfoTip.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
 import { digitsTyped, moneyTyped, requestErrorOf, rupees } from "./format";
 
 export const PAYS_LABEL = {
@@ -22,6 +24,8 @@ const SCOPE_LABEL = {
   subgroup: "One subgroup",
   item: "One item",
 };
+const SCOPE_OPTIONS = Object.entries(SCOPE_LABEL).map(([value, label]) => ({ value, label }));
+const PAYS_OPTIONS = PATIENT_PAYS.map((p) => ({ value: p, label: PAYS_LABEL[p] }));
 const SCOPE_KEY = { group: "group_id", subgroup: "subgroup_id", item: "service_item_id" };
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
@@ -115,11 +119,16 @@ function draftOf(form) {
   };
 }
 
-function Field({ label, narrow, hint, children }) {
+function Field({ label, narrow, hint, tip, children }) {
   const id = useId();
   return (
     <div className={`fset__field${narrow ? " fset__field--narrow" : ""}`}>
-      <label htmlFor={id}>{label}</label>
+      <div className="bill-item__label">
+        <label id={`${id}-label`} htmlFor={id}>
+          {label}
+        </label>
+        {tip ? <InfoTip label={label.toLowerCase()}>{tip}</InfoTip> : null}
+      </div>
       {children(id)}
       {hint ? <small className="flow-muted">{hint}</small> : null}
     </div>
@@ -155,27 +164,27 @@ function ItemPicker({ label, value, onChange, filters, current }) {
       </Field>
       <Field label={label}>
         {(id) => (
-          <select
+          <Dropdown
             id={id}
-            className="jb-assign"
             value={value}
-            onChange={(e) =>
+            options={[
+              {
+                value: "",
+                label: isLoading ? "Loading…" : found.length ? "Choose an item" : "No item matches",
+              },
+              ...(missing ? [{ value, label: current.name }] : []),
+              ...found.map((item) => ({
+                value: String(item.id),
+                label: `${item.name} (${item.code}) — ${rupees(item.base_price)}`,
+              })),
+            ]}
+            onChange={(picked) =>
               onChange(
-                e.target.value,
-                found.find((i) => String(i.id) === e.target.value),
+                picked,
+                found.find((i) => String(i.id) === picked),
               )
             }
-          >
-            <option value="">
-              {isLoading ? "Loading…" : found.length ? "Choose an item" : "No item matches"}
-            </option>
-            {missing ? <option value={value}>{current.name}</option> : null}
-            {found.map((item) => (
-              <option key={item.id} value={item.id}>
-                {`${item.name} (${item.code}) — ${rupees(item.base_price)}`}
-              </option>
-            ))}
-          </select>
+          />
         )}
       </Field>
     </>
@@ -286,18 +295,20 @@ function Preview({ category, form, payer, scopeItem }) {
 
   return (
     <section className="pr-preview" aria-label="Test this rule">
-      <h3 className="pr-preview__title">
-        <button
-          type="button"
-          className="pr-preview__toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          Test this rule
-          <span className="pr-preview__note">Try it on an item — nothing here is saved</span>
-        </button>
-      </h3>
+      <div className="info-tip-row">
+        <h3 className="pr-preview__title">
+          <button
+            type="button"
+            className="pr-preview__toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen((o) => !o)}
+          >
+            Test this rule
+          </button>
+        </h3>
+        <InfoTip label="testing this rule">Try it on an item — nothing here is saved</InfoTip>
+      </div>
       <div id={bodyId} className="pr-preview__body" hidden={!open}>
         <div className="bill-form">
           {form.scope === "item" ? (
@@ -319,18 +330,12 @@ function Preview({ category, form, payer, scopeItem }) {
           ) : (
             <Field label="Preview visit type">
               {(id) => (
-                <select
+                <Dropdown
                   id={id}
-                  className="jb-assign"
                   value={visit}
-                  onChange={(e) => setVisitType(e.target.value)}
-                >
-                  {visitChoices.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                  options={visitChoices.map((v) => ({ value: v, label: v }))}
+                  onChange={setVisitType}
+                />
               )}
             </Field>
           )}
@@ -439,6 +444,7 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
     setForm((f) => ({ ...f, [key]: value }));
   };
   const set = (key, typed) => (e) => change(key, typed ? typed(e.target.value) : e.target.value);
+  const pick = (key) => (value) => change(key, value);
   const toggleVisit = (v) => (e) =>
     change(
       "visit_types",
@@ -497,54 +503,38 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
         </Field>
         <Field label="Applies to">
           {(id) => (
-            <select id={id} className="jb-assign" value={form.scope} onChange={set("scope")}>
-              {Object.entries(SCOPE_LABEL).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Dropdown id={id} value={form.scope} options={SCOPE_OPTIONS} onChange={pick("scope")} />
           )}
         </Field>
         {form.scope === "group" ? (
           <Field label="Group">
             {(id) => (
-              <select
+              <Dropdown
                 id={id}
-                className="jb-assign"
                 value={form.group_id}
-                onChange={set("group_id")}
-              >
-                <option value="">Choose a group</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Choose a group" },
+                  ...groups.map((g) => ({ value: String(g.id), label: g.name })),
+                ]}
+                onChange={pick("group_id")}
+              />
             )}
           </Field>
         ) : null}
         {form.scope === "subgroup" ? (
           <Field label="Subgroup">
             {(id) => (
-              <select
+              <Dropdown
                 id={id}
-                className="jb-assign"
                 value={form.subgroup_id}
-                onChange={set("subgroup_id")}
-              >
-                <option value="">Choose a subgroup</option>
-                {subgroups.map((g) => (
-                  <optgroup key={g.id} label={g.name}>
-                    {g.subgroups.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Choose a subgroup" },
+                  ...subgroups.flatMap((g) =>
+                    g.subgroups.map((s) => ({ value: String(s.id), label: s.name, group: g.name })),
+                  ),
+                ]}
+                onChange={pick("subgroup_id")}
+              />
             )}
           </Field>
         ) : null}
@@ -573,23 +563,17 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
             {v}
           </label>
         ))}
-        <small className="flow-muted">None ticked means every visit.</small>
+        <InfoTip label="visit types">None ticked means every visit.</InfoTip>
       </fieldset>
       <div className="bill-form">
         <Field label="Patient pays">
           {(id) => (
-            <select
+            <Dropdown
               id={id}
-              className="jb-assign"
               value={form.patient_pays}
-              onChange={set("patient_pays")}
-            >
-              {PATIENT_PAYS.map((p) => (
-                <option key={p} value={p}>
-                  {PAYS_LABEL[p]}
-                </option>
-              ))}
-            </select>
+              options={PAYS_OPTIONS}
+              onChange={pick("patient_pays")}
+            />
           )}
         </Field>
         {takesValue(form.patient_pays) ? (
@@ -610,21 +594,22 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
         {form.patient_pays === "full" ? null : (
           <Field label="The rest">
             {(id) => (
-              <select
+              <Dropdown
                 id={id}
-                className="jb-assign"
                 value={form.remainder}
-                onChange={set("remainder")}
-              >
-                <option value="claim">
-                  {payer ? `Claimed from ${payer}` : "Claimed (needs a payer name)"}
-                </option>
-                <option value="adjustment">Adjustment — the hospital absorbs it</option>
-              </select>
+                options={[
+                  {
+                    value: "claim",
+                    label: payer ? `Claimed from ${payer}` : "Claimed (needs a payer name)",
+                  },
+                  { value: "adjustment", label: "Adjustment — the hospital absorbs it" },
+                ]}
+                onChange={pick("remainder")}
+              />
             )}
           </Field>
         )}
-        <Field label="From" narrow hint="Blank means today">
+        <Field label="From" narrow tip="Blank means today">
           {(id) => (
             <input
               id={id}
@@ -635,7 +620,7 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
             />
           )}
         </Field>
-        <Field label="To" narrow hint="Blank means no end">
+        <Field label="To" narrow tip="Blank means no end">
           {(id) => (
             <input
               id={id}
@@ -646,7 +631,7 @@ export default function PaymentRuleForm({ category, payer, rule, onDone }) {
             />
           )}
         </Field>
-        <Field label="Priority" narrow hint="Smaller wins at the same level">
+        <Field label="Priority" narrow tip="Smaller wins at the same level">
           {(id) => (
             <input
               id={id}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, FileText, X } from "lucide-react";
 import Ico from "./Ico";
+import LoadingRows from "./LoadingRows";
 import {
   labReportHref,
   useLabResults,
@@ -8,6 +9,9 @@ import {
   useSaveLabResults,
 } from "../../queries/hooks/useGiniflowLab";
 import { PdfButton } from "../billing/counter/PdfViewer";
+import ConfirmModal from "../ui/ConfirmModal";
+import Dropdown from "../ui/Dropdown";
+import "./LabResultsForm.css";
 import {
   computeFormulas,
   flagFor as flagAgainstRange,
@@ -80,10 +84,31 @@ const rowFromResult = (r) => ({
 const needsNumber = (row) =>
   row.locked && !row.calculated && !row.isGroup && (row.inputType || "numeric") === "numeric";
 
-const wrongValue = (row) => needsNumber(row) && notANumber(row.value);
+const NUMBER_CHARS = /^[\d.,\s<>=-]*$/;
 
-const NUMBER_SO_FAR = /^(?:[<>]=?\s*)?-?\d*(?:\.\d*)?$/;
-const MAX_NUMBER_CHARS = 10;
+const sameValue = (a, b) => {
+  const x = String(a ?? "").trim();
+  const y = String(b ?? "").trim();
+  return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
+};
+
+const typedValue = (row) => String(row.value ?? "").trim() || (row.valueText || "").trim();
+
+const valueError = (row, saved) => {
+  if (!needsNumber(row)) return null;
+  const raw = String(row.value ?? "").trim();
+  if (raw === "") return null;
+  if (notANumber(raw)) return "Enter a number, e.g. 12.5 or <0.1";
+  if (sameValue(raw, saved)) return null;
+  const min = row.range?.minValue == null ? null : Number(row.range.minValue);
+  if (min != null && min >= 0 && raw.includes("-")) return "This value can't be below zero";
+  const places = row.decimals ?? 2;
+  if ((raw.split(".")[1] || "").length > places)
+    return places
+      ? `Use up to ${places} decimal place${places === 1 ? "" : "s"}`
+      : "Use a whole number";
+  return null;
+};
 
 const RANGE_CHARS = /^[\d.\s<>=\-–]*$/;
 const RANGE_FULL = /^(?:[<>]=?\s*-?\d+(?:\.\d+)?|-?\d+(?:\.\d+)?\s*[-–]\s*-?\d+(?:\.\d+)?)$/;
@@ -94,21 +119,11 @@ const wrongRange = (row) => {
   return !row.locked && raw !== "" && RANGE_CHARS.test(raw) && !RANGE_FULL.test(raw);
 };
 
-const typedNumberOk = (row, text) => {
-  const raw = text.trim();
-  if (!NUMBER_SO_FAR.test(raw) || raw.length > MAX_NUMBER_CHARS) return false;
-  const places = (raw.split(".")[1] || "").length;
-  if (places > (row.decimals ?? 2)) return false;
-  return !farOff({ ...row, value: raw });
-};
-
 function farOff(row) {
   if (!needsNumber(row) || !row.range) return false;
   const raw = String(row.value ?? "").trim();
   const digits = raw.replace(/^[<>]=?\s*/, "");
   const max = row.range.maxValue == null ? null : Number(row.range.maxValue);
-  const min = row.range.minValue == null ? null : Number(row.range.minValue);
-  if (min != null && min >= 0 && digits.startsWith("-")) return true;
   const n = Number(digits);
   if (digits === "" || !Number.isFinite(n)) return false;
   return max != null && max > 0 && n > max * 10;
@@ -203,7 +218,14 @@ function splitCatalogRows(rows) {
   return [required, optional];
 }
 
-export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
+export default function LabResultsForm({
+  orderId,
+  caseNo,
+  patient: owner,
+  onSaved,
+  onFailed,
+  onUnsaved,
+}) {
   const { data, isLoading, error: loadError, refetch } = useLabResults({ orderId, caseNo });
   const save = useSaveLabResults();
   const [rows, setRows] = useState(null);
@@ -294,6 +316,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
   }, [data]);
 
   const [open, setOpen] = useState(null);
+  const [checking, setChecking] = useState(false);
 
   const list = rows || [];
   const calculated = computeFormulas(
@@ -345,19 +368,28 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
     );
 
   const savedResults = data?.results || [];
-  const sameValue = (a, b) => {
-    const x = String(a ?? "").trim();
-    const y = String(b ?? "").trim();
-    return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
-  };
-  const savedByName = new Map(savedResults.map((r) => [nameKey(r.testName), savedValue(r)]));
-  const unsavedChanges =
-    toClear.length > 0 ||
-    filled.some(
-      (r) =>
-        !savedByName.has(nameKey(r.testName)) ||
-        !sameValue(savedByName.get(nameKey(r.testName)), String(r.value).trim() || r.valueText),
-    );
+  const savedByName = valuesByName(savedResults);
+  const savedOf = (row) => savedByName.get(nameKey(row.testName));
+  const wrongValue = (row) => valueError(row, savedOf(row));
+  const changed = filled.filter((r) => !sameValue(savedOf(r), typedValue(r)));
+  const unsavedChanges = toClear.length > 0 || changed.length > 0;
+  const toCheck = changed.filter((r) => !wrongValue(r) && farOff(r));
+
+  const calculatedKeys = new Set(
+    list.filter((r) => r.calculated || r.formula).map((r) => nameKey(r.testName)),
+  );
+  const unsavedNames =
+    rows === null
+      ? []
+      : [...changed.map((r) => r.testName), ...toClear].filter(
+          (name) => !calculatedKeys.has(nameKey(name)),
+        );
+  const unsavedKey = JSON.stringify(unsavedNames);
+  const formKey = orderId || caseNo;
+  useEffect(() => {
+    onUnsaved?.(formKey, JSON.parse(unsavedKey));
+  }, [onUnsaved, formKey, unsavedKey]);
+  useEffect(() => () => onUnsaved?.(formKey, []), [onUnsaved, formKey]);
 
   const fileTests = (data?.suggestions || []).filter((g) => g.asFile).map((g) => g.test);
   const onlyFiles =
@@ -410,11 +442,11 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
               value={row.value}
               readOnly={row.calculated}
               aria-label={`${row.testName} result`}
-              aria-invalid={wrong || undefined}
+              aria-invalid={wrong ? true : undefined}
               aria-describedby={wrong ? errorId : undefined}
               onChange={(e) => {
                 const next = e.target.value;
-                if (needsNumber(row) && !typedNumberOk(row, next)) return;
+                if (needsNumber(row) && !NUMBER_CHARS.test(next)) return;
                 patch(i, { value: next });
               }}
             />
@@ -437,7 +469,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
           ) : null}
           {wrong ? (
             <span className="lr-err" id={errorId} role="alert">
-              Enter a number, e.g. 12.5 or &lt;0.1
+              {wrong}
             </span>
           ) : null}
         </span>
@@ -515,7 +547,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
         ).length,
         flags: valueRows.filter((r) => !wrongValue(r) && flagOf(r)).length,
         wrong: valueRows.filter((r) => wrongValue(r) || wrongRange(r)).length,
-        check: valueRows.filter(farOff).length,
+        check: valueRows.filter((r) => !wrongValue(r) && farOff(r)).length,
       };
     })
     .filter(
@@ -536,7 +568,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
     setOpen(next);
   };
 
-  if (isLoading) return <div className="empty-note">Loading the results form…</div>;
+  if (isLoading) return <LoadingRows type="table" label="Loading the results form" />;
 
   if (loadError && !data)
     return (
@@ -595,7 +627,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
         const isOpen = openSet.has(section.key);
         const panelId = `lr-sec-${section.key.replace(/[^a-z0-9]/gi, "-")}`;
         return (
-          <section className="lr-sec" key={section.key}>
+          <section className={`lr-sec${isOpen ? " is-open" : ""}`} key={section.key}>
             <button
               type="button"
               className="lr-sec__head"
@@ -607,7 +639,9 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
                 <Ico as={isOpen ? ChevronDown : ChevronRight} />
               </span>
               <span className="lr-sec__name">{section.title}</span>
-              <span className="lr-sec__meta">
+              <span
+                className={`lr-sec__meta${section.total && section.filled === section.total ? " is-done" : ""}`}
+              >
                 {section.asFile
                   ? "report file"
                   : section.total
@@ -643,27 +677,22 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
                 ) : null}
                 {section.indexes.map((i) => renderRow(shown[i], i))}
                 {section.rest.length > 0 && (
-                  <select
-                    className="jb-add"
+                  <Dropdown
+                    className="lr-more"
                     value=""
-                    aria-label={`More fields from ${section.title}`}
-                    onChange={(e) => {
-                      const picked = section.rest.find((r) => r.testName === e.target.value);
+                    ariaLabel={`More fields from ${section.title}`}
+                    placeholder={`+ More from ${section.title} (${section.rest.length})`}
+                    options={section.rest.map((r) => ({
+                      value: r.testName,
+                      label: `${r.testName}${r.unit ? ` (${r.unit})` : ""}`,
+                    }))}
+                    onChange={(name) => {
+                      const picked = section.rest.find((r) => r.testName === name);
                       if (!picked) return;
                       setRows([...list, picked]);
                       setRest(rest.filter((r) => r !== picked));
                     }}
-                  >
-                    <option value="">
-                      + More from {section.title} ({section.rest.length})
-                    </option>
-                    {section.rest.map((r) => (
-                      <option key={r.testName} value={r.testName}>
-                        {r.testName}
-                        {r.unit ? ` (${r.unit})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
               </div>
             ) : null}
@@ -677,7 +706,7 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
         <button
           className="st-btn st-btn-grn btn-full"
           disabled={save.isPending || !unsavedChanges || wrongCount > 0}
-          onClick={submit}
+          onClick={() => (toCheck.length ? setChecking(true) : submit())}
         >
           {!save.isPending && !wrongCount && (filled.length > 0 || savedResults.length > 0) && (
             <Ico as={Check} />
@@ -726,6 +755,45 @@ export default function LabResultsForm({ orderId, caseNo, onSaved, onFailed }) {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={checking && toCheck.length > 0}
+        variant="brand"
+        title={toCheck.length === 1 ? "Is this value correct?" : "Are these values correct?"}
+        message={
+          <>
+            {owner?.name ? (
+              <>
+                <strong>{owner.name}</strong>
+                {owner.fileNo ? ` (${owner.fileNo})` : ""}
+                <br />
+              </>
+            ) : null}
+            Far outside the usual range:
+            <ul className="lr-confirm">
+              {toCheck.map((r) => (
+                <li key={r.testName}>
+                  {r.testName}:{" "}
+                  <strong>
+                    {typedValue(r)} {r.unit}
+                  </strong>
+                  {r.refRange ? ` (usual ${r.refRange})` : ""}
+                </li>
+              ))}
+            </ul>
+            Check the analyzer or printout before saving.
+          </>
+        }
+        cancelLabel="Go back and correct"
+        confirmLabel={
+          toCheck.length === 1 ? "Value is correct — save" : "Values are correct — save"
+        }
+        onCancel={() => setChecking(false)}
+        onConfirm={() => {
+          setChecking(false);
+          submit();
+        }}
+      />
     </div>
   );
 }

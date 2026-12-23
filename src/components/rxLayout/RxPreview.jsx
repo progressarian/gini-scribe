@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import api from "../../services/api.js";
 import useDebounced from "../../hooks/useDebounced";
+import InfoTip from "../ui/InfoTip.jsx";
 
 const A4_WIDTH_PX = 794;
 const A4_HEIGHT_PX = 1123;
@@ -37,7 +38,13 @@ export default function RxPreview({ layout }) {
   return (
     <section className="rxf__sheetWrap" aria-label="Prescription preview">
       <div className="rxf__sheetHead">
-        <h2 className="rxf__legend">Preview</h2>
+        <div className="info-tip-row">
+          <h2 className="rxf__legend">Preview</h2>
+          <InfoTip label="the sample sheet">
+            A sample prescription with your unsaved changes. Scroll it to see the footer. A printed
+            prescription is split into A4 pages.
+          </InfoTip>
+        </div>
         <span className="rxf__sheetStatus" aria-live="polite">
           {status}
         </span>
@@ -64,10 +71,6 @@ export default function RxPreview({ layout }) {
           ) : null}
         </div>
       </div>
-      <p className="rxf__hint">
-        A sample prescription with your unsaved changes. Scroll it to see the footer. A printed
-        prescription is split into A4 pages.
-      </p>
     </section>
   );
 }

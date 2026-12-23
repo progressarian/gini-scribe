@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAnalyzerCoverage } from "../../queries/hooks/useLabAnalyzers";
+import InfoTip from "../ui/InfoTip.jsx";
 import { plural } from "./display";
 
 export default function CoverageCard() {
@@ -10,6 +11,9 @@ export default function CoverageCard() {
     <section className="flow-card bill-stack" aria-label="Tests without an analyzer code">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Tests without an analyzer code</h2>
+        <InfoTip label="tests without an analyzer code">
+          Report tests no active analyzer can fill. Their results still have to be typed in.
+        </InfoTip>
         <button
           type="button"
           className="flow-btn flow-btn-ghost flow-btn-mini"
@@ -18,9 +22,6 @@ export default function CoverageCard() {
         >
           {open ? "Hide" : "Show"}
         </button>
-      </div>
-      <div className="fset__cardsub">
-        Report tests no active analyzer can fill. Their results still have to be typed in.
       </div>
       {!open ? null : isLoading ? (
         <div className="fset__cardsub">Loading…</div>

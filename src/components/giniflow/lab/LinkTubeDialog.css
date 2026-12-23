@@ -9,6 +9,12 @@
   margin: 0;
 }
 
+.ltd__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .ltd__hint {
   font-size: 13px;
   color: var(--ink3, #6b7d90);

@@ -10,6 +10,7 @@ import { openAddItems } from "../../helpers/addItems.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { desk, newTag, setUp, tearDown } from "./p4-bills-fixture.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const bills = await import("../../../server/services/billing/bills.js");
@@ -142,11 +143,13 @@ test.describe.serial("P4C-31 outsourced tests", () => {
       }),
     ).toBeVisible();
 
-    await page.getByLabel("Lab", { exact: true }).selectOption("outsourced");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const filters = page.getByRole("group", { name: "More filters" });
+    await pickOption(filters, "Lab", "Outsourced tests only");
     await expect(table.getByRole("row").filter({ hasText: abiName() })).toHaveCount(1);
     await expect(table.getByRole("row").filter({ hasText: hba1cName() })).toHaveCount(0);
 
-    await page.getByLabel("Lab", { exact: true }).selectOption("inhouse");
+    await pickOption(filters, "Lab", "In-house tests only");
     await expect(table.getByRole("row").filter({ hasText: hba1cName() })).toHaveCount(1);
     await expect(table.getByRole("row").filter({ hasText: abiName() })).toHaveCount(0);
     await expect(table.getByRole("row").filter({ hasText: `Dressing ${tag}` })).toHaveCount(0);

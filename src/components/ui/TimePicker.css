@@ -197,3 +197,8 @@
     transition: none;
   }
 }
+
+.tpick--brand {
+  --ui-accent: var(--gini);
+  --ui-ring: color-mix(in srgb, var(--gini) 18%, transparent);
+}

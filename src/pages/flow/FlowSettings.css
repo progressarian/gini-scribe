@@ -411,6 +411,37 @@
   color: #b91c1c;
   font-weight: 600;
 }
+.fset__series-form {
+  flex-wrap: nowrap;
+}
+.fset__series-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 16px;
+}
+.fset__series-fields .fset__field,
+.fset__series-fields .fset__preview {
+  flex: 1 1 180px;
+}
+@media (max-width: 720px) {
+  .fset__series-form {
+    flex-wrap: wrap;
+  }
+}
+.fset__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+  font-size: 11px;
+  color: var(--fink3);
+}
+.fset__preview code {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fink);
+  overflow-wrap: anywhere;
+}
 .fset__limits-actions {
   display: flex;
   align-items: flex-end;
@@ -437,4 +468,161 @@
   padding: 0;
   font-size: 13px;
   font-weight: 600;
+}
+
+.fset.flow-set-page .flow-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.fset.flow-set-page .fset__section,
+.fset.flow-set-page .fset__journey {
+  margin: 0;
+}
+.fset.flow-set-page .fset__grid {
+  gap: 16px;
+}
+.fset.flow-set-page .flow-card {
+  padding: 20px 22px;
+  border-radius: 12px;
+}
+.fset.flow-set-page .fset__cardsub,
+.fset.flow-set-page .fset__hint {
+  max-width: 78ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.fset.flow-set-page .fset__toggle {
+  margin-top: 4px;
+  min-height: 36px;
+  font-size: 13px;
+  white-space: normal;
+  text-align: left;
+}
+.fset.flow-set-page .flow-table th {
+  padding: 10px 12px;
+  background: var(--ui-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ui-muted);
+}
+.fset.flow-set-page .flow-table td {
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.fset.flow-set-page .flow-muted {
+  font-size: 11.5px;
+}
+.fset.flow-set-page .jb-assign,
+.fset.flow-set-page .jb-dur {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-field);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--fwhite);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.fset.flow-set-page .jb-assign:focus,
+.fset.flow-set-page .jb-dur:focus {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-ring);
+}
+.fset.flow-set-page .fset__addrow {
+  gap: 8px;
+}
+.fset.flow-set-page .fset__addrow .jb-dur {
+  width: 110px;
+  max-width: 110px;
+}
+.fset.flow-set-page .fset__addtitle {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-ink2);
+}
+.fset.flow-set-page .flow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fset.flow-set-page .flow-btn:focus-visible,
+.fset.flow-set-page .jb-remove:focus-visible,
+.fset.flow-set-page .fset__type:focus-visible,
+.fset.flow-set-page .fset__machine-tag:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.fset.flow-set-page .jb-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.fset.flow-set-page .jb-remove:hover:not(:disabled) {
+  border-color: #f3c4c4;
+  background: var(--frel);
+  color: var(--fre);
+}
+.fset.flow-set-page .fset__type {
+  min-height: 32px;
+  font-size: 12.5px;
+}
+.fset.flow-set-page .fset__machine-tag {
+  font-size: 11px;
+}
+.fset.flow-set-page .fset__addstep .doc-dd__btn {
+  min-width: 220px;
+  height: 34px;
+  border-width: 1px;
+  border-radius: 8px;
+}
+.fset.flow-set-page .fset__dd .doc-dd__btn {
+  width: 100%;
+  height: 34px;
+  border-width: 1px;
+  border-radius: 8px;
+}
+.fset.flow-set-page .fset__field {
+  font-size: 12px;
+}
+.fset.flow-set-page .fset__field small {
+  font-size: 11.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fset.flow-set-page .jb-assign,
+  .fset.flow-set-page .jb-dur {
+    transition: none;
+  }
+}
+
+.fset.flow-set-page .fset__cardhead {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.fset.flow-set-page .fset__addtitle,
+.fset.flow-set-page .fset__fieldlbl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }

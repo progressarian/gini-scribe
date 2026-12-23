@@ -9,6 +9,7 @@ import {
   CONSULTATION_DEFAULT_GROUP as GROUP,
   CONSULTATION_DEFAULT_SUBGROUP as SUBGROUP,
 } from "../../../shared/billingVocab.js";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const items = await import("../../../server/services/billing/serviceItems.js");
@@ -319,16 +320,15 @@ test.describe.serial("P1-40 consultation items land in the consultation subgroup
       await page.getByRole("button", { name: "+ Add item", exact: true }).click();
       const dialog = page.getByRole("dialog");
       const field = (label) => dialog.getByLabel(label, { exact: true });
-      await expect(field("Subgroup")).toBeVisible();
-      await field("Kind").selectOption("consultation");
-      await expect(field("Subgroup")).toHaveCount(0);
-      await field("Kind").selectOption("procedure");
-      await expect(field("Subgroup")).toBeVisible();
-      await expect(field("Subgroup")).toHaveAttribute("required", "");
-      await field("Kind").selectOption("consultation");
-      await expect(field("Subgroup")).toHaveCount(0);
-      await field("Visit type").selectOption("New");
-      await field("Consultant").selectOption(String(seed.doctor.id));
+      await expect(choiceOf(dialog, "Subgroup")).toBeVisible();
+      await pickOption(dialog, "Kind", "Consultation");
+      await expect(choiceOf(dialog, "Subgroup")).toHaveCount(0);
+      await pickOption(dialog, "Kind", "Procedure");
+      await expect(choiceOf(dialog, "Subgroup")).toBeVisible();
+      await pickOption(dialog, "Kind", "Consultation");
+      await expect(choiceOf(dialog, "Subgroup")).toHaveCount(0);
+      await pickOption(dialog, "Visit type", "New");
+      await pickOption(dialog, "Consultant", DOCTOR);
       await field("Name").fill(`Consultation — ${DOCTOR} (New)`);
       await field("Code").fill(`P140UI-${tag}`);
       await field("Price (₹)").fill("750");
@@ -351,10 +351,8 @@ test.describe.serial("P1-40 consultation items land in the consultation subgroup
     test("7b. ConsultantFeeCreateItem has no Subgroup field and saves", async ({ page }) => {
       await noGroups(page);
       await loginAs(page, "reception_admin");
-      await gotoReady(page, "/settings/consultant-fees", () =>
-        page.getByLabel("Category", { exact: true }),
-      );
-      await page.getByLabel("Doctor", { exact: true }).selectOption(String(seed.doctor.id));
+      await gotoReady(page, "/settings/consultant-fees", () => choiceOf(page, "Category"));
+      await pickOption(page, "Doctor", DOCTOR);
       await showView(page, "Not priced");
       await page
         .getByRole("table", { name: "Not priced" })

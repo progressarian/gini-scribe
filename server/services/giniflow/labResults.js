@@ -3,6 +3,7 @@ import { flagForRange } from "../../utils/labFlag.js";
 import {
   advanceSample,
   assertSampleDrawn,
+  deleteLabCaseReport,
   markCaseResultsReady,
   removeOrderReport,
 } from "./labStation.js";
@@ -35,6 +36,7 @@ import {
   missingValues,
   waitingTests,
 } from "./labResultRules.js";
+import { caseMissingNote } from "./missingResults.js";
 import { announceCaseResults, announceOrderResults } from "./labResultEvents.js";
 
 const SOURCE = "manual";
@@ -525,6 +527,14 @@ export async function removeReportAndReopen(orderId, { actorId = null } = {}, db
   return removeOrderReport(orderId, { actorId, testsMissing }, db);
 }
 
+export async function removeCaseReportAndReopen(caseNo, db = pool) {
+  const missing = waitingTests(
+    await suggestedCaseRows(caseNo, db),
+    await getCaseResults(caseNo, db),
+  );
+  return deleteLabCaseReport(caseNo, { testsMissing: missing.length > 0 }, db);
+}
+
 async function saveCalculatedValues(db, ctx, column, groups, results) {
   const params = groups.flatMap((group) => group.params).filter((param) => param.testId);
   const saved = new Map(results.map((result) => [result.testName, result]));
@@ -624,7 +634,7 @@ export async function finishCaseWithoutRest(
     await suggestedCaseRows(caseNo, db),
     await getCaseResults(caseNo, db),
   );
-  const note = `Completed without: ${missing.join(", ")}`;
+  const note = caseMissingNote(missing);
   const ready = await finishCase(c, caseNo, { actorRole, actorId, note }, db);
   if (c.visit_id) await syncLabStepsFromLab(db, c.visit_id);
   announceCaseResults(c.visit_date, c.visit_id);

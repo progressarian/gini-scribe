@@ -9,6 +9,7 @@ import { saveBlob } from "../../components/billing/importText";
 import { dueAgeText } from "../../components/billing/counter/lineText";
 import { receptionBillHref } from "../../components/billing/counter/billHref";
 import FilterPopover from "../../components/billing/FilterPopover";
+import { Choice, DateField } from "../../components/billing/ReportFields";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -36,42 +37,42 @@ const counterHref = (row) =>
 
 function Filters({ filters, options, onChange }) {
   const id = useId();
-  const set = (key) => (e) => {
-    const next = { ...filters, [key]: e.target.value };
+  const pick = (key) => (value) => {
+    const next = { ...filters, [key]: value };
     if (key === "category") next.sub_category = "";
     onChange(next);
   };
+  const set = (key) => (e) => pick(key)(e.target.value);
   const subs = (options?.sub_categories ?? []).filter(
     (s) => !filters.category || s.parent === filters.category,
   );
-  const field = (key, label, control) => (
+  const select = (key, label, choices, blankLabel = "All") => (
+    <Choice
+      label={label}
+      value={filters[key]}
+      onChange={pick(key)}
+      anyLabel={blankLabel}
+      options={choices}
+    />
+  );
+  const date = (key, label) => (
+    <DateField label={label} value={filters[key]} onChange={pick(key)} />
+  );
+  const amount = (key, label) => (
     <div className="fset__field">
       <label htmlFor={`${id}-${key}`}>{label}</label>
-      {control(`${id}-${key}`)}
-    </div>
-  );
-  const select = (key, label, choices, blankLabel = "All") =>
-    field(key, label, (htmlId) => (
-      <select id={htmlId} className="jb-assign" value={filters[key]} onChange={set(key)}>
-        {blankLabel ? <option value="">{blankLabel}</option> : null}
-        {choices.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    ));
-  const input = (key, label, type, extra = {}) =>
-    field(key, label, (htmlId) => (
       <input
-        id={htmlId}
-        type={type}
+        id={`${id}-${key}`}
+        type="number"
         className="jb-assign"
         value={filters[key]}
         onChange={set(key)}
-        {...extra}
+        min={0}
+        step="0.01"
+        inputMode="decimal"
       />
-    ));
+    </div>
+  );
   const active = Object.keys(NO_FILTERS).filter(
     (key) => key !== "q" && key !== "sort" && filters[key],
   ).length;
@@ -91,8 +92,8 @@ function Filters({ filters, options, onChange }) {
         maxLength={100}
       />
       <FilterPopover active={active} cleared={cleared} onClear={() => onChange(NO_FILTERS)}>
-        {input("from", "Bill date from", "date")}
-        {input("to", "Bill date to", "date")}
+        {date("from", "Bill date from")}
+        {date("to", "Bill date to")}
         {select(
           "age",
           "Age",
@@ -104,8 +105,8 @@ function Filters({ filters, options, onChange }) {
         ])}
         {select("category", "Category", options?.categories ?? [])}
         {select("sub_category", "Sub-category", subs)}
-        {input("min", "Due at least (₹)", "number", { min: 0, step: "0.01", inputMode: "decimal" })}
-        {input("max", "Due at most (₹)", "number", { min: 0, step: "0.01", inputMode: "decimal" })}
+        {amount("min", "Due at least (₹)")}
+        {amount("max", "Due at most (₹)")}
         {select(
           "sort",
           "Sort",

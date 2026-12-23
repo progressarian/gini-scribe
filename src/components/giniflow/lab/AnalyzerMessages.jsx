@@ -1,10 +1,12 @@
 import { useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
+import InfoTip from "../../ui/InfoTip";
 import {
   useAnalyzerMessages,
   useResolveAnalyzerMessage,
   useRetryAnalyzerMessage,
 } from "../../../queries/hooks/useLabAnalyzers";
+import FixMessageDialog from "./FixMessageDialog";
 import ReasonField from "./ReasonField";
 import { time } from "./analyzerDisplay";
 
@@ -20,6 +22,7 @@ export default function AnalyzerMessages({ onToast }) {
   const retry = useRetryAnalyzerMessage();
   const resolve = useResolveAnalyzerMessage();
   const [handling, setHandling] = useState(null);
+  const [fixing, setFixing] = useState(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const messages = data || [];
@@ -56,12 +59,13 @@ export default function AnalyzerMessages({ onToast }) {
     <section className="arv-unmatched" aria-label="Analyzer messages that need attention">
       <div className="arv-unmatched__head">
         <h3>Messages that need attention ({messages.length})</h3>
+        <InfoTip label="messages that need attention">
+          These came from an analyzer but did not become results. Scribe fixes wrong dates and
+          retries failed messages by itself every few minutes. To do it now, press Retry. If it
+          still fails, or the message could not be read, press Fix values and correct or type them
+          from the analyzer screen or printout. Fixed values still wait for review.
+        </InfoTip>
       </div>
-      <p className="op-intro">
-        These came from an analyzer but did not become results. A message that failed to save can be
-        retried. A message that could not be read must be entered by hand from the analyzer screen
-        or printout — the text the analyzer sent is shown to help — then marked as handled.
-      </p>
       <ul className="arv-messages">
         {messages.map((message) => (
           <li key={message.id} className="arv-message">
@@ -92,6 +96,16 @@ export default function AnalyzerMessages({ onToast }) {
                   {retry.isPending && retry.variables === message.id ? "Retrying…" : "Retry"}
                 </button>
               ) : null}
+              {message.listenOnly ? null : (
+                <button
+                  type="button"
+                  className="st-btn st-btn-g"
+                  disabled={busy}
+                  onClick={() => setFixing(message.id)}
+                >
+                  Fix values
+                </button>
+              )}
               <button
                 type="button"
                 className="st-btn st-btn-g"
@@ -104,12 +118,15 @@ export default function AnalyzerMessages({ onToast }) {
           </li>
         ))}
       </ul>
+      {fixing ? (
+        <FixMessageDialog id={fixing} onClose={() => setFixing(null)} onToast={onToast} />
+      ) : null}
       {handling ? (
         <ConfirmModal
           open
           title={`Mark the message from ${handling.analyzer} as handled?`}
           confirmLabel={resolve.isPending ? "Saving…" : "Mark handled"}
-          variant="primary"
+          variant="brand"
           busy={resolve.isPending}
           confirmDisabled={note.trim().length < 3}
           error={error || null}

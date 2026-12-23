@@ -29,7 +29,11 @@ export function astmTimestamp(value) {
   const match = /^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?$/.exec(value?.trim() ?? "");
   if (!match) return null;
   const [, y, mo, d, h = "00", mi = "00", s = "00"] = match;
-  return `${y}-${mo}-${d}T${h}:${mi}:${s}`;
+  const text = `${y}-${mo}-${d}T${h}:${mi}:${s}`;
+  const time = new Date(`${text}Z`);
+  const isReal =
+    y !== "0000" && !Number.isNaN(time.getTime()) && time.toISOString().slice(0, 19) === text;
+  return isReal ? text : null;
 }
 
 function measurement(raw) {

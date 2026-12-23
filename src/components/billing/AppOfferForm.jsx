@@ -4,6 +4,7 @@ import { useBillingCategories } from "../../queries/hooks/useBillingMaster";
 import { requestErrorOf } from "./format";
 import AppDialog, { AppField as Field } from "./AppDialog";
 import Dropdown from "../ui/Dropdown";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 
 export const RULE_LABEL = {
@@ -291,9 +292,11 @@ export default function AppOfferForm({ offer, onClose }) {
       </fieldset>
 
       <div className="app-dialog__switch">
-        <div>
+        <div className="info-tip-row">
           <strong>Show in the app</strong>
-          <span>Patients get this offer when they book.</span>
+          <InfoTip label="showing the offer in the app">
+            Patients get this offer when they book.
+          </InfoTip>
         </div>
         <ToggleSwitch
           checked={form.is_active}

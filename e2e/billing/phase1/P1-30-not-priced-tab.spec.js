@@ -4,6 +4,7 @@ import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { buildCatalogTest } from "../../helpers/builders.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const TEST_NAME = `P130 Ferritin ${tag}`;
@@ -147,11 +148,11 @@ test.describe.serial("P1-30 not priced tab", () => {
       .getByRole("button", { name: `Create item for ${TEST_NAME}`, exact: true })
       .click();
     await expect(field(page, "Name")).toHaveValue(TEST_NAME);
-    await expect(field(page, "Kind")).toHaveValue("test");
+    await expect(choiceOf(dialog(page), "Kind")).toContainText("Test");
     await expect(field(page, "Price (₹)")).toHaveValue("320");
-    await expect(field(page, "Catalogue test")).toHaveValue(seed.test.id);
+    await expect(choiceOf(dialog(page), "Catalogue test")).toContainText(TEST_NAME);
     await field(page, "Code").fill(`P130T_${tag}`);
-    await field(page, "Subgroup").selectOption(String(seed.subgroup.id));
+    await pickOption(dialog(page), "Subgroup", seed.subgroup.name);
     await dialog(page).getByRole("button", { name: "Add item", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(tests(page).getByRole("row", { name: new RegExp(TEST_NAME) })).toHaveCount(0);

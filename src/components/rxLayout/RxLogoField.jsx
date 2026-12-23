@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import api from "../../services/api.js";
 import { toast } from "../../stores/uiStore.js";
+import InfoTip from "../ui/InfoTip.jsx";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
@@ -60,10 +62,10 @@ export default function RxLogoField({ title, hint, name, background }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">{title}</legend>
-      <p className="rxf__hint">
+      <InfoTip label={`${title.toLowerCase()} artwork`}>
         {hint} Upload artwork with a transparent background that reads on the header colour. The
         file is trimmed and resized, and is saved as soon as you choose it.
-      </p>
+      </InfoTip>
 
       <div className="rxf__logoRow">
         <div className="rxf__logoWell" style={{ background }}>
@@ -105,7 +107,11 @@ export default function RxLogoField({ title, hint, name, background }) {
         </div>
       </div>
 
-      {logo?.warning ? <p className="rxf__warn">⚠️ {logo.warning}</p> : null}
+      {logo?.warning ? (
+        <p className="rxf__warn">
+          <AlertTriangle size={14} aria-hidden="true" /> {logo.warning}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

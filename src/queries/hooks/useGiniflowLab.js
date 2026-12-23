@@ -425,3 +425,25 @@ export function useHomePlanHistory(id, enabled) {
     enabled: Boolean(id) && enabled,
   });
 }
+
+const LAB_HISTORY_KEY = ["giniflow", "lab", "history"];
+const LAB_HISTORY_URL = "/api/giniflow/stations/lab/history";
+export const LAB_SEARCH_MIN = 3;
+
+export function useLabPatientSearch(q) {
+  const search = q.trim();
+  return useQuery({
+    queryKey: [...LAB_HISTORY_KEY, "search", search],
+    queryFn: async () =>
+      (await api.get(`${LAB_HISTORY_URL}/search`, { params: { q: search } })).data,
+    enabled: search.length >= LAB_SEARCH_MIN,
+  });
+}
+
+export function useLabPatientHistory(patientId) {
+  return useQuery({
+    queryKey: [...LAB_HISTORY_KEY, "patient", patientId],
+    queryFn: async () => (await api.get(`${LAB_HISTORY_URL}/patient/${patientId}`)).data,
+    enabled: Boolean(patientId),
+  });
+}

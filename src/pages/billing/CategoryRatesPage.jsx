@@ -11,6 +11,7 @@ import { toast } from "../../stores/uiStore";
 import RateHistoryDialog from "../../components/billing/RateHistoryDialog";
 import Pagination from "../../components/ui/Pagination";
 import Dropdown from "../../components/ui/Dropdown";
+import InfoTip from "../../components/ui/InfoTip.jsx";
 import DatePicker from "../../components/DatePicker";
 import { DATE_FIELD_STYLE } from "../../components/billing/ReportFields";
 import useDebounced from "../../hooks/useDebounced";
@@ -326,10 +327,10 @@ export default function CategoryRatesPage() {
       <div className="flow-card">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Category rates</h2>
-        </div>
-        <div className="fset__cardsub">
-          What each category pays for each service. A sub-category uses its parent's rate, bill name
-          and bill code unless it has its own; with neither, the base price applies.
+          <InfoTip label="category rates">
+            What each category pays for each service. A sub-category uses its parent's rate, bill
+            name and bill code unless it has its own; with neither, the base price applies.
+          </InfoTip>
         </div>
         <div className="bill-form bill-rates__filters">
           <Picker

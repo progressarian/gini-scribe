@@ -112,6 +112,7 @@ import {
   giniflowStationGroupQuerySchema,
   giniflowStationSearchGroupQuerySchema,
   giniflowStationQuerySchema,
+  labPatientSearchSchema,
   homeCollectionsQuerySchema,
   machineReportQuerySchema,
   giniflowOutsidePendingQuerySchema,
@@ -202,7 +203,6 @@ import {
   collectAtHome,
   markLabCaseAction,
   uploadLabCaseReport,
-  deleteLabCaseReport,
   uploadReport,
   uploadOutsideReport,
   markCaseSentOutside,
@@ -390,6 +390,7 @@ import {
   searchTestNames,
   getResults,
   getCaseResults,
+  removeCaseReportAndReopen,
   removeReportAndReopen,
   saveCaseResults,
   suggestedCaseRows,
@@ -397,6 +398,7 @@ import {
   finishCaseWithoutRest,
   finishOrderWithoutRest,
 } from "../services/giniflow/labResults.js";
+import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
 import {
@@ -2787,6 +2789,29 @@ router.get(
   },
 );
 
+router.get(
+  "/giniflow/stations/lab/history/search",
+  benchGate,
+  validateQuery(labPatientSearchSchema),
+  async (req, res) => {
+    try {
+      res.json(await searchLabPatients(req.query.q));
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab patient search");
+    }
+  },
+);
+
+router.get("/giniflow/stations/lab/history/patient/:patientId", benchGate, async (req, res) => {
+  try {
+    if (!/^\d{1,9}$/.test(req.params.patientId))
+      return res.status(400).json({ error: "Invalid patient id" });
+    res.json(await labHistory(Number(req.params.patientId)));
+  } catch (e) {
+    handleError(res, e, "Gini Flow lab patient history");
+  }
+});
+
 mountCancelledTestRoutes(router, { prefix: "lab", gate: labGate, station: "lab" });
 
 router.post(
@@ -2949,7 +2974,7 @@ router.post(
 // upload it undoes.
 router.delete("/giniflow/stations/lab/case/:caseNo/report", benchGate, async (req, res) => {
   try {
-    res.json(await deleteLabCaseReport(req.params.caseNo));
+    res.json(await removeCaseReportAndReopen(req.params.caseNo));
   } catch (e) {
     handleError(res, e, "Gini Flow lab case report delete");
   }

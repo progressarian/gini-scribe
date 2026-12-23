@@ -134,8 +134,8 @@
 }
 .rxf__input:focus {
   outline: none;
-  border-color: #009e8c;
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.16);
+  border-color: var(--ftl, #009e8c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 16%, transparent);
 }
 .rxf__add {
   margin-top: 12px;
@@ -143,14 +143,14 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #009e8c;
+  color: var(--ftl, #009e8c);
   background: none;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
 }
 .rxf__add:hover {
-  background: #e6f6f4;
+  background: var(--ftll, #e6f6f4);
 }
 .rxf__actions {
   position: sticky;
@@ -170,7 +170,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #fff;
-  background: #009e8c;
+  background: var(--ftl, #009e8c);
   border: none;
   border-radius: 8px;
   cursor: pointer;
@@ -180,7 +180,7 @@
 }
 .rxf__save:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 16%, transparent);
 }
 .rxf__save:disabled {
   background: #c4cdd8;
@@ -255,7 +255,7 @@
   font-size: 12.5px;
   font-weight: 600;
   color: #fff;
-  background: #009e8c;
+  background: var(--ftl, #009e8c);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -263,7 +263,7 @@
   filter: brightness(0.95);
 }
 .rxf__upload:focus-within {
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 16%, transparent);
 }
 .rxf__upload--busy {
   background: #c4cdd8;
@@ -316,7 +316,7 @@
 .rxf__sheetBox:focus-visible,
 .rxf__add:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 35%, transparent);
 }
 
 .rxf__reset:disabled,
@@ -362,22 +362,39 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #009e8c;
+  color: var(--ftl, #009e8c);
   background: none;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
 }
 .rxf__remove:hover:not(:disabled) {
-  background: #e6f6f4;
+  background: var(--ftll, #e6f6f4);
 }
 .rxf__remove:focus-visible,
 .rxf__reset:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 158, 140, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 35%, transparent);
 }
 .rxf__toggles {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.rxf__legend:has(+ .info-tip) {
+  width: auto;
+}
+.rxf__legend + .info-tip {
+  float: left;
+  clear: none;
+  margin: -3px 0 0 4px;
+}
+.rxf__legend + .info-tip + * {
+  clear: both;
+}
+.rxf__legend + .info-tip + .rxf__field {
+  padding-top: 12px;
+}
+.rxf__warn svg {
+  vertical-align: -2px;
 }

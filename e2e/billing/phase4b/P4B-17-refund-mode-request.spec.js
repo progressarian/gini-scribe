@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { one } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
-import { chooseOption, optionTexts } from "../../helpers/pickers.mjs";
+import { chooseOption, optionTexts, pickOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { desk, newTag, refused, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
@@ -101,7 +101,7 @@ test.describe.serial("P4B-17 reception asks for a refund mode", () => {
     await expect(row).toContainText("₹800 goes back — ₹800 by card");
     await row.getByRole("button", { name: `Approve refund on bill ${ids.card.bill_no}` }).click();
     const mode = dialog(page).getByLabel("Money goes back as");
-    await expect(mode).toHaveValue("card");
+    await expect(mode).toContainText("Card");
     const approve = dialog(page).getByRole("button", { name: "Approve refund" });
     await expect(approve).toBeEnabled();
     await approve.click();
@@ -120,7 +120,7 @@ test.describe.serial("P4B-17 reception asks for a refund mode", () => {
     const row = waitingRow(page, ids.upi.bill_no);
     await expect(row).toContainText("Asked for: UPI");
     await row.getByRole("button", { name: `Approve refund on bill ${ids.upi.bill_no}` }).click();
-    await dialog(page).getByLabel("Money goes back as").selectOption("cash");
+    await pickOption(dialog(page), "Money goes back as", /^Cash/);
     const approve = dialog(page).getByRole("button", { name: "Approve refund" });
     await expect(approve).toBeDisabled();
     await dialog(page)

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil, Power, PowerOff } from "lucide-react";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import ConfirmModal from "../ui/ConfirmModal";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
@@ -291,11 +292,11 @@ export default function SampleTypesCard() {
     <section className="flow-card bill-stack" aria-label="Sample types">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Sample types</h2>
+        <InfoTip label="sample types">
+          One tube per sample type. The suffix goes after the case number on the barcode. Types
+          linked to HealthRay use HealthRay&apos;s own letters, so keep those suffixes the same.
+        </InfoTip>
         <span className="fset__count">{types.filter((t) => t.isActive).length}</span>
-      </div>
-      <div className="fset__cardsub">
-        One tube per sample type. The suffix goes after the case number on the barcode. Types linked
-        to HealthRay use HealthRay&apos;s own letters, so keep those suffixes the same.
       </div>
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>

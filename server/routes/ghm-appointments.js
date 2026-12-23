@@ -1,6 +1,7 @@
 import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
 import pool from "../config/db.js";
+import { withNewFileNo } from "../services/patientFileNo.js";
 import {
   slotFullAfterChange,
   slotFullFor,
@@ -90,7 +91,7 @@ import {
 import { validate } from "../middleware/validate.js";
 import { ghmOnlineConsultSchema, homePlanDateSchema } from "../schemas/index.js";
 import { isOnlineRow } from "../../shared/patientLists.js";
-import { isWithin3VisitType } from "../../shared/slotCapacity.js";
+import { APP_SELF_SOURCE, isWithin3VisitType } from "../../shared/slotCapacity.js";
 import {
   checkNewPatientIdentity,
   identityFailure,
@@ -1900,7 +1901,7 @@ export async function createGhmAppointment(req, res) {
       time_slot,
       visit_type = "New",
       appointment_type = "Physical",
-      booking_source = "OBT",
+      booking_source: sourceInput = "OBT",
       booked_by_name: bookedByInput,
       booking_date,
       insurance_taken,
@@ -1923,6 +1924,11 @@ export async function createGhmAppointment(req, res) {
       age,
       sex,
     } = req.body;
+
+    // "App-Self" rows are counted against the app's own places and skipped by
+    // the desk limits, so only the app's self-booking service may write one.
+    const booking_source =
+      sourceInput === APP_SELF_SOURCE && req.appSelfBooking !== true ? "OBT" : sourceInput;
 
     if (!patient_name || !appointment_date || !doctor_name)
       return res
@@ -2011,6 +2017,9 @@ export async function createGhmAppointment(req, res) {
       fileNo: resolved_file_no,
       walkin: is_walkin,
       visitType: patient_id || isWithin3VisitType(visit_type) ? visit_type : null,
+      // Set on the server only (services/patientApp/selfBooking.js), never read
+      // from the body: the desk must not be able to spend the app's places.
+      appSelf: req.appSelfBooking === true,
     });
     if (full) return res.status(409).json(slotFullResponse(full));
 
@@ -2022,35 +2031,34 @@ export async function createGhmAppointment(req, res) {
         if (!check.identity) return identityFailure(res, check);
         identity = check;
       }
-      let newFileNo = file_no;
-      if (!newFileNo) {
-        const seq = await pool.query(
-          `SELECT COALESCE(MAX(CAST(SUBSTRING(file_no FROM 'GNI-([0-9]+)') AS INTEGER)), 0) + 1 AS next
-           FROM patients WHERE file_no ~ '^GNI-[0-9]+$'`,
+      const insertPatient = (newFileNo, db) =>
+        db.query(
+          `INSERT INTO patients (name, phone, file_no, address, alt_phone, dob, age, sex,
+                               scheme_code, scheme_ref, aadhaar, govt_id, govt_id_type, id_pending,
+                               file_no_auto)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         RETURNING id, file_no`,
+          [
+            patient_name,
+            phone || null,
+            newFileNo,
+            cleanAddress,
+            cleanAltPhone,
+            demo.dob,
+            demo.age,
+            demo.sex,
+            identity?.identity.scheme_code || null,
+            sealIdentity(identity?.identity.scheme_ref),
+            sealIdentity(identity?.identity.aadhaar),
+            identity?.identity.govt_id || null,
+            identity?.identity.govt_id_type || null,
+            Boolean(identity?.requiredScan),
+            !file_no,
+          ],
         );
-        newFileNo = `GNI-${String(seq.rows[0].next).padStart(5, "0")}`;
-      }
-      const created = await pool.query(
-        `INSERT INTO patients (name, phone, file_no, address, alt_phone, dob, age, sex,
-                               scheme_code, scheme_ref, aadhaar, govt_id, govt_id_type, id_pending)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id, file_no`,
-        [
-          patient_name,
-          phone || null,
-          newFileNo,
-          cleanAddress,
-          cleanAltPhone,
-          demo.dob,
-          demo.age,
-          demo.sex,
-          identity?.identity.scheme_code || null,
-          sealIdentity(identity?.identity.scheme_ref),
-          sealIdentity(identity?.identity.aadhaar),
-          identity?.identity.govt_id || null,
-          identity?.identity.govt_id_type || null,
-          Boolean(identity?.requiredScan),
-        ],
-      );
+      const created = file_no
+        ? await insertPatient(file_no, pool)
+        : await withNewFileNo(insertPatient);
       patient_id = created.rows[0].id;
       resolved_file_no = created.rows[0].file_no;
     } else if (cleanAddress || cleanAltPhone || demo.dob || demo.age != null || demo.sex) {

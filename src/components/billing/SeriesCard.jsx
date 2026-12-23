@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { toast } from "../../stores/uiStore";
+import Dropdown from "../ui/Dropdown.jsx";
 import { codeTyped, digitsTyped, errorOf } from "./format";
 import {
   financialYearCode,
@@ -139,16 +140,15 @@ export default function SeriesCard({
       {pickYear ? (
         <div className="bill-form bill-set__fy">
           <div className="fset__field fset__field--narrow bill-rates__asof">
-            <label htmlFor={id}>Financial year</label>
-            <select
+            <label id={`${id}-label`} htmlFor={id}>
+              Financial year
+            </label>
+            <Dropdown
               id={id}
-              className="jb-assign"
               value={fy}
-              onChange={(e) => setFy(e.target.value)}
-            >
-              <option value={current}>{current}</option>
-              <option value={nextYear(current)}>{nextYear(current)}</option>
-            </select>
+              options={[current, nextYear(current)].map((year) => ({ value: year, label: year }))}
+              onChange={setFy}
+            />
           </div>
         </div>
       ) : null}

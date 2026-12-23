@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import {
   ChevronRight,
+  Timer,
   CirclePause,
   Clock,
   Hourglass,
@@ -11,23 +12,26 @@ import {
   Upload,
   Wallet,
 } from "lucide-react";
+import { REPORT_FILES } from "../../../../shared/reportFiles";
 import Ico from "../Ico";
 import TeamNote from "../TeamNote";
 import RecentConsultChip from "../RecentConsultChip.jsx";
-import { TestNames } from "../OutsourcedTests.jsx";
 import { HomeCollectionTag } from "./HomeCollectDialog";
 import LabStepTrack from "./LabStepTrack";
 import { ResultProgressLine } from "./ResultProgress";
 import LabNumber from "./LabNumber";
+import TestPills from "./TestPills";
+import { caseTestPills, orderTestPills, TEST_PILL, untrackedTestPills } from "./testStates";
 import {
-  REPORT_FILES,
   actionIcon,
   ageSex,
+  casesTurnaround,
   avatarColour,
   clock,
   countOf,
   initials,
   minutesSince,
+  orderTurnaround,
   plainLabel,
   shortDate,
   stationPill,
@@ -83,14 +87,40 @@ export function HomeCollectButton({ busy, onClick, full = false }) {
   );
 }
 
-function Tests({ names, outsourced }) {
+function Tests({ tests, outsourced }) {
   return (
     <div className="pc-tests">
       <Ico as={Microscope} />
-      <span className="lab-pt__tests" title={names.join(", ")}>
-        {names.length ? <TestNames names={names} outsourced={outsourced} /> : "No tests listed"}
-      </span>
-      {names.length > 1 && <strong>{names.length} tests</strong>}
+      <TestPills tests={tests} outsourced={outsourced} />
+      {tests.length > 1 && <strong>{tests.length} tests</strong>}
+    </div>
+  );
+}
+
+function TestStatus({ show, tests, outsourced, children }) {
+  const done = tests.filter((test) => test.state === TEST_PILL.in).length;
+  if (!show) {
+    return (
+      <div className="lab-pt__status">
+        {countOf(tests.length, "test")} · {done} of {countOf(tests.length, "result")} in
+      </div>
+    );
+  }
+  return (
+    <>
+      <Tests tests={tests} outsourced={outsourced} />
+      {children}
+    </>
+  );
+}
+
+function Turnaround({ minutes }) {
+  if (minutes === null) return null;
+  return (
+    <div className="lab-pt__wait" title="Time from sample collection to results">
+      <Ico as={Timer} size={13} />
+      <span className="pc-time">{waitText(minutes)}</span>
+      <span className="pc-tlbl">collection to result</span>
     </div>
   );
 }
@@ -142,7 +172,13 @@ function PatientRow({ row, labNos = [], tags, meta, onOpen, dimmed = false, side
           <LabNumber numbers={labNos} />
           {tags}
         </div>
-        <div className="pc-meta">{joined([ageSex(row), ...meta])}</div>
+        <div className="pc-meta">
+          {joined([
+            ageSex(row),
+            !row.fileNo && row.healthId && `Health ID ${row.healthId}`,
+            ...meta,
+          ])}
+        </div>
         {children}
       </div>
       <div className="pc-r">{side}</div>
@@ -182,11 +218,20 @@ function UploadAction({ busy, onFile }) {
   );
 }
 
+export function OrderPill({ order, group }) {
+  const onHold = group.key === "ready" && !order.nextAction && order.blockedReason;
+  return onHold ? (
+    <span className="sp sp-sample">On hold</span>
+  ) : (
+    <span className={`sp ${group.pill}`}>{group.pillText}</span>
+  );
+}
+
 function OrderAction({ order, group, busy, onAdvance, onUpload, onHomeCollect }) {
   if (offersHomeCollection(order) && onHomeCollect)
     return <HomeCollectButton busy={busy} onClick={() => onHomeCollect(order)} />;
   const next = order.nextAction;
-  if (!next) return <span className={`sp ${group.pill}`}>{group.pillText}</span>;
+  if (!next) return <OrderPill order={order} group={group} />;
   if (next.to === "uploaded")
     return <UploadAction busy={busy} onFile={(file) => onUpload(order, file)} />;
   return (
@@ -206,9 +251,18 @@ function OrderAction({ order, group, busy, onAdvance, onUpload, onHomeCollect })
   );
 }
 
-export function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeCollect, busy }) {
+export function LabCard({
+  order,
+  group,
+  onAdvance,
+  onUpload,
+  onOpen,
+  onHomeCollect,
+  busy,
+  showStatus = true,
+}) {
   const uploaded = group.key === "uploaded";
-  const minutes = minutesSince(uploaded ? order.uploadedAt : order.since);
+  const minutes = minutesSince(order.since);
   return (
     <PatientRow
       row={order}
@@ -238,21 +292,30 @@ export function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeColle
             onUpload={onUpload}
             onHomeCollect={onHomeCollect}
           />
-          <Wait
-            minutes={minutes}
-            label={group.timerLabel}
-            late={group.key === "ready" && minutes >= UPLOAD_WAIT_AMBER}
-          />
+          {uploaded ? (
+            <Turnaround minutes={orderTurnaround(order)} />
+          ) : (
+            <Wait
+              minutes={minutes}
+              label={group.timerLabel}
+              late={group.key === "ready" && minutes >= UPLOAD_WAIT_AMBER}
+            />
+          )}
         </>
       }
     >
-      <Tests
-        names={order.tests.map((t) => t.name)}
+      <TestStatus
+        show={showStatus}
+        tests={orderTestPills(order)}
         outsourced={order.tests.filter((t) => t.outsourced).map((t) => t.name)}
-      />
+      >
+        <LabStepTrack steps={order.steps} />
+        <ResultProgressLine
+          progresses={[order.resultProgress]}
+          awaitingReport={group.key === "ready"}
+        />
+      </TestStatus>
       <TeamNote note={order.teamNote} />
-      <LabStepTrack steps={order.steps} />
-      <ResultProgressLine progresses={[order.resultProgress]} />
       {order.blockedReason && (
         <Blocked icon={order.paid ? CirclePause : Wallet}>{order.blockedReason}</Blocked>
       )}
@@ -260,7 +323,7 @@ export function LabCard({ order, group, onAdvance, onUpload, onOpen, onHomeColle
   );
 }
 
-export function HealthrayCard({ row, onOpen, readOnly = false }) {
+export function HealthrayCard({ row, onOpen, readOnly = false, showStatus = true }) {
   const where = stationPill(row);
   const minutes = minutesSince(row.stageAt);
   const blocked = unreachableReason(row);
@@ -283,15 +346,25 @@ export function HealthrayCard({ row, onOpen, readOnly = false }) {
           <span className={`sp ${blocked ? "sp-process" : row.stage.pill}`}>
             {blocked ? "Not taken" : row.stage.label}
           </span>
-          <Wait
-            minutes={minutes}
-            label={row.stage.since}
-            late={stillNeedsThePatient(row) && minutes > UNCOLLECTED_WAIT_AMBER}
-          />
+          {row.stage.key === "reported" ? (
+            <Turnaround minutes={casesTurnaround(row.caseList)} />
+          ) : (
+            <Wait
+              minutes={minutes}
+              label={row.stage.since}
+              late={stillNeedsThePatient(row) && minutes > UNCOLLECTED_WAIT_AMBER}
+            />
+          )}
         </>
       }
     >
-      <Tests names={row.tests} outsourced={row.outsourcedTests} />
+      <TestStatus show={showStatus} tests={caseTestPills(row)} outsourced={row.outsourcedTests}>
+        <LabStepTrack steps={row.steps} />
+        <ResultProgressLine
+          progresses={row.caseList.map((c) => c.resultProgress)}
+          awaitingReport={row.stage.key === "results"}
+        />
+      </TestStatus>
       <div className="lab-pt__where">
         <Ico as={MapPin} />
         <span>
@@ -300,8 +373,6 @@ export function HealthrayCard({ row, onOpen, readOnly = false }) {
       </div>
       <TeamNote note={row.teamNote} />
       {blocked && <Blocked>{blocked}</Blocked>}
-      <LabStepTrack steps={row.steps} />
-      <ResultProgressLine progresses={row.caseList.map((c) => c.resultProgress)} />
     </PatientRow>
   );
 }
@@ -336,7 +407,9 @@ export function DoneHereCard({ row }) {
         <span className={`sp ${rung?.pill || "sp-process"}`}>{rung?.stageLabel || row.stage}</span>
       }
     >
-      {!!row.tests?.length && <Tests names={row.tests} outsourced={row.outsourcedTests} />}
+      {!!row.tests?.length && (
+        <Tests tests={untrackedTestPills(row.tests)} outsourced={row.outsourcedTests} />
+      )}
     </PatientRow>
   );
 }

@@ -9,6 +9,7 @@ import { toast } from "../../stores/uiStore";
 import Pagination from "../../components/ui/Pagination";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Dropdown from "../../components/ui/Dropdown";
+import InfoTip from "../../components/ui/InfoTip.jsx";
 import DatePicker from "../../components/DatePicker";
 import { DATE_FIELD_STYLE } from "../../components/billing/ReportFields";
 import useDebounced from "../../hooks/useDebounced";
@@ -300,10 +301,10 @@ export default function PriceListPage() {
       <div className="flow-card bill-pl__top">
         <div className="fset__cardhead bill-pl__titlebar">
           <h2 className="flow-sec-title">Price list</h2>
-          <p className="bill-pl__lede">
+          <InfoTip label="the price list">
             Type new prices and Save; new bills use them from the start date. Grey prices come from
             the parent category or the base price.
-          </p>
+          </InfoTip>
         </div>
         <div className="bill-form bill-pl__filters">
           <div className="fset__field">
@@ -530,7 +531,7 @@ export default function PriceListPage() {
       )}
       <ConfirmModal
         open={confirmRenew}
-        variant="primary"
+        variant="brand"
         title="Carry prices into next year?"
         message={
           data?.ending

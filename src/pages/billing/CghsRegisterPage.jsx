@@ -14,6 +14,7 @@ import { fromPaise, moneyTyped, requestErrorOf } from "../../components/billing/
 import { saveBlob } from "../../components/billing/importText";
 import useDialog from "../../components/billing/useDialog";
 import FilterPopover from "../../components/billing/FilterPopover";
+import { Choice, DateField } from "../../components/billing/ReportFields";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
@@ -50,7 +51,8 @@ const daysText = (days) => (days === 1 ? "1 day" : `${days} days`);
 const billsText = (count) => (count === 1 ? "1 bill" : `${count} bills`);
 
 function Filters({ tab, filters, options, onChange }) {
-  const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value });
+  const pick = (key) => (value) => onChange({ ...filters, [key]: value });
+  const set = (key) => (e) => pick(key)(e.target.value);
   const id = useId();
   const active = [
     "from",
@@ -62,74 +64,29 @@ function Filters({ tab, filters, options, onChange }) {
   ].filter((key) => filters[key]).length;
   return (
     <FilterPopover active={active} cleared={!active} onClear={() => onChange(NO_FILTERS)}>
-      <div className="fset__field">
-        <label htmlFor={`${id}-from`}>Bill date from</label>
-        <input
-          id={`${id}-from`}
-          type="date"
-          className="jb-assign"
-          value={filters.from}
-          onChange={set("from")}
-        />
-      </div>
-      <div className="fset__field">
-        <label htmlFor={`${id}-to`}>Bill date to</label>
-        <input
-          id={`${id}-to`}
-          type="date"
-          className="jb-assign"
-          value={filters.to}
-          onChange={set("to")}
-        />
-      </div>
-      <div className="fset__field">
-        <label htmlFor={`${id}-cat`}>Sub-category</label>
-        <select
-          id={`${id}-cat`}
-          className="jb-assign"
-          value={filters.category}
-          onChange={set("category")}
-        >
-          <option value="">All</option>
-          {(options?.categories ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="fset__field">
-        <label htmlFor={`${id}-doc`}>Doctor</label>
-        <select
-          id={`${id}-doc`}
-          className="jb-assign"
-          value={filters.doctor_id}
-          onChange={set("doctor_id")}
-        >
-          <option value="">All</option>
-          {(options?.doctors ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="fset__field">
-        <label htmlFor={`${id}-payer`}>Payer</label>
-        <select
-          id={`${id}-payer`}
-          className="jb-assign"
-          value={filters.payer}
-          onChange={set("payer")}
-        >
-          <option value="">All</option>
-          {(options?.payers ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <DateField label="Bill date from" value={filters.from} onChange={pick("from")} />
+      <DateField label="Bill date to" value={filters.to} onChange={pick("to")} />
+      <Choice
+        label="Sub-category"
+        value={filters.category}
+        onChange={pick("category")}
+        anyLabel="All"
+        options={options?.categories ?? []}
+      />
+      <Choice
+        label="Doctor"
+        value={filters.doctor_id}
+        onChange={pick("doctor_id")}
+        anyLabel="All"
+        options={options?.doctors ?? []}
+      />
+      <Choice
+        label="Payer"
+        value={filters.payer}
+        onChange={pick("payer")}
+        anyLabel="All"
+        options={options?.payers ?? []}
+      />
       {tab === "cleared" ? (
         <div className="fset__field">
           <label htmlFor={`${id}-ref`}>Reference</label>

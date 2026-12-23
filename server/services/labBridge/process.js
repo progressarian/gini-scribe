@@ -30,12 +30,25 @@ const rangeText = (range) => {
   return null;
 };
 
-const measuredAt = (sample, result) =>
-  result.completedAt || result.startedAt || sample.reportedAt || null;
+const isRealTime = (value) => {
+  if (typeof value !== "string" || value.startsWith("0000")) return false;
+  const time = new Date(`${value}Z`);
+  return !Number.isNaN(time.getTime()) && time.toISOString().slice(0, 19) === value;
+};
+
+const ownTime = (result) => [result.completedAt, result.startedAt].find(isRealTime) ?? null;
+
+const latestTime = (sample) => sample.results.map(ownTime).filter(Boolean).sort().at(-1) ?? null;
+
+const measuredAt = (intake, sample, result) =>
+  ownTime(result) ??
+  latestTime(sample) ??
+  (isRealTime(sample.reportedAt) ? sample.reportedAt : intake.received_time);
 
 async function loadIntake(client, intakeId) {
   const { rows } = await client.query(
-    `SELECT i.id, i.status, i.payload, i.analyzer_id, i.listen_only, a.model_id
+    `SELECT i.id, i.status, i.payload, i.analyzer_id, i.listen_only, a.model_id,
+            to_char(i.received_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD"T"HH24:MI:SS') AS received_time
        FROM lab_bridge_intake i JOIN lab_analyzers a ON a.id = i.analyzer_id
       WHERE i.id = $1 FOR UPDATE OF i`,
     [intakeId],
@@ -123,7 +136,7 @@ async function insertQc(client, intake, sample, maps, ignored) {
         map?.unit || result.unit || null,
         result.flag || null,
         result.alarms ?? [],
-        measuredAt(sample, result),
+        measuredAt(intake, sample, result),
       ],
     );
   }
@@ -216,7 +229,7 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
             ? RESULT_STATUS.UNMATCHED
             : RESULT_STATUS.PENDING,
         reason,
-        measuredAt(sample, result),
+        measuredAt(intake, sample, result),
         sample.warnings ?? [],
         result.unit || null,
         tube ? method : null,

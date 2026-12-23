@@ -8,11 +8,13 @@ import {
   useUploadReport,
 } from "../../../queries/hooks/useGiniflowLab";
 import { Mail, RefreshCw, Upload } from "lucide-react";
+import { REPORT_FILES, reportFileProblem } from "../../../../shared/reportFiles";
 import Ico from "../Ico";
+import LoadingRows from "../LoadingRows";
 import ConfirmModal from "../../ui/ConfirmModal";
+import Dropdown from "../../ui/Dropdown";
+import DatePicker from "../../DatePicker";
 import { OutsourcedTag } from "../OutsourcedTests.jsx";
-
-const MAX_BYTES = 5 * 1024 * 1024;
 
 const STATUS_TEXT = {
   collected: "Collected — not sent",
@@ -43,6 +45,15 @@ const waitingText = (days) => (days <= 0 ? "Today" : days === 1 ? "1 day" : `${d
 
 const NO_FILTERS = { q: "", status: "all", from: "", to: "" };
 
+const DATE_STYLE = {
+  height: 32,
+  padding: "0 32px 0 34px",
+  borderRadius: "var(--r)",
+  border: "1px solid var(--bd)",
+  fontSize: 13,
+  color: "var(--ink)",
+};
+
 function UploadButton({
   row,
   busy,
@@ -57,7 +68,7 @@ function UploadButton({
       <input
         ref={input}
         type="file"
-        accept="application/pdf,image/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept={REPORT_FILES}
         hidden
         aria-label={`Report file for ${row.patient.name}`}
         onChange={(e) => {
@@ -194,7 +205,7 @@ export default function OutsidePendingPanel({
   const [removing, setRemoving] = useState(null);
   const [removeReason, setRemoveReason] = useState("");
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError, isFetching, refetch } = useOutsidePending({
+  const { data, isLoading, isPlaceholderData, isError, isFetching, refetch } = useOutsidePending({
     ...filters,
     page,
   });
@@ -212,10 +223,11 @@ export default function OutsidePendingPanel({
   const filtered =
     filters.q.trim().length >= 2 || filters.status !== "all" || filters.from || filters.to;
   const rows = data?.rows ?? [];
-  const setFilter = (key) => (e) => {
-    setFilters((was) => ({ ...was, [key]: e.target.value }));
+  const pickFilter = (key) => (value) => {
+    setFilters((was) => ({ ...was, [key]: value }));
     setPage(1);
   };
+  const setFilter = (key) => (e) => pickFilter(key)(e.target.value);
 
   const send = (row, file, replace, done) =>
     row.kind === "case"
@@ -223,7 +235,8 @@ export default function OutsidePendingPanel({
       : upload.mutate({ orderId: row.orderId, file, outside: true, replace }, done);
 
   const onUpload = (row, file) => {
-    if (file.size > MAX_BYTES) return onToast("Report is larger than 5 MB — nothing was uploaded");
+    const problem = reportFileProblem(file);
+    if (problem) return onToast(`${problem} — nothing was uploaded`);
     return send(row, file, false, {
       onSuccess: () =>
         onToast(`${row.patient.name}'s outside report uploaded — it stays here as done for today`),
@@ -233,7 +246,8 @@ export default function OutsidePendingPanel({
   };
 
   const onReplace = (row, file) => {
-    if (file.size > MAX_BYTES) return onToast("Report is larger than 5 MB — nothing was uploaded");
+    const problem = reportFileProblem(file);
+    if (problem) return onToast(`${problem} — nothing was uploaded`);
     return setReplacing({ row, file });
   };
 
@@ -287,11 +301,6 @@ export default function OutsidePendingPanel({
 
   return (
     <section className="cx-panel" aria-label="Outside reports pending">
-      <p className="op-intro">
-        Outsourced tests from every day whose report has not been uploaded yet, and the ones
-        uploaded today. Mark the sample sent when it leaves, and upload the report when it comes
-        back.
-      </p>
       <div>
         <div className="op-filters">
           <input
@@ -302,38 +311,42 @@ export default function OutsidePendingPanel({
             value={filters.q}
             onChange={setFilter("q")}
           />
-          <select
-            className="op-input"
-            aria-label="Status"
+          <Dropdown
+            className="op-status"
+            ariaLabel="Status"
             value={filters.status}
-            onChange={setFilter("status")}
-          >
-            <option value="all">All ({data?.counts?.all ?? 0})</option>
-            <option value="collected">Collected — not sent ({data?.counts?.collected ?? 0})</option>
-            <option value="sent">Sent to outside lab ({data?.counts?.sent ?? 0})</option>
-            <option value="uploaded">Uploaded today ({data?.counts?.uploaded ?? 0})</option>
-          </select>
+            onChange={pickFilter("status")}
+            options={[
+              { value: "all", label: `All (${data?.counts?.all ?? 0})` },
+              {
+                value: "collected",
+                label: `Collected — not sent (${data?.counts?.collected ?? 0})`,
+              },
+              { value: "sent", label: `Sent to outside lab (${data?.counts?.sent ?? 0})` },
+              { value: "uploaded", label: `Uploaded today (${data?.counts?.uploaded ?? 0})` },
+            ]}
+          />
           <div className="op-dates">
-            <label className="op-date">
-              From
-              <input
-                className="op-input"
-                type="date"
+            <div className="op-date">
+              <span aria-hidden="true">From</span>
+              <DatePicker
+                ariaLabel="From"
                 value={filters.from}
-                max={filters.to || undefined}
-                onChange={setFilter("from")}
+                maxDate={filters.to || undefined}
+                onChange={pickFilter("from")}
+                style={DATE_STYLE}
               />
-            </label>
-            <label className="op-date">
-              To
-              <input
-                className="op-input"
-                type="date"
+            </div>
+            <div className="op-date">
+              <span aria-hidden="true">To</span>
+              <DatePicker
+                ariaLabel="To"
                 value={filters.to}
-                min={filters.from || undefined}
-                onChange={setFilter("to")}
+                minDate={filters.from || undefined}
+                onChange={pickFilter("to")}
+                style={DATE_STYLE}
               />
-            </label>
+            </div>
           </div>
           {filtered && (
             <button
@@ -349,8 +362,8 @@ export default function OutsidePendingPanel({
           )}
         </div>
 
-        {isLoading ? (
-          <div className="empty-note">Loading outside reports…</div>
+        {isLoading || isPlaceholderData ? (
+          <LoadingRows label="Loading outside reports" />
         ) : isError ? (
           <div className="empty-note">
             Could not load the outside reports.{" "}
@@ -454,7 +467,7 @@ export default function OutsidePendingPanel({
           ) : null
         }
         confirmLabel={busy ? "Replacing…" : "Replace report"}
-        variant="primary"
+        variant="brand"
         busy={busy}
         onConfirm={confirmReplace}
         onCancel={() => {

@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
@@ -40,7 +41,7 @@ async function openFees(page) {
   await noGroups(page);
   await loginAs(page, "reception_admin");
   await gotoReady(page, "/settings/consultant-fees?view=not-priced", () =>
-    page.getByLabel("Category", { exact: true }),
+    choiceOf(page, "Category"),
   );
   await expect(notPriced(page)).toBeVisible();
 }

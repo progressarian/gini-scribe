@@ -1,4 +1,5 @@
 import { useState } from "react";
+import InfoTip from "../ui/InfoTip.jsx";
 import SortableList from "./SortableList.jsx";
 
 const sourceText = (source) => {
@@ -44,10 +45,12 @@ export default function RxParameterDefaults({ query, parameters, onChange }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Vitals &amp; biomarkers</legend>
-      <p className="rxf__hint">
+      <InfoTip label="the vitals rows">
         The rows of the Vitals section. Drag them into the order to print. Staff can still add or
-        remove rows for one prescription at the station.
-      </p>
+        remove rows for one prescription at the station. A value fills in automatically only when
+        its lab test name matches Scribe&apos;s lab records. Otherwise staff enter it at the
+        station.
+      </InfoTip>
       {query.isLoading ? (
         <p className="rxf__loading">Loading…</p>
       ) : query.isError ? (
@@ -129,10 +132,6 @@ export default function RxParameterDefaults({ query, parameters, onChange }) {
               Add
             </button>
           </div>
-          <p className="rxf__hint">
-            A value fills in automatically only when its lab test name matches Scribe&apos;s lab
-            records. Otherwise staff enter it at the station.
-          </p>
         </>
       )}
     </fieldset>

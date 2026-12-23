@@ -15,6 +15,9 @@
   flex-shrink: 0;
   margin: 0;
 }
+.fset.bill-ui .bill-pl__titlebar .info-tip {
+  align-self: center;
+}
 .fset.bill-ui .bill-pl__lede {
   margin: 0;
   min-width: 0;

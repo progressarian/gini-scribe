@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { ChevronRight } from "lucide-react";
+import InfoTip from "../../ui/InfoTip";
 import Ico from "../Ico";
 
 export function LabEmpty({ icon, title, children, action }) {
@@ -25,12 +26,14 @@ export function LabGroup({ icon, title, hint, count, children }) {
   const id = useId();
   return (
     <section className="lab-group" aria-labelledby={id}>
-      <h3 className="lab-group__title" id={id}>
-        {icon && <Ico as={icon} />}
-        <span>{title}</span>
-        <span className="lab-count">{count}</span>
-      </h3>
-      {hint && <p className="lab-group__hint">{hint}</p>}
+      <div className="lab-group__head">
+        <h3 className="lab-group__title" id={id}>
+          {icon && <Ico as={icon} />}
+          <span>{title}</span>
+          <span className="lab-count">{count}</span>
+        </h3>
+        {hint && <InfoTip label={title}>{hint}</InfoTip>}
+      </div>
       <ul className="pt-list">{children}</ul>
     </section>
   );
@@ -44,10 +47,13 @@ export default function LabSection({
   detail,
   open = true,
   onToggle,
+  action,
   className = "",
   children,
 }) {
   const id = useId();
+  const countAfterAction = !!action && !onToggle;
+  const countBadge = <span className="lab-count">{count}</span>;
   const heading = (
     <>
       <span className="lab-stage__icon">
@@ -55,29 +61,33 @@ export default function LabSection({
       </span>
       <span className="lab-stage__title">{title}</span>
       {detail && <span className="lab-stage__detail">{detail}</span>}
-      <span className="lab-count">{count}</span>
+      {!countAfterAction && countBadge}
     </>
   );
   return (
     <section className={`lab-stage ${className}`.trim()} data-tone={tone} aria-labelledby={id}>
-      <h2 className="lab-stage__head" id={id}>
-        {onToggle ? (
-          <button
-            type="button"
-            className="lab-stage__toggle"
-            aria-expanded={open}
-            aria-controls={`${id}-body`}
-            onClick={onToggle}
-          >
-            {heading}
-            <span className={`lab-stage__chev${open ? " open" : ""}`}>
-              <Ico as={ChevronRight} size={16} />
-            </span>
-          </button>
-        ) : (
-          heading
-        )}
-      </h2>
+      <div className="lab-stage__bar">
+        <h2 className="lab-stage__head" id={id}>
+          {onToggle ? (
+            <button
+              type="button"
+              className="lab-stage__toggle"
+              aria-expanded={open}
+              aria-controls={`${id}-body`}
+              onClick={onToggle}
+            >
+              {heading}
+              <span className={`lab-stage__chev${open ? " open" : ""}`}>
+                <Ico as={ChevronRight} size={16} />
+              </span>
+            </button>
+          ) : (
+            heading
+          )}
+        </h2>
+        {action}
+        {countAfterAction && countBadge}
+      </div>
       <div id={`${id}-body`} hidden={!open}>
         {children}
       </div>

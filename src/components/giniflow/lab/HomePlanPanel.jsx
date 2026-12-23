@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from "react";
 import { House, Plus, Pencil, Search } from "lucide-react";
 import Ico from "../Ico";
+import LoadingRows from "../LoadingRows";
 import StationDateFilter from "../StationDateFilter";
 import HomeCollectionDatePicker from "../HomeCollectionDatePicker.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
+import InfoTip from "../../ui/InfoTip";
 import ToggleSwitch from "../../ui/ToggleSwitch";
 import { longDay } from "../../billing/counter/CounterDate";
 import HomeCollectDialog from "./HomeCollectDialog";
@@ -385,7 +387,11 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   const [historyFor, setHistoryFor] = useState(null);
   const role = useAuthStore((st) => st.currentDoctor?.role);
   const canAudit = hasCapability(role, CAP.ADMIN);
-  const { data, isLoading, isError, refetch } = useHomePlan({ date, q: debounced, sameDay });
+  const { data, isLoading, isPlaceholderData, isError, refetch } = useHomePlan({
+    date,
+    q: debounced,
+    sameDay,
+  });
   const patch = usePatchHomePlan();
   const setPrefer = useSetHomeCollectionDate();
   const setRefusal = useSetHomeRefusal();
@@ -467,9 +473,10 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
     }
   };
 
-  const rows = data?.rows || [];
+  const waiting = isLoading || isPlaceholderData;
+  const rows = (!waiting && data?.rows) || [];
   const filtered = Boolean(debounced.trim());
-  const searching = Boolean(data?.searching);
+  const searching = !waiting && Boolean(data?.searching);
   const counts = rows.reduce((acc, row) => ({ ...acc, [stateOf(row)]: acc[stateOf(row)] + 1 }), {
     pending: 0,
     collected: 0,
@@ -510,38 +517,39 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
           label="Include same-day pending"
           hint="Also list patients whose appointment is on this date and whose sample is still pending"
         />
+        <InfoTip label="this list">
+          Collecting on {longDay(date)} for appointments on {longDay(shiftDay(date, 1))}
+          {sameDay ? ", plus same-day appointments still pending" : ""}, and anyone who asked for
+          this date.
+        </InfoTip>
       </div>
 
-      <div className="hp-context">
-        <p className="hp-context__text">
+      {searching || rows.length ? (
+        <div className="hp-context">
           {searching ? (
-            "Search results across all upcoming home collections — check each patient's collection date."
-          ) : (
-            <>
-              Collecting on <strong>{longDay(date)}</strong> for appointments on{" "}
-              {longDay(shiftDay(date, 1))}
-              {sameDay ? ", plus same-day appointments still pending" : ""}, and anyone who asked
-              for this date.
-            </>
-          )}
-        </p>
-        {rows.length ? (
-          <ul className="hp-summary" aria-label="Home collection summary">
-            <li className="hp-summary__item is-pending">
-              <strong>{counts.pending}</strong> Pending
-            </li>
-            <li className="hp-summary__item is-collected">
-              <strong>{counts.collected}</strong> Collected
-            </li>
-            <li className="hp-summary__item is-refused">
-              <strong>{counts.refused}</strong> Refused
-            </li>
-          </ul>
-        ) : null}
-      </div>
+            <p className="hp-context__text">
+              Search results across all upcoming home collections — check each patient&apos;s
+              collection date.
+            </p>
+          ) : null}
+          {rows.length ? (
+            <ul className="hp-summary" aria-label="Home collection summary">
+              <li className="hp-summary__item is-pending">
+                <strong>{counts.pending}</strong> Pending
+              </li>
+              <li className="hp-summary__item is-collected">
+                <strong>{counts.collected}</strong> Collected
+              </li>
+              <li className="hp-summary__item is-refused">
+                <strong>{counts.refused}</strong> Refused
+              </li>
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
-      {isLoading ? (
-        <div className="empty-note">Loading home collections…</div>
+      {waiting ? (
+        <LoadingRows label="Loading home collections" />
       ) : isError ? (
         <div className="empty-note">
           Unable to load home collections. Please try again.{" "}

@@ -1,0 +1,101 @@
+.lab-hist,
+.lab-hist__recs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lab-hist__pt + .lab-hist__pt {
+  border-top: 1px solid var(--bd);
+}
+.lab-hist__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.lab-hist__head:hover,
+.lab-hist__head[aria-expanded="true"] {
+  background: var(--gini-l);
+}
+.lab-hist__head:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: -2px;
+}
+.lab-hist__head > .lu-ico {
+  flex: none;
+  color: var(--gini);
+}
+.lab-hist__who {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lab-hist__sub,
+.lab-hist__none {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.lab-hist__body {
+  padding: 4px 16px 12px 40px;
+}
+.lab-hist__rec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.lab-hist__rec + .lab-hist__rec {
+  border-top: 1px solid var(--bd);
+}
+.lab-hist__main {
+  min-width: 0;
+}
+.lab-hist__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+.lab-hist__tests {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.lab-hist__acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lab-hist__note {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+@media (max-width: 640px) {
+  .lab-hist__head {
+    flex-wrap: wrap;
+  }
+  .lab-hist__body {
+    padding-left: 16px;
+  }
+  .lab-hist__rec {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

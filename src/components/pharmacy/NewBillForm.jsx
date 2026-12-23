@@ -165,7 +165,7 @@ export default function NewBillForm({ onCreated, onCancel }) {
         <fieldset className="phb-section">
           <legend>Walk-in customer</legend>
           <p className="phs-meta phb-section__intro">
-            Gets a temporary GNI file number. When they book an appointment with the same mobile
+            Gets a file number automatically. When they book an appointment with the same mobile
             number, the hospital record takes it over.
           </p>
           <div className="bill-form">

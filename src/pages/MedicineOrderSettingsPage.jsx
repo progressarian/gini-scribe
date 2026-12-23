@@ -1,10 +1,13 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import api from "../services/api.js";
 import { toast } from "../stores/uiStore.js";
 import useDebounced from "../hooks/useDebounced";
 import ConfirmModal from "../components/ui/ConfirmModal.jsx";
+import InfoTip from "../components/ui/InfoTip.jsx";
+import Dropdown from "../components/ui/Dropdown.jsx";
 import { useMedicineSearch } from "../queries/hooks/useGiniflowPrescription";
 import "./PrescriptionFooterPage.css";
 import "./MedicineOrderSettingsPage.css";
@@ -97,7 +100,7 @@ function MoveButtons({ label, canUp, canDown, onUp, onDown }) {
         disabled={!canUp}
         onClick={onUp}
       >
-        ▲
+        <ChevronUp size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -106,7 +109,7 @@ function MoveButtons({ label, canUp, canDown, onUp, onDown }) {
         disabled={!canDown}
         onClick={onDown}
       >
-        ▼
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
     </span>
   );
@@ -114,20 +117,18 @@ function MoveButtons({ label, canUp, canDown, onUp, onDown }) {
 
 function CategorySelect({ id, value, categories, onChange, label }) {
   return (
-    <select
+    <Dropdown
       id={id}
-      className="rxf__input mord__select"
-      aria-label={label}
+      className="mord__select"
+      ariaLabel={label}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {categories.map((c) => (
-        <option key={c.key} value={c.id} disabled={!c.id}>
-          {c.label || "Unnamed category"}
-          {!c.id ? " (save first)" : ""}
-        </option>
-      ))}
-    </select>
+      options={categories.map((c) => ({
+        value: c.id || c.key,
+        label: `${c.label || "Unnamed category"}${!c.id ? " (save first)" : ""}`,
+        disabled: !c.id,
+      }))}
+      onChange={onChange}
+    />
   );
 }
 
@@ -150,11 +151,11 @@ function CategoriesSection({ draft, setDraft, errors }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Category order</legend>
-      <p className="rxf__hint">
+      <InfoTip label="how categories are matched">
         Medicines are listed category by category, top to bottom. A medicine joins the first
         category whose keyword appears in its brand name, composition or drug class. Medicines that
         match no keyword go to “Other”.
-      </p>
+      </InfoTip>
       <ol className="mord__list">
         {draft.categories.map((c, i) => {
           const fixed = c.id === FALLBACK_CATEGORY;
@@ -252,11 +253,11 @@ function ClassesSection({ draft, setDraft, errors }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Drug classes inside a category</legend>
-      <p className="rxf__hint">
+      <InfoTip label="how class order works">
         Within a category, medicines follow this class order. For example, in Diabetes: insulin,
         then metformin, then SGLT2. Medicines with no matching class come after the listed classes,
         A–Z.
-      </p>
+      </InfoTip>
       {grouped.length === 0 && (
         <p className="rxf__note">No drug classes yet. Add one to order medicines in a category.</p>
       )}
@@ -287,7 +288,11 @@ function ClassesSection({ draft, setDraft, errors }) {
                     )}
                   </label>
                   <div className="mord__field">
-                    <label className="rxf__label" htmlFor={`${c.key}-cat`}>
+                    <label
+                      className="rxf__label"
+                      id={`${c.key}-cat-label`}
+                      htmlFor={`${c.key}-cat`}
+                    >
                       Category
                     </label>
                     <CategorySelect
@@ -380,10 +385,10 @@ function PinsSection({ draft, setDraft, errors }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Pinned medicines</legend>
-      <p className="rxf__hint">
+      <InfoTip label="how pinning works">
         A pinned medicine always goes in the chosen category, at the chosen position, ahead of the
         unpinned medicines in that category. Position 1 is the top of the category.
-      </p>
+      </InfoTip>
       <label className="rxf__field">
         <span className="rxf__label">Find a medicine to pin</span>
         <input
@@ -564,12 +569,6 @@ export default function MedicineOrderSettingsPage() {
 
   return (
     <div className="mord">
-      <p className="rxf__sub">
-        Sets the order medicines are listed in on the consultant and MO prescription screens.
-        Doctors can still move a medicine by hand for one patient. Changes apply to prescriptions
-        started after you save. To re-sort a draft that is already open, use “Standard order” on
-        that prescription.
-      </p>
       <form
         className="rxf__form"
         onSubmit={(e) => {
@@ -645,6 +644,12 @@ export default function MedicineOrderSettingsPage() {
             Restore built-in order
           </button>
           {hasErrors && <span className="mord__error">Fix the highlighted fields to save.</span>}
+          <InfoTip label="how this order is used">
+            Sets the order medicines are listed in on the consultant and MO prescription screens.
+            Doctors can still move a medicine by hand for one patient. Changes apply to
+            prescriptions started after you save. To re-sort a draft that is already open, use
+            “Standard order” on that prescription.
+          </InfoTip>
         </div>
       </form>
       <ConfirmModal

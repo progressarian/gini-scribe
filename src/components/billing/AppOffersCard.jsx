@@ -9,6 +9,7 @@ import { toast } from "../../stores/uiStore";
 import AppOfferForm, { RULE_LABEL } from "./AppOfferForm";
 import AppDeleteDialog from "./AppDeleteDialog";
 import { AppListEmpty, AppListError, AppListSkeleton } from "./AppListStates";
+import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
 import { requestErrorOf } from "./format";
 
@@ -123,6 +124,11 @@ export default function AppOffersCard() {
       <div className="flow-card bill-stack">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Booking offers</h2>
+          <InfoTip label="booking offers">
+            Discounts patients see on the MyHealth Genie app when they book lab tests before their
+            visit. Only the single best offer applies to a booking — offers never stack. These do
+            not change counter bills.
+          </InfoTip>
           <span className="fset__count">{offers.length}</span>
           <button
             type="button"
@@ -131,11 +137,6 @@ export default function AppOffersCard() {
           >
             <Plus size={14} aria-hidden="true" /> Add offer
           </button>
-        </div>
-        <div className="fset__cardsub">
-          Discounts patients see on the MyHealth Genie app when they book lab tests before their
-          visit. Only the single best offer applies to a booking — offers never stack. These do not
-          change counter bills.
         </div>
         {isLoading ? (
           <AppListSkeleton />

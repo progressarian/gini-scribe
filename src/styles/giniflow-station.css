@@ -3029,6 +3029,11 @@
   font-size: 13px;
   color: var(--ink);
 }
+.gf .cht-missing {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--amb);
+}
 .gf .ch-sum {
   display: flex;
   flex-wrap: wrap;
@@ -8336,11 +8341,6 @@ body.is-sorting-rows * {
   line-height: 1.3;
   color: var(--ink);
 }
-.gf .hr-sub__note {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink3);
-}
 .gf .hr-times {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
@@ -9255,6 +9255,23 @@ body.is-sorting-rows * {
   font-size: 12px;
   color: var(--ink3);
 }
+.gf .op-date > div {
+  width: 150px;
+}
+.gf .op-status .doc-dd__btn {
+  min-width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  font-family: var(--fb);
+  color: var(--ink);
+}
+.gf .op-status .doc-dd__btn:focus-visible {
+  outline: none;
+  border-color: var(--blu);
+  box-shadow: 0 0 0 2px var(--blu-b);
+}
 .gf .op-table {
   width: 100%;
   min-width: 760px;
@@ -9324,14 +9341,18 @@ body.is-sorting-rows * {
 }
 @media (max-width: 900px) {
   .gf .op-filters input[type="search"],
-  .gf .op-filters select {
+  .gf .op-filters .op-status {
     flex: 1 1 100%;
+  }
+  .gf .op-status .doc-dd__btn {
+    width: 100%;
   }
   .gf .op-dates .op-date {
     flex: 1 1 140px;
   }
-  .gf .op-dates .op-input {
+  .gf .op-dates .op-date > div {
     flex: 1;
+    width: auto;
     min-width: 0;
   }
   .gf .op-table.op-cards {
@@ -10295,6 +10316,10 @@ body.is-sorting-rows * {
   font-weight: 700;
   white-space: nowrap;
 }
+.lr-confirm {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+}
 .gf .lr-err--check {
   color: #92400e;
 }
@@ -10729,15 +10754,43 @@ body.is-sorting-rows * {
   }
 }
 
-.lab-requests__lead {
-  margin: 4px 0 12px;
-  font-size: 13px;
-  color: #475569;
-}
-
 .lab-requests__title {
   margin: 24px 0 8px;
   font-size: 16px;
   font-weight: 600;
   color: #0f172a;
+}
+
+body:has(.gf.rec-room),
+.gf.rec-room,
+.gf.rec-room .flow-root,
+body:has(.gf.rec-room) .bill-dialog-layer {
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+  --ftl: var(--gini);
+  --ftll: var(--gini-l);
+  --ui-accent: var(--gini);
+  --ui-accent-soft: var(--gini-l);
+  --ui-ring: color-mix(in srgb, var(--gini) 18%, transparent);
+  --dd-accent: var(--gini);
+  --dd-accent-d: var(--gini-d);
+}
+body:has(.gf.rec-room) .sbox__input:focus {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
+}
+body:has(.gf.rec-room) .fpop__btn--on {
+  border-color: var(--gini);
+  color: var(--gini);
+}
+body:has(.gf.rec-room) .fpop__badge,
+body:has(.gf.rec-room) .fpop__apply {
+  background: var(--gini);
+}
+body:has(.gf.rec-room) .fpop__apply:hover {
+  background: var(--gini-d);
 }

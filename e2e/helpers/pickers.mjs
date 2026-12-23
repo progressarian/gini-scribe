@@ -66,3 +66,16 @@ export async function pickDate(scope, label, iso) {
   }
   await layer.getByRole("button", { name: String(Number(iso.slice(8, 10))), exact: true }).click();
 }
+
+export const choiceOf = (scope, label) => scope.getByRole("button", { name: fieldName(label) });
+
+export const dateOf = (scope, label) => scope.getByRole("textbox", { name: fieldName(label) });
+
+export const shownDate = (iso) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};

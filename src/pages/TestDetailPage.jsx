@@ -2,6 +2,7 @@ import { Fragment, useId, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import useAuthStore from "../stores/authStore";
+import InfoTip from "../components/ui/InfoTip.jsx";
 import { CAPABILITIES, hasAnyCapability, hasCapability } from "../../shared/permissions.js";
 import { ageBandText, fieldIssues, valueRangeText } from "../../shared/labCatalogRules.js";
 import { formulaAsNames } from "../../shared/labFormula.js";
@@ -503,12 +504,12 @@ export default function TestDetailPage() {
         {back}
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">{test.name}</h2>
+          <InfoTip label="this test">
+            What this test reports: its fields, units, reference ranges and formulas. Changes reach
+            the lab's Enter results form the next time it opens; saved results never change.
+          </InfoTip>
           <span className="fset__count">{STATION_LABEL[test.station] || test.station}</span>
           {test.active ? null : <span className="bill-tree__badge">Retired</span>}
-        </div>
-        <div className="fset__cardsub">
-          What this test reports: its fields, units, reference ranges and formulas. Changes reach
-          the lab's Enter results form the next time it opens; saved results never change.
         </div>
         <div className="set__tabs tdet__tabs" role="tablist" aria-label="Test sections">
           {TABS.map((t) => (

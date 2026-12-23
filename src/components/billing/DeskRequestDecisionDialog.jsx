@@ -9,6 +9,7 @@ const DEPOSIT_PAY_MODES = ["cash", "card", "upi"];
 import { fromPaise, requestErrorOf } from "./format";
 import { refundLegsText, refundModeText } from "./counter/lineText";
 import useDialog from "./useDialog";
+import Dropdown from "../ui/Dropdown";
 import BillDialogLayer from "./BillDialogLayer";
 
 function RefundSummary({ request }) {
@@ -125,20 +126,18 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
           {refund && !rejecting ? (
             <>
               <div className="fset__field">
-                <label htmlFor={modeId}>Money goes back as</label>
-                <select
+                <label htmlFor={modeId} id={`${modeId}-label`}>
+                  Money goes back as
+                </label>
+                <Dropdown
                   id={modeId}
-                  className="jb-assign"
                   value={refundMode}
-                  onChange={(e) => setRefundMode(e.target.value)}
-                >
-                  {modes.map((value) => (
-                    <option key={value} value={value}>
-                      {refundModeText(value)}
-                      {value === asked ? " (asked for)" : ""}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setRefundMode}
+                  options={modes.map((value) => ({
+                    value,
+                    label: `${refundModeText(value)}${value === asked ? " (asked for)" : ""}`,
+                  }))}
+                />
                 {refundMode === "as_paid" && legs?.length ? (
                   <div className="dreq__muted">{refundLegsText(legs, fromPaise)}</div>
                 ) : null}

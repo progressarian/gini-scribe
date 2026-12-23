@@ -14,6 +14,7 @@ import { todaysVitals, previousVitals } from "./visitVitals.js";
 import { buildBrief } from "./consultBrief.js";
 import { seedDraftOn } from "./prescription.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
+import { MISSING_RESULTS_SQL, missingResultsText } from "./missingResults.js";
 import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { ONLINE_CONSULT_SQL, assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
@@ -108,6 +109,8 @@ const groupOf = (row, isMine) => {
 const resultsLine = (row) => {
   if (row.busy_at) return { status: "pending", label: `At ${row.busy_at}` };
   if (row.tests_pending > 0) return { status: "pending", label: "Tests pending" };
+  if (row.results_status === "ready" && row.missing_results?.length)
+    return { status: "partial", label: missingResultsText(row.missing_results) };
   if (row.results_status === "ready") {
     return { status: "ready", label: row.lab_name ? `✓ ${row.lab_name}` : "✓ Ready" };
   }
@@ -133,6 +136,7 @@ const QUEUE_SQL = (visits) => `
            WHERE o.visit_id = v.id
              AND o.sample_status NOT IN ('uploaded', 'sent_outside')) AS open_orders,
          ${OPEN_LAB_CASES_SQL} AS open_cases,
+         ${MISSING_RESULTS_SQL("v", "p")} AS missing_results,
          -- Which rail steps this visit has actually passed through. Read from the
          -- log rather than inferred from the current status, so a patient the
          -- HealthRay sync jumped forward does not show phantom completed steps.
@@ -560,6 +564,7 @@ export async function getConsult(visitId, db = pool) {
             v.assigned_doctor_id, v.assigned_sd_id, v.visit_date::text AS visit_date,
             v.visit_date = ${IST_TODAY} AS is_today,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
+            ${MISSING_RESULTS_SQL("v", "p")} AS missing_results,
             (to_jsonb(v)->>'editing_by')::int AS editing_by,
             to_jsonb(v)->>'editing_since' AS editing_since,
             to_jsonb(v)->>'amended_at' AS amended_at,
@@ -749,6 +754,7 @@ export async function getConsult(visitId, db = pool) {
     status: v.current_status,
     statusLabel: STATUS_LABEL[v.current_status] || v.current_status,
     resultsStatus: v.results_status,
+    missingResults: v.missing_results || [],
     testsOptional: optional,
     testsPending,
     blockedReason: v.blocked_reason,

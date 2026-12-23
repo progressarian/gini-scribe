@@ -1,3 +1,6 @@
+import { ORDER_RESULTS_AT_SQL } from "./labTimes.js";
+import { toLocal10 } from "../../../shared/phone.js";
+import { reportTypeOf } from "../../../shared/reportFiles.js";
 import pool from "../../config/db.js";
 import {
   CASE_BENCH_CANCELLABLE_SQL,
@@ -132,7 +135,7 @@ const orderAction = (order, room) =>
 const stepsFor = (sampleStatus, paid, moving = paid) => {
   const reached = moving ? railForStage[stageIndexOf(SAMPLE_STATUS_TO_STAGE[sampleStatus])] : 0;
   return [
-    { name: paid ? "Payment ✓" : "Payment", state: paid ? "done" : "now" },
+    { name: paid ? "Payment ✓" : "Payment", state: paid ? "done" : moving ? "due" : "now" },
     ...LAB_RAIL.slice(1).map((name, i) => {
       const step = i + 1;
       return { name, state: step < reached ? "done" : step === reached ? "now" : "next" };
@@ -161,6 +164,7 @@ const unifiedFromOrder = (o) => ({
   patientId: o.patientId,
   name: o.name,
   fileNo: o.fileNo,
+  healthId: o.healthId,
   age: o.age,
   sex: o.sex,
   tests: o.tests.map((t) => t.name),
@@ -193,6 +197,7 @@ const unifiedFromCase = (r) => ({
   patientId: r.patientId,
   name: r.name,
   fileNo: r.fileNo,
+  healthId: r.healthId,
   age: r.age,
   sex: r.sex,
   tests: r.tests || [],
@@ -239,10 +244,31 @@ export async function sendPaidTestsToLab(awaiting, ctx, db = pool) {
   return sent;
 }
 
+const PHONE_SEARCH_DIGITS = 5;
+
+const phoneDigits = (search) => {
+  const text = String(search || "");
+  const digits = toLocal10(text);
+  return /^[+\d\s()-]+$/.test(text) && digits.length >= PHONE_SEARCH_DIGITS ? digits : null;
+};
+
+const patientMatchesSql = (p, search, phone) => `(
+  ${p}.name ILIKE '%' || ${search} || '%'
+  OR ${p}.file_no ILIKE '%' || ${search} || '%'
+  OR ${p}.ref_no ILIKE '%' || ${search} || '%'
+  OR ${p}.health_id ILIKE '%' || ${search} || '%'
+  OR regexp_replace(COALESCE(${p}.phone, ''), '\\D', '', 'g') LIKE '%' || ${phone}::text || '%'
+)`;
+
+const tubeMatchesSql = (link, search) => `EXISTS (
+  SELECT 1 FROM giniflow_lab_samples ls
+   WHERE ${link} AND ls.accession_no ILIKE ${search} || '%'
+)`;
+
 async function awaitingRegistration(visitDate, search, db) {
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.current_status,
-            p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            p.id AS patient_id, p.name, p.file_no, p.health_id, p.age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             first_ev.occurred_at AS checked_in_at
        FROM giniflow_visits v
@@ -267,11 +293,10 @@ async function awaitingRegistration(visitDate, search, db) {
         )
         AND (
           $2::text IS NULL
-          OR p.name ILIKE '%' || $2 || '%'
-          OR p.file_no ILIKE '%' || $2 || '%'
+          OR ${patientMatchesSql("p", "$2", "$4")}
         )
       ORDER BY first_ev.occurred_at NULLS LAST`,
-    [visitDate, search, LAB_ONLY_DOCTOR],
+    [visitDate, search, LAB_ONLY_DOCTOR, phoneDigits(search)],
   );
 
   const billed = await billedLabTestStates(
@@ -286,6 +311,7 @@ async function awaitingRegistration(visitDate, search, db) {
     patientId: r.patient_id,
     name: r.name,
     fileNo: r.file_no,
+    healthId: r.health_id || null,
     age: r.age,
     sex: r.sex,
     recentConsult: r.recent_consult ?? null,
@@ -349,7 +375,7 @@ export async function getLabQueue(
             o.id, o.case_no AS lab_no, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url, o.is_outsourced,
-            p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            p.id AS patient_id, p.name, p.file_no, p.health_id, p.age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
@@ -364,6 +390,7 @@ export async function getLabQueue(
             ${HELD_ORDER_SQL("o")} AS cancel_held,
             ${HOME_COLLECTION_SQL("v")} AS home_collection,
             ${ORDER_COLLECTED_SQL("o")} AS collected_info,
+            ${ORDER_RESULTS_AT_SQL("o")} AS results_at,
             ${BOOKING_COLLECTED_SQL("v")} AS booking_collected,
             ${TEAM_NOTE_SQL("o")} AS team_note,
             ${RELEASE_STATE_SQL("o.visit_id")} AS release_request,
@@ -415,8 +442,9 @@ export async function getLabQueue(
         AND ${CHECKED_IN_SQL("v")}
         AND (
           $2::text IS NULL
-          OR p.name ILIKE '%' || $2 || '%'
-          OR p.file_no ILIKE '%' || $2 || '%'
+          OR ${patientMatchesSql("p", "$2", "$4")}
+          OR o.case_no ILIKE '%' || $2 || '%'
+          OR ${tubeMatchesSql("ls.lab_order_id = o.id", "$2")}
           OR d.short_name ILIKE '%' || $2 || '%'
           OR EXISTS (
             SELECT 1 FROM giniflow_lab_order_tests lt2
@@ -424,7 +452,7 @@ export async function getLabQueue(
           )
         )
       ORDER BY o.created_at`,
-    [visitDate, search, carried],
+    [visitDate, search, carried, phoneDigits(search)],
   );
   const rows = queued.filter(
     (r) => r.sample_status !== SENT_OUTSIDE && !(room === LAB_ROOMS.PROCESSING && r.is_outsourced),
@@ -488,6 +516,7 @@ export async function getLabQueue(
       patientId: r.patient_id,
       name: r.name || "Patient not matched yet",
       fileNo: r.file_no,
+      healthId: r.health_id || null,
       age: r.age,
       sex: r.sex,
       recentConsult: r.recent_consult ?? null,
@@ -536,6 +565,7 @@ export async function getLabQueue(
           ? new Date(r.since || r.updated_at || r.created_at).toISOString()
           : null,
       uploadedAt: r.uploaded_at ? new Date(r.uploaded_at).toISOString() : null,
+      resultsAt: r.results_at ? new Date(r.results_at).toISOString() : null,
       reportUrl: r.report_file_url || null,
       reportDocId: r.report_doc_id || null,
       finished,
@@ -649,6 +679,7 @@ const stageIndex = (c) =>
 export const isCollected = (c) => stageIndex(c) >= stageIndexOf("collected");
 
 const canHaveReport = (c) => stageIndex(c) >= stageIndexOf("results");
+const canEnterValues = (c) => stageIndex(c) >= stageIndexOf("processing");
 const CASE_NEXT_ACTION = markableRungs().map((r) => ({ action: r.action, label: r.actionLabel }));
 
 const labSteps = (stage) => {
@@ -728,15 +759,18 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
             OR EXISTS (
               SELECT 1 FROM patients px
                WHERE px.id = COALESCE(lc.patient_id, uid.id)
-                 AND (px.name ILIKE '%' || $2 || '%' OR px.file_no ILIKE '%' || $2 || '%')
+                 AND ${patientMatchesSql("px", "$2", "$5")}
             )
+            OR lc.case_no ILIKE '%' || $2 || '%'
+            OR lc.patient_case_no ILIKE '%' || $2 || '%'
+            OR ${tubeMatchesSql("ls.case_no IN (lc.case_no, lc.patient_case_no)", "$2")}
           )
      )
      SELECT c.grp,
             c.pid AS patient_id,
             COALESCE(p.name, max(c.raw_list_json->'patient'->>'patient_name')) AS name,
             COALESCE(p.file_no, max(c.raw_list_json->'patient'->>'healthray_uid')) AS file_no,
-            p.age, p.sex,
+            p.health_id, p.age, p.sex,
             v.current_status, v.results_status, v.id IS NOT NULL AS on_floor,
             v.id AS visit_id,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
@@ -846,10 +880,10 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
       WHERE NOT COALESCE(p.is_blocked, FALSE)
         AND NOT ($4::boolean AND v.id IS NULL)
         AND ${CHECKED_IN_SQL("v")}
-      GROUP BY c.grp, c.pid, p.id, p.name, p.file_no, p.age, p.sex, v.current_status,
+      GROUP BY c.grp, c.pid, p.id, p.name, p.file_no, p.health_id, p.age, p.sex, v.current_status,
                v.results_status, v.id
       ORDER BY (count(*) FILTER (WHERE NOT c.results_synced)) DESC, min(c.fetched_at)`,
-    [visitDate, q, LAB_ONLY_DOCTOR, hideLabOnly],
+    [visitDate, q, LAB_ONLY_DOCTOR, hideLabOnly, phoneDigits(q)],
   );
 
   return rows.map((r) => {
@@ -873,6 +907,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
         })(),
         canMarkDone: hasEvidence(c),
         canHaveReport: canHaveReport(c),
+        canEnterValues: canEnterValues(c),
         state: !c.synced
           ? { key: "awaiting", label: "Awaiting results" }
           : !c.reported
@@ -905,6 +940,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
       patientId: r.patient_id,
       name: r.name || "Unnamed patient",
       fileNo: r.file_no,
+      healthId: r.health_id || null,
       age: r.age,
       sex: r.sex,
       tests: r.tests || [],
@@ -1351,6 +1387,17 @@ export async function storeReportObject({
   return { url, storagePath, safeName, mediaType: storedType, bytes: buffer.length };
 }
 
+function checkedReportType({ base64, fileName, mediaType }) {
+  const type = reportTypeOf(Buffer.from(base64, "base64"), fileName, mediaType);
+  if (!type) {
+    throw Object.assign(
+      new Error("This file is not a PDF, DOCX, JPG or PNG — nothing was uploaded"),
+      { status: 415 },
+    );
+  }
+  return type;
+}
+
 export async function uploadReport(
   orderId,
   {
@@ -1388,6 +1435,7 @@ export async function uploadReport(
     );
   }
   assertSampleDrawn(rows[0]);
+  if (rows[0].kind === "lab") mediaType = checkedReportType({ base64, fileName, mediaType });
   if (rows[0].report_file_url && (replace || confirmAdditional)) {
     return replaceOrderReport(rows[0], { base64, fileName, mediaType, actorId }, db);
   }
@@ -1424,6 +1472,7 @@ export async function uploadReport(
 
 async function replaceOrderReport(order, { base64, fileName, mediaType, actorId }, db) {
   if (!base64) throw Object.assign(new Error("No file was sent"), { status: 400 });
+  if (order.kind === "lab") mediaType = checkedReportType({ base64, fileName, mediaType });
   const { url, safeName, bytes } = await storeReportObject({
     base64,
     fileName,
@@ -1945,16 +1994,45 @@ export async function markLabCaseAction(
   return { caseNo, ...rows[0], markedResultsReady, onBreak: breakAfter };
 }
 
-export async function deleteLabCaseReport(caseNo, db = pool) {
+async function takeBackCaseResults(client, caseNo, visitId) {
+  const { rowCount } = await client.query(
+    `UPDATE giniflow_visits v
+        SET results_status = CASE
+              WHEN EXISTS (
+                SELECT 1 FROM giniflow_lab_orders o
+                 WHERE o.visit_id = v.id AND o.urgency = 'today'
+                   AND o.sample_status IN ('uploaded', 'reported')
+              ) OR EXISTS (
+                SELECT 1 FROM lab_cases lc
+                 WHERE lc.patient_id = v.patient_id AND lc.case_date = v.visit_date
+                   AND lc.case_no <> $2 AND lc.pdf_storage_path IS NOT NULL
+              ) THEN 'partial'
+              ELSE 'none' END,
+            updated_at = NOW()
+      WHERE v.id = $1 AND v.results_status <> 'none'`,
+    [visitId, caseNo],
+  );
+  return rowCount > 0;
+}
+
+export async function deleteLabCaseReport(caseNo, { testsMissing = false } = {}, db = pool) {
   const { rows } = await db.query(
     `SELECT lc.pdf_storage_path,
+            COALESCE(lc.raw_detail_json, lc.raw_list_json)->>'reported_on' IS NOT NULL
+              AS hospital_reported,
+            EXISTS (SELECT 1 FROM lab_results lr WHERE lr.lab_case_no = lc.case_no) AS has_values,
             EXISTS (SELECT 1 FROM giniflow_lab_case_actions a
                      WHERE a.case_no = lc.case_no AND a.action = 'report_uploaded') AS is_done
        FROM lab_cases lc WHERE lc.case_no = $1`,
     [caseNo],
   );
   if (!rows.length) throw Object.assign(new Error(`No such lab case: ${caseNo}`), { status: 404 });
-  const { pdf_storage_path: storagePath, is_done: isDone } = rows[0];
+  const {
+    pdf_storage_path: storagePath,
+    hospital_reported: hospitalReported,
+    has_values: hasValues,
+    is_done: isDone,
+  } = rows[0];
   if (!storagePath) {
     throw Object.assign(new Error("There is no report on this case to remove"), { status: 409 });
   }
@@ -1965,14 +2043,32 @@ export async function deleteLabCaseReport(caseNo, db = pool) {
     );
   }
 
-  await db.query(`DELETE FROM documents WHERE storage_path = $1`, [storagePath]);
-  await db.query(`UPDATE lab_cases SET pdf_storage_path = NULL WHERE case_no = $1`, [caseNo]);
+  const visitId = await resolveVisitForCase(db, caseNo);
+  const nothingLeft = !hospitalReported && (!hasValues || testsMissing);
+  const client = await db.connect();
+  let takenBack = false;
+  try {
+    await client.query("BEGIN");
+    await client.query(`DELETE FROM documents WHERE storage_path = $1`, [storagePath]);
+    await client.query(`UPDATE lab_cases SET pdf_storage_path = NULL WHERE case_no = $1`, [caseNo]);
+    if (visitId && nothingLeft) {
+      takenBack = await takeBackCaseResults(client, caseNo, visitId);
+      await syncLabStepsFromLab(client, visitId);
+    }
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+  if (visitId) publish({ kind: "lab_order", visitId, status: "report_removed" });
   await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
   }).catch(() => {});
 
-  return { caseNo, removed: storagePath };
+  return { caseNo, removed: storagePath, resultsTakenBack: takenBack };
 }
 export async function markCaseResultsReady(db, { patientId, caseDate, caseNo, uhid }) {
   const { rowCount } = await db.query(
@@ -2184,14 +2280,19 @@ export async function uploadLabCaseReport(
   if (original.length > MAX_BYTES) {
     throw Object.assign(new Error("Report is larger than 5 MB"), { status: 413 });
   }
-  const viewable = await asViewableUpload({ buffer: original, fileName, mediaType });
+  const viewable = await asViewableUpload({
+    buffer: original,
+    fileName,
+    mediaType: checkedReportType({ base64, fileName, mediaType }),
+  });
   const { buffer } = viewable;
   fileName = viewable.fileName;
   mediaType = viewable.mediaType;
 
   const ext = mediaType === "image/jpeg" ? "jpg" : mediaType === "image/png" ? "png" : "pdf";
   const safeName = String(fileName || `lab_case_${caseNo}.${ext}`).replace(/[^a-zA-Z0-9._-]/g, "_");
-  const storagePath = `patients/${c.patient_id}/lab/${safeName}`;
+  const safeCaseNo = String(caseNo).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const storagePath = `patients/${c.patient_id}/lab/${safeCaseNo}_${Date.now()}_${safeName}`;
 
   const resp = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`, {
     method: "POST",

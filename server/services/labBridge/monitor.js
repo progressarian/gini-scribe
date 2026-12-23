@@ -93,9 +93,11 @@ export async function monitorBridges(db = pool) {
       title: `${attention} analyzer message${attention === 1 ? "" : "s"} could not be turned into results`,
       body: [
         lost[0].unreadable
-          ? `${lost[0].unreadable} could not be read — enter those values by hand from the analyzer.`
+          ? `${lost[0].unreadable} could not be read — type those values in the lab station.`
           : null,
-        lost[0].failed ? `${lost[0].failed} failed to save — retry them in the lab station.` : null,
+        lost[0].failed
+          ? `${lost[0].failed} failed to save — retry or fix them in the lab station.`
+          : null,
       ]
         .filter(Boolean)
         .join(" "),

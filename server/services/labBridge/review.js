@@ -23,7 +23,9 @@ const RESULT_COLUMNS = `
       AND h.lab_test_catalog_id = r.lab_test_catalog_id
       AND h.status = 'superseded') AS earlier_runs,
   EXISTS (SELECT 1 FROM lab_analyzer_test_map m
-           WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped`;
+           WHERE m.model_id = a.model_id AND m.host_code = r.host_code AND m.is_active) AS code_mapped,
+  COALESCE((SELECT m.qualitative FROM lab_analyzer_test_map m WHERE m.id = r.map_id), FALSE)
+    AS text_allowed`;
 
 const noValue = (row) =>
   !String(row.value_text ?? "").trim() &&
@@ -67,6 +69,7 @@ const resultShape = (row) => ({
   overrideReason: row.override_reason,
   matchMethod: row.match_method,
   codeMapped: row.code_mapped,
+  textAllowed: row.text_allowed,
   rerun: row.is_rerun,
   earlierRuns: Number(row.earlier_runs),
   status: row.status,

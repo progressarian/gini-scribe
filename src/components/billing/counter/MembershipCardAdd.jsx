@@ -268,7 +268,7 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
       )}
       <ConfirmModal
         open={confirming}
-        variant="primary"
+        variant="brand"
         title={patient && plan ? `Add a ${plan.name} card for ${patient.name}?` : "Add card?"}
         confirmLabel={add.isPending ? "Adding…" : "Add card"}
         cancelLabel="Go back"

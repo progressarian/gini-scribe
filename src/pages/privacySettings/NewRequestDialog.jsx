@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import FormField from "../../components/ui/FormField";
+import Dropdown from "../../components/ui/Dropdown";
 import SearchBox from "../../components/ui/SearchBox";
 import { useCreatePrivacyRequest, usePatientMatches } from "../../queries/hooks/usePrivacy";
 import { toast } from "../../stores/uiStore";
@@ -72,20 +73,19 @@ export default function NewRequestDialog({ onClose }) {
     <ConfirmModal
       open
       width={520}
-      variant="primary"
+      variant="brand"
       title="New privacy request"
       message={
         <div className="priv__form">
           <PatientChoice patient={patient} onPick={setPatient} />
           <FormField label="What the patient is asking for" required>
-            <select className="priv__input" value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">Choose a type</option>
-              {REQUEST_KINDS.map((k) => (
-                <option key={k.value} value={k.value}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              className="priv__dd"
+              placeholder="Choose a type"
+              value={kind}
+              options={REQUEST_KINDS}
+              onChange={setKind}
+            />
           </FormField>
           <FormField
             label="Details"

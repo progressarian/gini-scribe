@@ -31,6 +31,10 @@ END`;
 
 const phone10 = (a) => `RIGHT(regexp_replace(COALESCE(${a}.phone, ''), '\\D', '', 'g'), 10)`;
 
+const giniMade = (m) => `(${m}.file_no LIKE 'GNI-%' OR EXISTS (
+  SELECT 1 FROM patients gp
+   WHERE gp.id = ${m}.patient_id AND gp.file_no_auto AND gp.health_id IS NULL))`;
+
 const samePatient = (r, m) =>
   `(${r}.file_no IN (${m}.file_no, UPPER(${m}.file_no)) OR ${r}.patient_id = ${m}.patient_id)`;
 
@@ -46,7 +50,7 @@ const attendedSince = (m, sinceDay) => `(EXISTS (
      AND xp.appointment_date > ${sinceDay}
      AND xp.status IN ${ATTENDED}
      AND ${NOT_LAB_ONLY("xp")})
-  OR (${m}.file_no LIKE 'GNI-%' AND length(${m}.phone10) = 10 AND EXISTS (
+  OR (${giniMade(m)} AND length(${m}.phone10) = 10 AND EXISTS (
   SELECT 1 FROM appointments xg
    WHERE RIGHT(xg.phone, 10) = ${m}.phone10
      AND xg.appointment_date > ${sinceDay}

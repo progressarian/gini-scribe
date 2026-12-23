@@ -1,0 +1,227 @@
+.gf.lab-room .lr {
+  gap: 10px;
+}
+
+.gf.lab-room .lr-secbar {
+  margin: 0;
+  font-size: 13px;
+}
+
+.gf.lab-room .lr-secbar__btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--gini);
+  text-decoration: none;
+}
+
+.gf.lab-room .lr-secbar__btn:hover {
+  background: var(--gini-l);
+}
+
+.gf.lab-room .lr-sec {
+  margin: 0;
+  border-color: var(--bd);
+  border-radius: 10px;
+  overflow: clip;
+  transition: border-color 0.15s;
+}
+
+.gf.lab-room .lr-sec.is-open {
+  border-color: var(--gini-b);
+}
+
+.gf.lab-room .lr-sec__head {
+  gap: 10px;
+  padding: 11px 14px;
+}
+
+.gf.lab-room .lr-sec__head:hover,
+.gf.lab-room .lr-sec.is-open .lr-sec__head {
+  background: var(--gini-l);
+}
+
+.gf.lab-room .lr-sec__chev {
+  display: inline-flex;
+  width: 14px;
+  color: var(--gini);
+}
+
+.gf.lab-room .lr-sec__name {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.gf.lab-room .lr-sec__meta {
+  padding: 2px 9px;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf.lab-room .lr-sec__meta.is-done {
+  border-color: var(--gini-b);
+  color: var(--gini-d);
+  font-weight: 600;
+}
+
+.gf.lab-room .lr-sec__body {
+  gap: 0;
+  padding: 4px 14px 14px;
+}
+
+.gf.lab-room .lr-sec__body > .lr-head {
+  padding: 8px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gf.lab-room .lr-sec__body > .lr-row {
+  min-height: 34px;
+  padding: 6px 0;
+}
+
+.gf.lab-room .lr-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gf.lab-room .lr-fixed {
+  font-family: var(--fb);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf.lab-room .lr .ar-reason-input {
+  border: 1px solid var(--bd2);
+  border-radius: 7px;
+  background: var(--white);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.gf.lab-room .lr .ar-reason-input:hover {
+  border-color: var(--gini-b);
+}
+
+.gf.lab-room .lr .ar-reason-input:focus {
+  outline: 0;
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
+}
+
+.gf.lab-room .lr .ar-reason-input.lr-invalid {
+  border-color: var(--red);
+}
+
+.gf.lab-room .lr .ar-reason-input[readonly] {
+  background: var(--bg);
+}
+
+.gf.lab-room .lr-val :is(input, select) {
+  padding: 7px 10px;
+  font-family: var(--fb);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gf.lab-room .lr-row :is(input, select) {
+  box-sizing: border-box;
+  height: 34px;
+}
+
+.gf.lab-room .lr-row :is(.lr-unit, .lr-ref) {
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .gf.lab-room .lr-row :is(input, select) {
+    height: 40px;
+  }
+}
+
+.gf.lab-room .lr-val input::placeholder {
+  font-weight: 400;
+}
+
+.gf.lab-room .lr .jb-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--ink3);
+}
+
+.gf.lab-room .lr .jb-remove:hover {
+  background: var(--red-l);
+  color: var(--red);
+}
+
+.gf.lab-room .lr-more {
+  margin-top: 10px;
+}
+
+.gf.lab-room .lr-more .doc-dd__btn {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px dashed var(--gini-b);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--gini-d);
+  font-weight: 600;
+}
+
+.gf.lab-room .lr-more .doc-dd__btn:hover {
+  background: var(--gini-l);
+}
+
+.gf.lab-room .lr-more .doc-dd__arrow {
+  color: var(--gini);
+}
+
+.gf.lab-room .lr-add {
+  margin: 0;
+}
+
+.gf.lab-room .lr-add input {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.gf.lab-room .lr-match {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.gf.lab-room .lr-match:is(:hover, :focus-visible) {
+  background: var(--gini-l);
+}
+
+.gf.lab-room .lr-foot {
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.gf.lab-room .lr-foot .btn-full {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+.gf.lab-room .lr-foot__note {
+  margin: 0;
+  font-size: 12px;
+}
+
+.gf.lab-room .lr :is(.lr-sec__head, .lr-secbar__btn, .lr-clear, .jb-remove):focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: -2px;
+}

@@ -1,8 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CAP_MAX, PATIENT_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
+import { Minus, Plus, X } from "lucide-react";
+import InfoTip from "../ui/InfoTip.jsx";
+import { APP_TYPE, CAP_MAX, CAP_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
+
+// Blank means "no limit" for the desk's patient types but "not in the app" for
+// the app's own places.
+const blankText = (t) => (t === APP_TYPE ? "Off in the app" : "No limit");
+const clearText = (t) => (t === APP_TYPE ? "Turn off in the app" : "Set no limit");
 
 const toText = (caps) =>
-  Object.fromEntries(PATIENT_TYPES.map((t) => [t, caps?.[t] == null ? "" : String(caps[t])]));
+  Object.fromEntries(CAP_TYPES.map((t) => [t, caps?.[t] == null ? "" : String(caps[t])]));
 
 const badNumber = (v) => v !== "" && !(/^\d+$/.test(v) && Number(v) <= CAP_MAX);
 
@@ -46,7 +53,7 @@ export default function SlotLimitsPanel({
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, onCancel]);
 
-  const invalid = PATIENT_TYPES.some((t) => badNumber(values[t]));
+  const invalid = CAP_TYPES.some((t) => badNumber(values[t]));
   const missingReason = needsReason && !reason.trim();
   const chosen = scopes?.find(([key]) => key === scope);
   const submitLabel = applyLabel || (chosen ? `Apply to ${slots(chosen[2])}` : "Apply");
@@ -58,7 +65,7 @@ export default function SlotLimitsPanel({
     if (busy || invalid || missingReason) return;
     onApply({
       caps: Object.fromEntries(
-        PATIENT_TYPES.map((t) => [t, values[t] === "" ? null : Number(values[t])]),
+        CAP_TYPES.map((t) => [t, values[t] === "" ? null : Number(values[t])]),
       ),
       scope,
       reason: reason.trim(),
@@ -92,16 +99,21 @@ export default function SlotLimitsPanel({
             disabled={busy}
             onClick={onCancel}
           >
-            ✕
+            <X size={16} aria-hidden="true" />
           </button>
         </header>
 
         <section className="docmgmt-limitsection" aria-labelledby={`${id}-caps`}>
-          <h3 id={`${id}-caps`} className="docmgmt-limitlabel">
-            Patients this slot can take
-          </h3>
+          <div className="info-tip-row">
+            <h3 id={`${id}-caps`} className="docmgmt-limitlabel">
+              Patients this slot can take
+            </h3>
+            <InfoTip label="blank and zero">
+              Empty means no limit. 0 means none of that type.
+            </InfoTip>
+          </div>
           <div className="docmgmt-limitgrid">
-            {PATIENT_TYPES.map((t, i) => {
+            {CAP_TYPES.map((t, i) => {
               const label = PATIENT_TYPE_LABELS[t];
               const bad = badNumber(values[t]);
               return (
@@ -114,7 +126,7 @@ export default function SlotLimitsPanel({
                       disabled={values[t] === "" || values[t] === "0"}
                       onClick={() => set(t, step(values[t], -1))}
                     >
-                      −
+                      <Minus size={14} aria-hidden="true" />
                     </button>
                     <input
                       id={`${id}-${t}`}
@@ -135,15 +147,15 @@ export default function SlotLimitsPanel({
                       disabled={values[t] === String(CAP_MAX)}
                       onClick={() => set(t, step(values[t], 1))}
                     >
-                      +
+                      <Plus size={14} aria-hidden="true" />
                     </button>
                   </div>
                   {values[t] !== "" && !bad ? (
                     <button type="button" className="docmgmt-linkbtn" onClick={() => set(t, "")}>
-                      Set no limit
+                      {clearText(t)}
                     </button>
                   ) : (
-                    <span className="docmgmt-limitstate">{bad ? "" : "No limit"}</span>
+                    <span className="docmgmt-limitstate">{bad ? "" : blankText(t)}</span>
                   )}
                   {bad && (
                     <span className="docmgmt-fielderr" id={`${id}-${t}-err`}>
@@ -154,7 +166,6 @@ export default function SlotLimitsPanel({
               );
             })}
           </div>
-          <p className="docmgmt-hint">Empty means no limit. 0 means none of that type.</p>
         </section>
 
         {scopes && (

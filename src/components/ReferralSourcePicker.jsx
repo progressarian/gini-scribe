@@ -200,3 +200,5 @@ export function referralSourcePayload(value) {
 }
 
 export const referralSourceLabel = label;
+
+export const SELF_REFERRAL = { answer_type: SELF };

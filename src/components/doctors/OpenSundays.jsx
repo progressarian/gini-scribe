@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { FOLLOW_UP_LOAD_KEY } from "../../queries/hooks/useFollowUpLoad";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
+import InfoTip from "../ui/InfoTip.jsx";
 import CustomCalendar from "../ui/CustomCalendar";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside";
 
@@ -103,13 +105,15 @@ export default function OpenSundays({ doctorId, doctor, onEditSchedule }) {
 
   return (
     <section className="docmgmt-step" aria-labelledby="open-sundays-title">
-      <h3 className="docmgmt-steptitle" id="open-sundays-title">
-        Open Sundays
-      </h3>
-      <p className="docmgmt-hint">
-        Sundays are closed unless opened here. An opened Sunday uses the Sunday hours in the weekly
-        schedule, for booking and for follow-up dates.
-      </p>
+      <div className="info-tip-row">
+        <h3 className="docmgmt-steptitle" id="open-sundays-title">
+          Open Sundays
+        </h3>
+        <InfoTip label="how opening works">
+          Sundays are closed unless opened here. An opened Sunday uses the Sunday hours in the
+          weekly schedule, for booking and for follow-up dates.
+        </InfoTip>
+      </div>
 
       {data && !canOpen && (
         <p className="docmgmt-note warn" role="status">
@@ -231,7 +235,8 @@ export default function OpenSundays({ doctorId, doctor, onEditSchedule }) {
               aria-describedby={extraError ? "open-sunday-date-err" : undefined}
               onClick={() => setCalendarOpen((o) => !o)}
             >
-              <span id="open-sunday-value">{extra ? dayLabel(extra) : "Choose a Sunday"}</span> ▾
+              <span id="open-sunday-value">{extra ? dayLabel(extra) : "Choose a Sunday"}</span>
+              <ChevronDown size={14} aria-hidden="true" />
             </button>
             {calendarOpen && (
               <CustomCalendar

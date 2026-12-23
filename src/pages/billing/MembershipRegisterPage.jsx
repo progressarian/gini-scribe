@@ -11,6 +11,7 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { requestErrorOf } from "../../components/billing/format";
 import { fmtDate } from "../../utils/helpers";
 import FilterPopover from "../../components/billing/FilterPopover";
+import { Choice } from "../../components/billing/ReportFields";
 import { CardDetail, StatusBadge } from "../../components/billing/counter/MembershipsPanel";
 import MembershipCardAdd from "../../components/billing/counter/MembershipCardAdd";
 import "../../styles/flow.css";
@@ -43,17 +44,13 @@ function Filters({ filters, onChange }) {
   const id = useId();
   const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value });
   const select = (key, label, choices, blankLabel) => (
-    <div className="fset__field">
-      <label htmlFor={`${id}-${key}`}>{label}</label>
-      <select id={`${id}-${key}`} className="jb-assign" value={filters[key]} onChange={set(key)}>
-        {blankLabel ? <option value="">{blankLabel}</option> : null}
-        {choices.map((choice) => (
-          <option key={choice.key} value={choice.key}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Choice
+      label={label}
+      value={filters[key]}
+      onChange={(value) => onChange({ ...filters, [key]: value })}
+      anyLabel={blankLabel}
+      options={choices.map((choice) => ({ value: choice.key, label: choice.label }))}
+    />
   );
   const active = ["status", "appointments"].filter((key) => filters[key]).length;
   const cleared = !active && !filters.q && filters.sort === NO_FILTERS.sort;

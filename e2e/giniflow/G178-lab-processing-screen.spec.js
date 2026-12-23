@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
-import { loginAs } from "../helpers/auth.mjs";
+import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 
@@ -166,7 +166,7 @@ test.describe.serial("G178 the lab processing screen", () => {
   test("6. a search with no match says so and can be cleared", async ({ page }) => {
     await open(page);
     await page.getByRole("textbox", { name: /Search lab patients/ }).fill("zzzznobody");
-    await expect(page.getByText("Nobody matches “zzzznobody”.")).toBeVisible();
+    await expect(page.getByText("Nobody matches “zzzznobody” today.")).toBeVisible();
     await shot(page, "no-match");
     await page.getByRole("button", { name: "Clear search" }).last().click();
     await expect(rows(page)).toHaveCount(ORDERS.length + 1);
@@ -319,5 +319,121 @@ test.describe.serial("G178 the lab processing screen", () => {
     await expect(pane.getByRole("button", { name: /Tap or drop/ })).toBeInViewport({ ratio: 1 });
     await expect(pane.getByRole("heading").first()).toContainText("Upload report");
     await shot(page, "pane-case-upload");
+  });
+
+  test("15. the queue is searched by lab number, tube, Health ID and phone", async () => {
+    const api = await apiAs("lab_admin");
+    const name = nameFor("processing");
+    const labNo = `LS${tag}`;
+    const healthId = `HID-${tag}`;
+    const { id, patient } = await one(
+      `SELECT o.id, p.id AS patient FROM giniflow_lab_orders o
+         JOIN giniflow_visits v ON v.id = o.visit_id JOIN patients p ON p.id = v.patient_id
+        WHERE p.name = $1`,
+      [name],
+    );
+    await query(`UPDATE giniflow_lab_orders SET case_no = $2 WHERE id = $1`, [id, labNo]);
+    await query(`UPDATE patients SET health_id = $2, phone = '+91 98765 01234' WHERE id = $1`, [
+      patient,
+      healthId,
+    ]);
+    await query(
+      `INSERT INTO giniflow_lab_samples (accession_no, case_no, source, lab_order_id, sample_type_id)
+       SELECT $1, $2, 'floor_order', $3, id FROM lab_sample_types WHERE suffix = 'S'`,
+      [`${labNo}-S`, labNo, id],
+    );
+    const found = async (q) => {
+      const response = await api.get(
+        `/api/giniflow/stations/lab/queue?room=processing&q=${encodeURIComponent(q)}`,
+      );
+      expect(response.status()).toBe(200);
+      return (await response.json()).processing.map((row) => row.name);
+    };
+    for (const q of [labNo, `${labNo}-S`, healthId, "9876501234", "+91 98765 01234"]) {
+      expect(await found(q), q).toEqual([name]);
+    }
+    expect(await found(`${labNo}-X`)).toEqual([]);
+    await api.dispose();
+  });
+
+  test("16. details close for good when the patient leaves the filtered list", async ({ page }) => {
+    const name = nameFor("processing");
+    await loginAs(page, "lab_admin");
+    await page.goto("/giniflow/station/lab/processing");
+    const tiles = page.getByRole("group", { name: "Filter the lab queue" });
+    await tiles.getByRole("button", { name: /^Processing/ }).click();
+    await page.getByRole("button", { name, exact: true }).click();
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    await expect(pane).toBeVisible();
+    await page.route(/stations\/lab\/queue.*group=processing/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...body, processing: body.processing.filter((order) => order.name !== name) },
+      });
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(pane).toHaveCount(0);
+    await tiles.getByRole("button", { name: /^All/ }).click();
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(pane).toHaveCount(0);
+  });
+
+  test("17. a hospital case takes values while processing, and undo asks first", async ({
+    page,
+  }) => {
+    const caseNo = `G178-${tag}`;
+    const steps = async () =>
+      (
+        await query(`SELECT action FROM giniflow_lab_case_actions WHERE case_no = $1`, [caseNo])
+      ).rows.map((row) => row.action);
+    await query(
+      `DELETE FROM giniflow_lab_case_actions WHERE case_no = $1 AND action = 'results_ready'`,
+      [caseNo],
+    );
+    await query(
+      `INSERT INTO giniflow_lab_case_actions (case_no, action, actor_role)
+       VALUES ($1, 'processing', 'lab_admin') ON CONFLICT DO NOTHING`,
+      [caseNo],
+    );
+    await open(page);
+    await page.getByRole("button", { name: `P4 Qcase ${tag}`, exact: true }).click();
+    const pane = page.getByRole("dialog", { name: "Hospital lab cases" });
+    await expect(pane.getByRole("heading", { name: /Enter results/ })).toBeVisible();
+    await expect(pane.getByRole("button", { name: /Tap or drop/ })).toHaveCount(0);
+
+    await pane.getByRole("button", { name: "Sample received", exact: true }).click();
+    await expect(page.getByText("Sample received, Processing", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    expect(await steps()).toContain("processing");
+
+    await pane.getByRole("button", { name: "Sample received", exact: true }).click();
+    await page.getByRole("button", { name: "Undo these steps" }).click();
+    await expect.poll(steps).toEqual(["sample_taken"]);
+  });
+
+  test("18. removing a hospital report takes Results ready back", async () => {
+    const caseNo = `G178-${tag}`;
+    const visit = () =>
+      one(
+        `SELECT v.results_status FROM giniflow_visits v
+           JOIN lab_cases lc ON lc.patient_id = v.patient_id AND lc.case_date = v.visit_date
+          WHERE lc.case_no = $1`,
+        [caseNo],
+      );
+    await query(`UPDATE lab_cases SET pdf_storage_path = 'g178/report.pdf' WHERE case_no = $1`, [
+      caseNo,
+    ]);
+    await query(
+      `UPDATE giniflow_visits v SET results_status = 'ready' FROM lab_cases lc
+        WHERE lc.case_no = $1 AND v.patient_id = lc.patient_id AND v.visit_date = lc.case_date`,
+      [caseNo],
+    );
+    const api = await apiAs("lab_admin");
+    const response = await api.delete(`/api/giniflow/stations/lab/case/${caseNo}/report`);
+    expect(response.ok(), await response.text()).toBe(true);
+    await api.dispose();
+    expect((await visit()).results_status).toBe("none");
   });
 });

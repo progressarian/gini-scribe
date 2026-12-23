@@ -9,6 +9,8 @@ import {
   splitDays,
 } from "../../../shared/labCatalogRules.js";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import InfoTip from "../../components/ui/InfoTip.jsx";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import FormulaBuilder from "./FormulaBuilder";
 import { formulaSyntaxError } from "../../../shared/labFormula.js";
 import useDebounced from "../../hooks/useDebounced";
@@ -40,6 +42,9 @@ const ALL_TYPES = [
   ...EDIT_TYPES.slice(1),
 ];
 
+const DECIMAL_OPTIONS = [0, 1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }));
+const GENDER_OPTIONS = RANGE_GENDERS.map((g) => ({ value: g, label: g }));
+
 function ReportPicker({ test }) {
   const id = useId();
   const [q, setQ] = useState("");
@@ -56,12 +61,14 @@ function ReportPicker({ test }) {
     );
   return (
     <section className="tdet__option" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`} className="tdet__optitle">
-        Link an existing report
-      </h3>
-      <p className="tdet__muted">
-        Use one the lab already reports, e.g. one imported from HealthRay.
-      </p>
+      <div className="info-tip-row">
+        <h3 id={`${id}-title`} className="tdet__optitle">
+          Link an existing report
+        </h3>
+        <InfoTip label="existing reports">
+          Use one the lab already reports, e.g. one imported from HealthRay.
+        </InfoTip>
+      </div>
       <label htmlFor={`${id}-q`} className="tdet__label">
         Search reports by name
       </label>
@@ -127,10 +134,12 @@ function CreateReport({ test }) {
   };
   return (
     <form className="tdet__option" aria-labelledby={`${id}-title`} onSubmit={submit}>
-      <h3 id={`${id}-title`} className="tdet__optitle">
-        Create a new report
-      </h3>
-      <p className="tdet__muted">Start empty and add the fields this test reports.</p>
+      <div className="info-tip-row">
+        <h3 id={`${id}-title`} className="tdet__optitle">
+          Create a new report
+        </h3>
+        <InfoTip label="new reports">Start empty and add the fields this test reports.</InfoTip>
+      </div>
       <label htmlFor={`${id}-name`} className="tdet__label">
         Report name
       </label>
@@ -196,11 +205,13 @@ export function SetUpResults({ test, canEdit }) {
           <ReportPicker test={test} />
           <CreateReport test={test} />
           <section className="tdet__option">
-            <h3 className="tdet__optitle">Results come as a file</h3>
-            <p className="tdet__muted">
-              For ECG, X-ray, Echo and other reports that are only ever uploaded. The test stops
-              counting as not set up.
-            </p>
+            <div className="info-tip-row">
+              <h3 className="tdet__optitle">Results come as a file</h3>
+              <InfoTip label="file-only results">
+                For ECG, X-ray, Echo and other reports that are only ever uploaded. The test stops
+                counting as not set up.
+              </InfoTip>
+            </div>
             <button
               type="button"
               className="flow-btn flow-btn-ghost flow-btn-mini"
@@ -499,19 +510,15 @@ export function FieldEditor({ report, field, onDone }) {
           ) : null}
         </div>
         <div className="fset__field">
-          <label htmlFor={`${id}-type`}>Type</label>
-          <select
+          <label id={`${id}-type-label`} htmlFor={`${id}-type`}>
+            Type
+          </label>
+          <Dropdown
             id={`${id}-type`}
-            className="jb-assign"
             value={draft.type}
-            onChange={(e) => set("type")(e.target.value)}
-          >
-            {ALL_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            options={ALL_TYPES}
+            onChange={set("type")}
+          />
         </div>
         {numeric ? (
           <>
@@ -543,19 +550,15 @@ export function FieldEditor({ report, field, onDone }) {
               ) : null}
             </div>
             <div className="fset__field">
-              <label htmlFor={`${id}-dec`}>Decimals</label>
-              <select
+              <label id={`${id}-dec-label`} htmlFor={`${id}-dec`}>
+                Decimals
+              </label>
+              <Dropdown
                 id={`${id}-dec`}
-                className="jb-assign"
-                value={draft.decimals}
-                onChange={(e) => set("decimals")(Number(e.target.value))}
-              >
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+                value={Number(draft.decimals)}
+                options={DECIMAL_OPTIONS}
+                onChange={set("decimals")}
+              />
             </div>
           </>
         ) : null}
@@ -638,7 +641,7 @@ export function FieldEditor({ report, field, onDone }) {
           </>
         }
         confirmLabel="Save in all reports"
-        variant="primary"
+        variant="brand"
         busy={update.isPending}
         onConfirm={save}
         onCancel={() => setConfirming(false)}
@@ -722,19 +725,15 @@ export function AddField({ report }) {
           ) : null}
         </div>
         <div className="fset__field">
-          <label htmlFor={`${id}-type`}>Type</label>
-          <select
+          <label id={`${id}-type-label`} htmlFor={`${id}-type`}>
+            Type
+          </label>
+          <Dropdown
             id={`${id}-type`}
-            className="jb-assign"
             value={draft.type}
-            onChange={(e) => set("type")(e.target.value)}
-          >
-            {ALL_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            options={ALL_TYPES}
+            onChange={set("type")}
+          />
         </div>
         {numeric ? (
           <div className="fset__field">
@@ -767,19 +766,15 @@ export function AddField({ report }) {
         ) : null}
         {numeric ? (
           <div className="fset__field">
-            <label htmlFor={`${id}-dec`}>Decimals</label>
-            <select
+            <label id={`${id}-dec-label`} htmlFor={`${id}-dec`}>
+              Decimals
+            </label>
+            <Dropdown
               id={`${id}-dec`}
-              className="jb-assign"
-              value={draft.decimals}
-              onChange={(e) => set("decimals")(Number(e.target.value))}
-            >
-              {[0, 1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+              value={Number(draft.decimals)}
+              options={DECIMAL_OPTIONS}
+              onChange={set("decimals")}
+            />
           </div>
         ) : null}
       </div>
@@ -915,13 +910,15 @@ export function RangesEditor({ field, onDone }) {
       aria-label={`Ranges for ${field.name}`}
       noValidate
     >
-      <h3 className="tdet__optitle">Reference ranges — {field.name}</h3>
-      <p className="tdet__muted">
-        The lab form picks the patient's sex first, then Both, and the narrowest age band. If the
-        patient's sex or age is unknown, only Both / all-ages ranges apply. No match means no range
-        and no flag. Ages: leave “from” empty for birth and “to” empty for no upper limit. Bands may
-        meet at a boundary (e.g. 0–18 years and 18 years and over).
-      </p>
+      <div className="info-tip-row">
+        <h3 className="tdet__optitle">Reference ranges — {field.name}</h3>
+        <InfoTip label="range matching">
+          The lab form picks the patient's sex first, then Both, and the narrowest age band. If the
+          patient's sex or age is unknown, only Both / all-ages ranges apply. No match means no
+          range and no flag. Ages: leave “from” empty for birth and “to” empty for no upper limit.
+          Bands may meet at a boundary (e.g. 0–18 years and 18 years and over).
+        </InfoTip>
+      </div>
       {rows.length ? (
         <div className="fset__scroll">
           <table className="flow-table tdet__rangetable">
@@ -947,18 +944,14 @@ export function RangesEditor({ field, onDone }) {
                   <Fragment key={r.key}>
                     <tr className={issues.length ? "tdet__badrow" : ""}>
                       <td data-label="Sex">
-                        <select
-                          className="jb-assign tdet__cellinput"
+                        <Dropdown
+                          variant="cell"
+                          className="tdet__celldd"
                           value={r.gender}
-                          aria-label={`Range ${i + 1} sex`}
-                          onChange={(e) => patch(r.key, { gender: e.target.value })}
-                        >
-                          {RANGE_GENDERS.map((g) => (
-                            <option key={g} value={g}>
-                              {g}
-                            </option>
-                          ))}
-                        </select>
+                          ariaLabel={`Range ${i + 1} sex`}
+                          options={GENDER_OPTIONS}
+                          onChange={(gender) => patch(r.key, { gender })}
+                        />
                       </td>
                       {[
                         ["from", "age from"],
@@ -974,18 +967,14 @@ export function RangesEditor({ field, onDone }) {
                               inputMode: "decimal",
                               placeholder: part === "from" ? "0" : "any",
                             })}
-                            <select
-                              className="jb-assign tdet__cellinput"
+                            <Dropdown
+                              variant="cell"
+                              className="tdet__celldd"
                               value={r[`${part}Unit`]}
-                              aria-label={`Range ${i + 1} ${label} unit`}
-                              onChange={(e) => patch(r.key, { [`${part}Unit`]: e.target.value })}
-                            >
-                              {AGE_UNITS.map((u) => (
-                                <option key={u.value} value={u.value}>
-                                  {u.label}
-                                </option>
-                              ))}
-                            </select>
+                              ariaLabel={`Range ${i + 1} ${label} unit`}
+                              options={AGE_UNITS}
+                              onChange={(unit) => patch(r.key, { [`${part}Unit`]: unit })}
+                            />
                           </div>
                         </td>
                       ))}

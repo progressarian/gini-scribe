@@ -14,6 +14,7 @@ import { todayInIndia } from "../billing/RequestFilters";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import OptionCards from "../ui/OptionCards";
 import TimePicker from "../ui/TimePicker";
 import AudienceFilters from "./AudienceFilters";
@@ -105,10 +106,10 @@ export default function SendMessageCard() {
     <div className="flow-card bill-stack appn-send">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Send a message</h2>
-      </div>
-      <div className="fset__cardsub">
-        The message shows on the Notifications page of the app. The phone also gets an alert if the
-        patient allows it.
+        <InfoTip label="sending a message">
+          The message shows on the Notifications page of the app. The phone also gets an alert if
+          the patient allows it.
+        </InfoTip>
       </div>
 
       <div className="appn-compose">
@@ -257,7 +258,7 @@ export default function SendMessageCard() {
 
       <ConfirmModal
         open={confirming}
-        variant="primary"
+        variant="brand"
         title={at ? "Schedule this message?" : "Send this message now?"}
         confirmLabel={
           send.isPending

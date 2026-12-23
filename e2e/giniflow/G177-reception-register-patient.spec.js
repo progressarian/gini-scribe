@@ -54,7 +54,7 @@ test.describe.serial("G177 reception registers and edits a walk-in patient", () 
 
     const [saved] = await patientByName(NAME);
     expect(saved.ref_no).toBe(REF);
-    expect(saved.file_no).toMatch(/^GNI-\d+$/);
+    expect(saved.file_no).toMatch(/^P_\d+$/);
     const consents = await query(`SELECT 1 FROM patient_consents WHERE patient_id = $1`, [
       saved.id,
     ]);

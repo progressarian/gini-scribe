@@ -11,6 +11,7 @@ import { istClock } from "../../../shared/homeCollection.js";
 import { isEmergencyToken } from "../../../shared/giniflowStatus.js";
 import { parseToken } from "../../../shared/giniflowTokens.js";
 import RecentConsultChip from "./RecentConsultChip.jsx";
+import InfoTip from "../ui/InfoTip";
 import "./tokenQueue.css";
 
 const EMPTY_FILTERS = { from: "", to: "", q: "" };
@@ -205,12 +206,14 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
           onChange={set("from")}
           ariaLabel="Appointment from"
           placeholder="From any time"
+          tone="brand"
         />
         <TimePicker
           value={filters.to}
           onChange={set("to")}
           ariaLabel="Appointment until"
           placeholder="Until any time"
+          tone="brand"
         />
         {fixedDate === undefined && (
           <DatePicker
@@ -245,10 +248,10 @@ export default function TokenQueue({ date: fixedDate, compact = false }) {
           ? "Loading patients…"
           : `${rows.length} patient${rows.length === 1 ? "" : "s"} · ${tokened} with a token`}
         {isFetching && !isLoading ? " · updating…" : ""}
-        <span className="tq-summary__rule">
+        <InfoTip label="the token order">
           Token 0 is for an emergency and goes to the top. Then the lowest token sees the Chief
           Endocrinologist first; the same token goes by arrival. Patients without a token follow.
-        </span>
+        </InfoTip>
       </p>
 
       {isLoading ? (

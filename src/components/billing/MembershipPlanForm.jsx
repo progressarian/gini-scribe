@@ -6,6 +6,7 @@ import {
 import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
+import InfoTip from "../ui/InfoTip.jsx";
 
 const text = (value) => (value === null || value === undefined ? "" : String(value));
 
@@ -54,24 +55,28 @@ const bodyOf = (form) => ({
 
 function Field({ label, required, hint, problem, children }) {
   const id = useId();
-  const described = [hint && `${id}-hint`, problem && `${id}-err`].filter(Boolean).join(" ");
+  const fieldLabel = (
+    <label htmlFor={id}>
+      {label}
+      {required ? <span aria-hidden="true"> *</span> : null}
+    </label>
+  );
   return (
     <div className="fset__field">
-      <label htmlFor={id}>
-        {label}
-        {required ? <span aria-hidden="true"> *</span> : null}
-      </label>
+      {hint ? (
+        <div className="info-tip-row">
+          {fieldLabel}
+          <InfoTip label={label}>{hint}</InfoTip>
+        </div>
+      ) : (
+        fieldLabel
+      )}
       {cloneElement(children, {
         id,
         required,
         "aria-invalid": problem ? "true" : undefined,
-        "aria-describedby": described || undefined,
+        "aria-describedby": problem ? `${id}-err` : undefined,
       })}
-      {hint ? (
-        <small id={`${id}-hint`} className="flow-muted">
-          {hint}
-        </small>
-      ) : null}
       {problem ? (
         <small id={`${id}-err`} className="bill-dialog__error">
           {problem}

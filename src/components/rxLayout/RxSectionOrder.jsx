@@ -3,6 +3,7 @@ import {
   RX_SECTIONS,
   normalizeRxSectionOrder,
 } from "../../../shared/rxSections.js";
+import InfoTip from "../ui/InfoTip.jsx";
 import SortableList from "./SortableList.jsx";
 
 const LABELS = Object.fromEntries(RX_SECTIONS.map(({ id, label }) => [id, label]));
@@ -15,10 +16,10 @@ export default function RxSectionOrder({ order, onChange }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Section order</legend>
-      <p className="rxf__hint">
+      <InfoTip label="ordering sections">
         Drag a section to where it should print. A section with nothing recorded for the patient is
         left out. Admission advice always stays at the top.
-      </p>
+      </InfoTip>
       <SortableList
         items={sections}
         idOf={(id) => id}

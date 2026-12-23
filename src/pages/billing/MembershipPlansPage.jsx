@@ -8,6 +8,8 @@ import {
   useSetMembershipPlanActive,
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
+import InfoTip from "../../components/ui/InfoTip.jsx";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import MembershipPlanForm from "../../components/billing/MembershipPlanForm";
 import { fromPaise, requestErrorOf } from "../../components/billing/format";
 import "../../styles/flow.css";
@@ -118,27 +120,28 @@ function DietitianService() {
     <form className="flow-card bill-stack" onSubmit={submit}>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Dietitian visits</h2>
-      </div>
-      <div className="fset__cardsub">
-        When this service is billed to someone using a card with dietitian visits left, it is free
-        and one visit comes off the card. Reception can also mark a visit used on the card itself.
+        <InfoTip label="dietitian visits">
+          When this service is billed to someone using a card with dietitian visits left, it is free
+          and one visit comes off the card. Reception can also mark a visit used on the card itself.
+        </InfoTip>
       </div>
       <div className="bill-form">
         <div className="fset__field">
-          <label htmlFor={`${id}-diet`}>Dietitian service</label>
-          <select
+          <label id={`${id}-diet-label`} htmlFor={`${id}-diet`}>
+            Dietitian service
+          </label>
+          <Dropdown
             id={`${id}-diet`}
-            className="jb-assign"
             value={chosen}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            <option value="">None — mark visits on the card only</option>
-            {options.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} ({item.code})
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "None — mark visits on the card only" },
+              ...options.map((item) => ({
+                value: String(item.id),
+                label: `${item.name} (${item.code})`,
+              })),
+            ]}
+            onChange={setChosen}
+          />
         </div>
         <button
           type="submit"
@@ -165,6 +168,10 @@ export default function MembershipPlansPage() {
       <div className="flow-card bill-stack">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Membership plans</h2>
+          <InfoTip label="membership plans">
+            Cards reception sells. Anyone the holder sends can use the card; each consultation or
+            dietitian visit comes off it. The sale counts as revenue under Membership › Consultant.
+          </InfoTip>
           <span className="fset__count">{plans.length}</span>
           <button
             type="button"
@@ -173,10 +180,6 @@ export default function MembershipPlansPage() {
           >
             + New plan
           </button>
-        </div>
-        <div className="fset__cardsub">
-          Cards reception sells. Anyone the holder sends can use the card; each consultation or
-          dietitian visit comes off it. The sale counts as revenue under Membership › Consultant.
         </div>
         {isLoading ? (
           <div className="fset__cardsub" role="status">

@@ -89,7 +89,7 @@
 .mord__moveBtn:focus-visible,
 .mord__remove:focus-visible,
 .mord__result:focus-visible {
-  outline: 2px solid #009e8c;
+  outline: 2px solid var(--ftl, #009e8c);
   outline-offset: 1px;
 }
 .mord__moveBtn:disabled {
@@ -138,10 +138,10 @@
   color: #64748b;
 }
 .mord__result:hover {
-  background: #e6f6f4;
+  background: var(--ftll, #e6f6f4);
 }
 .mord__result--typed {
-  color: #009e8c;
+  color: var(--ftl, #009e8c);
   font-weight: 600;
 }
 .mord__empty {
@@ -257,7 +257,7 @@
   box-shadow: 0 1px 2px rgba(14, 34, 64, 0.08);
 }
 .mord__tab:focus-visible {
-  outline: 2px solid #009e8c;
+  outline: 2px solid var(--ftl, #009e8c);
   outline-offset: 1px;
 }
 .mord__tabCount {
@@ -284,4 +284,28 @@
   background: #fef3f2;
   border: 1px solid #fecdca;
   border-radius: 999px;
+}
+.mord__select .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #0e2240;
+  background: #fff;
+  border: 1px solid #d5dce5;
+  border-radius: 8px;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.mord__select .doc-dd__btn:hover {
+  border-color: #b8c3d1;
+}
+.mord__select .doc-dd__btn:focus-visible,
+.mord__select .doc-dd__btn[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--ftl, #009e8c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 16%, transparent);
 }

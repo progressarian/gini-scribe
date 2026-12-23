@@ -8,6 +8,7 @@ import queryClient from "./queries/client";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ToastProvider, useToast } from "./components/Toast";
 import { setToastFn } from "./stores/uiStore";
+import "./styles/brand.css";
 import "./styles/global.css";
 import "./styles/crm.css";
 

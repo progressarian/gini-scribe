@@ -19,6 +19,12 @@
 }
 
 .tq {
+  --blu: var(--gini);
+  --blu-l: color-mix(in srgb, var(--gini) 8%, white);
+  --blu-b: color-mix(in srgb, var(--gini) 22%, white);
+  --tl: var(--gini);
+  --tl-l: color-mix(in srgb, var(--gini) 8%, white);
+  --tl-b: color-mix(in srgb, var(--gini) 22%, white);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -38,16 +44,24 @@
   width: auto;
   min-width: 110px;
 }
+.tq-filters .tpick__btn,
+.tq-filters input,
+.tq-filters .tq-btn {
+  height: 36px;
+  box-sizing: border-box;
+}
+.tq-filters input {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
 .tq-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  align-items: center;
+  gap: 4px 6px;
   margin: 0;
   font-size: 13px;
   color: var(--ink2, #334155);
-}
-.tq-summary__rule {
-  color: var(--ink3, #5a6b7f);
 }
 .tq-tablewrap {
   overflow-x: auto;

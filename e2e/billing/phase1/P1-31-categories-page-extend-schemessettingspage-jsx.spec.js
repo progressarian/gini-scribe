@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, chooseOption, optionTexts, pickOption } from "../../helpers/pickers.mjs";
 import { buildPatient } from "../../helpers/builders.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
@@ -92,7 +93,7 @@ test.describe.serial("P1-31 categories page", () => {
     await pick(page, TOP).click();
     const form = details(page, TOP.label);
     await form.getByLabel("Payer name", { exact: true }).fill("Govt of India");
-    await form.getByLabel("Pay later", { exact: true }).selectOption("false");
+    await pickOption(form, "Pay later", "Don't allow pay later");
     await form.getByLabel("Needs a referral", { exact: true }).check();
     await form.getByLabel("Print the category on the bill", { exact: true }).check();
     await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -183,7 +184,7 @@ test.describe.serial("P1-31 categories page", () => {
     await addForm.getByLabel("Rule name", { exact: true }).fill("Retired, 60 and over");
     await addForm.getByLabel("From age", { exact: true }).fill("60");
     await addForm.getByLabel("Has a card", { exact: true }).check();
-    await addForm.getByLabel("How it applies", { exact: true }).selectOption("auto");
+    await pickOption(addForm, "How it applies", "Automatic");
     await addForm.getByRole("button", { name: "+ Add rule", exact: true }).click();
     const row = panel.getByRole("row", { name: /Retired, 60 and over/ });
     await expect(row).toContainText("60+");
@@ -307,7 +308,7 @@ test.describe.serial("P1-31 categories page", () => {
     const loneRules = rules(page, LONE.label);
     const addForm = loneRules.getByRole("form", { name: "Add a rule" });
     await addForm.getByLabel("Rule name", { exact: true }).fill("Women");
-    await addForm.getByLabel("Gender", { exact: true }).selectOption("Female");
+    await pickOption(addForm, "Gender", "Female");
     await addForm.getByRole("button", { name: "+ Add rule", exact: true }).click();
     await expect(loneRules.getByRole("row", { name: /Women/ })).toBeVisible();
 
@@ -325,9 +326,9 @@ test.describe.serial("P1-31 categories page", () => {
     await pick(page, LONE).click();
     const moves = rules(page, LONE.label).getByRole("list", { name: "Rules to move" });
     await expect(moves).toContainText("Women");
-    const moveTo = moves.getByLabel("Move Women to", { exact: true });
-    await expect(moveTo.locator("option", { hasText: retiredSub.label })).toHaveCount(0);
-    await moveTo.selectOption(LONE_SUB.code);
+    const moveTo = choiceOf(moves, "Move Women to");
+    expect(await optionTexts(moveTo)).not.toContain(retiredSub.label);
+    await chooseOption(moveTo, LONE_SUB.label);
     await moves.getByRole("button", { name: "Move", exact: true }).click();
     await expect(moves).toHaveCount(0);
     const moved = await one(

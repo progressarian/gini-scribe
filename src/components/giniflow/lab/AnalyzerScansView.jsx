@@ -2,7 +2,7 @@ import { useState } from "react";
 import Dropdown from "../../ui/Dropdown";
 import { useAnalyzerScans } from "../../../queries/hooks/useLabAnalyzers";
 import AnalyzerFilters from "./AnalyzerFilters";
-import QueueSkeleton from "../QueueSkeleton";
+import LoadingRows from "../LoadingRows";
 import { istToday, time } from "./analyzerDisplay";
 
 const needsAttention = (scan) => !scan.found || scan.isRepeat || scan.unrouted.length > 0;
@@ -47,10 +47,6 @@ export default function AnalyzerScansView() {
 
   return (
     <section aria-label="Barcode scans">
-      <p className="op-intro">
-        Every tube an analyzer scanned, and the tests Scribe sent back. While the lab PC is offline
-        it answers from its saved copy, and those scans are not listed.
-      </p>
       <AnalyzerFilters
         date={date}
         onDate={setDate}
@@ -71,7 +67,7 @@ export default function AnalyzerScansView() {
         />
       </AnalyzerFilters>
       {isLoading ? (
-        <QueueSkeleton rows={4} label="Loading scans" />
+        <LoadingRows rows={4} label="Loading scans" />
       ) : isError ? (
         <div className="empty-note">
           Could not load the scans.{" "}

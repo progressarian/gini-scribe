@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import ConfirmModal from "../ui/ConfirmModal";
+import LoadingRows from "./LoadingRows";
 import { useCancelledTests, useRestoreTest } from "../../queries/hooks/useGiniflowCancelled";
 
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
@@ -152,11 +153,7 @@ export default function CancelledTestsPanel({
 
   return (
     <section className="cx-panel" aria-label="Cancelled tests">
-      {inTab ? (
-        <p className="op-intro">
-          Tests cancelled at this station in the last 3 days. Restore one cancelled by mistake.
-        </p>
-      ) : (
+      {inTab ? null : (
         <div className="grp-lbl grp-lbl-sp">
           <button
             type="button"
@@ -175,7 +172,7 @@ export default function CancelledTestsPanel({
       )}
       <div id={panelId} hidden={!inTab && !open}>
         {isLoading ? (
-          <div className="empty-note">Loading cancelled tests…</div>
+          <LoadingRows label="Loading cancelled tests" />
         ) : isError ? (
           <div className="empty-note">
             Could not load cancelled tests.{" "}
@@ -243,7 +240,7 @@ export default function CancelledTestsPanel({
         title={asking ? `Restore ${asking.tests} for ${asking.patient.name}?` : ""}
         message={asking ? <RestoreBody row={asking} /> : null}
         confirmLabel={restore.isPending ? "Restoring…" : "Restore test"}
-        variant="primary"
+        variant={inTab ? "brand" : "primary"}
         busy={restore.isPending}
         error={error}
         onConfirm={confirm}

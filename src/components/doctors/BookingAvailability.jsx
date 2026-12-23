@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
+import InfoTip from "../ui/InfoTip.jsx";
 import ReassignModal, { enrichAffected } from "./ReassignModal";
-import { CAP_KEYS, PATIENT_TYPES, capacityNote } from "../../../shared/slotCapacity";
+import { CAP_KEYS, CAP_TYPES, capacityNote } from "../../../shared/slotCapacity";
 import SlotLimitsPanel from "./SlotLimitsPanel";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -86,7 +88,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
         slots: [
           {
             start: limiting.start_time.slice(0, 5),
-            ...Object.fromEntries(PATIENT_TYPES.map((t) => [CAP_KEYS[t], caps[t]])),
+            ...Object.fromEntries(CAP_TYPES.map((t) => [CAP_KEYS[t], caps[t] ?? null])),
           },
         ],
       });
@@ -180,14 +182,21 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
   return (
     <div>
       <div className="docmgmt-dayhead">
-        <h3 className="docmgmt-subhead">Booking availability</h3>
+        <div className="info-tip-row">
+          <h3 className="docmgmt-subhead">Booking availability</h3>
+          <InfoTip label="what this day view shows">
+            What patients can actually book with this doctor on the chosen day, including time off.
+            Click an open slot to change its numbers for this date only, or a blocked slot to
+            unblock it.
+          </InfoTip>
+        </div>
         <div className="docmgmt-daynav">
           <button
             type="button"
             aria-label="Previous day"
             onClick={() => setDate(shiftDay(date, -1))}
           >
-            ‹
+            <ChevronLeft size={16} aria-hidden="true" />
           </button>
           <label>
             <span className="docmgmt-visually-hidden">Preview date</span>
@@ -198,15 +207,13 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
             />
           </label>
           <button type="button" aria-label="Next day" onClick={() => setDate(shiftDay(date, 1))}>
-            ›
+            <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
       <div className="docmgmt-sectionhead docmgmt-availhead">
         <p className="docmgmt-hint">
-          {selecting
-            ? "Tick the slots to block on this day, give a reason, then block them."
-            : "What patients can actually book with this doctor on the chosen day, including time off. Click an open slot to change its numbers for this date only, or a blocked slot to unblock it."}
+          {selecting ? "Tick the slots to block on this day, give a reason, then block them." : ""}
         </p>
         {!selecting && !dayOff && slots.some(blockable) && (
           <button

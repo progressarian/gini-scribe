@@ -1,4 +1,7 @@
 import { useState } from "react";
+import Dropdown from "../ui/Dropdown.jsx";
+import Checkbox from "../ui/Checkbox.jsx";
+import InfoTip from "../ui/InfoTip.jsx";
 import { toast } from "../../stores/uiStore";
 import { useFlowMachineOptions, useFlowSaveMachine } from "../../queries/hooks/useFlow";
 
@@ -103,42 +106,49 @@ export default function MachineSettings({ step, onClose }) {
         </label>
       </div>
 
-      <label className="fset__field">
+      <div className="fset__field">
         <span>Bills against (price)</span>
-        <select
-          className="jb-assign"
+        <Dropdown
+          className="fset__dd"
+          ariaLabel="Bills against (price)"
+          placeholder="Pick a machine test from the test catalogue"
           value={form.orderTestName}
-          onChange={(e) => set({ orderTestName: e.target.value })}
-        >
-          <option value="">Pick a machine test from the test catalogue</option>
-          {(options?.tests || []).map((t) => (
-            <option key={t.testName} value={t.testName}>
-              {t.testName} · ₹{t.price}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={(options?.tests || []).map((t) => ({
+            value: t.testName,
+            label: `${t.testName} · ₹${t.price}`,
+          }))}
+          onChange={(orderTestName) => set({ orderTestName })}
+        />
+      </div>
 
       <label className="fset__field">
-        <span>Names on the HealthRay bill</span>
+        <span className="fset__fieldlbl">
+          Names on the HealthRay bill
+          <InfoTip label="names on the HealthRay bill">
+            Comma-separated. A bill line with any of these names raises this test.
+          </InfoTip>
+        </span>
         <input
           className="jb-assign"
           placeholder="e.g. 2D Echo, Echo, Echocardiography"
           value={form.billNames}
           onChange={(e) => set({ billNames: e.target.value })}
         />
-        <small>Comma-separated. A bill line with any of these names raises this test.</small>
       </label>
 
       <label className="fset__field">
-        <span>Value fields</span>
+        <span className="fset__fieldlbl">
+          Value fields
+          <InfoTip label="value fields">
+            Comma-separated. The rows the technician fills in on the Machine Room screen.
+          </InfoTip>
+        </span>
         <input
           className="jb-assign"
           placeholder="e.g. Ejection Fraction, Echo Finding"
           value={form.valueFields}
           onChange={(e) => set({ valueFields: e.target.value })}
         />
-        <small>Comma-separated. The rows the technician fills in on the Machine Room screen.</small>
       </label>
 
       <fieldset className="fset__field">
@@ -146,12 +156,11 @@ export default function MachineSettings({ step, onClose }) {
         <div className="fset__checks">
           {(options?.reportTypes || []).map((type) => (
             <label key={type}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={form.reportTypes.includes(type)}
-                onChange={(e) =>
+                onChange={(on) =>
                   set({
-                    reportTypes: e.target.checked
+                    reportTypes: on
                       ? [...form.reportTypes, type]
                       : form.reportTypes.filter((t) => t !== type),
                   })
@@ -164,11 +173,7 @@ export default function MachineSettings({ step, onClose }) {
       </fieldset>
 
       <label className="fset__check">
-        <input
-          type="checkbox"
-          checked={form.handsOver}
-          onChange={(e) => set({ handsOver: e.target.checked })}
-        />
+        <Checkbox checked={form.handsOver} onChange={(handsOver) => set({ handsOver })} />
         No report needed — the result goes home with the patient (like ECG)
       </label>
 

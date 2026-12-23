@@ -1,4 +1,6 @@
 import { useId } from "react";
+import DatePicker from "../DatePicker";
+import Dropdown from "../ui/Dropdown";
 
 export const DATE_FIELD_STYLE = {
   height: 36,
@@ -11,37 +13,34 @@ export const DATE_FIELD_STYLE = {
 
 export function Choice({ label, value, onChange, options, anyLabel }) {
   const id = useId();
+  const listed = options.map((option) => ({ ...option, value: String(option.value) }));
+  const choices = anyLabel == null ? listed : [{ value: "", label: anyLabel }, ...listed];
   return (
     <div className="fset__field brep-field">
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        className="jb-assign"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">{anyLabel}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <Dropdown id={id} value={String(value ?? "")} options={choices} onChange={onChange} />
     </div>
   );
 }
 
-export function DateField({ label, value, onChange }) {
+export function DateField({ label, value, onChange, minDate, maxDate, clearable = true }) {
   const id = useId();
   return (
     <div className="fset__field brep-field">
-      <label htmlFor={id}>{label}</label>
-      <input
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <DatePicker
         id={id}
-        type="date"
-        className="jb-assign"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        minDate={minDate}
+        maxDate={maxDate}
+        clearable={clearable}
+        placeholder="Choose a date"
+        style={DATE_FIELD_STYLE}
       />
     </div>
   );

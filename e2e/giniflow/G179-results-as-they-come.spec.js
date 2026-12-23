@@ -9,6 +9,7 @@ import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-
 assertTestDatabase(process.env.DATABASE_URL);
 const { generateBridgeKey } = await import("../../server/services/labBridge/keys.js");
 const { processIntake } = await import("../../server/services/labBridge/process.js");
+const { MISSING_RESULTS_SQL } = await import("../../server/services/giniflow/missingResults.js");
 
 const tag = newTag();
 const named = (name) => `G179 ${name} ${tag}`;
@@ -207,6 +208,11 @@ test.describe.serial("G179 results show as each machine sends them", () => {
     await page.keyboard.press("Escape");
     await expect(rowOf(page, order)).toContainText("1 of 2 results in");
     await expect(rowOf(page, order)).toContainText(`Pending: ${MIXED}`);
+    const pill = (name) => rowOf(page, order).locator(".lab-pill").filter({ hasText: name });
+    await expect(pill(LIPID)).toContainText("result in");
+    await expect(pill(LIPID)).toHaveClass(/b-grn/);
+    await expect(pill(MIXED)).toContainText("processing");
+    await expect(pill(MIXED)).toHaveClass(/b-pu/);
     await shot(page, "progress-card");
   });
 
@@ -310,6 +316,22 @@ test.describe.serial("G179 results show as each machine sends them", () => {
       [order.id],
     );
     expect(event.meta.missing).toEqual([PARAMS.salt.name]);
+
+    const missing = async () =>
+      (
+        await one(
+          `SELECT ${MISSING_RESULTS_SQL("v", "p")} AS names
+             FROM giniflow_lab_orders o
+             JOIN giniflow_visits v ON v.id = o.visit_id
+             JOIN patients p ON p.id = v.patient_id
+            WHERE o.id = $1`,
+          [order.id],
+        )
+      ).names;
+    expect(await missing()).toEqual([PARAMS.salt.name]);
+    await pane.getByLabel(`${PARAMS.salt.name} result`).fill("5");
+    await pane.getByRole("button", { name: /^Save \d+ results/ }).click();
+    await expect.poll(missing).toEqual([]);
   });
 
   test("6. an order with no results cannot be completed early, nor by the collection staff", async () => {

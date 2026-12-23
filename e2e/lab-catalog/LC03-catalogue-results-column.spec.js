@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../helpers/pickers.mjs";
 import { LAB_REPORTS, removeLabCatalog, seedLabCatalog } from "../fixtures/labCatalog.mjs";
 
 const table = (page) => page.locator(".tcat__table");
@@ -102,12 +103,12 @@ test.describe.serial("LC03 test catalogue shows which tests have result fields",
     await search(page).fill("VPT");
     await expect(row(page, "VPT")).toContainText("File only");
     await search(page).fill("");
-    await page.getByLabel("Filter by result fields").selectOption("not_set_up");
+    await pickOption(page, "Filter by result fields", "Not set up");
     await search(page).fill("ABI");
     await expect(row(page, "ABI")).toContainText("Not set up");
     await search(page).fill("Lipid Profile");
     await expect(page.getByText("Nothing matches.")).toBeVisible();
-    await page.getByLabel("Filter by result fields").selectOption("fields");
+    await pickOption(page, "Filter by result fields", "Fields set up");
     await expect(row(page, "Lipid Profile")).toContainText("8 fields");
     await search(page).fill("ABI");
     await expect(page.getByText("Nothing matches.")).toBeVisible();
@@ -116,7 +117,7 @@ test.describe.serial("LC03 test catalogue shows which tests have result fields",
   test("4. Show them in the warning turns the filter on", async ({ page }) => {
     await openCatalogue(page, "admin");
     await page.getByRole("button", { name: "Show them" }).click();
-    await expect(page.getByLabel("Filter by result fields")).toHaveValue("not_set_up");
+    await expect(choiceOf(page, "Filter by result fields")).toContainText("Not set up");
     await expect(table(page).getByText("8 fields")).toHaveCount(0);
   });
 

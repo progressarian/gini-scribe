@@ -5,6 +5,7 @@ import { one, query } from "../../helpers/db.mjs";
 import { buildCatalogTest, buildScheme } from "../../helpers/builders.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const G = { code: `P129G_${tag}`, name: `P129 Group ${tag}`, renamed: `P129 Renamed ${tag}` };
@@ -15,6 +16,7 @@ const TEST_ITEM = { code: `P129T_${tag}`, name: `P129 Test Item ${tag}` };
 const CONSULT = { code: `P129C_${tag}`, name: `P129 Consult ${tag}` };
 const TAX = `P129TX_${tag}`;
 const seed = {};
+const KIND_LABEL = { other: "Other", test: "Test", consultation: "Consultation" };
 
 async function holdRequests(page, pattern, method) {
   let release;
@@ -69,7 +71,7 @@ async function addItem(page, values) {
   await page.getByRole("button", { name: "+ Add item", exact: true }).click();
   await field(page, "Name").fill(values.name);
   await field(page, "Code").fill(values.code);
-  await field(page, "Kind").selectOption(values.kind ?? "other");
+  await pickOption(dialog(page), "Kind", KIND_LABEL[values.kind ?? "other"]);
   await field(page, "Price (₹)").fill(values.price);
   if (values.extra) await values.extra();
   await dialog(page).getByRole("button", { name: "Add item", exact: true }).click();
@@ -220,15 +222,15 @@ test.describe.serial("P1-29 services page — screen", () => {
       ...TEST_ITEM,
       kind: "test",
       price: "450",
-      extra: () => field(page, "Catalogue test").selectOption(seed.test.id),
+      extra: () => pickOption(dialog(page), "Catalogue test", `P129 Catalogue Test ${tag}`),
     });
     await addItem(page, {
       ...CONSULT,
       kind: "consultation",
       price: "900",
       extra: async () => {
-        await field(page, "Consultant").selectOption(String(seed.doctor.id));
-        await field(page, "Visit type").selectOption("New");
+        await pickOption(dialog(page), "Consultant", `Dr P129 ${tag}`);
+        await pickOption(dialog(page), "Visit type", "New");
       },
     });
     const saved = await query(
@@ -315,7 +317,9 @@ test.describe.serial("P1-29 services page — screen", () => {
     await expect(field(page, "Code")).toHaveAttribute("maxlength", "40");
     await expect(field(page, "Name")).toHaveAttribute("maxlength", "200");
     await expect(field(page, "Unit")).toHaveAttribute("maxlength", "30");
-    await dialog(page).getByText("Quantity can be more than 1").click();
+    await expect(
+      dialog(page).getByRole("checkbox", { name: "Quantity can be more than 1" }),
+    ).toBeChecked();
     await field(page, "Max quantity").pressSequentially("1a0.5");
     await expect(field(page, "Max quantity")).toHaveValue("105");
     await page.keyboard.press("Escape");
@@ -405,7 +409,8 @@ test.describe.serial("P1-29 services page — screen", () => {
     await expect(itemsTable(page).getByRole("cell", { name: TEST_ITEM.code })).toBeVisible();
     await expect(itemsTable(page).getByRole("cell", { name: ITEM.code })).toHaveCount(0);
     await page.getByLabel("Search items").fill(tag);
-    await page.getByLabel("Kind").selectOption("consultation");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    await pickOption(page.getByRole("group", { name: "More filters" }), "Kind", "Consultation");
     await expect(itemsTable(page).getByRole("cell", { name: CONSULT.code })).toBeVisible();
     await expect(itemsTable(page).getByRole("cell", { name: TEST_ITEM.code })).toHaveCount(0);
   });
@@ -424,6 +429,33 @@ test.describe.serial("P1-29 services page — screen", () => {
     await expect(
       page.getByRole("button", { name: `Deactivate ${ITEM.name}`, exact: true }),
     ).toBeVisible();
+  });
+
+  test("10a. the quantity switch in the table turns more than 1 off and on", async ({ page }) => {
+    await openServices(page);
+    await pickSubgroup(page, S1.name);
+    const allowed = async () =>
+      (await one(`SELECT allow_quantity FROM service_items WHERE code = $1`, [ITEM.code]))
+        .allow_quantity;
+    const row = itemsTable(page).getByRole("row").filter({ hasText: ITEM.code });
+    await expect(
+      itemsTable(page).getByRole("columnheader", { name: "Quantity more than 1" }),
+    ).toBeVisible();
+    await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    await row.getByRole("switch").click();
+    await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    await expect(row.getByRole("switch")).toHaveText(/Off/);
+    expect(await allowed()).toBe(false);
+    await row.getByRole("switch").click();
+    await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    expect(await allowed()).toBe(true);
+    const audit = await one(
+      `SELECT count(*)::int AS n FROM billing_audit
+        WHERE entity = 'service_items' AND action = 'update'
+          AND entity_id = (SELECT id::text FROM service_items WHERE code = $1)`,
+      [ITEM.code],
+    );
+    expect(audit.n).toBeGreaterThanOrEqual(2);
   });
 
   test("10b. the form still shows a consultant, tax code or test that was switched off", async ({
@@ -447,15 +479,11 @@ test.describe.serial("P1-29 services page — screen", () => {
       await openServices(page);
       await pickSubgroup(page, S1.name);
       await page.getByRole("button", { name: `Edit ${CONSULT.name}`, exact: true }).click();
-      await expect(field(page, "Consultant").locator("option:checked")).toHaveText(
-        `Dr P129 ${tag} (inactive)`,
-      );
-      await expect(field(page, "Tax code").locator("option:checked")).toHaveText(
-        `${TAX} (inactive)`,
-      );
+      await expect(choiceOf(dialog(page), "Consultant")).toContainText(`Dr P129 ${tag} (inactive)`);
+      await expect(choiceOf(dialog(page), "Tax code")).toContainText(`${TAX} (inactive)`);
       await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();
       await page.getByRole("button", { name: `Edit ${TEST_ITEM.name}`, exact: true }).click();
-      await expect(field(page, "Catalogue test").locator("option:checked")).toHaveText(
+      await expect(choiceOf(dialog(page), "Catalogue test")).toContainText(
         `P129 Catalogue Test ${tag} (retired)`,
       );
       await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();

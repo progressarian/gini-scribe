@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
+import Checkbox from "../ui/Checkbox";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
+import LoadingRows from "../giniflow/LoadingRows";
 import TubeSwatch from "./TubeSwatch";
 import { errorOf } from "../billing/format";
 import { NO_MACHINE, machineNames, modelIdsOf } from "../labAnalyzers/display";
@@ -50,13 +52,7 @@ function PlaceTest({ test, options, placeholder, rememberLabel, onPlace, busy })
         onChange={(value) => onPlace(test, value, remember)}
       />
       <label className="fset__check lbl-print__remember" htmlFor={rememberId}>
-        <input
-          id={rememberId}
-          type="checkbox"
-          checked={remember}
-          disabled={busy}
-          onChange={(e) => setRemember(e.target.checked)}
-        />
+        <Checkbox id={rememberId} checked={remember} disabled={busy} onChange={setRemember} />
         {rememberLabel}
       </label>
     </li>
@@ -214,7 +210,9 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   };
 
   const body = !plan ? (
-    <p>{prepare.isPending ? "Getting the samples…" : null}</p>
+    prepare.isPending ? (
+      <LoadingRows rows={2} label="Getting the samples" />
+    ) : null
   ) : (
     <div className="flow-root lbl-print">
       <div className="lbl-print__who">
@@ -240,11 +238,10 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
             {plan.samples.map((s) => (
               <tr key={s.id} className={choices[s.id]?.print ? undefined : "is-off"}>
                 <td>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={`Print ${s.sampleType.name}`}
                     checked={Boolean(choices[s.id]?.print)}
-                    onChange={(e) => set(s.id, { print: e.target.checked })}
+                    onChange={(on) => set(s.id, { print: on })}
                   />
                 </td>
                 <th scope="row" className="lbl-print__sample">
@@ -362,7 +359,7 @@ export default function PrintLabelsDialog({ target, printBlob, onDone, onClose }
   return (
     <ConfirmModal
       open
-      variant="primary"
+      variant="brand"
       title="Print sample labels"
       width={640}
       message={body}

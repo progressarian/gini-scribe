@@ -6,6 +6,7 @@ import CategoryDetails from "../components/billing/CategoryDetails";
 import CategoryRules from "../components/billing/CategoryRules";
 import PaymentRules from "../components/billing/PaymentRules";
 import UsedInDialog from "../components/billing/UsedInDialog";
+import InfoTip from "../components/ui/InfoTip.jsx";
 import useDialog from "../components/billing/useDialog";
 import { categoryCodeTyped, errorOf } from "../components/billing/format";
 import "../styles/flow.css";
@@ -144,6 +145,10 @@ export default function SchemesSettingsPage() {
         <section className="flow-card bill-tree" aria-label="Categories">
           <div className="fset__cardhead">
             <h2 className="flow-sec-title">Categories</h2>
+            <InfoTip label="categories">
+              Who a patient is billed as — CGHS, ECHS and the rest. A category can hold
+              sub-categories, one level deep.
+            </InfoTip>
             <span className="fset__count">{flat.length}</span>
             <button
               type="button"
@@ -152,10 +157,6 @@ export default function SchemesSettingsPage() {
             >
               + Add category
             </button>
-          </div>
-          <div className="fset__cardsub">
-            Who a patient is billed as — CGHS, ECHS and the rest. A category can hold
-            sub-categories, one level deep.
           </div>
           {isLoading ? (
             <div className="fset__cardsub">Loading…</div>

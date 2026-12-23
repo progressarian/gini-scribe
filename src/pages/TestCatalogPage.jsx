@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Droplet, HeartPulse } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "../services/api.js";
@@ -10,6 +10,8 @@ import { CAPABILITIES, hasCapability } from "../../shared/permissions.js";
 // .fset__* wrappers from FlowSettings.css, and the .flow-root .fset wrapper
 // they are scoped under.
 import Pagination from "../components/ui/Pagination";
+import InfoTip from "../components/ui/InfoTip.jsx";
+import Dropdown from "../components/ui/Dropdown.jsx";
 import useDialog from "../components/billing/useDialog";
 import "../styles/flow.css";
 import "./flow/FlowSettings.css";
@@ -102,9 +104,11 @@ const RESULT_FILTERS = [
 ];
 
 const STATIONS = [
-  { value: "lab", label: "🩸 Lab" },
-  { value: "machine", label: "🫀 Machine" },
+  { value: "lab", label: "Lab", Icon: Droplet },
+  { value: "machine", label: "Machine", Icon: HeartPulse },
 ];
+
+const STATION_OPTIONS = STATIONS.map(({ value, label }) => ({ value, label }));
 
 function ResultsCell({ results }) {
   if (results.status === "file")
@@ -121,19 +125,15 @@ function ResultsCell({ results }) {
 
 function StationCell({ test, onSave, saving, readOnly }) {
   return (
-    <select
+    <Dropdown
+      variant="cell"
       className="tcat__station"
       value={test.category || "lab"}
       disabled={saving || readOnly}
-      aria-label={`Station for ${test.name}`}
-      onChange={(e) => onSave(e.target.value)}
-    >
-      {STATIONS.map((s) => (
-        <option key={s.value} value={s.value}>
-          {s.label}
-        </option>
-      ))}
-    </select>
+      ariaLabel={`Station for ${test.name}`}
+      options={STATION_OPTIONS}
+      onChange={onSave}
+    />
   );
 }
 
@@ -156,13 +156,15 @@ function AddTestDialog({ busy, onAdd, onClose }) {
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
-        <h2 id="add-test-title" className="bill-dialog__title">
-          Add a test
-        </h2>
-        <p className="fset__cardsub">
-          Offered to every patient on the floor. It has no price until you create its billing item
-          in Services.
-        </p>
+        <div className="info-tip-row">
+          <h2 id="add-test-title" className="bill-dialog__title">
+            Add a test
+          </h2>
+          <InfoTip label="new tests">
+            Offered to every patient on the floor. It has no price until you create its billing item
+            in Services.
+          </InfoTip>
+        </div>
         <div className="bill-form tcat__addform">
           <div className="fset__field">
             <label htmlFor="add-test-name">Test name</label>
@@ -176,19 +178,15 @@ function AddTestDialog({ busy, onAdd, onClose }) {
             />
           </div>
           <div className="fset__field">
-            <label htmlFor="add-test-station">Station</label>
-            <select
+            <label id="add-test-station-label" htmlFor="add-test-station">
+              Station
+            </label>
+            <Dropdown
               id="add-test-station"
-              className="jb-assign"
               value={station}
-              onChange={(e) => setStation(e.target.value)}
-            >
-              {STATIONS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+              options={STATION_OPTIONS}
+              onChange={setStation}
+            />
           </div>
         </div>
         <div className="bill-dialog__actions">
@@ -275,7 +273,7 @@ export default function TestCatalogPage() {
     addTest.mutate(body, {
       onSuccess: (t) => {
         setAdding(false);
-        toast(t.created ? `✓ ${t.name} added` : `${t.name} was already listed`, "success");
+        toast(t.created ? `${t.name} added` : `${t.name} was already listed`, "success");
       },
       onError: (e) => toast(e?.response?.data?.error || "Could not add that", "error"),
     });
@@ -284,7 +282,7 @@ export default function TestCatalogPage() {
     update.mutate(
       { id: test.id, ...patch },
       {
-        onSuccess: (t) => toast(`✓ ${t.name} updated`, "success"),
+        onSuccess: (t) => toast(`${t.name} updated`, "success"),
         onError: (e) => toast(e?.response?.data?.error || "Could not save that", "error"),
       },
     );
@@ -294,6 +292,10 @@ export default function TestCatalogPage() {
       <div className="flow-card bill-stack">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Test catalogue</h2>
+          <InfoTip label="the test catalogue">
+            What the floor can order. Prices come from each test's billing item in Services — change
+            them there.
+          </InfoTip>
           <span className="fset__count">{tests.length}</span>
           {canEdit ? (
             <button
@@ -305,11 +307,6 @@ export default function TestCatalogPage() {
             </button>
           ) : null}
         </div>
-        <div className="fset__cardsub">
-          What the floor can order. Prices come from each test's billing item in Services — change
-          them there.
-        </div>
-
         {canEdit && unbilled > 0 && (
           <div className="tcat__warn">
             <strong>
@@ -366,7 +363,8 @@ export default function TestCatalogPage() {
                 aria-pressed={station === s.value}
                 onClick={() => filter(setStation)(station === s.value ? "all" : s.value)}
               >
-                {s.label} <span className="tcat__scount">{s.count}</span>
+                <s.Icon size={14} aria-hidden="true" /> {s.label}{" "}
+                <span className="tcat__scount">{s.count}</span>
               </button>
             ))}
           </div>
@@ -378,18 +376,13 @@ export default function TestCatalogPage() {
             />
             Show retired
           </label>
-          <select
-            className="jb-assign tcat__results"
+          <Dropdown
+            className="tcat__results"
             value={results}
-            aria-label="Filter by result fields"
-            onChange={(e) => filter(setResults)(e.target.value)}
-          >
-            {RESULT_FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Filter by result fields"
+            options={RESULT_FILTERS}
+            onChange={filter(setResults)}
+          />
           <span className="tcat__count">
             {rows.length} of {tests.length}
           </span>

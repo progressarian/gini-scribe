@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil, Power, PowerOff } from "lucide-react";
 import FormField from "../ui/FormField";
+import InfoTip from "../ui/InfoTip.jsx";
 import Dropdown from "../ui/Dropdown";
 import ConfirmModal from "../ui/ConfirmModal";
 import { toast } from "../../stores/uiStore";
@@ -425,11 +426,11 @@ export default function AnalyzersCard({ analyzers, bridges, models }) {
     <section className="flow-card bill-stack" aria-label="Analyzers">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Analyzers</h2>
+        <InfoTip label="analyzers">
+          Each analyzer is cabled to one bridge. Start a new machine on Results only; switch to Host
+          query once its codes are loaded and results have matched for a week.
+        </InfoTip>
         <span className="fset__count">{analyzers.filter((a) => a.isActive).length}</span>
-      </div>
-      <div className="fset__cardsub">
-        Each analyzer is cabled to one bridge. Start a new machine on Results only; switch to Host
-        query once its codes are loaded and results have matched for a week.
       </div>
       <AnalyzerPills />
       {analyzers.length ? (

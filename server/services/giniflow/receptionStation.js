@@ -1301,7 +1301,8 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
   const raw = String(q || "").trim();
   if (raw.length < 2) return [];
 
-  const digits = raw.replace(/\D/g, "");
+  const idOnly = /[a-z_]/i.test(raw) && (/\d/.test(raw) || raw.includes("_"));
+  const digits = idOnly ? "" : raw.replace(/\D/g, "");
   const { rows } = await db.query(
     `SELECT p.id, p.is_blocked, p.blocked_reason_code, p.name, p.file_no, p.ref_no, p.age, p.sex, p.phone,
             v.id AS visit_id, v.current_status,
@@ -1317,7 +1318,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
           WHERE patient_id = p.id AND appointment_date = $1::date
           ORDER BY id DESC LIMIT 1
        ) a ON TRUE
-      WHERE p.name ILIKE $2
+      WHERE (NOT $4::boolean AND p.name ILIKE $2)
          OR p.file_no ILIKE $2
          OR p.ref_no ILIKE $2
          OR ($3::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $3)
@@ -1328,9 +1329,9 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
               WHERE regexp_replace(alt, '\\D', '', 'g') LIKE $3
            )
          )
-      ORDER BY p.name
+      ORDER BY (lower(p.file_no) = lower($5) OR lower(p.ref_no) = lower($5)) DESC, p.name
       LIMIT 20`,
-    [visitDate, `%${raw}%`, digits ? `%${digits}%` : null],
+    [visitDate, `%${raw.replace(/[\\%_]/g, "\\$&")}%`, digits ? `%${digits}%` : null, idOnly, raw],
   );
 
   // The journey panel opens BEFORE the visit exists, so the type it suggests has

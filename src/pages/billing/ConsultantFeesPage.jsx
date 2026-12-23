@@ -14,6 +14,8 @@ import { toast } from "../../stores/uiStore";
 import { CONSULTANT_FEES_PAGE_SIZE } from "../../../shared/billingVocab";
 import useDebounced from "../../hooks/useDebounced";
 import Pagination from "../../components/ui/Pagination";
+import InfoTip from "../../components/ui/InfoTip.jsx";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import ConsultantFeeCopy from "../../components/billing/ConsultantFeeCopy";
 import ConsultantFeeCreateItem from "../../components/billing/ConsultantFeeCreateItem";
 import ConsultantFeeEditor from "../../components/billing/ConsultantFeeEditor";
@@ -32,21 +34,21 @@ import "./consultantFees.css";
 
 const RESERVED = "general";
 
-function Picker({ label, value, onChange, note, children }) {
+function Picker({ label, value, onChange, note, options }) {
   const id = useId();
   const noteId = `${id}-note`;
   return (
     <div className="fset__field">
-      <label htmlFor={id}>{label}</label>
-      <select
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <Dropdown
         id={id}
-        className="jb-assign"
         value={value}
+        options={options}
         onChange={onChange}
         aria-describedby={note ? noteId : undefined}
-      >
-        {children}
-      </select>
+      />
       {note ? (
         <p id={noteId} className="fset__hint cf-page__note" role="alert">
           {note}
@@ -143,16 +145,16 @@ function NotPriced({ list, doctors, search, paging, headingRef, buttonRefs, onCr
         <h2 id="cf-notpriced-title" className="flow-sec-title" ref={headingRef} tabIndex={-1}>
           Not priced
         </h2>
+        <InfoTip label="doctors that are not priced">
+          These doctors have no consultation item for a visit type, so they have no fee to set here.
+          Where the hospital default covers them, their visits are billed at the default fee
+          meanwhile.
+          {doctors.some((d) => !d.doctor_id)
+            ? " The hospital default is the fee for any doctor without one of their own."
+            : ""}
+        </InfoTip>
         <span className="fset__count bill-count--todo">{list.count}</span>
         {search}
-      </div>
-      <div className="fset__cardsub">
-        These doctors have no consultation item for a visit type, so they have no fee to set here.
-        Where the hospital default covers them, their visits are billed at the default fee
-        meanwhile.
-        {doctors.some((d) => !d.doctor_id)
-          ? " The hospital default is the fee for any doctor without one of their own."
-          : ""}
       </div>
       {!doctors.length ? (
         <div className="fset__cardsub">No doctor without a fee matches that search.</div>
@@ -324,12 +326,12 @@ export default function ConsultantFeesPage() {
       <div className="flow-card">
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">Consultant fees</h2>
-        </div>
-        <div className="fset__cardsub">
-          Each doctor's New and Follow Up fee, and any follow-up window fees (for example Follow Up
-          within 7 days), for every category, and what the patient pays. Click a cell to change it.
-          Greyed values are inherited — from the parent category, a wider rule or the base price —
-          until the cell gets its own.
+          <InfoTip label="consultant fees">
+            Each doctor's New and Follow Up fee, and any follow-up window fees (for example Follow
+            Up within 7 days), for every category, and what the patient pays. Click a cell to change
+            it. Greyed values are inherited — from the parent category, a wider rule or the base
+            price — until the cell gets its own.
+          </InfoTip>
         </div>
         <div className="bill-form cf-filters">
           <Picker
@@ -340,15 +342,12 @@ export default function ConsultantFeesPage() {
                 ? "Could not load the doctors — the grid below still shows every doctor."
                 : ""
             }
-            onChange={(e) => pickDoctor(e.target.value)}
-          >
-            <option value="">All doctors</option>
-            {(choices?.consultants ?? []).map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </Picker>
+            onChange={pickDoctor}
+            options={[
+              { value: "", label: "All doctors" },
+              ...(choices?.consultants ?? []).map((d) => ({ value: String(d.id), label: d.name })),
+            ]}
+          />
           <Picker
             label="Category"
             value={schemeCode}
@@ -357,23 +356,21 @@ export default function ConsultantFeesPage() {
                 ? "Could not load the categories — the grid below still shows every category."
                 : ""
             }
-            onChange={(e) => {
-              setSchemeCode(e.target.value);
+            onChange={(code) => {
+              setSchemeCode(code);
               setFeePage(1);
             }}
-          >
-            <option value="">All categories</option>
-            {categories.flatMap((top) => [
-              <option key={top.code} value={top.code}>
-                {top.label}
-              </option>,
-              ...top.sub_categories.map((sub) => (
-                <option key={sub.code} value={sub.code}>
-                  {`   ${sub.display_label}`}
-                </option>
-              )),
-            ])}
-          </Picker>
+            options={[
+              { value: "", label: "All categories" },
+              ...categories.flatMap((top) => [
+                { value: top.code, label: top.label },
+                ...top.sub_categories.map((sub) => ({
+                  value: sub.code,
+                  label: `   ${sub.display_label}`,
+                })),
+              ]),
+            ]}
+          />
           <button
             type="button"
             className="flow-btn flow-btn-ghost cf-page__copy"

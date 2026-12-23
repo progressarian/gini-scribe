@@ -184,7 +184,7 @@ export default function ConsultantChange({ visitId, patient, onSettled }) {
       <ConfirmModal
         open={step === "confirm"}
         title="Settle the consultant change?"
-        variant="primary"
+        variant="brand"
         confirmLabel={confirm.isPending ? "Settling…" : "Settle fee change"}
         busy={confirm.isPending}
         error={error}
@@ -302,7 +302,7 @@ export default function ConsultantChange({ visitId, patient, onSettled }) {
       <ConfirmModal
         open={step === "dismiss"}
         title="Keep the bill as it is?"
-        variant="primary"
+        variant="brand"
         confirmLabel={dismiss.isPending ? "Saving…" : "Keep the bill"}
         busy={dismiss.isPending}
         confirmDisabled={!note.trim()}

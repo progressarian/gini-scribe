@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Lock } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
+import Dropdown from "../ui/Dropdown.jsx";
 
 export async function enrichAffected(affected, doctorId, doctor) {
   return Promise.all(
@@ -145,12 +147,24 @@ export default function ReassignModal({
                 <td>{r.time_slot}</td>
                 <td>
                   {r.in_progress ? (
-                    <em>🔒 in progress</em>
+                    <em className="info-tip-row">
+                      <Lock size={14} aria-hidden="true" /> in progress
+                    </em>
                   ) : r.suggested_doctors?.length ? (
-                    <select
+                    <Dropdown
+                      className="docmgmt-dd"
+                      ariaLabel={`Reassign ${r.patient_name} to`}
                       value={picks[r.appointment_id]?.to_doctor_id || ""}
-                      onChange={(e) => {
-                        const id = Number(e.target.value);
+                      options={[
+                        { value: "", label: "— choose —" },
+                        ...r.suggested_doctors.map((d) => ({
+                          value: d.doctor_id,
+                          label: `${d.doctor_name}${d.free_capacity != null ? ` (${d.free_capacity} free)` : ""}`,
+                          badge: d.same_specialty ? "Same specialty" : undefined,
+                        })),
+                      ]}
+                      onChange={(value) => {
+                        const id = Number(value);
                         const d = r.suggested_doctors.find((x) => x.doctor_id === id);
                         setPicks((p) => ({
                           ...p,
@@ -162,18 +176,11 @@ export default function ReassignModal({
                             : undefined,
                         }));
                       }}
-                    >
-                      <option value="">— choose —</option>
-                      {r.suggested_doctors.map((d) => (
-                        <option key={d.doctor_id} value={d.doctor_id}>
-                          {d.doctor_name}
-                          {d.free_capacity != null ? ` (${d.free_capacity} free)` : ""}
-                          {d.same_specialty ? " ⭐" : ""}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   ) : (
-                    <em className="docmgmt-nofree">⚠ no doctor free this slot</em>
+                    <em className="docmgmt-nofree info-tip-row">
+                      <AlertTriangle size={14} aria-hidden="true" /> no doctor free this slot
+                    </em>
                   )}
                 </td>
               </tr>

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { pickOption } from "../helpers/pickers.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 import { LAB_REPORTS, removeLabCatalog, seedLabCatalog } from "../fixtures/labCatalog.mjs";
 import { saveResults, suggestedRows } from "../../server/services/giniflow/labResults.js";
@@ -117,7 +118,7 @@ test.describe.serial("LC08 pick-list fields", () => {
     );
     const add = page.getByRole("form", { name: "Add a field to LIPID PROFILE" });
     await add.getByLabel("Name (required)").fill("LC08 Fasting");
-    await add.getByLabel("Type").selectOption("select");
+    await pickOption(add, "Type", "Pick list");
     await add.getByLabel("LC08 Fasting choice 1").fill("Yes");
     await add.getByRole("button", { name: "Add field" }).click();
     await expect(add.getByText("Add at least 2 choices.")).toBeVisible();

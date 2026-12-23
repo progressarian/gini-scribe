@@ -4,6 +4,7 @@ import {
   useBillingItemAliases,
   useRemoveBillingItemAlias,
 } from "../../queries/hooks/useBillingMaster";
+import InfoTip from "../ui/InfoTip.jsx";
 import { errorOf } from "./format";
 
 export default function AlsoBilledAs({ item }) {
@@ -39,10 +40,14 @@ export default function AlsoBilledAs({ item }) {
 
   return (
     <section aria-label="Also billed as">
-      <h3 className="bill-item__section">Also billed as</h3>
-      <p className="flow-muted bill-aliases__about">
-        Other names the floor orders this test under. Saved straight away.
-      </p>
+      <h3 className="bill-item__section">
+        <span className="info-tip-row">
+          Also billed as
+          <InfoTip label="also billed as">
+            Other names the floor orders this test under. Saved straight away.
+          </InfoTip>
+        </span>
+      </h3>
       {aliases.isLoading ? (
         <p className="flow-muted">Loading…</p>
       ) : rows.length ? (

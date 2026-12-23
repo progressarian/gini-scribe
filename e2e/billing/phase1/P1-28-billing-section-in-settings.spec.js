@@ -221,7 +221,9 @@ test.describe("P1-28 billing section in settings — screens", () => {
     await gotoReady(page, "/settings/billing", () =>
       page.getByRole("form", { name: "Bills", exact: true }),
     );
-    await expect(page.getByLabel("When several discounts apply", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^When several discounts apply(\s|$)/ }),
+    ).toBeVisible();
     await expect(page.getByRole("region", { name: "Number series", exact: true })).toBeVisible();
   });
 

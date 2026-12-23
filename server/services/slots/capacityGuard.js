@@ -1,5 +1,7 @@
 import pool from "../../config/db.js";
 import {
+  APP_TYPE,
+  appPlacesLeft,
   isWithin3VisitType,
   overLimitFor,
   patientTypeOf,
@@ -31,7 +33,18 @@ export const slotFullResponse = (full) => {
 };
 
 export async function slotFullFor(
-  { doctorId, doctorName, date, slot, patientId, fileNo, walkin, visitType, appointmentId },
+  {
+    doctorId,
+    doctorName,
+    date,
+    slot,
+    patientId,
+    fileNo,
+    walkin,
+    visitType,
+    appointmentId,
+    appSelf = false,
+  },
   { client = pool } = {},
 ) {
   const day = dayOf(date);
@@ -43,6 +56,17 @@ export async function slotFullFor(
   if (appointmentId && (await slotOfAppointment(appointmentId, id, day, { client })) === slotLabel)
     return null;
   if (verdict.reason === "full") return { slot_label: slotLabel, patient_type: null };
+  // A patient booking for themselves in the app draws only on the app's own
+  // places, where a blank number means none — the opposite of the desk limits.
+  if (appSelf)
+    return appPlacesLeft(verdict) > 0
+      ? null
+      : {
+          slot_label: slotLabel,
+          patient_type: APP_TYPE,
+          limit: verdict.caps?.[APP_TYPE] ?? 0,
+          count: verdict.counts?.[APP_TYPE] ?? 0,
+        };
   if (!verdict.caps) return null;
   const type = await patientTypeFor(
     { patientId, fileNo, date: day, walkin, visitType },

@@ -29,6 +29,7 @@ const RULES = [
   rule("patient", "documents", `opd/patient-docs/${INT}`),
   rule("patient", "billing", `billing/patients/${INT}`),
   rule("patient", "medicines", `giniflow/stations/pharmacy/handover/${INT}`),
+  rule("patient", "labs", `giniflow/stations/lab/history/patient/${INT}`),
   rule("document", "documents", `documents/${INT}`),
   rule("consultation", "consultation", `consultations/${INT}`),
   rule("lab_order", "labs", `giniflow/lab/${UUID}`),
@@ -58,6 +59,7 @@ export function accessTarget(path) {
 }
 
 const EXPORT_PATH = /^\/api\/((?:[\w-]+\/)*(?:[\w-]*export[\w-]*|(?!template)[\w-]+)(?:\.xlsx)?)$/i;
+const PATIENT_SEARCH_PATH = /^\/api\/(?:patients|giniflow\/stations\/lab\/history\/search)\/?$/i;
 const IS_EXPORT = /export|\.xlsx$/i;
 
 export function listTarget(path, query) {
@@ -66,7 +68,7 @@ export function listTarget(path, query) {
     const detail = exported[1].toLowerCase();
     return { kind: "list", subject: detail, section: "export", detail };
   }
-  if (/^\/api\/patients\/?$/i.test(path) && String(query?.q || "").trim()) {
+  if (PATIENT_SEARCH_PATH.test(path) && String(query?.q || "").trim()) {
     return { kind: "list", subject: "patients", section: "search", detail: null };
   }
   return null;

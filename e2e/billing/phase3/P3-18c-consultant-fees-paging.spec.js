@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs, tokensFor } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { pickOption } from "../../helpers/pickers.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 
@@ -218,7 +219,7 @@ test.describe.serial("P3-18c consultant fees search and server-side paging", () 
 
   test("7. the Doctor filter combines with the search", async ({ page }) => {
     await openFees(page);
-    await page.getByLabel("Doctor", { exact: true }).selectOption(String(seed.doctors[PRICED[2]]));
+    await pickOption(page, "Doctor", PRICED[2]);
     const search = fees(page).getByRole("searchbox", { name: "Search doctor or item code" });
     await search.fill(codeOf(3, "New"));
     await expect(feeGrid(page).getByRole("rowheader")).toHaveCount(VISITS.length);

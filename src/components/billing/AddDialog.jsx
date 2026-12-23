@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import useDialog from "./useDialog";
 import { codeTyped } from "./format";
 import BillDialogLayer from "./BillDialogLayer";
+import InfoTip from "../ui/InfoTip.jsx";
 
 export default function AddDialog({
   title,
@@ -44,7 +45,10 @@ export default function AddDialog({
           {note ? <p className="fset__cardsub">{note}</p> : null}
           <div className="bill-form">
             <div className="fset__field">
-              <label htmlFor={`${id}-code`}>Code</label>
+              <div className="bill-item__label">
+                <label htmlFor={`${id}-code`}>Code</label>
+                {codeHint ? <InfoTip label="code">{codeHint}</InfoTip> : null}
+              </div>
               <input
                 id={`${id}-code`}
                 className="jb-assign"
@@ -53,10 +57,11 @@ export default function AddDialog({
                 value={draft.code}
                 onChange={(e) => setDraft({ ...draft, code: typeCode(e.target.value) })}
               />
-              {codeHint ? <small className="flow-muted">{codeHint}</small> : null}
             </div>
             <div className="fset__field">
-              <label htmlFor={`${id}-name`}>{nameLabel}</label>
+              <div className="bill-item__label">
+                <label htmlFor={`${id}-name`}>{nameLabel}</label>
+              </div>
               <input
                 id={`${id}-name`}
                 className="jb-assign"

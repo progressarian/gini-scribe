@@ -6,6 +6,7 @@ import {
 } from "../../queries/hooks/useBillingMaster";
 import { toast } from "../../stores/uiStore";
 import PaymentRuleForm from "./PaymentRuleForm";
+import InfoTip from "../ui/InfoTip.jsx";
 import { requestErrorOf, rupees } from "./format";
 import "../../pages/billing/paymentRules.css";
 
@@ -177,21 +178,18 @@ export default function PaymentRules({ category, parent }) {
     <section className="flow-card pr-panel" aria-label={`What the patient pays for ${name}`}>
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">What the patient pays</h2>
+        <InfoTip label="what the patient pays">
+          A {name} patient pays in full unless a rule here says otherwise. The rest is claimed from
+          the payer or written off as an adjustment. The most specific rule wins: an item beats a
+          subgroup, a subgroup beats a group, a group beats the whole category
+          {parent ? `; ${name}'s own rules beat ${parent.label}'s` : ""}. Between rules at the same
+          level, the smaller priority number wins.
+          {hasSubs
+            ? ` Rules here apply to every ${name} sub-category that has no rule of its own.`
+            : ""}
+        </InfoTip>
         <span className="fset__count">{own.length}</span>
       </div>
-      <div className="fset__cardsub">
-        A {name} patient pays in full unless a rule here says otherwise. The rest is claimed from
-        the payer or written off as an adjustment.
-      </div>
-      <p className="fset__hint">
-        The most specific rule wins: an item beats a subgroup, a subgroup beats a group, a group
-        beats the whole category
-        {parent ? `; ${name}'s own rules beat ${parent.label}'s` : ""}. Between rules at the same
-        level, the smaller priority number wins.
-        {hasSubs
-          ? ` Rules here apply to every ${name} sub-category that has no rule of its own.`
-          : ""}
-      </p>
       {isLoading ? (
         <div className="fset__cardsub">Loading…</div>
       ) : isError ? (
@@ -242,13 +240,15 @@ export default function PaymentRules({ category, parent }) {
           )}
           {inherited.length ? (
             <div className="pr-inherited">
-              <h3 className="pr-inherited__title">
-                From {parent?.label ?? "the parent"} <span className="bill-src">inherited</span>
-              </h3>
-              <p className="fset__hint">
-                These apply when {name} has no rule of its own for a line. Change them on{" "}
-                {parent?.label ?? "the parent"}.
-              </p>
+              <div className="info-tip-row">
+                <h3 className="pr-inherited__title">
+                  From {parent?.label ?? "the parent"} <span className="bill-src">inherited</span>
+                </h3>
+                <InfoTip label="inherited rules">
+                  These apply when {name} has no rule of its own for a line. Change them on{" "}
+                  {parent?.label ?? "the parent"}.
+                </InfoTip>
+              </div>
               <div className="fset__scroll fset__scroll--wide">
                 <table className="flow-table" aria-label="Inherited payment rules">
                   <Head />

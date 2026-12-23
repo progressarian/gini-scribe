@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
+import OptionCards from "../../ui/OptionCards";
 import { useEditMembershipCard } from "../../../queries/hooks/useBilling";
 import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
 import { errorOf } from "../format";
@@ -8,6 +9,11 @@ import { CounterSelectField } from "./CounterSelect";
 import CounterDateInput from "./CounterDateInput";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active", description: "Can be used at the counter" },
+  { value: "cancelled", label: "Cancelled", description: "Can't be used any more" },
+];
 
 export const todayText = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -312,27 +318,14 @@ export default function MembershipCardEdit({ card, onDone, onCancel }) {
           />
         ))}
       </div>
-      <fieldset className="bc-member__status bc-member__wide">
-        <legend className="bc-field__lbl">Card status</legend>
-        <label className="bc-member__radio">
-          <input
-            type="radio"
-            name={`${id}-status`}
-            checked={form.status === "active"}
-            onChange={() => set("status")("active")}
-          />
-          <span>Active — can be used at the counter</span>
-        </label>
-        <label className="bc-member__radio">
-          <input
-            type="radio"
-            name={`${id}-status`}
-            checked={form.status === "cancelled"}
-            onChange={() => set("status")("cancelled")}
-          />
-          <span>Cancelled — can't be used any more</span>
-        </label>
-      </fieldset>
+      <div className="bc-member__wide">
+        <OptionCards
+          legend="Card status"
+          options={STATUS_OPTIONS}
+          value={form.status}
+          onSelect={set("status")}
+        />
+      </div>
       <label className="bc-field bc-member__wide" htmlFor={`${id}-reason`}>
         <span className="bc-field__lbl">
           Reason for the change <span aria-hidden="true">*</span>

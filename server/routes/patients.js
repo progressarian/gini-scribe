@@ -15,6 +15,7 @@ import { fetchHealthrayPatientByUhid } from "../services/healthray/patientImport
 import { recordReferralSource } from "../crm/registration.js";
 import { recordConsents } from "../services/compliance/consents.js";
 import { inTransaction } from "../services/billing/transaction.js";
+import { nextPatientFileNo } from "../services/patientFileNo.js";
 import {
   checkNewPatientIdentity,
   identityFailure,
@@ -625,19 +626,14 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
       deskIdentity = check;
     }
 
-    // Auto-generate file_no if not provided and creating a new patient
-    if (!existing && !n(p.file_no)) {
-      const seq = await pool.query(
-        `SELECT COALESCE(MAX(CAST(SUBSTRING(file_no FROM 'GNI-([0-9]+)') AS INTEGER)), 0) + 1 AS next
-         FROM patients WHERE file_no ~ '^GNI-[0-9]+$'`,
-      );
-      p.file_no = `GNI-${String(seq.rows[0].next).padStart(5, "0")}`;
-    }
+    const mintFileNo = !existing && !n(p.file_no);
 
     if (existing) {
       const result = await pool.query(
         `UPDATE patients SET name=COALESCE($2,name), dob=COALESCE($3,dob), age=COALESCE($4,age),
-         sex=COALESCE($5,sex), file_no=COALESCE($6,file_no), abha_id=COALESCE($7,abha_id),
+         sex=COALESCE($5,sex), file_no=COALESCE($6,file_no),
+         file_no_auto=CASE WHEN $6::text IS NULL OR $6::text = file_no THEN file_no_auto ELSE FALSE END,
+         abha_id=COALESCE($7,abha_id),
          health_id=COALESCE($8,health_id), aadhaar=COALESCE($9,aadhaar),
          govt_id=COALESCE($10,govt_id), govt_id_type=COALESCE($11,govt_id_type),
          email=COALESCE($12,email), phone=COALESCE($13,phone),
@@ -670,10 +666,11 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
       res.json({ ...row, _isNew: false });
     } else {
       const result = await inTransaction(async (client) => {
+        if (mintFileNo) p.file_no = await nextPatientFileNo(client);
         const created = await client.query(
           `INSERT INTO patients (name, phone, dob, age, sex, file_no, abha_id, health_id, aadhaar, govt_id, govt_id_type, email, address,
-                               blood_group, scheme_code, scheme_ref, id_pending, ref_no)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+                               blood_group, scheme_code, scheme_ref, id_pending, ref_no, file_no_auto)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
           [
             n(p.name),
             n(p.phone),
@@ -695,6 +692,7 @@ router.post("/patients", validate(patientCreateSchema), async (req, res) => {
             sealIdentity(p.scheme_ref),
             Boolean(deskIdentity?.requiredScan),
             n(p.ref_no),
+            mintFileNo,
           ],
         );
         if (req.doctor)
@@ -738,7 +736,9 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
     ).rows[0]?.scheme_code;
     const result = await pool.query(
       `UPDATE patients SET name=COALESCE($2,name), dob=COALESCE($3,dob), age=COALESCE($4,age),
-       sex=COALESCE($5,sex), file_no=COALESCE($6,file_no), abha_id=COALESCE($7,abha_id),
+       sex=COALESCE($5,sex), file_no=COALESCE($6,file_no),
+       file_no_auto=CASE WHEN $6::text IS NULL OR $6::text = file_no THEN file_no_auto ELSE FALSE END,
+       abha_id=COALESCE($7,abha_id),
        health_id=COALESCE($8,health_id), aadhaar=COALESCE($9,aadhaar),
        govt_id=COALESCE($10,govt_id), govt_id_type=COALESCE($11,govt_id_type),
        email=COALESCE($12,email), phone=COALESCE($13,phone), address=COALESCE($14,address),

@@ -4,6 +4,7 @@ import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { buildCatalogTest } from "../../helpers/builders.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const PRICED = `P134 Priced ${tag}`;
@@ -159,12 +160,12 @@ test.describe.serial("P1-34 test catalogue page stops editing price", () => {
     const field = (label) => dialog.getByLabel(label, { exact: true });
     await expect(dialog).toBeVisible({ timeout: 45000 });
     await expect(field("Name")).toHaveValue(UNBILLED);
-    await expect(field("Kind")).toHaveValue("test");
-    await expect(field("Catalogue test")).toHaveValue(seed.unbilled.id);
+    await expect(choiceOf(dialog, "Kind")).toContainText("Test");
+    await expect(choiceOf(dialog, "Catalogue test")).toContainText(UNBILLED);
     await expect(field("Price (₹)")).toHaveValue("300");
     await expect(page).not.toHaveURL(/createTest/);
     await field("Code").fill(`P134U_${tag}`);
-    await field("Subgroup").selectOption(String(seed.subgroup.id));
+    await pickOption(dialog, "Subgroup", seed.subgroup.name);
     await dialog.getByRole("button", { name: "Add item", exact: true }).click();
     await expect(dialog).toHaveCount(0);
 

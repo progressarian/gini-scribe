@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { apiAs, loginAs } from "../../helpers/auth.mjs";
 import { one, query } from "../../helpers/db.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
+import { choiceOf, pickOption } from "../../helpers/pickers.mjs";
 
 const tag = crypto.randomBytes(3).toString("hex");
 const T = tag.toUpperCase();
@@ -23,6 +24,12 @@ const BOTH = `Dr Eps P318A ${tag}`;
 const STAFF = { code: `p318a_np_${tag}`, label: `P318A Staff ${tag}` };
 const TAKEN = `P318AX${T}`;
 const VISITS = ["New", "Follow Up"];
+const PAYS = {
+  full: "The full fee",
+  amount: "An amount (₹)",
+  percent: "A percent of the fee",
+  nothing: "Nothing",
+};
 const seed = { items: {} };
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -39,13 +46,11 @@ const dialog = (page) => page.getByRole("dialog");
 
 async function openFees(page, role = "reception_admin") {
   await loginAs(page, role);
-  await gotoReady(page, "/settings/consultant-fees", () =>
-    page.getByLabel("Category", { exact: true }),
-  );
+  await gotoReady(page, "/settings/consultant-fees", () => choiceOf(page, "Category"));
 }
 
 async function onlyOurs(page) {
-  await page.getByLabel("Category", { exact: true }).selectOption(TOP.code);
+  await pickOption(page, "Category", TOP.label);
   await expect(page.getByRole("columnheader", { name: col("paid"), exact: true })).toBeVisible();
 }
 
@@ -54,7 +59,7 @@ async function setCell(page, key, doctor, visit, { fee, pays, value }) {
   const box = dialog(page);
   await expect(box).toBeVisible();
   if (fee !== undefined) await box.getByLabel("Fee (₹)", { exact: true }).fill(fee);
-  if (pays) await box.getByLabel("Patient pays", { exact: true }).selectOption(pays);
+  if (pays) await pickOption(box, "Patient pays", PAYS[pays]);
   if (value !== undefined) await box.getByLabel(/^(Amount \(₹\)|Percent \(%\))$/).fill(value);
   await box.getByRole("button", { name: "Save", exact: true }).click();
 }
@@ -236,8 +241,8 @@ test.describe.serial("P3-18a consultant fees screen", () => {
     await onlyOurs(page);
     await page.getByRole("button", { name: "Copy column to…" }).click();
     const box = dialog(page);
-    await box.getByLabel("Copy from", { exact: true }).selectOption(SUBS.pensioner.code);
-    await box.getByLabel("Copy to", { exact: true }).selectOption(SUBS.referral.code);
+    await pickOption(box, "Copy from", col("pensioner"));
+    await pickOption(box, "Copy to", col("referral"));
     await box.getByRole("button", { name: "Copy…" }).click();
     const confirm = box.getByRole("group", { name: "Confirm the copy" });
     await expect(confirm).toContainText(`Copy ${col("pensioner")} to ${col("referral")}?`);
@@ -306,12 +311,12 @@ test.describe.serial("P3-18a consultant fees screen", () => {
 
   test("7. the doctor and category filters narrow the grid", async ({ page }) => {
     await openFees(page);
-    await page.getByLabel("Doctor", { exact: true }).selectOption(String(DOCTORS.beta.id));
+    await pickOption(page, "Doctor", DOCTORS.beta.name);
     const table = page.getByRole("table", { name: "Consultant fees" });
     await expect(table.getByRole("rowheader")).toHaveCount(2);
     await expect(table.getByRole("rowheader").first()).toContainText(DOCTORS.beta.name);
     await expect(table.getByRole("columnheader", { name: col("paid"), exact: true })).toBeVisible();
-    await page.getByLabel("Category", { exact: true }).selectOption(SUBS.referral.code);
+    await pickOption(page, "Category", col("referral"));
     await expect(table.getByRole("columnheader")).toHaveText([
       "Doctor",
       "Visit",
@@ -329,7 +334,7 @@ test.describe.serial("P3-18a consultant fees screen", () => {
     page,
   }) => {
     await openFees(page);
-    await page.getByLabel("Doctor", { exact: true }).selectOption(String(seed.nofee));
+    await pickOption(page, "Doctor", NOFEE);
     await showView(page, "Not priced");
     const list = page.getByRole("table", { name: "Not priced" });
     await expect(list.getByRole("row")).toHaveCount(3);
@@ -438,21 +443,19 @@ test.describe.serial("P3-18a consultant fees screen", () => {
     page,
   }) => {
     await openFees(page);
-    await page.getByLabel("Category", { exact: true }).selectOption(STAFF.code);
+    await pickOption(page, "Category", STAFF.label);
     const cell = page.getByRole("table", { name: "Consultant fees" }).getByRole("button", {
       name: new RegExp(`^${esc(STAFF.label)} for ${esc(DOCTORS.alpha.name)} \\(New\\):`),
     });
     await cell.click();
-    await dialog(page).getByLabel("Patient pays", { exact: true }).selectOption("full");
+    await pickOption(dialog(page), "Patient pays", PAYS.full);
     await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog(page)).toBeHidden();
     await expect(cell).toHaveAccessibleName(/pays full \(own rule\)/);
 
     await cell.click();
-    await dialog(page).getByLabel("Patient pays", { exact: true }).selectOption("nothing");
-    await expect(dialog(page).getByLabel("The rest goes to", { exact: true })).toHaveValue(
-      "adjustment",
-    );
+    await pickOption(dialog(page), "Patient pays", PAYS.nothing);
+    await expect(choiceOf(dialog(page), "The rest goes to")).toContainText("Adjustment");
     await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog(page)).toBeHidden();
     await expect(cell).toHaveAccessibleName(/pays nothing \(own rule\)/);
@@ -500,7 +503,7 @@ test.describe.serial("P3-18a consultant fees screen", () => {
     page,
   }) => {
     await openFees(page);
-    await page.getByLabel("Doctor", { exact: true }).selectOption(String(seed.both));
+    await pickOption(page, "Doctor", BOTH);
     await showView(page, "Not priced");
     const list = page.getByRole("table", { name: "Not priced" });
     await expect(list.getByRole("row")).toHaveCount(3);

@@ -249,7 +249,12 @@ function useLeaveGuard(bill) {
 
 function Panel({ tab, children }) {
   return (
-    <div className="bc-panel" role="tabpanel" id={tab.panelId} aria-labelledby={tab.tabId}>
+    <div
+      className={tab.key === DESK_TABS.bill.key ? "bc-panel" : "bc-panel bc-panel--page"}
+      role="tabpanel"
+      id={tab.panelId}
+      aria-labelledby={tab.tabId}
+    >
       {children}
     </div>
   );
@@ -701,7 +706,6 @@ export default function BillingDesk({
                         <>
                           <TotalsAndPayment
                             bill={bill}
-                            patient={selected || duePatient || feePatient || sentPatient}
                             onBill={setBill}
                             schemes={schemes || []}
                             payLater={payLater}

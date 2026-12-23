@@ -10,6 +10,7 @@ import { toast } from "../../stores/uiStore";
 import { AppListEmpty, AppListError, AppListSkeleton } from "../billing/AppListStates";
 import { requestErrorOf } from "../billing/format";
 import ConfirmModal from "../ui/ConfirmModal";
+import InfoTip from "../ui/InfoTip.jsx";
 import Pagination from "../ui/Pagination";
 import { audienceText } from "./audience";
 import { whenText } from "./text";
@@ -46,10 +47,10 @@ export default function MessageHistoryCard() {
     <div className="flow-card bill-stack">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Message history</h2>
+        <InfoTip label="message history">
+          Messages staff sent to app patients. A scheduled message can be cancelled until it starts.
+        </InfoTip>
         <span className="fset__count">{data?.total ?? 0}</span>
-      </div>
-      <div className="fset__cardsub">
-        Messages staff sent to app patients. A scheduled message can be cancelled until it starts.
       </div>
       {isLoading ? (
         <AppListSkeleton />

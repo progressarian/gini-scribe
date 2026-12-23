@@ -1,0 +1,6 @@
+:root {
+  --gini: #7c3aed;
+  --gini-d: color-mix(in srgb, var(--gini) 84%, black);
+  --gini-l: color-mix(in srgb, var(--gini) 6%, white);
+  --gini-b: color-mix(in srgb, var(--gini) 28%, white);
+}

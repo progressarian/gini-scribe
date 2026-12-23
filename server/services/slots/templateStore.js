@@ -61,7 +61,8 @@ async function withRules(client, rows) {
               (to_jsonb(h) ->> 'cap_new')::int AS cap_new,
               (to_jsonb(h) ->> 'cap_followup')::int AS cap_followup,
               (to_jsonb(h) ->> 'cap_walkin')::int AS cap_walkin,
-              (to_jsonb(h) ->> 'cap_within3')::int AS cap_within3
+              (to_jsonb(h) ->> 'cap_within3')::int AS cap_within3,
+              (to_jsonb(h) ->> 'cap_app')::int AS cap_app
          FROM doctor_slot_template_hours h WHERE template_id = ANY($1::int[])
         ORDER BY weekday, start_time`,
       [ids],
@@ -75,8 +76,8 @@ async function withRules(client, rows) {
     withSlotCaps
       ? client.query(
           `SELECT template_id, weekday, slot_start::text AS start, cap_new, cap_followup,
-                  cap_walkin, cap_within3
-             FROM doctor_slot_template_slot_caps WHERE template_id = ANY($1::int[])
+                  cap_walkin, cap_within3, (to_jsonb(c) ->> 'cap_app')::int AS cap_app
+             FROM doctor_slot_template_slot_caps c WHERE template_id = ANY($1::int[])
             ORDER BY weekday, slot_start`,
           [ids],
         )
@@ -87,6 +88,7 @@ async function withRules(client, rows) {
     capFollowup: r.cap_followup,
     capWalkin: r.cap_walkin,
     capWithin3: r.cap_within3,
+    capApp: r.cap_app ?? null,
   });
   const hhmm = (t) => String(t).slice(0, 5);
   return rows.map((r) => ({

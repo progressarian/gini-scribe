@@ -9,6 +9,7 @@ import {
 import useDebounced from "../../hooks/useDebounced";
 import { toast } from "../../stores/uiStore";
 import Pagination from "../ui/Pagination";
+import InfoTip from "../ui/InfoTip.jsx";
 import { errorOf, rupees } from "./format";
 
 const REPORT_STATUS = {
@@ -454,6 +455,7 @@ export default function NotPricedPanel({ onCreate }) {
       >
         <div className="fset__cardhead">
           <h2 className="flow-sec-title">{list.title}</h2>
+          <InfoTip label={list.title.toLowerCase()}>{list.about}</InfoTip>
           <span className={`fset__count bill-count--${all.length ? "todo" : "done"}`}>
             {all.length}
           </span>
@@ -471,7 +473,6 @@ export default function NotPricedPanel({ onCreate }) {
             />
           ) : null}
         </div>
-        <div className="fset__cardsub">{list.about}</div>
         {!all.length ? (
           <div className="bill-allclear">{list.allClear}</div>
         ) : (

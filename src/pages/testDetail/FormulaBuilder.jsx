@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { requestErrorOf } from "../../components/billing/format.js";
+import Dropdown from "../../components/ui/Dropdown.jsx";
 import { useFormulaFromText } from "../../queries/hooks/useLabCatalog.js";
 import {
   PATIENT_VALUES,
@@ -223,23 +224,18 @@ export default function FormulaBuilder({
         )}
       </div>
       <div className="tdet__formula-tools">
-        <label htmlFor={`${id}-field`} className="tdet__label">
+        <label id={`${id}-field-label`} htmlFor={`${id}-field`} className="tdet__label">
           Field
         </label>
-        <select
+        <Dropdown
           id={`${id}-field`}
-          className="jb-assign"
+          className="tdet__fieldpick"
           value=""
+          placeholder="Pick a field to add…"
           disabled={!choices.length || !allowed.value}
-          onChange={(e) => e.target.value && append(`#${e.target.value}`)}
-        >
-          <option value="">Pick a field to add…</option>
-          {choices.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </select>
+          options={choices.map((f) => ({ value: f.id, label: f.name }))}
+          onChange={(value) => value && append(`#${value}`)}
+        />
         {showPatient ? (
           <span className="tdet__ops" role="group" aria-label="Patient values">
             {PATIENT_VALUES.map((p) => (

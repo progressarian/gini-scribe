@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import api from "../../services/api";
-import ReferralSourcePicker, { referralSourcePayload } from "../ReferralSourcePicker.jsx";
+import ReferralSourcePicker, {
+  referralSourcePayload,
+  SELF_REFERRAL,
+} from "../ReferralSourcePicker.jsx";
 import { toast } from "../../stores/uiStore";
 import useDialog from "../billing/useDialog";
 import FormField from "../ui/FormField";
@@ -186,7 +189,7 @@ function Section({ title, aside = null, children }) {
 function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
   const isEdit = Boolean(patient);
   const [f, setF] = useState(() => (isEdit ? formFromPatient(patient) : { ...EMPTY, ...initial }));
-  const [referralSource, setReferralSource] = useState(null);
+  const [referralSource, setReferralSource] = useState(SELF_REFERRAL);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [refNoError, setRefNoError] = useState("");
@@ -329,7 +332,7 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
       subtitle={
         isEdit
           ? `${patient.name || "Unnamed"} · File ${patient.file_no || "not set"}`
-          : "A file number (GNI-…) is created automatically unless you enter one."
+          : "A file number is created automatically unless you enter one."
       }
       icon={isEdit ? UserPen : UserPlus}
       onClose={onClose}
@@ -485,7 +488,7 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
           <div className="patient-dialog__grid patient-dialog__more-fields">
             <FormField className="flow-field" label="File number">
               <input
-                placeholder="Auto (GNI-…)"
+                placeholder="Auto"
                 value={f.file_no}
                 onChange={(e) => set("file_no", e.target.value)}
               />

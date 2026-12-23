@@ -15,6 +15,7 @@ import RequestFilters, {
   STATUS_ALL,
   useRequestFilters,
 } from "../../components/billing/RequestFilters";
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import DayGroups, { OlderWaiting } from "../../components/billing/DayGroups";
 import { fromPaise, requestErrorOf } from "../../components/billing/format";
 import ReleaseNoteDialog from "../../components/giniflow/ReleaseNoteDialog";
@@ -169,10 +170,8 @@ export default function ReportReleasesPage({ live = true, filters: shared, canDe
           }}
         />
 
-        {list.isLoading ? (
-          <div className="fset__cardsub" role="status">
-            Loading release requests…
-          </div>
+        {list.isLoading || list.isPlaceholderData ? (
+          <LoadingRows label="Loading release requests" />
         ) : list.isError ? (
           <div className="cxl-empty" role="alert">
             <strong>Unable to load release requests.</strong>

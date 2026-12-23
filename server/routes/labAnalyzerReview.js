@@ -4,13 +4,16 @@ import { validate } from "../middleware/validate.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
 import { handleError } from "../utils/errorHandler.js";
 import {
+  labReviewFixSchema,
   labReviewLinkSchema,
   labReviewMessageSchema,
   labReviewRejectSchema,
+  labReviewValueSchema,
   labReviewVerifySchema,
 } from "../schemas/labBridge.js";
 import { linkBarcode, linkCandidates } from "../services/labBridge/link.js";
 import { attentionMessages, resolveMessage, retryMessage } from "../services/labBridge/messages.js";
+import { fixMessage, messageToFix } from "../services/labBridge/messageFix.js";
 import {
   benchStatus,
   pendingReview,
@@ -22,6 +25,7 @@ import {
 } from "../services/labBridge/review.js";
 import { listOrderRequests } from "../services/labBridge/orderRequests.js";
 import { listOrderSends, sendAgain } from "../services/labBridge/orderSends.js";
+import { editValue } from "../services/labBridge/valueEdit.js";
 import { testingResults } from "../services/labBridge/testing.js";
 
 const router = express.Router();
@@ -58,6 +62,12 @@ router.get(
 router.get(
   `${BASE}/results/:id([0-9]+)/history`,
   route("Analyzer result history", (req) => resultHistory(Number(req.params.id))),
+);
+
+router.post(
+  `${BASE}/results/:id([0-9]+)/value`,
+  validate(labReviewValueSchema),
+  route("Analyzer value edit", (req) => editValue(Number(req.params.id), req.body, actor(req))),
 );
 
 router.post(
@@ -101,6 +111,17 @@ router.post(
   route("Analyzer message resolve", (req) =>
     resolveMessage(Number(req.params.id), req.body.note, actor(req)),
   ),
+);
+
+router.get(
+  `${BASE}/messages/:id([0-9]+)`,
+  route("Analyzer message", (req) => messageToFix(Number(req.params.id))),
+);
+
+router.post(
+  `${BASE}/messages/:id([0-9]+)/fix`,
+  validate(labReviewFixSchema),
+  route("Analyzer message fix", (req) => fixMessage(Number(req.params.id), req.body, actor(req))),
 );
 
 router.post(

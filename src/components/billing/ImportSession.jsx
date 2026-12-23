@@ -17,6 +17,7 @@ import useDialog from "./useDialog";
 import { requestErrorOf } from "./format";
 import { OUTCOME_TEXT, STATUS_TEXT, labelOf, ordered, plural, saveBlob, when } from "./importText";
 import BillDialogLayer from "./BillDialogLayer";
+import Dropdown from "../ui/Dropdown.jsx";
 
 const GONE = new Set([404, 410]);
 
@@ -468,20 +469,21 @@ export default function ImportSession({ id, filters, setFilters, onClose, onUplo
         </div>
         <div className="bill-form">
           <div className="fset__field">
-            <label htmlFor={`${formId}-sheet`}>Sheet</label>
-            <select
+            <label id={`${formId}-sheet-label`} htmlFor={`${formId}-sheet`}>
+              Sheet
+            </label>
+            <Dropdown
               id={`${formId}-sheet`}
-              className="jb-assign"
               value={filters.sheet}
-              onChange={(e) => setFilters({ sheet: e.target.value })}
-            >
-              <option value="">All sheets{counts ? ` (${counts.sheet.all})` : ""}</option>
-              {sheetOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name} ({counts.sheet[name]})
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: `All sheets${counts ? ` (${counts.sheet.all})` : ""}` },
+                ...sheetOptions.map((name) => ({
+                  value: name,
+                  label: `${name} (${counts.sheet[name]})`,
+                })),
+              ]}
+              onChange={(sheet) => setFilters({ sheet })}
+            />
           </div>
           <div className="fset__field">
             <label htmlFor={`${formId}-q`}>Search</label>

@@ -165,7 +165,7 @@ export default function BillEditBar({ bill, patientName, onBill, onPrint }) {
       <ConfirmModal
         open={confirming}
         title={`Save changes to bill ${bill.bill_no}?`}
-        variant="primary"
+        variant="brand"
         confirmLabel={save.isPending ? "Saving…" : "Save and print"}
         cancelLabel="Keep editing"
         busy={save.isPending}

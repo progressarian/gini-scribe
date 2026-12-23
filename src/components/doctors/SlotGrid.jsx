@@ -1,10 +1,6 @@
 import { useMemo, useState } from "react";
-import {
-  CAP_KEYS,
-  PATIENT_TYPES,
-  PATIENT_TYPE_LABELS,
-  hasCaps,
-} from "../../../shared/slotCapacity";
+import InfoTip from "../ui/InfoTip.jsx";
+import { CAP_KEYS, CAP_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
 import { WEEKDAY_NAMES, dayPlan, formatTime } from "../../../shared/slotTemplates";
 import SlotLimitsPanel from "./SlotLimitsPanel";
 
@@ -13,7 +9,8 @@ const REFERENCE_SUNDAY = Date.UTC(2026, 0, 4);
 const dateOfWeekday = (weekday) =>
   new Date(REFERENCE_SUNDAY + weekday * 86400000).toISOString().slice(0, 10);
 
-const SHORT = { walkin: "W", new: "N", followup: "F", within3: "3D" };
+const SHORT = { walkin: "W", new: "N", followup: "F", within3: "3D", app: "App" };
+const setTypes = (caps) => CAP_TYPES.filter((t) => caps?.[t] != null);
 
 export const plansByWeekday = (template) =>
   new Map(WEEK_ORDER.map((w) => [w, dayPlan(template, dateOfWeekday(w))]));
@@ -26,15 +23,15 @@ export const liveSlotCaps = (template) => {
 };
 
 const capsText = (caps) =>
-  hasCaps(caps)
-    ? PATIENT_TYPES.filter((t) => caps[t] != null)
+  setTypes(caps).length
+    ? setTypes(caps)
         .map((t) => `${SHORT[t]} ${caps[t]}`)
         .join(" · ")
     : "No limit";
 
 const capsSpoken = (caps) =>
-  hasCaps(caps)
-    ? PATIENT_TYPES.filter((t) => caps[t] != null)
+  setTypes(caps).length
+    ? setTypes(caps)
         .map((t) => `${PATIENT_TYPE_LABELS[t]} ${caps[t]}`)
         .join(", ")
     : "no limit";
@@ -42,7 +39,7 @@ const capsSpoken = (caps) =>
 const toRow = (weekday, start, caps) => ({
   weekday,
   start,
-  ...Object.fromEntries(PATIENT_TYPES.map((t) => [CAP_KEYS[t], caps[t]])),
+  ...Object.fromEntries(CAP_TYPES.map((t) => [CAP_KEYS[t], caps[t] ?? null])),
 });
 
 export default function SlotGrid({ template, onChange, readOnly = false, doctorName }) {
@@ -86,7 +83,11 @@ export default function SlotGrid({ template, onChange, readOnly = false, doctorN
     <div className="docmgmt-slotgrid">
       <p className="docmgmt-hint">
         W Walk-in · N New · F Follow-up · 3D Within 3 days.{" "}
-        {readOnly ? "" : "Click a slot to set how many patients of each type it can take."}
+        {!readOnly && (
+          <InfoTip label="setting the numbers">
+            Click a slot to set how many patients of each type it can take.
+          </InfoTip>
+        )}
       </p>
       <div className="docmgmt-hourswrap">
         <table className="docmgmt-gridtable" aria-label="Patients per slot, by day">

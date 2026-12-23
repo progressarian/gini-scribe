@@ -12,6 +12,7 @@ export default function useListState(blank) {
   return {
     filters,
     setFilter: (key, value) => changeFilters({ ...filters, [key]: value }),
+    setFilters: (patch) => changeFilters({ ...filters, ...patch }),
     clear: () => changeFilters(blank),
     filtered: Object.keys(blank).some((key) => filters[key] !== blank[key]),
     page,

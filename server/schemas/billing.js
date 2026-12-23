@@ -365,6 +365,13 @@ export const billingSeriesSaveSchema = z.strictObject({
   next_no: z.union([bigWhole, blank]).optional(),
 });
 
+export const patientFileSeriesSaveSchema = z.strictObject({
+  series: code.optional(),
+  prefix: z.string().max(30).optional(),
+  number_width: z.union([whole, blank]).optional(),
+  next_no: z.union([bigWhole, blank]).optional(),
+});
+
 const trueFalse = z
   .enum(["true", "false"], { message: "must be true or false" })
   .transform((v) => v === "true");
