@@ -157,13 +157,11 @@ test.describe.serial("P4-32 totals and payment", () => {
     }
   });
 
-  test("3. cash without an open shift is blocked, says why, and the shift opens from the pad", async ({
-    page,
-  }) => {
+  test("3. cash needs only a mode, never an open shift", async ({ page }) => {
     await closeShifts();
     await loginAs(page, "reception");
     await open(page, ids.visit);
-    await expect(pad(page).getByText("No shift is open", { exact: false })).toBeVisible();
+    await expect(pad(page).getByRole("button", { name: "Open shift" })).toHaveCount(0);
 
     await pad(page).getByLabel("Amount").fill("500");
     await expect(
@@ -175,29 +173,10 @@ test.describe.serial("P4-32 totals and payment", () => {
     const why = pad(page).getByRole("tooltip");
     await expect(why).toBeVisible();
     await expect(why).toContainText("Choose how the patient paid");
-    await expect(why).toContainText("Cash needs an open shift");
 
     await chooseOption(pad(page).getByLabel("Mode"), "Cash");
-    await expect(go).toBeDisabled();
-    await pad(page).locator(".bc-pay__gowrap").hover();
-    await expect(why).toContainText("Cash needs an open shift");
-    await expect(why).not.toContainText("Choose how the patient paid");
-
-    await chooseOption(pad(page).getByLabel("Mode"), "Card");
     await expect(go).toBeEnabled();
     await expect(why).toHaveCount(0);
-
-    await pad(page).getByLabel("Opening cash").fill("1000");
-    await pad(page).getByRole("button", { name: "Open shift" }).click();
-    await expect(pad(page).getByText("No shift is open", { exact: false })).toHaveCount(0);
-    await expect(pad(page).getByLabel("Amount")).toHaveValue("500");
-    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
-    await expect(go).toBeEnabled();
-    const opened = await query(
-      `SELECT opening_cash FROM cash_shifts WHERE user_id = $1 AND closed_at IS NULL`,
-      [USERS.reception.id],
-    );
-    expect(Number(opened.rows[0].opening_cash)).toBe(1000);
   });
 
   test("4. the full amount takes the payment, finalises and prints in one press", async ({

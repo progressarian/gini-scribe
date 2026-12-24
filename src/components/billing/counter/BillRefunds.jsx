@@ -3,7 +3,6 @@ import {
   creditNotePdfHref,
   refundReceiptPdfHref,
   useBillRefunds,
-  useCurrentShift,
   usePayOut,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise, moneyTyped } from "../format";
@@ -36,7 +35,6 @@ const rowsFor = (note) =>
   }));
 
 function PayOut({ note, bill, onPaid }) {
-  const { data: shift } = useCurrentShift();
   const payOut = usePayOut();
   const [rows, setRows] = useState(() => rowsFor(note));
   const [error, setError] = useState(null);
@@ -47,7 +45,6 @@ function PayOut({ note, bill, onPaid }) {
   }, [key]);
 
   const entered = rows.reduce((sum, row) => sum + paiseOf(row.amount), 0);
-  const cashOut = rows.some((row) => row.mode === "cash" && paiseOf(row.amount) > 0);
   const over = rows.some((row) => paiseOf(row.amount) > row.most);
 
   const change = (index, patch) =>
@@ -87,11 +84,6 @@ function PayOut({ note, bill, onPaid }) {
         {fromPaise(note.refund.due)} is due back to the patient —{" "}
         {refundLegsText(note.refund.legs, fromPaise)}.
       </div>
-      {cashOut && !shift?.is_open && (
-        <div className="bc-pay__warn">
-          No shift is open, so cash can&apos;t be paid back yet — open one on the Shift tab.
-        </div>
-      )}
       <div className="bc-pay__lines">
         {rows.map((row, index) => (
           <div className="bc-pay__line" key={`${row.mode}-${index}`}>

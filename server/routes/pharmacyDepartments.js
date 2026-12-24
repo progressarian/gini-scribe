@@ -134,9 +134,7 @@ router.post(
   known(UUID, "Pharmacy bill"),
   validate(pharmacyCollectDueSchema, pharmacyCreditLabels),
   route("Collect pharmacy bill at reception", (req) =>
-    collectDue(req.params.id, req.body, auditContext(req), undefined, {
-      requireShiftForCash: true,
-    }),
+    collectDue(req.params.id, req.body, auditContext(req)),
   ),
 );
 

@@ -58,11 +58,7 @@ import {
   consultantChangeText,
   useConsultantChangesToSettle,
 } from "../../components/billing/counter/ConsultantChange";
-import {
-  useCounterPatients,
-  useCurrentShift,
-  useDeskSettings,
-} from "../../queries/hooks/useBilling";
+import { useCounterPatients, useDeskSettings } from "../../queries/hooks/useBilling";
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/StationBar.css";
 import useAuthStore from "../../stores/authStore";
@@ -406,8 +402,6 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
           stepsBill.current === (bill || null))),
   );
   const commitArrivalBill = useCommitArrivalBill();
-  const { data: shift } = useCurrentShift({ enabled: billHere });
-  const shiftOpen = Boolean(shift?.is_open);
   const billRef = useRef(null);
   billRef.current = bill || null;
   const { data: catalog = [] } = useFlowStepCatalog();
@@ -560,7 +554,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     !list.length ||
     consultantMissing ||
     Boolean(tokenError) ||
-    (billsAtArrival && !arrivalReady(arrivalPreview, arrivalChoices, shiftOpen));
+    (billsAtArrival && !arrivalReady(arrivalPreview, arrivalChoices));
   const laterBlocked =
     saving ||
     homeMissing ||
@@ -577,8 +571,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     if (!list.length) return "Add at least one step to the journey";
     if (consultantMissing) return "Choose the consultant on the consultation step";
     if (tokenError) return tokenError;
-    if (withBill && billsAtArrival)
-      return arrivalBlocker(arrivalPreview, arrivalChoices, shiftOpen);
+    if (withBill && billsAtArrival) return arrivalBlocker(arrivalPreview, arrivalChoices);
     return null;
   };
   const minutes = minutesOf(list);
@@ -843,7 +836,6 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 choices={arrivalChoices}
                 onChange={setArrivalChoices}
                 error={arrivalError}
-                shiftOpen={shiftOpen}
                 visitId={billVisitId}
               />
             )}
@@ -856,7 +848,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
               <button
                 type="button"
                 className="btn-full st-btn st-btn-grn"
-                disabled={arrivalBusy || !arrivalReady(arrivalPreview, arrivalChoices, shiftOpen)}
+                disabled={arrivalBusy || !arrivalReady(arrivalPreview, arrivalChoices)}
                 onClick={collectAfterCheckIn}
               >
                 {commitArrivalBill.isPending ? (

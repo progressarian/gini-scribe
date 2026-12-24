@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { CreditCard, Plus, X } from "lucide-react";
 import {
   useBillPayments,
-  useCurrentShift,
   useDeposit,
   useDeskSettings,
   useRereadBill,
@@ -10,7 +9,6 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { DEFAULT_UPI_APP, DEPOSIT_MODE, HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
-import InfoTip from "../../ui/InfoTip";
 import {
   HEALTHRAY_LABEL,
   needsUpiApp,
@@ -20,13 +18,10 @@ import {
 } from "./lineText";
 import { balanceOf, finaliseBlockers, payLaterAllowed } from "./finaliseChecks";
 import { emptyPaymentRow } from "./counterForm";
-import { shiftReminder } from "./shiftReminder";
 import PaymentsReceived from "./PaymentsReceived";
 import { announcePaid } from "./paidSignal";
 import { useMakeFinal } from "./useMakeFinal";
-import { SavedOpenShiftForm } from "./OpenShiftForm";
 import PdfViewer from "./PdfViewer";
-import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
 import { longDay } from "./CounterDate";
 import { CounterSelectField } from "./CounterSelect";
 import { optionsOf } from "../../pharmacy/Fields";
@@ -65,12 +60,10 @@ export default function TotalsAndPayment({
   onFinal,
 }) {
   const { data: settings } = useDeskSettings();
-  const { data: shift } = useCurrentShift();
   const { data: billPayments } = useBillPayments(bill.id);
   const { data: deposit } = useDeposit(bill.patient_id);
   const depositAvailable = deposit?.available ?? 0;
   const take = useTakePayments();
-  const shiftCheck = useEarlierShiftCheck();
   const reread = useRereadBill();
   const final = useMakeFinal({ onBill, onPricesChanged, form, onFinal });
   const rows = form.value.rows;
@@ -114,9 +107,6 @@ export default function TotalsAndPayment({
     (row, index) => row.mode === DEPOSIT_MODE && paiseOf(row.amount) > depositLeftFor(index),
   );
 
-  const shiftClosed = shift !== undefined && !shift?.is_open;
-  const typedRows = rows.filter((row) => paiseOf(row.amount) > 0);
-  const cashWithoutShift = shiftClosed && typedRows.some((row) => row.mode === "cash");
   const laterShortText =
     hasLaterRow && allotted < balance
       ? `The payments and pay later add up to ${fromPaise(allotted)} — they must add up to ${fromPaise(balance)}.`
@@ -131,9 +121,6 @@ export default function TotalsAndPayment({
     laterShortText,
     hasLaterRow && deferred <= 0 && "Enter the amount left to pay later.",
     missingMode && "Choose how the patient paid — cash, card or UPI.",
-    shiftClosed &&
-      typedRows.some((row) => row.mode === "cash" || !row.mode) &&
-      "Cash needs an open shift — open one above.",
     depositOver && `The deposit holds ${fromPaise(depositAvailable)} — lower the deposit payment.`,
   ].filter(Boolean);
 
@@ -319,21 +306,7 @@ export default function TotalsAndPayment({
 
       {bill.status !== "cancelled" && balance > 0 && (
         <div className="bc-card bc-pay__take">
-          <h3 className="bc-card__heading bc-pay__heading">
-            Payment
-            {shiftReminder(shift) === "earlier" && (
-              <InfoTip label="your shift">
-                Your shift has been open since an earlier day — close it on the Shift tab and open
-                today&apos;s, so each day&apos;s cash is handed over on its own.
-              </InfoTip>
-            )}
-          </h3>
-          {shiftClosed && (
-            <div className="bc-pay__warn" role="group" aria-label="Open a shift">
-              <p>No shift is open, so cash can&apos;t be taken yet. Open one here to carry on.</p>
-              <SavedOpenShiftForm />
-            </div>
-          )}
+          <h3 className="bc-card__heading bc-pay__heading">Payment</h3>
           <div className="bc-pay__lines">
             {rows.map((row, index) => {
               const rest = dueFor(index);
@@ -443,7 +416,7 @@ export default function TotalsAndPayment({
 
           {bill.bill_date && bill.bill_date < istToday() && (
             <div className="bc-hint bc-pay__olddate" role="note">
-              Bill dated {longDay(bill.bill_date)} · this payment is recorded today, in your shift.
+              Bill dated {longDay(bill.bill_date)} · this payment is recorded today, on your login.
             </div>
           )}
 
@@ -511,11 +484,10 @@ export default function TotalsAndPayment({
                 (hasLaterRow && !laterOffered) ||
                 missingMode ||
                 depositOver ||
-                cashWithoutShift ||
                 opening ||
                 busy
               }
-              onClick={shiftCheck.guard(pay)}
+              onClick={pay}
             >
               <CreditCard size={18} aria-hidden="true" />
               {take.isPending
@@ -566,8 +538,6 @@ export default function TotalsAndPayment({
       {final.error && <div className="bc-err">{final.error}</div>}
 
       <PdfViewer pdf={final.printing} onClose={final.closePrinting} />
-
-      {shiftCheck.dialog}
     </section>
   );
 }

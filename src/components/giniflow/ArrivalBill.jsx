@@ -63,19 +63,10 @@ function alreadyPaidPaise(preview, choices) {
 export const collectNowPaise = (preview, choices) =>
   Math.max(0, (preview?.outstanding ?? 0) - alreadyPaidPaise(preview, choices));
 
-export const takesCash = (preview, choices) =>
-  collectNowPaise(preview, choices) > 0 &&
-  (choices.mode === SPLIT
-    ? choices.split.some((part) => part.mode === "cash")
-    : choices.mode === "cash");
-
-export function arrivalBlocker(preview, choices, shiftOpen = true) {
+export function arrivalBlocker(preview, choices) {
   if (!preview) return "Working out the bill…";
   const collect = collectNowPaise(preview, choices);
   if (!collect) return null;
-  if (!shiftOpen && takesCash(preview, choices)) {
-    return "Open your shift (Shift tab) before taking cash, so it is counted in your drawer — or choose Card or UPI.";
-  }
   if (!choices.mode) {
     return "Choose how the patient paid — cash, card, UPI or split.";
   }
@@ -92,8 +83,7 @@ export function arrivalBlocker(preview, choices, shiftOpen = true) {
   return null;
 }
 
-export const arrivalReady = (preview, choices, shiftOpen = true) =>
-  !arrivalBlocker(preview, choices, shiftOpen);
+export const arrivalReady = (preview, choices) => !arrivalBlocker(preview, choices);
 
 export function arrivalPayload(preview, choices) {
   const collect = collectNowPaise(preview, choices);
@@ -366,7 +356,6 @@ export default function ArrivalBill({
   choices,
   onChange,
   error,
-  shiftOpen = true,
   visitId,
 }) {
   const defaulted = useRef(new Set());
@@ -423,11 +412,8 @@ export default function ArrivalBill({
     });
 
   const covered = lines.length > 0 && !preview.outstanding;
-  const blocker = arrivalBlocker(preview, choices, shiftOpen);
-  const splitShowsWhy =
-    choices.mode === SPLIT &&
-    splitTotal(choices.split) < collect &&
-    !(!shiftOpen && takesCash(preview, choices));
+  const blocker = arrivalBlocker(preview, choices);
+  const splitShowsWhy = choices.mode === SPLIT && splitTotal(choices.split) < collect;
 
   return (
     <section className="ab" aria-label="Bill at arrival">

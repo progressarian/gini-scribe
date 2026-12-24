@@ -123,7 +123,48 @@ test.describe.serial("BC-03 find any patient at the counter and open their bills
     await expect(page.getByRole("region", { name: "Totals and payment" })).toBeVisible();
   });
 
-  test("5. the lab opens a home collection bill but has no refund, on screen or on the server", async ({
+  test("5. a full or partly typed bill number finds the patient, today or not", async ({
+    page,
+  }) => {
+    const billNo = old.bill.bill_no;
+    const running = billNo.match(/\d+$/)[0];
+    const api = await apiAs("reception");
+    const found = async (q) => {
+      const url = `/api/billing/counter/patient-search?q=${encodeURIComponent(q)}`;
+      return (await (await api.get(url)).json()).patients.map((row) => row.id);
+    };
+    expect(await found(billNo)).toEqual([old.patient]);
+    expect(await found(billNo.toLowerCase())).toEqual([old.patient]);
+    expect(await found(running)).toContain(old.patient);
+
+    const {
+      rows: [day],
+    } = await query(`SELECT visit_date::text AS day FROM giniflow_visits WHERE id = $1`, [
+      old.visit,
+    ]);
+    const list = async (q) => {
+      const url = `/api/billing/counter/patients?date=${day.day}&q=${encodeURIComponent(q)}`;
+      const body = await (await api.get(url)).json();
+      return [body.toBill, body.billed, body.waiting].flat().map((row) => row.patientId);
+    };
+    expect(await list(billNo)).toEqual([old.patient]);
+    expect(await list(`${billNo}9`)).toEqual([]);
+
+    await query(`UPDATE patients SET is_blocked = TRUE WHERE id = $1`, [old.patient]);
+    expect(await found(billNo)).toEqual([]);
+    expect(await list(billNo)).toEqual([]);
+    await query(`UPDATE patients SET is_blocked = FALSE WHERE id = $1`, [old.patient]);
+
+    await loginAs(page, "reception");
+    await openDesk(page);
+    await searchbox(page).fill(billNo);
+    await others(page)
+      .getByRole("button", { name: new RegExp(OLD) })
+      .click();
+    await expect(page.getByRole("region", { name: "All bills" })).toContainText(billNo);
+  });
+
+  test("6. the lab opens a home collection bill but has no refund, on screen or on the server", async ({
     page,
   }) => {
     for (const role of ["lab", "lab_admin"]) {

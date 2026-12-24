@@ -252,30 +252,25 @@ test.describe.serial("P4-15 take payments", () => {
     );
   });
 
-  test("5. cash needs an open shift; card and UPI may go unattached", async () => {
+  test("5. payments go unattached without a shift, and cash joins one that is open", async () => {
     await shifts.closeShift(ids.shift, { counted_cash: 2150 }, desk, db);
     const { visit } = await extraVisit(ids, "Noshift");
     const draft = await bills.openDraft(visit, desk, db);
     await bills.addLine(draft.id, { item_id: ids.dressing }, desk, db);
     const ready = await bills.setCategory(draft.id, { category: ids.pensioner }, desk, db);
-    await refused(
-      payments.takePayments(
-        draft.id,
-        { version: ready.version, mode: "cash", amount: 100 },
-        desk,
-        db,
-      ),
-      409,
-      /Open your shift first/,
-      "cash with no shift open",
-    );
     const card = await payments.takePayments(
       draft.id,
-      { version: ready.version, mode: "card", amount: 100, reference: `C2-${tag}` },
+      {
+        version: ready.version,
+        payments: [
+          { mode: "card", amount: 60, reference: `C2-${tag}` },
+          { mode: "cash", amount: 40 },
+        ],
+      },
       desk,
       db,
     );
-    expect(card.payments[0].shift_id).toBeNull();
+    expect(card.payments.map((payment) => payment.shift_id)).toEqual([null, null]);
     ids.shift = (await shifts.openShift({ opening_cash: 0 }, desk, db)).id;
     const cash = await payments.takePayments(
       draft.id,

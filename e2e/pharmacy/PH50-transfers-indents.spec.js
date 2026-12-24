@@ -247,10 +247,6 @@ test.describe("PH50 department stock, transfers and indents", () => {
       reception.post(`/api/pharmacy/collect/bills/${indent.bill_id}/payments`, {
         data: { version: indent.bill.version, payments: [{ mode: "cash", amount }] },
       });
-    const noShift = await pay(500);
-    expect(noShift.status()).toBe(409);
-    expect((await noShift.json()).error).toContain("Open your shift first");
-
     const opened = await reception.post("/api/billing/shifts/open", {
       data: { opening_cash: 100 },
     });

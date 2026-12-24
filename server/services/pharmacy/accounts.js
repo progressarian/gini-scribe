@@ -91,14 +91,8 @@ export async function recordBillPayments(
   client,
   { billId, patientId, payments, day = today() },
   ctx,
-  { requireShiftForCash = false } = {},
 ) {
-  const shiftId = await shiftForPayments(
-    client,
-    ctx,
-    payments.map((p) => p.mode),
-    { requireForCash: requireShiftForCash },
-  );
+  const shiftId = await shiftForPayments(client, ctx);
   const fromDeposit = payments
     .filter((p) => p.mode === "deposit")
     .reduce((sum, p) => sum + toPaise(p.amount), 0);
@@ -142,9 +136,7 @@ export async function recordBillPayments(
 export async function receiveDeposit(patientId, input, ctx = {}, db = pool) {
   return inTransaction(async (client) => {
     await lockPatient(client, patientId);
-    const shiftId = await shiftForPayments(client, ctx, [input.mode], {
-      requireForCash: Boolean(input.requireShiftForCash),
-    });
+    const shiftId = await shiftForPayments(client, ctx);
     const receipt = await nextNumber(client, PHARMACY_SERIES.receipt, today(), ctx);
     const payment = await moneyRow(client, ctx, {
       patientId,
@@ -174,7 +166,7 @@ export async function refundDeposit(patientId, input, ctx = {}, db = pool) {
         `Only ${rupeeText(account.balance)} is left in ${account.name}'s pharmacy deposit`,
       );
     }
-    const shiftId = await shiftForPayments(client, ctx, [input.mode]);
+    const shiftId = await shiftForPayments(client, ctx);
     const payment = await moneyRow(client, ctx, {
       patientId,
       direction: "out",

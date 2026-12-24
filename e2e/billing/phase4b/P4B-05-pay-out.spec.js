@@ -123,7 +123,7 @@ test.describe.serial("P4B-05 pay out", () => {
     expect(done.totals.due).toBe(0);
   });
 
-  test("3. cash goes back only from an open shift's drawer that holds it", async () => {
+  test("3. cash goes back with no shift or a short drawer, and an open shift keeps only what it holds", async () => {
     await dropShifts();
     const { bill } = await finalBill(ids, "Drawer", [{ item: ids.dressing }], {
       pay: () => [card(500)],
@@ -132,12 +132,14 @@ test.describe.serial("P4B-05 pay out", () => {
       decide: { approved_mode: "cash", mode_reason: "Patient wants cash" },
     });
     const note = approved.credit_note;
-    await refused(payOut(note, [cash(100)]), 409, /Open your shift first/, "no shift");
+    const noShift = await payOut(note, [cash(100)]);
+    expect(noShift.payments[0].shift_id).toBeNull();
     await openDeskShift(0);
-    await refused(payOut(note, [cash(100)]), 409, /Your drawer holds ₹0.00/, "an empty drawer");
+    const emptyDrawer = await payOut({ ...note, version: noShift.version }, [cash(100)]);
+    expect(emptyDrawer.payments[0].shift_id).toBeNull();
     await finalBill(ids, "Fill", [{ item: ids.brace }], { pay: inCash });
-    const part = await payOut(note, [cash(300)]);
-    expect(part.totals).toMatchObject({ refunded: 30000, due: 20000 });
+    const part = await payOut({ ...note, version: emptyDrawer.version }, [cash(200)]);
+    expect(part.totals).toMatchObject({ refunded: 40000, due: 10000 });
     expect(part.payments[0].shift_id).toBeTruthy();
   });
 

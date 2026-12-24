@@ -258,12 +258,10 @@ test.describe.serial("P4B-18 refund hardening", () => {
     }
   });
 
-  test("5. pay-out: a shift closed mid-way refuses cash, two clicks pay once, card needs no reference", async () => {
+  test("5. pay-out: two clicks pay once, card needs no reference", async () => {
     const { bill } = await finalBill(ids, "Twice", [{ item: ids.brace }], { pay: inCash });
     const note = (await refundApproved(bill.id, "whole")).credit_note;
     await closeOpenShifts();
-    await refused(payOut(note, [cash(800)]), 409, /Open your shift first/, "a closed shift");
-    await openDeskShift(1000);
     const both = await Promise.all([
       failure(payOut(note, [cash(800)])),
       failure(payOut(note, [cash(800)])),

@@ -45,12 +45,9 @@ test.describe.serial("D01 deposits: receive, use on a bill, keep a refund as dep
     await dropShifts();
   });
 
-  test("1. cash needs an open shift; card needs its reference", async () => {
+  test("1. cash needs no shift; card needs its reference", async () => {
     await dropShifts();
     const bill = await billFor("NoShift");
-    await expect(receive(bill.patient_id, { mode: "cash", amount: 2000 })).rejects.toMatchObject({
-      status: 409,
-    });
     await expect(receive(bill.patient_id, { mode: "card", amount: 2000 })).rejects.toMatchObject({
       status: 400,
     });
@@ -63,6 +60,8 @@ test.describe.serial("D01 deposits: receive, use on a bill, keep a refund as dep
       }),
     ).rejects.toMatchObject({ status: 400, message: "One deposit can be at most ₹5,00,000" });
     expect(await balanceOf(bill.patient_id)).toBe(0);
+    const taken = await receive(bill.patient_id, { mode: "cash", amount: 2000 });
+    expect(taken).toMatchObject({ amount: 200000, balance: 200000 });
   });
 
   test("2. a cash deposit is in the drawer once, with a receipt and a passbook line", async () => {

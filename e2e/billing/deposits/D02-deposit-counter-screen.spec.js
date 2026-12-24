@@ -45,7 +45,7 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     await dropShifts();
   });
 
-  test("1. taking a cash deposit asks for the shift, then confirms and shows it in the history and header", async ({
+  test("1. taking a cash deposit needs no shift, confirms and shows it in the history and header", async ({
     page,
   }) => {
     await loginAs(page, "reception");
@@ -61,16 +61,6 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     await panel(page).getByLabel("Amount *").fill("1000");
     await expect(panel(page).getByRole("button", { name: "Take deposit" })).toBeDisabled();
     await chooseOption(panel(page).getByLabel("Mode"), "Cash");
-    await expect(panel(page)).toContainText("Open your shift");
-    await expect(panel(page).getByRole("button", { name: "Take deposit" })).toBeDisabled();
-
-    await openDeskShift(0);
-    await page.reload();
-    await panel(page)
-      .getByRole("button", { name: /^Deposit/ })
-      .click();
-    await chooseOption(panel(page).getByLabel("Mode"), "Cash");
-    await panel(page).getByLabel("Amount *").fill("1000");
     await panel(page).getByRole("button", { name: "Take deposit" }).click();
     await expect(panel(page)).toContainText("Take ₹1,000 by Cash as a deposit");
     await panel(page).getByRole("button", { name: "Confirm deposit" }).click();

@@ -5,7 +5,7 @@ import { writeAudit } from "./audit.js";
 import { nextNumber, seriesFor } from "./billNumber.js";
 import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions.js";
 import {
-  cashOutShift,
+  cashOutShiftId,
   COUNTED_MODES,
   DRAWER_MODE,
   openShiftIdFor,
@@ -193,12 +193,6 @@ export async function receiveDeposit(patientIdValue, input, ctx, db = pool) {
   return inTransaction(async (client) => {
     await patientExists(client, patientId);
     const shiftId = await openShiftIdFor(client, ctx.actorId);
-    if (wanted.mode === DRAWER_MODE && !shiftId) {
-      throw httpError(
-        409,
-        "Open your shift first, so this cash is in a drawer that can be counted at the end of it",
-      );
-    }
     await lockAccount(client, patientId);
     const receipt = await nextNumber(client, seriesFor("receipt"), null, ctx);
     const { rows } = await client.query(
@@ -674,23 +668,10 @@ export async function payOutRefund(requestIdValue, input, ctx, db = pool) {
     if (account.balance < amount) {
       throw httpError(409, "The deposit no longer holds this amount, so it can't be paid back");
     }
-    let shiftId = await openShiftIdFor(client, ctx.actorId);
-    if (mode === DRAWER_MODE) {
-      const shift = await cashOutShift(client, ctx.actorId);
-      if (!shift) {
-        throw httpError(
-          409,
-          "Open your shift first, so this cash comes out of a drawer that is counted at the end of it",
-        );
-      }
-      if (shift.cash < amount) {
-        throw httpError(
-          409,
-          `Your drawer holds ₹${rupees(shift.cash)}, so ₹${rupees(amount)} can't be paid back in cash`,
-        );
-      }
-      shiftId = shift.id;
-    }
+    const shiftId =
+      mode === DRAWER_MODE
+        ? await cashOutShiftId(client, ctx.actorId, amount)
+        : await openShiftIdFor(client, ctx.actorId);
     const { rows: paid } = await client.query(
       `INSERT INTO payments (deposit_patient_id, direction, mode, amount, reference, shift_id,
                              received_by, created_by, updated_by)

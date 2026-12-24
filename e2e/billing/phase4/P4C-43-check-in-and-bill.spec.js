@@ -640,9 +640,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
       ["upi", 500, "final"],
     ]);
   });
-  test("11. cash needs an open shift: warned and blocked without one, taken into the drawer with one", async ({
-    page,
-  }) => {
+  test("11. cash is taken at check-in without opening a shift", async ({ page }) => {
     const made = await extraVisit(ids, "ArriveCash", { healthray: false });
     const last = await earlierVisit(made.patient, 12);
     await orderFor(last, [ids.hba1cName], "next_visit");
@@ -728,39 +726,23 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await expect(bill.getByRole("alert")).toContainText("Choose how the patient paid");
     await expect(press).toBeDisabled();
     await bill.getByRole("radio", { name: "Cash", exact: true }).check();
-    await expect(bill.getByRole("alert")).toContainText("Open your shift");
-    await expect(press).toBeDisabled();
-
-    const shift = await shifts.openShift({ opening_cash: 0 }, desk, db);
-    try {
-      await page.reload();
-      await page
-        .locator(".ar-row")
-        .filter({ hasText: name })
-        .getByRole("button", { name: "✓ Arrived" })
-        .click();
-      await chooseOption(bill.getByLabel(/^How HbA1c .* is paid/), PREPAID_LABEL);
-      await bill.getByLabel(/^HbA1c .* payment reference$/).fill(`UTR-${tag}`);
-      await bill.getByRole("radio", { name: "Split" }).check();
-      const split = bill.getByRole("group", { name: "Split payment" });
-      await chooseOption(split.getByLabel("Part 1 paid by"), "Cash");
-      await chooseOption(split.getByLabel("Part 2 paid by"), "UPI");
-      await split.getByLabel("Part 1 amount").fill("1200");
-      await split.getByLabel("Part 2 amount").fill("800");
-      await split.getByLabel("Part 2 reference").fill(`CU-${tag}`);
-      await expect(bill.getByText("Open your shift")).toHaveCount(0);
-      await press.click();
-      await expect.poll(() => checkedIn).toBe(1);
-      await expect(panel).toBeHidden();
-      const cash = await one(
-        `SELECT p.shift_id FROM payments p JOIN bills b ON b.id = p.bill_id
+    await expect(press).toBeEnabled();
+    await bill.getByRole("radio", { name: "Split" }).check();
+    const split = bill.getByRole("group", { name: "Split payment" });
+    await chooseOption(split.getByLabel("Part 1 paid by"), "Cash");
+    await chooseOption(split.getByLabel("Part 2 paid by"), "UPI");
+    await split.getByLabel("Part 1 amount").fill("1200");
+    await split.getByLabel("Part 2 amount").fill("800");
+    await split.getByLabel("Part 2 reference").fill(`CU-${tag}`);
+    await press.click();
+    await expect.poll(() => checkedIn).toBe(1);
+    await expect(panel).toBeHidden();
+    const cash = await one(
+      `SELECT p.shift_id FROM payments p JOIN bills b ON b.id = p.bill_id
           WHERE b.visit_id = $1 AND p.mode = 'cash'`,
-        [made.visit],
-      );
-      expect(cash.shift_id).toBe(shift.id);
-    } finally {
-      await shifts.closeShift(shift.id, { counted_cash: 1200 }, desk, db);
-    }
+      [made.visit],
+    );
+    expect(cash.shift_id).toBeNull();
   });
 
   test("12. extra paid in a split is kept as the patient's deposit, only when ticked", async () => {

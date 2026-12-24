@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { useOpenShift } from "../../../queries/hooks/useBilling";
-import useAuthStore from "../../../stores/authStore";
 import { errorOf } from "../format";
 import { cashTyped } from "../staff/staffText";
-import { SHIFT_FORM, shiftFormKey } from "./counterForm";
-import { useSavedForm } from "./useSavedForm";
 
 export default function OpenShiftForm({ form, onOpening, onOpened }) {
   const openShift = useOpenShift();
@@ -47,10 +44,4 @@ export default function OpenShiftForm({ form, onOpening, onOpened }) {
       {error && <div className="bc-err">{error}</div>}
     </>
   );
-}
-
-export function SavedOpenShiftForm() {
-  const userId = useAuthStore((s) => s.currentDoctor?.id);
-  const form = useSavedForm(shiftFormKey(userId), SHIFT_FORM);
-  return <OpenShiftForm form={form} />;
 }
