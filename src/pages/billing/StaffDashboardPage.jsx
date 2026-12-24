@@ -7,7 +7,12 @@ import { useStaffDashboard, useStaffDashboardExport } from "../../queries/hooks/
 import { saveBlob } from "../../components/billing/importText";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../../components/billing/format";
-import { dayMs, DAY_MS, RANGES } from "../../components/billing/reportRanges";
+import {
+  PRESETS,
+  rangeProblem,
+  readRange,
+  shownRange,
+} from "../../components/billing/staff/rangeFilters";
 import { Choice, DateField } from "../../components/billing/ReportFields";
 import FilterPopover from "../../components/billing/FilterPopover";
 import StaffTiles from "../../components/billing/staff/StaffTiles";
@@ -23,72 +28,20 @@ import "./billingUi.css";
 import "./billingReports.css";
 import "./billingDashboard.css";
 
-const RANGE_DAYS_MAX = 366;
-const weekStart = (day) =>
-  new Date(dayMs(day) - ((new Date(dayMs(day)).getUTCDay() + 6) % 7) * DAY_MS)
-    .toISOString()
-    .slice(0, 10);
-const byKey = (key) => RANGES.find((r) => r.key === key);
-const PRESETS = [
-  byKey("today"),
-  byKey("yesterday"),
-  { key: "week", label: "This week", range: (today) => ({ from: weekStart(today), to: today }) },
-  byKey("month"),
-  byKey("last_month"),
-  { key: "custom", label: "Custom", range: null },
-];
-
-const SHOWN_DAY = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const shownDay = (day) => SHOWN_DAY.format(new Date(`${day}T00:00:00Z`));
-const shownRange = ({ from, to }) =>
-  from === to ? shownDay(from) : `${shownDay(from)} – ${shownDay(to)}`;
-const DEFAULT_PRESET = "today";
-
 const IST_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   hour: "numeric",
   minute: "2-digit",
 });
 
-function readFilters(params, today) {
-  const preset = params.get("range") || (params.get("from") ? "custom" : DEFAULT_PRESET);
-  const chosen = PRESETS.find((p) => p.key === preset);
-  const dates = chosen?.range && today ? chosen.range(today) : {};
-  return {
-    range: chosen ? preset : "custom",
-    from: params.get("from") || dates.from || "",
-    to: params.get("to") || dates.to || "",
-    staff: params.get("staff") || "",
-  };
-}
-
-const realDay = (text) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const parsed = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
-};
-
-function rangeProblem(filters, today) {
-  if (!filters.from || !filters.to) return "Choose a start and an end date.";
-  if (!realDay(filters.from)) return "Choose a valid start date.";
-  if (!realDay(filters.to)) return "Choose a valid end date.";
-  if (filters.from > filters.to) return "The start date is after the end date.";
-  if (filters.to > today) return "The end date can't be after today.";
-  const days = Math.round((dayMs(filters.to) - dayMs(filters.from)) / DAY_MS) + 1;
-  if (days > RANGE_DAYS_MAX) return `Choose at most ${RANGE_DAYS_MAX} days at a time.`;
-  return null;
-}
-
 export default function StaffDashboardPage() {
   const catalog = useBillingReportCatalog();
   const [params, setParams] = useSearchParams();
   const today = catalog.data?.today;
-  const filters = useMemo(() => readFilters(params, today), [params, today]);
+  const filters = useMemo(
+    () => ({ ...readRange((key) => params.get(key), today), staff: params.get("staff") || "" }),
+    [params, today],
+  );
   const problem = today ? rangeProblem(filters, today) : null;
   const sent = useMemo(
     () => ({ from: filters.from, to: filters.to, staff: filters.staff }),

@@ -1,7 +1,7 @@
 import { money } from "../dashboard/dashboardText";
 import { takenModeText } from "../counter/lineText";
 import { NEFT_LABEL } from "../../../../shared/billingVocab.js";
-import { cashStatus, clock, hoursOpen, SOURCE_LABEL } from "./staffText";
+import { cashStatus, clock, gapText, hoursOpen, SOURCE_LABEL } from "./staffText";
 
 const NOTES = [500, 200, 100, 50, 20, 10];
 
@@ -63,6 +63,7 @@ export default function HandoverSlip({ data, level = 1 }) {
   const otherModes = byModeAndApp(payments);
   const clearedTotal = cleared.reduce((sum, row) => sum + row.amount, 0);
   const denominations = shift.denominations;
+  const tally = snap?.tally ?? shift.tally;
   return (
     <article className="slip-body" aria-label="Cash handover slip">
       <header className="slip-head">
@@ -160,6 +161,35 @@ export default function HandoverSlip({ data, level = 1 }) {
           </table>
         </section>
       ) : null}
+
+      <section aria-labelledby="slip-match">
+        <Section id="slip-match">Card and UPI matching</Section>
+        <table className="slip-table">
+          <tbody>
+            {[
+              ["Card", tally.card],
+              ["UPI", tally.upi],
+            ].flatMap(([label, row]) => [
+              <Row
+                key={`${label}-expected`}
+                label={`${label} expected`}
+                value={money(row.expected)}
+              />,
+              <Row
+                key={`${label}-counted`}
+                label={`${label} counted`}
+                value={row.counted === null ? "Not matched" : money(row.counted)}
+              />,
+              <Row
+                key={`${label}-gap`}
+                label={`${label} difference`}
+                value={row.counted === null ? "—" : gapText(row.difference, money)}
+                strong
+              />,
+            ])}
+          </tbody>
+        </table>
+      </section>
 
       <section aria-labelledby="slip-other">
         <Section id="slip-other">Money not in the drawer</Section>

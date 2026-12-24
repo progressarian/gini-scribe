@@ -99,9 +99,13 @@ function addShifts(workbook, data) {
     "UPI",
     "NEFT / Cheque",
     "Paid in HealthRay",
+    "Card counted",
+    "Card difference",
+    "UPI counted",
+    "UPI difference",
     "Note",
   ];
-  ws.columns = headers.map((_, index) => ({ width: [0, 1, 2, 14].includes(index) ? 22 : 14 }));
+  ws.columns = headers.map((_, index) => ({ width: [0, 1, 2, 18].includes(index) ? 22 : 14 }));
   const net = (shift, mode) => (shift.collected[mode] ?? 0) - (shift.refunded[mode] ?? 0);
   addTable(
     ws,
@@ -122,6 +126,10 @@ function addShifts(workbook, data) {
       rupees(net(shift, "upi")),
       rupees(net(shift, "neft")),
       rupees(shift.healthray.collected - shift.healthray.refunded),
+      rupees(shift.tally.card.counted),
+      rupees(shift.tally.card.difference),
+      rupees(shift.tally.upi.counted),
+      rupees(shift.tally.upi.difference),
       shift.note ?? "",
     ]),
     [
@@ -135,6 +143,10 @@ function addShifts(workbook, data) {
       MONEY_FORMAT,
       MONEY_FORMAT,
       null,
+      MONEY_FORMAT,
+      MONEY_FORMAT,
+      MONEY_FORMAT,
+      MONEY_FORMAT,
       MONEY_FORMAT,
       MONEY_FORMAT,
       MONEY_FORMAT,

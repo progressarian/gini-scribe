@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import ConfirmModal from "../../ui/ConfirmModal";
 import { useSkipShiftClose } from "../../../queries/hooks/useBilling";
 import { errorOf, rupees } from "../format";
+import { gapText } from "../staff/staffText";
 import CountCashFields from "./CountCashFields";
 import OpenShiftForm from "./OpenShiftForm";
 import { useCloseShiftForm } from "./useCloseShiftForm";
@@ -21,57 +22,36 @@ function CashSince({ shift }) {
   const cashOut = Number(shift.refunded?.cash ?? 0);
   const pharmacyIn = Number(shift.pharmacy?.cash_collected ?? 0);
   const pharmacyOut = Number(shift.pharmacy?.cash_refunded ?? 0);
-  const healthrayCash =
-    Number(shift.healthray?.cash_collected ?? 0) - Number(shift.healthray?.cash_refunded ?? 0);
-  const healthray =
-    Number(shift.healthray?.collected ?? 0) - Number(shift.healthray?.cash_collected ?? 0);
   return (
-    <>
-      <table
-        className="ltable bc-totals bc-totals--drawer"
-        aria-label="Cash since the shift opened"
-      >
-        <caption className="bc-shiftask__cap">
-          Cash since {openedAt(shift.opened_at)} (all days of this shift)
-        </caption>
-        <tbody>
+    <table className="ltable bc-totals bc-totals--drawer" aria-label="Cash since the shift opened">
+      <caption className="bc-shiftask__cap">
+        Cash since {openedAt(shift.opened_at)} (all days of this shift)
+      </caption>
+      <tbody>
+        <tr>
+          <th scope="row">Cash at the start</th>
+          <td>{rupees(shift.opening_cash ?? 0)}</td>
+        </tr>
+        <tr>
+          <th scope="row">Cash received from patients</th>
+          <td>+{rupees(cashIn)}</td>
+        </tr>
+        <tr>
+          <th scope="row">Cash refunded to patients</th>
+          <td>−{rupees(cashOut)}</td>
+        </tr>
+        {pharmacyIn || pharmacyOut ? (
           <tr>
-            <th scope="row">Cash at the start</th>
-            <td>{rupees(shift.opening_cash ?? 0)}</td>
+            <th scope="row">Pharmacy cash (after refunds)</th>
+            <td>+{rupees(pharmacyIn - pharmacyOut)}</td>
           </tr>
-          <tr>
-            <th scope="row">Cash received from patients</th>
-            <td>+{rupees(cashIn)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Cash refunded to patients</th>
-            <td>−{rupees(cashOut)}</td>
-          </tr>
-          {healthrayCash ? (
-            <tr>
-              <th scope="row">Paid in HealthRay by cash</th>
-              <td>+{rupees(healthrayCash)}</td>
-            </tr>
-          ) : null}
-          {pharmacyIn || pharmacyOut ? (
-            <tr>
-              <th scope="row">Pharmacy cash (after refunds)</th>
-              <td>+{rupees(pharmacyIn - pharmacyOut)}</td>
-            </tr>
-          ) : null}
-          <tr>
-            <th scope="row">Cash that should be in the drawer</th>
-            <td>{rupees(shift.expected_cash ?? 0)}</td>
-          </tr>
-        </tbody>
-      </table>
-      {healthray ? (
-        <p className="bc-hint">
-          Paid in HealthRay {rupees(healthray)} by card, UPI, NEFT or with no mode recorded is not
-          in this drawer, so it is not counted here.
-        </p>
-      ) : null}
-    </>
+        ) : null}
+        <tr>
+          <th scope="row">Cash that should be in the drawer</th>
+          <td>{rupees(shift.expected_cash ?? 0)}</td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -108,7 +88,7 @@ export default function EarlierShiftDialog({ shift, onContinue, onCancel }) {
     return (
       <ConfirmModal
         open
-        title="Count the cash and close the shift"
+        title="Match the money and close the shift"
         variant="brand"
         confirmLabel={count.pending ? "Closing…" : "Close the shift"}
         cancelLabel="Back"
@@ -119,13 +99,13 @@ export default function EarlierShiftDialog({ shift, onContinue, onCancel }) {
           <div className="bc-shiftask">
             <CashSince shift={shift} />
             <p>
-              Count the cash in the drawer and enter it below. No more cash can be taken on this
-              shift once it is closed.{" "}
+              Count the cash in the drawer, and check the card machine and UPI app totals. No more
+              cash can be taken on this shift once it is closed.{" "}
               {!count.byNotes ? (
                 <button
                   type="button"
                   className="bc-linkbtn"
-                  onClick={() => count.setCounted(fillAmount(count.expected))}
+                  onClick={() => count.setTyped("cash", fillAmount(count.expected))}
                 >
                   Counted {rupees(count.expected)}, same as expected
                 </button>
@@ -153,8 +133,9 @@ export default function EarlierShiftDialog({ shift, onContinue, onCancel }) {
           <div className="bc-shiftask">
             {closed ? (
               <p role="status">
-                Shift closed. Expected {rupees(closed.expected_cash)}, counted{" "}
-                {rupees(closed.counted_cash)}, difference {rupees(closed.difference)}.{" "}
+                Shift closed. Cash: {gapText(closed.difference, rupees)}. Card:{" "}
+                {gapText(closed.tally.card.difference, rupees)}. UPI:{" "}
+                {gapText(closed.tally.upi.difference, rupees)}.{" "}
                 <Link to={`/billing/shift-slip/${closed.id}`} target="_blank" rel="noopener">
                   Print the handover slip
                 </Link>

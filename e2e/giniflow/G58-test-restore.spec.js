@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
-import { apiAs } from "../helpers/auth.mjs";
+import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import {
@@ -225,5 +225,47 @@ test.describe.serial("G58 restore a mistakenly cancelled test", () => {
     });
     expect(ok.status(), (await ok.json()).error).toBe(200);
     await api.dispose();
+  });
+
+  test("7. on the machine station, one patient's cancels are one block with a Restore for each test", async ({
+    page,
+  }) => {
+    const names = machinesForStation(await getMachines(db), "machine_room")
+      .map((m) => m.tests[0])
+      .slice(0, 3);
+    expect(names.length).toBeGreaterThan(1);
+    for (const label of ["Screen", "Other"]) {
+      const { visit } = await extraVisit(ids, label);
+      for (const name of names)
+        await cancel(await orderOn(visit, name, 307.69, "machine"), { reason: "patient_declined" });
+    }
+    await loginAs(page, "admin");
+    await page.goto("/giniflow/station/machine");
+    const panel = page.getByRole("region", { name: "Cancelled tests" });
+    await panel.getByRole("button", { name: /Cancelled — last 3 days/ }).click();
+    const block = panel
+      .getByRole("listitem")
+      .filter({ hasText: `P4 Screen ${tag}` })
+      .filter({ has: page.getByRole("list") });
+    await expect(block).toHaveCount(1);
+    const tests = block.getByRole("listitem");
+    await expect(tests).toHaveCount(names.length);
+    await expect(block.getByText("Patient declined")).toHaveCount(1);
+    await expect(block.getByRole("button", { name: /^Restore / })).toHaveCount(names.length);
+    if (process.env.SHOT_DIR) {
+      await panel.screenshot({ path: `${process.env.SHOT_DIR}/cancelled-desktop.png` });
+      await page.setViewportSize({ width: 420, height: 900 });
+      await panel.screenshot({ path: `${process.env.SHOT_DIR}/cancelled-phone.png` });
+      await page.setViewportSize({ width: 1366, height: 900 });
+    }
+    await block
+      .getByRole("button", { name: new RegExp(`^Restore .*for P4 Screen ${tag}`) })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "Restore test", exact: true }).click();
+    await expect(block.getByText(/^Restored .*Back in the queue$/)).toHaveCount(1);
+    await expect(block.getByRole("button", { name: /^Restore / })).toHaveCount(names.length - 1);
+    if (process.env.SHOT_DIR)
+      await panel.screenshot({ path: `${process.env.SHOT_DIR}/cancelled-restored.png` });
   });
 });

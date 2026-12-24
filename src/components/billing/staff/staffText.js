@@ -36,6 +36,22 @@ export function cashStatus(shift) {
   return { key: "matches", label: "Matches" };
 }
 
+export function countState(difference) {
+  if (difference === null || difference === undefined) return "none";
+  if (!difference) return "matches";
+  return difference < 0 ? "short" : "over";
+}
+
+const GAP_TEXT = {
+  none: () => "Not matched",
+  matches: () => "Matches",
+  short: (amount) => `${amount} short`,
+  over: (amount) => `${amount} over`,
+};
+
+export const gapText = (difference, format) =>
+  GAP_TEXT[countState(difference)](format(Math.abs(difference ?? 0)));
+
 export const nonCash = (shift) =>
   ["card", "upi", "neft"].reduce(
     (sum, mode) => sum + (shift.collected[mode] ?? 0) - (shift.refunded[mode] ?? 0),
@@ -69,9 +85,11 @@ export function cashTyped(value) {
 
 export const cashPaise = (text) => Math.round(Number(text || 0) * 100);
 
-export function countedProblem(text) {
+const CASH_MISSING = "Enter the cash you counted in the drawer.";
+
+export function countedProblem(text, { missing = CASH_MISSING } = {}) {
   const value = String(text ?? "").trim();
-  if (!value) return "Enter the cash you counted in the drawer.";
+  if (!value) return missing;
   if (!/^\d+(\.\d{1,2})?$/.test(value)) return "Enter an amount like 12500 or 12500.50.";
   if (cashPaise(value) > MONEY_MAX_PAISE) return "That amount is too large — check the count.";
   return null;

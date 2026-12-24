@@ -912,7 +912,7 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   outline-offset: -2px;
 }
 
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] {
+.gf.rec-room .bc-panel--page .shc-matchcard {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -928,7 +928,7 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   margin: 0;
   font-size: 16px;
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-hint {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-hint {
   margin: 0;
 }
 .gf.rec-room .bc-panel--page .bc-shift__sub {
@@ -1001,17 +1001,6 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
 .gf.rec-room .bc-panel--page .bc-shiftgrid__close > .bc-head__row > .bc-field .bc-field__in {
   width: 100%;
 }
-.gf.rec-room .bc-panel--page .bc-shiftgrid__close > .bc-head__row > [aria-label="Difference"] {
-  flex: 1 1 100%;
-  padding: 10px 14px;
-  border: 1px solid var(--bd);
-  border-radius: 10px;
-  background: var(--white);
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
 .gf.rec-room .bc-panel--page .bc-shiftgrid__close > .bc-head__row > .bc-err,
 .gf.rec-room .bc-panel--page .bc-shiftgrid__close > .bc-head__row > .bc-warn {
   flex: 1 1 100%;
@@ -1021,28 +1010,28 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   margin-left: auto;
   padding: 0 18px;
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-notes {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-notes {
   padding-top: 12px;
   border-top: 1px solid var(--bd);
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-notes > summary {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-notes > summary {
   font-size: 13px;
   color: var(--gini-d);
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-notes > summary:focus-visible {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-notes > summary:focus-visible {
   outline: 2px solid var(--gini);
   outline-offset: 2px;
   border-radius: 4px;
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-notes__grid {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-notes__grid {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-notes__grid .bc-field__in {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-notes__grid .bc-field__in {
   width: 100%;
 }
-.gf.rec-room .bc-panel--page .bc-card[aria-label="Shift"] .bc-pastday {
+.gf.rec-room .bc-panel--page .shc-matchcard .bc-pastday {
   padding: 10px 14px;
   border-radius: 10px;
   line-height: 1.45;

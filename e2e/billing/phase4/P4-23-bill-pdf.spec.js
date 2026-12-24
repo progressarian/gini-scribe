@@ -205,6 +205,7 @@ test.describe.serial("P4-23 bill PDF", () => {
     expect(paise(stored.claim_amount)).toBe(0);
     expect(totalOf(html, "Claimed From Payer (₹)")).toBeNull();
     expect(totalOf(html, "Paid Amount(₹)")).toBe(billPdf.amountText(paise(stored.paid_amount)));
+    expect(totalOf(html, "Mode of Payment")).toBe("Cash");
     expect(totalOf(html, "Round Off (₹)")).toBe(
       paise(stored.round_off) ? billPdf.signedAmountText(paise(stored.round_off)) : null,
     );
@@ -603,5 +604,41 @@ test.describe.serial("P4-23 bill PDF", () => {
     expect(last).toContain("NET PAYABLE AMOUNT");
     expect(last).toContain("AUTHORIZED SIGNATORY");
     expect(pages.slice(0, -1).join(" ")).not.toContain("BILLED AMOUNT");
+  });
+
+  test("the bill prints how it was paid, split by mode when there is more than one", async () => {
+    const visit = await extraVisit(ids, "Modes");
+    const id = await billOn(visit.visit, [ids.dressing, ids.brace]);
+    expect(await htmlFor(id)).not.toContain("Mode of Payment");
+    const draft = await bills.readBill(id, db);
+    const due = draft.totals.payable;
+    await takings.takePayments(
+      id,
+      {
+        version: draft.version,
+        payments: [
+          { mode: "cash", amount: 100 },
+          { mode: "upi", amount: (due - 10000) / 100, upi_app: "bharatpe", reference: "UPI123" },
+        ],
+      },
+      desk,
+      db,
+    );
+    const html = await htmlFor(id);
+    expect(html).toContain("Mode of Payment");
+    expect(html).toContain("Cash 100.00");
+    expect(html).toContain(`UPI ${billPdf.amountText(due - 10000)}`);
+
+    await query(
+      `UPDATE payments SET mode = 'healthray', paid_via = 'card', upi_app = NULL, shift_id = NULL
+        WHERE bill_id = $1 AND mode = 'upi'`,
+      [id],
+    );
+    const viaHealthray = await htmlFor(id);
+    expect(viaHealthray).toContain(`Card ${billPdf.amountText(due - 10000)}`);
+    expect(totalOf(viaHealthray, "Paid in HealthRay (₹)")).toBe(billPdf.amountText(due - 10000));
+
+    await query(`UPDATE payments SET paid_via = NULL WHERE bill_id = $1`, [id]);
+    expect(totalOf(await htmlFor(id), "Mode of Payment")).toBe("Cash 100.00");
   });
 });

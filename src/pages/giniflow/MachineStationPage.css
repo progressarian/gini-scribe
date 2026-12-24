@@ -422,14 +422,6 @@
 .cx-panel {
   margin-top: 16px;
 }
-.cx-panel .pc-r {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  max-width: 220px;
-  text-align: right;
-}
 .cx-confirm {
   display: grid;
   gap: 8px;
@@ -945,10 +937,6 @@ body:has(.gf.mroom) {
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink2);
-}
-.gf.mroom .cx-panel .pc-meta,
-.gf.mroom .cx-panel .pc-tests {
-  font-size: 12px;
 }
 
 @media (max-width: 1000px) {

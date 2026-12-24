@@ -6,8 +6,8 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
-const { addStep, getJourney, removeStep } =
-  await import("../../server/services/giniflow/journey.js");
+const { addStep, getJourney } = await import("../../server/services/giniflow/journey.js");
+const { removeStep } = await import("../../server/services/giniflow/journeyEdit.js");
 
 const tag = newTag();
 let ids;

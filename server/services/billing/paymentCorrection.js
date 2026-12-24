@@ -3,7 +3,13 @@ import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions.js";
 import { HEALTHRAY_MODE } from "../../../shared/billingVocab.js";
 import { paise } from "../../../shared/labPayment.js";
 import { writeAudit } from "./audit.js";
-import { DRAWER_MODE, refreshClosedDrawer, shiftHoldingPayment, TAKE_MODES } from "./cashShifts.js";
+import {
+  COUNTED_MODES,
+  DRAWER_MODE,
+  refreshClosedDrawer,
+  shiftHoldingPayment,
+  TAKE_MODES,
+} from "./cashShifts.js";
 import { auditFields } from "./common.js";
 import { cleanPaidMode } from "./paymentMode.js";
 import { renumberReceipt } from "./receiptNumber.js";
@@ -111,8 +117,10 @@ export async function correctPaymentMode(paymentId, input, ctx, db = pool) {
       },
       ...auditFields(ctx),
     });
-    const drawerMoved = before.mode === DRAWER_MODE || wanted.mode === DRAWER_MODE;
-    if (drawerMoved && before.shift_id) await refreshClosedDrawer(client, before.shift_id, ctx);
+    const countMoved =
+      before.mode !== wanted.mode &&
+      [before.mode, wanted.mode].some((mode) => COUNTED_MODES.includes(mode));
+    if (countMoved && before.shift_id) await refreshClosedDrawer(client, before.shift_id, ctx);
     return { ...updated[0], amount: paise(updated[0].amount) };
   }, db);
 }

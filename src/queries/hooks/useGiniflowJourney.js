@@ -101,3 +101,15 @@ export function useConsultChoice() {
     },
   });
 }
+
+export function useChangeVisitType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ visitId, visitTypeId }) =>
+      (await api.put(`/api/giniflow/journey/${visitId}/visit-type`, { visitTypeId })).data,
+    onSuccess: (journey, { visitId }) => {
+      queryClient.setQueryData(["giniflow", "journey", visitId], journey);
+      invalidate(queryClient);
+    },
+  });
+}

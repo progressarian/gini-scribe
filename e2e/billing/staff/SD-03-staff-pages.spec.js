@@ -135,7 +135,7 @@ test.describe.serial("SD-03 staff & shifts pages", () => {
     await expect(page.getByText("Not counted").first()).toBeVisible();
     await expect(page.getByRole("form", { name: "Close this shift" })).toHaveCount(0);
     const url = page.url();
-    await page.getByRole("button", { name: "Print handover slip" }).click();
+    await page.getByRole("button", { name: "Print slip" }).click();
     const slip = page.getByRole("dialog", { name: "Handover slip" });
     await expect(slip.getByRole("heading", { name: "Cash handover — shift closed" })).toBeVisible();
     await expect(slip).toContainText("Not counted");
@@ -204,7 +204,7 @@ test.describe.serial("SD-03 staff & shifts pages", () => {
       `?range=custom&from=${ids.day}&to=${ids.day}&staff=${USERS.reception.id}`,
     );
     const saved = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download Excel" }).click();
+    await page.getByRole("button", { name: "Excel", exact: true }).click();
     const file = await saved;
     expect(file.suggestedFilename()).toBe(`staff-and-shifts-${ids.day}-to-${ids.day}.xlsx`);
     const book = new ExcelJS.Workbook();
@@ -238,7 +238,7 @@ test.describe.serial("SD-03 staff & shifts pages", () => {
     await loginAs(page, "reception_admin");
     await page.goto(`/billing/staff?range=custom&from=2026-13-45&to=${ids.day}`);
     await expect(page.getByRole("alert")).toContainText("Choose a valid start date.");
-    await expect(page.getByRole("button", { name: "Download Excel" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Excel", exact: true })).toBeDisabled();
     await page.goto(`/billing/staff?range=custom&from=${ids.day}&to=2999-01-01`);
     await expect(page.getByRole("alert")).toContainText("The end date can't be after today.");
     await gotoReady(page, `/billing/staff/shifts/${shift.id}?page=999&show=nonsense`, () =>

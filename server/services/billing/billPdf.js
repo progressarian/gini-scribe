@@ -395,6 +395,14 @@ const VISIT_SQL = `
            WHERE p.bill_id = $1 AND p.direction = 'in' AND p.mode = '${PREPAID_MODE}') AS prepaid_paid,
          (SELECT o.bill_date::text FROM bills o WHERE o.id = $3) AS original_bill_date`;
 
+const PAID_MODES_SQL = `
+  SELECT COALESCE(p.paid_via, p.mode) AS mode, SUM(p.amount) AS amount
+    FROM payments p
+   WHERE p.bill_id = $1 AND p.direction = 'in'
+     AND COALESCE(p.paid_via, p.mode) NOT IN ('${HEALTHRAY_MODE}', '${PREPAID_MODE}')
+   GROUP BY 1
+   ORDER BY MIN(p.received_at), 1`;
+
 export async function letterhead() {
   const [footer, logo] = await Promise.all([getPrescriptionFooter(), getPrescriptionLogo()]);
   return {
@@ -414,15 +422,17 @@ const issuedOf = (row) =>
 
 export async function billView(billId, db = pool) {
   const bill = await readBill(billId, db);
-  const [settings, patients, categories, taxes, marks, issued, visits] = await Promise.all([
-    getSettings(db),
-    db.query(PATIENT_SQL, [bill.patient_id]),
-    bill.category ? db.query(CATEGORY_SQL, [bill.category]) : Promise.resolve({ rows: [] }),
-    db.query(`SELECT id, sac_hsn, tax_rate_pct FROM bill_lines WHERE bill_id = $1`, [bill.id]),
-    letterhead(),
-    db.query(`SELECT to_jsonb(b) AS row FROM bills b WHERE b.id = $1`, [bill.id]),
-    db.query(VISIT_SQL, [bill.id, bill.visit_id, bill.original_bill_id ?? null]),
-  ]);
+  const [settings, patients, categories, taxes, marks, issued, visits, paidModes] =
+    await Promise.all([
+      getSettings(db),
+      db.query(PATIENT_SQL, [bill.patient_id]),
+      bill.category ? db.query(CATEGORY_SQL, [bill.category]) : Promise.resolve({ rows: [] }),
+      db.query(`SELECT id, sac_hsn, tax_rate_pct FROM bill_lines WHERE bill_id = $1`, [bill.id]),
+      letterhead(),
+      db.query(`SELECT to_jsonb(b) AS row FROM bills b WHERE b.id = $1`, [bill.id]),
+      db.query(VISIT_SQL, [bill.id, bill.visit_id, bill.original_bill_id ?? null]),
+      db.query(PAID_MODES_SQL, [bill.id]),
+    ]);
   const byLine = new Map(taxes.rows.map((row) => [row.id, row]));
   const visit = visits.rows[0] ?? {};
   const membership = bill.membership_card_id
@@ -460,6 +470,10 @@ export async function billView(billId, db = pool) {
     credited: Math.round(Number(visit.credited ?? 0) * 100),
     healthray_paid: Math.round(Number(visit.healthray_paid ?? 0) * 100),
     prepaid_paid: Math.round(Number(visit.prepaid_paid ?? 0) * 100),
+    paid_modes: paidModes.rows.map((row) => ({
+      mode: row.mode,
+      amount: Math.round(Number(row.amount) * 100),
+    })),
     membership: membership ?? null,
     hospital: marks.hospital,
     logo: marks.logo,
@@ -703,6 +717,18 @@ function creditTotalsHtml(view, gst) {
   return totalsTableHtml(rows);
 }
 
+function paidModesHtml(view) {
+  const modes = (view.paid_modes ?? []).filter((paid) => paid.amount > 0);
+  const coversAll = modes.length === 1 && modes[0].amount === view.bill.totals.paid;
+  return modes
+    .map((paid) =>
+      escapeHtml(
+        coversAll ? modeText(paid.mode) : `${modeText(paid.mode)} ${amountText(paid.amount)}`,
+      ),
+    )
+    .join("<br>");
+}
+
 function totalsHtml(view, gst) {
   const { bill } = view;
   if (isCreditNote(bill)) return creditTotalsHtml(view, gst);
@@ -720,6 +746,8 @@ function totalsHtml(view, gst) {
     ["Total Payable Amount (₹)", amountText(bill.totals.payable)],
     ["Paid Amount(₹)", amountText(bill.totals.paid)],
   );
+  const paidModes = paidModesHtml(view);
+  if (paidModes) rows.push(["Mode of Payment", paidModes]);
   if ((view.healthray_paid ?? 0) > 0) {
     rows.push([`${modeText(HEALTHRAY_MODE)} (₹)`, amountText(view.healthray_paid)]);
   }

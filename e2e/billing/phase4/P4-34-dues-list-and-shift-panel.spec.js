@@ -180,12 +180,12 @@ test.describe.serial("P4-34 dues list and shift panel", () => {
     );
 
     await shiftPanel(page).getByLabel("Counted cash").fill(String(counted));
-    await expect(shiftPanel(page).getByText(`Difference ${rupees(50)}`)).toBeVisible();
+    await expect(shiftPanel(page).getByText(`${rupees(50)} over`)).toBeVisible();
     await shiftPanel(page).getByRole("button", { name: "Close shift" }).click();
     await page.getByRole("button", { name: "Close the shift" }).click();
 
     await expect(shiftPanel(page).getByText("Shift closed", { exact: false })).toContainText(
-      `difference ${rupees(50)}`,
+      `${rupees(50)} over`,
     );
 
     const { rows } = await query(

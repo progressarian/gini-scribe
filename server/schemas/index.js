@@ -1160,6 +1160,10 @@ export const giniflowJourneyOrderSchema = z.object({
   stepIds: z.array(z.string().uuid()).min(1).max(40),
 });
 
+export const giniflowVisitTypeSchema = z.object({
+  visitTypeId: z.string().trim().min(1).max(60),
+});
+
 export const giniflowConsultChoiceSchema = z.object({
   choice: z.enum(
     DESK_CONSULT_CHOICES.map((c) => c.value),

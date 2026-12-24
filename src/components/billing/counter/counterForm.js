@@ -93,6 +93,8 @@ const isNoteCount = (value) =>
 export const SHIFT_FORM = {
   opening: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
   counted: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
+  card: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
+  upi: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
   notes: { blank: {}, valid: isNoteCount },
   note: text(280),
 };
