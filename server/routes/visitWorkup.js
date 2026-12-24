@@ -23,7 +23,9 @@ router.get(
   "/visit/:patientId/workup",
   requireCapability(CAP.PATIENT_CHART),
   validateQuery(newPatientWorkupQuerySchema),
-  route("Load workup", (req, pid) => getWorkup(pid, req.query.appointment_id)),
+  route("Load workup", (req, pid) =>
+    getWorkup(pid, { appointmentId: req.query.appointment_id, visitId: req.query.visit_id }),
+  ),
 );
 
 router.put(

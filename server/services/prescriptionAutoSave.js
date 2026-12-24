@@ -115,6 +115,28 @@ export async function todaysAppointmentId(pid) {
   return rows[0]?.id ?? null;
 }
 
+async function todaysFloorVisitId(pid) {
+  const { rows } = await pool.query(
+    `SELECT id FROM giniflow_visits
+      WHERE patient_id = $1 AND merged_into_visit_id IS NULL
+        AND visit_date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+      LIMIT 1`,
+    [pid],
+  );
+  return rows[0]?.id ?? null;
+}
+
+async function rxWorkup(pid, { givenAppointmentId, appointmentId, visitId }) {
+  if (!pid) return null;
+  if (givenAppointmentId)
+    return workupForPrint({ appointmentId: givenAppointmentId, visitId }, pid);
+  const floorVisitId = visitId || (await todaysFloorVisitId(pid));
+  return (
+    (await workupForPrint({ visitId: floorVisitId }, pid)) ||
+    (await workupForPrint({ appointmentId }, pid))
+  );
+}
+
 export async function withAppointmentRxContext(
   pid,
   givenAppointmentId,
@@ -126,7 +148,7 @@ export async function withAppointmentRxContext(
     visitId
       ? rxDoctorForVisit(visitId, givenAppointmentId, pid)
       : rxDoctorForAppointment(appointmentId, pid),
-    appointmentId ? workupForPrint(appointmentId, pid) : null,
+    rxWorkup(pid, { givenAppointmentId, appointmentId, visitId }),
   ]);
   return { ...data, ...(doctor && { doctor }), workup };
 }

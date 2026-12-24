@@ -4,6 +4,7 @@ import compression from "compression";
 import path from "path";
 import { fileURLToPath } from "url";
 
+import { jsonBody } from "./middleware/jsonBody.js";
 import { authMiddleware, requireAuth } from "./middleware/auth.js";
 import { patientScope } from "./middleware/patientScope.js";
 import { recordPatientAccess } from "./middleware/recordAccess.js";
@@ -168,7 +169,7 @@ app.use((req, res, next) => {
       (p.endsWith("/scanned-reports") || p.endsWith("/deposit/consent")));
 
   const limit = isLarge ? "50mb" : isStationReport ? "7mb" : isMedium ? "5mb" : "1mb";
-  express.json({ limit })(req, res, next);
+  jsonBody({ limit })(req, res, next);
 });
 
 const BODY_ERRORS = {

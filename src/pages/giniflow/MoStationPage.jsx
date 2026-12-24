@@ -1750,6 +1750,7 @@ export default function MoStationPage() {
                       <VisitNewPatientWorkup
                         patientId={patient.patientId}
                         appointmentId={patient.appointmentId}
+                        visitId={activeId}
                         mode="auto"
                         variant="station"
                       />

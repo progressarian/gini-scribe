@@ -395,6 +395,7 @@ const allergyReady = (a) => !!a?.status && (a.status !== "known" || !!a.note?.tr
 function WorkupForm({
   patientId,
   appointmentId,
+  visitId,
   initial,
   initialAllergy,
   rxDone,
@@ -420,7 +421,7 @@ function WorkupForm({
   const draftRef = useRef(draft);
   const inFlight = useRef(false);
   const again = useRef(false);
-  const save = useSaveNewPatientWorkup(patientId, appointmentId);
+  const save = useSaveNewPatientWorkup(patientId, appointmentId, visitId);
   const locked = status.kind === "locked" || status.kind === "stale";
 
   const flush = useCallback(async () => {
@@ -550,9 +551,10 @@ function CorrectableWorkup({ patientId, workup, allergy, onReload }) {
       </div>
       {editing ? (
         <WorkupForm
-          key={`${workup.appointment_id}-${formKey}`}
+          key={`${workup.id}-${formKey}`}
           patientId={patientId}
           appointmentId={workup.appointment_id}
+          visitId={workup.visit_id}
           initial={workup}
           initialAllergy={allergy}
           onReload={reload}
@@ -593,12 +595,13 @@ function Shell({ station, id, title, meta, children }) {
 const VisitNewPatientWorkup = memo(function VisitNewPatientWorkup({
   patientId,
   appointmentId,
+  visitId = null,
   mode = "visit",
   rxDone = false,
   variant = "visit",
 }) {
   const station = variant === "station";
-  const query = useNewPatientWorkup(patientId, appointmentId);
+  const query = useNewPatientWorkup(patientId, appointmentId, visitId);
   const [formKey, setFormKey] = useState(0);
   const data = query.data;
 
@@ -655,9 +658,10 @@ const VisitNewPatientWorkup = memo(function VisitNewPatientWorkup({
     },
     data.editable ? (
       <WorkupForm
-        key={`${appointmentId}-${formKey}`}
+        key={`${visitId || appointmentId}-${formKey}`}
         patientId={patientId}
         appointmentId={appointmentId}
+        visitId={visitId}
         initial={data.workup}
         initialAllergy={data.allergy}
         rxDone={rxDone}
