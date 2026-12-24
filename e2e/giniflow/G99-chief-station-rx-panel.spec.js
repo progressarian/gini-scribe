@@ -108,8 +108,8 @@ test.describe
       page.getByText(`P4 ChiefRx ${tag}`).first(),
     );
     await page.getByText(`P4 ChiefRx ${tag}`).first().click();
-    await expect(page.getByRole("region", { name: "📝 Visit summary" })).toContainText(SUMMARY);
-    const panel = page.getByRole("region", { name: "📊 Vitals & biomarkers table" });
+    await expect(page.getByRole("region", { name: "Visit summary" })).toContainText(SUMMARY);
+    const panel = page.getByRole("region", { name: "Vitals & biomarkers table" });
     const weight = panel.getByRole("textbox", { name: "Today's Weight" });
     await expect(weight).toBeEnabled();
     await weight.fill("80");

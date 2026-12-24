@@ -73,7 +73,7 @@ test.describe.serial("G139 the consultant edits medicines straight after finaliz
     page,
   }) => {
     await loginAs(page, "banshali");
-    const open = () => page.getByRole("button", { name: "Finalize →" });
+    const open = () => page.getByRole("button", { name: "Finalize", exact: true });
     await gotoReady(page, url(), open);
     await open().click();
     await page.getByRole("button", { name: "Yes — finalize" }).click();
@@ -81,11 +81,11 @@ test.describe.serial("G139 the consultant edits medicines straight after finaliz
     const bar = page.getByRole("region", { name: "Finalized prescription" });
     await expect(bar).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/giniflow/station/doctor/${made.visit}$`));
-    await expect(bar.getByRole("button", { name: "✎ Edit medicines" })).toBeInViewport();
+    await expect(bar.getByRole("button", { name: "Edit medicines" })).toBeInViewport();
     await expect(page.locator("#s-rx")).toContainText("Medicines on the patient's chart");
     await expect(page.locator("#s-rx")).toContainText(TELMA);
     await page.locator("#s-certificate").scrollIntoViewIfNeeded();
-    await expect(bar.getByRole("button", { name: "✎ Edit medicines" })).toBeInViewport();
+    await expect(bar.getByRole("button", { name: "Edit medicines" })).toBeInViewport();
   });
 
   test("2. on screen: edit, save, and the new prescription opens for printing", async ({
@@ -99,14 +99,14 @@ test.describe.serial("G139 the consultant edits medicines straight after finaliz
       }),
     );
     await loginAs(page, "banshali");
-    const edit = () => page.getByRole("button", { name: "✎ Edit medicines" });
+    const edit = () => page.getByRole("button", { name: "Edit medicines" });
     await gotoReady(page, url(), edit);
     await edit().click();
-    await expect(page.getByText("✎ Editing after finalize")).toBeInViewport();
+    await expect(page.getByText("Editing after finalize")).toBeInViewport();
     await expect(
       page.locator("#s-rx").getByRole("button", { name: "+ Add medicine" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Save changes →" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
     await page
       .getByRole("alertdialog", { name: "Save prescription changes" })
       .getByRole("button", { name: "Save changes" })
@@ -182,7 +182,7 @@ test.describe.serial("G139 the consultant edits medicines straight after finaliz
     await query(`UPDATE patients SET is_blocked = false WHERE id = $1`, [made.patient]);
 
     await loginAs(page, "banshali");
-    const box = () => page.getByRole("searchbox", { name: "Search today's patients" });
+    const box = () => page.getByRole("textbox", { name: "Search patients today" });
     await gotoReady(page, "/giniflow/station/doctor", box);
     await box().fill(`Stay ${tag}`);
     const results = page.getByRole("region", { name: /Earlier prescriptions/ });

@@ -1,3 +1,5 @@
+import { TriangleAlert } from "lucide-react";
+import Ico from "./Ico";
 export const todayLabel = (today) =>
   today ? (today.billedOn ? `Billed today · ${today.billedOn}` : "Ordered today") : null;
 
@@ -15,8 +17,8 @@ export default function RepeatOrderWarning({ names, catalog, urgency }) {
   return (
     <div className="tst-repeat" role="status">
       <strong>
-        ⚠ {repeats.length} of the selected {repeats.length === 1 ? "test was" : "tests were"}{" "}
-        already done today
+        <Ico as={TriangleAlert} size={13} /> {repeats.length} of the selected{" "}
+        {repeats.length === 1 ? "test was" : "tests were"} already done today
       </strong>
       <ul>
         {repeats.map((test) => (

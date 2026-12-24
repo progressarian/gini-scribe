@@ -22,6 +22,7 @@ import { cleanNote } from "../utils/cleanNote.js";
 import { CAPABILITIES as CAP, hasAnyCapability } from "../../shared/permissions";
 import { PAGE_CAPABILITIES } from "../config/routes";
 import BlockedBadge from "../components/ui/BlockedBadge";
+import PatientConsentPanel from "../components/patient/PatientConsentPanel.jsx";
 import { usePatientBlock } from "../queries/hooks/usePatientBlocks";
 
 const today = () => new Date().toISOString().split("T")[0];
@@ -51,7 +52,6 @@ const findLab = (labs, name) =>
 // grid can never offer a page that immediately bounces back to Home.
 const GO_TO = [
   { path: "/quick", icon: "⚡", label: "Quick Dictation", color: "#dc2626", bg: "#fef2f2" },
-  { path: "/patient", icon: "👤", label: "Patient Details", color: "#1e40af", bg: "#eff6ff" },
   { path: "/mo", icon: "🎤", label: "MO Entry", color: "#ea580c", bg: "#fff7ed" },
   { path: "/consultant", icon: "👨‍⚕️", label: "Consultant", color: "#0d9488", bg: "#f0fdfa" },
   { path: "/plan", icon: "📄", label: "Plan / Print", color: "#1e293b", bg: "#f1f5f9" },
@@ -163,11 +163,12 @@ export default function DashboardPage() {
             </div>
             {patient.phone && <div className="dashboard__patient-phone">📱 {patient.phone}</div>}
           </div>
-          <button onClick={navClick("/patient")} className="dashboard__edit-btn">
-            ✏️ Edit
-          </button>
         </div>
       </div>
+
+      {dbPatientId && (
+        <PatientConsentPanel patientId={dbPatientId} name={patient.name} fileNo={patient.fileNo} />
+      )}
 
       {/* ═══ PATIENT BRIEF (v2 style) ═══ */}
       {/* Clinical record: biomarkers, conditions, labs, medications, documents. */}

@@ -1,3 +1,5 @@
+import { Eye } from "lucide-react";
+import Ico from "./Ico";
 import { useEffect, useState } from "react";
 import PdfViewerModal from "../visit/PdfViewerModal";
 import { fetchRxPreview } from "../../queries/hooks/useGiniflowMo";
@@ -41,7 +43,7 @@ export default function RxPreviewButton({
   return (
     <>
       <button type="button" className={className} disabled={disabled || loading} onClick={open}>
-        {loading ? "Preparing preview…" : "👁 Preview prescription"}
+        <Ico as={Eye} /> {loading ? "Preparing preview…" : "Preview prescription"}
       </button>
       {preview && (
         <PdfViewerModal

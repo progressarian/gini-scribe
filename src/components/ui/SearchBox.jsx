@@ -8,6 +8,7 @@ export default function SearchBox({
   placeholder,
   label = "Search",
   alwaysOpen = false,
+  autoFocus = false,
 }) {
   const [toggled, setOpen] = useState(false);
   const open = alwaysOpen || toggled;
@@ -36,6 +37,7 @@ export default function SearchBox({
       <Search className="sbox__icon" size={15} aria-hidden="true" />
       <input
         ref={inputRef}
+        autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={() => !value && setOpen(false)}

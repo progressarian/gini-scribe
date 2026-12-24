@@ -1,0 +1,63 @@
+.qbook {
+  --fre: var(--red);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid var(--bd);
+}
+
+.qbook__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.qbook__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.qbook .plf__input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.qbook__error,
+.qbook .form-field__error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+.qbook__foot,
+.qbook__types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qbook__foot {
+  justify-content: space-between;
+}
+
+.gf .qbook .st-btn {
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.gf .qbook__types .st-btn[aria-pressed="true"] {
+  border-color: var(--gini);
+  background: var(--gini-l);
+  color: var(--gini-d);
+}
+
+@media (max-width: 800px) {
+  .qbook__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

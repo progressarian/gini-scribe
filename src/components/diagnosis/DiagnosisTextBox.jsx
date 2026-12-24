@@ -37,7 +37,7 @@ export default function DiagnosisTextBox({ editor, editable = false, onToast }) 
   const canWrite = editable && data.ready && hasCapability(me, CAPABILITIES.CLINICAL_WRITE);
   const save = async () => {
     try {
-      if (await editor.save()) onToast?.("✓ Diagnoses saved");
+      if (await editor.save()) onToast?.("Diagnoses saved");
     } catch (e) {
       onToast?.(e.message);
     }

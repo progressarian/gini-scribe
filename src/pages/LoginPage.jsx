@@ -78,14 +78,13 @@ export default function LoginPage() {
   }, [fetchDoctorsList]);
 
   // Land each role on a page it can actually open under the capability matrix.
-  // ("/" and "/find" need no capability, so home is always a safe fallback —
-  // notably nurse no longer goes to /lab-portal, which it can't access.)
+  // ("/" and "/find" need no capability, so home is always a safe fallback.)
   const ROLE_LANDING = {
-    lab: "/lab-portal",
-    tech: "/lab-portal",
-    reception: "/opd",
-    reception_admin: "/opd",
-    coordinator: "/opd",
+    lab: "/giniflow/station/lab",
+    tech: "/giniflow/station/lab",
+    reception: "/giniflow/station/reception",
+    reception_admin: "/giniflow/station/reception",
+    coordinator: "/giniflow/manager",
     pharmacy: "/giniflow/station/pharmacy",
     pharmacy_admin: "/pharmacy/stock",
     rx: "/giniflow/station/rx",

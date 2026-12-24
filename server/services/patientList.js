@@ -6,6 +6,7 @@ import { consultationStaffSql, resolveStaffFilter } from "./staffFilter.js";
 const AGE_SQL = `COALESCE(
   CASE WHEN p.dob IS NOT NULL THEN date_part('year', age(p.dob))::int END, p.age)`;
 const REGISTERED_SQL = `(p.created_at AT TIME ZONE 'Asia/Kolkata')::date`;
+const FILE_NUMBER_SQL = `substring(p.file_no from '[0-9]+')::numeric`;
 const NAME_SQL = `regexp_replace(lower(btrim(p.name)),
   '^(mr|mrs|ms|miss|master|baby|dr|smt)(\\.\\s*|\\s+)', '')`;
 const VISIT_COUNT_SQL = `(SELECT COUNT(*) FROM consultations c WHERE c.patient_id = p.id)`;
@@ -19,8 +20,8 @@ const SORT_SQL = {
   age_desc: "current_age DESC NULLS LAST, p.id DESC",
   visits_desc: "visit_count DESC, p.id DESC",
   visits_asc: "visit_count ASC, p.id",
-  registered_desc: "p.created_at DESC NULLS LAST, p.id DESC",
-  registered_asc: "p.created_at ASC NULLS LAST, p.id",
+  registered_desc: `${REGISTERED_SQL} DESC NULLS LAST, ${FILE_NUMBER_SQL} DESC NULLS LAST, p.id DESC`,
+  registered_asc: `${REGISTERED_SQL} ASC NULLS LAST, ${FILE_NUMBER_SQL} ASC NULLS LAST, p.id`,
 };
 
 const PERIOD_SQL = {

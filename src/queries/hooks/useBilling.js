@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api, { API_URL } from "../../services/api";
-import { billingKeys } from "./useBillingMaster";
+import { billingKeys, fileNameOf, readBlobError } from "./useBillingMaster";
 import { pollInterval } from "./giniflowPolling";
 
 const DESK = "/api/billing";
@@ -685,6 +685,21 @@ export function useShiftCollections(filters, { enabled = true } = {}) {
     placeholderData: (previous) => previous,
     refetchInterval: COLLECTIONS_REFRESH_MS,
     refetchIntervalInBackground: false,
+  });
+}
+
+export function useShiftCollectionsExport() {
+  return useMutation({
+    mutationFn: async (filters) => {
+      const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+      const response = await api
+        .get(`${DESK}/shifts/collections/export`, { params, responseType: "blob" })
+        .catch(readBlobError);
+      return {
+        blob: response.data,
+        fileName: fileNameOf(response.headers, `collections-${params.from}-to-${params.to}.xlsx`),
+      };
+    },
   });
 }
 

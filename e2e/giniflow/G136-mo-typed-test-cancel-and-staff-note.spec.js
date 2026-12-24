@@ -52,11 +52,12 @@ test.describe.serial("G136 typed tests order, cancel with a reason, staff-only n
     );
     await page.getByText(`P4 TypedTest ${tag}`).first().click();
 
-    const section = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const section = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     await section.getByRole("searchbox", { name: "Search tests" }).fill(typed);
-    await section.getByRole("button", { name: "+ Add for this patient" }).click();
+    await section.getByRole("button", { name: "Add for this patient" }).click();
     await section.getByRole("textbox", { name: "Staff note (optional)" }).fill(note);
-    await section.getByRole("button", { name: "Confirm →" }).click();
+    await section.getByRole("button", { name: "Confirm", exact: true }).click();
+    await page.getByRole("button", { name: /^Order for / }).click();
 
     await expect.poll(async () => (await ordered()).map((t) => t.test_name)).toEqual([typed]);
     expect((await ordered())[0].internal_note).toBe(note);

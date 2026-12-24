@@ -1,3 +1,17 @@
+import {
+  BellRing,
+  CalendarDays,
+  Clock,
+  Hospital,
+  Moon,
+  NotebookText,
+  Sunrise,
+  Sunset,
+  Utensils,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import { plainLabel } from "../../../components/giniflow/lab/labDisplay";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 import api from "../../../services/api";
 import { useMedicineCard } from "../../../queries/hooks/useGiniflowPrescription";
@@ -21,6 +35,17 @@ const pillClass = (m) => {
   if (m.changeType === "changed") return "mcp-b";
   if (m.stock?.out) return "mcp-out";
   return "mcp-p";
+};
+
+const SLOT_ICONS = {
+  fasting: Sunrise,
+  evening: Sunset,
+  bedtime: Moon,
+  any_time: Clock,
+  unslotted: Clock,
+  weekly: CalendarDays,
+  fortnightly: CalendarDays,
+  sos: BellRing,
 };
 
 export default function MedCardSection({ visitId, onToast }) {
@@ -52,7 +77,7 @@ export default function MedCardSection({ visitId, onToast }) {
   return (
     <section className="csec" id="s-medcard">
       <div className="cs-head">
-        <h2>🗒 Medicine card</h2>
+        <SectionTitle icon={NotebookText}>Medicine card</SectionTitle>
         <span className="cs-sub">
           {data
             ? `${data.counts.gini} Gini · ${data.counts.external} from other doctors`
@@ -95,7 +120,9 @@ export default function MedCardSection({ visitId, onToast }) {
           {(data?.groups || []).map((g) => (
             <div className="mc-row" key={g.key}>
               <div className="mc-time">
-                <div className="mc-tl">{g.label}</div>
+                <div className="mc-tl">
+                  <Ico as={SLOT_ICONS[g.key] || Utensils} size={13} /> {plainLabel(g.label)}
+                </div>
                 {g.timeLabel && <div className="mc-ts">{g.timeLabel}</div>}
               </div>
               <div className="mc-pills">
@@ -111,7 +138,7 @@ export default function MedCardSection({ visitId, onToast }) {
                     )}
                     <span className="pnote">
                       {[m.dose, m.frequency].filter(Boolean).join(" · ")}
-                      {m.stock?.out ? " · ✗ out of stock" : m.stock?.low ? " · ⚠ low stock" : ""}
+                      {m.stock?.out ? " · out of stock" : m.stock?.low ? " · low stock" : ""}
                     </span>
                   </div>
                 ))}
@@ -130,7 +157,9 @@ export default function MedCardSection({ visitId, onToast }) {
       )}
       {data?.counts?.external > 0 && (
         <div className="mc-legend">
-          <span className="mc-legend-ico">🏥</span>
+          <span className="mc-legend-ico">
+            <Ico as={Hospital} size={14} />
+          </span>
           <span>
             Medicines tagged <span className="mc-tag mc-extt">Ext</span> are from other doctors —
             shown for reference, not dispensed by the Gini pharmacy.

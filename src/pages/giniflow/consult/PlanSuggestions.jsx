@@ -1,3 +1,5 @@
+import { Stethoscope } from "lucide-react";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 import { useDoctorSuggestions } from "../../../queries/hooks/useGiniflowDoctor";
 
@@ -166,7 +168,9 @@ export default function PlanSuggestions({ visitId, readOnly, deciding, onDecide 
   return (
     <section className="csec" aria-label="Chief Endocrinologist suggestions">
       <div className="cs-head">
-        <h2>🩺 Chief Endo suggested — advice &amp; care plan</h2>
+        <SectionTitle icon={Stethoscope}>
+          Chief Endo suggested — advice &amp; care plan
+        </SectionTitle>
         <span className="cs-sub">
           {pending.length
             ? `${pending.length} to decide before finishing · accepted text is added to your advice and care plan`

@@ -1,281 +1,72 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Stethoscope } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Repeat,
+  SearchX,
+  Stethoscope,
+  TriangleAlert,
+  User,
+  Users,
+} from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
-import SearchBox from "../../components/ui/SearchBox";
-import { useDoctorQueue, useStartConsult } from "../../queries/hooks/useGiniflowDoctor";
-import "../../styles/giniflow-station.css";
+import StationNotice from "../../components/giniflow/StationNotice";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
 } from "../../components/giniflow/StationDateFilter";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import DoctorQueueRow from "../../components/giniflow/doctor/DoctorQueueRow";
+import DoctorStatTiles from "../../components/giniflow/doctor/DoctorStatTiles";
+import DoctorVisitRow from "../../components/giniflow/doctor/DoctorVisitRow";
+import { DOCTOR_GROUPS } from "../../components/giniflow/doctor/doctorDisplay";
+import { longDay } from "../../components/billing/counter/CounterDate";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import SearchBox from "../../components/ui/SearchBox";
+import { useDoctorQueue, useStartConsult } from "../../queries/hooks/useGiniflowDoctor";
 import useStationDate from "../../hooks/useStationDate";
-import StabilityChip from "../../components/giniflow/StabilityChip";
-import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
-import StationNotice from "../../components/giniflow/StationNotice";
-import FullscreenButton from "../../components/giniflow/FullscreenButton";
-import useFullscreen from "../../hooks/useFullscreen";
+import { useTick } from "../../lib/giniflowTime";
 import useAuthStore from "../../stores/authStore";
-import { normalizeRole, ROLES } from "../../../shared/permissions";
+import { CAPABILITIES, hasCapability, normalizeRole, ROLES } from "../../../shared/permissions";
+import DoctorConsultPage from "./DoctorConsultPage";
 import EarlierPrescriptions from "./EarlierPrescriptions";
+import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
+import "./DoctorStationPage.css";
 
-// The consultant's day list — gini-doctor-v3.html.
-//
-// Design: docs/gini-flow/13-CONSULTANT-STATION-PLAN.md §4. Four groups, in the
-// order the consultant acts on them, and a waiting time on every card: this is
-// the floor's bottleneck queue, so the wait is the first thing it must say.
+const LIST_WIDTH = { min: 300, max: 560, initial: 370, key: "giniflow.doctor.listWidth" };
 
-const CATEGORY_BADGE = {
-  worse_out_of_range: { cls: "b-red", label: "🔴 HbA1c: Worse" },
-  worse_in_range: { cls: "b-amb", label: "🟠 HbA1c: Watch" },
-  getting_better: { cls: "b-amb", label: "🟡 HbA1c: Flag" },
-  in_control: { cls: "b-grn", label: "✅ HbA1c: In control" },
-  no_reports: { cls: "b-blu", label: "🔵 HbA1c: No reports" },
-};
-
-const PRIORITY_CHIP = {
-  urgent: { cls: "pri-urgent", label: "❗ Urgent" },
-  high: { cls: "pri-high", label: "⬆ High" },
-};
-
-const GROUPS = [
-  { key: "withMe", icon: "🟢", title: "With me now", sub: "in visit" },
-  // A colleague's patient who is in a room right now. Only ever populated on
-  // the All scope, and only because "With me now" must mean *me* — an admin
-  // with no patients was being shown one as theirs.
-  {
-    key: "withOtherDoctor",
-    icon: "👥",
-    title: "In consultation elsewhere",
-    sub: "another doctor's room",
-    readOnly: true,
-  },
-  { key: "resultsReady", icon: "⏳", title: "Results ready", sub: "waiting for me" },
-  { key: "pipeline", icon: "🔵", title: "In pipeline", sub: "not ready yet" },
-  { key: "done", icon: "✅", title: "Done today", sub: "" },
-  { key: "earlier", icon: "🗓️", title: "Earlier days", sub: "tests pending or new reports" },
+const SCOPES = [
+  { key: "mine", label: "My patients", icon: User },
+  { key: "all", label: "All", icon: Users },
 ];
 
-const HIDDEN_WHEN_EMPTY = ["done", "earlier"];
-
-const shortDay = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-
-const useTick = (intervalMs = 1000) => {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-};
-
-const minutesSince = (iso, now) =>
-  iso ? Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000)) : null;
-
-const budgetColour = (minutes, budget) => {
-  if (!budget) return "neutral";
-  const pct = (minutes / budget) * 100;
-  if (pct > 100) return "r";
-  if (pct >= 80) return "a";
-  return "g";
-};
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
-function StatTile({ value, label, sub, tone }) {
-  return (
-    <div className={`dstat${tone ? ` ds-${tone}` : ""}`}>
-      <div className="ds-val">{value}</div>
-      <div className="ds-lab">{label}</div>
-      {sub && <div className="ds-sub">{sub}</div>}
-    </div>
-  );
-}
-
-// A group heading that opens and closes its own section. A real button inside
-// the heading, so it keeps the heading semantics for a screen reader and states
-// whether the section is open.
-function SecondConsultCard({ consult, onOpen }) {
-  const href = `/visit?patient=${encodeURIComponent(consult.patientId)}&appt=${encodeURIComponent(consult.appointmentId)}`;
-  return (
-    <a
-      href={href}
-      className="dcard"
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        e.preventDefault();
-        onOpen(href);
-      }}
-    >
-      <div className="dc-time">{consult.appointmentTime || "—"}</div>
-      <div className="dc-av">{initials(consult.name)}</div>
-      <div className="dc-main">
-        <div className="dc-name">
-          {consult.name}
-          {consult.visitType && <span className="dc-visit">{consult.visitType}</span>}
-        </div>
-        <div className="dc-meta">
-          {consult.age}
-          {(consult.sex || "")[0] || ""} · {consult.fileNo || "—"}
-          {consult.floorDoctor ? ` · floor visit with ${consult.floorDoctor}` : ""}
-        </div>
-      </div>
-      <div className="dc-right">
-        <span className="dc-state">{consult.seen ? "Seen" : "Checked in"}</span>
-      </div>
-    </a>
-  );
-}
-
-function GroupHead({ icon, title, sub, count, open, onToggle, id }) {
-  return (
-    <h2 className="dg-head">
-      <button
-        type="button"
-        className="dg-toggle"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={onToggle}
-      >
-        <span className={`dg-chev${open ? " open" : ""}`} aria-hidden="true">
-          ▸
-        </span>
-        <span>{icon}</span> {title}
-        {sub && <span className="dg-sub">— {sub}</span>}
-        <span className="dg-count">{count}</span>
-      </button>
-    </h2>
-  );
-}
-
-function QueueCard({ card, now, group, onOpen, showConsultant }) {
-  const waited =
-    minutesSince(card.statusSince, card.pausedAt ? new Date(card.pausedAt) : now) ??
-    card.waitMinutes ??
-    0;
-  const tone =
-    group === "done" || card.pausedAt ? "neutral" : budgetColour(waited, card.waitBudget);
-  const earlier = !!card.visitDay;
-  const chip = PRIORITY_CHIP[card.priority];
-  const badge = CATEGORY_BADGE[card.category];
-  const missing = card.results.status === "missing" && !card.testsOptional;
-
-  // An anchor, not a button, because this navigates to a URL.
-  //
-  // A consultant reviewing two or three patients side by side had no way to do
-  // it: a button cannot be ctrl-clicked, middle-clicked, or right-clicked into
-  // a new tab, and the browser could not show the destination on hover. Making
-  // it a real link hands all of that back for free.
-  //
-  // A modified click is left entirely to the browser. That matters clinically:
-  // the plain click below claims the room, and opening three patients in three
-  // tabs must not claim three rooms — one consultant with four consultations at
-  // once is the exact fiction startConsult was written to prevent. Reading a
-  // patient in another tab records nothing, which is what reading ahead is.
-  return (
-    <a
-      href={`/giniflow/station/doctor/${card.visitId}`}
-      className={`dcard${chip ? ` ${chip.cls}` : ""}`}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        e.preventDefault();
-        onOpen(card);
-      }}
-    >
-      <div className="dc-time">
-        {earlier ? shortDay(card.visitDay) : card.appointmentTime || "—"}
-      </div>
-      <div className="dc-av">{initials(card.name)}</div>
-      <div className="dc-main">
-        <div className="dc-name">
-          {card.name}
-          {chip && <span className={`si-pri ${chip.cls}`}>{chip.label}</span>}
-          {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
-          <StabilityChip stability={card.stability} />
-          <RecentConsultChip recent={card.recentConsult} />
-          {!earlier && <span className="dc-visit">Visit {card.visitNumber ?? "—"}</span>}
-        </div>
-        <div className="dc-meta">
-          {card.age}
-          {(card.sex || "")[0] || ""} · {card.fileNo || "—"}
-          {card.sdName ? ` · SD ${card.sdName}` : ""}
-          {showConsultant && card.doctorName ? ` · ${card.doctorName}` : ""}
-        </div>
-
-        {/* The journey rail — the element that makes this a flow screen rather
-            than a list. Read from the event log, so a step that never happened
-            never shows a tick. */}
-        <div className="dc-rail">
-          {card.journey.map((step, i) => (
-            <span key={step.key} className={`dr-step dr-${step.state}`}>
-              {i > 0 && <span className="dr-sep">›</span>}
-              {step.label}
-              {step.state === "done" ? " ✓" : ""}
-            </span>
-          ))}
-        </div>
-
-        <div className="dc-bottom">
-          <span className={`dc-res dc-res-${card.results.status}`}>{card.results.label}</span>
-          {card.keyNumbers.map((k) => (
-            <span key={k.test} className="dc-num">
-              <strong>{k.value}</strong> {k.test}
-            </span>
-          ))}
-          {card.priorityReason && <span className="si-reason">❗ {card.priorityReason}</span>}
-        </div>
-      </div>
-      <div className="dc-right">
-        {!earlier && (
-          <span className={`si-tmr si-tmr-${tone}`}>
-            {card.pausedAt ? "⏸ on break" : `⏱ ${waited}m`}
-          </span>
-        )}
-        <span className="dc-state">
-          {group === "withMe"
-            ? "in room"
-            : group === "done" || earlier
-              ? card.statusLabel
-              : card.otherDoctor
-                ? card.otherDoctor
-                : missing
-                  ? "blocked"
-                  : "waiting"}
-        </span>
-      </div>
-    </a>
-  );
-}
+const secondConsultHref = (consult) =>
+  `/visit?patient=${encodeURIComponent(consult.patientId)}&appt=${encodeURIComponent(consult.appointmentId)}`;
 
 export default function DoctorStationPage() {
   const navigate = useNavigate();
-  const { ref: pageRef, fullscreen, toggle: toggleFullscreen } = useFullscreen();
+  const { visitId: activeId } = useParams();
+  const leaveRef = useRef(null);
+  const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
   const now = useTick();
   const doctor = useAuthStore((s) => s.currentDoctor);
   const rxMo = normalizeRole(doctor?.role) === ROLES.RX_MO;
+  const canOpenBoard = hasCapability(doctor, CAPABILITIES.GINIFLOW_BOARD);
   const [scope, setScope] = useState("mine");
+  const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [toast, setToast] = useState("");
-  // Done today is closed to begin with: it is a record of work finished, and on
-  // a full day it is the longest list on the screen — the two groups a
-  // consultant acts on should not start below fifty cards of history.
-  const [collapsed, setCollapsed] = useState(() => new Set(["done"]));
+  const [collapsed, setCollapsed] = useState(() => new Set());
   const toastTimer = useRef(null);
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
 
@@ -284,8 +75,10 @@ export default function DoctorStationPage() {
     return () => clearTimeout(id);
   }, [search]);
 
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
   const { date, setDate, today } = useStationDate();
-  const { data, isLoading } = useDoctorQueue({ date, scope, q: debounced });
+  const { data, isLoading, isError, refetch } = useDoctorQueue({ date, scope, q: debounced });
   const startConsult = useStartConsult();
 
   const showToast = (msg) => {
@@ -294,32 +87,89 @@ export default function DoctorStationPage() {
     toastTimer.current = setTimeout(() => setToast(""), 3500);
   };
 
-  const counts = data?.counts || {};
+  const term = debounced.trim();
+  const isShown = (key) => !!term || !collapsed.has(key);
   const groups = data?.groups || {};
-  const secondConsults = data?.secondConsults || [];
+  const secondConsults = (data?.secondConsults || []).filter(
+    (consult) => filter === "all" || (filter === "done" && consult.seen),
+  );
+  const nobodyMatches =
+    !!data &&
+    !!term &&
+    !secondConsults.length &&
+    DOCTOR_GROUPS.every((g) => (filter !== "all" && filter !== g.key) || !groups[g.key]?.length);
 
-  // Opening a queued patient claims the room; opening a finished or
-  // still-in-pipeline one is reading ahead, which is exactly what a consultant
-  // does between patients — so it must not move anybody's status.
+  const leaveConsult = (action) => (leaveRef.current ? leaveRef.current(action) : action());
+
+  const openVisit = (visitId) => {
+    if (visitId !== activeId) leaveConsult(() => navigate(`/giniflow/station/doctor/${visitId}`));
+  };
+
+  const startAndOpen = (card) => {
+    const href = `/giniflow/station/doctor/${card.visitId}`;
+    if (startConsult.isPending) return;
+    startConsult.mutate(card.visitId, {
+      onSuccess: () => navigate(href),
+      onError: (e) =>
+        showToast(e?.response?.data?.error || "Could not start — nothing was changed"),
+    });
+  };
+
   const open = (card, group) => {
-    if (group === "resultsReady") {
-      startConsult.mutate(card.visitId, {
-        onSuccess: () => navigate(`/giniflow/station/doctor/${card.visitId}`),
-        onError: (e) =>
-          showToast(e?.response?.data?.error || "Could not start — nothing was changed"),
-      });
-      return;
-    }
-    navigate(`/giniflow/station/doctor/${card.visitId}`);
+    if (group === "resultsReady") leaveConsult(() => startAndOpen(card));
+    else openVisit(card.visitId);
+  };
+
+  const renderGroup = (group) => {
+    const list = groups[group.key] || [];
+    const picked = filter === group.key;
+    if (filter !== "all" && !picked) return null;
+    if (!list.length && !picked && group.hideWhenEmpty) return null;
+    const isOpen = picked || (list.length > 0 && isShown(group.key));
+    return (
+      <LabSection
+        key={group.key}
+        icon={group.icon}
+        tone={group.key}
+        title={group.title}
+        detail={list.length || picked ? group.detail : group.empty}
+        count={list.length}
+        open={isOpen}
+        onToggle={list.length && !picked && !term ? () => toggleGroup(group.key) : null}
+      >
+        {list.length ? (
+          <ul className="pt-list">
+            {list.map((card) => (
+              <DoctorVisitRow
+                key={card.visitId}
+                card={card}
+                group={group.key}
+                now={now}
+                active={card.visitId === activeId}
+                onOpen={open}
+                showConsultant={rxMo}
+              />
+            ))}
+          </ul>
+        ) : (
+          <LabEmpty
+            icon={group.icon}
+            title={group.empty}
+            action={{ label: "Show all", onClick: () => setFilter("all") }}
+          />
+        )}
+      </LabSection>
+    );
   };
 
   return (
-    <div className={`gf${fullscreen ? " gf--full" : ""}`} ref={pageRef}>
+    <div className="gf lab-room doctor-room">
       <StationNotice station="doctor" />
       <StationBar
         icon={<Ico as={Stethoscope} size={16} />}
         title={rxMo ? "MO — prescriptions" : "Consultant"}
-        sub={rxMo ? "Your assigned patients" : undefined}
+        sub={`${rxMo ? "Your assigned patients" : "Consultant station"} · ${longDay(date || today)}`}
+        failed={isError}
         tools={
           <>
             <SearchBox
@@ -332,171 +182,137 @@ export default function DoctorStationPage() {
             <StationDateFilter date={date} today={today} onDate={setDate} inline />
             {!rxMo && (
               <div className="scope-toggle" role="group" aria-label="Whose patients">
-                <button
-                  type="button"
-                  className={scope === "mine" ? "on" : ""}
-                  aria-pressed={scope === "mine"}
-                  onClick={() => setScope("mine")}
-                >
-                  My patients
-                </button>
-                <button
-                  type="button"
-                  className={scope === "all" ? "on" : ""}
-                  aria-pressed={scope === "all"}
-                  onClick={() => setScope("all")}
-                >
-                  All
-                </button>
+                {SCOPES.map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    className={scope === option.key ? "on" : ""}
+                    aria-pressed={scope === option.key}
+                    onClick={() => setScope(option.key)}
+                  >
+                    <Ico as={option.icon} size={13} /> {option.label}
+                  </button>
+                ))}
               </div>
             )}
           </>
         }
       >
-        <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} what="queue" />
-        {!rxMo && (
-          <Link className="station-bar-btn" to="/giniflow/manager">
-            Board
+        {canOpenBoard && (
+          <Link
+            className="station-bar-btn"
+            to="/giniflow/manager"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || !leaveRef.current) return;
+              e.preventDefault();
+              leaveConsult(() => navigate("/giniflow/manager"));
+            }}
+          >
+            <Ico as={LayoutDashboard} /> Board
           </Link>
         )}
       </StationBar>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
-      <div className="dstats">
-        <StatTile
-          value={counts.total ?? 0}
-          label={date ? "Patients that day" : "Today's patients"}
-          sub={data?.date || ""}
-        />
-        <StatTile value={counts.withMe ?? 0} label="With me now" sub="in visit" tone="grn" />
-        <StatTile
-          value={counts.resultsReady ?? 0}
-          label="Results ready"
-          sub="waiting for me"
-          tone="blu"
-        />
-        <StatTile
-          value={counts.completed ?? 0}
-          label="Completed"
-          sub={date ? "that day" : "today"}
-          tone="grn"
-        />
-        <StatTile
-          value={counts.missingResults ?? 0}
-          label="Missing results"
-          sub="can't proceed"
-          tone="red"
-        />
-        <StatTile
-          value={counts.avgVisitMinutes == null ? "—" : `${counts.avgVisitMinutes}m`}
-          label="Avg visit time"
-          sub={counts.visitBudgetMinutes ? `target ${counts.visitBudgetMinutes}m` : ""}
+      <div className={`lab-queue doc-tiles${activeId ? " is-detail" : ""}`}>
+        <DoctorStatTiles
+          ready={!!data}
+          loading={isLoading}
+          counts={data?.counts || {}}
+          filter={filter}
+          onFilter={setFilter}
         />
       </div>
 
-      <div className="dlist">
-        {isLoading && !data && <div className="sq-foot">Loading the day…</div>}
-        {GROUPS.map((g) => {
-          const list = groups[g.key] || [];
-          if (!list.length && HIDDEN_WHEN_EMPTY.includes(g.key)) return null;
-          // Only ever populated on the All scope, so an empty heading on "My
-          // patients" would be a permanent piece of furniture saying nothing.
-          if (!list.length && g.key === "withOtherDoctor") return null;
+      <div
+        className={`station-layout ld-layout${activeId ? " is-detail" : ""}`}
+        style={{ "--doc-list": `${listWidth}px` }}
+      >
+        <section className="squeue lab-queue doc-list" aria-label="Patients">
+          {isLoading && !data && (
+            <div className="lab-stage">
+              <LoadingRows label="Loading your patients" rows={6} />
+            </div>
+          )}
 
-          if (g.key === "pipeline") {
-            const isOpen = !collapsed.has(g.key);
-            return (
-              <section className="dgroup" key={g.key}>
-                <GroupHead
-                  icon={g.icon}
-                  title={g.title}
-                  sub="not ready yet"
-                  count={list.length}
-                  open={isOpen}
-                  onToggle={() => toggleGroup(g.key)}
-                  id="dgroup-pipeline"
-                />
-                <div id="dgroup-pipeline" hidden={!isOpen}>
-                  {list.length === 0 && (
-                    <div className="sq-foot">Nobody in your pipeline right now.</div>
-                  )}
-                  {list.map((card) => (
-                    <QueueCard
-                      key={card.visitId}
-                      card={card}
-                      now={now}
-                      group={g.key}
-                      onOpen={(c) => open(c, g.key)}
-                      showConsultant={rxMo}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          }
+          {isError && !data && (
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Unable to load your patients"
+              action={{ label: "Try again", onClick: () => refetch() }}
+            >
+              Please try again. If the problem continues, contact an administrator.
+            </LabEmpty>
+          )}
 
-          const isOpen = !collapsed.has(g.key);
-          return (
-            <section className="dgroup" key={g.key}>
-              <GroupHead
-                icon={g.icon}
-                title={g.title}
-                sub={g.sub}
-                count={list.length}
-                open={isOpen}
-                onToggle={() => toggleGroup(g.key)}
-                id={`dgroup-${g.key}`}
-              />
-              <div id={`dgroup-${g.key}`} hidden={!isOpen}>
-                {list.length === 0 && (
-                  <div className="sq-foot">
-                    {g.key === "resultsReady"
-                      ? "Nobody is ready for you yet."
-                      : g.key === "withMe"
-                        ? "No patient in the room."
-                        : "—"}
-                  </div>
-                )}
-                {list.map((card) => (
-                  <QueueCard
-                    key={card.visitId}
-                    card={card}
-                    now={now}
-                    group={g.key}
-                    onOpen={(c) => open(c, g.key)}
-                    showConsultant={rxMo}
+          {nobodyMatches && (
+            <LabEmpty
+              icon={SearchX}
+              title={`Nobody matches “${term}” ${onDay(date)}`}
+              action={
+                filter === "all"
+                  ? { label: "Clear search", onClick: () => setSearch("") }
+                  : { label: "Search every stage", onClick: () => setFilter("all") }
+              }
+            />
+          )}
+
+          {data && !nobodyMatches && DOCTOR_GROUPS.map(renderGroup)}
+
+          {secondConsults.length > 0 && (
+            <LabSection
+              icon={Repeat}
+              tone="second"
+              title="Second consult"
+              detail="checked in with you in HealthRay · opens in Scribe"
+              count={secondConsults.length}
+              open={isShown("second")}
+              onToggle={term ? null : () => toggleGroup("second")}
+            >
+              <ul className="pt-list">
+                {secondConsults.map((consult) => (
+                  <DoctorQueueRow
+                    key={consult.appointmentId}
+                    href={secondConsultHref(consult)}
+                    onOpen={() => leaveConsult(() => navigate(secondConsultHref(consult)))}
+                    patient={consult}
+                    when={consult.appointmentTime}
+                    meta={[
+                      consult.visitType,
+                      consult.floorDoctor && `floor visit with ${consult.floorDoctor}`,
+                    ]}
+                    side={
+                      <span className="doc-row__state">{consult.seen ? "Seen" : "Checked in"}</span>
+                    }
                   />
                 ))}
-              </div>
-            </section>
-          );
-        })}
-        {!rxMo && <EarlierPrescriptions search={debounced} initials={initials} />}
-        {secondConsults.length > 0 && (
-          <section className="dgroup">
-            <GroupHead
-              icon="🔁"
-              title="Second consult"
-              sub="checked in with you in HealthRay · opens in Scribe"
-              count={secondConsults.length}
-              open={!collapsed.has("second")}
-              onToggle={() => toggleGroup("second")}
-              id="dgroup-second"
-            />
-            <div id="dgroup-second" hidden={collapsed.has("second")}>
-              {secondConsults.map((consult) => (
-                <SecondConsultCard
-                  key={consult.appointmentId}
-                  consult={consult}
-                  onOpen={(href) => navigate(href)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+              </ul>
+            </LabSection>
+          )}
+
+          {!rxMo && (
+            <EarlierPrescriptions search={debounced} activeId={activeId} onOpen={openVisit} />
+          )}
+        </section>
+
+        <ListResizer width={listWidth} limits={LIST_WIDTH} onChange={setListWidth} />
+
+        <section className="station-detail doc-detail" aria-label="Patient details">
+          {activeId ? (
+            <DoctorConsultPage key={activeId} visitId={activeId} leaveRef={leaveRef} />
+          ) : (
+            <LabEmpty icon={Stethoscope} title="No patient open">
+              Choose a patient from the list to see their consultation here.
+            </LabEmpty>
+          )}
+        </section>
       </div>
 
-      {toast && <div className="toast show">{toast}</div>}
+      {toast && (
+        <div className="toast show" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

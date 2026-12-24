@@ -1,3 +1,5 @@
+import { FlaskConical } from "lucide-react";
+import SwitchRow from "./SwitchRow";
 import { useId } from "react";
 import DatePicker from "../DatePicker.jsx";
 import {
@@ -7,7 +9,6 @@ import {
   labPlanProblem,
   labPlanWarning,
 } from "../../../shared/followUp.js";
-import "./LabPlanField.css";
 
 export default function LabPlanField({
   value,
@@ -33,25 +34,14 @@ export default function LabPlanField({
 
   return (
     <div className={`lab-plan${problem ? " is-missing" : ""}`}>
-      <div className="lab-plan-row">
-        <span className="lab-plan-legend" id={`${id}-label`}>
-          Lab tests at Gini
-          <span className="lab-plan-hint"> — so the team can book them before the visit</span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          className="lab-plan-switch"
-          aria-checked={on}
-          aria-labelledby={`${id}-label`}
-          disabled={disabled}
-          onClick={toggle}
-        >
-          <span className="lab-plan-track" aria-hidden="true">
-            <span className="lab-plan-knob" />
-          </span>
-          <span className="lab-plan-state">{on ? "Yes" : "No"}</span>
-        </button>
+      <SwitchRow
+        icon={FlaskConical}
+        title="Lab tests at Gini"
+        hint="so the team can book them before the visit"
+        checked={on}
+        onToggle={toggle}
+        disabled={disabled}
+      >
         {on && (
           <div className="lab-plan-date">
             <label htmlFor={`${id}-date`}>
@@ -75,7 +65,7 @@ export default function LabPlanField({
             />
           </div>
         )}
-      </div>
+      </SwitchRow>
       {message && (
         <span
           id={messageId}

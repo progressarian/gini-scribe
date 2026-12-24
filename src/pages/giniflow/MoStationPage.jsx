@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
 import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import { CHAIN, STATUS_LABEL } from "../../../shared/giniflowStatus";
+import { STATUS_LABEL } from "../../../shared/giniflowStatus";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
 import { unsentEntries } from "../../lib/finalizeChecklist.js";
@@ -50,14 +50,59 @@ import {
   TEST_URGENCY,
 } from "./consult/testSearch";
 import useAuthStore from "../../stores/authStore";
-import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
+import { useTick } from "../../lib/giniflowTime";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
-import { Stethoscope } from "lucide-react";
+import {
+  Activity,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  CircleUser,
+  ClipboardList,
+  Eye,
+  FileText,
+  FlaskConical,
+  Gauge,
+  HeartPulse,
+  Lightbulb,
+  List,
+  Minus,
+  NotebookPen,
+  Pill,
+  Plus,
+  Save,
+  SearchX,
+  Send,
+  Sparkles,
+  Stethoscope,
+  Syringe,
+  TestTubes,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  Undo2,
+  X,
+} from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
-import QueueSkeleton from "../../components/giniflow/QueueSkeleton";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LabStepTrack from "../../components/giniflow/lab/LabStepTrack";
+import { ageSex, avatarColour, initials } from "../../components/giniflow/lab/labDisplay";
+import MoQueueRow, { QueueCard } from "../../components/giniflow/mo/MoQueueRow";
+import MoStatTiles from "../../components/giniflow/mo/MoStatTiles";
+import SectionTitle from "../../components/giniflow/SectionTitle";
+import {
+  CATEGORY,
+  MO_GROUPS,
+  OTHER_CONSULTANTS,
+  journeySteps,
+} from "../../components/giniflow/mo/moDisplay";
+import { PANEL_ICONS } from "./consult/testPanelIcons";
+import SearchBox from "../../components/ui/SearchBox";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
 import ReportsList from "../../components/giniflow/ReportsList";
-import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,
   onDay,
@@ -65,7 +110,6 @@ import StationDateFilter, {
 import useStationDate from "../../hooks/useStationDate";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
-import TokenChip from "../../components/giniflow/TokenChip";
 import PatientHistorySection from "../../components/patientHistory/PatientHistorySection";
 import VisitNotesSection from "../../components/visitNotes/VisitNotesSection";
 import { isUnsavedHistory } from "../../lib/moHistoryDraft.js";
@@ -75,14 +119,16 @@ import StationNotice from "../../components/giniflow/StationNotice";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 import InteractionWarning from "../../components/giniflow/InteractionWarning";
 import { INTENDED_BY_PRESCRIBER } from "../../../shared/giniflowInteractions.js";
+import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
+import "./MoStationPage.css";
 
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
+const LIST_WIDTH = {
+  min: 300,
+  max: 560,
+  initial: 370,
+  key: "giniflow.mo.listWidth",
+};
 
 const dayLabel = (ymd) => {
   const [y, m, d] = (ymd || "").split("-").map(Number);
@@ -102,15 +148,6 @@ const clock = (iso) =>
         timeZone: "Asia/Kolkata",
       })
     : null;
-
-// Which clock a row's timer is, in the station's own words.
-const WAIT_WORD = {
-  with_sd: "at my desk",
-  with_vitals: "at vitals",
-  with_doctor: "with the doctor",
-  ready_for_doctor: "waiting for the doctor",
-  doctor_done: "since the doctor",
-};
 
 // The MO reads a change, not a number — so every vital taken today carries what
 // it was at the last visit. Lower is better for all four, which is why one
@@ -171,68 +208,8 @@ const deltaText = (today, last, row) => {
   if (!last || row.of(last) == null || row.of(today) == null) return null;
   const d = Number(row.delta(today, last).toFixed(1));
   if (!d) return "no change";
-  return `${d > 0 ? "▲" : "▼"} ${Math.abs(d)} from ${row.of(last)}`;
+  return `${d > 0 ? "up" : "down"} ${Math.abs(d)} from ${row.of(last)}`;
 };
-
-const CATEGORY = {
-  worse_out_of_range: { icon: "🔴", label: "HbA1c: Worse — out of range" },
-  worse_in_range: { icon: "🟠", label: "HbA1c: Worse — in range" },
-  getting_better: { icon: "🟡", label: "HbA1c: Getting better" },
-  in_control: { icon: "✅", label: "HbA1c: In control" },
-  no_reports: { icon: "🔵", label: "HbA1c: No reports" },
-};
-
-// Five groups, because "waiting on results" and "no reports at all" need
-// different actions from the MO — the second is the only one they can unblock.
-// Every group opens as full cards and every group collapses, the same way the
-// vitals station's do — an MO on a full day shuts the pipeline to see their own
-// queue, and nothing is hidden unless they ask for it.
-const GROUPS = [
-  { key: "withMe", icon: "🟢", title: "With me now" },
-  { key: "waitingForMe", icon: "⏳", title: "Waiting for me" },
-  { key: "awaitingResults", icon: "🔵", title: "Waiting on results" },
-  { key: "missingReports", icon: "🔴", title: "Missing reports", sub: "can't proceed" },
-  // Read-only: an MO cannot claim these, because claiming from a pre-vitals
-  // status would skip the vitals station. Shown rather than hidden so the floor
-  // stays legible.
-  {
-    key: "inPipeline",
-    icon: "🔵",
-    title: "In pipeline",
-    sub: "not ready for you yet",
-    readOnly: true,
-  },
-  {
-    key: "withOtherSd",
-    icon: "👥",
-    title: "With another SD",
-    sub: "opening one moves them to you",
-  },
-  { key: "done", icon: "✅", title: "Passed on / closed" },
-];
-
-// Same control the vitals station uses: the button IS the heading, so it keeps
-// heading semantics and states whether the section is open.
-function GroupHead({ icon, title, sub, count, open, onToggle, id }) {
-  return (
-    <h2 className="sq-gh">
-      <button
-        type="button"
-        className="sq-toggle"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={onToggle}
-      >
-        <span className={`sq-chev${open ? " open" : ""}`} aria-hidden="true">
-          ▸
-        </span>
-        <span aria-hidden="true">{icon}</span> {title}
-        {sub && <span className="sq-ghsub">— {sub}</span>}
-        <span className="sq-count">{count}</span>
-      </button>
-    </h2>
-  );
-}
 
 // Lab-track statuses that mean the sample has not been taken yet — the server
 // refuses a repeat of any test still sitting in one of them.
@@ -241,50 +218,19 @@ const STILL_WITH_MO = new Set(["with_sd", "vitals_done", "sd_pending"]);
 
 const URGENCY = TEST_URGENCY;
 
-// Plan §2.3: the same five stops on every row, so an MO can see at a glance how
-// far down the floor a patient already is.
-const RAIL = [
-  { label: "Check-in", at: "checked_in" },
-  { label: "Vitals", at: "vitals_pending" },
-  { label: "Chief Endo", at: "vitals_done" },
-  { label: "Doctor", at: "ready_for_doctor" },
-  { label: "Pharmacy", at: "pharmacy_pending" },
-];
-const RAIL_END = ["vitals_pending", "vitals_done", "ready_for_doctor", "pharmacy_pending", null];
-
-function JourneyRail({ status, atLab = false }) {
-  const here = CHAIN.indexOf(status);
-  const stops = RAIL.map((stop, i) => {
-    const from = CHAIN.indexOf(stop.at);
-    const doneAt = RAIL_END[i] ? CHAIN.indexOf(RAIL_END[i]) : CHAIN.length;
-    return {
-      label: stop.label,
-      state: here < 0 || here < from ? "todo" : here >= doneAt ? "done" : "now",
-    };
-  });
-  const at = stops.findIndex((s) => s.label === "Chief Endo");
-  if (atLab && status !== "with_sd" && stops[at].state === "now") {
-    stops[at] = { ...stops[at], state: "todo" };
-    stops.splice(at, 0, { label: "Lab", state: "now" });
-  }
-  return (
-    <div className="mo-rail">
-      {stops.map((stop) => (
-        <span key={stop.label} className={`mr-stop mr-${stop.state}`}>
-          {stop.label}
-          {stop.state === "done" ? " ✓" : ""}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 // The markers a Gini patient is managed on. Lower is better for every one of
 // them, which is why a single `direction` is enough.
 const MARKERS = [
   { key: "hba1c", label: "HbA1c", unit: "%", good: 7, watch: 9, dp: 1 },
   { key: "fg", label: "FBS", unit: "", good: 130, watch: 180, dp: 0 },
-  { key: "creatinine", label: "Creatinine", unit: "", good: 1.3, watch: 1.6, dp: 2 },
+  {
+    key: "creatinine",
+    label: "Creatinine",
+    unit: "",
+    good: 1.3,
+    watch: 1.6,
+    dp: 2,
+  },
   { key: "weight", label: "Weight", unit: "kg", dp: 1 },
 ];
 
@@ -323,120 +269,6 @@ function TrendChart({ marker, history }) {
         </LineChart>
       </ResponsiveContainer>
     </div>
-  );
-}
-
-// The statuses a card can actually be opened from. Anywhere else, tapping it
-// only earns a 409 from the server, so the row does not offer the action.
-const CLAIMABLE = ["vitals_done", "sd_pending", "with_sd"];
-
-function WaitChip({ card, now }) {
-  const waited =
-    minutesSince(card.statusSince, card.pausedAt ? new Date(card.pausedAt) : now) ??
-    card.waitMinutes ??
-    0;
-  const tone = budgetColour(waited, card.waitBudget);
-  return (
-    <div className="si-wait">
-      <span className={`si-tmr si-tmr-${card.pausedAt ? "neutral" : tone}`}>
-        {card.pausedAt ? "⏸ on break" : `⏱ ${waited}m ${WAIT_WORD[card.status] || "waiting"}`}
-      </span>
-      {card.checkedInAt && <span className="si-since">in since {clock(card.checkedInAt)}</span>}
-    </div>
-  );
-}
-
-// The lab's own word for where the sample is, said the way an MO would ask it.
-const LAB_STAGE = {
-  ordered: "ordered — not paid yet",
-  payment_pending: "waiting on payment",
-  paid: "paid — sample not drawn yet",
-  drawing: "being drawn at Lab 1 now",
-  sample_collected: "sample taken, not sent yet",
-  sample_sent: "sent to the lab",
-  sent_outside: "sent to outside lab",
-  sample_received: "received at the lab",
-  processing: "on the analyser",
-  results_ready: "reporting",
-};
-
-function RowDetail({ card, now }) {
-  const cat = CATEGORY[card.category];
-  return (
-    <>
-      <div className="si-meta">
-        {card.age}
-        {(card.sex || "")[0] || ""} · {card.fileNo} · Visit {card.visitNumber}
-        {cat ? ` · ${cat.icon} ${cat.label}` : ""}
-      </div>
-      {/* The wait is what the MO can act on, so it reads before the biomarkers
-          — and it is judged against the same budget the board uses. */}
-      <WaitChip card={card} now={now} />
-      {/* "Waiting on results" is not one state. A sample nobody has drawn is the
-          MO's to chase; one on the analyser is only to be waited for. 31 §3 G1. */}
-      {card.openOrders > 0 && card.resultsStatus !== "ready" && (
-        <div className="si-lab">🧪 {LAB_STAGE[card.labStage] || "at the hospital lab"}</div>
-      )}
-      {card.bios?.length > 0 && (
-        <div className="si-bios">
-          {card.bios.map((b) => (
-            <span key={b.label} className={`sbio sbio-${b.tone}`}>
-              {b.label}
-            </span>
-          ))}
-        </div>
-      )}
-      <JourneyRail
-        status={card.status}
-        atLab={card.openOrders > 0 && card.resultsStatus !== "ready"}
-      />
-      <div className="si-foot">
-        <span className={`si-reports si-reports-${card.reports.tone}`}>{card.reports.label}</span>
-        {card.compliancePct != null && (
-          <span className="si-compliance">{card.compliancePct}% compliance</span>
-        )}
-      </div>
-    </>
-  );
-}
-
-function QueueRow({ card, active, onOpen, readOnly, viewOnly, now }) {
-  const body = (
-    <>
-      <div className="si-slot">{card.slot}</div>
-      <div className="si-name">
-        {card.name}
-        <TokenChip token={card.token} className="si-token" />
-        <RecentConsultChip recent={card.recentConsult} />
-        {viewOnly && <span className="si-viewonly">View only</span>}
-        {card.otherDoctor && <span className="si-viewonly">{card.otherDoctor}</span>}
-      </div>
-      <RowDetail card={card} now={now} />
-    </>
-  );
-  if (readOnly)
-    return (
-      <button
-        type="button"
-        className="sq-item is-readonly"
-        disabled
-        title="Not yours to work up yet"
-      >
-        {body}
-      </button>
-    );
-  return (
-    <a
-      href={`?visit=${card.visitId}`}
-      className={`sq-item${active ? " active" : ""}`}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        e.preventDefault();
-        onOpen(card.visitId);
-      }}
-    >
-      {body}
-    </a>
   );
 }
 
@@ -540,6 +372,15 @@ const mentionsUnordered = (plan, catalogue) => {
   return [...new Set([...panels, ...tests])];
 };
 
+function GroupTitle({ title, detail }) {
+  return (
+    <>
+      {title}
+      {detail && <span className="mo-group__detail">{detail}</span>}
+    </>
+  );
+}
+
 export default function MoStationPage() {
   const [params, setParams] = useSearchParams();
   const selected = params.get("visit");
@@ -560,7 +401,10 @@ export default function MoStationPage() {
   const [urgency, setUrgency] = useState(DEFAULT_URGENCY);
   const [picked, setPicked] = useState([]);
   const [pinned, setPinned] = useState(false);
-  const [reportsToggle, setReportsToggle] = useState({ visitId: null, open: false });
+  const [reportsToggle, setReportsToggle] = useState({
+    visitId: null,
+    open: false,
+  });
   const [toast, setToast] = useState("");
   const [openMarker, setOpenMarker] = useState(null);
   // What the last read of the plan found, shown until the MO acts on it or
@@ -575,6 +419,9 @@ export default function MoStationPage() {
   );
   const anyHistoryUnsaved = Object.values(historyDrafts).some(isUnsavedHistory);
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [filter, setFilter] = useState("all");
+  const [listShown, setListShown] = useState(false);
+  const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const toastTimer = useRef(null);
@@ -594,14 +441,19 @@ export default function MoStationPage() {
   const me = useAuthStore((st) => st.currentDoctor);
   const now = useTick();
   const { date, setDate, today } = useStationDate();
-  const { data: queue, isLoading } = useMoQueue(date, term);
+  const { data: queue, isLoading, isError, refetch } = useMoQueue(date, term);
   const searching = !!queue?.query;
   // Auto-select the head of the queue so the screen is usable without a click —
   // but stop following it the moment the MO types, or a 15-second refetch would
   // swap the patient out from under the textarea.
   const activeId = selected;
   const viewOnly = (queue?.withOtherSd || []).find((c) => c.visitId === activeId) || null;
-  const { data: patient } = useMoPatient(activeId);
+  const {
+    data: patient,
+    isLoading: patientLoading,
+    isError: patientFailed,
+    refetch: refetchPatient,
+  } = useMoPatient(activeId);
   const readMode =
     !!viewOnly || (!!patient && patient.status !== "with_sd" && !patient.edit?.editingMine);
   const showReports = reportsToggle.visitId === activeId ? reportsToggle.open : readMode;
@@ -621,7 +473,7 @@ export default function MoStationPage() {
 
   // `paused` is the same guard the textarea already uses: a live refetch must
   // never pull the queue out from under an MO who is typing a plan.
-  const live = useGiniflowLive({ date: queue?.date, paused: pinned });
+  useGiniflowLive({ date: queue?.date, paused: pinned });
 
   const start = useStartWorkup();
   const savePlan = useSavePlan();
@@ -682,8 +534,8 @@ export default function MoStationPage() {
   useEffect(() => {
     if (!queue) return;
     const arrived = (queue.waitingForMe || []).filter((r) => wasAwaiting.current.has(r.visitId));
-    if (arrived.length === 1) showToast(`🧪 Reports in for ${arrived[0].name}`);
-    else if (arrived.length > 1) showToast(`🧪 Reports in for ${arrived.length} patients`);
+    if (arrived.length === 1) showToast(`Reports in for ${arrived[0].name}`);
+    else if (arrived.length > 1) showToast(`Reports in for ${arrived.length} patients`);
     wasAwaiting.current = new Set((queue.awaitingResults || []).map((r) => r.visitId));
     // showToast is stable for the life of the page; re-running on it would fire
     // the notice again on every render.
@@ -773,7 +625,7 @@ export default function MoStationPage() {
     }
     if (extracted.urgency) setUrgency(extracted.urgency);
     setExtracted(null);
-    showToast("✓ Filled in below — check it before you send");
+    showToast("Filled in below — check it before you send");
   };
 
   // Dictation appends rather than replaces: an MO speaks one finding, types the
@@ -822,7 +674,7 @@ export default function MoStationPage() {
         saveDraft.mutateAsync({ visitId: activeId, draft: workupDraft }),
         pendingParams?.run(),
       ]);
-      if (!auto) showToast("✓ Saved — you can continue this workup later");
+      if (!auto) showToast("Saved — you can continue this workup later");
     } catch (e) {
       const reason = e?.response?.data?.error || e?.message || "Could not save. Please try again.";
       showToast(auto ? `Autosave failed: ${reason}` : reason);
@@ -835,24 +687,17 @@ export default function MoStationPage() {
     if (!patient?.draft) return;
     saveDraft.mutate(
       { visitId, draft: { ...readDraft(patient.draft), ...patch } },
-      { onError: () => showToast("Could not update the saved draft. Press Save again.") },
+      {
+        onError: () => showToast("Could not update the saved draft. Press Save again."),
+      },
     );
   };
 
   // Never lose the last thing typed — flush on the way out of the screen.
   useEffect(() => () => flushPlan(), []);
 
-  const askTakeOver = (card) =>
-    setConfirm({
-      key: "takeover",
-      title: `Take ${card.name} over from ${card.sdName || "the other SD"}?`,
-      body: "Their plan and any tests they ordered are kept. The hand-off is recorded against both of you.",
-      confirmLabel: "Take over",
-      tone: "tl",
-      onConfirm: () => takeOverPatient(card.visitId, card.name),
-    });
-
   const openPatient = (visitId) => {
+    setListShown(false);
     // Save whatever is in the textarea before the patient changes.
     flushPlan();
     setPinned(false);
@@ -864,14 +709,14 @@ export default function MoStationPage() {
     start.mutate(visitId, {
       onSuccess: (r) => {
         setSelected(visitId);
-        if (r?.takenOverFrom)
-          showToast(`✓ Moved to you from ${r.takenOverFromName || "another MO"}`);
+        if (r?.takenOverFrom) showToast(`Moved to you from ${r.takenOverFromName || "another MO"}`);
       },
       onError: (e) => showToast(e?.response?.data?.error || "Could not open this patient"),
     });
   };
 
   const viewClosed = (visitId) => {
+    setListShown(false);
     flushPlan();
     setPinned(false);
     if ((queue?.withOtherSd || []).some((c) => c.visitId === visitId)) {
@@ -924,8 +769,8 @@ export default function MoStationPage() {
           });
           showToast(
             r.reachesReceptionToday
-              ? `✓ ${r.tests.length} tests ordered — sent to reception`
-              : `✓ ${r.tests.length} tests saved for ${urgency.replace("_", " ")}`,
+              ? `${r.tests.length} tests ordered — sent to reception`
+              : `${r.tests.length} tests saved for ${urgency.replace("_", " ")}`,
           );
         },
         onError: (e) =>
@@ -943,7 +788,7 @@ export default function MoStationPage() {
     }
     ready.mutate(activeId, {
       onSuccess: () => {
-        showToast(`✓ ${patient.name} is ready for the doctor`);
+        showToast(`${patient.name} is ready for the doctor`);
         setSelected(null);
       },
       onError: (e) => showToast(e?.response?.data?.error || "Could not hand over"),
@@ -983,7 +828,7 @@ export default function MoStationPage() {
       onSuccess: () => {
         setConfirm(null);
         setSelected(visitId);
-        showToast(`✓ ${name} is yours now`);
+        showToast(`${name} is yours now`);
       },
       onError: (e) => showToast(e?.response?.data?.error || "Could not take this patient over"),
     });
@@ -1048,10 +893,10 @@ export default function MoStationPage() {
         onSuccess: (r) => {
           showToast(
             r?.nextDoctor
-              ? `✓ ${patient.name} — prescription finalized, now goes to ${r.nextDoctor}`
+              ? `${patient.name} — prescription finalized, now goes to ${r.nextDoctor}`
               : chiefName
-                ? `✓ ${patient.name} — prescription finalized, on to the Rx desk`
-                : `✓ ${patient.name} closed — prescription written, on to the Rx desk`,
+                ? `${patient.name} — prescription finalized, on to the Rx desk`
+                : `${patient.name} closed — prescription written, on to the Rx desk`,
           );
           setConfirm(null);
           setSelected(null);
@@ -1139,10 +984,20 @@ export default function MoStationPage() {
     }),
     [markers],
   );
+  const otherConsultants = queue?.otherConsultants || [];
+  const groupCounts = Object.fromEntries(
+    MO_GROUPS.map((g) => [g.key, (queue?.[g.key] || []).length]),
+  );
+  const totalShown =
+    Object.values(groupCounts).reduce((sum, count) => sum + count, 0) + otherConsultants.length;
+  const picksGroup = filter !== "all";
+  const pickedGroup = MO_GROUPS.find((g) => g.key === filter);
+  const isGroupOpen = (key) => searching || filter === key || !collapsed.has(key);
+  const toggleFor = (key) => (searching || filter === key ? null : () => toggleGroup(key));
   const activeMeds = (patient?.medications || []).filter((m) => m.is_active !== false);
 
   return (
-    <div className="gf">
+    <div className="gf lab-room mo-room">
       <StationNotice station="mo" />
       <StationBar
         icon={<Ico as={Stethoscope} size={16} />}
@@ -1154,148 +1009,193 @@ export default function MoStationPage() {
         ]
           .filter(Boolean)
           .join(" · ")}
-        live={live}
+        failed={isError}
         tools={
           <>
-            <span className="badge b-tl">{queue?.counters?.withMe ?? 0} with me now</span>
-            <span className="badge b-red">{queue?.counters?.waitingForMe ?? 0} waiting for me</span>
-            <span className="badge b-amb">{queue?.counters?.awaitingResults ?? 0} on results</span>
-            <span className="badge b-red">{queue?.counters?.missingReports ?? 0} no reports</span>
-            <span className="badge b-ink">{queue?.counters?.closedByMe ?? 0} passed on</span>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label={`Search patients ${onDay(date)}`}
+              placeholder="Name, file no or phone…"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
           </>
         }
       />
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
 
-      <div className="station-layout">
-        <div className="squeue">
-          <div className="sq-header">
-            <div className="sq-title">My patients</div>
-            <div className="sq-sub">Tap a patient to start the workup</div>
-            <div className="sq-search">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, file no. or phone"
-                aria-label={`Search patients ${onDay(date)}`}
-              />
-              {searching && (
-                <span className="sqs-count">
-                  {queue.matched} of {queue.total}
-                </span>
-              )}
+      <div className="lab-queue mo-tiles">
+        <MoStatTiles
+          ready={!!queue}
+          loading={isLoading}
+          counts={groupCounts}
+          total={totalShown}
+          filter={filter}
+          onFilter={(key) => {
+            setFilter(key);
+            setListShown(true);
+          }}
+        />
+      </div>
+
+      <div
+        className={`station-layout ld-layout${activeId && !listShown ? " is-detail" : ""}`}
+        style={{ "--mo-list": `${listWidth}px` }}
+      >
+        <div className="squeue lab-queue mo-list">
+          {searching && (
+            <p className="mo-matched" role="status">
+              {queue.matched} of {queue.total} patients match “{queue.query}”
+            </p>
+          )}
+          {isLoading && (
+            <div className="lab-stage">
+              <LoadingRows label="Loading patients" rows={6} />
             </div>
-            <StationDateFilter date={date} today={today} onDate={setDate} />
-          </div>
-          <StationPastDayBanner date={date} onToday={() => setDate("")} />
-          {isLoading && <QueueSkeleton />}
-          {GROUPS.map((g) => {
+          )}
+          {isError && !queue && (
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Unable to load your patients"
+              action={{ label: "Try again", onClick: () => refetch() }}
+            >
+              Please try again. If the problem continues, contact an administrator.
+            </LabEmpty>
+          )}
+          {MO_GROUPS.map((g) => {
             const rows = queue?.[g.key] || [];
-            if (!rows.length) return null;
-            // A search opens whatever it matched: a hit inside a shut group
-            // would read as no result.
-            const open = searching || !collapsed.has(g.key);
-            const id = `sq-group-${g.key}`;
+            if (!rows.length || (picksGroup && filter !== g.key)) return null;
             return (
-              <div className="sq-sect" key={g.key}>
-                <GroupHead
-                  icon={g.icon}
-                  title={g.title}
-                  sub={g.sub}
-                  count={rows.length}
-                  open={open}
-                  onToggle={() => toggleGroup(g.key)}
-                  id={id}
-                />
-                <div id={id} hidden={!open}>
+              <LabSection
+                key={g.key}
+                icon={g.icon}
+                tone={g.key}
+                title={<GroupTitle title={g.title} detail={g.detail} />}
+                count={rows.length}
+                open={isGroupOpen(g.key)}
+                onToggle={toggleFor(g.key)}
+              >
+                <ul className="pt-list">
                   {rows.map((card) => {
                     const atOtherDesk = g.key === "withOtherSd" && STILL_WITH_MO.has(card.status);
                     const viewable = g.key === "withOtherSd" && !atOtherDesk;
                     return (
-                      <QueueRow
+                      <MoQueueRow
                         key={card.visitId}
                         card={card}
                         active={card.visitId === activeId}
                         onOpen={viewable || g.key === "done" ? viewClosed : openPatient}
-                        onTakeOver={askTakeOver}
                         readOnly={g.readOnly && !viewable}
                         viewOnly={viewable}
                         now={now}
                       />
                     );
                   })}
-                </div>
-              </div>
+                </ul>
+              </LabSection>
             );
           })}
-          {(queue?.otherConsultants || []).length > 0 && (
-            <div className="sq-sect">
-              <GroupHead
-                icon="🧑‍⚕️"
-                title="Other consultants' patients"
-                sub="opens the consultant screen"
-                count={queue.otherConsultants.length}
-                open={searching || !collapsed.has("otherConsultants")}
-                onToggle={() => toggleGroup("otherConsultants")}
-                id="sq-group-otherConsultants"
-              />
-              <div
-                id="sq-group-otherConsultants"
-                hidden={!(searching || !collapsed.has("otherConsultants"))}
-              >
-                {queue.otherConsultants.map((card) => (
-                  <a
+          {otherConsultants.length > 0 && !picksGroup && (
+            <LabSection
+              icon={OTHER_CONSULTANTS.icon}
+              tone={OTHER_CONSULTANTS.key}
+              title={
+                <GroupTitle title={OTHER_CONSULTANTS.title} detail={OTHER_CONSULTANTS.detail} />
+              }
+              count={otherConsultants.length}
+              open={isGroupOpen(OTHER_CONSULTANTS.key)}
+              onToggle={toggleFor(OTHER_CONSULTANTS.key)}
+            >
+              <ul className="pt-list">
+                {otherConsultants.map((card) => (
+                  <QueueCard
                     key={card.visitId}
                     href={`/giniflow/station/doctor/${card.visitId}`}
-                    className="sq-item"
+                    patient={card}
+                    slot={card.appointmentTime}
                   >
-                    <div className="si-slot">{card.appointmentTime || ""}</div>
-                    <div className="si-name">{card.name}</div>
-                    <div className="si-meta">
+                    <div className="pc-meta">
                       {card.fileNo} · for {card.doctorName || "another consultant"} ·{" "}
                       {card.statusLabel}
                     </div>
-                  </a>
+                  </QueueCard>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </LabSection>
           )}
-          {!isLoading &&
-            !GROUPS.some((g) => (queue?.[g.key] || []).length) &&
-            !(queue?.otherConsultants || []).length && (
-              <div className="sq-empty" role="status">
-                {searching
-                  ? `Nobody on the floor ${onDay(date)} matches "${queue.query}".`
+          {!!queue && picksGroup && totalShown > 0 && !groupCounts[filter] && (
+            <LabEmpty
+              icon={pickedGroup.icon}
+              title={`Nobody in “${pickedGroup.title}”`}
+              action={{ label: "Show all", onClick: () => setFilter("all") }}
+            />
+          )}
+          {!!queue && totalShown === 0 && (
+            <LabEmpty
+              icon={searching ? SearchX : Stethoscope}
+              title={
+                searching
+                  ? `Nobody on the floor ${onDay(date)} matches “${queue.query}”.`
                   : date
                     ? `Nobody was in your list ${onDay(date)}.`
-                    : "Nobody is waiting for you right now."}
-              </div>
-            )}
+                    : "Nobody is waiting for you right now."
+              }
+              action={searching ? { label: "Clear search", onClick: () => setSearch("") } : null}
+            />
+          )}
         </div>
 
+        <ListResizer width={listWidth} limits={LIST_WIDTH} onChange={setListWidth} />
+
         <div className="station-detail mo-detail">
-          {!patient && <div className="sd-empty">Select a patient from the queue.</div>}
+          <div className="sd-mobile-bar">
+            <button type="button" className="sd-mobile-back" onClick={() => setListShown(true)}>
+              <Ico as={List} /> Patient list
+            </button>
+          </div>
+          {!patient && patientLoading && (
+            <LoadingRows label="Loading the patient" rows={6} className="mo-loading" />
+          )}
+          {!patient && !patientLoading && patientFailed && (
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Unable to load this patient"
+              action={{ label: "Try again", onClick: () => refetchPatient() }}
+            />
+          )}
+          {!patient && !patientLoading && !patientFailed && (
+            <LabEmpty icon={CircleUser} title="No patient selected">
+              Select a patient from the list to start the workup.
+            </LabEmpty>
+          )}
           {patient && (
             <>
               <div className="sd-header sd-header--compact">
-                <div className="sdh-avatar">{initials(patient.name)}</div>
+                <span
+                  className="sdh-avatar"
+                  style={{ background: avatarColour(patient.patientId) }}
+                  aria-hidden="true"
+                >
+                  {initials(patient.name)}
+                </span>
                 <div className="sdh-body">
-                  <div className="sdh-name">{patient.name}</div>
+                  <h2 className="sdh-name">{patient.name}</h2>
                   <div className="sdh-meta">
-                    {patient.age}
-                    {(patient.sex || "")[0] || ""} · {patient.fileNo} · Visit {patient.visitNumber}
+                    {ageSex(patient)} · {patient.fileNo} · Visit {patient.visitNumber}
                     {clock(patient.checkedInAt)
                       ? ` · Checked in ${clock(patient.checkedInAt)}`
                       : ""}
                   </div>
-                  <JourneyRail
-                    status={patient.status}
-                    atLab={
+                  <LabStepTrack
+                    label="Visit progress"
+                    steps={journeySteps(
+                      patient.status,
                       patient.resultsStatus !== "ready" &&
-                      (patient.orders || []).some(
-                        (o) => o.urgency === "today" && o.sample_status !== "uploaded",
-                      )
-                    }
+                        (patient.orders || []).some(
+                          (o) => o.urgency === "today" && o.sample_status !== "uploaded",
+                        ),
+                    )}
                   />
                 </div>
                 <div className="sdh-acts">
@@ -1305,13 +1205,14 @@ export default function MoStationPage() {
                   <StabilityChip stability={patient.stability} detail />
                   <RecentConsultChip recent={patient.recentConsult} detail />
                   {cat && (
-                    <span className="badge b-amb">
-                      {cat.icon} {cat.label}
+                    <span className={`badge ${cat.cls}`}>
+                      <Ico as={cat.icon} size={11} /> {cat.label}
                     </span>
                   )}
                   {!viewOnly && patient.status === "with_sd" && (
                     <button
-                      className="st-btn st-btn-ghost"
+                      type="button"
+                      className="st-btn st-btn-g"
                       onClick={() =>
                         setConfirm({
                           key: "release",
@@ -1323,7 +1224,7 @@ export default function MoStationPage() {
                         })
                       }
                     >
-                      Not my patient
+                      <Ico as={Undo2} /> Not my patient
                     </button>
                   )}
                 </div>
@@ -1339,7 +1240,7 @@ export default function MoStationPage() {
               <div className="sd-body">
                 {viewOnly && (
                   <p className="mo-viewonly-note" role="status">
-                    👁 View only — this is{" "}
+                    <Ico as={Eye} /> View only — this is{" "}
                     {viewOnly.sdName ? `${viewOnly.sdName}'s` : "another Chief Endocrinologist's"}{" "}
                     patient.{" "}
                     {STILL_WITH_MO.has(viewOnly.status) ? (
@@ -1359,7 +1260,9 @@ export default function MoStationPage() {
                 <div className="mo-viewonly">
                   {patient.edit?.finalized && !patient.edit.editingMine && (
                     <div className="fin-done">
-                      <strong>✓ Finalized</strong>
+                      <strong>
+                        <Ico as={CircleCheck} /> Finalized
+                      </strong>
                       {patient.edit.editing && (
                         <span className="fin-gap">
                           {patient.edit.editing.name || "Another doctor"} is editing this
@@ -1368,7 +1271,7 @@ export default function MoStationPage() {
                       )}
                       <AmendedNote amendedAt={patient.edit.amendedAt} />
                       {patient.edit.canEdit && !viewOnly && (
-                        <span className="fin-gap">Press ✎ Edit medicines to make changes.</span>
+                        <span className="fin-gap">Press Edit medicines to make changes.</span>
                       )}
                       {!patient.edit.scribeRx && (
                         <span className="fin-gap">
@@ -1381,7 +1284,10 @@ export default function MoStationPage() {
                     is true rather than "None recorded", which would read as a
                     check somebody performed. Plan §7. */}
                   <div className="allergy-strip unknown">
-                    ⚠ ALLERGIES: <strong>not recorded anywhere</strong> — ask the patient
+                    <Ico as={TriangleAlert} size={15} />
+                    <span>
+                      Allergies: <strong>not recorded anywhere</strong> — ask the patient
+                    </span>
                   </div>
 
                   {patient.vitals ? (
@@ -1391,12 +1297,14 @@ export default function MoStationPage() {
                         HealthRay's own screen, which is where most of the floor
                         still works. Saying "just taken" about a HealthRay
                         reading would credit a station that never saw them. */}
-                      <div className="dp-sec-title">
-                        {patient.vitals.readingSource === "healthray"
-                          ? "Vitals — from HealthRay"
-                          : "Vitals just taken"}
+                      <div className="cs-head">
+                        <SectionTitle icon={HeartPulse}>
+                          {patient.vitals.readingSource === "healthray"
+                            ? "Vitals — from HealthRay"
+                            : "Vitals just taken"}
+                        </SectionTitle>
                         {clock(patient.vitals.recorded_at) && (
-                          <span className="mo-vsrc"> · {clock(patient.vitals.recorded_at)}</span>
+                          <span className="cs-sub">{clock(patient.vitals.recorded_at)}</span>
                         )}
                       </div>
                       <div className="mo-vitals">
@@ -1427,7 +1335,7 @@ export default function MoStationPage() {
                     </div>
                   ) : (
                     <div className="dp-sec">
-                      <div className="dp-sec-title">Vitals</div>
+                      <SectionTitle icon={HeartPulse}>Vitals</SectionTitle>
                       {/* Both places have been looked in — the station's table and
                         HealthRay's — so this can say "no reading", not merely
                         "not taken here". */}
@@ -1439,10 +1347,17 @@ export default function MoStationPage() {
 
                   {markers.length > 0 && (
                     <div className="dp-sec">
-                      <div className="dp-sec-title">Key numbers</div>
+                      <SectionTitle icon={Gauge}>Key numbers</SectionTitle>
                       <div className="mo-concern-line">
-                        ✓ {summary.g} in control · ⚠ {summary.a} to watch · ↑ {summary.r} out of
-                        range
+                        <span className="badge b-grn">
+                          <Ico as={CircleCheck} size={11} /> {summary.g} in control
+                        </span>
+                        <span className="badge b-amb">
+                          <Ico as={Eye} size={11} /> {summary.a} to watch
+                        </span>
+                        <span className="badge b-red">
+                          <Ico as={TrendingUp} size={11} /> {summary.r} out of range
+                        </span>
                       </div>
                       <div className="mo-bios">
                         {markers.map((m) => (
@@ -1463,7 +1378,12 @@ export default function MoStationPage() {
                                 "first reading"
                               ) : (
                                 <>
-                                  {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : "="}{" "}
+                                  <Ico
+                                    as={
+                                      m.delta > 0 ? TrendingUp : m.delta < 0 ? TrendingDown : Minus
+                                    }
+                                    size={11}
+                                  />{" "}
                                   {m.delta === 0 ? "no change" : `from ${m.prev}`}
                                 </>
                               )}
@@ -1507,7 +1427,7 @@ export default function MoStationPage() {
                     reports. docs/gini-flow/32-LAB-TYPED-RESULTS-PLAN.md */}
                   {(patient.orders || []).some((o) => o.values?.length > 0) && (
                     <div className="dp-sec mo-results">
-                      <div className="dp-sec-title">🧪 Results the lab entered</div>
+                      <SectionTitle icon={FlaskConical}>Results the lab entered</SectionTitle>
                       <div className="mo-values">
                         {(patient.orders || []).flatMap((o) =>
                           (o.values || []).map((v) => (
@@ -1528,21 +1448,26 @@ export default function MoStationPage() {
                   <div className={`dp-sec${reportsToday > 0 ? " mo-reports-new" : ""}`}>
                     <button
                       type="button"
-                      className="sq-toggle"
+                      className="mo-reports"
                       aria-expanded={showReports}
                       aria-controls="mo-reports"
                       onClick={toggleReports}
                     >
-                      <span className={`sq-chev${showReports ? " open" : ""}`} aria-hidden="true">
-                        ▸
+                      <span className="sec-title">
+                        <span className="sec-title__icon">
+                          <Ico as={FileText} size={15} />
+                        </span>
+                        Reports
                       </span>
-                      📄 Reports
-                      <span className="sq-count">
+                      {reportsToday > 0 && <span className="sq-new">New</span>}
+                      <span className="lab-count">
                         {reportsAll.length
                           ? `${reportsAll.length}${reportsToday ? ` · ${reportsToday} from today` : ""}`
                           : "none on file"}
                       </span>
-                      {reportsToday > 0 && <span className="sq-new">NEW</span>}
+                      <span className={`lab-stage__chev${showReports ? " open" : ""}`}>
+                        <Ico as={ChevronRight} size={16} />
+                      </span>
                     </button>
                     <div id="mo-reports" hidden={!showReports}>
                       <ReportsList
@@ -1554,7 +1479,7 @@ export default function MoStationPage() {
                   </div>
 
                   <div className="dp-sec">
-                    <div className="dp-sec-title">Today's concerns</div>
+                    <SectionTitle icon={CircleAlert}>Today's concerns</SectionTitle>
                     {markers.filter((m) => m.tone !== "g").length > 0 && (
                       <ul className="mo-concerns">
                         {markers
@@ -1594,7 +1519,7 @@ export default function MoStationPage() {
 
                   <fieldset className="mo-viewonly" disabled={!!viewOnly || rxLocked}>
                     <div className="dp-sec">
-                      <div className="dp-sec-title">Diagnoses</div>
+                      <SectionTitle icon={Activity}>Diagnoses</SectionTitle>
                       <DiagnosisTextBox
                         editor={dx}
                         editable={!viewOnly && !rxLocked}
@@ -1619,13 +1544,13 @@ export default function MoStationPage() {
                       editable
                       draft={historyDrafts[patient.patientId] ?? null}
                       onDraftChange={setHistoryDraft}
-                      onSaved={() => showToast(`✓ History saved for ${patient.name}`)}
+                      onSaved={() => showToast(`History saved for ${patient.name}`)}
                       autoSaveMs={AUTOSAVE_MS}
                     />
 
                     {activeMeds.length > 0 && (
                       <div className="dp-sec">
-                        <div className="dp-sec-title">Current medicines</div>
+                        <SectionTitle icon={Pill}>Current medicines</SectionTitle>
                         <ul className="mo-meds">
                           {activeMeds.map((m, i) => (
                             <li key={`${m.name}-${i}`}>
@@ -1647,8 +1572,11 @@ export default function MoStationPage() {
                     )}
 
                     <div className="dp-sec">
-                      <div className="dp-sec-title">
-                        Plan (optional) {savePlan.isPending ? "· saving…" : plan ? "· saved" : ""}
+                      <div className="cs-head">
+                        <SectionTitle icon={NotebookPen}>Plan (optional)</SectionTitle>
+                        <span className="cs-sub" role="status">
+                          {savePlan.isPending ? "Saving…" : plan ? "Saved" : ""}
+                        </span>
                       </div>
                       <textarea
                         className="mo-plan"
@@ -1659,7 +1587,7 @@ export default function MoStationPage() {
                       />
                       <div className="mo-dictate">
                         <VoiceButton
-                          label="🎤 Dictate the plan"
+                          label="Dictate the plan"
                           title="Speak the plan — you can edit it before it is added"
                           onText={appendSpoken}
                         />
@@ -1676,9 +1604,10 @@ export default function MoStationPage() {
                           onClick={readPlan}
                           disabled={!plan.trim() || extractPlan.isPending}
                         >
+                          <Ico as={Sparkles} />
                           {extractPlan.isPending
                             ? "Reading…"
-                            : "✨ Pull tests & suggestions from my plan"}
+                            : "Pull tests & suggestions from my plan"}
                         </button>
                       </div>
 
@@ -1791,7 +1720,7 @@ export default function MoStationPage() {
                       />
                     ) : (
                       <div className="dp-sec mo-suggest">
-                        <div className="dp-sec-title">📝 Suggest advice &amp; care plan</div>
+                        <SectionTitle icon={Lightbulb}>Suggest advice &amp; care plan</SectionTitle>
                         <ChiefSuggestions
                           visitId={activeId}
                           readOnly={patient.status !== "with_sd"}
@@ -1825,14 +1754,14 @@ export default function MoStationPage() {
 
                     <div className="dp-sec">
                       <div className="cs-head">
-                        <h2>🔬 Tests to order</h2>
+                        <SectionTitle icon={TestTubes}>Tests to order</SectionTitle>
                         <span className="cs-sub">
                           panels or individual tests · set when they are needed
                         </span>
                         <div className="cs-head-r">
                           <VoiceButton
                             small
-                            label="🎤 Voice"
+                            label="Voice"
                             title={'Say: "Order diabetes panel for next visit" or "Add TSH today"'}
                             onText={(text) => {
                               setTestFilter(text);
@@ -1868,7 +1797,7 @@ export default function MoStationPage() {
                             onClick={() => togglePanel(p)}
                           >
                             <strong>
-                              {p.icon} {p.label}
+                              <Ico as={PANEL_ICONS[p.key] || ClipboardList} /> {p.label}
                             </strong>
                             <em>{p.tests.join(" · ")}</em>
                             <span>{p.tests.length} tests</span>
@@ -1943,7 +1872,7 @@ export default function MoStationPage() {
                                 setTestFilter("");
                               }}
                             >
-                              + Add for this patient
+                              <Ico as={Plus} /> Add for this patient
                             </button>
                           </div>
                         );
@@ -1961,7 +1890,7 @@ export default function MoStationPage() {
                                   setPicked((prev) => prev.filter((n) => n !== t.name));
                                 }}
                               >
-                                ✕
+                                <Ico as={X} size={12} />
                               </button>
                             </span>
                           ))}
@@ -1981,7 +1910,7 @@ export default function MoStationPage() {
                             >
                               <span className="tst-name">
                                 {t.name}
-                                {dup && " ✓"}
+                                {dup && <Ico as={Check} size={12} />}
                               </span>
                               {t.gloss && <span className="tst-gloss">{t.gloss}</span>}
                               {dup && <span className="tst-price">ordered</span>}
@@ -2014,7 +1943,7 @@ export default function MoStationPage() {
                               setConfirmingTests(true);
                             }}
                           >
-                            Confirm →
+                            <Ico as={Check} /> Confirm
                           </button>
                         </div>
                       )}
@@ -2045,7 +1974,7 @@ export default function MoStationPage() {
                     </div>
 
                     <div className="dp-sec">
-                      <div className="dp-sec-title">🩹 Procedures</div>
+                      <SectionTitle icon={Syringe}>Procedures</SectionTitle>
                       <OrderedServicesPanel
                         station="mo"
                         visitId={activeId}
@@ -2081,7 +2010,7 @@ export default function MoStationPage() {
                       disabled={saving || busy}
                       onClick={() => saveWorkup()}
                     >
-                      {saving ? "Saving…" : "💾 Save"}
+                      <Ico as={Save} /> {saving ? "Saving…" : "Save"}
                     </button>
                     <span className="mo-close-note" role="status">
                       {unsaved
@@ -2093,8 +2022,13 @@ export default function MoStationPage() {
                   </>
                 )}
                 {acts.showHandOver && (
-                  <button className="st-btn st-btn-tl" disabled={busy} onClick={handOver}>
-                    Ready for the doctor →
+                  <button
+                    type="button"
+                    className="st-btn st-btn-tl"
+                    disabled={busy}
+                    onClick={handOver}
+                  >
+                    <Ico as={Send} /> Ready for the doctor
                   </button>
                 )}
                 <button
@@ -2132,7 +2066,8 @@ export default function MoStationPage() {
                     )
                   }
                 >
-                  {chiefName ? "✓ Finalize prescription" : "✓ Close — no doctor needed"}
+                  <Ico as={CircleCheck} />
+                  {chiefName ? "Finalize prescription" : "Close — no doctor needed"}
                 </button>
                 {patient.status === "with_sd" && (
                   <RxPreviewButton
@@ -2177,7 +2112,11 @@ export default function MoStationPage() {
         onClose={() => setConfirm(null)}
       />
 
-      {toast && <div className="toast show">{toast}</div>}
+      {toast && (
+        <div className="toast show" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

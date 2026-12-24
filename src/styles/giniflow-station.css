@@ -2725,97 +2725,6 @@
   color: #fff;
   font-weight: 700;
 }
-
-/* ── Day counts ── the order is the priority: what is in the room, what is
-   ready, what is finished, what is stuck. */
-.gf .dstats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-  padding: 12px 16px 0;
-}
-.gf .dstat {
-  background: var(--white);
-  border: 1px solid var(--bd);
-  border-radius: var(--r-lg);
-  padding: 10px 12px;
-}
-.gf .ds-val {
-  font-family: var(--fm);
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ink);
-  line-height: 1.1;
-}
-.gf .ds-lab {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink2, var(--ink));
-  margin-top: 2px;
-}
-.gf .ds-sub {
-  font-size: 9px;
-  color: var(--ink4);
-}
-.gf .ds-red .ds-val {
-  color: var(--red);
-}
-.gf .ds-grn .ds-val {
-  color: var(--grn);
-}
-.gf .ds-blu .ds-val {
-  color: var(--blu);
-}
-
-/* ── The queue ── */
-.gf .dlist {
-  padding: 12px 16px 40px;
-}
-.gf .dgroup {
-  margin-bottom: 18px;
-}
-.gf .dg-head {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0 0 8px;
-}
-/* The heading is the control: a real button inside the h2, so the section keeps
-   its heading semantics and still announces whether it is open. */
-.gf .dg-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 4px 2px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: var(--r);
-  cursor: pointer;
-}
-.gf .dg-toggle:hover {
-  background: var(--bg2, #f6f7f9);
-}
-.gf .dg-toggle:focus-visible {
-  outline: 2px solid var(--blu);
-  outline-offset: 1px;
-}
-.gf .dg-chev {
-  display: inline-block;
-  font-size: 10px;
-  color: var(--ink4);
-  transition: transform 0.12s;
-}
-.gf .dg-chev.open {
-  transform: rotate(90deg);
-}
-.gf .dg-sub {
-  font-weight: 400;
-  color: var(--ink4);
-}
 .gf .dg-count {
   margin-left: auto;
   font-family: var(--fm);
@@ -2825,159 +2734,6 @@
   border: 1px solid var(--bd);
   border-radius: 10px;
   padding: 0 8px;
-}
-
-/* A link now, not a button (see QueueCard) — so it must not arrive underlined
-   and blue on top of the card styling it already has. */
-.gf a.dcard,
-.gf a.dcard:hover {
-  text-decoration: none;
-}
-.gf .dcard {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: var(--white);
-  border: 1px solid var(--bd);
-  border-radius: var(--r-lg);
-  padding: 10px 12px;
-  margin-bottom: 7px;
-  cursor: pointer;
-  transition: border-color 0.12s;
-}
-.gf .dcard:hover {
-  border-color: var(--blu);
-}
-.gf .dcard:focus-visible {
-  outline: 2px solid var(--blu);
-  outline-offset: 1px;
-}
-.gf .dcard.pri-urgent {
-  border-left: 3px solid var(--red);
-}
-.gf .dcard.pri-high {
-  border-left: 3px solid var(--amb);
-}
-.gf .dc-time {
-  font-family: var(--fm);
-  font-size: 11px;
-  color: var(--ink4);
-  width: 42px;
-  flex-shrink: 0;
-  padding-top: 3px;
-}
-.gf .dc-av {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--nv, #1e3a5f);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.gf .dc-main {
-  flex: 1;
-  min-width: 0;
-}
-.gf .dc-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.gf .dc-visit {
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--ink4);
-}
-.gf .dc-meta {
-  font-size: 10px;
-  color: var(--ink4);
-  margin-top: 1px;
-}
-
-/* The journey rail — what makes this a flow screen rather than a list. */
-.gf .dc-rail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin: 6px 0 5px;
-  font-size: 9px;
-}
-.gf .dr-step {
-  color: var(--ink4);
-}
-.gf .dr-done {
-  color: var(--grn);
-  font-weight: 600;
-}
-.gf .dr-current {
-  color: var(--blu);
-  font-weight: 700;
-  background: var(--blu-l);
-  border-radius: 4px;
-  padding: 1px 5px;
-}
-.gf .dr-sep {
-  color: var(--bd2);
-  margin-right: 4px;
-}
-
-.gf .dc-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.gf .dc-res {
-  font-size: 9px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--bg2, #eef1f5);
-  color: var(--ink3);
-}
-.gf .dc-res-ready {
-  background: var(--grn-l);
-  color: var(--grn);
-}
-.gf .dc-res-missing {
-  background: var(--red-l);
-  color: var(--red);
-}
-.gf .dc-res-awaiting,
-.gf .dc-res-partial,
-.gf .dc-res-pending {
-  background: var(--amb-l);
-  color: #b45309;
-}
-.gf .dc-num {
-  font-family: var(--fm);
-  font-size: 10px;
-  color: var(--ink3);
-}
-.gf .dc-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  flex-shrink: 0;
-}
-.gf .dc-state {
-  font-size: 9px;
-  color: var(--ink4);
 }
 
 /* ── Consult shell ── */
@@ -3082,18 +2838,6 @@
 .gf .cnav button:hover {
   border-color: var(--blu);
   color: var(--blu);
-}
-.gf.gf--full {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  height: 100%;
-  background: var(--bg);
-}
-.gf .tr-back.on {
-  background: var(--blu);
-  border-color: var(--blu);
-  color: #fff;
 }
 .gf .cnav-sep {
   flex: 0 0 1px;
@@ -4245,27 +3989,22 @@ body.is-sorting-rows * {
    region — otherwise its content is simply clipped and the page cannot scroll at
    all. The vitals station does this with .squeue / .station-detail; the
    consultant's two screens do it here, mirroring the prototype's #bodyScroll. */
-.gf .dstats,
 .gf .top-rail {
   flex-shrink: 0;
 }
-.gf .dlist,
 .gf .cscroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.gf .dlist::-webkit-scrollbar,
 .gf .cscroll::-webkit-scrollbar {
   width: 8px;
 }
-.gf .dlist::-webkit-scrollbar-thumb,
 .gf .cscroll::-webkit-scrollbar-thumb {
   background: var(--bd2);
   border-radius: 4px;
 }
-.gf .dlist:hover::-webkit-scrollbar-thumb,
 .gf .cscroll:hover::-webkit-scrollbar-thumb {
   background: var(--ink4);
 }
@@ -4287,9 +4026,7 @@ body.is-sorting-rows * {
    window edge where it belongs — and only the CONTENT is constrained. */
 .gf .chead,
 .gf .cnav,
-.gf .cbody,
-.gf .dgroup,
-.gf .dstats {
+.gf .cbody {
   width: 100%;
   /* Same 1480px the station panes use. One number across the whole module:
      these are cards, rows and tables rather than prose, so the narrower reading
@@ -4297,10 +4034,6 @@ body.is-sorting-rows * {
   max-width: 1480px;
   margin-left: auto;
   margin-right: auto;
-}
-/* The queue's own bottom gap, kept after the shared margin rule above resets it. */
-.gf .dgroup {
-  margin-bottom: 18px;
 }
 .gf .fin-gap {
   display: block;
@@ -4406,12 +4139,6 @@ body.is-sorting-rows * {
   padding-bottom: 3px;
   border-bottom: 1px solid var(--bd);
 }
-/* Another consultant's patient is readable but not actionable-looking — opening
-   one is reading ahead, and it must not invite a claim. */
-.gf .dcol-others .dcard {
-  background: var(--white);
-  opacity: 0.9;
-}
 
 /* ══ CONSULTANT — RESPONSIVE ══════════════════════════════════════════════════
    Both consultant screens were built at desk width and had no breakpoints. A
@@ -4469,14 +4196,6 @@ body.is-sorting-rows * {
   .gf .tr-pt strong {
     font-size: 13px;
   }
-  .gf .dstats {
-    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
-    padding: 10px 12px 0;
-  }
-  .gf .ds-val {
-    font-size: 19px;
-  }
-  .gf .dlist,
   .gf .cbody,
   .gf .chead {
     padding-left: 12px;
@@ -4493,41 +4212,6 @@ body.is-sorting-rows * {
 }
 
 @media (max-width: 640px) {
-  /* The card becomes two rows: identity, then the timer under it. The journey
-     rail is the part that genuinely does not fit, so it scrolls sideways within
-     the card — five stations compressed into 300px is unreadable. */
-  .gf .dcard {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .gf .dc-time {
-    width: auto;
-    padding-top: 0;
-    order: 1;
-  }
-  .gf .dc-av {
-    order: 0;
-  }
-  .gf .dc-main {
-    order: 3;
-    flex-basis: 100%;
-  }
-  .gf .dc-right {
-    order: 2;
-    margin-left: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .gf .dc-rail {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-  .gf .dc-rail .dr-step {
-    white-space: nowrap;
-  }
-
   /* Consult: the header line and the summary stack instead of truncating. */
   .gf .ch-sum {
     flex-direction: column;
@@ -9459,11 +9143,6 @@ body.is-sorting-rows * {
   background: var(--red-l);
   border-color: var(--red-b);
 }
-.gf .nv-tile-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink3);
-}
 .gf .nv-tile .lab-plan,
 .gf .nv-tile .online-consult {
   margin: 0;
@@ -9500,17 +9179,6 @@ body.is-sorting-rows * {
 }
 .gf .nv-tile .lab-plan > .lab-plan-row > .lab-plan-date {
   flex-basis: 100%;
-}
-.gf .nv-tile .cp-smbg {
-  display: block;
-  min-height: 0;
-  padding: 2px 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.gf .nv-tile .cp-smbg input {
-  margin: 0 6px 0 0;
-  vertical-align: -2px;
 }
 .gf .nv-tile .cp-lab {
   margin-top: 4px;
@@ -9700,14 +9368,6 @@ body.is-sorting-rows * {
   border-color: var(--blu-b);
   background: var(--white);
   font-weight: 600;
-}
-.gf .cp-next-calbtn::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid currentColor;
-  border-top-width: 3px;
-  border-radius: 2px;
 }
 .gf .cp-next-calbtn[aria-expanded="true"] {
   background: var(--blu);
@@ -10559,4 +10219,52 @@ body:has(.gf.rec-room) .fpop__apply {
 }
 body:has(.gf.rec-room) .fpop__apply:hover {
   background: var(--gini-d);
+}
+
+.gf .sec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gf .sec-title__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--gini);
+}
+.gf .fin-list {
+  padding-left: 0;
+  list-style: none;
+}
+.gf .fin-list .lu-ico {
+  margin-right: 4px;
+}
+
+.gf .lab-plan-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gini-l);
+  color: var(--gini);
+}
+.gf .nv-tile .lab-plan-row {
+  gap: 10px;
+}
+.gf .nv-tile .lab-plan-legend {
+  color: var(--ink);
+  font-size: 13px;
+}
+.gf .nv-tile .lab-plan-hint {
+  display: block;
+  font-size: 12px;
+}
+.gf .nv-tile.is-alert .lab-plan-icon {
+  background: var(--white);
+  color: var(--red);
+}
+.gf .nv-tile.is-alert .lab-plan-switch[aria-checked="true"] .lab-plan-track {
+  background: var(--red);
 }

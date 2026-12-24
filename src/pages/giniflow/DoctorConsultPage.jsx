@@ -1,6 +1,35 @@
+import {
+  ArrowLeft,
+  Ban,
+  Bandage,
+  CalendarClock,
+  ChartLine,
+  CircleCheck,
+  ClipboardList,
+  Clock,
+  Eye,
+  FileBadge,
+  FileCheck2,
+  Files,
+  FileText,
+  History,
+  LayoutList,
+  LogOut,
+  MessageCircleQuestionMark,
+  MessageSquareText,
+  Microscope,
+  NotebookPen,
+  NotebookText,
+  Pill,
+  Printer,
+  Save,
+  Stethoscope,
+  TrendingUp,
+  TriangleAlert,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useIsMutating, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   useConsult,
   useReleaseConsult,
@@ -37,7 +66,14 @@ import PatientHistorySection from "../../components/patientHistory/PatientHistor
 import useAuthStore from "../../stores/authStore";
 import { useDiagnosisTextEditor } from "../../queries/hooks/useDiagnosisTextEditor";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
+import Ico from "../../components/giniflow/Ico";
+import StationBar from "../../components/giniflow/StationBar";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import { ageSex, avatarColour, initials } from "../../components/giniflow/lab/labDisplay";
+import { CATEGORY_BADGE } from "../../components/giniflow/doctor/doctorDisplay";
 import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "./consult/finalizedBar.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
@@ -45,8 +81,7 @@ import { clearDraftFields, readDraft, writeDraftNav } from "../../lib/consultDra
 import { fetchPrintableRx, printRxHref } from "../../queries/hooks/useGiniflowRx";
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
-import useFullscreen from "../../hooks/useFullscreen";
-import FullscreenButton from "../../components/giniflow/FullscreenButton";
+import "./DoctorConsultPage.css";
 
 // The consult screen — gini-doctor-final.html.
 //
@@ -56,29 +91,21 @@ import FullscreenButton from "../../components/giniflow/FullscreenButton";
 //
 // Sections live in ./consult/ — one file each, so this file stays the shell.
 
-const CATEGORY_BADGE = {
-  worse_out_of_range: { cls: "b-red", label: "🔴 HbA1c: Worse" },
-  worse_in_range: { cls: "b-amb", label: "🟠 HbA1c: Watch" },
-  getting_better: { cls: "b-amb", label: "🟡 HbA1c: Flag" },
-  in_control: { cls: "b-grn", label: "✅ HbA1c: In control" },
-  no_reports: { cls: "b-blu", label: "🔵 HbA1c: No reports" },
-};
-
 const NAV = [
-  { id: "s-proposals", label: "🩺 Chief Endo proposed" },
-  { id: "s-overview", label: "📋 Overview" },
-  { id: "s-patient-history", label: "Patient history" },
-  { id: "s-complaints", label: "🗣 Symptoms / History" },
-  { id: "s-labs", label: "📊 Labs & graphs" },
-  { id: "s-past-rx", label: "🗂 Previous Rx" },
-  { id: "s-visit-notes", label: "📝 Visit notes" },
-  { id: "s-rx", label: "💊 Prescription" },
-  { id: "s-tests", label: "🔬 Tests" },
-  { id: "s-procedures", label: "🩹 Procedures" },
-  { id: "s-medcard", label: "🗒 Medicine card" },
-  { id: "s-advice", label: "💬 Advice" },
-  { id: "s-plan", label: "📝 Care plan" },
-  { id: "s-certificate", label: "📄 Medical certificate" },
+  { id: "s-proposals", label: "Chief Endo proposed", icon: Stethoscope },
+  { id: "s-overview", label: "Overview", icon: LayoutList },
+  { id: "s-patient-history", label: "Patient history", icon: History },
+  { id: "s-complaints", label: "Symptoms / History", icon: MessageCircleQuestionMark },
+  { id: "s-labs", label: "Labs & graphs", icon: ChartLine },
+  { id: "s-past-rx", label: "Previous Rx", icon: Files },
+  { id: "s-visit-notes", label: "Visit notes", icon: NotebookPen },
+  { id: "s-rx", label: "Prescription", icon: Pill },
+  { id: "s-tests", label: "Tests", icon: Microscope },
+  { id: "s-procedures", label: "Procedures", icon: Bandage },
+  { id: "s-medcard", label: "Medicine card", icon: NotebookText },
+  { id: "s-advice", label: "Advice", icon: MessageSquareText },
+  { id: "s-plan", label: "Care plan", icon: ClipboardList },
+  { id: "s-certificate", label: "Medical certificate", icon: FileBadge },
 ];
 
 // What a section can still be holding that no request has taken yet. The draft
@@ -113,11 +140,44 @@ const clock = (iso) =>
       })
     : "—";
 
-export default function DoctorConsultPage() {
-  const { visitId } = useParams();
+function HeadTile({ icon, label, value, note }) {
+  return (
+    <div className="cht">
+      <span className="cht__icon">
+        <Ico as={icon} size={15} />
+      </span>
+      <div className="cht__text">
+        <span>{label}</span>
+        <strong>{value}</strong>
+        {note && <p className="cht-missing">{note}</p>}
+      </div>
+    </div>
+  );
+}
+
+function MarkerGroup({ icon, tone, label, group }) {
+  return (
+    <span className={`chs ${tone}${group.count ? "" : " is-zero"}`}>
+      <Ico as={icon} size={13} />
+      <strong>
+        {group.count} {label}
+      </strong>
+      {group.count > 0 && <span>{group.markers.join(" · ")}</span>}
+    </span>
+  );
+}
+
+const reportsText = (consult) => {
+  if (consult.testsPending > 0) return "Tests pending";
+  const missing = consult.missingResults?.length;
+  if (consult.resultsStatus !== "ready") return consult.resultsStatus;
+  return missing ? `${missing} value${missing === 1 ? "" : "s"} missing` : "Ready";
+};
+
+export default function DoctorConsultPage({ visitId, leaveRef }) {
   const navigate = useNavigate();
   const { data: draft } = usePrescription(visitId);
-  const { data: consult, isLoading, isError } = useConsult(visitId);
+  const { data: consult, isLoading, isError, refetch } = useConsult(visitId);
   const releaseConsult = useReleaseConsult();
   const saveCarePlan = useSaveCarePlan(visitId);
   const decideProposal = useDecideProposal(visitId);
@@ -134,14 +194,19 @@ export default function DoctorConsultPage() {
   const [nextVisitDate, setNextVisitDate] = useState(null);
   const scrollRef = useRef(null);
   const navRef = useRef(null);
+  const tabsRef = useRef(null);
   const [activeNav, setActiveNav] = useState(NAV[0].id);
   const me = useAuthStore((st) => st.currentDoctor);
   const readsHistory = hasCapability(me, CAPABILITIES.PATIENT_CHART);
-  const navItems = NAV.filter((n) => n.id !== "s-patient-history" || readsHistory);
+  const hasProposals =
+    !!consult?.proposals?.length || !!draft?.items?.some((i) => i.approval_status === "pending");
+  const navItems = NAV.filter(
+    (n) =>
+      (n.id !== "s-patient-history" || readsHistory) && (n.id !== "s-proposals" || hasProposals),
+  );
   const [restored, setRestored] = useState(null);
   const [restorePrompt, setRestorePrompt] = useState(null);
   const [printState, setPrintState] = useState(null);
-  const { ref: pageRef, fullscreen, toggle: toggleFullscreen } = useFullscreen();
   const flushHistory = useRef(null);
   const flushAdvice = useRef(null);
   const flushRxNotes = useRef(null);
@@ -187,6 +252,13 @@ export default function DoctorConsultPage() {
   }, [pendingWork.length]);
 
   const leave = (action) => (pendingWork.length ? setConfirmLeave(() => action) : action());
+
+  useEffect(() => {
+    leaveRef.current = leave;
+    return () => {
+      leaveRef.current = null;
+    };
+  });
 
   const showToast = (msg) => {
     setToast(msg);
@@ -265,8 +337,8 @@ export default function DoctorConsultPage() {
     );
     showToast(
       left.length
-        ? `✓ Saved · still open: ${left.map((k) => UNSAVED_LABEL[k]).join(" · ")}`
-        : "✓ All changes saved",
+        ? `Saved · still open: ${left.map((k) => UNSAVED_LABEL[k]).join(" · ")}`
+        : "All changes saved",
     );
   }, [saveRequested, writing, pendingWork, dx.saving, dx.dirty]);
 
@@ -348,7 +420,7 @@ export default function DoctorConsultPage() {
   }, [activeNav, hasConsult, visitId]);
 
   useEffect(() => {
-    const nav = navRef.current;
+    const nav = tabsRef.current;
     const button = nav?.querySelector(`[data-nav="${activeNav}"]`);
     if (!nav || !button) return;
     const left =
@@ -359,8 +431,30 @@ export default function DoctorConsultPage() {
     }
   }, [activeNav]);
 
-  if (isLoading) return <div className="gf gf-loading">Opening the consult…</div>;
-  if (isError || !consult) return <div className="gf gf-loading">Consult unavailable.</div>;
+  if (isLoading) {
+    return (
+      <div className="gf lab-room consult-room">
+        <div className="cbody">
+          <div className="csec">
+            <LoadingRows label="Opening the consult" rows={8} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (isError || !consult) {
+    return (
+      <div className="gf lab-room consult-room">
+        <LabEmpty
+          icon={TriangleAlert}
+          title="Unable to open this consult"
+          action={{ label: "Try again", onClick: () => refetch() }}
+        >
+          Please try again. If the problem continues, contact an administrator.
+        </LabEmpty>
+      </div>
+    );
+  }
 
   const badge = CATEGORY_BADGE[consult.category];
   const { summary } = consult.header;
@@ -383,28 +477,13 @@ export default function DoctorConsultPage() {
   };
 
   return (
-    <div className={`gf${fullscreen ? " gf--full" : ""}`} ref={pageRef}>
-      <div className="top-rail">
-        <button
-          className="tr-back"
-          onClick={() => leave(() => navigate("/giniflow/station/doctor"))}
-        >
-          ← Patients
-        </button>
-        <div className="tr-role" style={{ background: "var(--blu-l)", color: "var(--blu)" }}>
-          🧑‍⚕️ Consult
-        </div>
-        <div className="tr-pt">
-          <strong>{consult.name}</strong>
-          <span>
-            {consult.age}
-            {(consult.sex || "")[0] || ""} · {consult.fileNo || "—"}
-          </span>
-        </div>
-        <div className="rail-right">
-          <StabilityChip stability={consult.stability} detail />
-          <RecentConsultChip recent={consult.recentConsult} detail />
-          {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
+    <div className="gf lab-room consult-room">
+      <StationBar
+        icon={<Ico as={Stethoscope} size={16} />}
+        title={consult.name}
+        sub={[ageSex(consult), consult.fileNo].filter(Boolean).join(" · ")}
+        showStations={false}
+        tools={
           <span
             className={`badge ${otherConsultant ? "b-amb" : readOnly ? "b-grn" : "b-blu"}`}
             title={
@@ -413,36 +492,43 @@ export default function DoctorConsultPage() {
                 : undefined
             }
           >
+            <Ico as={otherConsultant ? Eye : readOnly ? CircleCheck : FileText} size={12} />
             {otherConsultant
-              ? `👁 Read-only · ${consult.readOnlyOwner || "another consultant"}'s patient`
+              ? `Read-only · ${consult.readOnlyOwner || "another consultant"}'s patient`
               : readOnly
                 ? "Finalized"
                 : lastSavedAt
                   ? `Draft · saved ${clock(lastSavedAt)}`
                   : "Draft"}
           </span>
-          {/* "Step out" read as walking away from the work. Nothing is lost —
-              the draft is written as it is made, and leaving flushes what the
-              care plan's autosave has not sent yet — so the button says so. */}
-          <FullscreenButton fullscreen={fullscreen} onToggle={toggleFullscreen} what="consult" />
-          {consult.inRoom && !otherConsultant && (
-            <button
-              className="tr-back"
-              onClick={() =>
-                leave(() => {
-                  flushCarePlan.current?.();
-                  releaseConsult.mutate(visitId, {
-                    onSuccess: () => navigate("/giniflow/station/doctor"),
-                    onError: (e) => showToast(e?.response?.data?.error || "Could not release"),
-                  });
-                })
-              }
-            >
-              Save &amp; step out
-            </button>
-          )}
-        </div>
-      </div>
+        }
+      >
+        {consult.inRoom && !otherConsultant && (
+          <button
+            type="button"
+            className="station-bar-btn"
+            disabled={releaseConsult.isPending}
+            onClick={() =>
+              leave(() => {
+                flushCarePlan.current?.();
+                releaseConsult.mutate(visitId, {
+                  onSuccess: () => navigate("/giniflow/station/doctor"),
+                  onError: (e) => showToast(e?.response?.data?.error || "Could not release"),
+                });
+              })
+            }
+          >
+            <Ico as={LogOut} /> Save &amp; step out
+          </button>
+        )}
+        <button
+          type="button"
+          className="station-bar-btn consult-back"
+          onClick={() => leave(() => navigate("/giniflow/station/doctor"))}
+        >
+          <Ico as={ArrowLeft} /> Patients
+        </button>
+      </StationBar>
 
       {!otherConsultant && editing && (
         <div className="fin-top-edit">
@@ -462,7 +548,6 @@ export default function DoctorConsultPage() {
           onToast={showToast}
           onEditOpened={() => jump("s-rx")}
           onPrint={openPrint}
-          onBack={() => leave(() => navigate("/giniflow/station/doctor"))}
           printing={printState?.phase === "preparing"}
         />
       )}
@@ -474,120 +559,125 @@ export default function DoctorConsultPage() {
           height:100vh/overflow:hidden, so a station screen that declares no
           scroll container simply clips. */}
       <div className="cscroll" ref={scrollRef}>
-        {/* The identity strip: who worked this patient up, and the whole "why are
-            they here" in one line (plan §5.1). */}
         <div className="chead">
-          <div className="ch-line">
-            <strong>{consult.name}</strong> · {consult.age}
-            {(consult.sex || "")[0] || ""} · {consult.fileNo || "—"} · Visit{" "}
-            {consult.visitNumber ?? "—"}
-            {consult.sdName ? ` · ${consult.sdName} (SD)` : ""}
-            {consult.doctorName ? ` · ${consult.doctorName}` : ""}
-          </div>
-          {/* Not on a read-only consult. These four answer "how is this visit
-              running" — the arrival clock, whether results are in, whether the
-              patient kept to the plan — and they are the assigned consultant's
-              to act on. A colleague reading the floor needs to know who the
-              patient is and where their markers stand, not to be handed
-              somebody else's running visit to judge. */}
-          {!otherConsultant && (
-            <div className="ch-tiles">
-              <div className="cht">
-                <span>Checked in</span>
-                <strong>{clock(consult.checkedInAt)}</strong>
+          <div className="chead__card">
+            <div className="chead__who">
+              <span
+                className="chead__av"
+                style={{ background: avatarColour(consult.patientId) }}
+                aria-hidden="true"
+              >
+                {initials(consult.name)}
+              </span>
+              <div className="chead__main">
+                <div className="chead__chips">
+                  <strong>Visit {consult.visitNumber ?? "—"}</strong>
+                  {badge && (
+                    <span className={`badge ${badge.cls}`}>
+                      <Ico as={badge.icon} size={11} /> {badge.label}
+                    </span>
+                  )}
+                  <StabilityChip stability={consult.stability} detail />
+                  <RecentConsultChip recent={consult.recentConsult} detail />
+                </div>
+                <div className="ch-line">
+                  {[consult.doctorName, consult.sdName && `${consult.sdName} (SD)`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
               </div>
-              <div className="cht">
-                <span>Last visit</span>
-                <strong>{consult.header.lastVisitDate || "first visit"}</strong>
-              </div>
-              <div className="cht">
-                <span>Reports</span>
-                <strong>
-                  {consult.testsPending > 0
-                    ? "Tests pending"
-                    : consult.resultsStatus === "ready"
-                      ? consult.missingResults?.length
-                        ? `${consult.missingResults.length} value${consult.missingResults.length === 1 ? "" : "s"} missing`
-                        : "✓ ready"
-                      : consult.resultsStatus}
-                </strong>
-                {!consult.testsPending && consult.missingResults?.length > 0 && (
-                  <p className="cht-missing">{consult.missingResults.join(", ")}</p>
-                )}
-              </div>
-              <div className="cht">
-                <span>Compliance</span>
-                <strong>
-                  {consult.header.compliancePct == null ? "—" : `${consult.header.compliancePct}%`}
-                </strong>
+              <div className="ch-sum">
+                <MarkerGroup
+                  icon={CircleCheck}
+                  tone="g"
+                  label="in control"
+                  group={summary.inControl}
+                />
+                <MarkerGroup icon={TrendingUp} tone="r" label="worse" group={summary.worse} />
+                <MarkerGroup icon={TriangleAlert} tone="a" label="watch" group={summary.watch} />
               </div>
             </div>
-          )}
-          {/* The computed triage line — every tracked marker classified against
-            its target. The most useful line on the screen. */}
-          <div className="ch-sum">
-            <span className="chs g">
-              ✓ {summary.inControl.count} in control
-              {summary.inControl.count ? ` — ${summary.inControl.markers.join(" · ")}` : ""}
-            </span>
-            <span className="chs r">
-              ↑ {summary.worse.count} worse
-              {summary.worse.count ? ` — ${summary.worse.markers.join(" · ")}` : ""}
-            </span>
-            <span className="chs a">
-              ⚠ {summary.watch.count} watch
-              {summary.watch.count ? ` — ${summary.watch.markers.join(" · ")}` : ""}
-            </span>
+            {!otherConsultant && (
+              <div className="ch-tiles">
+                <HeadTile icon={Clock} label="Checked in" value={clock(consult.checkedInAt)} />
+                <HeadTile
+                  icon={CalendarClock}
+                  label="Last visit"
+                  value={consult.header.lastVisitDate || "First visit"}
+                />
+                <HeadTile
+                  icon={FileCheck2}
+                  label="Reports"
+                  value={reportsText(consult)}
+                  note={!consult.testsPending && consult.missingResults?.join(", ")}
+                />
+                <HeadTile
+                  icon={Pill}
+                  label="Compliance"
+                  value={
+                    consult.header.compliancePct == null ? "—" : `${consult.header.compliancePct}%`
+                  }
+                />
+              </div>
+            )}
+            {consult.blockedReason && (
+              <div className="ch-blocked">
+                <Ico as={Ban} /> {consult.blockedReason}
+              </div>
+            )}
           </div>
-          {consult.blockedReason && <div className="ch-blocked">🚫 {consult.blockedReason}</div>}
         </div>
 
-        <nav className="cnav" ref={navRef} aria-label="Consult sections">
-          {navItems.map((n) => (
+        <div className="cnav" ref={navRef}>
+          <nav className="cnav__tabs" ref={tabsRef} aria-label="Consult sections">
+            {navItems.map((n) => (
+              <button
+                type="button"
+                key={n.id}
+                data-nav={n.id}
+                className={activeNav === n.id ? "on" : undefined}
+                aria-current={activeNav === n.id ? "true" : undefined}
+                onClick={() => jump(n.id)}
+              >
+                <Ico as={n.icon} /> {n.label}
+              </button>
+            ))}
+          </nav>
+          <div className="cnav__acts">
+            {!consult.finalized && (
+              <PrintRxButton
+                visitId={visitId}
+                doctor="sd"
+                patientName={consult.name}
+                label="Print draft"
+                className="cnav-act"
+                onToast={showToast}
+              />
+            )}
             <button
               type="button"
-              key={n.id}
-              data-nav={n.id}
-              className={activeNav === n.id ? "on" : undefined}
-              aria-current={activeNav === n.id ? "true" : undefined}
-              onClick={() => jump(n.id)}
-            >
-              {n.label}
-            </button>
-          ))}
-          <span className="cnav-sep" aria-hidden="true" />
-          <button
-            type="button"
-            className="cnav-act"
-            disabled={readOnly || saveRequested}
-            onClick={saveAll}
-          >
-            {saveRequested ? "Saving…" : "💾 Save"}
-          </button>
-          <button
-            type="button"
-            className="cnav-act"
-            disabled={(!consult.finalized && readOnly) || !!printState}
-            title={
-              consult.finalized
-                ? "Open the prescription to print"
-                : "Save, then finalize — the prescription is made when you finalize"
-            }
-            onClick={saveAndPrint}
-          >
-            {printState?.phase === "preparing" ? "Preparing…" : "🖨 Save & Print"}
-          </button>
-          {!consult.finalized && (
-            <PrintRxButton
-              visitId={visitId}
-              doctor="sd"
-              patientName={consult.name}
-              label="Print draft"
               className="cnav-act"
-              onToast={showToast}
-            />
-          )}
-        </nav>
+              disabled={readOnly || saveRequested}
+              onClick={saveAll}
+            >
+              <Ico as={Save} size={13} /> {saveRequested ? "Saving…" : "Save"}
+            </button>
+            <button
+              type="button"
+              className="cnav-act cnav-act--main"
+              disabled={(!consult.finalized && readOnly) || !!printState}
+              title={
+                consult.finalized
+                  ? "Open the prescription to print"
+                  : "Save, then finalize — the prescription is made when you finalize"
+              }
+              onClick={saveAndPrint}
+            >
+              <Ico as={Printer} size={13} />{" "}
+              {printState?.phase === "preparing" ? "Preparing…" : "Save & Print"}
+            </button>
+          </div>
+        </div>
 
         <div className="cbody">
           {/* An addition, not a replacement: everything below still renders. */}
@@ -598,7 +688,7 @@ export default function DoctorConsultPage() {
               draft={draft}
               onDone={(r) => {
                 showToast(
-                  `✓ Finished — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy${
+                  `Finished — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy${
                     r.testsRepeated?.length
                       ? `, ${r.testsRepeated.length} tests at the next visit`
                       : ""
@@ -740,9 +830,12 @@ export default function DoctorConsultPage() {
 
           {otherConsultant ? (
             <div className="fin-done">
-              <strong>👁 Read-only</strong> — {consult.readOnlyOwner || "another consultant"} is
-              assigned to this patient. You are seeing their consult so the floor can be read whole;
-              only the assigned consultant can write to it.
+              <strong>
+                <Ico as={Eye} /> Read-only
+              </strong>{" "}
+              — {consult.readOnlyOwner || "another consultant"} is assigned to this patient. You are
+              seeing their consult so the floor can be read whole; only the assigned consultant can
+              write to it.
             </div>
           ) : readOnly || editing ? null : (
             <FinalizeBar
@@ -755,8 +848,8 @@ export default function DoctorConsultPage() {
               onDone={(r, { print } = {}) => {
                 showToast(
                   r.nextDoctor
-                    ? `✓ Finalized — the patient now goes to ${r.nextDoctor}`
-                    : `✓ Finalized — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy`,
+                    ? `Finalized — the patient now goes to ${r.nextDoctor}`
+                    : `Finalized — ${r.medicines} medicine${r.medicines === 1 ? "" : "s"} to the pharmacy`,
                 );
                 showFinalized();
                 if (print) openPrint();

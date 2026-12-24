@@ -24,6 +24,26 @@
   color: var(--ink3);
 }
 
+.gf .shc-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--gini-b);
+  background: var(--white);
+  color: var(--gini-d);
+}
+.gf .shc-download:hover:not(:disabled) {
+  background: var(--gini-l);
+}
+.gf .shc-download:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+.gf .shc-download:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .gf .shc-filters {
   display: grid;
   gap: 12px;

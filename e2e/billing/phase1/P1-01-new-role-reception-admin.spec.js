@@ -98,7 +98,7 @@ test.describe("P1-01 reception_admin on the login screen", () => {
     );
   });
 
-  test("8. a reception_admin who logs in on the login page lands on the OPD page", async ({
+  test("8. a reception_admin who logs in on the login page lands on the reception station", async ({
     page,
   }) => {
     const user = userFor("reception_admin");
@@ -106,6 +106,6 @@ test.describe("P1-01 reception_admin on the login screen", () => {
     await page.locator("select.login-select").selectOption(String(user.id));
     await page.getByPlaceholder("Enter 4-digit PIN").fill(PIN);
     await page.getByRole("button", { name: /log ?in|sign ?in/i }).click();
-    await expect(page).toHaveURL(/\/opd(\?|$)/);
+    await expect(page).toHaveURL(/\/giniflow\/station\/reception(\?|$)/);
   });
 });

@@ -1,3 +1,5 @@
+import { History } from "lucide-react";
+import SectionTitle from "../giniflow/SectionTitle";
 import { useEffect, useId, useRef } from "react";
 import useAuthStore from "../../stores/authStore";
 import { useMoHistory, useSaveMoHistory } from "../../queries/hooks/useMoHistory";
@@ -57,7 +59,12 @@ function VersionText({ version }) {
 }
 
 function Shell({ look, id, children }) {
-  const title = <h2 className={look.title}>{TITLE}</h2>;
+  const title =
+    look.head === "cs-head" ? (
+      <SectionTitle icon={History}>{TITLE}</SectionTitle>
+    ) : (
+      <h2 className={look.title}>{TITLE}</h2>
+    );
   return (
     <section className={`${look.section} pat-history`} id={id}>
       {look.head ? <div className={look.head}>{title}</div> : title}

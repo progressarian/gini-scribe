@@ -37,7 +37,7 @@ test.describe.serial("G82 the MO orders tests the way the consultant does", () =
     );
     await page.getByText(`P4 MoTests ${tag}`).first().click();
 
-    const section = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const section = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     await expect(section.getByText("When are these needed?")).toBeVisible();
     await expect(section.getByRole("button", { name: /^Today/ })).toContainText("lab now");
     await expect(section.getByText("Quick panels")).toBeVisible();
@@ -56,7 +56,7 @@ test.describe.serial("G82 the MO orders tests the way the consultant does", () =
     await section.getByRole("searchbox", { name: "Search tests" }).fill(`Zz Unlisted ${tag}`);
     await expect(section.getByText("is not in the list")).toBeVisible();
     await expect(section.getByRole("textbox", { name: /^Price for/ })).toHaveCount(0);
-    await section.getByRole("button", { name: "+ Add for this patient" }).click();
+    await section.getByRole("button", { name: "Add for this patient" }).click();
     await expect(section.locator(".tst-bar")).toContainText("1 tests");
     await expect(section.locator(".tst-bar")).not.toContainText("₹");
     await expect(section.locator(".tst-list")).not.toContainText("₹");

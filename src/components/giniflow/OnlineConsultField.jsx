@@ -1,8 +1,9 @@
+import { Video } from "lucide-react";
+import SwitchRow from "./SwitchRow";
 import { useId } from "react";
 import DatePicker from "../DatePicker.jsx";
 import { followUpDueDate } from "../../../shared/followUp.js";
 import { useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
-import "./LabPlanField.css";
 import "./OnlineConsultField.css";
 
 const QUICK = ["1 week", "2 weeks", "1 month"];
@@ -41,26 +42,14 @@ export default function OnlineConsultField({ value, onChange, fromDate, visitId,
 
   return (
     <div className="online-consult">
-      <div className="lab-plan-row">
-        <span className="lab-plan-legend" id={`${id}-label`}>
-          Online consultation
-          <span className="lab-plan-hint"> — in addition to the clinic visit</span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          className="lab-plan-switch"
-          aria-checked={on}
-          aria-labelledby={`${id}-label`}
-          disabled={disabled}
-          onClick={toggle}
-        >
-          <span className="lab-plan-track" aria-hidden="true">
-            <span className="lab-plan-knob" />
-          </span>
-          <span className="lab-plan-state">{on ? "Yes" : "No"}</span>
-        </button>
-      </div>
+      <SwitchRow
+        icon={Video}
+        title="Online consultation"
+        hint="in addition to the clinic visit"
+        checked={on}
+        onToggle={toggle}
+        disabled={disabled}
+      />
       {on && (
         <>
           <div className="online-consult-when" role="group" aria-label="Online consultation after">

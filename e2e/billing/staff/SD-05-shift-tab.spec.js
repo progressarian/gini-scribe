@@ -139,4 +139,22 @@ test.describe.serial("SD-05 collections tab", () => {
     );
     await expect(panel(page)).not.toContainText(/shift/i);
   });
+
+  test("5. the list downloads as Excel, and an empty list has nothing to download", async ({
+    page,
+  }) => {
+    await loginAs(page, "reception");
+    await gotoReady(page, URL, () => list(page));
+    const button = panel(page).getByRole("button", { name: "Download Excel" });
+    const started = page.waitForEvent("download");
+    await button.click();
+    expect((await started).suggestedFilename()).toMatch(/^collections-.*\.xlsx$/);
+    await expect(page.getByText(/^Downloaded collections-/)).toBeVisible();
+    if (process.env.SHOTS) {
+      await panel(page).screenshot({ path: `${process.env.SHOTS}/download.png` });
+    }
+    await search(page).fill("no-such-patient-zz");
+    await expect(panel(page)).toContainText("No patients match these filters");
+    await expect(button).toBeDisabled();
+  });
 });

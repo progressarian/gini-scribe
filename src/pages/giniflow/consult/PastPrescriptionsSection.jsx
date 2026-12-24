@@ -1,3 +1,6 @@
+import { Eye, History, Printer } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useState } from "react";
 import {
   fetchDocumentFile,
@@ -65,7 +68,9 @@ export default function PastPrescriptionsSection({ visitId, patientName, onToast
   return (
     <section className="csec" id="s-past-rx" aria-labelledby="past-rx-title">
       <div className="cs-head">
-        <h2 id="past-rx-title">🗂 Previous prescriptions</h2>
+        <SectionTitle icon={History} id="past-rx-title">
+          Previous prescriptions
+        </SectionTitle>
         {data && <span className="cs-sub">{list.length} before this visit</span>}
       </div>
 
@@ -112,7 +117,7 @@ export default function PastPrescriptionsSection({ visitId, patientName, onToast
                         aria-label={`View prescription of ${fmtDate(rx.date)}`}
                         onClick={() => open(rx, "view")}
                       >
-                        {isBusy(rx, "view") ? "Opening…" : "👁 View"}
+                        <Ico as={Eye} size={13} /> {isBusy(rx, "view") ? "Opening…" : "View"}
                       </button>
                       {canPrint && (
                         <button
@@ -122,7 +127,8 @@ export default function PastPrescriptionsSection({ visitId, patientName, onToast
                           aria-label={`Print prescription of ${fmtDate(rx.date)}`}
                           onClick={() => open(rx, "print")}
                         >
-                          {isBusy(rx, "print") ? "Preparing…" : "🖨 Print"}
+                          <Ico as={Printer} size={13} />{" "}
+                          {isBusy(rx, "print") ? "Preparing…" : "Print"}
                         </button>
                       )}
                     </td>

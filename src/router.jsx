@@ -40,7 +40,6 @@ const MultiCaptureScreen = lazyWithRetry(() => import("./companion/MultiCaptureS
 const HomePage = lazyWithRetry(() => import("./pages/HomePage"));
 const DashboardPage = lazyWithRetry(() => import("./pages/DashboardPage"));
 const QuickPage = lazyWithRetry(() => import("./pages/QuickPage"));
-const PatientPage = lazyWithRetry(() => import("./pages/PatientPage"));
 const IntakePage = lazyWithRetry(() => import("./pages/IntakePage"));
 const FULoadPage = lazyWithRetry(() => import("./pages/FULoadPage"));
 const FUReviewPage = lazyWithRetry(() => import("./pages/FUReviewPage"));
@@ -60,13 +59,8 @@ const GenieChatsPage = lazyWithRetry(() => import("./pages/GenieChatsPage"));
 const AppPatientsPage = lazyWithRetry(() => import("./pages/AppPatientsPage"));
 const LabInboxPage = lazyWithRetry(() => import("./pages/LabInboxPage"));
 const ReceptionInboxPage = lazyWithRetry(() => import("./pages/ReceptionInboxPage"));
-const LabPortalPage = lazyWithRetry(() => import("./pages/LabPortalPage"));
 const HistoryPage = lazyWithRetry(() => import("./pages/HistoryPage"));
 const OutcomesPage = lazyWithRetry(() => import("./pages/OutcomesPage"));
-const AIPage = lazyWithRetry(() => import("./pages/AIPage"));
-const ReportsPage = lazyWithRetry(() => import("./pages/ReportsPage"));
-const AnalyticsPage = lazyWithRetry(() => import("./pages/AnalyticsPage"));
-const CIPage = lazyWithRetry(() => import("./pages/CIPage"));
 const FindPage = lazyWithRetry(() => import("./pages/FindPage"));
 const RefillsPage = lazyWithRetry(() => import("./pages/RefillsPage"));
 const PharmacyStockPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyStockPage"));
@@ -103,7 +97,6 @@ const PharmacyDepartmentsPage = lazyWithRetry(
 const DoseChangeRequestsPage = lazyWithRetry(() => import("./pages/DoseChangeRequestsPage"));
 const LabRequestsPage = lazyWithRetry(() => import("./pages/LabRequestsPage"));
 const SideEffectsPage = lazyWithRetry(() => import("./pages/SideEffectsPage"));
-const OPD = lazyWithRetry(() => import("./OPD"));
 const VisitPage = lazyWithRetry(() => import("./pages/VisitPage"));
 const GHMPage = lazyWithRetry(() => import("./pages/GHMPage"));
 const OBTDashboardPage = lazyWithRetry(() => import("./pages/OBTDashboardPage"));
@@ -133,9 +126,6 @@ const BillingDashboardPage = lazyWithRetry(() => import("./pages/billing/Billing
 const StaffDashboardPage = lazyWithRetry(() => import("./pages/billing/StaffDashboardPage"));
 const StaffShiftPage = lazyWithRetry(() => import("./pages/billing/StaffShiftPage"));
 const ShiftSlipPage = lazyWithRetry(() => import("./pages/billing/ShiftSlipPage"));
-const MonthlySummaryPage = lazyWithRetry(() => import("./pages/reports/MonthlySummaryPage"));
-const OpdDashboardPage = lazyWithRetry(() => import("./pages/reports/OpdDashboardPage"));
-const OpdVisitsPage = lazyWithRetry(() => import("./pages/reports/OpdVisitsPage"));
 const CghsRegisterPage = lazyWithRetry(() => import("./pages/billing/CghsRegisterPage"));
 const DuesRegisterPage = lazyWithRetry(() => import("./pages/billing/DuesRegisterPage"));
 const MembershipRegisterPage = lazyWithRetry(
@@ -169,7 +159,6 @@ const GiniFlowEchoPage = lazyWithRetry(() => import("./pages/giniflow/EchoStatio
 const GiniFlowXrayPage = lazyWithRetry(() => import("./pages/giniflow/XrayStationPage"));
 const GiniFlowMoPage = lazyWithRetry(() => import("./pages/giniflow/MoStationPage"));
 const GiniFlowDoctorPage = lazyWithRetry(() => import("./pages/giniflow/DoctorStationPage"));
-const GiniFlowConsultPage = lazyWithRetry(() => import("./pages/giniflow/DoctorConsultPage"));
 const GiniFlowPharmacyPage = lazyWithRetry(() => import("./pages/giniflow/PharmacyStationPage"));
 const GiniFlowRxPage = lazyWithRetry(() => import("./pages/giniflow/RxStationPage"));
 const GiniFlowReferralsPage = lazyWithRetry(() => import("./pages/giniflow/ReferralsStationPage"));
@@ -198,6 +187,8 @@ function OldAppSettings() {
   const { section } = useParams();
   return <Navigate to={`/settings/app${section ? `/${section}` : ""}`} replace />;
 }
+
+const REMOVED_PATHS = ["/opd", "/patient", "/lab-portal", "/ai", "/reports/*", "/analytics", "/ci"];
 
 const lazyEl = (Component) => (
   <Suspense fallback={<RouteFallback />}>
@@ -248,6 +239,7 @@ const router = createBrowserRouter([
             element: <RequireCapability />,
             children: [
               { path: "/", element: <RoleHome>{lazyEl(HomePage)}</RoleHome> },
+              ...REMOVED_PATHS.map((path) => ({ path, element: <Navigate to="/" replace /> })),
               { path: "/find", element: lazyEl(FindPage) },
               { path: "/refills", element: lazyEl(RefillsPage) },
               { path: "/pharmacy/stock", element: lazyEl(PharmacyStockPage) },
@@ -279,7 +271,6 @@ const router = createBrowserRouter([
               { path: "/side-effects", element: lazyEl(SideEffectsPage) },
               { path: "/dashboard", element: lazyEl(DashboardPage) },
               { path: "/quick", element: lazyEl(QuickPage) },
-              { path: "/patient", element: lazyEl(PatientPage) },
               // Visit workflow - Follow-up
               { path: "/fu-load", element: lazyEl(FULoadPage) },
               { path: "/fu-review", element: lazyEl(FUReviewPage) },
@@ -303,16 +294,9 @@ const router = createBrowserRouter([
               { path: "/app-patients", element: lazyEl(AppPatientsPage) },
               { path: "/lab-inbox", element: lazyEl(LabInboxPage) },
               { path: "/reception-inbox", element: lazyEl(ReceptionInboxPage) },
-              { path: "/lab-portal", element: lazyEl(LabPortalPage) },
               // Analysis
               { path: "/history", element: lazyEl(HistoryPage) },
               { path: "/outcomes", element: lazyEl(OutcomesPage) },
-              { path: "/ai", element: lazyEl(AIPage) },
-              { path: "/reports", element: lazyEl(ReportsPage) },
-              { path: "/analytics", element: lazyEl(AnalyticsPage) },
-              { path: "/ci", element: lazyEl(CIPage) },
-              // OPD Manager
-              { path: "/opd", element: lazyEl(OPD) },
               // Visit view
               { path: "/visit", element: lazyEl(VisitPage) },
               { path: "/ghm", element: lazyEl(GHMPage) },
@@ -406,15 +390,9 @@ const router = createBrowserRouter([
               { path: "/giniflow/station/xray", element: lazyEl(GiniFlowXrayPage) },
               { path: "/giniflow/station/mo", element: lazyEl(GiniFlowMoPage) },
               {
-                path: "/giniflow/station/doctor",
+                path: "/giniflow/station/doctor/:visitId?",
                 element: (
                   <ConsultantStationGate>{lazyEl(GiniFlowDoctorPage)}</ConsultantStationGate>
-                ),
-              },
-              {
-                path: "/giniflow/station/doctor/:visitId",
-                element: (
-                  <ConsultantStationGate>{lazyEl(GiniFlowConsultPage)}</ConsultantStationGate>
                 ),
               },
               { path: "/giniflow/station/rx", element: lazyEl(GiniFlowRxPage) },
@@ -425,9 +403,6 @@ const router = createBrowserRouter([
               { path: "/billing/dashboard", element: lazyEl(BillingDashboardPage) },
               { path: "/billing/staff", element: lazyEl(StaffDashboardPage) },
               { path: "/billing/staff/shifts/:id", element: lazyEl(StaffShiftPage) },
-              { path: "/reports/monthly", element: lazyEl(MonthlySummaryPage) },
-              { path: "/reports/opd-dashboard", element: lazyEl(OpdDashboardPage) },
-              { path: "/reports/opd-dashboard/visits", element: lazyEl(OpdVisitsPage) },
               { path: "/billing/cghs-register", element: lazyEl(CghsRegisterPage) },
               { path: "/billing/dues", element: lazyEl(DuesRegisterPage) },
               { path: "/billing/memberships", element: lazyEl(MembershipRegisterPage) },

@@ -1,3 +1,5 @@
+import { CircleCheck, Printer } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { AmendedNote, EditPrescriptionButton } from "./ConsultEditBar";
 import "./finalizedBar.css";
 
@@ -20,22 +22,20 @@ export default function FinalizedBar({
   onToast,
   onEditOpened,
   onPrint,
-  onBack,
   printing,
 }) {
   return (
     <section className="fin-top fin-done" aria-label="Finalized prescription">
       <div>
-        <strong>✓ Finalized</strong>
+        <strong>
+          <Ico as={CircleCheck} size={15} /> Finalized
+        </strong>
         <span className="fin-gap">{stateText(consult)}</span>
         <AmendedNote amendedAt={consult.amendedAt} />
       </div>
       <div className="fin-top-acts">
-        <button type="button" className="btn btn-g" onClick={onBack}>
-          Back to patients
-        </button>
         <button type="button" className="btn btn-g" disabled={printing} onClick={onPrint}>
-          {printing ? "Preparing…" : "🖨 Print prescription"}
+          <Ico as={Printer} size={13} /> {printing ? "Preparing…" : "Print prescription"}
         </button>
         {consult.canEdit && (
           <EditPrescriptionButton visitId={visitId} onToast={onToast} onOpened={onEditOpened} />

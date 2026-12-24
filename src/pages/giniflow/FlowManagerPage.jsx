@@ -1321,7 +1321,7 @@ function TestsDueDrawer({ open, boardDate, today, onClose }) {
             : "Tests due"
         }
         titleId="td-drawer-title"
-        sub="VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk to the patient about them."
+        info="VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk to the patient about them."
         onClose={onClose}
       />
       <div className="td-tools">
@@ -1451,7 +1451,8 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
         icon={Settings}
         title="Time budgets"
         titleId="sla-drawer-title"
-        sub="Set expected time per station — cards turn amber at 80%, red when over"
+        info="Set expected time per station — cards turn amber at 80%, red when over"
+        infoLabel="time budgets"
         onClose={onClose}
       />
       <div className="dr-body">

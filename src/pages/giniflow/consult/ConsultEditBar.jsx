@@ -1,3 +1,5 @@
+import { ArrowRight, CalendarDays, FileText, Pencil, Pill, Store, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { useState } from "react";
 import {
   useCancelConsultEdit,
@@ -35,14 +37,14 @@ export function EditPrescriptionButton({ visitId, onToast, onOpened, station = "
       onClick={() =>
         open.mutate(undefined, {
           onSuccess: () => {
-            onToast("✎ Editing — the patient stays where they are until you save");
+            onToast("Editing — the patient stays where they are until you save");
             onOpened?.();
           },
           onError: (e) => onToast(e?.response?.data?.error || "Could not open this for editing"),
         })
       }
     >
-      {open.isPending ? "Opening…" : "✎ Edit medicines"}
+      <Ico as={Pencil} size={13} /> {open.isPending ? "Opening…" : "Edit medicines"}
     </button>
   );
 }
@@ -82,7 +84,7 @@ export default function ConsultEditBar({
           r.removed?.length ? `− ${listed(r.removed)}` : "",
           r.changed?.length ? `~ ${listed(r.changed)}` : "",
         ].filter(Boolean);
-        onToast(`✓ Prescription updated${parts.length ? ` — ${parts.join(" · ")}` : ""}`);
+        onToast(`Prescription updated${parts.length ? ` — ${parts.join(" · ")}` : ""}`);
         onSaved?.(r);
       },
       onError: (e) => onToast(e?.response?.data?.error || "The changes were not saved"),
@@ -93,14 +95,18 @@ export default function ConsultEditBar({
     <>
       <div className="fin-bar fin-editing">
         <div>
-          <strong>✎ Editing after finalize</strong>
+          <strong>
+            <Ico as={Pencil} size={13} /> Editing after finalize
+          </strong>
           <span>
             {consult.isToday === false ? `Visit of ${shortDay(consult.visitDate)}. ` : ""}
             {consult.statusLabel ? `The patient stays at ${consult.statusLabel}. ` : ""}
             Changes go out only when you save — the prescription PDF is then replaced.
           </span>
           {needsNextVisit && (
-            <span className="fin-edit-need">📅 Set the next visit before saving.</span>
+            <span className="fin-edit-need">
+              <Ico as={CalendarDays} size={13} /> Set the next visit before saving.
+            </span>
           )}
         </div>
         <div className="fin-edit-acts">
@@ -125,7 +131,7 @@ export default function ConsultEditBar({
             title={needsNextVisit ? "Set the next visit in the Care plan first" : undefined}
             onClick={() => setConfirming(true)}
           >
-            Save changes →
+            Save changes <Ico as={ArrowRight} size={13} />
           </button>
         </div>
       </div>
@@ -144,14 +150,20 @@ export default function ConsultEditBar({
                 </div>
               </div>
               <button className="tb-cls" onClick={() => setConfirming(false)} aria-label="Close">
-                ✕
+                <Ico as={X} size={14} />
               </button>
             </div>
             <div className="tb-body">
               <ul className="fin-list">
-                <li>💊 The medicines are updated in the same consultation</li>
-                <li>📄 The prescription PDF is replaced with the new one</li>
-                <li>🧾 The Rx desk and pharmacy see that the prescription was updated</li>
+                <li>
+                  <Ico as={Pill} /> The medicines are updated in the same consultation
+                </li>
+                <li>
+                  <Ico as={FileText} /> The prescription PDF is replaced with the new one
+                </li>
+                <li>
+                  <Ico as={Store} /> The Rx desk and pharmacy see that the prescription was updated
+                </li>
               </ul>
               <label className="cp-lab" htmlFor="edit-reason">
                 Reason <em>— optional</em>

@@ -24,8 +24,8 @@
 }
 
 .fpop__btn--on {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--dd-accent, #2563eb);
+  color: var(--dd-accent, #2563eb);
 }
 
 .fpop__badge {
@@ -36,7 +36,7 @@
   height: 17px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #2563eb;
+  background: var(--dd-accent, #2563eb);
   color: #fff;
   font-size: 10.5px;
   font-weight: 700;
@@ -137,7 +137,7 @@
   margin: 10px 0 0;
   padding: 6px 10px;
   border-radius: 7px;
-  background: #f0fdf4;
+  background: var(--dd-accent-l, #f0fdf4);
   font-size: 12px;
   color: #64748b;
 }
@@ -175,12 +175,12 @@
 }
 
 .fpop__apply {
-  background: #2563eb;
+  background: var(--dd-accent, #2563eb);
   color: #fff;
 }
 
 .fpop__apply:hover {
-  background: #1d4ed8;
+  background: var(--dd-accent-d, #1d4ed8);
 }
 
 /* Tall filter sets (the GHM sheet has five) outgrow a short viewport, and the

@@ -1408,7 +1408,7 @@ export default function VisitPage() {
     }
     endVisitAction(true);
     toast("Visit completed", "success");
-    navigate("/opd");
+    navigate("/");
   }, [endVisitAction, navigate, visitPayload, dbPatientId, data, pickVisitSummaryText]);
 
   // ── Tab badge counts (memoized) ──

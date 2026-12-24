@@ -185,7 +185,7 @@ test.describe.serial("G118 the Chief edits a visit they closed, from the Chief s
     const name = page.getByText(`P4 ChiefAmend ${tag}`).first();
     await gotoReady(page, "/giniflow/station/mo", () => name);
     await name.click();
-    const edit = page.getByRole("button", { name: "✎ Edit medicines" });
+    const edit = page.getByRole("button", { name: "Edit medicines" });
     await expect(edit).toBeVisible();
     await expect(page.getByText("Prescription last updated at")).toBeVisible();
     await query(
@@ -194,8 +194,8 @@ test.describe.serial("G118 the Chief edits a visit they closed, from the Chief s
       [made.visit],
     );
     await edit.click();
-    await expect(page.getByText("✎ Editing after finalize")).toBeVisible();
-    const save = page.getByRole("button", { name: "Save changes →" });
+    await expect(page.getByText("Editing after finalize")).toBeVisible();
+    const save = page.getByRole("button", { name: "Save changes" });
     await expect(save).toBeDisabled();
     await expect(page.getByText("Set the next visit before saving.")).toBeVisible();
     const picker = page.getByRole("group", { name: "Next visit after" });

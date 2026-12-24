@@ -142,7 +142,7 @@ async function totalsFor(filters, db) {
   };
 }
 
-async function patientPage(filters, { q, kind, page }, db) {
+async function patientPage(filters, { q, kind, page, pageSize }, db) {
   const params = baseParams(filters);
   const bind = (value) => {
     params.push(value);
@@ -171,7 +171,7 @@ async function patientPage(filters, { q, kind, page }, db) {
      ),
      shown AS (
        SELECT * FROM grouped ORDER BY day DESC, last_at DESC, patient_id
-        LIMIT ${COLLECTIONS_PAGE_SIZE} OFFSET ${bind((page - 1) * COLLECTIONS_PAGE_SIZE)}
+        LIMIT ${bind(pageSize)} OFFSET ${bind((page - 1) * pageSize)}
      )
      SELECT s.*, g.* FROM summed s LEFT JOIN shown g ON TRUE
       ORDER BY g.day DESC, g.last_at DESC, g.patient_id`,
@@ -339,7 +339,12 @@ function scopeOf(input, ctx) {
   return { seesAll: false, staff: ctx.actorId };
 }
 
-export async function shiftCollections(input = {}, ctx, db = pool, { today = indiaToday() } = {}) {
+export async function shiftCollections(
+  input = {},
+  ctx,
+  db = pool,
+  { today = indiaToday(), pageSize = COLLECTIONS_PAGE_SIZE } = {},
+) {
   const { seesAll, staff } = scopeOf(input, ctx);
   const filters = cleanStaffFilters({ from: input.from, to: input.to, staff }, today);
   const kind = COLLECTION_KINDS.includes(input.kind) ? input.kind : "";
@@ -348,7 +353,7 @@ export async function shiftCollections(input = {}, ctx, db = pool, { today = ind
 
   const [totals, list] = await Promise.all([
     totalsFor(filters, db),
-    patientPage(filters, { q, kind, page }, db),
+    patientPage(filters, { q, kind, page, pageSize }, db),
   ]);
   const [rows, choices] = await Promise.all([
     withDetails(filters, list.groups, db),
@@ -366,7 +371,7 @@ export async function shiftCollections(input = {}, ctx, db = pool, { today = ind
       totals: list.totals,
       total: list.found,
       page,
-      page_size: COLLECTIONS_PAGE_SIZE,
+      page_size: pageSize,
     },
   };
 }

@@ -38,8 +38,8 @@ function Ribbon({ visitId, station, due, visitDate, onToast }) {
       if (result.ordered.length) {
         onToast?.(
           result.reachesReceptionToday
-            ? `✓ ${result.ordered.join(", ")} added — sent to reception`
-            : `✓ ${result.ordered.join(", ")} added for ${testUrgencyLabel(urgency).toLowerCase()}`,
+            ? `${result.ordered.join(", ")} added — sent to reception`
+            : `${result.ordered.join(", ")} added for ${testUrgencyLabel(urgency).toLowerCase()}`,
         );
       } else {
         onToast?.(`${result.declined.join(", ")} not ordered this visit`);

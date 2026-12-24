@@ -187,7 +187,7 @@ test.describe.serial("G83 the Chief Endocrinologist suggests advice and care pla
       page.getByText(`P4 SugScreen ${tag}`).first(),
     );
     await page.getByText(`P4 SugScreen ${tag}`).first().click();
-    const chief = page.locator(".dp-sec").filter({ hasText: "📝 Suggest advice & care plan" });
+    const chief = page.locator(".dp-sec").filter({ hasText: "Suggest advice & care plan" });
     await chief.getByRole("textbox", { name: /^Advice/ }).fill("Avoid sugary drinks");
     await expect(chief.getByText("Suggested", { exact: true })).toBeVisible();
 

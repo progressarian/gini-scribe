@@ -39,10 +39,10 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     );
     await page.getByText(`P4 MoDraft ${tag}`).first().click();
 
-    const tests = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const tests = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     const custom = `Zz Draft ${tag}`;
     await tests.getByRole("searchbox", { name: "Search tests" }).fill(custom);
-    await tests.getByRole("button", { name: "+ Add for this patient" }).click();
+    await tests.getByRole("button", { name: "Add for this patient" }).click();
     await tests.getByRole("button", { name: /^Tomorrow/ }).click();
     await tests.getByRole("textbox", { name: /Staff note/ }).fill("fasting sample");
 
@@ -50,7 +50,7 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
 
     const bar = page.locator(".mo-actions");
     await expect(bar.getByRole("status")).toHaveText("Unsaved changes");
-    await bar.getByRole("button", { name: "💾 Save" }).click();
+    await bar.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".toast")).toContainText("Saved");
     await expect(bar.getByRole("status")).toContainText(/^Saved /);
 
@@ -78,11 +78,12 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     );
     await page.getByText(`P4 MoDraft ${tag}`).first().click();
 
-    const tests = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const tests = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     const cleared = page.waitForResponse(
       (r) => r.url().endsWith("/draft") && r.request().method() === "PUT" && r.ok(),
     );
-    await tests.getByRole("button", { name: "Confirm →" }).click();
+    await tests.getByRole("button", { name: "Confirm", exact: true }).click();
+    await page.getByRole("button", { name: /^Order for / }).click();
     await cleared;
     await page.reload();
 
@@ -102,7 +103,7 @@ test.describe.serial("G140 the MO saves a half-finished workup and returns to it
     await first.click();
     const input = table.locator(".rxp-inp").first();
     await input.fill("123");
-    await page.locator(".mo-actions").getByRole("button", { name: "💾 Save" }).click();
+    await page.locator(".mo-actions").getByRole("button", { name: "Save", exact: true }).click();
     await expect(table.getByRole("button", { name: "Saved" })).toBeVisible();
     await page.reload();
     await table.getByRole("button", { name: "Edit rows" }).click();

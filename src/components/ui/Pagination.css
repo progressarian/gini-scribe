@@ -59,3 +59,27 @@
   font-size: 12px;
   color: #64748b;
 }
+
+.pgn__goto {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pgn__input {
+  box-sizing: border-box;
+  width: 72px;
+  padding: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1e293b;
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.pgn__input:focus-visible,
+.pgn__goto .pgn__btn:focus-visible {
+  border-color: var(--dd-accent, #2563eb);
+  outline: 2px solid color-mix(in srgb, var(--dd-accent, #2563eb) 25%, transparent);
+}

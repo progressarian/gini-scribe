@@ -318,10 +318,10 @@ test.describe.serial("G122 patients per slot by type; a full slot takes no more 
 
   test("12. a full slot cannot be picked at the desk", async ({ page }) => {
     await loginAs(page, "reception");
-    await gotoReady(page, "/find", () => page.getByRole("button", { name: "+ Book" }));
-    await page.getByRole("button", { name: "+ Book" }).click();
-    await page.getByPlaceholder("Patient name *").fill("G122 Quick");
-    await page.getByPlaceholder("File No").fill("G122-quick");
+    await gotoReady(page, "/find", () => page.getByPlaceholder(/Search by name/));
+    await page.getByPlaceholder(/Search by name/).fill("G122-new2");
+    await page.getByRole("button", { name: /G122 new2/ }).click();
+    await page.getByRole("button", { name: /Book Appointment/ }).click();
     await page
       .locator("select")
       .filter({ has: page.locator("option", { hasText: "Select Doctor *" }) })

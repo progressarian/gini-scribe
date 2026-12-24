@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { useEffect } from "react";
 import { useTrend } from "../../../queries/hooks/useGiniflowDoctor";
 
@@ -42,7 +44,7 @@ export default function TrendModal({ visitId, marker, onClose }) {
             </div>
           </div>
           <button className="tb-cls" onClick={onClose} aria-label="Close">
-            ✕
+            <Ico as={X} size={14} />
           </button>
         </div>
         <div className="tb-body">

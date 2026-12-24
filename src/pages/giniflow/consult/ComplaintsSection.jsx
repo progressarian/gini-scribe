@@ -1,3 +1,6 @@
+import { MessageCircleQuestionMark, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import {
@@ -117,7 +120,7 @@ export default function ComplaintsSection({
   return (
     <section className="csec" id="s-complaints">
       <div className="cs-head">
-        <h2>🗣 Symptoms / History</h2>
+        <SectionTitle icon={MessageCircleQuestionMark}>Symptoms / History</SectionTitle>
         <span className="cs-sub">
           today's complaints · printed on the prescription above Diagnoses
         </span>
@@ -177,7 +180,7 @@ export default function ComplaintsSection({
                         })
                       }
                     >
-                      ✕
+                      <Ico as={X} size={14} />
                     </button>
                   )}
                 </span>

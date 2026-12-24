@@ -42,9 +42,9 @@ test.describe.serial("G152 the MO station autosaves 10 seconds after a change", 
 
   test("1. workup entries save on their own without pressing Save", async ({ page }) => {
     await openStation(page);
-    const tests = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const tests = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     await tests.getByRole("searchbox", { name: "Search tests" }).fill(`Zz Auto ${tag}`);
-    await tests.getByRole("button", { name: "+ Add for this patient" }).click();
+    await tests.getByRole("button", { name: "Add for this patient" }).click();
     await tests.getByRole("textbox", { name: /Staff note/ }).fill("autosaved note");
 
     const bar = page.locator(".mo-actions");

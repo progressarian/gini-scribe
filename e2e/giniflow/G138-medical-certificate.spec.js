@@ -137,7 +137,7 @@ test.describe.serial("G138 a consultant types and prints a medical certificate",
     ]);
     await loginAs(page, "banshali");
     const section = () => page.locator("#s-certificate");
-    const print = () => section().getByRole("button", { name: "🖨 Save & print certificate" });
+    const print = () => section().getByRole("button", { name: "Save & print certificate" });
     const text = () => section().getByLabel(/^Certificate text/);
     const rendered = () => pdfViewer(page).locator("canvas.pdf-js-page").first();
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, print);
@@ -145,9 +145,12 @@ test.describe.serial("G138 a consultant types and prints a medical certificate",
     await expect(print()).toBeDisabled();
 
     await text().fill(`Typed by the doctor ${tag}`);
-    await page.getByRole("button", { name: "← Patients" }).click();
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Patients", exact: true }).click();
     await expect(page.getByText("a medical certificate is typed but not printed")).toBeVisible();
     await page.getByRole("button", { name: "Keep editing" }).click();
+    await page.setViewportSize(desktop);
 
     await print().click();
     await expect(rendered()).toBeVisible({ timeout: 30000 });

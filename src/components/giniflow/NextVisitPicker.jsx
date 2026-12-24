@@ -1,3 +1,5 @@
+import { CalendarDays, Droplet, Hospital, TriangleAlert } from "lucide-react";
+import Ico from "./Ico";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -9,6 +11,7 @@ import {
   parseFollowUpInterval,
 } from "../../../shared/followUp.js";
 import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
+import SwitchRow from "./SwitchRow";
 import LabPlanField from "./LabPlanField.jsx";
 import OnlineConsultField from "./OnlineConsultField.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
@@ -250,7 +253,7 @@ export default function NextVisitPicker({
                   aria-haspopup="dialog"
                   onClick={toggleCalendar}
                 >
-                  Follow-ups by date
+                  <Ico as={CalendarDays} size={13} /> Follow-ups by date
                 </button>
                 {calendarOpen && (
                   <FollowUpCalendar
@@ -302,7 +305,8 @@ export default function NextVisitPicker({
       )}
       {farOff && (
         <span className="cp-next-far" role="alert">
-          ⚠ More than 3 months away — check this follow-up is intended
+          <Ico as={TriangleAlert} size={13} /> More than 3 months away — check this follow-up is
+          intended
         </span>
       )}
       {missing && (
@@ -337,16 +341,14 @@ export default function NextVisitPicker({
           )}
           {onSmbgChange && (
             <div className="nv-tile">
-              <span className="nv-tile-title">Next visit monitoring</span>
-              <label className="cp-smbg">
-                <input
-                  type="checkbox"
-                  checked={!!smbg}
-                  disabled={disabled}
-                  onChange={(e) => onSmbgChange(e.target.checked)}
-                />
-                SMBG <em>— self-monitoring of blood glucose</em>
-              </label>
+              <SwitchRow
+                icon={Droplet}
+                title="Next visit monitoring"
+                hint="SMBG, self-monitoring of blood glucose"
+                checked={!!smbg}
+                onToggle={() => onSmbgChange(!smbg)}
+                disabled={disabled}
+              />
               {onMonitoringNoteChange && smbg && (
                 <>
                   <label className="cp-lab" htmlFor={`${labelId}-monitoring`}>
@@ -367,16 +369,14 @@ export default function NextVisitPicker({
           )}
           {onNeedsAdmissionChange && (
             <div className={`nv-tile${needsAdmission ? " is-alert" : ""}`}>
-              <span className="nv-tile-title">Admission</span>
-              <label className="cp-smbg">
-                <input
-                  type="checkbox"
-                  checked={!!needsAdmission}
-                  disabled={disabled}
-                  onChange={(e) => onNeedsAdmissionChange(e.target.checked)}
-                />
-                Needs admission <em>— printed on the prescription for the patient</em>
-              </label>
+              <SwitchRow
+                icon={Hospital}
+                title="Needs admission"
+                hint="printed on the prescription for the patient"
+                checked={!!needsAdmission}
+                onToggle={() => onNeedsAdmissionChange(!needsAdmission)}
+                disabled={disabled}
+              />
             </div>
           )}
         </div>

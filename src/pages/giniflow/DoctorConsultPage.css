@@ -1,0 +1,500 @@
+.gf.consult-room {
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
+  --blu-b: var(--gini-b);
+  --tl: var(--gini);
+  --tl-l: var(--gini-l);
+  --tl-b: var(--gini-b);
+}
+
+.gf.consult-room .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+.gf.consult-room .chead {
+  padding: 14px 16px 0;
+}
+.chead__card,
+.gf.consult-room .csec {
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+.chead__card {
+  padding: 14px 16px;
+}
+.chead__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.chead__av {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.chead__main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.chead__chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+}
+.gf.consult-room .ch-line {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+.gf.consult-room .ch-sum {
+  flex-flow: row wrap;
+  gap: 6px;
+  padding: 0;
+  font-size: 12px;
+}
+.gf.consult-room .chs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.gf.consult-room .chs.g {
+  background: var(--grn-l);
+}
+.gf.consult-room .chs.r {
+  background: var(--red-l);
+}
+.gf.consult-room .chs.a {
+  background: var(--amb-l);
+}
+.gf.consult-room .chs.is-zero {
+  background: var(--bg);
+  color: var(--ink3);
+}
+.gf.consult-room .ch-tiles {
+  gap: 0;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+}
+.gf.consult-room .cht {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 2px 0;
+  border: 0;
+  border-radius: 0;
+}
+.cht__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--gini-l);
+}
+.gf.consult-room .cht .cht__icon {
+  color: var(--gini);
+}
+.cht__text {
+  display: grid;
+  min-width: 0;
+}
+.gf.consult-room .cht__text > span {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf.consult-room .cht strong {
+  font-family: var(--fb);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.gf.consult-room .cht strong::first-letter {
+  text-transform: uppercase;
+}
+.gf.consult-room .ch-blocked {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  background: var(--red-l);
+  font-size: 13px;
+}
+
+.gf.consult-room .cnav {
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 16px 0;
+  overflow: visible;
+  border-bottom: 0;
+}
+.cnav__tabs {
+  display: flex;
+  flex: 1 1 440px;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--bd2);
+}
+.cnav__tabs::-webkit-scrollbar {
+  display: none;
+}
+.cnav__acts {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.gf.consult-room .cnav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  font-size: 12.5px;
+}
+.gf.consult-room .cnav__tabs button {
+  flex: none;
+  padding: 6px 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--r) var(--r) 0 0;
+  background: none;
+  color: var(--ink3);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.gf.consult-room .cnav__tabs button:hover {
+  color: var(--ink);
+  background: rgb(15 23 42 / 0.04);
+}
+.gf.consult-room .cnav__tabs button.on {
+  border-bottom-color: var(--gini);
+  color: var(--ink);
+}
+.gf.consult-room .cnav__tabs button.on .lu-ico {
+  color: var(--gini);
+}
+.gf.consult-room .cnav button.cnav-act {
+  padding: 5px 12px;
+  border-color: var(--bd2);
+  color: var(--ink);
+}
+.gf.consult-room .cnav button.cnav-act:hover:not(:disabled) {
+  background: var(--gini-l);
+  border-color: var(--gini-b);
+  color: var(--gini-d);
+}
+.gf.consult-room .cnav button.cnav-act--main {
+  border-color: var(--gini);
+  background: var(--gini);
+  color: #fff;
+}
+.gf.consult-room .cnav button.cnav-act--main:hover:not(:disabled) {
+  border-color: var(--gini-d);
+  background: var(--gini-d);
+  color: #fff;
+}
+.gf.consult-room :is(button, summary):focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: -2px;
+}
+
+.gf.consult-room .csec {
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.gf.consult-room .cs-head {
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 12px;
+}
+.gf.consult-room .cs-head h2 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.gf.consult-room .cs-head:has(> h3) {
+  margin-top: 16px;
+}
+.gf.consult-room .cs-head h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.gf.consult-room h2 .sec-title__icon {
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gini-l);
+}
+.gf.consult-room :is(.cs-sub, .cn-empty, .cp-lab, .cn-head, .tst-existing) {
+  font-size: 12px;
+}
+.gf.consult-room :is(.cn-row, .mo-plan p, .cp-text, .cp-inp, .ltable, .lr-t, .tst-bar) {
+  font-size: 13px;
+}
+.gf.consult-room :is(.lt-graph, .lt-today, .lt-ref, .lr-go, .lr-t em, .lrep-more, .vbar-t) {
+  font-size: 12px;
+}
+.gf.consult-room :is(.ltable th, .lrep-grp) {
+  font-size: 11px;
+}
+.gf.consult-room .ltable td {
+  padding: 8px 6px;
+}
+.gf.consult-room :is(.cp-text, .cp-inp) {
+  border-color: var(--bd2);
+  background: var(--white);
+}
+.gf.consult-room :is(.cp-text, .cp-inp):disabled {
+  background: var(--bg);
+}
+.gf.consult-room .cn-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gf.consult-room .cn-block {
+  padding: 10px 12px;
+  background: var(--bg);
+  border-color: transparent;
+}
+.cn-ico--red {
+  color: var(--red);
+}
+.cn-ico--amber {
+  color: var(--amb);
+}
+.cn-ico--green {
+  color: var(--grn);
+}
+.gf.consult-room .ktile {
+  padding: 10px 12px;
+  transition: border-color 0.15s;
+}
+.gf.consult-room .kt-val {
+  font-family: var(--fb);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.gf.consult-room .kt-unit,
+.gf.consult-room .kt-lab {
+  font-size: 12px;
+}
+.gf.consult-room .kt-delta {
+  font-size: 11.5px;
+}
+.gf.consult-room .kt-delta--worse {
+  color: var(--red);
+}
+.gf.consult-room .kt-delta--better {
+  color: var(--grn);
+}
+
+.gf.consult-room :is(.btn-sm, .ltabs button, .cp-chips button, .ra-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-color: var(--bd2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gf.consult-room .ltabs button.on,
+.gf.consult-room .cp-chips button.on,
+.gf.consult-room .btn-sm.on {
+  border-color: var(--gini);
+}
+.gf.consult-room .voice-pill,
+.gf.consult-room .voice-pill.vp-sm {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--gini-b);
+  background: var(--white);
+  color: var(--gini-d);
+  font-size: 12px;
+}
+.gf.consult-room .voice-pill:hover:not(:disabled) {
+  background: var(--gini-l);
+}
+.gf.consult-room .voice-pill.listening {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.gf.consult-room .rx-row,
+.gf.consult-room .rx-ext {
+  padding: 12px;
+}
+.gf.consult-room .rx-name {
+  font-size: 14px;
+}
+.gf.consult-room :is(.rx-sub, .rx-meta, .rx-inter) {
+  font-family: var(--fb);
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf.consult-room .rx-inter.flagged {
+  color: var(--red);
+}
+.gf.consult-room .rx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.gf.consult-room :is(.rx-grid label, .rx-wide, .rx-timings__head, .rx-add-err) {
+  font-size: 12px;
+}
+.gf.consult-room .rx-move button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+}
+
+.gf.consult-room .tst-panel {
+  padding: 10px 12px;
+}
+.gf.consult-room .tst-panel strong,
+.gf.consult-room .tst-chip {
+  font-size: 12.5px;
+}
+.gf.consult-room .tst-panel strong .lu-ico {
+  color: var(--gini);
+}
+.gf.consult-room :is(.tst-panel em, .tst-panel span, .tst-gloss) {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+.gf.consult-room .tst-chip.on .tst-gloss {
+  color: inherit;
+}
+.gf.consult-room :is(.mc-tl, .mc-pill) {
+  font-size: 12.5px;
+}
+.gf.consult-room :is(.pnote, .mc-ts, .mc-legend) {
+  font-size: 11.5px;
+}
+
+.gf.consult-room .fin-bar.fin-bottom {
+  padding: 14px 16px;
+  border: 1px solid var(--gini-b);
+  background: var(--gini-l);
+  color: var(--ink);
+}
+.gf.consult-room .fin-bar strong {
+  font-size: 14px;
+}
+.gf.consult-room .fin-bar span {
+  font-size: 12.5px;
+}
+.gf.consult-room .fin-bar.fin-bottom span {
+  color: var(--ink3);
+}
+.gf.consult-room .fin-bar.fin-bottom .fin-edit-need {
+  color: var(--amb);
+}
+.gf.consult-room .fin-bar.fin-editing strong,
+.gf.consult-room .fin-bar.fin-editing span {
+  color: #fff;
+}
+.gf.consult-room .btn-fin {
+  min-height: 38px;
+  padding: 8px 18px;
+  background: var(--gini);
+  font-size: 13px;
+}
+.gf.consult-room .btn-fin:hover:not(:disabled) {
+  background: var(--gini-d);
+}
+.gf.consult-room .fin-editing .btn-fin {
+  background: var(--white);
+  color: var(--amb);
+}
+.gf.consult-room .fin-list {
+  font-size: 13px;
+}
+.gf.consult-room .fp-body span {
+  font-size: 12.5px;
+}
+.gf.consult-room .fp-ico {
+  color: var(--grn);
+}
+
+@media (min-width: 821px) {
+  .gf.consult-room .consult-back {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .gf.consult-room .cnav {
+    flex-flow: column-reverse nowrap;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 12px 0;
+  }
+  .cnav__tabs {
+    flex: none;
+  }
+  .cnav__acts .cnav-act {
+    flex: 1;
+    justify-content: center;
+  }
+  .gf.consult-room .chead {
+    padding: 12px 12px 0;
+  }
+  .gf.consult-room .ch-tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 0;
+  }
+}
+@media (max-width: 640px) {
+  .gf.consult-room .cs-head-r {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  .gf.consult-room .cnav button {
+    min-height: 38px;
+  }
+}
+
+.gf.consult-room .cp-next-box {
+  border: 1px solid var(--bd);
+  background: var(--bg);
+}
+.gf.consult-room .cp-next-box.is-missing {
+  border-color: var(--amb-b);
+  background: var(--amb-l);
+}
+.gf.consult-room .nv-extras {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  border-top-color: var(--bd);
+}

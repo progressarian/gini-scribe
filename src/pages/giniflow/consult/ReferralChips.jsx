@@ -1,3 +1,5 @@
+import { Apple, ArrowUpRight, Droplets, Eye, Footprints, HeartPulse, Weight } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { CHIP_SPECIALTIES, specialtyMeta, URGENCIES } from "../../../../shared/giniflowReferrals";
 import {
   useVisitReferrals,
@@ -20,6 +22,15 @@ import {
 //
 // The chips are per VISIT, not per patient: they are this consultation's
 // decisions, which is why the row carries visit_id.
+
+const SPECIALTY_ICONS = {
+  cardiology: HeartPulse,
+  nephrology: Droplets,
+  ophthalmology: Eye,
+  bariatric_consult: Weight,
+  dietitian: Apple,
+  podiatry: Footprints,
+};
 
 export default function ReferralChips({ visitId, readOnly, onToast }) {
   const { data: referrals = [] } = useVisitReferrals(visitId);
@@ -44,7 +55,7 @@ export default function ReferralChips({ visitId, readOnly, onToast }) {
       { visitId, specialty: value },
       {
         onSuccess: () =>
-          onToast?.(`↗ ${label} referral added — the letter is written when you finalize`),
+          onToast?.(`${label} referral added — the letter is written when you finalize`),
         onError: fail,
       },
     );
@@ -59,7 +70,7 @@ export default function ReferralChips({ visitId, readOnly, onToast }) {
   return (
     <div className="cp-refs">
       <span className="cp-lab" id="cp-ref-lab">
-        ↗ Referrals
+        <Ico as={ArrowUpRight} size={13} /> Referrals
         <em> — where a patient leaves the Gini floor</em>
       </span>
       <div className="ref-chips" role="group" aria-labelledby="cp-ref-lab">
@@ -75,7 +86,7 @@ export default function ReferralChips({ visitId, readOnly, onToast }) {
               aria-pressed={!!row}
               onClick={() => toggle(value)}
             >
-              <span aria-hidden="true">{meta?.icon || "↗"}</span> {meta?.label || value}
+              <Ico as={SPECIALTY_ICONS[value] || ArrowUpRight} size={13} /> {meta?.label || value}
             </button>
           );
         })}

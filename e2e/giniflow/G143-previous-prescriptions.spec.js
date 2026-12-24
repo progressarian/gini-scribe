@@ -40,7 +40,7 @@ const addDoc = async (owner, daysAgo, source, extra = {}) =>
     )
   ).id;
 
-const panel = (page) => page.getByRole("region", { name: "🗂 Previous prescriptions" });
+const panel = (page) => page.getByRole("region", { name: "Previous prescriptions" });
 
 test.describe.serial("G143 the doctor station lists the patient's previous prescriptions", () => {
   test.beforeAll(async () => {

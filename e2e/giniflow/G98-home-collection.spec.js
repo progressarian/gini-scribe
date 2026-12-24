@@ -612,13 +612,6 @@ test.describe.serial("G98 home collection — where the sample was taken, and by
       await page.keyboard.press("Escape");
 
       await loginAs(page, "admin");
-      await gotoReady(page, "/reports/monthly", () =>
-        page.getByRole("heading", { name: "Home collections" }),
-      );
-      await page.getByPlaceholder("Search by patient name, UHID or phone").fill(tag);
-      await expect(page.locator(".hc-table tbody tr").first()).toBeVisible();
-      expect(await overflow(), "report").toBeLessThanOrEqual(0);
-
       await gotoReady(page, `/ghm?date=${ids.day}&collection=home`, () =>
         page.locator(".home-sample-chip").first(),
       );

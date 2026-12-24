@@ -3,6 +3,41 @@
   gap: 8px;
   margin: 8px 0 12px;
 }
+.ctype .optc__option {
+  gap: 10px;
+  padding: 12px;
+}
+.ctype .optc__option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--gini);
+}
+.ctype .optc__title {
+  line-height: 18px;
+}
+.ctype .optc__desc {
+  line-height: 1.45;
+}
+.ctype .optc__option:hover {
+  border-color: var(--gini-b);
+}
+.ctype .optc__option:focus-within {
+  outline-color: var(--gini);
+}
+.ctype .optc__option.is-selected {
+  border-color: var(--gini);
+  background: var(--gini-l);
+  box-shadow: inset 0 0 0 1px var(--gini);
+}
+.ctype .optc:enabled .is-selected .optc__title {
+  color: var(--gini-d);
+}
+.ctype .optc:disabled .optc__option:not(.is-selected),
+.ctype .optc__option.is-disabled:not(.is-selected) {
+  border-color: var(--bd2);
+}
 .ctype__note,
 .ctype__warn {
   margin: 0;

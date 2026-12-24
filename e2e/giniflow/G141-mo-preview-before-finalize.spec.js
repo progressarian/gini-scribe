@@ -40,7 +40,7 @@ test.describe.serial("G141 the MO previews the prescription before finalizing", 
     await page.locator(".mo-plan").fill("Review sugars");
 
     const bar = page.locator(".mo-actions");
-    await bar.getByRole("button", { name: "👁 Preview prescription" }).click();
+    await bar.getByRole("button", { name: "Preview prescription" }).click();
 
     const dialog = page.getByRole("dialog", { name: /^Draft prescription/ });
     await expect(dialog).toBeVisible({ timeout: 45_000 });

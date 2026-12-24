@@ -1,3 +1,5 @@
+import { ClipboardList } from "lucide-react";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { VoiceButton } from "../../../components/giniflow/VoiceInput";
 import ReferralChips from "./ReferralChips";
@@ -176,7 +178,7 @@ export default function CarePlanSection({
   return (
     <section className="csec" id="s-plan">
       <div className="cs-head">
-        <h2>📝 Care plan</h2>
+        <SectionTitle icon={ClipboardList}>Care plan</SectionTitle>
         <span className="cs-sub">
           treatment · diet · referrals · next visit
           {saving ? " · saving…" : savedAt ? " · saved" : ""}
@@ -185,7 +187,7 @@ export default function CarePlanSection({
           <div className="cs-head-r">
             <VoiceButton
               small
-              label="🎤 Dictate"
+              label="Dictate"
               title="Dictate the treatment plan"
               onText={(text) => {
                 dirty.current = true;

@@ -168,6 +168,30 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
     expect(seen).toEqual(["asha", "binod", "charu", "dev"]);
   });
 
+  test("patients registered the same day are ordered by file number, highest first", async () => {
+    const numbered = [];
+    try {
+      for (const [fileNo, daysOld] of [
+        [`P_99${TAG}`, 5],
+        [`P_1000${TAG}`, 5],
+        [`P_5${TAG}`, 1],
+      ]) {
+        const { rows } = await query(
+          `INSERT INTO patients (name, file_no, created_at)
+           VALUES ($1, $2, NOW() - $3::int * INTERVAL '1 day') RETURNING id`,
+          [`Series${TAG}`, fileNo, daysOld],
+        );
+        numbered.push(rows[0].id);
+      }
+      const order = async (sort) =>
+        (await list({ q: `Series${TAG}`, sort })).data.map((row) => row.file_no.split("Z")[0]);
+      expect(await order("registered_desc")).toEqual(["P_5", "P_1000", "P_99"]);
+      expect(await order("registered_asc")).toEqual(["P_99", "P_1000", "P_5"]);
+    } finally {
+      await query(`DELETE FROM patients WHERE id = ANY($1)`, [numbered]);
+    }
+  });
+
   test("values that aren't valid are refused, not ignored", async () => {
     for (const params of [
       { sort: "name; DROP TABLE patients" },
@@ -187,7 +211,7 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
     await page.getByPlaceholder(/Search by name/).fill(TAG);
     await expect(names(page)).toHaveCount(4);
   };
-  const names = (page) => page.locator(".find__patient-name");
+  const names = (page) => page.locator(".find .lab-pt__open");
   const expectTidyPanel = async (panel) => {
     await expect(panel.getByRole("button", { name: "Apply filters" })).toBeInViewport({ ratio: 1 });
     const spilled = await panel
@@ -249,14 +273,84 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
     await expect(names(page)).toHaveCount(4);
   });
 
+  test("the list opens newest first and moves by page", async ({ page }) => {
+    const many = `Page${TAG}`;
+    await query(
+      `INSERT INTO patients (name, file_no, created_at)
+       SELECT $1 || ' ' || n, 'P_' || (700000 + n) || $1, NOW() - (40 - n) * INTERVAL '1 day'
+         FROM generate_series(1, 30) n`,
+      [many],
+    );
+    try {
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await loginAs(page, "admin");
+      await gotoReady(page, "/find", () => page.getByPlaceholder(/Search by name/));
+      await page.getByPlaceholder(/Search by name/).fill(many);
+      await expect(names(page)).toHaveCount(25);
+      await expect(names(page).first()).toHaveText(`${many} 30`);
+      await expect(names(page).last()).toHaveText(`${many} 6`);
+      await expect(page.getByRole("group", { name: "Patient totals" })).toHaveCount(0);
+      await expect(page.getByRole("group", { name: "Visited", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Filter by staff member" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "+ Book" })).toHaveCount(0);
+      await page.screenshot({ path: "e2e/.artifacts/find-list.png" });
+      const pager = page.locator(".find .pgn");
+      await expect(pager).toContainText("Showing 1–25 of 30 patients");
+      await pager.scrollIntoViewIfNeeded();
+      await expect(names(page)).toHaveCount(25);
+      await page.screenshot({ path: "e2e/.artifacts/find-pager.png" });
+
+      await pager.getByRole("button", { name: /Next/ }).click();
+      await expect(pager).toContainText("Page 2 of 2");
+      await expect(names(page)).toHaveCount(5);
+      await expect(names(page).last()).toHaveText(`${many} 1`);
+
+      await pager.getByRole("button", { name: "Rows per page" }).click();
+      await page.getByRole("option", { name: "10", exact: true }).click();
+      await expect(pager).toContainText("Showing 1–10 of 30 patients");
+      await expect(names(page)).toHaveCount(10);
+
+      const goTo = pager.getByLabel("Go to page");
+      const go = pager.getByRole("button", { name: "Go", exact: true });
+      await expect(go).toBeDisabled();
+      await goTo.fill("3");
+      await go.click();
+      await expect(pager).toContainText("Page 3 of 3");
+      await expect(names(page).last()).toHaveText(`${many} 1`);
+      await expect(goTo).toHaveValue("");
+      for (const outside of ["9", "0"]) {
+        await goTo.fill(outside);
+        await goTo.press("Enter");
+        expect(await goTo.evaluate((el) => el.validationMessage)).not.toBe("");
+        await expect(pager).toContainText("Page 3 of 3");
+      }
+      await page.screenshot({ path: "e2e/.artifacts/find-goto.png" });
+      await goTo.fill("1");
+      await goTo.press("Enter");
+      await expect(pager).toContainText("Page 1 of 3");
+
+      await page.route("**/api/patients?*", (route) => route.fulfill({ status: 500, json: {} }));
+      await pager.getByRole("button", { name: /Next/ }).click();
+      await expect(page.getByText("Unable to load patients")).toBeVisible();
+      await page.unroute("**/api/patients?*");
+      await page.getByRole("button", { name: "Try again" }).click();
+      await expect(pager).toContainText("Page 2 of 3");
+
+      await names(page).first().click();
+      await expect(page).toHaveURL(/\/dashboard/);
+    } finally {
+      await query(`DELETE FROM patients WHERE name LIKE $1`, [`${many} %`]);
+    }
+  });
+
   test("a failed search says so and can be retried", async ({ page }) => {
     await openFind(page, "reception");
     await page.route("**/api/patients?*", (route) => route.fulfill({ status: 500, json: {} }));
-    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await pick(page, page, "Sort by", "Age: oldest first");
     await expect(page.getByText("Unable to load patients")).toBeVisible();
     await page.unroute("**/api/patients?*");
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(names(page)).toHaveText([`Mrs. Asha ${TAG}`]);
+    await expect(names(page)).toHaveCount(4);
   });
 
   test("the filters stay usable on a phone", async ({ page }) => {
@@ -268,5 +362,6 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
     await page.screenshot({ path: "e2e/.artifacts/find-filters-phone.png" });
     await panel.getByRole("button", { name: "Apply filters" }).click();
     await expect(panel).toBeHidden();
+    await page.screenshot({ path: "e2e/.artifacts/find-phone.png" });
   });
 });

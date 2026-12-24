@@ -1,3 +1,6 @@
+import { FileBadge, Printer } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import PdfViewerModal from "../../../components/visit/PdfViewerModal";
 import {
@@ -62,7 +65,7 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
       {
         onSuccess: (certificate) => {
           setBody("");
-          onToast?.(`✓ Certificate ${certificate.number} saved`);
+          onToast?.(`Certificate ${certificate.number} saved`);
           openCertificate(certificate);
         },
         onError: (err) => onToast?.(err?.response?.data?.error || "Not saved — try again"),
@@ -73,7 +76,7 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
   return (
     <section className="csec" id="s-certificate">
       <div className="cs-head">
-        <h2>📄 Medical certificate</h2>
+        <SectionTitle icon={FileBadge}>Medical certificate</SectionTitle>
         <span className="cs-sub">printed on the letterhead · sign and stamp by hand</span>
       </div>
 
@@ -105,7 +108,8 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
           />
           <div className="mc-actions">
             <button type="submit" className="btn-sm on" disabled={!typed || issue.isPending}>
-              {issue.isPending ? "Saving…" : "🖨 Save & print certificate"}
+              <Ico as={Printer} size={13} />
+              {issue.isPending ? "Saving…" : "Save & print certificate"}
             </button>
           </div>
         </form>

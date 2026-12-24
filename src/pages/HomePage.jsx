@@ -24,7 +24,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const navClick = makeNavClick(navigate);
   const { currentDoctor } = useAuthStore();
-  const { loadPatientDB, newPatient } = usePatientStore();
+  const { loadPatientDB } = usePatientStore();
   const {
     appointments,
     todayAppointments,
@@ -197,11 +197,11 @@ export default function HomePage() {
             },
             {
               label: "New Patient",
+              hidden: !can(CAPABILITIES.GINIFLOW_STATION_RECEPTION),
               icon: "\ud83d\udc64",
               color: "#059669",
               action: () => {
-                newPatient();
-                navigate("/patient");
+                navigate("/giniflow/station/reception");
               },
             },
             {
@@ -212,27 +212,29 @@ export default function HomePage() {
                 navigate("/find");
               },
             },
-          ].map((a) => (
-            <button
-              key={a.label}
-              onClick={a.action}
-              className="home__action-btn"
-              style={{ border: `2px solid ${a.color}20` }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = `${a.color}08`;
-                e.currentTarget.style.borderColor = `${a.color}50`;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "white";
-                e.currentTarget.style.borderColor = `${a.color}20`;
-              }}
-            >
-              <span className="home__action-icon">{a.icon}</span>
-              <span className="home__action-label" style={{ color: a.color }}>
-                {a.label}
-              </span>
-            </button>
-          ))}
+          ]
+            .filter((a) => !a.hidden)
+            .map((a) => (
+              <button
+                key={a.label}
+                onClick={a.action}
+                className="home__action-btn"
+                style={{ border: `2px solid ${a.color}20` }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = `${a.color}08`;
+                  e.currentTarget.style.borderColor = `${a.color}50`;
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "white";
+                  e.currentTarget.style.borderColor = `${a.color}20`;
+                }}
+              >
+                <span className="home__action-icon">{a.icon}</span>
+                <span className="home__action-label" style={{ color: a.color }}>
+                  {a.label}
+                </span>
+              </button>
+            ))}
         </div>
       )}
 
