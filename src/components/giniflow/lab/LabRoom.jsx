@@ -1310,10 +1310,15 @@ function HealthrayCasePane({
   );
 }
 
-const ENTRY_WIDTH = { min: 340, max: 960, initial: 590, key: "giniflow.labProcessing.entryWidth" };
+const ENTRY_LIMITS = { min: 340, max: 960, initial: 590 };
+const ENTRY_WIDTH = {
+  collection: { ...ENTRY_LIMITS, key: "giniflow.labCollection.entryWidth" },
+  processing: { ...ENTRY_LIMITS, key: "giniflow.labProcessing.entryWidth" },
+};
 
 export default function LabRoom({ room = null }) {
-  const [entryWidth, setEntryWidth] = useListWidth(ENTRY_WIDTH);
+  const entryLimits = ENTRY_WIDTH[room] || ENTRY_WIDTH.collection;
+  const [entryWidth, setEntryWidth] = useListWidth(entryLimits);
   const [toast, setToast] = useState("");
   const [labelsFor, setLabelsFor] = useState(null);
   const printBlob = usePrintBlob();
@@ -1961,7 +1966,7 @@ export default function LabRoom({ room = null }) {
   const filterLabel = LAB_FILTERS.find((f) => f.key === filter)?.label || "this group";
   const showsEntry = filter === "all" || isEntryFilter(filter);
   const showsLast = filter === "all" || filter === LAST_GROUP.filterKey;
-  const resizable = room === "processing" && showsEntry && showsLast;
+  const resizable = showsEntry && showsLast;
   const nothingToShow =
     !(filter === "all" ? visibleTotal : filterCounts[filter]) &&
     !(showsEntry && awaiting.length) &&
@@ -2292,7 +2297,7 @@ export default function LabRoom({ room = null }) {
                     {resizable && (
                       <ListResizer
                         width={entryWidth}
-                        limits={ENTRY_WIDTH}
+                        limits={entryLimits}
                         onChange={setEntryWidth}
                         label={`Resize the ${rooming.firstLabel} panel`}
                       />

@@ -248,7 +248,7 @@ test.describe.serial("G171 lab-only check-in and changing a consult visit to lab
     expect(saved.consultant_id).toBe(samples.id);
   });
 
-  test("7. a test already paid for reaches the lab when the visit is changed", async () => {
+  test("7. a test already paid for is at the lab once, before and after the visit is changed", async () => {
     const { visit } = await arrived("Paid", CONSULTANTS.rahul.name, CONSULT_PLAN);
     const bill = await openDraft(visit, desk, db);
     const item = await one(
@@ -268,7 +268,7 @@ test.describe.serial("G171 lab-only check-in and changing a consult visit to lab
       query(`SELECT payment_status, sample_status FROM giniflow_lab_orders WHERE visit_id = $1`, [
         visit,
       ]);
-    expect((await orders()).rows).toHaveLength(0);
+    expect((await orders()).rows).toHaveLength(1);
     await changeToLabOnly(visit, desk, db);
     const { rows } = await orders();
     expect(rows).toHaveLength(1);

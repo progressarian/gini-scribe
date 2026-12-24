@@ -137,7 +137,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived", exact: true })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     await expect(panel.getByText("Vitals").first()).toBeVisible();
@@ -163,7 +163,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived", exact: true })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     await expect(panel.getByRole("region", { name: "Bill at arrival" })).toBeVisible();
@@ -187,7 +187,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived", exact: true })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     await expect(panel.getByRole("button", { name: "Check in", exact: true })).toBeEnabled({
@@ -215,7 +215,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
       await page
         .locator(".ar-row")
         .filter({ hasText: name })
-        .getByRole("button", { name: "✓ Arrived" })
+        .getByRole("button", { name: "Arrived", exact: true })
         .click();
       return page.getByRole("dialog", { name: "Check in" });
     };
@@ -252,7 +252,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     const arrived = page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" });
+      .getByRole("button", { name: "Arrived", exact: true });
     const panel = page.getByRole("dialog", { name: "Check in" });
     await arrived.click();
     await panel.getByText("What is this visit?").click();

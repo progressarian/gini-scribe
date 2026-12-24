@@ -169,6 +169,26 @@
   flex-wrap: wrap;
 }
 
+.v-row {
+  position: relative;
+}
+.gf.vitals-room .v-row__act {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  min-height: 30px;
+}
+.gf.vitals-room .v-row .sq-item {
+  padding-right: 52px;
+}
+.gf.vitals-room .v-row--break .sq-done {
+  padding-right: 96px;
+}
+.gf.vitals-room .v-row--break .v-row__act {
+  right: 24px;
+  bottom: 16px;
+}
+
 .v-av {
   display: inline-flex;
   grid-row: 1 / span 6;
@@ -221,6 +241,7 @@
   font-size: 12.5px;
 }
 .gf.vitals-room .sdh-acts .tr-back {
+  gap: 4px;
   min-height: 34px;
   padding: 0 12px;
   border-color: var(--bd2);

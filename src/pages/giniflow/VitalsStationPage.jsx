@@ -30,10 +30,19 @@ import {
   useSaveAllergy,
   useSkipVitals,
 } from "../../queries/hooks/useGiniflowVitals";
+import {
+  useGiniflowPauseVisit,
+  useGiniflowResumeVisit,
+} from "../../queries/hooks/useGiniflowQueue";
 import { useVoiceVitals } from "../../hooks/useVoiceVitals";
 import useFieldNavigation from "../../hooks/useFieldNavigation";
 import { SPOKEN_EXAMPLE, flagLargeChanges } from "../../../shared/giniflowVitalsSpeech";
-import { pauseReasonLabel, isResting, VITALS_REST_MINUTES } from "../../../shared/giniflowStatus";
+import {
+  hasNotStarted,
+  pauseReasonLabel,
+  isResting,
+  VITALS_REST_MINUTES,
+} from "../../../shared/giniflowStatus";
 import { useTick, minutesSince, budgetColour } from "../../lib/giniflowTime";
 import {
   ALLERGY_OPTIONS,
@@ -52,6 +61,7 @@ import useStationDate from "../../hooks/useStationDate";
 import StationNotice from "../../components/giniflow/StationNotice";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
+import BreakButton from "../../components/giniflow/BreakButton";
 import Ico from "../../components/giniflow/Ico";
 import QueueGroupHead from "../../components/giniflow/QueueGroupHead";
 import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
@@ -381,6 +391,9 @@ export default function VitalsStationPage() {
   const startVitals = useStartVitals();
   const releaseVitals = useReleaseVitals();
   const skipVitals = useSkipVitals();
+  const pauseVisit = useGiniflowPauseVisit();
+  const resumeVisit = useGiniflowResumeVisit();
+  const breakBusy = pauseVisit.isPending || resumeVisit.isPending || startVitals.isPending;
   const [naOpen, setNaOpen] = useState(false);
   const [naReason, setNaReason] = useState("");
 
@@ -424,6 +437,7 @@ export default function VitalsStationPage() {
     isError: patientFailed,
     refetch: refetchPatient,
   } = useVitalsPatient(activeVisitId);
+  const activeRow = queue.find((q) => q.visitId === activeVisitId);
   const restingNow = !!patient && isResting(patient.restUntil, now);
 
   // A different patient means a fresh form — never carry one patient's numbers
@@ -504,8 +518,7 @@ export default function VitalsStationPage() {
   const invalid = Object.keys(VITAL_BOUNDS).filter((f) => form[f] !== "" && outOfRange(f, form[f]));
   const anyEntered = Object.values(form).some((v) => v !== "");
   const needsRecheck = changeFlags.length > 0 && !rechecked;
-  const notCalled =
-    !correcting && queue.some((q) => q.visitId === activeVisitId && q.status !== "with_vitals");
+  const notCalled = !!activeRow && (activeRow.status !== "with_vitals" || !!activeRow.pausedAt);
   const canSave =
     !notCalled && anyEntered && invalid.length === 0 && !needsRecheck && !saveVitals.isPending;
 
@@ -562,6 +575,39 @@ export default function VitalsStationPage() {
       },
       onError: (e) => showToast(e?.response?.data?.error || "Could not start this patient"),
     });
+  };
+
+  const toggleBreak = (visit) => {
+    const { visitId, name, status, pausedAt } = visit;
+    const fresh = hasNotStarted(status);
+    if (pausedAt && !fresh) return pick(visitId);
+    const onError = (e) =>
+      showToast(e?.response?.data?.error || "Could not record that — nothing changed");
+    if (pausedAt)
+      return resumeVisit.mutate(
+        { visitId },
+        {
+          onSuccess: () => showToast(`${name} is back in the vitals queue`),
+          onError,
+        },
+      );
+    return pauseVisit.mutate(
+      { visitId },
+      {
+        onSuccess: () => {
+          if (visitId === activeVisitId) {
+            setSelected(null);
+            setMobileView("list");
+          }
+          showToast(
+            fresh
+              ? `${name} stopped — their clock restarts when they return`
+              : `${name} paused — their clocks are held until they are back`,
+          );
+        },
+        onError,
+      },
+    );
   };
 
   const sendBackToQueue = () => {
@@ -805,12 +851,17 @@ export default function VitalsStationPage() {
                       ))
                     : g.key === "onBreak"
                       ? rows.map((b) => (
-                          <BreakRow
-                            key={b.visitId}
-                            b={b}
-                            active={b.visitId === activeVisitId}
-                            onPick={pick}
-                          />
+                          <div className="v-row v-row--break" key={b.visitId}>
+                            <BreakRow b={b} active={b.visitId === activeVisitId} onPick={pick} />
+                            {!date && (
+                              <BreakButton
+                                visit={b}
+                                className="st-btn st-btn-grn v-row__act"
+                                disabled={breakBusy}
+                                onToggle={toggleBreak}
+                              />
+                            )}
+                          </div>
                         ))
                       : g.done
                         ? rows.map((d) => (
@@ -822,13 +873,23 @@ export default function VitalsStationPage() {
                             />
                           ))
                         : rows.map((q) => (
-                            <QueueRow
-                              key={q.visitId}
-                              q={q}
-                              now={now}
-                              active={q.visitId === activeVisitId}
-                              onPick={pick}
-                            />
+                            <div className="v-row" key={q.visitId}>
+                              <QueueRow
+                                q={q}
+                                now={now}
+                                active={q.visitId === activeVisitId}
+                                onPick={pick}
+                              />
+                              {!date && (
+                                <BreakButton
+                                  visit={q}
+                                  iconOnly
+                                  className="st-btn st-btn-g v-row__act"
+                                  disabled={breakBusy}
+                                  onToggle={toggleBreak}
+                                />
+                              )}
+                            </div>
                           ))}
                 </div>
               </div>
@@ -894,6 +955,14 @@ export default function VitalsStationPage() {
                     <span className={`badge ${badge.cls}`}>
                       <Ico as={badge.Icon} size={11} /> {badge.label}
                     </span>
+                  )}
+                  {activeRow && !date && (
+                    <BreakButton
+                      visit={activeRow}
+                      className="tr-back"
+                      disabled={breakBusy}
+                      onToggle={toggleBreak}
+                    />
                   )}
                   {/* The chair holds one patient, so there has to be a way to
                       give it up without recording a reading — the patient who

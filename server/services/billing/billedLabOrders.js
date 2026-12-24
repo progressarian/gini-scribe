@@ -5,21 +5,33 @@ import {
   labOnlyPredicate,
 } from "../giniflow/labOnlyVisits.js";
 import { rupeesFromPaise } from "../../../shared/labPayment.js";
+import { IST_TODAY } from "../giniflow/istDay.js";
+import { reopenForTests } from "../giniflow/lateTests.js";
+import { CHECKED_IN_SQL } from "../giniflow/stepSql.js";
+import { CANCELLED_ON_FINAL_BILL } from "../giniflow/testRestore.js";
+import { reopenResultsForNewOrder } from "../giniflow/statusEngine.js";
 import { linkLine } from "./orderLinks.js";
 import { MONEY_COLUMNS, moneyFrom, settlePaidBill } from "./payments.js";
+import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { inTransaction } from "./transaction.js";
 
 export const BILLED_TESTS = { PAID: "paid", DUE: "due" };
 
+const LAB_ONLY_SQL = `(${LAB_ONLY_JOURNEY_SQL("v")} OR ${labOnlyPredicate("v", "$2")})`;
+
+const CONSULT_ON_FLOOR_SQL = `(
+  b.status = 'final'
+  AND v.visit_date = ${IST_TODAY}
+  AND v.current_status NOT IN ('no_show', 'cancelled')
+  AND ${CHECKED_IN_SQL("v")})`;
+
 const WAITS_FOR_BILLED_TESTS_SQL = `
-  SELECT v.id, b.scheme_code
+  SELECT v.id, b.scheme_code, ${LAB_ONLY_SQL} AS lab_only
     FROM bills b
     JOIN giniflow_visits v ON v.id = b.visit_id
     JOIN patients p ON p.id = v.patient_id
    WHERE b.id = $1 AND b.bill_type = 'invoice' AND b.status <> 'cancelled'
-     AND (${LAB_ONLY_JOURNEY_SQL("v")} OR ${labOnlyPredicate("v", "$2")})
-     AND NOT EXISTS (SELECT 1 FROM giniflow_lab_orders o
-                      WHERE o.visit_id = v.id AND o.kind = 'lab')
+     AND (${LAB_ONLY_SQL} OR ${CONSULT_ON_FLOOR_SQL})
      AND NOT EXISTS (
        SELECT 1 FROM lab_cases lc
         WHERE lc.case_date = v.visit_date
@@ -29,6 +41,11 @@ const WAITS_FOR_BILLED_TESTS_SQL = `
           AND ${LIVE_LAB_CASE_SQL("lc")})`;
 
 const BILLED_LAB_LINES_SQL = `
+  WITH ordered AS (${TEST_MATCHES_SQL(`ARRAY(
+    SELECT ot.test_name FROM giniflow_lab_orders o
+      JOIN giniflow_lab_order_tests ot ON ot.lab_order_id = o.id
+     WHERE o.visit_id = $2 AND o.kind = 'lab' AND o.sample_status <> 'cancelled'
+       AND ot.status <> 'cancelled')`)})
   SELECT l.id, l.source, l.patient_payable + l.claim_amount AS amount, t.test_name,
          COALESCE(i.is_outsourced, FALSE) AS outside
     FROM bill_lines l
@@ -36,6 +53,11 @@ const BILLED_LAB_LINES_SQL = `
     JOIN giniflow_test_catalog t ON t.id = i.test_catalog_id AND t.category <> 'machine'
    WHERE l.bill_id = $1 AND l.is_live AND l.lab_order_id IS NULL
      AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
+     AND NOT EXISTS (SELECT 1 FROM ordered od WHERE od.catalog_id = i.test_catalog_id)
+     AND NOT EXISTS (
+       SELECT 1 FROM billing_audit a
+        WHERE a.entity = 'bill_lines' AND a.entity_id = l.id::text
+          AND a.after->>'reason' = $3)
    ORDER BY l.line_no`;
 
 async function insertOrder(client, bill, visit, lines, outside, ctx) {
@@ -49,6 +71,7 @@ async function insertOrder(client, bill, visit, lines, outside, ctx) {
     [visit.id, ctx?.actorId ?? null, visit.scheme_code, outside, lines.map((line) => line.amount)],
   );
   const orderId = rows[0].id;
+  await reopenResultsForNewOrder(client, visit.id);
   await client.query(
     `INSERT INTO giniflow_lab_order_tests (lab_order_id, test_name, price)
      SELECT $1, * FROM unnest($2::text[], $3::numeric[])`,
@@ -79,12 +102,29 @@ export async function orderBilledLabTests(client, bill, ctx) {
     LAB_ONLY_DOCTOR,
   ]);
   if (!visits.length) return [];
-  const { rows: lines } = await client.query(BILLED_LAB_LINES_SQL, [bill.id]);
+  const [visit] = visits;
+  const { insertLabStepsForOrder, sampleTakenBeforeVisit } = await import("../giniflow/journey.js");
+  if (!visit.lab_only && (await sampleTakenBeforeVisit(client, visit.id))) return [];
+  const { rows: lines } = await client.query(BILLED_LAB_LINES_SQL, [
+    bill.id,
+    visit.id,
+    CANCELLED_ON_FINAL_BILL,
+  ]);
   const orders = [];
   for (const outside of [false, true]) {
     const group = lines.filter((line) => line.outside === outside);
-    if (group.length) orders.push(await insertOrder(client, bill, visits[0], group, outside, ctx));
+    if (group.length) orders.push(await insertOrder(client, bill, visit, group, outside, ctx));
   }
+  if (!orders.length) return orders;
+  await insertLabStepsForOrder(client, visit.id);
+  if (!visit.lab_only)
+    await reopenForTests(client, visit.id, {
+      trigger: "reception",
+      tests: lines.map((line) => line.test_name),
+      orderIds: orders,
+      actorRole: ctx?.role || "reception",
+      actorId: ctx?.actorId ?? null,
+    });
   return orders;
 }
 
