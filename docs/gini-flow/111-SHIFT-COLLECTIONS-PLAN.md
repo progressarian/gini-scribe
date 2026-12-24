@@ -1,25 +1,26 @@
-# 111 — Shift tab: patient-wise collections and end-of-day matching
+# 111 — Collections tab: patient-wise collections by login
 
 Status: built (2026-12-24). Needs migration `2027-03-31_cash_shift_card_upi_count.sql` **before** deploy.
 
 ## What it does
 
-- Reception › Shift lists the money taken, one row per patient per day, split into cash, card, UPI,
+- Reception › Collections (`?tab=shift`) lists the money taken, one row per patient per day, split into cash, card, UPI,
   NEFT and refunds. A row opens to its receipts and bill items.
 - Everyone can filter by date (Today, Yesterday, This week, This month, Last month, Custom).
 - Reception sees only its own login. `BILLING_REPORTS` holders (admin, reception admin) see every
   login and can pick one.
-- The match-and-close card and the shift list show to reception only. `BILLING_REPORTS` holders see and
-  close shifts from Staff & shifts (`/billing/staff`).
-- Closing a shift matches cash, card and UPI. Each difference is saved with the shift.
+- Reception has no shift to open, match or close (removed 2026-12-24): every receptionist has their own
+  login, so money is tracked by login. `BILLING_REPORTS` holders still see and close older shifts from
+  Staff & shifts (`/billing/staff`).
 
 ## Rules
 
-- A shift is optional. Cash is taken and paid back without one, and is tracked by the login that
-  handled it (`payments.received_by`).
-- If a shift is open, cash still joins it. A cash refund larger than that drawer holds is recorded on
-  the login only (`shift_id` null), so the shift can still be closed.
-- The list follows the **dates**; the match card follows the **whole shift**, which can span days.
+- Cash is taken and paid back without a shift and is tracked by the login that handled it
+  (`payments.received_by`).
+- Reception can correct a payment's mode or void a deposit receipt only when their own login took it,
+  on the same India day. A reception admin / admin can do it any time (`ownPaymentToday`).
+- A shift left open from before keeps collecting that login's payments until an admin closes it. A
+  payment on a closed shift can be changed only by an admin.
 - Totals cover the dates and login, and do not change with search or method. The table footer does.
 - Voided receipts are listed but not counted. Deposit money used on a bill is not new money.
 - Pharmacy payments taken by the same login are included, and count in expected card and UPI.
@@ -34,7 +35,7 @@ Status: built (2026-12-24). Needs migration `2027-03-31_cash_shift_card_upi_coun
 | --------------- | ---------------------------------------------------------------------------------------- |
 | Endpoint        | `GET /api/billing/shifts/collections` in `server/routes/billing.js`                      |
 | List and totals | `server/services/billing/shiftCollections.js`                                            |
-| Matching        | `server/services/billing/cashShifts.js` (`tally`)                                        |
+| Older shifts    | `server/services/billing/cashShifts.js`                                                  |
 | Screen          | `src/components/billing/counter/ShiftPanel.jsx`, `src/components/billing/counter/shift/` |
 | Date presets    | `src/components/billing/staff/rangeFilters.js` (shared with Staff & shifts)              |
 | Tests           | `e2e/billing/staff/SD-04-*`, `SD-05-*`                                                   |

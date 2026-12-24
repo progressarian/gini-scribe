@@ -15,6 +15,7 @@ import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions.js";
 import { paise } from "../../../shared/labPayment.js";
 import { HEALTHRAY_MODE, NEFT_MODE, PREPAID_MODE } from "../../../shared/billingVocab.js";
 import { clearedInWindow } from "./clearedMoney.js";
+import { indiaToday } from "./categoryResolver.js";
 
 export const PAYMENT_MODES = ["cash", "card", "upi"];
 export const TAKE_MODES = [...PAYMENT_MODES, NEFT_MODE];
@@ -136,6 +137,12 @@ async function drawerCash(client, shiftId) {
     100
   );
 }
+
+const takenToday = (row) =>
+  !!row.received_at && indiaToday(new Date(row.received_at)) === indiaToday();
+
+export const ownPaymentToday = (row, ctx) =>
+  !!ctx?.actorId && row.received_by === ctx.actorId && takenToday(row) && !row.shift_closed_at;
 
 export async function shiftHoldingPayment(client, payment) {
   const { rows } = await client.query(

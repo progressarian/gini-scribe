@@ -91,7 +91,7 @@ async function expectSplitPayment(page) {
 async function expectEmptyPad(page) {
   await expect(pad(page).getByLabel("Amount")).toHaveCount(1);
   await expect(pad(page).getByLabel("Amount")).toHaveValue("");
-  await expect(pad(page).getByLabel("Mode")).toHaveText("Choose mode");
+  await expect(pad(page).getByLabel("Mode")).toHaveText("UPI");
   await expect(pad(page).getByText(RESTORED)).toHaveCount(0);
 }
 
@@ -119,28 +119,6 @@ test.describe.serial("P4C-11 the counter form survives a refresh", () => {
     } finally {
       await closeShifts();
     }
-  });
-
-  test("1. the shift's opening cash survives a reload, and is cleared once the shift opens", async ({
-    page,
-  }) => {
-    await loginAs(page, "reception");
-    await gotoReady(page, "/giniflow/station/billing", () =>
-      page.getByRole("tab", { name: "Shift", exact: true }),
-    );
-    await page.getByRole("tab", { name: "Shift", exact: true }).click();
-    const shift = page.getByRole("region", { name: "Shift" });
-    await shift.getByLabel("Opening cash").fill("1234");
-    await settle(page);
-
-    await page.reload();
-    await page.getByRole("tab", { name: "Shift", exact: true }).click();
-    await expect(shift.getByLabel("Opening cash")).toHaveValue("1234");
-
-    await shift.getByRole("button", { name: "Open shift" }).click();
-    await expect(shift.getByRole("table", { name: "Drawer" })).toBeVisible();
-    await settle(page);
-    expect(await stored(page, `billing.counter.shift.${USERS.reception.id}`)).toBeNull();
   });
 
   test("2. typed payment rows, pay later and a typed code survive a reload", async ({ page }) => {

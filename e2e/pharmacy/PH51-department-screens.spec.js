@@ -205,7 +205,12 @@ test.describe("PH51 transfer, indent and reception screens", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText("No pharmacy bills match the search.")).toBeVisible();
 
-    await page.getByRole("tab", { name: "Shift" }).click();
-    await expect(page.getByRole("row", { name: /Pharmacy cash collected/ })).toContainText("168");
+    await page.getByRole("tab", { name: "Collections" }).click();
+    await expect(
+      page
+        .getByRole("table", { name: "Patient collections" })
+        .getByRole("row")
+        .filter({ hasText: `${TAG} Ward Patient` }),
+    ).toContainText("₹168");
   });
 });

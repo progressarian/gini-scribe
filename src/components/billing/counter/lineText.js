@@ -122,8 +122,3 @@ export const dueAgeText = (days) => {
   if (age <= 0) return "Today";
   return age === 1 ? "1 day" : `${age} days`;
 };
-
-export const SHIFT_STATE_LABEL = { open: "Open", closed: "Closed" };
-
-export const shiftStateText = (isOpen) =>
-  isOpen ? SHIFT_STATE_LABEL.open : SHIFT_STATE_LABEL.closed;

@@ -9,11 +9,11 @@ import {
   PREPAID_MODE,
 } from "../../../shared/billingVocab.js";
 import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions.js";
-import { shape, TAKE_MODES } from "./cashShifts.js";
+import { TAKE_MODES } from "./cashShifts.js";
 import { indiaToday } from "./categoryResolver.js";
 import { likePattern } from "./common.js";
 import { IST } from "./reportsFilters.js";
-import { cleanStaffFilters, endOf, shiftInPaise, shiftRows, startOf } from "./staffDashboard.js";
+import { cleanStaffFilters, endOf, startOf } from "./staffDashboard.js";
 import { httpError } from "./transaction.js";
 
 const OUTSIDE_SCRIBE = [HEALTHRAY_MODE, PREPAID_MODE].map((mode) => `'${mode}'`).join(", ");
@@ -346,10 +346,9 @@ export async function shiftCollections(input = {}, ctx, db = pool, { today = ind
   const q = String(input.q ?? "").trim();
   const page = Math.max(1, Number(input.page) || 1);
 
-  const [totals, list, shifts] = await Promise.all([
+  const [totals, list] = await Promise.all([
     totalsFor(filters, db),
     patientPage(filters, { q, kind, page }, db),
-    shiftRows(filters, db),
   ]);
   const [rows, choices] = await Promise.all([
     withDetails(filters, list.groups, db),
@@ -369,6 +368,5 @@ export async function shiftCollections(input = {}, ctx, db = pool, { today = ind
       page,
       page_size: COLLECTIONS_PAGE_SIZE,
     },
-    shifts: shifts.map((row) => shiftInPaise(shape(row), today)),
   };
 }

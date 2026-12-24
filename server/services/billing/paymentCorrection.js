@@ -6,6 +6,7 @@ import { writeAudit } from "./audit.js";
 import {
   COUNTED_MODES,
   DRAWER_MODE,
+  ownPaymentToday,
   refreshClosedDrawer,
   shiftHoldingPayment,
   TAKE_MODES,
@@ -40,7 +41,7 @@ export function mayCorrect(row, ctx) {
   if (paidInHealthray(row)) return true;
   if (!correctable(row)) return false;
   if (hasAnyCapability(ctx?.role, CAPABILITIES.BILLING_MASTER)) return true;
-  return row.received_by === ctx?.actorId && !!row.shift_id && !row.shift_closed_at;
+  return ownPaymentToday(row, ctx);
 }
 
 function cleanCorrection(input) {
@@ -71,8 +72,8 @@ function refusal(row, ctx) {
   return httpError(
     403,
     row.received_by === ctx?.actorId
-      ? "Your shift for that payment is closed — ask a reception admin to correct it"
-      : "Only the person who took that payment (while their shift is open) or a reception admin can correct it",
+      ? "You can correct your own payment only on the day you took it — ask a reception admin to correct it"
+      : "Only the person who took that payment (on the same day) or a reception admin can correct it",
   );
 }
 
@@ -167,7 +168,6 @@ export async function paymentsWithRights(billId, ctx, db = pool) {
       row.id,
       {
         received_by_name: row.received_by_name ?? null,
-        shift_open: !!row.shift_id && !row.shift_closed_at,
         can_correct: mayCorrect(row, ctx),
       },
     ]),

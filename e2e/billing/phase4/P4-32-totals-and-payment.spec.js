@@ -157,26 +157,16 @@ test.describe.serial("P4-32 totals and payment", () => {
     }
   });
 
-  test("3. cash needs only a mode, never an open shift", async ({ page }) => {
+  test("3. cash can be taken without an open shift", async ({ page }) => {
     await closeShifts();
     await loginAs(page, "reception");
     await open(page, ids.visit);
     await expect(pad(page).getByRole("button", { name: "Open shift" })).toHaveCount(0);
 
-    await pad(page).getByLabel("Amount").fill("500");
-    await expect(
-      pad(page).getByRole("alert").filter({ hasText: "Choose how the patient paid" }),
-    ).toBeVisible();
-    await expect(pad(page).getByRole("button", { name: "Take payment" })).toBeDisabled();
-    const go = pad(page).getByRole("button", { name: "Take payment" });
-    await pad(page).locator(".bc-pay__gowrap").hover();
-    const why = pad(page).getByRole("tooltip");
-    await expect(why).toBeVisible();
-    await expect(why).toContainText("Choose how the patient paid");
-
     await chooseOption(pad(page).getByLabel("Mode"), "Cash");
-    await expect(go).toBeEnabled();
-    await expect(why).toHaveCount(0);
+    await pad(page).getByLabel("Amount").fill("500");
+    await expect(pad(page).getByRole("button", { name: "Take payment" })).toBeEnabled();
+    await expect(pad(page).getByRole("tooltip")).toHaveCount(0);
   });
 
   test("4. the full amount takes the payment, finalises and prints in one press", async ({

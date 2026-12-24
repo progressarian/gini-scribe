@@ -198,4 +198,29 @@ test.describe.serial("D06 void a wrongly taken deposit receipt", () => {
     expect(Number(recounted.difference)).toBe(600);
     await openDeskShift(1000);
   });
+
+  test("10. with no shift, reception voids its own receipt the same day but not the next", async () => {
+    const open = await shifts.currentShift(desk, db);
+    await shifts.closeShift(open.id, { counted_cash: open.expected_cash }, desk, db);
+    try {
+      const bill = await patient("VoidNoShift");
+      await receive(bill.patient_id, { mode: "cash", amount: 300 });
+      await receive(bill.patient_id, { mode: "cash", amount: 400 });
+      const entries = (await account(bill.patient_id)).entries;
+      const today = entries.find((e) => Math.abs(e.amount) === 30000);
+      const older = entries.find((e) => Math.abs(e.amount) === 40000);
+      await db.query(
+        `UPDATE payments SET received_at = received_at - INTERVAL '1 day' WHERE id = $1`,
+        [older.payment_id],
+      );
+      expect(today.can_void).toBe(true);
+      const again = (await account(bill.patient_id)).entries.find((e) => e.id === older.id);
+      expect(again.can_void).toBe(false);
+      await expect(voidIt(older.id)).rejects.toMatchObject({ status: 403 });
+      await voidIt(today.id);
+      expect((await account(bill.patient_id)).balance).toBe(40000);
+    } finally {
+      await openDeskShift(1000);
+    }
+  });
 });

@@ -1,5 +1,3 @@
-import { useRef } from "react";
-import { ArrowDown } from "lucide-react";
 import Shimmer from "../../Shimmer";
 import { useShiftCollections } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
@@ -9,8 +7,6 @@ import CollectionTotals from "./shift/CollectionTotals";
 import PatientCollections from "./shift/PatientCollections";
 import ReceptionistTable from "./shift/ReceptionistTable";
 import ShiftFilters from "./shift/ShiftFilters";
-import ShiftHistory from "./shift/ShiftHistory";
-import ShiftMatch from "./shift/ShiftMatch";
 import { useShiftFilters } from "./shift/useShiftFilters";
 import "./shift/shift.css";
 
@@ -30,10 +26,9 @@ export default function ShiftPanel() {
     { enabled: !problem },
   );
   const data = problem ? null : result.data;
-  const matchRef = useRef(null);
 
   return (
-    <section className="shc" aria-label="Shift">
+    <section className="shc" aria-label="Collections">
       <div className="bc-card">
         <header className="shc-head">
           <div>
@@ -44,15 +39,6 @@ export default function ShiftPanel() {
                 : "Money taken on your login, patient by patient"}
             </p>
           </div>
-          {!seesAll ? (
-            <button
-              type="button"
-              className="st-btn st-btn-g shc-head__jump"
-              onClick={() => matchRef.current?.scrollIntoView({ block: "start" })}
-            >
-              Go to your shift <ArrowDown size={14} aria-hidden="true" />
-            </button>
-          ) : null}
         </header>
         <ShiftFilters
           filters={filters}
@@ -89,15 +75,6 @@ export default function ShiftPanel() {
           />
         </>
       ) : null}
-      {!seesAll ? (
-        <div ref={matchRef} className="shc-anchor">
-          <ShiftMatch
-            shownFrom={filters.from}
-            onShowDates={(from) => update({ range: "custom", from, to: today })}
-          />
-        </div>
-      ) : null}
-      {data && !seesAll ? <ShiftHistory shifts={data.shifts} /> : null}
     </section>
   );
 }

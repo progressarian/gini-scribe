@@ -52,7 +52,7 @@ import PharmacyCreditNotes from "./PharmacyCreditNotes";
 import PharmacyDue from "./PharmacyDue";
 import LeaveDraftDialog from "./LeaveDraftDialog";
 import { dropStaleForms, useSavedForm } from "./useSavedForm";
-import { BILL_FORM, BILL_FORM_PREFIX, SHIFT_FORM_PREFIX, billFormKey } from "./counterForm";
+import { BILL_FORM, BILL_FORM_PREFIX, billFormKey } from "./counterForm";
 import { errorOf } from "../format";
 import ListResizer, { useListWidth } from "../../ui/ListResizer";
 import "../../../styles/giniflow-station.css";
@@ -61,7 +61,7 @@ import "../../../pages/billing/billingCounter.css";
 export const DESK_TABS = {
   bill: { key: "bill", label: "Bill", tabId: "bc-tab-bill", panelId: "bc-panel-bill" },
   dues: { key: "dues", label: "Dues", tabId: "bc-tab-dues", panelId: "bc-panel-dues" },
-  shift: { key: "shift", label: "Shift", tabId: "bc-tab-shift", panelId: "bc-panel-shift" },
+  shift: { key: "shift", label: "Collections", tabId: "bc-tab-shift", panelId: "bc-panel-shift" },
   refunds: {
     key: "refunds",
     label: "Refunds",
@@ -226,7 +226,6 @@ export default function BillingDesk({
 
   useEffect(() => {
     dropStaleForms(BILL_FORM_PREFIX);
-    dropStaleForms(SHIFT_FORM_PREFIX);
   }, []);
 
   useEffect(() => {

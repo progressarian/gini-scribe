@@ -15,11 +15,11 @@ import { appointmentConsultFee, reassignAppointment } from "../services/giniflow
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { invalidateAppointmentSummaries } from "../services/summaryCache.js";
 import { syncTodaysShow } from "../services/cron/todaysShowSync.js";
-import { markAppointmentAsSeen } from "../services/healthray/db.js";
 import {
   applyTrendBiomarkers,
   loadTrendSources,
   normalizeBiomarkerKeys,
+  vitalsAsBiomarkers,
 } from "../services/opdBiomarkers.js";
 import { getCohort, viewFor, MARKERS } from "../services/cohortOutcomes.js";
 import {
@@ -64,221 +64,6 @@ const router = Router();
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
-
-async function copyVitalsToBiomarkers() {
-  const { rowCount } = await pool.query(
-    `UPDATE appointments
-        SET biomarkers = COALESCE(biomarkers, '{}'::jsonb)
-          || CASE WHEN opd_vitals->>'weight' IS NOT NULL THEN jsonb_build_object('weight', (opd_vitals->>'weight')::numeric) ELSE '{}'::jsonb END
-          || CASE WHEN opd_vitals->>'waist' IS NOT NULL THEN jsonb_build_object('waist', (opd_vitals->>'waist')::numeric) ELSE '{}'::jsonb END
-          || CASE WHEN opd_vitals->>'bpSys' IS NOT NULL THEN jsonb_build_object('bpSys', (opd_vitals->>'bpSys')::numeric) ELSE '{}'::jsonb END
-          || CASE WHEN opd_vitals->>'bpDia' IS NOT NULL THEN jsonb_build_object('bpDia', (opd_vitals->>'bpDia')::numeric) ELSE '{}'::jsonb END
-      WHERE healthray_id IS NOT NULL
-        AND ((biomarkers->>'weight' IS NULL AND opd_vitals->>'weight' IS NOT NULL)
-          OR (biomarkers->>'waist' IS NULL AND opd_vitals->>'waist' IS NOT NULL)
-          OR (biomarkers->>'bpSys' IS NULL AND opd_vitals->>'bpSys' IS NOT NULL))`,
-  );
-  if (rowCount > 0) console.log(`✅ Patched ${rowCount} appointments: vitals → biomarkers`);
-}
-
-backfillOpdConsultations().catch((e) => console.log("OPD backfill:", e.message));
-backfillHealthraySeenStatus().catch((e) => console.log("HealthRay seen backfill:", e.message));
-copyVitalsToBiomarkers().catch((e) => console.log("Vitals to biomarkers:", e.message));
-
-async function backfillOpdConsultations() {
-  // Find OPD consultations with empty con_transcript
-  const { rows: emptyOpdVisits } = await pool.query(
-    `SELECT c.id, c.patient_id, c.visit_date, c.con_name, c.mo_data, c.con_data
-     FROM consultations c
-     WHERE c.visit_type = 'OPD'
-       AND (c.con_transcript IS NULL OR c.con_transcript = '')`,
-  );
-  if (!emptyOpdVisits.length) return;
-  console.log(`🔄 Backfilling ${emptyOpdVisits.length} OPD consultations...`);
-
-  for (const con of emptyOpdVisits) {
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-
-      // Get prescription documents for this patient
-      const { rows: rxDocs } = await client.query(
-        `SELECT extracted_data FROM documents
-         WHERE patient_id = $1 AND source = 'opd_upload' AND doc_type = 'prescription'
-           AND extracted_data IS NOT NULL
-         ORDER BY doc_date DESC NULLS LAST, created_at DESC`,
-        [con.patient_id],
-      );
-
-      // Build transcript from prescription documents
-      const transcriptParts = [];
-      const allDiags = [];
-      const allMeds = [];
-      const allStopped = [];
-
-      for (const doc of rxDocs) {
-        const rx = doc.extracted_data || {};
-        const parts = [];
-        if (rx.diagnoses?.length) {
-          parts.push(
-            "DIAGNOSIS:\n" +
-              rx.diagnoses.map((d) => `${d.label}${d.status ? ` (${d.status})` : ""}`).join("\n"),
-          );
-          for (const d of rx.diagnoses) {
-            if (d.id) allDiags.push(d);
-          }
-        }
-        if (rx.medications?.length) {
-          parts.push(
-            "TREATMENT:\n" +
-              rx.medications
-                .map((m) =>
-                  (() => {
-                    const wt = (normalizeWhenToTake(m.when_to_take) || []).join(", ");
-                    return `-${m.name}${m.dose ? " " + m.dose : ""}${m.frequency ? " " + m.frequency : ""}${wt ? " · " + wt : ""}${m.timing && m.timing !== wt ? " (" + m.timing + ")" : ""}`;
-                  })(),
-                )
-                .join("\n"),
-          );
-          allMeds.push(...rx.medications);
-        }
-        if (rx.stopped_medications?.length) {
-          parts.push(
-            "STOPPED:\n" +
-              rx.stopped_medications
-                .map((m) => `-${m.name}${m.reason ? " (" + m.reason + ")" : ""}`)
-                .join("\n"),
-          );
-          allStopped.push(...rx.stopped_medications);
-        }
-        if (rx.advice?.length) parts.push("ADVICE:\n" + rx.advice.join("\n"));
-        if (rx.follow_up) parts.push("FOLLOW UP: " + rx.follow_up);
-        if (rx.doctor_name)
-          transcriptParts.push(
-            `Rx by ${rx.doctor_name}${rx.visit_date ? " on " + rx.visit_date : ""}:`,
-          );
-        if (parts.length) transcriptParts.push(parts.join("\n\n"));
-        transcriptParts.push("");
-      }
-
-      // Add biomarker/compliance notes from consultation data
-      const conDataBio = (con.con_data || {}).biomarkers || {};
-      const comp = (con.mo_data || {}).compliance || con.mo_data || {};
-      const bioLabels = {
-        hba1c: "HbA1c",
-        fg: "FPG",
-        bpSys: "BP Sys",
-        ldl: "LDL",
-        tg: "TG",
-        uacr: "UACR",
-        weight: "Weight",
-        creatinine: "Creatinine",
-        tsh: "TSH",
-        hb: "Hb",
-      };
-      const bioLines = [];
-      for (const [k, v] of Object.entries(conDataBio)) {
-        if (v != null && v !== "" && bioLabels[k]) bioLines.push(`${bioLabels[k]}: ${v}`);
-      }
-      if (bioLines.length) transcriptParts.push("BIOMARKERS:\n" + bioLines.join("\n"));
-
-      const conTranscript = transcriptParts.filter(Boolean).join("\n\n");
-      if (!conTranscript && !allDiags.length && !allMeds.length) {
-        await client.query("ROLLBACK");
-        continue;
-      }
-
-      // Deduplicate diagnoses
-      const diagMap = {};
-      for (const d of allDiags) {
-        if (d?.id) diagMap[d.id] = d;
-      }
-      const mergedDiags = Object.values(diagMap);
-
-      // Update consultation with prescription data
-      const moData = con.mo_data || {};
-      moData.diagnoses = mergedDiags;
-      moData.previous_medications = allMeds;
-      moData.stopped_medications = allStopped;
-      moData.chief_complaints = mergedDiags.map((d) => d.label);
-
-      const conData = con.con_data || {};
-      conData.medications_confirmed = allMeds;
-
-      await client.query(
-        `UPDATE consultations
-         SET mo_data = $2::jsonb, con_data = $3::jsonb, con_transcript = $4
-         WHERE id = $1`,
-        [con.id, JSON.stringify(moData), JSON.stringify(conData), conTranscript || null],
-      );
-
-      // Insert diagnoses (batched — diagMap dedup above already guarantees
-      // unique diagnosis_id per consultation, so ON CONFLICT is safe).
-      const dxRows = mergedDiags.filter((d) => d?.id && d?.label);
-      if (dxRows.length) {
-        await client.query(
-          `INSERT INTO diagnoses (patient_id, consultation_id, diagnosis_id, label, status)
-           SELECT $1, $2, d_id, d_label, d_status
-             FROM UNNEST($3::text[], $4::text[], $5::text[]) AS t(d_id, d_label, d_status)
-           ON CONFLICT (patient_id, diagnosis_id) DO UPDATE
-             SET label = EXCLUDED.label,
-                 status = EXCLUDED.status,
-                 consultation_id = EXCLUDED.consultation_id`,
-          [
-            con.patient_id,
-            con.id,
-            dxRows.map((d) => String(d.id)),
-            dxRows.map((d) => d.label),
-            dxRows.map((d) => d.status || "Controlled"),
-          ],
-        );
-      }
-
-      // Link documents
-      await client.query(
-        `UPDATE documents SET consultation_id = $1
-         WHERE patient_id = $2 AND source = 'opd_upload' AND consultation_id IS NULL`,
-        [con.id, con.patient_id],
-      );
-
-      await client.query("COMMIT");
-    } catch (e) {
-      await client.query("ROLLBACK");
-      console.log(`  Backfill err con ${con.id}:`, e.message);
-    } finally {
-      client.release();
-    }
-  }
-  console.log("✅ OPD backfill complete");
-}
-
-// ── Backfill: auto-mark completed HealthRay appointments as "seen" ──────────
-async function backfillHealthraySeenStatus() {
-  const { rows } = await pool.query(
-    `SELECT id FROM appointments
-     WHERE healthray_id IS NOT NULL
-       AND status IN ('completed', 'seen')
-       AND patient_id IS NOT NULL
-       AND healthray_diagnoses IS NOT NULL
-       AND jsonb_array_length(healthray_diagnoses) > 0
-       AND (
-         consultation_id IS NULL
-         OR prep_steps->>'biomarkers' != 'true'
-         OR prep_steps->>'compliance' != 'true'
-         OR prep_steps->>'categorized' != 'true'
-         OR prep_steps->>'assigned' != 'true'
-       )`,
-  );
-  if (!rows.length) return;
-  console.log(`🔄 Auto-marking ${rows.length} HealthRay appointments as seen...`);
-
-  let marked = 0;
-  for (const row of rows) {
-    const result = await markAppointmentAsSeen(row.id);
-    if (result) marked++;
-  }
-  console.log(`✅ Marked ${marked}/${rows.length} HealthRay appointments as seen`);
-}
 
 // ── Lab test mapping: OPD biomarker keys → lab_results fields ────────────────
 // canonical values match getCanonical() output (proper case) for consistency
@@ -1489,10 +1274,11 @@ router.post("/appointments/:id/vitals", async (req, res) => {
     const { rows } = await client.query(
       `UPDATE appointments
           SET opd_vitals = $2::jsonb,
+              biomarkers = COALESCE(biomarkers, '{}'::jsonb) || $3::jsonb,
               updated_at = NOW()
         WHERE id = $1
         RETURNING *`,
-      [req.params.id, JSON.stringify(req.body)],
+      [req.params.id, JSON.stringify(req.body), JSON.stringify(vitalsAsBiomarkers(req.body))],
     );
     if (!rows[0]) {
       await client.query("ROLLBACK");

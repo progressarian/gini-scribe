@@ -91,6 +91,7 @@ import {
 import { validate } from "../middleware/validate.js";
 import { ghmOnlineConsultSchema, homePlanDateSchema } from "../schemas/index.js";
 import { isOnlineRow } from "../../shared/patientLists.js";
+import { isSearchable } from "../../shared/patientSearch.js";
 import { APP_SELF_SOURCE, isWithin3VisitType } from "../../shared/slotCapacity.js";
 import {
   checkNewPatientIdentity,
@@ -1575,7 +1576,7 @@ router.get("/ghm-appointments", async (req, res) => {
 
     if (mode === "lookup") {
       const q = (req.query.q || "").trim();
-      if (!q) {
+      if (!isSearchable(q)) {
         return res.json({
           data: [],
           total: 0,

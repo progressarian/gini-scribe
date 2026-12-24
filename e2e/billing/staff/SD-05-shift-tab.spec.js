@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { one, query } from "../../helpers/db.mjs";
 import { loginAs } from "../../helpers/auth.mjs";
 import { gotoReady } from "../../helpers/browser.mjs";
 import { chooseOption } from "../../helpers/pickers.mjs";
@@ -7,13 +6,7 @@ import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { fromPaise } from "../../../src/components/billing/format.js";
 import { desk, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
-import {
-  db,
-  draftWith,
-  dropShifts,
-  openDeskShift,
-  prepareCategory,
-} from "../phase4b/p4b-refunds.mjs";
+import { db, draftWith, dropShifts, prepareCategory } from "../phase4b/p4b-refunds.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const payments = await import("../../../server/services/billing/payments.js");
@@ -21,10 +14,9 @@ const payments = await import("../../../server/services/billing/payments.js");
 const tag = newTag();
 const URL = "/giniflow/station/reception?tab=shift";
 let ids;
-let shift;
 let bill;
 
-const panel = (page) => page.getByRole("region", { name: "Shift", exact: true });
+const panel = (page) => page.getByRole("region", { name: "Collections", exact: true });
 const list = (page) => panel(page).getByRole("table", { name: "Patient collections" });
 const patientRow = (page) =>
   list(page)
@@ -34,11 +26,10 @@ const pill = (page, name) =>
   panel(page).getByRole("group", { name: "Dates" }).getByRole("button", { name, exact: true });
 const search = (page) => panel(page).getByLabel("Search collections");
 
-test.describe.serial("SD-05 shift tab", () => {
+test.describe.serial("SD-05 collections tab", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
     await prepareCategory(ids);
-    shift = await openDeskShift(1000);
     ({ bill } = await draftWith(ids, "Split", [{ item: ids.brace }]));
     await payments.takePayments(
       bill.id,
@@ -125,9 +116,6 @@ test.describe.serial("SD-05 shift tab", () => {
   test("3. admin sees every receptionist and can pick one", async ({ page }) => {
     await loginAs(page, "admin");
     await gotoReady(page, URL, () => list(page));
-    await expect(panel(page).getByText("Your shift: match and close")).toHaveCount(0);
-    await expect(panel(page).getByRole("button", { name: "Go to your shift" })).toHaveCount(0);
-    await expect(panel(page).getByRole("table", { name: /shifts/i })).toHaveCount(0);
     const people = panel(page).getByRole("table", { name: "By receptionist" });
     await expect(people).toContainText(USERS.reception.name);
     if (process.env.SHOTS) {
@@ -138,61 +126,17 @@ test.describe.serial("SD-05 shift tab", () => {
     await expect(page).toHaveURL(new RegExp(`shift_staff=${USERS.reception.id}`));
     await expect(people).toHaveCount(0);
     await expect(patientRow(page)).toBeVisible();
-    await expect(panel(page).getByText("Your shift: match and close")).toHaveCount(0);
   });
 
-  test("4. an old shift offers its own dates in the list", async ({ page }) => {
-    await query(`UPDATE cash_shifts SET opened_at = opened_at - INTERVAL '2 days' WHERE id = $1`, [
-      shift.id,
-    ]);
+  test("4. reception sees no shift to open, match or close", async ({ page }) => {
     await loginAs(page, "reception");
     await gotoReady(page, URL, () => list(page));
-    await panel(page)
-      .getByRole("button", { name: /Show this shift's dates/ })
-      .click();
-    await expect(page).toHaveURL(/shift_range=custom&shift_from=/);
     await expect(patientRow(page)).toBeVisible();
-  });
-
-  test("5. closing needs card and UPI totals and saves each difference", async ({ page }) => {
-    const upi = bill.totals.payable / 100 - 150;
-    await loginAs(page, "reception");
-    await gotoReady(page, URL, () => list(page));
-    const close = panel(page).getByRole("button", { name: "Close shift" });
-    const match = panel(page).getByRole("table", { name: "Match the money" });
-    await panel(page).getByLabel("Counted cash").fill("1100");
-    await expect(close).toBeDisabled();
-    await panel(page).getByLabel("Card machine total").fill("50");
-    await expect(close).toBeDisabled();
-    await panel(page)
-      .getByLabel("UPI app total")
-      .fill(String(upi - 20));
-    await expect(match.getByRole("row").filter({ hasText: "UPI" })).toContainText("₹20 short");
-    await expect(match.getByRole("row").filter({ hasText: "Card" })).toContainText("Matches");
-    if (process.env.SHOTS) {
-      await match.screenshot({ path: `${process.env.SHOTS}/match.png` });
-    }
-    await close.click();
-    await expect(page.getByRole("dialog")).toContainText("₹20 short");
-    await page.getByRole("button", { name: "Close the shift" }).click();
-    await expect(panel(page).getByRole("status").filter({ hasText: "Shift closed" })).toContainText(
-      "UPI: ₹20 short",
+    await expect(page.getByRole("tab", { name: "Shift", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Collections", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
-    const row = await one(
-      `SELECT difference, expected_card, counted_card, expected_upi, counted_upi
-         FROM cash_shifts WHERE id = $1`,
-      [shift.id],
-    );
-    expect(Number(row.difference)).toBe(0);
-    expect(Number(row.counted_card) - Number(row.expected_card)).toBe(0);
-    expect(Number(row.counted_upi) - Number(row.expected_upi)).toBe(-20);
-    await expect(panel(page).getByRole("table", { name: "Your earlier shifts" })).toContainText(
-      "₹20 short",
-    );
-
-    await gotoReady(page, `/billing/shift-slip/${shift.id}`, () =>
-      page.getByRole("heading", { name: "Card and UPI matching" }),
-    );
-    await expect(page.getByRole("row", { name: /UPI difference/ })).toContainText("₹20 short");
+    await expect(panel(page)).not.toContainText(/shift/i);
   });
 });

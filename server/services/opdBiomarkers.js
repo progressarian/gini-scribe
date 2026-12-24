@@ -1,5 +1,14 @@
 import { getCanonical } from "../utils/labCanonical.js";
 
+const VITALS_IN_BIOMARKERS = ["weight", "waist", "bpSys", "bpDia"];
+
+export const vitalsAsBiomarkers = (vitals) =>
+  Object.fromEntries(
+    VITALS_IN_BIOMARKERS.map((key) => [key, parseFloat(vitals?.[key])]).filter(([, value]) =>
+      Number.isFinite(value),
+    ),
+  );
+
 export function normalizeBiomarkerKeys(bio) {
   if (!bio || typeof bio !== "object") return bio;
   const aliases = { bpSys: "sbp", bpDia: "dbp", BPSys: "sbp", BPDia: "dbp" };

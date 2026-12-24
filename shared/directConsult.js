@@ -4,10 +4,9 @@ export const sqlKey = (column) =>
   `regexp_replace(regexp_replace(lower(btrim(COALESCE(${column}, ''))), '^dr\\.?\\s*', ''), '[^a-z]', '', 'g')`;
 
 export const directConsultSql = (column) =>
-  `EXISTS (SELECT 1 FROM doctors dc
-            WHERE dc.direct_consult
-              AND ${sqlKey("dc.name")} = ${sqlKey(column)}
-              AND ${sqlKey(column)} <> '')`;
+  `(${sqlKey(column)} <> ''
+    AND ${sqlKey(column)} = ANY(ARRAY(SELECT ${sqlKey("dc.name")} FROM doctors dc
+                                       WHERE dc.direct_consult)))`;
 
 export const CONSULT_CHOICES = [
   { value: "chief", label: "Chief Consultant Only" },

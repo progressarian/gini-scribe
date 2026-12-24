@@ -23,11 +23,6 @@
   font-size: 13px;
   color: var(--ink3);
 }
-.gf .shc-head__jump {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 
 .gf .shc-filters {
   display: grid;
@@ -295,91 +290,6 @@
 .gf .shc-empty strong {
   font-size: 14px;
   color: var(--ink);
-}
-.gf .shc-anchor {
-  scroll-margin-top: 72px;
-}
-
-.shc-match {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.shc-match th,
-.shc-match td {
-  padding: 8px;
-  text-align: left;
-  vertical-align: middle;
-}
-.shc-match .bc-shift__num {
-  text-align: right;
-  white-space: nowrap;
-}
-.shc-match tbody th {
-  font-size: 13px;
-  font-weight: 600;
-}
-.gf.rec-room .bc-panel--page .ltable.shc-match > thead > tr > th {
-  background: none;
-}
-.gf.rec-room .bc-panel--page .ltable.shc-match > tbody > tr > th,
-.gf.rec-room .bc-panel--page .ltable.shc-match > tbody > tr > td {
-  border-bottom: 1px solid var(--bd);
-  background: none;
-  color: var(--ink);
-  font-size: 13px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.gf.rec-room .bc-panel--page .ltable.shc-match > tbody > tr:last-child > th,
-.gf.rec-room .bc-panel--page .ltable.shc-match > tbody > tr:last-child > td {
-  border-bottom: 0;
-}
-.shc-method {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.shc-match input.shc-match__in {
-  width: 100%;
-  min-width: 100px;
-  max-width: 160px;
-  text-align: right;
-}
-.shc-match__msg {
-  display: block;
-  max-width: 260px;
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-}
-.shc-gap {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.shc-gap--matches {
-  background: #ecfdf3;
-  color: #15803d;
-}
-.shc-gap--short {
-  background: #fef2f2;
-  color: #b91c1c;
-}
-.shc-gap--over {
-  background: #fffbeb;
-  color: #b45309;
-}
-.shc-gap--none {
-  background: #eef2f6;
-  color: #475569;
-}
-.shc-confirm {
-  margin: 0 0 8px;
-  padding-left: 18px;
 }
 @media (prefers-reduced-motion: reduce) {
   .gf .shc-pill {

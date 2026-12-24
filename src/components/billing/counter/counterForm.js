@@ -10,10 +10,6 @@ export const BILL_FORM_PREFIX = "billing.counter.form.";
 
 export const billFormKey = (billId) => (billId ? `${BILL_FORM_PREFIX}${billId}` : null);
 
-export const SHIFT_FORM_PREFIX = "billing.counter.shift.";
-
-export const shiftFormKey = (userId) => (userId ? `${SHIFT_FORM_PREFIX}${userId}` : null);
-
 export const emptyPaymentRow = () => ({
   mode: UPI_MODE,
   amount: "",
@@ -79,30 +75,3 @@ export const BILL_FORM = {
   },
   cancelReason: { blank: null, valid: (value) => value === null || isReason(value) },
 };
-
-export const NOTES = [500, 200, 100, 50, 20, 10];
-
-const isNoteCount = (value) =>
-  isObject(value) &&
-  Object.entries(value).every(
-    ([key, count]) =>
-      (NOTES.map(String).includes(key) && isText(count, 6) && /^\d*$/.test(count)) ||
-      (key === "coins" && isText(count, 12) && /^\d*(\.\d{0,2})?$/.test(count)),
-  );
-
-export const SHIFT_FORM = {
-  opening: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
-  counted: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
-  card: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
-  upi: { blank: "", valid: (value) => isText(value, 12) && /^\d*(\.\d{0,2})?$/.test(value) },
-  notes: { blank: {}, valid: isNoteCount },
-  note: text(280),
-};
-
-export function noteCountTotal(notes = {}) {
-  const coins = Math.round(Number(notes.coins || 0) * 100);
-  return NOTES.reduce((sum, note) => sum + Number(notes[note] || 0) * note * 100, coins);
-}
-
-export const noteCountUsed = (notes = {}) =>
-  Object.values(notes).some((value) => Number(value) > 0);

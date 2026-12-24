@@ -292,7 +292,7 @@ test.describe.serial("P4B-20 reception Refunds tab", () => {
     expect(extra.status).toBe(400);
   });
 
-  test("4. the tab sits after Shift with the to-pay count; sections, rows, search and dates work on screen", async ({
+  test("4. the tab sits after Collections with the to-pay count; sections, rows, search and dates work on screen", async ({
     page,
   }) => {
     const toPay = await toPayCount();
@@ -300,10 +300,14 @@ test.describe.serial("P4B-20 reception Refunds tab", () => {
     await openRefunds(page);
     await expect(page.getByRole("tablist", { name: "Reception" }).getByRole("tab")).toHaveText([
       /^Arrivals/,
+      "Chief tokens",
       "Bill",
       "Dues",
-      "Shift",
+      "Collections",
       /^Refunds/,
+      "Memberships",
+      /^Requests/,
+      /^Pharmacy bills/,
     ]);
     await expect(tab(page, "Refunds")).toHaveAttribute("aria-selected", "true");
     await expect(refundsBadge(page)).toHaveText(String(toPay));
