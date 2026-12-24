@@ -59,6 +59,7 @@ import {
   maybeAutoSavePrescription,
 } from "../healthray/db.js";
 import { applySyncedStatus } from "../appointmentStatus.js";
+import { vitalsAsBiomarkers } from "../opdBiomarkers.js";
 import { createLogger } from "../logger.js";
 import { WAITING_ROLE } from "../flow/journey.js";
 import { tryAcquireCronLock, yieldToApp, CRON_LOCK_KEYS } from "./lowPriority.js";
@@ -1177,8 +1178,12 @@ export async function syncTodayVitalsForVisit({ appointmentId, patientHrId, doct
 
     const stamped = { ...vitals, _source: "healthray", _prescriptionDate: apptDate };
     await pool.query(
-      `UPDATE appointments SET opd_vitals = COALESCE(opd_vitals, '{}'::jsonb) || $2::jsonb, updated_at = NOW() WHERE id = $1`,
-      [appointmentId, JSON.stringify(stamped)],
+      `UPDATE appointments
+          SET opd_vitals = COALESCE(opd_vitals, '{}'::jsonb) || $2::jsonb,
+              biomarkers = COALESCE(biomarkers, '{}'::jsonb) || $3::jsonb,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [appointmentId, JSON.stringify(stamped), JSON.stringify(vitalsAsBiomarkers(vitals))],
     );
     await syncFlowVitalsFromAppointment(appointmentId, vitals);
     log("Vitals", `appt ${appointmentId}: today's vitals synced from HealthRay (real-time)`);
@@ -1664,7 +1669,16 @@ export async function runStuckStatusRecovery(windowDays) {
              AND d.notes LIKE '%healthray_appt:' || a.healthray_id || '%'
              AND (d.storage_path IS NOT NULL OR d.file_url IS NOT NULL)
         )
-      ORDER BY a.appointment_date DESC NULLS LAST`,
+      UNION
+      SELECT a.id, a.file_no
+        FROM appointments a
+       WHERE a.status IN ('seen', 'completed')
+         AND a.appointment_date >= (CURRENT_DATE - ($1 || ' days')::interval)
+         AND a.consultation_id IS NULL
+         AND a.patient_id IS NOT NULL
+         AND a.healthray_id IS NOT NULL
+         AND jsonb_array_length(COALESCE(a.healthray_diagnoses, '[]'::jsonb)) > 0
+       ORDER BY id DESC`,
       [String(days)],
     );
 

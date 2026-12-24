@@ -106,7 +106,7 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     await refused(
       correctPaymentMode(ids.first.paymentId, { mode: "cash", reason: "Back to cash" }, desk, db),
       403,
-      /shift for that payment is closed/,
+      /only on the day you took it/,
       "own payment after the shift closed",
     );
     await correctPaymentMode(
@@ -158,11 +158,7 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
     const api = await apiAs("reception");
     const listed = await api.get(`/api/billing/bills/${third.billId}/payments`);
     expect(listed.status()).toBe(200);
-    expect((await listed.json())[0]).toMatchObject({
-      mode: "cash",
-      can_correct: true,
-      shift_open: true,
-    });
+    expect((await listed.json())[0]).toMatchObject({ mode: "cash", can_correct: true });
     const saved = await api.patch(`/api/billing/payments/${third.paymentId}/mode`, {
       data: { mode: "card", reference: `CARD-${tag}`, reason: "Card machine slip shows card" },
     });
@@ -200,5 +196,30 @@ test.describe.serial("P4C-42 correcting a payment's mode", () => {
 
     await expect(received).toContainText(`UPI · ICICI Bank · UPI-S-${tag}`);
     await expect(form).toHaveCount(0);
+  });
+
+  test("6. with no shift, reception corrects their own payment the same day but not the next", async () => {
+    await closeOpenShifts();
+    const own = await paidBill("ModeNoShift", { mode: "cash", amount: 500 });
+    expect(own.shiftId).toBeNull();
+    await correctPaymentMode(own.paymentId, { mode: "card", reason: "Was card" }, desk, db);
+    expect((await paymentRow(own.paymentId)).mode).toBe("card");
+    await refused(
+      correctPaymentMode(own.paymentId, { mode: "cash", reason: "Was cash" }, coordinator, db),
+      403,
+      /Only the person who took that payment/,
+      "another login",
+    );
+    await query(`UPDATE payments SET received_at = received_at - INTERVAL '1 day' WHERE id = $1`, [
+      own.paymentId,
+    ]);
+    await refused(
+      correctPaymentMode(own.paymentId, { mode: "cash", reason: "Was cash" }, desk, db),
+      403,
+      /only on the day you took it/,
+      "own payment from yesterday",
+    );
+    await correctPaymentMode(own.paymentId, { mode: "cash", reason: "Was cash" }, admin, db);
+    expect((await paymentRow(own.paymentId)).mode).toBe("cash");
   });
 });

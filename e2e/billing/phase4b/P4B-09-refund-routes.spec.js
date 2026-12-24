@@ -86,7 +86,7 @@ test.describe.serial("P4B-09 refund schemas and routes", () => {
     expect((await reject(asked.body.id, { note: "no" }, "reception")).status).toBe(403);
     const byAdmin = await approve(asked.body.id, {}, "reception_admin");
     expect(byAdmin.status, JSON.stringify(byAdmin.body)).toBe(200);
-    expect(byAdmin.body.credit_note.bill_no).toMatch(/^C4/);
+    expect(byAdmin.body.credit_note.bill_no).toMatch(/-CN$/);
 
     const again = await ask(second.id, { whole_bill: true, note: "Waited 3 hours" });
     expect(again.status).toBe(201);

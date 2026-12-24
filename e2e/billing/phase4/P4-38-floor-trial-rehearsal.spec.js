@@ -173,7 +173,6 @@ async function answerRequest(admin, subject, fill) {
 test.describe.serial("P4-38 floor trial rehearsal", () => {
   test.beforeAll(async () => {
     day = await seedDay(tag);
-    day.shiftIds = [];
   });
 
   test.afterAll(async () => {
@@ -220,29 +219,7 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
       }
     });
 
-    await test.step("start: the shift opens with the counted opening cash", async () => {
-      await gotoReady(desk, COUNTER, () => tab(desk, "Shift"));
-      await tab(desk, "Shift").click();
-      const shift = region(desk, "Shift");
-      const opening = shift.getByLabel("Opening cash");
-      const closing = shift.getByRole("button", { name: "Close shift" });
-      await expect(opening.or(closing)).toBeVisible();
-      if (await closing.count()) {
-        throw new Error(
-          "The reception fixture user already has an open shift — another run holds it, or an earlier run left it open",
-        );
-      }
-      await shift.getByLabel("Opening cash").fill("2000");
-      await shift.getByRole("button", { name: "Open shift" }).click();
-      await expect(shift.getByRole("row", { name: /Expected in the drawer/ })).toContainText(
-        rupees(2000),
-      );
-      const open = await one(
-        `SELECT id FROM cash_shifts WHERE user_id = $1 AND closed_at IS NULL`,
-        [USERS.reception.id],
-      );
-      day.shiftIds.push(open.id);
-    });
+    await gotoReady(desk, COUNTER, () => tab(desk, "Collections"));
 
     await test.step("reception checks the day's patients in on Arrivals", async () => {
       const reception = await deskContext.newPage();
@@ -543,25 +520,6 @@ test.describe.serial("P4-38 floor trial rehearsal", () => {
       });
       expect(refused.status()).toBe(409);
       await api.dispose();
-    });
-
-    await test.step("End: the shift closes on the counted cash and shows the difference", async () => {
-      const cash = await one(
-        `SELECT COALESCE(SUM(amount), 0)::float AS cash FROM payments
-          WHERE shift_id = $1 AND mode = 'cash' AND direction = 'in'`,
-        [day.shiftIds[0]],
-      );
-      const expected = 2000 + cash.cash;
-      await tab(desk, "Shift").click();
-      const shift = region(desk, "Shift");
-      await expect(shift.getByRole("row", { name: /Expected in the drawer/ })).toContainText(
-        rupees(expected),
-      );
-      await shift.getByLabel("Counted cash").fill(String(expected - 50));
-      await expect(shift.getByText(`Difference ${rupees(-50)}`)).toBeVisible();
-      await shift.getByRole("button", { name: "Close shift" }).click();
-      await desk.getByRole("button", { name: "Close the shift" }).click();
-      await expect(shift.getByText(/Shift closed/)).toContainText(`difference ${rupees(-50)}`);
     });
 
     await deskContext.close();

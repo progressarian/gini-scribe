@@ -45,12 +45,9 @@ test.describe.serial("D01 deposits: receive, use on a bill, keep a refund as dep
     await dropShifts();
   });
 
-  test("1. cash needs no shift; card needs its reference", async () => {
+  test("1. cash needs no shift; a deposit has a ceiling", async () => {
     await dropShifts();
     const bill = await billFor("NoShift");
-    await expect(receive(bill.patient_id, { mode: "card", amount: 2000 })).rejects.toMatchObject({
-      status: 400,
-    });
     await expect(
       receive(bill.patient_id, {
         mode: "upi",

@@ -381,7 +381,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived" })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     const bill = panel.getByRole("region", { name: "Bill at arrival" });
@@ -591,7 +591,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived" })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     const bill = panel.getByRole("region", { name: "Bill at arrival" });
@@ -711,7 +711,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived" })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     const bill = panel.getByRole("region", { name: "Bill at arrival" });
@@ -883,7 +883,7 @@ test.describe.serial("P4C-43 check in and bill in one step", () => {
     await page
       .locator(".ar-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "✓ Arrived" })
+      .getByRole("button", { name: "Arrived" })
       .click();
     const panel = page.getByRole("dialog", { name: "Check in" });
     const bill = panel.getByRole("region", { name: "Bill at arrival" });

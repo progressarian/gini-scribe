@@ -688,30 +688,6 @@ export function useShiftCollections(filters, { enabled = true } = {}) {
   });
 }
 
-export function useCurrentShift({ enabled = true } = {}) {
-  return useQuery({
-    queryKey: billingKeys.currentShift(),
-    queryFn: () => read(`${DESK}/shifts/current`),
-    enabled,
-  });
-}
-
-function useShiftMutation(mutationFn) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() }),
-  });
-}
-
-export function useOpenShift() {
-  return useShiftMutation(async (body) => (await api.post(`${DESK}/shifts/open`, body ?? {})).data);
-}
-
-export function useCloseShift() {
-  return useShiftMutation(async (body) => (await api.post(`${DESK}/shifts/close`, body)).data);
-}
-
 export function useMyRequests(visitId) {
   return useQuery({
     queryKey: billingKeys.myRequests({ visitId: visitId || "any" }),

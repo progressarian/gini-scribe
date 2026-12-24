@@ -75,9 +75,8 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
           <p className="modal-body">
             Use this only when no money was received — the deposit was entered by mistake. Deposit
             balance {fromPaise(balance)} → {fromPaise(balance - entry.amount)}. This receipt will no
-            longer count in collections, shift totals or the cash drawer. It stays on record as
-            voided and can't be undone. If the patient really paid and wants the money back, use{" "}
-            <strong>Pay back</strong> instead.
+            longer count in collections. It stays on record as voided and can't be undone. If the
+            patient really paid and wants the money back, use <strong>Pay back</strong> instead.
           </p>
           <label className="bc-field">
             <span className="bc-field__lbl">Reason *</span>

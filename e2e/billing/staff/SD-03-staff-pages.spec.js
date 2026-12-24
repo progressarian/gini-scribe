@@ -25,7 +25,6 @@ const staffPage = (page, search = "") =>
   gotoReady(page, `/billing/staff${search}`, () =>
     page.getByRole("heading", { name: "Staff & shifts" }),
   );
-const shiftPanel = (page) => page.getByRole("region", { name: "Shift" });
 
 test.describe.serial("SD-03 staff & shifts pages", () => {
   test.beforeAll(async () => {
@@ -164,35 +163,6 @@ test.describe.serial("SD-03 staff & shifts pages", () => {
     await expect(page.getByRole("heading", { name: "Cash handover — shift closed" })).toBeVisible();
     await expect(page.getByText("Not counted").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
-  });
-
-  test("5. the Shift tab warns about an old shift and closes by note count", async ({ page }) => {
-    const fresh = await openDeskShift(0);
-    await query(`UPDATE cash_shifts SET opened_at = opened_at - INTERVAL '1 day' WHERE id = $1`, [
-      fresh.id,
-    ]);
-    await loginAs(page, "reception");
-    await gotoReady(page, `/giniflow/station/reception?tab=shift`, () => shiftPanel(page));
-    await expect(shiftPanel(page).getByRole("alert")).toContainText("has been open since");
-    await shiftPanel(page).getByText("Count by notes (optional)").click();
-    await shiftPanel(page).getByLabel("₹100 notes").fill("3");
-    await shiftPanel(page).getByLabel("Coins (₹)").fill("5");
-    await expect(shiftPanel(page).getByLabel("Counted cash")).toHaveValue("305.00");
-    await shiftPanel(page).getByRole("button", { name: "Close shift" }).click();
-    await page.getByRole("button", { name: "Close the shift" }).click();
-    await expect(
-      shiftPanel(page).getByRole("status").filter({ hasText: "Shift closed" }),
-    ).toContainText("The handover is recorded");
-    const row = await one(
-      `SELECT counted_cash, difference, denominations FROM cash_shifts WHERE id = $1`,
-      [fresh.id],
-    );
-    expect(Number(row.counted_cash)).toBe(305);
-    expect(Number(row.difference)).toBe(305);
-    expect(row.denominations).toMatchObject({ notes: { 100: 3 }, coins: 500, total: 30500 });
-    await expect(
-      shiftPanel(page).getByRole("link", { name: "Print the handover slip" }),
-    ).toBeVisible();
   });
 
   test("5b. Download Excel gives the staff, shifts and payments sheets for the dates", async ({

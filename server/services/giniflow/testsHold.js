@@ -22,9 +22,9 @@ const VISIT_DOCTOR_NAME_SQL = (v) =>
 
 export const TESTS_OPTIONAL_SQL = (v = "v") =>
   `(${directConsultSql(VISIT_DOCTOR_NAME_SQL(v))}
-    OR NOT EXISTS (SELECT 1 FROM doctors tod
-                    WHERE NOT COALESCE((to_jsonb(tod)->>'tests_optional')::boolean, TRUE)
-                      AND ${sqlKey("tod.name")} = ${sqlKey(VISIT_DOCTOR_NAME_SQL(v))}))`;
+    OR ${sqlKey(VISIT_DOCTOR_NAME_SQL(v))} <> ALL(ARRAY(SELECT ${sqlKey("tod.name")}
+                                                          FROM doctors tod
+                                                         WHERE NOT tod.tests_optional)))`;
 
 export async function testsOptional(db, visitId) {
   const { rows } = await db.query(
@@ -59,15 +59,18 @@ export const ORDER_RESULT_DATE_SQL = (o, v) =>
 
 export async function openTestVisitIds(db, day) {
   const { rows } = await db.query(
-    `SELECT DISTINCT v.id
-       FROM giniflow_lab_orders o
-       JOIN giniflow_visits v ON v.id = o.visit_id
-      WHERE o.urgency = 'today'
-        AND ${CARRIED_ORDER_SQL("o", "$1")}
-        AND $1::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
-        AND v.visit_date < $1::date
-        AND v.current_status NOT IN ('no_show', 'cancelled')
-        AND ${SCRIBE_FINALIZED_SQL("v")}
+    `WITH carried AS MATERIALIZED (
+       SELECT DISTINCT v.id, v.assigned_doctor_id, v.appointment_id
+         FROM giniflow_lab_orders o
+         JOIN giniflow_visits v ON v.id = o.visit_id
+        WHERE o.urgency = 'today'
+          AND ${CARRIED_ORDER_SQL("o", "$1")}
+          AND $1::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+          AND v.visit_date < $1::date
+          AND v.current_status NOT IN ('no_show', 'cancelled'))
+     SELECT v.id
+       FROM carried v
+      WHERE ${SCRIBE_FINALIZED_SQL("v")}
         AND ${TESTS_OPTIONAL_SQL("v")}`,
     [day],
   );

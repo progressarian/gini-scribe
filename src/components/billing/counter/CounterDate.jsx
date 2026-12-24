@@ -83,7 +83,7 @@ export function PastDayBanner({ date, onToday }) {
     <div className="sd-pastday bc-viewday" role="status">
       <span className="bc-viewday__text">
         <strong>{shortDay(date)} · not today</strong>
-        <span className="bc-viewday__hint">Payments go to today&apos;s shift</span>
+        <span className="bc-viewday__hint">Payments are recorded today</span>
       </span>
       <button type="button" className="sd-pastday__today" onClick={onToday}>
         Back to today

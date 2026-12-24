@@ -128,6 +128,7 @@ import { visitStatus } from "../lib/visitStatus.js";
 import { isEarlierVisitDue, isNewVisitType, isOnlineRow } from "../../shared/patientLists.js";
 import { isInvestigationVisit, LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
 import { ageFromDob } from "../../shared/patientIdentity.js";
+import { isSearchable, MIN_SEARCH_CHARS } from "../../shared/patientSearch.js";
 import RegistrationIdentityFields, {
   EMPTY_IDENTITY,
   identityPayload,
@@ -3224,7 +3225,7 @@ export default function GHMPage() {
     ],
   );
 
-  const listEnabled = !isChanges && (view !== "lookup" || lookupQ.length > 0);
+  const listEnabled = !isChanges && (view !== "lookup" || isSearchable(lookupQ));
   const listKey = qk.ghm.list(buildQuery(1, PAGE_SIZE).toString());
   const queryClient = useQueryClient();
   const refreshRows = useCallback(
@@ -4023,10 +4024,14 @@ export default function GHMPage() {
                   <Search size={34} aria-hidden="true" />
                 </div>
                 <div className="ghm__empty-title">
-                  {lookupQ ? "No patient found" : "Search a patient to begin"}
+                  {!lookupQ
+                    ? "Search a patient to begin"
+                    : isSearchable(lookupQ)
+                      ? "No patient found"
+                      : `Type at least ${MIN_SEARCH_CHARS} characters to search`}
                 </div>
                 <div className="ghm__empty-sub">
-                  {lookupQ
+                  {isSearchable(lookupQ)
                     ? "No patient matches that name, file number, or phone. Clearing the filters may widen the search."
                     : "Type a name, file number, or phone. Every patient is searched, whatever date is selected — the date only sets the point the Follow-up column counts forward from."}
                 </div>

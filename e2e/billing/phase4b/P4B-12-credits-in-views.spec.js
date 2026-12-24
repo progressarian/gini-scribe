@@ -125,7 +125,7 @@ test.describe.serial("P4B-12 dues and bill views show credits and refunds", () =
       { line_id: lineFor(ids.paid, ids.brace).id },
     ]);
     const note = approved.credit_note;
-    expect((await counterRow("ViewPaid")).payBack).toBe(80000);
+    await expect.poll(async () => (await counterRow("ViewPaid")).payBack).toBe(80000);
     await loginAs(page, "reception");
     await gotoReady(page, `${RECEPTION}?tab=bill`, () =>
       page.getByRole("searchbox", { name: "Search today's patients" }),
@@ -150,14 +150,14 @@ test.describe.serial("P4B-12 dues and bill views show credits and refunds", () =
       expect(view.expected_cash).toBe(200);
 
       await gotoReady(page, `${RECEPTION}?tab=shift`, () =>
-        page.getByRole("table", { name: "Drawer" }),
+        page.getByRole("table", { name: "Patient collections" }),
       );
-      const drawer = page.getByRole("table", { name: "Drawer" });
-      await expect(drawer.getByRole("row", { name: /Cash paid back/ })).toContainText("₹800");
-      await expect(drawer.getByRole("row", { name: /Expected in the drawer/ })).toContainText(
-        "₹200",
-      );
-      await expect(page.getByRole("region", { name: "Shift" })).toContainText("1 refund paid out");
+      await expect(
+        page
+          .getByRole("table", { name: "Patient collections" })
+          .getByRole("row")
+          .filter({ hasText: `ViewPaid ${tag}` }),
+      ).toContainText("₹800");
     } finally {
       await dropShifts();
     }

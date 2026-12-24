@@ -86,8 +86,7 @@ function CollectDialog({ bill, onClose }) {
         legend="Collect"
       />
       <p className="phs-meta">
-        Pharmacy money gets its own PHR receipt. Cash goes into your shift&apos;s drawer and is
-        shown as pharmacy cash when you close the shift.
+        Pharmacy money gets its own PHR receipt. It is counted in your collections for today.
       </p>
     </MasterFormDialog>
   );

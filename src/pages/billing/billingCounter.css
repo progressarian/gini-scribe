@@ -2873,20 +2873,6 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   border-color: var(--tl);
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
 }
-.gf .bc-pastday {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 8px 12px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--amb);
-  border-radius: var(--r, 8px);
-  background: var(--amb-l);
-  color: var(--ink);
-  font-size: 13px;
-}
 .gf .bc-viewday__text {
   flex: 1;
   min-width: 0;
@@ -2899,21 +2885,6 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 .gf .bc-pay__olddate {
   border-left: 3px solid var(--amb);
   padding-left: 8px;
-}
-.gf .bc-notes {
-  margin-top: 8px;
-  font-size: 13px;
-}
-.gf .bc-notes > summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--fink2);
-}
-.gf .bc-notes__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 8px;
-  margin-top: 8px;
 }
 .gf .bc-warn {
   color: #b45309;
@@ -3016,114 +2987,9 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 .gf .bc-refunds .bc-card > div[id] {
   margin-top: 6px;
 }
-
-.gf .bc-card[aria-label="Shift"] {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.gf .bc-card[aria-label="Shift"] > .bc-card__title {
-  margin: 0;
-}
-.gf .bc-card[aria-label="Shift"] .bc-pastday {
-  margin: 0;
-  padding: 6px 10px;
-}
-.gf .bc-totals.bc-totals--drawer {
-  width: 100%;
-  max-width: 420px;
-}
-.gf .bc-totals.bc-totals--drawer th,
-.gf .bc-totals.bc-totals--drawer td {
-  padding: 3px 8px;
-  background: none;
-  border-bottom: 1px solid var(--bd);
-}
-.gf .bc-totals.bc-totals--drawer tr:last-child th,
-.gf .bc-totals.bc-totals--drawer tr:last-child td {
-  font-weight: 700;
-  border-bottom: 0;
-}
-.gf .bc-card[aria-label="Shift"] .bc-notes {
-  margin-top: 0;
-}
-.gf .bc-shiftgrid {
-  display: grid;
-  grid-template-columns: minmax(260px, 420px) minmax(0, 1fr);
-  align-items: start;
-  gap: 8px 24px;
-}
-.gf .bc-main .bc-shiftgrid .bc-totals.bc-totals--drawer {
-  min-width: 0;
-  table-layout: auto;
-}
-.gf .bc-main .bc-shiftgrid .bc-totals.bc-totals--drawer th {
-  padding: 4px 8px 4px 0;
-  font-size: 12.5px;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  white-space: normal;
-  color: var(--ink2);
-  background: none;
-}
-.gf .bc-main .bc-shiftgrid .bc-totals.bc-totals--drawer td {
-  padding: 4px 0 4px 8px;
-  text-align: right;
-  white-space: nowrap;
-}
-.gf .bc-main .bc-shiftgrid .bc-totals.bc-totals--drawer tr:last-child > * {
-  font-weight: 700;
-  color: var(--ink);
-}
-.gf .bc-shiftgrid__money,
-.gf .bc-shiftgrid__close {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
 @container (max-width: 760px) {
-  .gf .bc-shiftgrid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .gf .bc-totals.bc-totals--drawer {
-    max-width: none;
-  }
-  .gf .bc-shiftgrid__close {
-    padding-top: 10px;
-    border-top: 1px solid var(--bd);
-  }
-  .gf .bc-shiftgrid__close > .bc-head__row {
-    margin-top: 0;
-  }
 }
 @container (max-width: 520px) {
-  .gf .bc-card[aria-label="Shift"] {
-    padding: 10px;
-  }
-  .gf .bc-card[aria-label="Shift"] .bc-pastday {
-    font-size: 12.5px;
-    line-height: 1.45;
-  }
-  .gf .bc-shiftgrid__close > .bc-head__row > .bc-field {
-    flex: 1 1 100%;
-  }
-  .gf .bc-shiftgrid__close > .bc-head__row > .bc-hint {
-    flex: 1 1 100%;
-  }
-  .gf .bc-shiftgrid__close > .bc-head__row > .st-btn {
-    flex: 1 1 100%;
-    min-height: 40px;
-    justify-content: center;
-  }
-  .gf .bc-card[aria-label="Shift"] .bc-notes__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .gf .bc-card[aria-label="Shift"] .ltablewrap {
-    overflow-x: visible;
-  }
 }
 .bc-edit-summary {
   display: grid;

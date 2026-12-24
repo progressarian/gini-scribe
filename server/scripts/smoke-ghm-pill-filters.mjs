@@ -91,7 +91,7 @@ try {
   const bad = await call(`/ghm-appointments?date=${date}&limit=1&bucket=nonsense`);
   expect("unknown bucket is ignored", bad.total === (summary.total || 0));
 
-  const lookup = await call(`/ghm-appointments?mode=lookup&q=a&limit=100&bucket=not_called`);
+  const lookup = await call(`/ghm-appointments?mode=lookup&q=singh&limit=100&bucket=not_called`);
   const lookupStray = (lookup.data || []).filter((r) => !PREDICATES.not_called(r));
   expect(
     "lookup honours the filter",

@@ -131,7 +131,7 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
     await tearDown(ids);
   });
 
-  test("1. reception and reception_admin get Bill, Dues and Shift; a coordinator does not", async ({
+  test("1. reception and reception_admin get Bill, Dues and Collections; a coordinator does not", async ({
     page,
   }) => {
     for (const role of ["reception", "reception_admin"]) {
@@ -143,10 +143,10 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
         ...tabIf(role, CAPABILITIES.GINIFLOW_TOKEN_ASSIGN, "Chief tokens"),
         "Bill",
         "Dues",
-        "Shift",
+        "Collections",
         /^Refunds/,
         "Memberships",
-        ...(role === "reception_admin" ? [/^Requests/] : []),
+        /^Requests/,
         ...tabIf(role, CAPABILITIES.PHARMACY_COLLECT, /^Pharmacy bills/),
       ]);
       await expect(arrivalsTab(page)).toHaveAttribute("aria-selected", "true");
@@ -328,11 +328,11 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
     await expect(pad(page).getByLabel("Pay later")).toBeChecked();
     await expect(pad(page).getByText(RESTORED)).toBeVisible();
 
-    await tab(page, "Shift").click();
+    await tab(page, "Collections").click();
     await expect(page).toHaveURL(/tab=shift/);
     await page.reload();
-    await expect(page.getByRole("region", { name: "Shift" })).toBeVisible();
-    await expect(tab(page, "Shift")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", { name: "Collections" })).toBeVisible();
+    await expect(tab(page, "Collections")).toHaveAttribute("aria-selected", "true");
   });
 
   test("9. at 900px and below the patient list folds away and nothing scrolls sideways", async ({
@@ -374,7 +374,7 @@ test.describe.serial("P4C-13 the billing counter inside the reception station", 
     await expect.poll(() => openLive(page, EVENTS)).toBe(1);
     const settled = requests.length;
 
-    await tab(page, "Shift").click();
+    await tab(page, "Collections").click();
     await arrivalsTab(page).click();
     await tab(page, "Bill").click();
     await expect(header(page)).toBeVisible();

@@ -5,7 +5,7 @@ import { gotoReady } from "../../helpers/browser.mjs";
 import { chooseOption } from "../../helpers/pickers.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { USERS } from "../../fixtures/data.mjs";
-import { fromPaise, rupees } from "../../../src/components/billing/format.js";
+import { fromPaise } from "../../../src/components/billing/format.js";
 import { desk, extraVisit, newTag, setUp, tearDown } from "./p4-bills-fixture.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
@@ -21,18 +21,12 @@ let payLaterBefore = null;
 const COUNTER = "/giniflow/station/billing";
 
 const dues = (page) => page.getByRole("region", { name: "Dues" });
-const shiftPanel = (page) => page.getByRole("region", { name: "Shift" });
 const pad = (page) => page.getByRole("region", { name: "Totals and payment" });
 const actions = (page) => page.getByRole("region", { name: "Bill actions" });
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true });
 
 const openCounter = (page, ready) => gotoReady(page, COUNTER, ready);
-
-const drawerRow = (page, label) =>
-  shiftPanel(page)
-    .getByRole("row")
-    .filter({ has: page.getByRole("rowheader", { name: label, exact: true }) });
 
 const closeShifts = () =>
   query(`DELETE FROM cash_shifts WHERE user_id = $1`, [USERS.reception.id]).catch(() => {});
@@ -53,7 +47,7 @@ async function dueBill(visitId) {
   return final;
 }
 
-test.describe.serial("P4-34 dues list and shift panel", () => {
+test.describe.serial("P4-34 dues list", () => {
   test.describe.configure({ retries: 1 });
 
   test.beforeAll(async () => {
@@ -89,7 +83,7 @@ test.describe.serial("P4-34 dues list and shift panel", () => {
     await setPayLater(false);
     try {
       const settings = page.waitForResponse((r) => r.url().includes("/billing/desk-settings"));
-      await openCounter(page, () => tab(page, "Shift"));
+      await openCounter(page, () => tab(page, "Collections"));
       await settings;
       await expect(tab(page, "Dues")).toHaveCount(0);
     } finally {
@@ -144,68 +138,7 @@ test.describe.serial("P4-34 dues list and shift panel", () => {
     await expect(dues(page).getByRole("row").filter({ hasText: second.due.bill_no })).toBeVisible();
   });
 
-  test("4. a shift opens with its opening cash and closes with the counted cash and difference", async ({
-    page,
-  }) => {
-    await closeShifts();
-    await loginAs(page, "reception");
-    await openCounter(page, () => tab(page, "Shift"));
-    await tab(page, "Shift").click();
-
-    await shiftPanel(page).getByLabel("Opening cash").fill("1000");
-    await shiftPanel(page).getByRole("button", { name: "Open shift" }).click();
-    await expect(drawerRow(page, "Expected in the drawer").getByRole("cell")).toHaveText(
-      rupees(1000),
-    );
-
-    await tab(page, "Dues").click();
-    await dues(page)
-      .getByRole("button", { name: `Take payment on bill ${second.due.bill_no}` })
-      .click();
-    await chooseOption(pad(page).getByLabel("Mode"), "Cash");
-    await pad(page)
-      .getByLabel("Amount")
-      .fill(String(second.due.totals.payable / 100));
-    await pad(page).getByRole("button", { name: "Take payment" }).click();
-    await expect(pad(page).getByText("Payment taken")).toBeVisible();
-
-    const collected = second.due.totals.payable / 100;
-    const expectedCash = 1000 + collected;
-    const counted = expectedCash + 50;
-
-    await tab(page, "Shift").click();
-    await expect(drawerRow(page, "Cash collected").getByRole("cell")).toHaveText(rupees(collected));
-    await expect(drawerRow(page, "Expected in the drawer").getByRole("cell")).toHaveText(
-      rupees(expectedCash),
-    );
-
-    await shiftPanel(page).getByLabel("Counted cash").fill(String(counted));
-    await expect(shiftPanel(page).getByText(`${rupees(50)} over`)).toBeVisible();
-    await shiftPanel(page).getByRole("button", { name: "Close shift" }).click();
-    await page.getByRole("button", { name: "Close the shift" }).click();
-
-    await expect(shiftPanel(page).getByText("Shift closed", { exact: false })).toContainText(
-      `${rupees(50)} over`,
-    );
-
-    const { rows } = await query(
-      `SELECT opening_cash, expected_cash, counted_cash, difference, closed_at
-         FROM cash_shifts WHERE user_id = $1 ORDER BY opened_at DESC LIMIT 1`,
-      [USERS.reception.id],
-    );
-    expect(Number(rows[0].opening_cash)).toBe(1000);
-    expect(Number(rows[0].expected_cash)).toBe(expectedCash);
-    expect(Number(rows[0].counted_cash)).toBe(counted);
-    expect(Number(rows[0].difference)).toBe(50);
-    expect(rows[0].closed_at).not.toBeNull();
-
-    await expect(
-      shiftPanel(page).getByRole("table", { name: "Your earlier shifts" }),
-    ).toContainText(rupees(counted));
-    await expect(shiftPanel(page).getByLabel("Opening cash")).toBeVisible();
-  });
-
-  test("5. a due from an earlier day is chased from the Dues page and still names its patient at the counter", async ({
+  test("4. a due from an earlier day is chased from the Dues page and still names its patient at the counter", async ({
     page,
   }) => {
     await loginAs(page, "reception");

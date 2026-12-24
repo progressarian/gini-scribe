@@ -9,6 +9,7 @@ import {
   COUNTED_MODES,
   DRAWER_MODE,
   openShiftIdFor,
+  ownPaymentToday,
   PAYMENT_MODES,
   refreshClosedDrawer,
   NEW_TAKE_MODES,
@@ -314,7 +315,7 @@ const ENTRY_SQL = `
   SELECT e.id, e.kind, e.amount, e.balance_after, e.note, e.created_at, e.payment_id,
          e.bill_id, b.bill_no, b.bill_type, o.bill_no AS original_bill_no,
          p.mode, p.upi_app, p.reference, p.receipt_no, p.shift_id, p.received_by,
-         p.voided_at, p.void_reason, COALESCE(vd.short_name, vd.name) AS voided_by_name,
+         p.received_at, p.voided_at, p.void_reason, COALESCE(vd.short_name, vd.name) AS voided_by_name,
          s.closed_at AS shift_closed_at, e.counter_entry_id, cp.receipt_no AS counter_receipt_no,
          (SELECT v.id FROM deposit_entries v
            WHERE v.counter_entry_id = e.id AND v.kind = 'voided') AS void_entry_id,
@@ -733,7 +734,7 @@ function cleanVoidReason(value) {
 export function mayVoid(row, ctx) {
   if (row.kind !== "received" || row.voided_at || row.void_entry_id) return false;
   if (hasAnyCapability(ctx?.role, CAPABILITIES.BILLING_MASTER)) return true;
-  return row.received_by === ctx?.actorId && !!row.shift_id && !row.shift_closed_at;
+  return ownPaymentToday(row, ctx);
 }
 
 function voidRefusal(row, ctx) {
@@ -746,8 +747,8 @@ function voidRefusal(row, ctx) {
   return httpError(
     403,
     row.received_by === ctx?.actorId
-      ? "Your shift for that receipt is closed — ask a reception admin to void it"
-      : "Only the person who took that deposit (while their shift is open) or a reception admin can void it",
+      ? "You can void your own receipt only on the day you took it — ask a reception admin to void it"
+      : "Only the person who took that deposit (on the same day) or a reception admin can void it",
   );
 }
 
@@ -758,7 +759,8 @@ export async function voidDeposit(entryIdValue, input, ctx, db = pool) {
   return inTransaction(async (client) => {
     const { rows } = await client.query(
       `SELECT e.id, e.kind, e.patient_id, e.payment_id,
-              p.amount, p.mode, p.receipt_no, p.shift_id, p.received_by, p.voided_at,
+              p.amount, p.mode, p.receipt_no, p.shift_id, p.received_by,
+              p.received_at, p.voided_at,
               s.closed_at AS shift_closed_at,
               (SELECT v.id FROM deposit_entries v
                 WHERE v.counter_entry_id = e.id AND v.kind = 'voided') AS void_entry_id
