@@ -965,6 +965,7 @@ body:has(.gf.lab-room) :is(.fmd, .evd, .ltd, .arv-reason, .lbl-print) {
 body:has(.gf.lab-room) {
   --dd-accent: var(--gini);
   --dd-accent-d: var(--gini-d);
+  --dd-accent-l: var(--gini-l);
 }
 .gf.lab-room .fpop__btn--on {
   border-color: var(--gini);

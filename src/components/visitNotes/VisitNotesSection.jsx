@@ -1,3 +1,5 @@
+import { NotebookPen, Printer } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
@@ -7,7 +9,7 @@ import { fmtDate } from "../visit/helpers";
 import usePrintBlob from "../../hooks/usePrintBlob";
 import "./VisitNotesSection.css";
 
-const TITLE = "📝 Visit notes";
+const TITLE = "Visit notes";
 const PAGE_SIZE = 5;
 
 const SOURCE_LABEL = {
@@ -110,7 +112,8 @@ function NoteCard({ note, look, canPrint, busy, onOpen, initiallyOpen }) {
               aria-label={`Print prescription for the visit of ${day}`}
               onClick={() => onOpen(note, "print")}
             >
-              {working("print") ? "Preparing…" : "🖨 Print prescription"}
+              <Ico as={Printer} size={13} />{" "}
+              {working("print") ? "Preparing…" : "Print prescription"}
             </button>
           </div>
         )}
@@ -203,10 +206,15 @@ export default function VisitNotesSection({
   };
 
   const title = (
-    <h2 className={look.title} id={titleId}>
+    <h2 className={look.head === "cs-head" ? "sec-title" : look.title} id={titleId}>
       {look.title === "sct" && (
         <span className="sci ic-b" aria-hidden="true">
           📝
+        </span>
+      )}
+      {look.title !== "sct" && (
+        <span className="sec-title__icon">
+          <Ico as={NotebookPen} size={15} />
         </span>
       )}
       {look.title === "sct" ? "Visit notes" : TITLE}

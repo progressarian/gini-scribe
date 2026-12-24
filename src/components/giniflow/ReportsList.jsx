@@ -1,3 +1,5 @@
+import { ArrowRight, FlaskConical } from "lucide-react";
+import Ico from "./Ico";
 import { useMemo, useState } from "react";
 import PdfViewerModal from "../visit/PdfViewerModal";
 
@@ -23,12 +25,16 @@ const toDoc = (r) => ({
 function Row({ report, today, onOpen }) {
   return (
     <button type="button" className={`lrep${today ? " is-today" : ""}`} onClick={onOpen}>
-      <span className="lr-ico">🧪</span>
+      <span className="lr-ico">
+        <Ico as={FlaskConical} size={15} />
+      </span>
       <span className="lr-t">
         <strong>{report.title || report.doc_type}</strong>
         <em>{dateOf(report) || "—"}</em>
       </span>
-      <span className="lr-go">View →</span>
+      <span className="lr-go">
+        View <Ico as={ArrowRight} size={12} />
+      </span>
     </button>
   );
 }
@@ -56,7 +62,7 @@ export default function ReportsList({ reports = [], visitDate, empty = "No docum
 
       {today.length > 0 && (
         <>
-          <div className="lrep-grp">🟢 Today&apos;s visit ({today.length})</div>
+          <div className="lrep-grp">Today&apos;s visit ({today.length})</div>
           {today.map((r) => (
             <Row key={r.id} report={r} today onOpen={() => setViewingDoc(toDoc(r))} />
           ))}

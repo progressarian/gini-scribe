@@ -1,3 +1,6 @@
+import { CircleCheck, OctagonAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 import { SEVERITY_UI } from "../../../../shared/giniflowInteractions.js";
 import { useInteractions, useAckInteraction } from "../../../queries/hooks/useGiniflowPrescription";
@@ -24,14 +27,15 @@ function Finding({ finding, onAck, readOnly, canAck }) {
       <div className="inter-main">
         <div className="inter-meds">
           <span className="inter-sev">
-            {ui.icon} {ui.label}
+            <Ico as={ui.tone === "red" ? OctagonAlert : TriangleAlert} size={12} /> {ui.label}
           </span>
           {finding.medicines.join("  +  ")}
         </div>
         <div className="inter-note">{finding.note}</div>
         {finding.acknowledged && (
           <div className="inter-acked-note">
-            ✓ Prescribed deliberately — {finding.acknowledgedReason}
+            <Ico as={CircleCheck} size={13} /> Prescribed deliberately —{" "}
+            {finding.acknowledgedReason}
           </div>
         )}
       </div>
@@ -83,7 +87,9 @@ export default function InteractionPanel({ visitId, readOnly, onToast, station =
   return (
     <div className="inter-panel">
       <div className="cs-head">
-        <h3>🔬 Interaction check</h3>
+        <SectionTitle as="h3" icon={ShieldCheck}>
+          Interaction check
+        </SectionTitle>
         <span className="cs-sub">
           this prescription and the medicines other doctors started · {data.checked} of {data.total}{" "}
           medicines identified
@@ -106,7 +112,8 @@ export default function InteractionPanel({ visitId, readOnly, onToast, station =
 
       {!findings.length && data.status === "checked" && (
         <div className="inter-clear">
-          ✓ Nothing found between the {data.total} medicines on this list.
+          <Ico as={CircleCheck} size={13} /> Nothing found between the {data.total} medicines on
+          this list.
         </div>
       )}
 
@@ -122,8 +129,9 @@ export default function InteractionPanel({ visitId, readOnly, onToast, station =
 
       {blocking > 0 && station === "doctor" && !readOnly && (
         <div className="inter-block">
-          ⚠ Change the prescription or record why {blocking === 1 ? "this is" : "these are"}{" "}
-          intended. If you finalize without a reason, it is recorded as intended by you.
+          <Ico as={TriangleAlert} size={13} /> Change the prescription or record why{" "}
+          {blocking === 1 ? "this is" : "these are"} intended. If you finalize without a reason, it
+          is recorded as intended by you.
         </div>
       )}
     </div>

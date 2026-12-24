@@ -1,3 +1,5 @@
+import { CalendarDays } from "lucide-react";
+import Ico from "./Ico";
 import { useEffect, useRef, useState } from "react";
 import CancelTestControl from "./CancelTestControl";
 import TeamNote from "./TeamNote";
@@ -56,7 +58,7 @@ function OrderNote({ order, readOnly, saveNote, onToast, autoSaveMs }) {
       {
         onSuccess: () => {
           setDraft(null);
-          onToast(draft.trim() ? "✓ Staff note saved" : "✓ Staff note removed");
+          onToast(draft.trim() ? "Staff note saved" : "Staff note removed");
         },
         onError: (err) => onToast(err?.response?.data?.error || "The note was not saved"),
       },
@@ -113,7 +115,7 @@ function MoveOrderDialog({
       { orderId: order.id, urgency },
       {
         onSuccess: () => {
-          onToast(`✓ ${order.tests.length} tests moved to ${urgencyWhen(urgency, nextVisitDate)}`);
+          onToast(`${order.tests.length} tests moved to ${urgencyWhen(urgency, nextVisitDate)}`);
           onClose();
         },
         onError: (e) => setError(e?.response?.data?.error || "The date was not changed"),
@@ -163,7 +165,7 @@ export default function OrderedTests({
       {
         onSuccess: () => {
           done();
-          onToast(`✓ ${test.name} cancelled`);
+          onToast(`${test.name} cancelled`);
         },
         onError: (e) => onToast(e?.response?.data?.error || `${test.name} was not cancelled`),
       },
@@ -175,7 +177,7 @@ export default function OrderedTests({
       {
         onSuccess: () => {
           done();
-          onToast(`✓ All ${order.tests.length} tests cancelled`);
+          onToast(`All ${order.tests.length} tests cancelled`);
         },
         onError: (e) => onToast(e?.response?.data?.error || "The tests were not cancelled"),
       },
@@ -190,7 +192,7 @@ export default function OrderedTests({
           <div key={order.id} className={`tst-ordered${fresh ? " is-new" : ""}`}>
             <div className="tst-ordered-head">
               <span className={`tst-when tst-when--${order.urgency}`}>
-                📅 {urgencyWhen(order.urgency, nextVisitDate)}
+                <Ico as={CalendarDays} size={12} /> {urgencyWhen(order.urgency, nextVisitDate)}
               </span>
               {fresh && <span className="tst-justnow">Just ordered</span>}
               <span>

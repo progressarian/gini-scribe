@@ -138,7 +138,7 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () => picker);
     await expect(page.locator(".cp-next-box.is-missing")).toHaveCount(0);
 
-    const finalize = page.getByRole("button", { name: "Finalize →" });
+    const finalize = page.getByRole("button", { name: "Finalize", exact: true });
     await expect(finalize).toBeEnabled();
     await expect(page.getByText("No next visit set yet.")).toBeVisible();
     await finalize.click();

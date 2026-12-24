@@ -144,7 +144,17 @@ function Wait({ minutes, label, late = false }) {
   );
 }
 
-function PatientRow({ row, labNos = [], tags, meta, onOpen, dimmed = false, side, children }) {
+export function PatientRow({
+  row,
+  labNos = [],
+  tags,
+  meta,
+  onOpen,
+  opensDialog = true,
+  dimmed = false,
+  side,
+  children,
+}) {
   return (
     <li className={`pt-card lab-pt${dimmed ? " is-unreachable" : ""}${onOpen ? "" : " is-static"}`}>
       <span
@@ -160,7 +170,7 @@ function PatientRow({ row, labNos = [], tags, meta, onOpen, dimmed = false, side
             <button
               type="button"
               className="lab-pt__open"
-              aria-haspopup="dialog"
+              aria-haspopup={opensDialog ? "dialog" : undefined}
               onClick={() => onOpen(row)}
             >
               {row.name}

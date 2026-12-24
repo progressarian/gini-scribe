@@ -1,5 +1,8 @@
-import { Link } from "react-router-dom";
+import { FileText, SearchX, TriangleAlert } from "lucide-react";
 import { usePastPrescriptions } from "../../queries/hooks/useGiniflowDoctor";
+import DoctorQueueRow from "../../components/giniflow/doctor/DoctorQueueRow";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import "../../styles/giniflow-station.css";
 
 const longDay = (iso) =>
@@ -9,40 +12,49 @@ const longDay = (iso) =>
     year: "numeric",
   });
 
-export default function EarlierPrescriptions({ search, initials }) {
+export default function EarlierPrescriptions({ search, activeId, onOpen }) {
   const searching = search.trim().length >= 2;
-  const { data, isLoading, isError } = usePastPrescriptions(search);
+  const { data, isLoading, isError, refetch } = usePastPrescriptions(search);
   if (!searching) return null;
   const patients = data?.patients || [];
 
   return (
-    <section className="dgroup" aria-labelledby="dgroup-past-title">
-      <h2 className="dg-head" id="dgroup-past-title">
-        📄 Earlier prescriptions <span className="dg-sub">— latest one for each patient</span>
-      </h2>
-      {isLoading && <div className="sq-foot">Searching earlier prescriptions…</div>}
-      {isError && (
-        <div className="sq-foot" role="alert">
-          Earlier prescriptions could not be searched.
-        </div>
+    <LabSection
+      icon={FileText}
+      tone="earlier"
+      title="Earlier prescriptions"
+      detail="latest one for each patient"
+      count={data ? patients.length : undefined}
+    >
+      {isLoading && <LoadingRows label="Searching earlier prescriptions" rows={2} />}
+      {isError && !data && (
+        <LabEmpty
+          icon={TriangleAlert}
+          title="Earlier prescriptions could not be searched"
+          action={{ label: "Try again", onClick: () => refetch() }}
+        />
       )}
       {data && patients.length === 0 && (
-        <div className="sq-foot">No earlier prescription of yours matches this search.</div>
+        <LabEmpty icon={SearchX} title="No earlier prescription of yours matches this search" />
       )}
-      {patients.map((p) => (
-        <Link key={p.visitId} className="dcard" to={`/giniflow/station/doctor/${p.visitId}`}>
-          <div className="dc-time">{longDay(p.visitDate)}</div>
-          <div className="dc-av">{initials(p.name)}</div>
-          <div className="dc-main">
-            <div className="dc-name">{p.name}</div>
-            <div className="dc-meta">
-              {p.age}
-              {(p.sex || "")[0] || ""} · {p.fileNo || "—"}
-              {p.doctorName ? ` · ${p.doctorName}` : ""}
-            </div>
-          </div>
-        </Link>
-      ))}
-    </section>
+      {patients.length > 0 && (
+        <ul className="pt-list">
+          {patients.map((p) => {
+            const href = `/giniflow/station/doctor/${p.visitId}`;
+            return (
+              <DoctorQueueRow
+                key={p.visitId}
+                href={href}
+                active={p.visitId === activeId}
+                onOpen={() => onOpen(p.visitId)}
+                patient={p}
+                when={longDay(p.visitDate)}
+                meta={[p.doctorName]}
+              />
+            );
+          })}
+        </ul>
+      )}
+    </LabSection>
   );
 }

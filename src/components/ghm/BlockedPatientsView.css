@@ -1,0 +1,140 @@
+.gf.blocked-page .station-bar-icon {
+  background: var(--pu);
+}
+.gf.blocked-page .station-bar .sbox {
+  width: 300px;
+}
+.gf.blocked-page .sbox__input {
+  height: 36px;
+  border-color: var(--pu);
+  background: var(--pu-l);
+}
+.gf.blocked-page .sbox__input:focus {
+  border-color: var(--pu);
+  background: var(--white);
+  box-shadow: 0 0 0 3px var(--pu-b);
+}
+.gf.blocked-page .sbox__icon,
+.gf.blocked-page .sbox__clear {
+  color: var(--pu);
+}
+.gf.blocked-page .lab-stage {
+  box-shadow: none;
+}
+.gf.blocked-page .lab-pt {
+  padding: 14px 16px;
+}
+.gf.blocked-page .lab-pt:first-child {
+  border-top: 0;
+}
+.gf.blocked-page .lab-pt .pc-av {
+  color: var(--pu);
+  background: var(--pu-l) !important;
+}
+.gf.blocked-page .lab-pt .b-ink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  color: var(--ink3);
+}
+.gf .blocked-reason {
+  color: var(--pu);
+  background: var(--pu-l);
+}
+.blocked-note,
+.blocked-facts {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink3);
+  overflow-wrap: anywhere;
+}
+.blocked-note {
+  font-size: 13px;
+  color: var(--ink2);
+}
+.gf.blocked-page .lab-pt .pc-r {
+  flex-flow: row wrap;
+  justify-content: flex-end;
+}
+.gf.blocked-page .lab-pt .st-btn-g {
+  border-color: transparent;
+  background: none;
+}
+.gf.blocked-page .lab-pt .st-btn-g:hover {
+  color: var(--pu);
+  background: var(--pu-l);
+}
+.gf.blocked-page .blocked-unblock {
+  color: var(--pu);
+  background: var(--white);
+  border-color: var(--pu);
+}
+.gf.blocked-page .blocked-unblock:hover {
+  color: #fff;
+  background: var(--pu);
+}
+.gf.blocked-page .st-btn:focus-visible {
+  outline-color: var(--pu);
+}
+.blocked-history {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--ink2);
+}
+.blocked-history__title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.blocked-history p {
+  margin: 0;
+}
+.blocked-history ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blocked-history li {
+  overflow-wrap: anywhere;
+}
+.blocked__who {
+  margin-bottom: 10px;
+}
+.blocked__label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+.blocked__textarea:focus {
+  outline: 2px solid #7c3aed;
+  outline-offset: -1px;
+}
+.blocked__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  resize: vertical;
+}
+@media (max-width: 640px) {
+  .gf.blocked-page .station-bar .sbox {
+    width: 100%;
+  }
+  .gf.blocked-page .lab-pt .pc-r {
+    justify-content: flex-start;
+  }
+}

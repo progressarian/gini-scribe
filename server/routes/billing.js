@@ -80,7 +80,7 @@ import {
   billingShiftSkipCloseSchema,
   giniflowArrivalsQuerySchema,
 } from "../schemas/index.js";
-import { billingRoute, sendFailure } from "./billingHttp.js";
+import { billingRoute, sendFailure, sendXlsx } from "./billingHttp.js";
 import { auditContext } from "../services/billing/audit.js";
 import { priceBill } from "../services/billing/priceBill.js";
 import { generateBillPdf, generateCreditNotePdf } from "../services/billing/billPdf.js";
@@ -114,6 +114,8 @@ import { refundBoard } from "../services/billing/refundBoard.js";
 import * as shifts from "../services/billing/cashShifts.js";
 import { shiftHandover } from "../services/billing/staffDashboard.js";
 import { shiftCollections } from "../services/billing/shiftCollections.js";
+import { collectionsWorkbook } from "../services/billing/shiftCollectionsExport.js";
+import { logAuditAccess } from "../services/billing/auditReport.js";
 import {
   SHIFT_COLLECTIONS_LABELS,
   shiftCollectionsQuerySchema,
@@ -974,6 +976,24 @@ router.get(
   desk,
   validateQuery(shiftCollectionsQuerySchema, SHIFT_COLLECTIONS_LABELS),
   run("Shift collections", 200, (req) => shiftCollections(req.query, ctx(req))),
+);
+
+router.get(
+  `${BASE}/shifts/collections/export`,
+  desk,
+  validateQuery(shiftCollectionsQuerySchema, SHIFT_COLLECTIONS_LABELS),
+  async (req, res) => {
+    try {
+      const file = await collectionsWorkbook(req.query, ctx(req));
+      logAuditAccess(ctx(req).actorId, "billing_collections_export", {
+        rows: file.count,
+        filters: file.filters,
+      });
+      sendXlsx(res, file.buffer, file.fileName);
+    } catch (e) {
+      sendFailure("Collections export", res, e);
+    }
+  },
 );
 
 router.get(

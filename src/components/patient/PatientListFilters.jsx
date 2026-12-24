@@ -123,7 +123,7 @@ export function PatientFilterButton({ filters, canFilterBlocked, onChange }) {
     <FilterPopover
       title="Filter patients"
       activeCount={activeChips(filters).length}
-      hint="Filters search all patients, not just the ones already loaded."
+      hint="Filters search all patients, not just this page."
       onApply={() => {
         if (draft) onChange(tidyPatientFilters(draft));
       }}

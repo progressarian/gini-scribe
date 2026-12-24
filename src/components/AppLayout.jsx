@@ -46,7 +46,7 @@ import {
   navHiddenForRole,
   homeForRole,
 } from "../config/routes";
-import { CAPABILITIES, hasAnyCapability, canViewAnalytics, ROLES } from "../../shared/permissions";
+import { CAPABILITIES, hasAnyCapability, ROLES } from "../../shared/permissions";
 import NotificationBell from "./NotificationBell";
 import { hydrateCategories } from "../../shared/patientCategories.js";
 
@@ -76,7 +76,6 @@ const NAV_GROUPS = {
   inbox: "💬 Inbox",
   flow: "🧭 Gini Flow",
   billing: "💰 Billing",
-  reports: "📊 Reports",
   ghm: "📞 GHM",
   crm: "🤝 CRM",
   admin: "⚙️ Admin",
@@ -85,10 +84,8 @@ const NAV_GROUPS = {
 const NAV_ITEMS = [
   { path: "/", label: "🏠 Home", show: (s) => !homeForRole(s.role) },
   { path: "/find", label: "🔍 Find", cap: C["/find"], show: () => true },
-  { path: "/opd", label: "🏥 OPD", cap: C["/opd"], show: () => true },
   { path: "/dashboard", label: "📋 Patient", cap: C["/dashboard"], show: (s) => s.hasPatient },
   { path: "/visit", label: "👁 Visit", cap: C["/visit"], show: (s) => s.hasPatient },
-  { path: "/patient", label: "👤", cap: C["/patient"], show: (s) => !s.visitActive },
   // Follow-up visit workflow
   {
     path: "/fu-load",
@@ -142,7 +139,6 @@ const NAV_ITEMS = [
   },
   // Documentation
   { path: "/docs", label: "📎 Docs", cap: C["/docs"], show: (s) => s.hasPatient },
-  { path: "/lab-portal", label: "🔬 Upload", cap: C["/lab-portal"], show: () => true },
   {
     path: "/refills",
     group: "pharmacy",
@@ -355,7 +351,6 @@ const NAV_ITEMS = [
     count: (s) => s.approvalsWaiting,
     countLabel: (n) => `${n} waiting for you`,
   },
-  { path: "/ai", label: "🤖 AI", cap: C["/ai"], show: () => true },
   {
     path: "/genie-chats",
     group: "inbox",
@@ -370,15 +365,6 @@ const NAV_ITEMS = [
     cap: C["/genie-chats"],
     show: () => true,
   },
-  { path: "/reports", group: "reports", label: "📊 Reports", cap: C["/reports"], show: () => true },
-  {
-    path: "/analytics",
-    group: "reports",
-    label: "📈 Population",
-    cap: C["/analytics"],
-    show: (s) => canViewAnalytics(s.doctor),
-  },
-  { path: "/ci", group: "reports", label: "🧠 CI", cap: C["/ci"], show: () => true },
   // GHM Operations — single page
   {
     path: "/obt-dashboard",
@@ -467,20 +453,6 @@ const NAV_ITEMS = [
     group: "billing",
     label: "💹 Billing Reports",
     cap: C["/billing/reports"],
-    show: () => true,
-  },
-  {
-    path: "/reports/monthly",
-    group: "reports",
-    label: "📅 Monthly summary",
-    cap: C["/reports/monthly"],
-    show: () => true,
-  },
-  {
-    path: "/reports/opd-dashboard",
-    group: "reports",
-    label: "📈 OPD dashboard",
-    cap: C["/reports/opd-dashboard"],
     show: () => true,
   },
   {
@@ -785,9 +757,9 @@ export default function AppLayout() {
                 await saveConsultation();
                 newPatient();
                 if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) {
-                  window.open("/patient", "_blank", "noopener,noreferrer");
+                  window.open("/", "_blank", "noopener,noreferrer");
                 } else {
-                  navigate("/patient");
+                  navigate("/");
                 }
               }}
               className="header__new-btn"

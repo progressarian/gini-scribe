@@ -1,3 +1,5 @@
+import { ScrollText } from "lucide-react";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect } from "react";
 import { useGenerateVisitSummary, useVisitSummary } from "../../../queries/hooks/useRxParameters";
 import "./rxParameters.css";
@@ -27,7 +29,9 @@ export default function VisitSummarySection({
   return (
     <section className="csec" id="s-visit-summary" aria-labelledby="visit-summary-title">
       <div className="cs-head">
-        <h2 id="visit-summary-title">📝 Visit summary</h2>
+        <SectionTitle icon={ScrollText} id="visit-summary-title">
+          Visit summary
+        </SectionTitle>
         <span className="cs-sub">for explaining to the patient · not printed</span>
         <div className="cs-head-r">
           {data?.canGenerate && !readOnly && (

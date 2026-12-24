@@ -1,3 +1,21 @@
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CirclePause,
+  CirclePlus,
+  CircleStop,
+  ClipboardPaste,
+  GripVertical,
+  Pencil,
+  Pill,
+  RefreshCw,
+  Stethoscope,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   usePrescription,
@@ -144,10 +162,10 @@ const RX_VOICE_EXAMPLES = [
 ];
 
 const CHANGE_CHIP = {
-  new: { cls: "ch-new", label: "🆕 Added this visit" },
-  changed: { cls: "ch-changed", label: "↑ Changed" },
-  paused: { cls: "ch-paused", label: "⏸ On hold" },
-  stopped: { cls: "ch-stopped", label: "✕ Stopped" },
+  new: { cls: "ch-new", label: "Added this visit", icon: CirclePlus },
+  changed: { cls: "ch-changed", label: "Changed", icon: RefreshCw },
+  paused: { cls: "ch-paused", label: "On hold", icon: CirclePause },
+  stopped: { cls: "ch-stopped", label: "Stopped", icon: CircleStop },
 };
 
 const HOLD_OPTIONS = [
@@ -172,12 +190,12 @@ const holdRequest = (choice, reason = "") => ({
 });
 
 const holdPeriodLabel = (item) => {
-  if (item.hold_until === "indefinite") return "⏸ On hold until resumed";
+  if (item.hold_until === "indefinite") return "On hold until resumed";
   if (item.hold_until === "next_visit")
     return item.resume_on
-      ? `⏸ On hold until next visit (${dateText(item.resume_on)})`
-      : "⏸ On hold until next visit";
-  return item.resume_on ? `⏸ On hold until ${dateText(item.resume_on)}` : "⏸ On hold";
+      ? `On hold until next visit (${dateText(item.resume_on)})`
+      : "On hold until next visit";
+  return item.resume_on ? `On hold until ${dateText(item.resume_on)}` : "On hold";
 };
 
 const holdLabel = (item) =>
@@ -531,7 +549,7 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                     </em>
                     {r.stock ? (
                       <span className={`rx-result__stock ${r.stock.out ? "rx-out" : "rx-ok"}`}>
-                        {r.stock.out ? "✗ out" : `✓ ${r.stock.qty}`}
+                        {r.stock.out ? "Out of stock" : `${r.stock.qty} in stock`}
                       </span>
                     ) : (
                       <span className="rx-result__stock rx-unknown">stock —</span>
@@ -701,7 +719,9 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
   if (!rows)
     return (
       <div className="rx-paste">
-        <div className="rxp-head">📋 Paste a prescription</div>
+        <div className="rxp-head">
+          <Ico as={ClipboardPaste} /> Paste a prescription
+        </div>
         <textarea
           className="rxp-text"
           rows={5}
@@ -737,7 +757,9 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
 
       {keep.map((r) => (
         <div className={`rxp-row${r.matched ? "" : " rxp-unmatched"}`} key={r.key}>
-          <div className="rxp-ok">{r.matched ? "✓" : "⚠"}</div>
+          <div className="rxp-ok">
+            <Ico as={r.matched ? Check : TriangleAlert} />
+          </div>
           <div className="rxp-main">
             <div className="rxp-name">
               {r.medicineName}
@@ -813,7 +835,7 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
               className="ra-btn ra-edit"
               onClick={() => setEditing(editing === r.key ? null : r.key)}
             >
-              {editing === r.key ? "Close" : "✎"}
+              {editing === r.key ? "Close" : <Ico as={Pencil} size={13} />}
             </button>
             <button
               type="button"
@@ -821,7 +843,7 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
               title="Discard this line"
               onClick={() => patch(r.key, { discarded: true })}
             >
-              ✕
+              <Ico as={X} size={14} />
             </button>
           </div>
         </div>
@@ -996,7 +1018,7 @@ export default function RxSection({
   return (
     <section className="csec" id="s-rx">
       <div className="cs-head">
-        <h2>💊 Prescription</h2>
+        <SectionTitle icon={Pill}>Prescription</SectionTitle>
         <span className="cs-sub">
           {items.length} medicine{items.length === 1 ? "" : "s"} · nothing is dispensed until you
           finalize
@@ -1048,13 +1070,13 @@ export default function RxSection({
                 setPasteError(null);
               }}
             >
-              📋 Paste
+              <Ico as={ClipboardPaste} size={13} /> Paste
             </button>
           )}
           {!readOnly && (
             <VoiceButton
               small
-              label="🎤 Voice edit"
+              label="Voice edit"
               title={`Say: ${RX_VOICE_EXAMPLES.join(" · ")}`}
               onText={(text) => {
                 setAdding(true);
@@ -1141,7 +1163,7 @@ export default function RxSection({
             setPasteResult(null);
             onToast(
               [
-                `✓ ${added} added`,
+                `${added} added`,
                 clashed.length
                   ? `${clashed.length} already in the prescription (${clashed.join(", ")})`
                   : "",
@@ -1203,7 +1225,7 @@ export default function RxSection({
                 {i + 1}.
                 {canReorder && (
                   <span className={`rx-grip${move.isPending ? " is-busy" : ""}`} aria-hidden="true">
-                    ⠿
+                    <Ico as={GripVertical} size={14} />
                   </span>
                 )}
                 {canReorder && (
@@ -1217,7 +1239,7 @@ export default function RxSection({
                         move.mutate({ itemId: item.id, direction: "up" }, { onError: fail })
                       }
                     >
-                      ▲
+                      <Ico as={ChevronUp} size={12} />
                     </button>
                     <button
                       type="button"
@@ -1228,7 +1250,7 @@ export default function RxSection({
                         move.mutate({ itemId: item.id, direction: "down" }, { onError: fail })
                       }
                     >
-                      ▼
+                      <Ico as={ChevronDown} size={12} />
                     </button>
                   </div>
                 )}
@@ -1243,6 +1265,7 @@ export default function RxSection({
                   {item.medicine_name}
                   {chip && (
                     <span className={`rx-chip ${chip.cls}`}>
+                      <Ico as={chip.icon} size={11} />{" "}
                       {item.change_type === "paused" ? holdLabel(item) : chip.label}
                     </span>
                   )}
@@ -1256,14 +1279,19 @@ export default function RxSection({
                   )}
                   {item.approval_status === "pending" && (
                     <span className="rx-chip ch-proposed">
-                      🩺 Proposed by {item.proposed_by_name || "the Chief Endocrinologist"}
+                      <Ico as={Stethoscope} size={11} /> Proposed by{" "}
+                      {item.proposed_by_name || "the Chief Endocrinologist"}
                     </span>
                   )}
                   {item.approval_status === "approved" && (
-                    <span className="rx-chip ch-approved">✓ Approved</span>
+                    <span className="rx-chip ch-approved">
+                      <Ico as={Check} size={11} /> Approved
+                    </span>
                   )}
                   {item.approval_status === "adjusted" && (
-                    <span className="rx-chip ch-adjusted">✎ Adjusted</span>
+                    <span className="rx-chip ch-adjusted">
+                      <Ico as={Pencil} size={11} /> Adjusted
+                    </span>
                   )}
                 </div>
                 {/* composition · why — the column a consultant scans. */}
@@ -1302,7 +1330,7 @@ export default function RxSection({
                         decide.mutate({ itemId: item.id, status: "approved" }, { onError: fail })
                       }
                     >
-                      ✓ Approve
+                      <Ico as={Check} size={13} /> Approve
                     </button>
                   )}
                   <button

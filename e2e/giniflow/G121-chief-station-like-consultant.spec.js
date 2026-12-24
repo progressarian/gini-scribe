@@ -31,12 +31,13 @@ async function atChiefDesk(label) {
   );
   await query(
     `INSERT INTO giniflow_visit_events (visit_id, status, actor_role, actor_id, occurred_at)
-     VALUES ($1, 'with_sd', 'mo_sd', $2, NOW() - interval '10 minutes')`,
+     VALUES ($1, 'checked_in', 'reception', NULL, NOW() - interval '20 minutes'),
+            ($1, 'with_sd', 'mo_sd', $2, NOW() - interval '10 minutes')`,
     [visit.visit, CHIEF.id],
   );
   await query(
     `INSERT INTO giniflow_sd_notes (visit_id, plan) VALUES ($1, 'Stable, continue')
-     ON CONFLICT (visit_id) DO UPDATE SET plan = EXCLUDED.plan`,
+     ON CONFLICT (visit_id, consult_id) DO UPDATE SET plan = EXCLUDED.plan`,
     [visit.visit],
   );
   return visit;
@@ -69,7 +70,7 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     const visit = await atChiefDesk("ChiefClose");
     await expect(closeWithoutDoctor(visit.visit, CHIEF.id, db)).rejects.toMatchObject({
       status: 409,
-      message: "Set the next visit before closing this patient",
+      message: "Set the next visit before finalizing",
     });
 
     const toSunday = (7 - new Date(`${ids.day}T00:00:00Z`).getUTCDay()) % 7 || 7;
@@ -109,20 +110,20 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     expect(services[0]).toMatchObject({ name: `G121 echo ${tag}`, agreed_rate: null });
   });
 
-  test("3. on screen: no prices on tests, and Close waits for the next visit", async ({ page }) => {
+  test("3. on screen: no prices on tests, and Finalize waits for the next visit", async ({ page }) => {
     const visit = await atChiefDesk("ChiefScreen");
     await loginAs(page, "rahul");
     const name = page.getByText(`P4 ChiefScreen ${tag}`).first();
     await gotoReady(page, "/giniflow/station/mo", () => name);
     await name.click();
 
-    const tests = page.locator(".dp-sec").filter({ hasText: "🔬 Tests to order" });
+    const tests = page.locator(".dp-sec").filter({ hasText: "Tests to order" });
     await expect(tests.locator(".tst-chip").first()).toBeVisible();
     await expect(tests.locator(".tst-list")).not.toContainText("₹");
 
-    const close = page.getByRole("button", { name: "✓ Close — no doctor needed" });
+    const close = page.getByRole("button", { name: "Finalize prescription", exact: true });
     await expect(close).toBeDisabled();
-    await expect(page.getByText("Set the next visit before closing this patient")).toBeVisible();
+    await expect(page.getByText("Set the next visit before finalizing")).toBeVisible();
     await expect(page.locator(".cp-next-box.is-missing")).toBeVisible();
 
     const picker = page.getByRole("group", { name: "Next visit after" });

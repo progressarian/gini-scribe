@@ -63,7 +63,7 @@ export default function LabSection({
 }) {
   const id = useId();
   const countAfterAction = !!action && !onToggle;
-  const countBadge = <span className="lab-count">{count}</span>;
+  const countBadge = count === undefined ? null : <span className="lab-count">{count}</span>;
   const heading = (
     <>
       <span className="lab-stage__icon">{iconNode || <Ico as={icon} size={15} />}</span>

@@ -1,3 +1,7 @@
+import { ArrowRight, Check, ClipboardCheck, ClipboardList, Microscope, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import { PANEL_ICONS } from "./testPanelIcons";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   useTestPanels,
@@ -136,7 +140,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
           setNote("");
           setConfirming(false);
           setFreshIds((r.orders || []).map((o) => o.orderId));
-          onToast(`✓ ${r.tests?.length ?? selected.size} tests ordered`);
+          onToast(`${r.tests?.length ?? selected.size} tests ordered`);
         },
         onError: (e) => setConfirmError(e?.response?.data?.error || "Tests were not ordered"),
       },
@@ -145,7 +149,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
   return (
     <section className="csec" id="s-tests">
       <div className="cs-head">
-        <h2>🔬 Tests to order</h2>
+        <SectionTitle icon={Microscope}>Tests to order</SectionTitle>
         <span className="cs-sub">panels or individual tests · set when they are needed</span>
         {!readOnly && (
           <div className="cs-head-r">
@@ -153,7 +157,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                 "order the diabetes panel" into a selection is §4b step 4. */}
             <VoiceButton
               small
-              label="🎤 Voice"
+              label="Voice"
               title={'Say: "Order diabetes panel for next visit" or "Add TSH today"'}
               onText={(text) => {
                 setFilter(text);
@@ -209,7 +213,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                   onClick={() => togglePanel(p)}
                 >
                   <strong>
-                    {p.icon} {p.label}
+                    <Ico as={PANEL_ICONS[p.key] || ClipboardList} /> {p.label}
                   </strong>
                   <em>{p.tests.join(" · ")}</em>
                   <span>{p.tests.length} tests</span>
@@ -292,7 +296,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                       });
                     }}
                   >
-                    ✕
+                    <Ico as={X} size={14} />
                   </button>
                 </span>
               ))}
@@ -310,7 +314,12 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
               >
                 <span className="tst-name">
                   {t.name}
-                  {alreadyOrdered.has(t.name) && " ✓"}
+                  {alreadyOrdered.has(t.name) && (
+                    <>
+                      {" "}
+                      <Ico as={Check} size={12} />
+                    </>
+                  )}
                 </span>
                 {/* The reason a consultant picks this test, printed rather
                       than hidden in a tooltip no tablet can show. */}
@@ -335,7 +344,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                       aria-label={`Unselect ${name}`}
                       onClick={() => toggle(name)}
                     >
-                      ✕
+                      <Ico as={X} size={14} />
                     </button>
                   </span>
                 ))}
@@ -350,7 +359,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
           {selected.size > 0 && (
             <div className="tst-bar">
               <span>
-                📋 <strong>{selected.size} tests selected</strong> for{" "}
+                <Ico as={ClipboardCheck} /> <strong>{selected.size} tests selected</strong> for{" "}
                 {URGENCY.find((u) => u.key === urgency).label.toLowerCase()}
                 {urgency === "next_visit" && consult.nextVisitDate
                   ? ` (${monthLabel(consult.nextVisitDate)})`
@@ -360,7 +369,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                   ? "goes to reception and the lab when the visit is confirmed"
                   : "goes to reception and the lab"}
                 {[...selected].some((t) => alreadyOrdered.has(t))
-                  ? " · ⚠ some of these are already ordered"
+                  ? " · some of these are already ordered"
                   : ""}
               </span>
               <button
@@ -369,7 +378,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
                 disabled={orderTests.isPending}
                 onClick={openConfirm}
               >
-                Confirm →
+                Confirm <Ico as={ArrowRight} size={13} />
               </button>
             </div>
           )}

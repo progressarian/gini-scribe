@@ -1,0 +1,215 @@
+import ExcelJS from "exceljs";
+import pool from "../../config/db.js";
+import { DEPOSIT_MODE, NEFT_LABEL, upiAppText } from "../../../shared/billingVocab.js";
+import { modeText } from "./billPdf.js";
+import { indiaToday } from "./categoryResolver.js";
+import { addTable, MONEY_FORMAT } from "./dashboardExport.js";
+import { shiftCollections } from "./shiftCollections.js";
+import { httpError } from "./transaction.js";
+
+export const COLLECTIONS_EXPORT_MAX = 5000;
+
+const KIND_LABEL = {
+  cash: "Cash",
+  card: "Card",
+  upi: "UPI",
+  neft: NEFT_LABEL,
+  refund: "Refunds",
+  pharmacy: "Pharmacy bills",
+  voided: "Voided receipts",
+};
+const MODE_COLUMNS = ["cash", "card", "upi", "neft"];
+const MODE_HEADERS = MODE_COLUMNS.map((mode) => KIND_LABEL[mode]);
+const NOT_RECORDED = "Not recorded";
+const NO_PATIENT = "Patient not recorded";
+
+const TIME = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const rupees = (paise) => paise / 100;
+const dayText = (day) => day.split("-").reverse().join("-");
+
+function addSheet(workbook, name, columns, rows, { totals = false } = {}) {
+  const ws = workbook.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
+  ws.columns = columns.map(({ width }) => ({ width }));
+  addTable(
+    ws,
+    null,
+    columns.map(({ header }) => header),
+    rows,
+    columns.map(({ money }) => (money ? MONEY_FORMAT : null)),
+  );
+  if (totals && rows.length) ws.getRow(rows.length + 1).font = { bold: true };
+}
+
+const text = (header, width = 16) => ({ header, width });
+const money = (header, width = 14) => ({ header, width, money: true });
+
+const moneyCells = (row) => [
+  ...MODE_COLUMNS.map((mode) => rupees(row[mode])),
+  rupees(-row.refunded),
+  rupees(row.net),
+  rupees(row.from_deposit),
+];
+
+const billNames = (row) => [
+  ...row.bills.map((bill) => bill.bill_no ?? "Draft"),
+  ...(row.receipts.some((receipt) => !receipt.bill_id) ? ["Deposit"] : []),
+];
+
+function addPatients(workbook, { rows, totals }) {
+  addSheet(
+    workbook,
+    "Patients",
+    [
+      text("Date", 12),
+      text("Patient", 28),
+      text("UHID", 14),
+      text("Bills", 30),
+      ...MODE_HEADERS.map((header) => money(header)),
+      money("Refund"),
+      money("Net"),
+      money("From deposit (not new money)", 28),
+      text("Taken by", 24),
+    ],
+    [
+      ...rows.map((row) => [
+        dayText(row.day),
+        row.name ?? NO_PATIENT,
+        row.file_no ?? "",
+        billNames(row).join(", "),
+        ...moneyCells(row),
+        row.taken_by.join(", "),
+      ]),
+      ["Total", "", "", "", ...moneyCells(totals), ""],
+    ],
+    { totals: true },
+  );
+}
+
+function receiptMethod(receipt) {
+  if (receipt.direction === "out") {
+    return receipt.mode === DEPOSIT_MODE ? "Kept as deposit" : `${modeText(receipt.mode)} refund`;
+  }
+  return receipt.mode === DEPOSIT_MODE ? "From deposit" : modeText(receipt.mode);
+}
+
+function receiptStatus(receipt) {
+  if (!receipt.voided) return "";
+  return receipt.voided_by ? `Voided by ${receipt.voided_by}` : "Voided";
+}
+
+function addReceipts(workbook, { rows }) {
+  addSheet(
+    workbook,
+    "Receipts",
+    [
+      text("Date", 12),
+      text("Time", 12),
+      text("Patient", 28),
+      text("UHID", 14),
+      text("Receipt", 26),
+      text("Bill", 20),
+      text("Counter", 12),
+      text("Method", 18),
+      text("UPI app", 18),
+      text("Reference", 20),
+      money("Amount"),
+      text("Taken by", 22),
+      text("Status", 22),
+    ],
+    rows.flatMap((row) =>
+      row.receipts.map((receipt) => [
+        dayText(row.day),
+        TIME.format(new Date(receipt.at)),
+        row.name ?? NO_PATIENT,
+        row.file_no ?? "",
+        receipt.receipt_no ?? "",
+        receipt.bill_id ? (receipt.bill_no ?? "Draft") : "Deposit",
+        receipt.source === "pharmacy" ? "Pharmacy" : "Hospital",
+        receiptMethod(receipt),
+        upiAppText(receipt.upi_app) ?? "",
+        receipt.reference ?? "",
+        rupees(receipt.direction === "out" ? -receipt.amount : receipt.amount),
+        receipt.taken_by ?? NOT_RECORDED,
+        receiptStatus(receipt),
+      ]),
+    ),
+  );
+}
+
+function addPeople(workbook, people, total) {
+  const cells = (row) => [
+    row.patients,
+    ...MODE_COLUMNS.map((mode) => rupees(row.taken[mode])),
+    rupees(-row.refunded),
+    rupees(row.net),
+  ];
+  addSheet(
+    workbook,
+    "By receptionist",
+    [
+      text("Receptionist", 28),
+      text("Patients", 12),
+      ...MODE_HEADERS.map((header) => money(header)),
+      money("Refund"),
+      money("Net"),
+    ],
+    [...people.map((person) => [person.name, ...cells(person)]), ["Total", ...cells(total)]],
+    { totals: true },
+  );
+}
+
+function staffShown(data) {
+  if (!data.sees_all) return "Your own collections";
+  if (!data.filters.staff) return "All receptionists";
+  const id = Number(data.filters.staff);
+  return data.staff_choices.find((person) => person.id === id)?.name ?? `Staff ${id}`;
+}
+
+function addAbout(workbook, data) {
+  const { filters, patients } = data;
+  const ws = workbook.addWorksheet("About this file");
+  ws.columns = [{ width: 24 }, { width: 60 }];
+  const facts = [
+    ["From", dayText(filters.from)],
+    ["To", dayText(filters.to)],
+    ["Receptionist", staffShown(data)],
+    ["Method", filters.kind ? KIND_LABEL[filters.kind] : "All methods"],
+    ["Search", filters.q || "None"],
+    ["Patient rows", patients.total],
+  ];
+  for (const fact of facts) ws.addRow(fact).getCell(1).font = { bold: true };
+}
+
+export async function collectionsWorkbook(
+  input = {},
+  ctx,
+  db = pool,
+  { today = indiaToday(), limit = COLLECTIONS_EXPORT_MAX } = {},
+) {
+  const data = await shiftCollections({ ...input, page: 1 }, ctx, db, { today, pageSize: limit });
+  if (data.patients.total > limit) {
+    throw httpError(
+      400,
+      `There are ${data.patients.total} patient rows, and one file can hold ${limit}. Choose fewer days.`,
+    );
+  }
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Gini Scribe";
+  addPatients(workbook, data.patients);
+  addReceipts(workbook, data.patients);
+  if (data.by_staff.length && !data.filters.q && !data.filters.kind) {
+    addPeople(workbook, data.by_staff, data.total);
+  }
+  addAbout(workbook, data);
+  return {
+    buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+    fileName: `collections-${data.filters.from}-to-${data.filters.to}.xlsx`,
+    count: data.patients.rows.length,
+    filters: data.filters,
+  };
+}

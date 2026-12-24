@@ -11,6 +11,7 @@ const CONFIRM_COLORS = {
   primary: ["#2563eb", "#1d4ed8"],
   brand: ["var(--gini)", "var(--gini-d)"],
   success: ["#047857", "#065f46"],
+  purple: ["#7c3aed", "#6d28d9"],
 };
 
 // `message` takes a node, so a dialog that needs to collect something (a

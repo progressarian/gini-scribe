@@ -251,14 +251,14 @@ test.describe.serial("G116 a finalized consultation can be edited the same day",
     page,
   }) => {
     await loginAs(page, "banshali");
-    const edit = page.getByRole("button", { name: "✎ Edit medicines" });
+    const edit = page.getByRole("button", { name: "Edit medicines" });
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () => edit);
     await expect(page.getByText("Prescription last updated at")).toBeVisible();
     await edit.click();
-    await expect(page.getByText("✎ Editing after finalize")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save changes →" })).toBeEnabled();
+    await expect(page.getByText("Editing after finalize")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
     await page.getByRole("button", { name: "Clear the next visit" }).click();
-    await expect(page.getByRole("button", { name: "Save changes →" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
     await expect(page.getByText("Set the next visit before saving.")).toHaveCount(0);
     await page.getByRole("button", { name: "Cancel edit" }).click();
     await expect(edit).toBeVisible();

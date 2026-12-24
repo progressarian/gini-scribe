@@ -18,8 +18,8 @@ const addDays = (ymd, days) => {
   return t.toISOString().slice(0, 10);
 };
 
-const summaryPanel = (page) => page.getByRole("region", { name: "📝 Visit summary" });
-const tablePanel = (page) => page.getByRole("region", { name: "📊 Vitals & biomarkers table" });
+const summaryPanel = (page) => page.getByRole("region", { name: "Visit summary" });
+const tablePanel = (page) => page.getByRole("region", { name: "Vitals & biomarkers table" });
 
 test.describe.serial("G96 the doctor station shows the visit summary and edits the table", () => {
   test.beforeAll(async () => {

@@ -1,3 +1,14 @@
+import {
+  ArrowRight,
+  ChartLine,
+  Droplet,
+  Droplets,
+  FileText,
+  FlaskConical,
+  Weight,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useMemo, useState } from "react";
 import ReportsList from "../../../components/giniflow/ReportsList";
 
@@ -11,16 +22,28 @@ import ReportsList from "../../../components/giniflow/ReportsList";
 const TABS = [
   {
     key: "diabetes",
-    label: "🩸 Diabetes",
+    label: "Diabetes",
+    icon: Droplet,
     match: ["hba1c", "glucose", "fbs", "fasting", "post", "insulin", "homa"],
   },
-  { key: "lipids", label: "💛 Lipids", match: ["cholesterol", "ldl", "hdl", "triglyceride", "tg"] },
+  {
+    key: "lipids",
+    label: "Lipids",
+    icon: Droplets,
+    match: ["cholesterol", "ldl", "hdl", "triglyceride", "tg"],
+  },
   {
     key: "renal",
-    label: "🫘 Renal",
+    label: "Renal",
+    icon: FlaskConical,
     match: ["creatinine", "egfr", "urea", "uacr", "albumin", "urine"],
   },
-  { key: "body", label: "⚖️ Body / vitals", match: ["weight", "bmi", "waist", "bp", "pulse"] },
+  {
+    key: "body",
+    label: "Body / vitals",
+    icon: Weight,
+    match: ["weight", "bmi", "waist", "bp", "pulse"],
+  },
 ];
 
 const matches = (test, words) => {
@@ -91,7 +114,7 @@ export default function LabsSection({ consult, onTrend }) {
   return (
     <section className="csec" id="s-labs">
       <div className="cs-head">
-        <h2>📊 Labs &amp; graphs</h2>
+        <SectionTitle icon={ChartLine}>Labs &amp; graphs</SectionTitle>
         <span className="cs-sub">{labs.length} tests on file</span>
       </div>
 
@@ -106,7 +129,7 @@ export default function LabsSection({ consult, onTrend }) {
             className={tab === t.key ? "on" : ""}
             onClick={() => pick(t.key)}
           >
-            {t.label}
+            <Ico as={t.icon} size={13} /> {t.label}
           </button>
         ))}
         <button type="button" className={tab === "other" ? "on" : ""} onClick={() => pick("other")}>
@@ -117,7 +140,7 @@ export default function LabsSection({ consult, onTrend }) {
           className={tab === "reports" ? "on" : ""}
           onClick={() => pick("reports")}
         >
-          📄 Reports ({reports.length})
+          <Ico as={FileText} size={13} /> Reports ({reports.length})
         </button>
       </div>
 
@@ -158,14 +181,14 @@ export default function LabsSection({ consult, onTrend }) {
                         the same idea — a result from today's visit is the one
                         the consultation is actually about. */}
                     {visitDate && l.test_date === visitDate ? (
-                      <span className="lt-today">🟢 Today&apos;s visit</span>
+                      <span className="lt-today">Today&apos;s visit</span>
                     ) : (
                       l.test_date || "—"
                     )}
                   </td>
                   <td>
                     <button type="button" className="lt-graph" onClick={() => onTrend(l)}>
-                      Graph →
+                      Graph <Ico as={ArrowRight} size={12} />
                     </button>
                   </td>
                 </tr>

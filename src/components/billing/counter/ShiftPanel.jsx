@@ -1,8 +1,11 @@
+import { Download } from "lucide-react";
 import Shimmer from "../../Shimmer";
-import { useShiftCollections } from "../../../queries/hooks/useBilling";
+import { useShiftCollections, useShiftCollectionsExport } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
+import { toast } from "../../../stores/uiStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions.js";
 import { errorOf } from "../format";
+import { saveBlob } from "../importText";
 import CollectionTotals from "./shift/CollectionTotals";
 import PatientCollections from "./shift/PatientCollections";
 import ReceptionistTable from "./shift/ReceptionistTable";
@@ -14,17 +17,26 @@ export default function ShiftPanel() {
   const user = useAuthStore((state) => state.currentDoctor);
   const seesAll = hasCapability(user?.role, CAPABILITIES.BILLING_REPORTS);
   const { filters, update, today, problem } = useShiftFilters();
+  const shown = {
+    from: filters.from,
+    to: filters.to,
+    staff: seesAll ? filters.staff : "",
+    q: filters.q,
+    kind: filters.kind,
+  };
   const result = useShiftCollections(
-    {
-      from: filters.from,
-      to: filters.to,
-      staff: seesAll ? filters.staff : "",
-      q: filters.q,
-      kind: filters.kind,
-      page: filters.page > 1 ? filters.page : "",
-    },
+    { ...shown, page: filters.page > 1 ? filters.page : "" },
     { enabled: !problem },
   );
+  const download = useShiftCollectionsExport();
+  const downloadNow = () =>
+    download.mutate(shown, {
+      onSuccess: (file) => {
+        saveBlob(file);
+        toast(`Downloaded ${file.fileName}`, "success");
+      },
+      onError: (e) => toast(errorOf(e, "Could not download the collections"), "error"),
+    });
   const data = problem ? null : result.data;
 
   return (
@@ -39,6 +51,15 @@ export default function ShiftPanel() {
                 : "Money taken on your login, patient by patient"}
             </p>
           </div>
+          <button
+            type="button"
+            className="st-btn shc-download"
+            onClick={downloadNow}
+            disabled={!data?.patients.total || result.isPlaceholderData || download.isPending}
+          >
+            <Download size={14} aria-hidden="true" />
+            {download.isPending ? "Preparing…" : "Download Excel"}
+          </button>
         </header>
         <ShiftFilters
           filters={filters}

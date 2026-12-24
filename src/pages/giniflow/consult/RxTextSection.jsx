@@ -1,3 +1,5 @@
+import { NotebookPen, Send } from "lucide-react";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { useRxText, useSaveRxText } from "../../../queries/hooks/useRxText";
 
@@ -5,13 +7,15 @@ const MAX_SHOWN = 8;
 
 const COPY = {
   notes: {
-    title: "📝 Notes",
+    title: "Notes",
+    icon: NotebookPen,
     sub: "free text · printed at the end of the prescription",
     label: "Notes for the prescription",
     placeholder: "Type anything you want printed at the end of the prescription",
   },
   referral: {
-    title: "🩺 Referral",
+    title: "Referral",
+    icon: Send,
     sub: "another doctor or hospital · printed on the prescription before the notes",
     label: "Referred to",
     placeholder: "e.g. Dr. Gupta, Cardiology, Fortis Mohali — for chest pain evaluation",
@@ -35,7 +39,7 @@ export default function RxTextSection({
   onUnsaved,
   flushRef,
 }) {
-  const { title, sub, label, placeholder } = COPY[field];
+  const { title, icon, sub, label, placeholder } = COPY[field];
   const { data, isLoading, isError, refetch } = useRxText(visitId, field, station);
   const save = useSaveRxText(visitId, field, station);
   const [text, setText] = useState(null);
@@ -112,7 +116,9 @@ export default function RxTextSection({
   return (
     <section className="csec" id={`s-rx-${field}`} aria-labelledby={`${fieldId}-title`}>
       <div className="cs-head">
-        <h2 id={`${fieldId}-title`}>{title}</h2>
+        <SectionTitle icon={icon} id={`${fieldId}-title`}>
+          {title}
+        </SectionTitle>
         <span className="cs-sub">{sub}</span>
       </div>
 

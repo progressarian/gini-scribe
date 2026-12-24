@@ -149,7 +149,11 @@ test.describe.serial("G145 patients back within 3 days of a consultation are mar
       made.recent.visit,
     ]);
     await loginAs(page, "banshali");
-    const chip = () => page.getByTestId("recent-consult-chip").first();
+    const chip = () =>
+      page
+        .getByRole("region", { name: "Patient details" })
+        .getByTestId("recent-consult-chip")
+        .first();
     await gotoReady(page, `/giniflow/station/doctor/${made.recent.visit}`, chip);
     await expect(chip()).toContainText(`seen`);
     await expect(chip()).toContainText(`Dr Prior ${tag}`);

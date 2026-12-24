@@ -7,31 +7,31 @@ import usePlanStore, { resolveLabPlan } from "./planStore.js";
 import useAuthStore from "./authStore.js";
 import useLabStore from "./labStore.js";
 import useExamStore from "./examStore.js";
-import { CAPABILITIES, hasCapability } from "../../shared/permissions.js";
-import { DEFAULT_PATIENT_SORT, EMPTY_PATIENT_FILTERS } from "../../shared/patientListFilters.js";
+import {
+  DEFAULT_PATIENT_PAGE_SIZE,
+  EMPTY_PATIENT_FILTERS,
+  NEWEST_PATIENT_SORT,
+} from "../../shared/patientListFilters.js";
 import { LAB_PLAN_MESSAGES, labPlanProblem } from "../../shared/followUp.js";
 
-const canReadStats = () =>
-  hasCapability(useAuthStore.getState().currentDoctor, CAPABILITIES.ANALYTICS);
-const fetchStats = async () => (canReadStats() ? (await api.get("/api/stats")).data : null);
-
 const fetchPatientPage = async (state, page) => {
-  const { searchQuery, searchPeriod, searchDoctor, searchFilters, searchSort } = state;
-  const params = new URLSearchParams({ limit: "30", page: String(page), sort: searchSort });
+  const { searchQuery, searchFilters, searchSort, searchPageSize } = state;
+  const params = new URLSearchParams({
+    limit: String(searchPageSize),
+    page: String(page),
+    sort: searchSort,
+  });
   const given = {
     q: (searchQuery || "").trim(),
-    period: searchPeriod,
-    doctor_id: searchDoctor,
     ...searchFilters,
   };
   for (const [key, value] of Object.entries(given)) if (value) params.set(key, value);
   return (await api.get(`/api/patients?${params}`)).data;
 };
 
-const firstPage = (res) => ({
+const patientPage = (res) => ({
   dbPatients: res?.data || [],
   searchPage: res?.page || 1,
-  searchTotalPages: res?.totalPages || 1,
   searchTotal: res?.total || 0,
 });
 
@@ -67,19 +67,14 @@ const useUiStore = create((set, get) => ({
   draftSaved: "",
   showSearch: false,
   searchQuery: "",
-  searchPeriod: "", // "", "today", "week", "month"
-  searchDoctor: "",
-  searchDoctorsList: [],
   searchFilters: EMPTY_PATIENT_FILTERS,
-  searchSort: DEFAULT_PATIENT_SORT,
+  searchSort: NEWEST_PATIENT_SORT,
   searchFailed: false,
-  searchStats: null,
   dbPatients: [],
   searchLoading: false,
   searchPage: 1,
-  searchTotalPages: 1,
+  searchPageSize: DEFAULT_PATIENT_PAGE_SIZE,
   searchTotal: 0,
-  searchLoadingMore: false,
 
   // ── simple setters ──
   setLoading: (valOrFn) => {
@@ -99,41 +94,39 @@ const useUiStore = create((set, get) => ({
   setSaveStatus: (val) => set({ saveStatus: val }),
   setDraftSaved: (val) => set({ draftSaved: val }),
   setShowSearch: (val) => set({ showSearch: val }),
+  setSearchPageSize: (val) => set({ searchPageSize: val }),
   setSearchQuery: (val) => set({ searchQuery: val }),
   applySearch: (patch) => {
     clearTimeout(searchTimer);
     set(patch);
     return get().searchPatientsDB();
   },
-  setSearchDoctorsList: (val) => set({ searchDoctorsList: val }),
-  setSearchStats: (val) => set({ searchStats: val }),
   setDbPatients: (val) => set({ dbPatients: val }),
 
   // ── clearErr ──
   clearErr: (id) => set((state) => ({ errors: { ...state.errors, [id]: null } })),
 
-  // ── searchPatientsDB (paginated, resets to page 1) ──
-  searchPatientsDB: async (toast) => {
+  searchPatientsDB: (toast) => get().loadPatientPage(1, toast),
+
+  loadPatientPage: async (page, toast) => {
     const myId = ++searchReqId;
-    // Mid-typing: non-empty but too short. Don't fall back to "all patients".
     if (isTooShort(get().searchQuery)) {
-      set({
-        ...firstPage(null),
-        searchLoading: false,
-        searchLoadingMore: false,
-        searchFailed: false,
-      });
+      set({ ...patientPage(null), searchLoading: false, searchFailed: false });
       return;
     }
-    set({ searchLoading: true, searchLoadingMore: false, searchFailed: false });
+    set({ searchLoading: true, searchFailed: false, searchPage: page });
     try {
-      const res = await fetchPatientPage(get(), 1);
+      const res = await fetchPatientPage(get(), page);
       if (myId !== searchReqId) return;
-      set(firstPage(res));
+      if (page > 1 && page > res.totalPages) {
+        await get().loadPatientPage(Math.max(1, res.totalPages), toast);
+        return;
+      }
+      set(patientPage(res));
     } catch (err) {
       if (myId !== searchReqId) return;
       if (toast) toast("Patient search failed", "warn");
-      set({ ...firstPage(null), searchFailed: true });
+      set({ dbPatients: [], searchTotal: 0, searchFailed: true });
     }
     if (myId === searchReqId) set({ searchLoading: false });
   },
@@ -142,48 +135,8 @@ const useUiStore = create((set, get) => ({
   debouncedSearch: (q) => {
     clearTimeout(searchTimer);
     searchReqId++;
-    set({ searchQuery: q, searchLoadingMore: false });
+    set({ searchQuery: q });
     searchTimer = setTimeout(() => get().searchPatientsDB(), 350);
-  },
-
-  // ── loadMorePatients (next page, appends) ──
-  loadMorePatients: async () => {
-    const { searchPage, searchTotalPages } = get();
-    if (searchPage >= searchTotalPages) return;
-    const nextPage = searchPage + 1;
-    const myId = searchReqId;
-    set({ searchLoadingMore: true });
-    try {
-      const res = await fetchPatientPage(get(), nextPage);
-      if (myId !== searchReqId) return;
-      set((s) => ({
-        dbPatients: [...s.dbPatients, ...(res.data || [])],
-        searchPage: res.page || nextPage,
-        searchTotalPages: res.totalPages || s.searchTotalPages,
-        searchTotal: res.total || s.searchTotal,
-      }));
-    } catch {
-      /* silent */
-    }
-    if (myId === searchReqId) set({ searchLoadingMore: false });
-  },
-
-  // ── openSearch ──
-  openSearch: async (toast) => {
-    const { showSearch, searchPatientsDB } = get();
-    const next = !showSearch;
-    set({ showSearch: next });
-    if (next) {
-      set({ searchQuery: "" });
-      searchPatientsDB(toast);
-      // Load stats (includes doctor list with patient counts)
-      try {
-        const stats = await fetchStats();
-        set({ searchDoctorsList: stats?.doctors || [], searchStats: stats });
-      } catch (err) {
-        if (toast) toast("Failed to load search data", "warn");
-      }
-    }
   },
 
   // ── clearSearch ──
@@ -192,21 +145,11 @@ const useUiStore = create((set, get) => ({
       searchQuery: "",
       dbPatients: [],
       searchPage: 1,
-      searchTotalPages: 1,
       searchTotal: 0,
     }),
 
   // ── initFind: called when FindPage mounts ──
-  initFind: async () => {
-    const search = get().searchPatientsDB();
-    try {
-      const stats = await fetchStats();
-      set({ searchDoctorsList: stats?.doctors || [], searchStats: stats });
-    } catch {
-      /* silent */
-    }
-    await search;
-  },
+  initFind: () => get().searchPatientsDB(),
 
   // ── saveConsultation: persist patient + vitals + clinical data ──
   saveConsultation: async () => {

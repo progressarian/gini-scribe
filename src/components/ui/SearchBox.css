@@ -43,7 +43,7 @@
 
 .sbox__input:focus {
   outline: none;
-  border-color: #2563eb;
+  border-color: var(--dd-accent, #2563eb);
 }
 
 .sbox__clear {

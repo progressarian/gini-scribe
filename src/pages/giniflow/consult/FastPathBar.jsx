@@ -1,3 +1,5 @@
+import { CheckCheck, Zap } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { useState } from "react";
 import { useFastFinalize } from "../../../queries/hooks/useGiniflowPrescription";
 
@@ -34,7 +36,9 @@ export default function FastPathBar({ visitId, consult, draft, onDone, onToast }
 
   return (
     <div className="fastpath">
-      <span className="fp-ico">⚡</span>
+      <span className="fp-ico">
+        <Ico as={Zap} size={18} />
+      </span>
       <div className="fp-body">
         <strong>Stable patient — fast path available</strong>
         <span>
@@ -54,7 +58,7 @@ export default function FastPathBar({ visitId, consult, draft, onDone, onToast }
         </div>
       ) : (
         <button type="button" className="fp-btn" onClick={() => setConfirming(true)}>
-          ✓ Continue all · Repeat panel · Finalize
+          <Ico as={CheckCheck} /> Continue all · Repeat panel · Finalize
         </button>
       )}
     </div>

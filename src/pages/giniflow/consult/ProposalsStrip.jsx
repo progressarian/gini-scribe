@@ -1,3 +1,6 @@
+import { ArrowRight, Check, Pencil, Stethoscope, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 
 // The MO's medicine proposals, reviewed by the consultant.
@@ -21,11 +24,13 @@ import { useState } from "react";
 //
 // It disappears when the old table is empty (24-ADDENDUM-V11-PLAN.md §4.1).
 
+const STATUS_ICON = { approved: Check, adjusted: Pencil, rejected: X };
+
 const STATUS_LABEL = {
   proposed: "Awaiting your decision",
-  approved: "✓ Approved",
-  adjusted: "✎ Adjusted",
-  rejected: "✕ Rejected",
+  approved: "Approved",
+  adjusted: "Adjusted",
+  rejected: "Rejected",
 };
 
 export default function ProposalsStrip({ proposals, onDecide, readOnly, draftItems = [] }) {
@@ -53,7 +58,7 @@ export default function ProposalsStrip({ proposals, onDecide, readOnly, draftIte
       {proposedRows.length > 0 && (
         <div className="prop-pointer">
           <span>
-            🩺 <strong>{proposedRows.length}</strong> proposed change
+            <Ico as={Stethoscope} /> <strong>{proposedRows.length}</strong> proposed change
             {proposedRows.length === 1 ? "" : "s"} —{" "}
             {proposedRows.map((i) => i.medicine_name).join(", ")}
           </span>
@@ -62,7 +67,7 @@ export default function ProposalsStrip({ proposals, onDecide, readOnly, draftIte
             className="btn-sm on"
             onClick={() => document.getElementById("s-rx")?.scrollIntoView({ behavior: "smooth" })}
           >
-            Review in the prescription →
+            Review in the prescription <Ico as={ArrowRight} size={13} />
           </button>
         </div>
       )}
@@ -70,7 +75,7 @@ export default function ProposalsStrip({ proposals, onDecide, readOnly, draftIte
       {proposals.length === 0 ? null : (
         <>
           <div className="cs-head">
-            <h2>🩺 MO proposed</h2>
+            <SectionTitle icon={Stethoscope}>MO proposed</SectionTitle>
             <span className="cs-sub">
               {pending.length
                 ? `${pending.length} awaiting your decision`
@@ -89,7 +94,10 @@ export default function ProposalsStrip({ proposals, onDecide, readOnly, draftIte
                       {p.from_dose || "—"} → {p.to_dose || "—"}
                     </span>
                   ) : null}
-                  <span className={`prop-state prop-${p.status}`}>{STATUS_LABEL[p.status]}</span>
+                  <span className={`prop-state prop-${p.status}`}>
+                    {STATUS_ICON[p.status] && <Ico as={STATUS_ICON[p.status]} size={12} />}{" "}
+                    {STATUS_LABEL[p.status]}
+                  </span>
                   {p.reason && <div className="prop-why">{p.reason}</div>}
                   {p.proposed_by_name && (
                     <div className="prop-by">proposed by {p.proposed_by_name}</div>

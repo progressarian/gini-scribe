@@ -1,3 +1,17 @@
+import {
+  CalendarClock,
+  Circle,
+  CircleCheck,
+  FlaskConical,
+  LayoutList,
+  MessageSquareText,
+  Stethoscope,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import DiagnosisTextBox from "../../../components/diagnosis/DiagnosisTextBox";
 
 // Overview — gini-doctor-final.html `s-overview`.
@@ -6,16 +20,22 @@ import DiagnosisTextBox from "../../../components/diagnosis/DiagnosisTextBox";
 // sentence from the patient, and a change over time are different kinds of
 // evidence, and a consultant weighs them differently.
 
-const TONE_ICON = { red: "🔴", amber: "🟡", green: "✅" };
+const TONE_ICON = { red: TrendingUp, amber: TriangleAlert, green: CircleCheck };
 
-function ConcernBlock({ title, rows, empty }) {
+const MOVEMENT_ICON = { worse: TrendingUp, better: TrendingDown };
+
+function ConcernBlock({ icon, title, rows, empty }) {
   return (
     <div className="cn-block">
-      <div className="cn-head">{title}</div>
+      <div className="cn-head">
+        <Ico as={icon} size={13} /> {title}
+      </div>
       {rows.length === 0 && <div className="cn-empty">{empty}</div>}
       {rows.map((r, i) => (
         <div className="cn-row" key={`${r.key || r.title}-${i}`}>
-          <span className="cn-ico">{TONE_ICON[r.tone] || "•"}</span>
+          <span className={`cn-ico cn-ico--${r.tone || "none"}`}>
+            <Ico as={TONE_ICON[r.tone] || Circle} size={13} />
+          </span>
           <span>
             <strong>{r.title}</strong>
             {r.detail ? ` — ${r.detail}` : ""}
@@ -38,7 +58,7 @@ export default function OverviewSection({
   return (
     <section className="csec" id="s-overview">
       <div className="cs-head">
-        <h2>📋 Overview — visit {consult.visitNumber ?? "—"}</h2>
+        <SectionTitle icon={LayoutList}>Overview — visit {consult.visitNumber ?? "—"}</SectionTitle>
         <span className="cs-sub">today's concerns · key numbers · diagnoses</span>
       </div>
 
@@ -47,7 +67,8 @@ export default function OverviewSection({
       {moPlan?.plan && (
         <div className="mo-plan">
           <div className="cn-head">
-            🩺 Chief Endocrinologist plan{moPlan.author ? ` — ${moPlan.author}` : ""}
+            <Ico as={Stethoscope} size={13} /> Chief Endocrinologist plan
+            {moPlan.author ? ` — ${moPlan.author}` : ""}
           </div>
           <p>{moPlan.plan}</p>
         </div>
@@ -55,17 +76,20 @@ export default function OverviewSection({
 
       <div className="cn-grid">
         <ConcernBlock
-          title="🧪 From reports"
+          icon={FlaskConical}
+          title="From reports"
           rows={concerns.reports}
           empty="No results to read yet."
         />
         <ConcernBlock
-          title="💬 Patient reported"
+          icon={MessageSquareText}
+          title="Patient reported"
           rows={concerns.patient}
           empty="Nothing recorded before this visit."
         />
         <ConcernBlock
-          title="📅 Since last visit"
+          icon={CalendarClock}
+          title="Since last visit"
           rows={concerns.sinceLast}
           empty="No change recorded since the last visit."
         />
@@ -89,14 +113,17 @@ export default function OverviewSection({
               <span className="kt-unit">{t.unit}</span>
             </div>
             <div className="kt-lab">{t.label}</div>
-            <div className="kt-delta">
+            <div className={`kt-delta kt-delta--${t.movement || "none"}`}>
+              {MOVEMENT_ICON[t.movement] && t.previous != null && (
+                <Ico as={MOVEMENT_ICON[t.movement]} size={12} />
+              )}{" "}
               {t.previous == null
-                ? "no previous reading"
+                ? "No previous reading"
                 : t.movement === "worse"
-                  ? `↑ worse — from ${t.previous}`
+                  ? `Worse — from ${t.previous}`
                   : t.movement === "better"
-                    ? `↓ better — from ${t.previous}`
-                    : `stable — was ${t.previous}`}
+                    ? `Better — from ${t.previous}`
+                    : `Stable — was ${t.previous}`}
             </div>
           </button>
         ))}

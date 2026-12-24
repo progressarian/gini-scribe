@@ -1,6 +1,10 @@
 export const DEFAULT_PATIENT_SORT = "last_visit_desc";
+export const NEWEST_PATIENT_SORT = "registered_desc";
+export const DEFAULT_PATIENT_PAGE_SIZE = 25;
 
 export const PATIENT_SORTS = [
+  { value: NEWEST_PATIENT_SORT, label: "Registered: newest first" },
+  { value: "registered_asc", label: "Registered: oldest first" },
   { value: DEFAULT_PATIENT_SORT, label: "Last visit: newest first" },
   { value: "last_visit_asc", label: "Last visit: oldest first" },
   { value: "name_asc", label: "Name: A to Z" },
@@ -9,8 +13,6 @@ export const PATIENT_SORTS = [
   { value: "age_desc", label: "Age: oldest first" },
   { value: "visits_desc", label: "Visits: most first" },
   { value: "visits_asc", label: "Visits: fewest first" },
-  { value: "registered_desc", label: "Registered: newest first" },
-  { value: "registered_asc", label: "Registered: oldest first" },
 ];
 
 export const PATIENT_PERIODS = ["today", "week", "month"];

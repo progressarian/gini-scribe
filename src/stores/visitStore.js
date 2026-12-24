@@ -37,7 +37,6 @@ const useVisitStore = create((set, get) => ({
   todayApptLoading: false,
   todayApptTotal: 0,
   todayApptDoctor: "",
-  showQuickBook: false,
   quickBookPatient: { name: "", file_no: "", phone: "" },
   showBooking: false,
   bookForm: {
@@ -121,7 +120,6 @@ const useVisitStore = create((set, get) => ({
   setTodayAppointments: (val) => set({ todayAppointments: val }),
   setTodayApptLoading: (val) => set({ todayApptLoading: val }),
   setTodayApptDoctor: (val) => set({ todayApptDoctor: val }),
-  setShowQuickBook: (val) => set({ showQuickBook: val }),
   setQuickBookPatient: (valOrFn) => {
     if (typeof valOrFn === "function") {
       set((state) => ({ quickBookPatient: valOrFn(state.quickBookPatient) }));
@@ -524,7 +522,6 @@ const useVisitStore = create((set, get) => ({
       todayApptLoading: false,
       todayApptTotal: 0,
       todayApptDoctor: "",
-      showQuickBook: false,
       quickBookPatient: { name: "", file_no: "", phone: "" },
       showBooking: false,
       bookForm: {

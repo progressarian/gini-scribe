@@ -1,3 +1,6 @@
+import { ChevronDown, ChevronUp, GripVertical, Table2, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   useRxParameters,
@@ -234,7 +237,9 @@ export default function RxParameterSection({
   return (
     <section className="csec" id="s-rx-parameters" aria-labelledby="rx-params-title">
       <div className="cs-head">
-        <h2 id="rx-params-title">📊 Vitals &amp; biomarkers table</h2>
+        <SectionTitle icon={Table2} id="rx-params-title">
+          Vitals &amp; biomarkers table
+        </SectionTitle>
         <span className="cs-sub">
           prints after Clinical history · last {Math.max(columns.length - 1, 0)} dates with readings
           + today
@@ -338,7 +343,7 @@ export default function RxParameterSection({
                               className={`rx-grip${saveOrder.isPending ? " is-busy" : ""}`}
                               aria-hidden="true"
                             >
-                              ⠿
+                              <Ico as={GripVertical} size={14} />
                             </span>
                             <span className="rx-move">
                               <button
@@ -348,7 +353,7 @@ export default function RxParameterSection({
                                 disabled={si === 0 || saveOrder.isPending}
                                 onClick={() => moveTo(r.key, shown[si - 1].key)}
                               >
-                                ▲
+                                <Ico as={ChevronUp} size={12} />
                               </button>
                               <button
                                 type="button"
@@ -357,7 +362,7 @@ export default function RxParameterSection({
                                 disabled={si === shown.length - 1 || saveOrder.isPending}
                                 onClick={() => moveTo(r.key, shown[si + 1].key)}
                               >
-                                ▼
+                                <Ico as={ChevronDown} size={12} />
                               </button>
                             </span>
                           </span>
@@ -419,7 +424,7 @@ export default function RxParameterSection({
                             disabled={locked}
                             onClick={() => remove(r.key)}
                           >
-                            ✕
+                            <Ico as={X} size={14} />
                           </button>
                         </td>
                       )}
@@ -437,9 +442,10 @@ export default function RxParameterSection({
               onToggle={(e) => setShowAll(e.currentTarget.open)}
             >
               <summary className="rxp-more">
+                <Ico as={showAll ? ChevronUp : ChevronDown} size={13} />{" "}
                 {showAll
-                  ? `▴ Show only filled rows (${filledCount})`
-                  : `▸ Show all ${rows.length} parameters (${emptyCount} empty)`}
+                  ? `Show only filled rows (${filledCount})`
+                  : `Show all ${rows.length} parameters (${emptyCount} empty)`}
               </summary>
             </details>
           )}

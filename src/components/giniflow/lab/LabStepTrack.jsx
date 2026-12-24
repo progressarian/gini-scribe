@@ -1,18 +1,26 @@
 import { Check } from "lucide-react";
 import Ico from "../Ico";
 
-const STATE_TEXT = { done: "done", now: "current step", due: "pending", next: "not started" };
+const STATE_TEXT = {
+  done: "done",
+  now: "current step",
+  due: "pending",
+  next: "not started",
+  skipped: "skipped",
+};
+
+const PASSED = ["done", "due", "skipped"];
 
 const nameOf = (step) => step.name.replace(/\s*✓$/, "");
 
-export default function LabStepTrack({ steps = [], full = false }) {
+export default function LabStepTrack({ steps = [], full = false, label = "Sample progress" }) {
   if (!steps.length) return null;
-  const current = steps.find((step) => !["done", "due"].includes(step.state));
+  const current = steps.find((step) => !PASSED.includes(step.state));
   const isDue = steps.some((step) => step.state === "due");
   const position = current ? steps.indexOf(current) + 1 : steps.length;
   return (
     <div className={`lab-track${full ? " lab-track--full" : ""}`}>
-      <ol className="lab-track__steps" aria-label="Sample progress">
+      <ol className="lab-track__steps" aria-label={label}>
         {steps.map((step) => (
           <li
             key={step.name}

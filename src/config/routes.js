@@ -2,7 +2,6 @@ export const ROUTE_MAP = {
   home: "/",
   dashboard: "/dashboard",
   quick: "/quick",
-  patient: "/patient",
   intake: "/intake",
   fu_load: "/fu-load",
   fu_review: "/fu-review",
@@ -18,13 +17,8 @@ export const ROUTE_MAP = {
   plan: "/plan",
   docs: "/docs",
   messages: "/messages",
-  labportal: "/lab-portal",
   history: "/history",
   outcomes: "/outcomes",
-  ai: "/ai",
-  reports: "/reports",
-  analytics: "/analytics",
-  ci: "/ci",
   visit: "/visit",
   obt_dashboard: "/obt-dashboard",
 };
@@ -46,7 +40,6 @@ export const PAGE_CAPABILITIES = {
   // /find navigates here. The clinical sections inside /dashboard are gated
   // separately on PATIENT_CHART within the page itself.
   "/dashboard": CAP.PATIENT_READ,
-  "/patient": CAP.PATIENT_READ,
   // The clinical record. PATIENT_CHART, not PATIENT_READ — these are labs,
   // documents, outcomes and visit history, which a call team has no use for.
   "/history": CAP.PATIENT_CHART,
@@ -77,11 +70,9 @@ export const PAGE_CAPABILITIES = {
   // Vitals
   "/vitals": CAP.VITALS,
   // AI tools
-  "/ai": CAP.AI_TOOLS,
   "/genie-chats": CAP.AI_TOOLS,
   "/app-patients": CAP.AI_TOOLS,
   // Lab
-  "/lab-portal": CAP.LAB_PORTAL,
   "/lab-requests": CAP.LAB_REQUESTS,
   "/lab-inbox": CAP.LAB_REQUESTS,
   // Medication
@@ -112,10 +103,9 @@ export const PAGE_CAPABILITIES = {
   "/dose-change-requests": CAP.DOSE_REVIEWS,
   "/side-effects": CAP.SIDE_EFFECTS,
   // Reception / operations
-  "/opd": CAP.RECEPTION_OPS,
   // Find and GHM are shared with the OBT call team (any-of). Deliberately NOT
-  // done by giving `obt` RECEPTION_OPS, which would also open /opd and
-  // /reception-inbox. /opd above stays reception-only.
+  // done by giving `obt` RECEPTION_OPS, which would also open
+  // /reception-inbox.
   "/ghm": [CAP.RECEPTION_OPS, CAP.OBT_OPS],
   "/obt-dashboard": CAP.OBT_OPS,
   "/doctor-management": CAP.ADMIN,
@@ -164,10 +154,6 @@ export const PAGE_CAPABILITIES = {
   // Appointment search + Quick Book (it POSTs /api/appointments — not read-only).
   // Shared with OBT so they can rebook a patient who reschedules on the call.
   "/find": [CAP.RECEPTION_OPS, CAP.OBT_OPS],
-  // Analytics
-  "/reports": CAP.ANALYTICS,
-  "/analytics": CAP.ANALYTICS,
-  "/ci": CAP.ANALYTICS,
   // Patient Flow Management
   "/flow/my-patients": CAP.FLOW_MY_PATIENTS,
   "/flow/consultants": CAP.FLOW_CONSULTANTS,
@@ -204,8 +190,6 @@ export const PAGE_CAPABILITIES = {
   "/billing/dashboard": CAP.BILLING_REPORTS,
   "/billing/staff": CAP.BILLING_REPORTS,
   "/billing/shift-slip": CAP.BILLING_DESK,
-  "/reports/monthly": CAP.OPD_SUMMARY,
-  "/reports/opd-dashboard": CAP.OPD_SUMMARY,
   "/billing/cghs-register": CAP.BILLING_CLAIMS,
   "/billing/dues": CAP.BILLING_DUES,
   "/billing/memberships": CAP.BILLING_DESK,
@@ -273,18 +257,14 @@ const STATION_ROLE_HIDDEN_NAV = [
   "/reception-inbox",
   "/history",
   "/outcomes",
-  "/ai",
   "/genie-chats",
   "/app-patients",
-  "/reports",
-  "/analytics",
-  "/ci",
   "/ghm",
   "/giniflow/manager",
   "/giniflow/reports",
 ];
 
-const PHARMACY_HIDDEN_NAV = ["/patient", "/refills", "/dose-change-requests", "/giniflow/stations"];
+const PHARMACY_HIDDEN_NAV = ["/refills", "/dose-change-requests", "/giniflow/stations"];
 
 export const ROLE_NAV_HIDDEN = {
   [ROLES.CONSULTANT]: STATION_ROLE_HIDDEN_NAV,
@@ -297,7 +277,6 @@ export const ROLE_NAV_HIDDEN = {
     "/mo",
     "/consultant",
     "/ghm",
-    "/opd",
     "/companion",
     "/lab-requests",
     "/lab-inbox",

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import ExcelJS from "exceljs";
 import { one, query } from "../../helpers/db.mjs";
 import { tokensFor } from "../../helpers/auth.mjs";
 import { USERS } from "../../fixtures/data.mjs";
@@ -24,6 +25,8 @@ const board = await import("../../../server/services/billing/staffDashboard.js")
 const { correctPaymentMode } =
   await import("../../../server/services/billing/paymentCorrection.js");
 const { shiftCollections } = await import("../../../server/services/billing/shiftCollections.js");
+const { collectionsWorkbook } =
+  await import("../../../server/services/billing/shiftCollectionsExport.js");
 
 const tag = newTag();
 const ME = USERS.reception.id;
@@ -37,6 +40,24 @@ const view = (extra = {}, ctx = desk) =>
 
 const rowFor = async (patientId, extra) =>
   (await view(extra)).patients.rows.find((row) => row.patient_id === patientId);
+
+const readBook = async (buffer) => {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  return workbook;
+};
+
+const sheetRows = (workbook, name) => {
+  const [headers, ...rows] = workbook
+    .getWorksheet(name)
+    .getSheetValues()
+    .slice(1)
+    .filter((row) => row?.length)
+    .map((row) => row.slice(1));
+  return rows.map((row) => Object.fromEntries(headers.map((header, i) => [header, row[i]])));
+};
+
+const sumOf = (rows, key) => Math.round(rows.reduce((sum, row) => sum + row[key], 0) * 100);
 
 const get = async (query, role) =>
   fetch(`${API_URL}/api/billing/shifts/collections${query}`, {
@@ -248,5 +269,69 @@ test.describe.serial("SD-04 shift collections", () => {
     expect(all.by_staff.reduce((sum, person) => sum + person.net, 0)).toBe(all.total.net);
     const one = await (await get(`?from=${ids.day}&to=${ids.day}&staff=${ME}`, "admin")).json();
     expect(one.total.net).toBe(mine.total.net);
+  });
+
+  test("10. the Excel file holds the same money as the screen, on every page", async () => {
+    const options = { today: ids.day };
+    const range = { from: ids.day, to: ids.day };
+    const data = await view();
+    const file = await collectionsWorkbook({ ...range, page: 2 }, desk, db, options);
+    expect(file.fileName).toBe(`collections-${ids.day}-to-${ids.day}.xlsx`);
+    const book = await readBook(file.buffer);
+    expect(book.worksheets.map((ws) => ws.name)).toEqual([
+      "Patients",
+      "Receipts",
+      "About this file",
+    ]);
+    const all = sheetRows(book, "Patients");
+    const patients = all.slice(0, -1);
+    expect(patients).toHaveLength(data.patients.total);
+    expect(all.at(-1).Date).toBe("Total");
+    expect(Math.round(all.at(-1).Net * 100)).toBe(data.total.net);
+    expect(sumOf(patients, "Net")).toBe(data.total.net);
+
+    const receipts = sheetRows(book, "Receipts");
+    const counted = receipts.filter(
+      (row) => !row.Status && !["From deposit", "Kept as deposit"].includes(row.Method),
+    );
+    expect(sumOf(counted, "Amount")).toBe(data.total.net);
+    expect(receipts.some((row) => /^Voided/.test(row.Status))).toBe(true);
+    expect(receipts.some((row) => row.Amount < 0)).toBe(true);
+    expect(receipts.some((row) => row.Counter === "Pharmacy")).toBe(true);
+
+    const found = await readBook(
+      (await collectionsWorkbook({ ...range, q: `FIX-${tag}` }, desk, db, options)).buffer,
+    );
+    expect(sheetRows(found, "Patients")).toHaveLength(2);
+    await expect(
+      collectionsWorkbook(range, desk, db, { ...options, limit: 1 }),
+    ).rejects.toMatchObject({ status: 400, message: /Choose fewer days/ });
+  });
+
+  test("11. the download follows the same access rules as the screen", async () => {
+    const range = `from=${ids.day}&to=${ids.day}`;
+    const own = await get(`/export?${range}`, "reception");
+    expect(own.status).toBe(200);
+    expect(own.headers.get("content-type")).toContain("spreadsheetml");
+    expect(own.headers.get("content-disposition")).toContain("collections-");
+    const mine = await readBook(Buffer.from(await own.arrayBuffer()));
+    expect(mine.getWorksheet("By receptionist")).toBeUndefined();
+    expect((await get(`/export?staff=${USERS.admin.id}`, "reception")).status).toBe(403);
+    expect((await get("/export", "auditor")).status).toBe(403);
+    const all = await readBook(
+      Buffer.from(await (await get(`/export?${range}`, "admin")).arrayBuffer()),
+    );
+    expect(sheetRows(all, "By receptionist").map((row) => row.Receptionist)).toContain(
+      USERS.reception.name,
+    );
+    await expect
+      .poll(() =>
+        one(
+          `SELECT COUNT(*)::int AS n FROM audit_log
+            WHERE action = 'billing_collections_export' AND doctor_id = $1`,
+          [ME],
+        ).then((row) => row.n),
+      )
+      .toBeGreaterThan(0);
   });
 });

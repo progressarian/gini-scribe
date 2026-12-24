@@ -119,17 +119,8 @@
   background: var(--nv);
   border-color: var(--nv);
 }
-.gf .station-bar .tr-back,
 .gf .station-bar .scope-toggle {
   height: 32px;
-}
-.gf .station-bar .tr-back {
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  border-color: var(--bd2);
-  border-radius: var(--r);
 }
 .gf .station-bar-btn:focus-visible {
   outline: 2px solid var(--blu);

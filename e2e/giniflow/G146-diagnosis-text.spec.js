@@ -76,7 +76,7 @@ test.describe.serial("G146 diagnoses are written as text and print as written", 
     await expect(page.getByText("Saving will remove from the diagnosis list")).toContainText(
       "NEUROPATHY",
     );
-    await bar(page).getByRole("button", { name: "💾 Save" }).click();
+    await bar(page).getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".toast")).toContainText("Saved");
     await expect(box(page)).toHaveValue(WRITTEN);
     await page.reload();
@@ -101,7 +101,7 @@ test.describe.serial("G146 diagnoses are written as text and print as written", 
     await openStation(page);
     await box(page).fill(`${WRITTEN}\nGout`);
     const preview = page.waitForResponse((r) => r.url().includes("prescription-preview.pdf"));
-    await bar(page).getByRole("button", { name: "👁 Preview prescription" }).click();
+    await bar(page).getByRole("button", { name: "Preview prescription" }).click();
     expect((await preview).ok()).toBe(true);
     expect(await labels()).toContain("Gout");
   });

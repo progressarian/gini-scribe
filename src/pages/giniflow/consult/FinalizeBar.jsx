@@ -1,3 +1,15 @@
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Hourglass,
+  Microscope,
+  Pill,
+  Smartphone,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import { useState } from "react";
 import { useFinalize, useFinalizePreview } from "../../../queries/hooks/useGiniflowPrescription";
 import { INTENDED_BY_PRESCRIBER } from "../../../../shared/giniflowInteractions.js";
@@ -59,10 +71,14 @@ export default function FinalizeBar({
           <span>
             Sends the prescription to the pharmacy and the medicine card to the patient&apos;s app.
           </span>
-          {noNextVisit && <span className="fin-edit-need">📅 No next visit set yet.</span>}
+          {noNextVisit && (
+            <span className="fin-edit-need">
+              <Ico as={CalendarDays} size={13} /> No next visit set yet.
+            </span>
+          )}
         </div>
         <button type="button" className="btn-fin" onClick={() => setOpen(true)}>
-          Finalize →
+          Finalize <Ico as={ArrowRight} />
         </button>
       </div>
 
@@ -78,32 +94,36 @@ export default function FinalizeBar({
                 <div className="tb-meta">You can still edit the medicines after finalizing</div>
               </div>
               <button className="tb-cls" onClick={() => setOpen(false)} aria-label="Close">
-                ✕
+                <Ico as={X} size={14} />
               </button>
             </div>
             <div className="tb-body">
               {noNextVisit && (
                 <div className="fin-warn fin-need-next" role="status">
-                  📅 No next visit set — the prescription will go out without a follow-up date.
+                  <Ico as={CalendarDays} size={13} /> No next visit set — the prescription will go
+                  out without a follow-up date.
                 </div>
               )}
               {labProblem && (
                 <div className="fin-warn fin-need-next" role="alert">
-                  🔬 {LAB_PLAN_MESSAGES[labProblem]} — fix it in the Care plan before finalizing.
+                  <Ico as={Microscope} /> {LAB_PLAN_MESSAGES[labProblem]} — fix it in the Care plan
+                  before finalizing.
                 </div>
               )}
               {isLoading && <div className="cn-empty">Checking what will be sent…</div>}
               {preview && (
                 <ul className="fin-list">
                   <li>
-                    💊 <strong>{preview.medicines}</strong> medicine
+                    <Ico as={Pill} /> <strong>{preview.medicines}</strong> medicine
                     {preview.medicines === 1 ? "" : "s"} to the pharmacy
                     {preview.stopped ? ` · ${preview.stopped} stopped` : ""}
                   </li>
-                  <li>📱 Medicine card to the patient&apos;s app</li>
+                  <li>
+                    <Ico as={Smartphone} /> Medicine card to the patient&apos;s app
+                  </li>
                   {preview.tests > 0 && (
                     <li>
-                      🔬 <strong>{preview.tests}</strong> test
+                      <Ico as={Microscope} /> <strong>{preview.tests}</strong> test
                       {preview.tests === 1 ? "" : "s"} to lab and reception
                     </li>
                   )}
@@ -113,44 +133,47 @@ export default function FinalizeBar({
                       strand the patient before pharmacy. */}
                   {preview.referrals?.map((r) => (
                     <li key={r.id}>
-                      ↗ {r.label} — letter {r.hasLetter ? "already generated" : "generated now"}
+                      <Ico as={ArrowUpRight} /> {r.label} — letter{" "}
+                      {r.hasLetter ? "already generated" : "generated now"}
                     </li>
                   ))}
                   {preview.pendingTests > 0 && (
                     <li className="fin-warn">
-                      ⏳ {preview.pendingTests} test{preview.pendingTests === 1 ? "" : "s"} still
-                      pending — you can finalize now and update the prescription later
+                      <Ico as={Hourglass} /> {preview.pendingTests} test
+                      {preview.pendingTests === 1 ? "" : "s"} still pending — you can finalize now
+                      and update the prescription later
                     </li>
                   )}
                   {preview.outOfStock.length > 0 && (
                     <li className="fin-warn">
-                      ⚠ Out of stock: {preview.outOfStock.join(", ")} — the pharmacy will be warned
+                      <Ico as={TriangleAlert} /> Out of stock: {preview.outOfStock.join(", ")} — the
+                      pharmacy will be warned
                     </li>
                   )}
                   {undecided > 0 && (
                     <li className="fin-warn">
-                      ⚠ {undecided} proposal{undecided === 1 ? "" : "s"} not reviewed — medicines on
-                      the list go to the pharmacy as shown
+                      <Ico as={TriangleAlert} /> {undecided} proposal{undecided === 1 ? "" : "s"}{" "}
+                      not reviewed — medicines on the list go to the pharmacy as shown
                     </li>
                   )}
                   {unexplained > 0 && (
                     <li className="fin-warn">
-                      ⚠ Severe interaction:{" "}
+                      <Ico as={TriangleAlert} /> Severe interaction:{" "}
                       {preview.interactions.blocking.map((f) => f.medicines.join(" + ")).join("; ")}{" "}
                       — close and resolve it in the interaction check, or finalize if it is intended
                     </li>
                   )}
                   {preview.interactions?.unchecked?.length > 0 && (
                     <li className="fin-warn">
-                      ⚠ {preview.interactions.unchecked.length} medicine
+                      <Ico as={TriangleAlert} /> {preview.interactions.unchecked.length} medicine
                       {preview.interactions.unchecked.length === 1 ? "" : "s"} could not be
                       interaction-checked: {preview.interactions.unchecked.join(", ")}
                     </li>
                   )}
                   {preview.medicines === 0 && (
                     <li className="fin-warn">
-                      ⚠ No medicines in the prescription. The patient will reach the pharmacy with
-                      nothing to collect.
+                      <Ico as={TriangleAlert} /> No medicines in the prescription. The patient will
+                      reach the pharmacy with nothing to collect.
                     </li>
                   )}
                 </ul>

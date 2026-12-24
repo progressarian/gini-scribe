@@ -337,7 +337,11 @@ test.describe.serial("V07 visit notes on the Gini Flow MO and doctor stations", 
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () =>
       section(page).getByText("Station note from February"),
     );
-    await expect(page.getByRole("button", { name: "📝 Visit notes" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Consult sections" })
+        .getByRole("button", { name: "Visit notes" }),
+    ).toBeVisible();
     await section(page)
       .getByRole("button", { name: /View prescription for the visit of/ })
       .click();

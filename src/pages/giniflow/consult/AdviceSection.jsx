@@ -1,3 +1,5 @@
+import { MessageSquareText } from "lucide-react";
+import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import { useSaveAdvice, useVisitAdvice } from "../../../queries/hooks/useGiniflowDoctor";
@@ -91,7 +93,7 @@ export default function AdviceSection({
   return (
     <section className="csec" id="s-advice">
       <div className="cs-head">
-        <h2>💬 Advice</h2>
+        <SectionTitle icon={MessageSquareText}>Advice</SectionTitle>
         <span className="cs-sub">
           printed on the prescription after the medicines · one per line
         </span>

@@ -3,7 +3,7 @@ const TONE = { red: "r", amber: "a", green: "g" };
 export default function StationAverages({ stations }) {
   if (!stations.length) return null;
   return (
-    <section className="perf" aria-label="Average time at each station today">
+    <section className="perf" aria-label="Average time at each station today" tabIndex={0}>
       {stations.map((s) => {
         const tone = s.actualMinutes === null ? "n" : TONE[s.colour] || "g";
         return (

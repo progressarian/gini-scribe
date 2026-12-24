@@ -1,3 +1,5 @@
+import { Check, Mic, Pencil, Square, TriangleAlert } from "lucide-react";
+import Ico from "./Ico";
 import { useEffect, useRef, useState } from "react";
 import { useDictation } from "../../hooks/useDictation";
 
@@ -18,7 +20,7 @@ import { useDictation } from "../../hooks/useDictation";
 // `.voice-pill` is the vitals station's control, unchanged: purple pill, 20px
 // radius, 11px/600 — the same button the prototype draws as `.vbtn`.
 
-export function VoiceButton({ label = "🎤", small = false, onText, title, review = true }) {
+export function VoiceButton({ label = "", small = false, onText, title, review = true }) {
   const [draft, setDraft] = useState(null);
   const boxRef = useRef(null);
   const dictation = useDictation({
@@ -50,7 +52,8 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
         disabled={dictation.busy}
         title={title}
       >
-        {dictation.busy ? "Reading back…" : dictation.listening ? "◼ Stop" : label}
+        <Ico as={dictation.listening ? Square : Mic} size={13} />
+        {dictation.busy ? "Reading back…" : dictation.listening ? "Stop" : label}
       </button>
       {draft === null && (dictation.listening || dictation.caption) && (
         <div className={`caption${dictation.listening ? " live" : ""}`}>
@@ -64,7 +67,7 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
       {draft !== null && (
         <div className="vrev">
           <div className="vrev__head">
-            ✏️ Heard this — edit anything it got wrong, then add it
+            <Ico as={Pencil} size={13} /> Heard this — edit anything it got wrong, then add it
             <em>Ctrl+Enter to add · Esc to discard</em>
           </div>
           <textarea
@@ -80,7 +83,7 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
           />
           <div className="vrev__acts">
             <button type="button" className="btn-sm on" onClick={accept} disabled={!draft.trim()}>
-              ✓ Add this
+              <Ico as={Check} size={13} /> Add this
             </button>
             <button
               type="button"
@@ -91,7 +94,7 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
                 dictation.start();
               }}
             >
-              🎤 Say it again
+              <Ico as={Mic} size={13} /> Say it again
             </button>
             <button type="button" className="btn-sm" onClick={discard}>
               Discard
@@ -99,7 +102,11 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
           </div>
         </div>
       )}
-      {dictation.error && <div className="voice-note voice-err">⚠ {dictation.error}</div>}
+      {dictation.error && (
+        <div className="voice-note voice-err">
+          <Ico as={TriangleAlert} size={13} /> {dictation.error}
+        </div>
+      )}
     </>
   );
 }
@@ -107,7 +114,7 @@ export function VoiceButton({ label = "🎤", small = false, onText, title, revi
 // The teaching bar above the medicines table. Its real job is that it is the
 // only place the phrasing is written down — so the examples are the content,
 // not decoration.
-export function VoiceBar({ label = "🎤 Speak", examples = [], onText, hint }) {
+export function VoiceBar({ label = "Speak", examples = [], onText, hint }) {
   return (
     <div className="vbar">
       <VoiceButton label={label} onText={onText} title={hint} />
