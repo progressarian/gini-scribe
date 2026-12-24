@@ -6,7 +6,13 @@ import {
   PRIOR_VISITS_SQL,
 } from "./stepSql.js";
 import pool from "../../config/db.js";
-import { advanceStatus, returnToQueue, budgetColour, IST_TODAY } from "./statusEngine.js";
+import {
+  advanceStatus,
+  returnToQueue,
+  resumeVisitTx,
+  budgetColour,
+  IST_TODAY,
+} from "./statusEngine.js";
 import { getSlaConfig, budgetLookup } from "./board.js";
 import { promoteVitals, promoteQuietly } from "./promote.js";
 import {
@@ -661,7 +667,7 @@ export async function startVitals(visitId, actorId = null, db = pool) {
         `SELECT v.id, p.name FROM giniflow_visits v
            JOIN patients p ON p.id = v.patient_id
           WHERE v.visit_date = $1::date AND v.current_status = 'with_vitals'
-            AND v.id <> $3 AND ${VITALS_HOLDER_SQL} = $2
+            AND v.paused_at IS NULL AND v.id <> $3 AND ${VITALS_HOLDER_SQL} = $2
           LIMIT 1`,
         [rows[0].visit_date, actorId, visitId],
       );
@@ -708,6 +714,8 @@ export async function startVitals(visitId, actorId = null, db = pool) {
         actorId,
         allowSkip: true,
       });
+    } else if (rows[0].current_status === "with_vitals") {
+      await resumeVisitTx(client, visitId, { actorId, actorRole: "vitals" });
     }
     await client.query("COMMIT");
     return { started: true };

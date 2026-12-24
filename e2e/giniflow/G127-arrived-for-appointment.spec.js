@@ -259,6 +259,9 @@ test.describe.serial("G127 a lab-only patient who is then sent to a consultant",
 
     const after = await stepsOf(made.visit);
     expect(after.filter(([id]) => id === "blood_sample")).toEqual([["blood_sample", "done"]]);
+    expect(after.filter(([id]) => id === "lab_processing_2")).toEqual([
+      ["lab_processing_2", "pending"],
+    ]);
     expect(after).toEqual(expect.arrayContaining([["vitals", "pending"]]));
     const updated = await rowOf(made.visit);
     expect(updated.samplesOnly).toBe(false);

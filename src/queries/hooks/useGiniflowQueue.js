@@ -53,6 +53,7 @@ function usePauseMutation(action) {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "queue"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "vitals"] });
     },
   });
 }
