@@ -285,4 +285,43 @@ test.describe("G187 a patient of the Chief always gets the Chief journey", () =>
       .poll(() => stateOf(visit))
       .toEqual({ choice: "chief", status: "checked_in", doctor: CHIEF.id });
   });
+
+  for (const [n, pick, choice] of [
+    ["16", null, "chief"],
+    ["17", "Both", "both"],
+  ])
+    test(`${n}. a walk-in given to the Chief starts on Chief only and checks in as ${choice}`, async ({
+      page,
+    }) => {
+      const { visit } = await expected(`Pick${n}`, { walkIn: true });
+      await loginAs(page, "reception");
+      await gotoReady(page, "/giniflow/station/reception", () =>
+        page.getByRole("tab", { name: /^Arrivals/ }),
+      );
+      await page
+        .locator(".ar-row")
+        .filter({ hasText: `P4 Pick${n} ${tag}` })
+        .getByRole("button", { name: "Arrived", exact: true })
+        .click();
+      const panel = page.getByRole("dialog", { name: "Check in" });
+      await panel.getByRole("button", { name: /^Walk-in New/ }).click();
+      const consultant = panel.getByRole("combobox", { name: "Consultant", exact: true });
+      const chiefOnly = panel.getByRole("radio", { name: "Chief Consultant Only" });
+      const both = panel.getByRole("radio", { name: "Both", exact: true });
+      await consultant.selectOption(String(OTHER.id));
+      await expect(chiefOnly).toHaveCount(0);
+      await consultant.selectOption(String(CHIEF.id));
+      await expect(chiefOnly).toBeChecked();
+      await expect(both).not.toBeChecked();
+      if (pick) {
+        await both.click();
+        await page.getByRole("button", { name: `Change to ${pick}` }).click();
+        await expect(both).toBeChecked();
+        await expect(consultant.first()).toHaveValue(String(CHIEF.id));
+      }
+      await panel.getByRole("button", { name: /^Check in( only — bill later)?$/ }).click();
+      await expect
+        .poll(() => stateOf(visit))
+        .toEqual({ choice, status: "checked_in", doctor: CHIEF.id });
+    });
 });

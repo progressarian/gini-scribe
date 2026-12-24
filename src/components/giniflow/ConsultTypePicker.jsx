@@ -39,6 +39,7 @@ export default function ConsultTypePicker({
   disabled = false,
   lockedNote = null,
   unavailable = [],
+  hint = `Set from the booking with ${chiefName}. Change it only if this patient's plan is different.`,
 }) {
   const [asking, setAsking] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -70,7 +71,7 @@ export default function ConsultTypePicker({
     <div className="ctype">
       <OptionCards
         legend="Consultation type"
-        hint={`Set from the booking with ${chiefName}. Change it only if this patient's plan is different.`}
+        hint={hint}
         options={DESK_CONSULT_CHOICES.map((c) => ({
           value: c.value,
           label: c.label,
@@ -90,25 +91,31 @@ export default function ConsultTypePicker({
       <ConfirmModal
         open={Boolean(asking)}
         title="Change consultation type?"
-        variant="primary"
+        variant="brand"
         confirmLabel={saving ? "Changing…" : `Change to ${labelOf(asking)}`}
         busy={saving}
         error={error || null}
-        onCancel={close}
+        onCancel={() => {
+          if (!saving) close();
+        }}
         onConfirm={confirm}
         message={
           <>
-            <strong>{who}</strong>
-            <br />
-            {labelOf(value)} → <strong>{labelOf(asking)}</strong>
-            <br />
-            {OUTCOME[asking]}
+            <dl className="ctype-ask">
+              <dt>Patient</dt>
+              <dd>
+                <strong>{who}</strong>
+              </dd>
+              <dt>Now</dt>
+              <dd>{labelOf(value)}</dd>
+              <dt>Change to</dt>
+              <dd className="ctype-ask__next">{labelOf(asking)}</dd>
+            </dl>
+            <p className="ctype-ask__outcome">{OUTCOME[asking]}</p>
             {askingWarning && (
-              <>
-                <br />
-                <br />
+              <p className="ctype__warn">
                 <strong>Check before you confirm:</strong> {askingWarning}
-              </>
+              </p>
             )}
           </>
         }

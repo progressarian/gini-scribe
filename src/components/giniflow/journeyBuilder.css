@@ -207,6 +207,23 @@
 .gf .jbuild-foot .jbuild-in--min {
   flex: 0 0 80px;
 }
+.jbuild-add {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.jbuild-add .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--bd2);
+  border-radius: var(--r);
+  background: var(--white);
+  color: var(--ink);
+}
+.jbuild-add .doc-dd__btn:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 1px;
+}
 .gf .jbuild-foot .st-btn {
   min-height: 36px;
   font-size: 13px;
@@ -244,7 +261,9 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink3);
 }
-.gf .jbuild-tests .jbuild-in {
+.jbuild-tests .jbuild-add {
+  flex: none;
+  width: 100%;
   max-width: 360px;
 }
 .jbuild-tests__sum {

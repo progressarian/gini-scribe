@@ -1,5 +1,6 @@
-import { Check, CircleSlash, Clock, MapPin, Undo2 } from "lucide-react";
+import { Check, CircleSlash, Clock, MapPin, Undo2, X } from "lucide-react";
 import Ico from "../Ico";
+import { MoveButtons } from "../JourneyBuilder";
 
 const STATUS_LABEL = {
   pending: "Pending",
@@ -149,12 +150,48 @@ export function FloorStops({ stops, timeOf }) {
   );
 }
 
-export default function JourneyStops({ steps, finished, busy, onStatus }) {
+const addedHere = (step) => step.source === "added" || step.source === "custom";
+
+function StepEdit({ step, index, count, busy, onMove, onRemove }) {
+  return (
+    <span className="jbuild-step__acts">
+      <MoveButtons
+        name={step.name}
+        index={index}
+        count={count}
+        disabled={busy}
+        onMove={(by) => onMove(index, by)}
+      />
+      {addedHere(step) && (
+        <button
+          type="button"
+          className="jbuild-icon jbuild-icon--remove"
+          disabled={busy}
+          title="Remove step"
+          aria-label={`Remove ${step.name}`}
+          onClick={() => onRemove(step)}
+        >
+          <Ico as={X} size={16} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+export default function JourneyStops({
+  steps,
+  finished,
+  busy,
+  onStatus,
+  editing = false,
+  onMove,
+  onRemove,
+}) {
   return (
     <ol className="rec-jr">
       {steps.map((step, index) => (
         <li className="rec-jr__step" data-status={step.status} key={step.stepId}>
-          <Node status={step.status}>{step.order}</Node>
+          <Node status={step.status}>{index + 1}</Node>
           <div className="rec-jr__body">
             <span className="rec-jr__name">{step.name}</span>
             {step.staffName && <span className="rec-jr__staff">{step.staffName}</span>}
@@ -162,13 +199,27 @@ export default function JourneyStops({ steps, finished, busy, onStatus }) {
           <span className="rec-jr__min">
             <Ico as={Clock} size={12} /> {step.minutes}m
           </span>
-          <StepState
-            step={step}
-            blocker={blockerOf(steps, index)}
-            finished={finished}
-            busy={busy}
-            onStatus={onStatus}
-          />
+          {editing ? (
+            <>
+              <StatusPill status={step.status} />
+              <StepEdit
+                step={step}
+                index={index}
+                count={steps.length}
+                busy={busy}
+                onMove={onMove}
+                onRemove={onRemove}
+              />
+            </>
+          ) : (
+            <StepState
+              step={step}
+              blocker={blockerOf(steps, index)}
+              finished={finished}
+              busy={busy}
+              onStatus={onStatus}
+            />
+          )}
         </li>
       ))}
     </ol>

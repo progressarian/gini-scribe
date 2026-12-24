@@ -10,6 +10,7 @@ import { reopenForTests } from "../giniflow/lateTests.js";
 import { CHECKED_IN_SQL } from "../giniflow/stepSql.js";
 import { CANCELLED_ON_FINAL_BILL } from "../giniflow/testRestore.js";
 import { reopenResultsForNewOrder } from "../giniflow/statusEngine.js";
+import { billsWithMachineTests } from "./billedMachineOrders.js";
 import { linkLine } from "./orderLinks.js";
 import { MONEY_COLUMNS, moneyFrom, settlePaidBill } from "./payments.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
@@ -103,7 +104,8 @@ export async function orderBilledLabTests(client, bill, ctx) {
   ]);
   if (!visits.length) return [];
   const [visit] = visits;
-  const { insertLabStepsForOrder, sampleTakenBeforeVisit } = await import("../giniflow/journey.js");
+  const { addPaidTestSteps, insertLabStepsForOrder, sampleTakenBeforeVisit } =
+    await import("../giniflow/journey.js");
   if (!visit.lab_only && (await sampleTakenBeforeVisit(client, visit.id))) return [];
   const { rows: lines } = await client.query(BILLED_LAB_LINES_SQL, [
     bill.id,
@@ -116,6 +118,7 @@ export async function orderBilledLabTests(client, bill, ctx) {
     if (group.length) orders.push(await insertOrder(client, bill, visit, group, outside, ctx));
   }
   if (!orders.length) return orders;
+  if (!visit.lab_only) await addPaidTestSteps(client, visit.id, ["lab_billing", "blood_sample"]);
   await insertLabStepsForOrder(client, visit.id);
   if (!visit.lab_only)
     await reopenForTests(client, visit.id, {
@@ -160,7 +163,11 @@ export async function orderPaidLabTests(visitId, ctx, db) {
     const paid = (await billsWithLabTests(client, [visitId])).filter(
       (bill) => bill.state === BILLED_TESTS.PAID,
     );
-    for (const bill of paid) await settlePaidBill(client, bill.id, ctx);
+    const billIds = new Set([
+      ...paid.map((bill) => bill.id),
+      ...(await billsWithMachineTests(client, visitId)),
+    ]);
+    for (const billId of billIds) await settlePaidBill(client, billId, ctx);
     return paid.length;
   }, db);
 }
