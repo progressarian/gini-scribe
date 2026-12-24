@@ -3,9 +3,10 @@ import { chainIndex, consultStarted, isChainStatus } from "../../../shared/ginif
 import { consultSide, sqlKey } from "../../../shared/directConsult.js";
 import { isLabOnlyDoctor } from "../../../shared/labOnly.js";
 import { logFieldChanges } from "../appointmentHistory.js";
-import { advanceStatus } from "./statusEngine.js";
-import { routeToConsultantIn } from "./consultChoice.js";
-import { consultPair, consultsOf, syncConsultsSafely } from "./visitConsults.js";
+import { IST_TODAY } from "./istDay.js";
+import { advanceStatus, isLabOnlyVisit } from "./statusEngine.js";
+import { keepChiefStop, routeToConsultantIn } from "./consultChoice.js";
+import { consultPair, consultsOf, syncConsultsSafely, twoConsultSql } from "./visitConsults.js";
 import { consultantChangedIn, consultFeeDifference } from "../billing/consultantChange.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 
@@ -146,6 +147,7 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   );
   if (isLabOnlyDoctor(visit.appointment_doctor_name)) {
     if (to.chief_step === false) await skipChiefStepsIn(client, visit);
+    else await keepChiefStop(client, visit.id, { actorId: ctx?.actorId ?? null });
     return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing: null };
   }
   if (visit.appointment_id && visit.appointment_doctor_id !== to.id) {
@@ -168,6 +170,28 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   const billing =
     fromId && fromId !== to.id ? await consultantChangedIn(client, visit.id, to.id, ctx) : null;
   return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing };
+}
+
+export async function moveVisitToChiefIn(client, visitId, doctorId, ctx) {
+  const { rows } = await client.query(
+    `SELECT v.assigned_doctor_id, v.current_status
+       FROM giniflow_visits v
+       JOIN doctors d ON d.id = $2 AND d.chief_step AND NOT COALESCE(d.direct_consult, FALSE)
+      WHERE v.id = $1 AND v.visit_date >= ${IST_TODAY} AND NOT ${twoConsultSql("v")}`,
+    [visitId, doctorId],
+  );
+  const visit = rows[0];
+  if (
+    !visit ||
+    !isChainStatus(visit.current_status) ||
+    chainIndex(visit.current_status) > chainIndex("ready_for_doctor") ||
+    (await isLabOnlyVisit(client, visitId))
+  )
+    return false;
+  if (visit.assigned_doctor_id === doctorId)
+    return Boolean(await keepChiefStop(client, visitId, { actorId: ctx?.actorId ?? null }));
+  await reassignConsultantIn(client, visitId, doctorId, ctx);
+  return true;
 }
 
 export async function reassignConsultant(visitId, doctorId, ctx, db = pool) {

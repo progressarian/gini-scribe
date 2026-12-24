@@ -1,3 +1,6 @@
+import { RotateCcw } from "lucide-react";
+import Ico from "./Ico";
+
 const dateText = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
@@ -17,7 +20,8 @@ export default function RecentConsultChip({ recent, detail = false, className = 
       title={title}
       data-testid="recent-consult-chip"
     >
-      ↻ Within 3 days
+      <Ico as={RotateCcw} size={11} />
+      Within 3 days
       {detail && recent.date && (
         <span className="stab-why">
           {` · seen ${dateText(recent.date)}${recent.doctor ? ` · ${recent.doctor}` : ""}`}

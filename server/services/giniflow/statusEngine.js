@@ -50,7 +50,7 @@ export const budgetColour = (minutes, budget) => {
 };
 
 const minutesBetween = (from, to) => Math.max(0, Math.round((to - from) / 60000));
-const isLabOnlyVisit = async (client, visitId) => {
+export const isLabOnlyVisit = async (client, visitId) => {
   const { rows } = await client.query(
     `SELECT ${labOnlyPredicate("v", "$2")} AS lab_only
        FROM giniflow_visits v WHERE v.id = $1`,

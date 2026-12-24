@@ -412,11 +412,12 @@ export async function saveEdit(
       ),
     )
     .catch((e) => console.warn("[giniflow consult edit] referral letters failed:", e?.message));
-  buildVisitPayloadFromDb(visit.patient_id, { appointmentId: visit.appointment_id })
+  buildVisitPayloadFromDb(visit.patient_id, { appointmentId: visit.appointment_id, visitId })
     .then((payload) =>
       payload
         ? savePrescriptionForVisit(visit.patient_id, payload, {
             appointmentId: visit.appointment_id,
+            visitId,
             consultationId: visit.consultation_id,
             source: "visit",
             editedVisitDate: visit.visit_date,

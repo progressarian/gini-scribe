@@ -39,6 +39,9 @@ const PAGES = Object.fromEntries(
       for (const m of src.matchAll(/^import\s+"\.\/([^"]+\.css)";/gm)) {
         sheets.push(`${PAGE_DIR}/${m[1]}`);
       }
+      for (const m of src.matchAll(/^import\s+"\.\.\/\.\.\/(components\/[^"]+\.css)";/gm)) {
+        sheets.push(`src/${m[1]}`);
+      }
       return [file, sheets];
     }),
 );
@@ -71,7 +74,7 @@ for (const [page, sheets] of Object.entries(PAGES)) {
     // A trailing dash is the stub left by a ${...} interpolation, not a class.
     .filter((c) => !IGNORE.has(c) && !c.includes(".") && !c.endsWith("-"))
     .filter(
-      (c) => !new RegExp(`\\.${c.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}[\\s,{:.]`).test(bundle),
+      (c) => !new RegExp(`\\.${c.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}[\\s,{:.)]`).test(bundle),
     );
 
   const label = page.split("/").pop().padEnd(26);

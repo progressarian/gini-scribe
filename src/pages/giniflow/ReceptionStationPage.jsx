@@ -518,6 +518,17 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const consultingDoctor = useAuthStore((st) =>
     (st.doctorsList || []).find((d) => d.id === consultingDoctorId),
   );
+  const pickedDoctorId = Number(
+    list.find((s) => s.chainStatus === "with_doctor" && s.staffId)?.staffId,
+  );
+  const pickedDoctor = useAuthStore((st) =>
+    (st.doctorsList || []).find((d) => d.id === pickedDoctorId),
+  );
+  const movesToChief =
+    pickedDoctor?.chief_step === true &&
+    pickedDoctorId !== arrival.assignedDoctorId &&
+    !arrival.twoConsults &&
+    !samplesOnly;
   const asksToken =
     canAssignToken &&
     consultingDoctor?.token_queue === true &&
@@ -754,6 +765,17 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                   (choice) => !choiceKeepsConsult(choice),
                 )}
               />
+            )}
+
+            {movesToChief && !billFor && (
+              <PaneNote icon={Stethoscope} role="status">
+                {pickedDoctor.name} sees patients at the Chief Endocrinologist station. This journey
+                will go to the Chief queue when you check in
+                {arrival.assignedDoctorName
+                  ? `, and the booking moves from ${arrival.assignedDoctorName}`
+                  : ""}
+                .
+              </PaneNote>
             )}
 
             {asksToken && !billFor && (

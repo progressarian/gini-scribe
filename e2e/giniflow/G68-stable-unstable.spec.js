@@ -151,7 +151,7 @@ test.describe.serial("G68 Stable / Unstable from the test comparison", () => {
       page.locator(`[data-card-id="${visits.worse.visit}"]`),
     );
     const chip = page.locator(`[data-card-id="${visits.worse.visit}"] .stab-chip`);
-    await expect(chip).toHaveText("⚠ Unstable");
+    await expect(chip).toHaveText("Unstable");
     await expect(chip).toHaveAttribute("title", /HbA1c 8\.1 → 9\.4/);
   });
 });

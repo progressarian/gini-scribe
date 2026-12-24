@@ -1,4 +1,23 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  CalendarDays,
+  ChartColumn,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  Hourglass,
+  Lightbulb,
+  Timer,
+  TriangleAlert,
+  Users,
+  Workflow,
+} from "lucide-react";
+import DatePicker from "../../components/DatePicker";
+import Dropdown from "../../components/ui/Dropdown";
+import Ico from "../../components/giniflow/Ico";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import StationBar from "../../components/giniflow/StationBar";
 import { useGiniflowReports } from "../../queries/hooks/useGiniflowBoard";
 import "../../styles/giniflow-station.css";
 import "./FlowReportsPage.css";
@@ -90,6 +109,30 @@ function recommendationsOf({ summary, compliance, topStep, breachRate }) {
   return recs;
 }
 
+function CardTitle({ id, icon, children }) {
+  return (
+    <h2 id={id} className="frp-card__title">
+      <span className="frp-card__ico">
+        <Ico as={icon} size={15} />
+      </span>
+      {children}
+    </h2>
+  );
+}
+
+function SummaryTile({ icon, tone, value, label, sub }) {
+  return (
+    <div className={`frp-tile${tone ? ` frp-tile--${tone}` : ""}`}>
+      <span className="frp-tile__ico">
+        <Ico as={icon} size={18} />
+      </span>
+      <span className="frp-tile__val">{value}</span>
+      <span className="frp-tile__lbl">{label}</span>
+      {sub && <span className="frp-tile__sub">{sub}</span>}
+    </div>
+  );
+}
+
 function Bar({ value, max, tone, label }) {
   const width = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
@@ -108,9 +151,9 @@ function OnTimeCard({ compliance, target }) {
   );
   return (
     <section className="frp-card" aria-labelledby="frp-ontime">
-      <h2 id="frp-ontime" className="frp-card__title">
+      <CardTitle id="frp-ontime" icon={CircleCheck}>
         Did visits finish on time?
-      </h2>
+      </CardTitle>
       <p className="frp-card__hint">
         Share of patients whose whole visit — check-in to exit — fitted inside the
         {target ? ` ${target} min` : ""} journey target, by appointment type.
@@ -144,12 +187,12 @@ function OnTimeCard({ compliance, target }) {
 function TimeCard({ bottlenecks, ranked, withinBudget, lowData }) {
   return (
     <section className="frp-card" aria-labelledby="frp-time">
-      <h2 id="frp-time" className="frp-card__title">
+      <CardTitle id="frp-time" icon={Hourglass}>
         Where the time goes
-      </h2>
+      </CardTitle>
       <p className="frp-card__hint">
-        Stations where a typical patient spends longer than the time budget set in ⚙ Time budgets.
-        Worst first.
+        Stations where a typical patient spends longer than the time budget set in Time budgets on
+        the flow board. Worst first.
       </p>
       {!bottlenecks.length ? (
         <p className="frp-empty">No completed station steps in this range.</p>
@@ -198,9 +241,9 @@ function TimeCard({ bottlenecks, ranked, withinBudget, lowData }) {
 function DailyCard({ daily }) {
   return (
     <section className="frp-card" aria-labelledby="frp-daily">
-      <h2 id="frp-daily" className="frp-card__title">
+      <CardTitle id="frp-daily" icon={CalendarDays}>
         Daily breakdown
-      </h2>
+      </CardTitle>
       {!daily.length ? (
         <p className="frp-empty">No visits in this range.</p>
       ) : (
@@ -307,70 +350,66 @@ export default function FlowReportsPage() {
   const recs = recommendationsOf({ summary, compliance, topStep, breachRate });
 
   return (
-    <div className="gf">
-      <div className="top-rail">
-        <div className="tr-logo">Gini Flow</div>
-        <div className="tr-role" style={{ background: "var(--tl-l)", color: "var(--tl)" }}>
-          📊 Reports
-        </div>
-        <div className="rail-right">
-          <a className="tr-back" href="/giniflow/manager">
-            ← Flow board
-          </a>
-        </div>
-      </div>
-
-      <main className="frp">
-        <header className="frp-head">
-          <div>
-            <h1 className="frp-title">Wait times &amp; bottlenecks</h1>
-            <p className="frp-sub">
-              {rangeLabel(start, end)} · {dayCount} day{dayCount === 1 ? "" : "s"}
-              {isFetching && !isLoading ? " · updating…" : ""}
-            </p>
-          </div>
-          <div className="frp-filters">
-            <label className="frp-field">
-              <span>Period</span>
-              <select value={preset} onChange={(e) => setPreset(e.target.value)}>
-                {PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+    <div className="gf frp-room">
+      <StationBar
+        icon={<Ico as={ChartColumn} size={16} />}
+        title="Day report"
+        sub={`Wait times and bottlenecks · ${rangeLabel(start, end)} · ${dayCount} day${
+          dayCount === 1 ? "" : "s"
+        }${isFetching && !isLoading ? " · updating…" : ""}`}
+        failed={isError}
+        showStations={false}
+        tools={
+          <>
             {preset === "custom" && (
               <>
-                <label className="frp-field">
-                  <span>From</span>
-                  <input
-                    type="date"
+                <div className="frp-date">
+                  <DatePicker
                     value={customStart}
-                    max={today}
-                    onChange={(e) => setCustomStart(e.target.value)}
+                    maxDate={today}
+                    clearable={false}
+                    ariaLabel="From"
+                    yearNav
+                    onChange={setCustomStart}
                   />
-                </label>
-                <label className="frp-field">
-                  <span>To</span>
-                  <input
-                    type="date"
+                </div>
+                <div className="frp-date">
+                  <DatePicker
                     value={customEnd}
-                    max={today}
-                    onChange={(e) => setCustomEnd(e.target.value)}
+                    maxDate={today}
+                    clearable={false}
+                    ariaLabel="To"
+                    yearNav
+                    onChange={setCustomEnd}
                   />
-                </label>
+                </div>
               </>
             )}
-          </div>
-        </header>
+            <Dropdown
+              className="frp-period"
+              value={preset}
+              options={PRESETS}
+              onChange={setPreset}
+              ariaLabel="Period"
+            />
+          </>
+        }
+      >
+        <Link className="station-bar-btn" to="/giniflow/manager">
+          <Ico as={Workflow} /> Flow board
+        </Link>
+      </StationBar>
 
+      <main className="frp">
         {tooLong ? (
           <div className="frp-card frp-state">Choose a range of 92 days or fewer.</div>
         ) : isLoading ? (
-          <div className="frp-card frp-state">Loading report…</div>
+          <div className="frp-card">
+            <LoadingRows label="Loading report…" />
+          </div>
         ) : isError ? (
           <div className="frp-card frp-state">
+            <Ico as={CircleAlert} size={24} />
             <p>Couldn&apos;t load the report.</p>
             <button type="button" className="frp-retry" onClick={() => refetch()}>
               Try again
@@ -378,43 +417,48 @@ export default function FlowReportsPage() {
           </div>
         ) : !summary.total_visits ? (
           <div className="frp-card frp-state">
+            <Ico as={CalendarDays} size={24} />
             <p>No checked-in patients in {rangeLabel(start, end)}.</p>
             <p className="frp-muted">Pick another period to see its report.</p>
           </div>
         ) : (
           <>
             <section className="frp-tiles" aria-label="Summary">
-              <div className="frp-tile">
-                <span className="frp-tile__val">{summary.total_visits}</span>
-                <span className="frp-tile__lbl">Patients checked in</span>
-                <span className="frp-tile__sub">{summary.completed} with an exit recorded</span>
-              </div>
-              <div className={`frp-tile frp-tile--${toneOf(onTimePct)}`}>
-                <span className="frp-tile__val">{summary.completed ? `${onTimePct}%` : "—"}</span>
-                <span className="frp-tile__lbl">Finished on time</span>
-                <span className="frp-tile__sub">
-                  {summary.completed - summary.breached} of {summary.completed}
-                  {target ? ` within ${target} min` : ""}
-                </span>
-              </div>
-              <div className="frp-tile frp-tile--bad">
-                <span className="frp-tile__val">{summary.breached}</span>
-                <span className="frp-tile__lbl">Over journey target</span>
-              </div>
-              <div className="frp-tile">
-                <span className="frp-tile__val">
-                  {summary.avg_visit_min == null ? "—" : `${summary.avg_visit_min} min`}
-                </span>
-                <span className="frp-tile__lbl">Average visit</span>
-                <span className="frp-tile__sub">check-in to exit</span>
-              </div>
-              <div className="frp-tile frp-tile--warn">
-                <span className="frp-tile__val">
-                  {topStep ? `+${stepTiming(topStep).extra} min` : "—"}
-                </span>
-                <span className="frp-tile__lbl">Top bottleneck</span>
-                <span className="frp-tile__sub">{topStep ? topStep.step_name : "none"}</span>
-              </div>
+              <SummaryTile
+                icon={Users}
+                value={summary.total_visits}
+                label="Patients checked in"
+                sub={`${summary.completed} with an exit recorded`}
+              />
+              <SummaryTile
+                icon={CircleCheck}
+                tone={summary.completed ? toneOf(onTimePct) : null}
+                value={summary.completed ? `${onTimePct}%` : "—"}
+                label="Finished on time"
+                sub={`${summary.completed - summary.breached} of ${summary.completed}${
+                  target ? ` within ${target} min` : ""
+                }`}
+              />
+              <SummaryTile
+                icon={Timer}
+                tone={summary.breached ? "bad" : null}
+                value={summary.breached}
+                label="Over journey target"
+                sub={`${breachRate}% of finished visits`}
+              />
+              <SummaryTile
+                icon={Clock}
+                value={summary.avg_visit_min == null ? "—" : `${summary.avg_visit_min} min`}
+                label="Average visit"
+                sub="check-in to exit"
+              />
+              <SummaryTile
+                icon={TriangleAlert}
+                tone={topStep ? "warn" : null}
+                value={topStep ? `+${stepTiming(topStep).extra} min` : "—"}
+                label="Top bottleneck"
+                sub={topStep ? topStep.step_name : "none"}
+              />
             </section>
 
             <div className="frp-grid">
@@ -431,9 +475,9 @@ export default function FlowReportsPage() {
 
             {recs.length > 0 && (
               <section className="frp-card frp-recs" aria-labelledby="frp-recs">
-                <h2 id="frp-recs" className="frp-card__title">
+                <CardTitle id="frp-recs" icon={Lightbulb}>
                   Recommendations for {rangeLabel(start, end)}
-                </h2>
+                </CardTitle>
                 <ol>
                   {recs.map((rec) => (
                     <li key={rec}>{rec}</li>

@@ -14,6 +14,7 @@ console.log("API_URL", API_URL);
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("gini_auth_token");
   if (token) config.headers["x-auth-token"] = token;
+  if (config.data === null) config.data = undefined;
   return config;
 });
 

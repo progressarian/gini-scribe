@@ -1,3 +1,4 @@
+import { PLAN_CHANGED_SINCE_RX_SQL } from "./rxFreshness.js";
 import pool from "../../config/db.js";
 import { ONLINE_CONSULT_SQL, onlineConsultView } from "./visitDates.js";
 import { RX_NOTES_WAIT_COLUMNS, RX_NOTES_WAIT_JOIN, notesWaitOf } from "../healthray/notesRead.js";
@@ -44,10 +45,14 @@ const QUEUE_SQL = (visits) => `
          ${TESTS_OPTIONAL_SQL("v")} AS tests_optional,
          cons.id AS consultation_id,
          rx.source AS rx_source,
-         (rx.id IS NOT NULL AND (rx.source <> 'visit' OR rxchg.last_change IS NULL OR rxchg.last_change <= rx.created_at))
+         (rx.id IS NOT NULL AND (rx.source <> 'visit'
+               OR ((rxchg.last_change IS NULL OR rxchg.last_change <= rx.created_at)
+                   AND ${PLAN_CHANGED_SINCE_RX_SQL("v", "rx")} IS NOT TRUE)))
            AS has_printable_rx,
          ${RX_NOTES_WAIT_COLUMNS("rx.source")},
-         (rx.id IS NOT NULL AND rx.source = 'visit' AND rxchg.last_change > rx.created_at) AS rx_stale,
+         (rx.id IS NOT NULL AND rx.source = 'visit'
+           AND (rxchg.last_change > rx.created_at
+                OR ${PLAN_CHANGED_SINCE_RX_SQL("v", "rx")})) AS rx_stale,
          meds.n AS medicine_count,
          ${EXPLAINED_SQL("v")} AS explained,
          ${AMENDED_AT_SQL("v")} AS amended_at,
@@ -68,7 +73,7 @@ const QUEUE_SQL = (visits) => `
        ORDER BY id DESC LIMIT 1
     ) cons ON TRUE
     LEFT JOIN LATERAL (
-      SELECT d.id, d.created_at, d.source FROM documents d
+      SELECT d.id, d.created_at, d.source, d.extracted_data FROM documents d
        WHERE d.patient_id = v.patient_id
          AND d.doc_type = 'prescription'
          AND (d.file_url IS NOT NULL OR d.storage_path IS NOT NULL)
@@ -218,7 +223,9 @@ export async function getRxPatient(visitId, db = pool) {
             cons.id AS consultation_id,
             rx.id AS document_id,
             rx.source AS rx_source,
-            (rx.id IS NOT NULL AND rx.source = 'visit' AND rxchg.last_change > rx.created_at) AS rx_stale,
+            (rx.id IS NOT NULL AND rx.source = 'visit'
+           AND (rxchg.last_change > rx.created_at
+                OR ${PLAN_CHANGED_SINCE_RX_SQL("v", "rx")})) AS rx_stale,
             ${RX_NOTES_WAIT_COLUMNS("rx.source")},
             ${labOnlyPredicate("v", "$2")} AS lab_only,
             ${EXPLAINED_SQL("v")} AS explained,
@@ -239,7 +246,7 @@ export async function getRxPatient(visitId, db = pool) {
           ORDER BY id DESC LIMIT 1
        ) cons ON TRUE
        LEFT JOIN LATERAL (
-         SELECT d.id, d.created_at, d.source FROM documents d
+         SELECT d.id, d.created_at, d.source, d.extracted_data FROM documents d
           WHERE d.patient_id = v.patient_id
             AND d.doc_type = 'prescription'
             AND (d.file_url IS NOT NULL OR d.storage_path IS NOT NULL)

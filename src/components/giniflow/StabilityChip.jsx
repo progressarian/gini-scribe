@@ -1,11 +1,15 @@
+import { CircleCheck, TriangleAlert } from "lucide-react";
+import Ico from "./Ico";
 import { STABILITY_RECENT_MONTHS } from "../../../shared/biomarkerClassify.js";
 
 const LABEL = {
-  unstable: "⚠ Unstable",
-  stable: "✓ Stable",
+  unstable: "Unstable",
+  stable: "Stable",
   first: "First visit",
   no_reports: "No recent reports",
 };
+
+const ICON = { unstable: TriangleAlert, stable: CircleCheck };
 
 const SUMMARY = {
   unstable: "A key report is off target, or reports are worse or mixed since last visit",
@@ -20,6 +24,7 @@ export default function StabilityChip({ stability, detail = false, className = "
   const title = [SUMMARY[stability.state], ...reasons].join("\n");
   return (
     <span className={`stab-chip stab-${stability.state} ${className}`.trim()} title={title}>
+      {ICON[stability.state] && <Ico as={ICON[stability.state]} size={11} />}
       {LABEL[stability.state]}
       {detail && reasons.length > 0 && <span className="stab-why"> · {reasons.join(", ")}</span>}
     </span>

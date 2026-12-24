@@ -419,11 +419,12 @@ async function finalizeSide(
       )
       .catch((e) => console.warn("[giniflow finalize] referral letters failed:", e?.message));
 
-    buildVisitPayloadFromDb(patientId, { appointmentId })
+    buildVisitPayloadFromDb(patientId, { appointmentId, visitId })
       .then((payload) => {
         if (!payload) return null;
         return savePrescriptionForVisit(patientId, payload, {
           appointmentId,
+          visitId,
           consultationId,
           source: "visit",
         });

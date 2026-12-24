@@ -21,6 +21,7 @@ import { appointmentAdvice } from "./giniflow/visitAdvice.js";
 import { appointmentRxText } from "./giniflow/visitRxText.js";
 import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
 import { appointmentOrderedTests } from "./giniflow/visitOrderedTests.js";
+import { consultKey } from "./giniflow/consultScope.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 import { refreshScribeCaseSheet } from "./caseSheet/scribeCaseSheet.js";
@@ -78,6 +79,30 @@ export async function rxDoctorForAppointment(appointmentId, pid) {
   return rxDoctorFor(appt?.doctor_name);
 }
 
+export async function rxDoctorForVisit(visitId, appointmentId, pid) {
+  if (!visitId) return rxDoctorForAppointment(appointmentId, pid);
+  const key = await consultKey(pool, visitId);
+  const consult = key.id
+    ? (
+        await pool.query(
+          `SELECT d.name, c.appointment_id
+             FROM giniflow_visit_consults c JOIN doctors d ON d.id = c.doctor_id
+            WHERE c.id = $1`,
+          [key.id],
+        )
+      ).rows[0]
+    : null;
+  if (consult && consult.appointment_id !== appointmentId) return rxDoctorFor(consult.name);
+  const booked = await rxDoctorForAppointment(appointmentId, pid);
+  if (booked) return booked;
+  const { rows } = await pool.query(
+    `SELECT d.name FROM giniflow_visits v JOIN doctors d ON d.id = v.assigned_doctor_id
+      WHERE v.id = $1`,
+    [visitId],
+  );
+  return rxDoctorFor(consult?.name || rows[0]?.name);
+}
+
 export async function todaysAppointmentId(pid) {
   const { rows } = await pool.query(
     `SELECT id FROM appointments
@@ -90,10 +115,17 @@ export async function todaysAppointmentId(pid) {
   return rows[0]?.id ?? null;
 }
 
-export async function withAppointmentRxContext(pid, givenAppointmentId, data) {
+export async function withAppointmentRxContext(
+  pid,
+  givenAppointmentId,
+  data,
+  { visitId = null } = {},
+) {
   const appointmentId = givenAppointmentId || (pid ? await todaysAppointmentId(pid) : null);
   const [doctor, workup] = await Promise.all([
-    rxDoctorForAppointment(appointmentId, pid),
+    visitId
+      ? rxDoctorForVisit(visitId, givenAppointmentId, pid)
+      : rxDoctorForAppointment(appointmentId, pid),
     appointmentId ? workupForPrint(appointmentId, pid) : null,
   ]);
   return { ...data, ...(doctor && { doctor }), workup };
@@ -103,6 +135,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
   const {
     source = "visit",
     appointmentId = null,
+    visitId = null,
     consultationId: consultationIdOverride = null,
     clientInitiated = false,
     overwrite = false,
@@ -111,7 +144,7 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
 
   if (!pid) throw new Error("savePrescriptionForVisit: missing patient id");
   refreshScribeCaseSheet(pid, appointmentId);
-  let data = await withAppointmentRxContext(pid, appointmentId, payload || {});
+  let data = await withAppointmentRxContext(pid, appointmentId, payload || {}, { visitId });
 
   let consultationId = consultationIdOverride;
   if (consultationId == null) {
@@ -306,8 +339,9 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
   };
 }
 
-export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
+export async function buildVisitPayloadFromDb(pid, { appointmentId, visitId } = {}) {
   if (!pid) return null;
+  const builtAt = new Date();
 
   const [
     patientR,
@@ -330,8 +364,10 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
       : pool.query(
           `SELECT id, doctor_name, appointment_date, post_visit_summary
              FROM appointments WHERE patient_id=$1
+              AND ($2::uuid IS NULL OR appointment_date =
+                    (SELECT visit_date FROM giniflow_visits WHERE id = $2::uuid))
             ORDER BY appointment_date DESC NULLS LAST, id DESC LIMIT 1`,
-          [pid],
+          [pid, visitId ?? null],
         ),
     pool.query(
       `SELECT m.*, c.con_name AS prescriber,
@@ -393,25 +429,27 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
 
   const patient = patientR.rows[0];
   if (!patient) return null;
-  const other = await otherConsultOf(pool, appointmentId);
+  const other = await otherConsultOf(pool, { visitId, appointmentId });
   if (other) {
     consultationsR.rows = consultationsR.rows.filter((c) => c.id !== other.consultation_id);
     followupApptR.rows = followupApptR.rows.filter((a) => a.id !== other.appointment_id);
   }
-  const chart = await chartForAppointment(appointmentId, activeMedsR.rows);
+  const chart = await chartForAppointment({ visitId, appointmentId }, activeMedsR.rows);
   const appt = apptR.rows[0] || null;
+  const floor = { visitId, appointmentId: appt?.id };
   const [complaints, history, advice, rxText, floorNextVisit, stationRxItems, floorTests] =
     await Promise.all([
       appointmentComplaints(pid, appt?.id),
-      appointmentHistory(appt?.id),
-      appointmentAdvice(appt?.id),
-      appointmentRxText(appt?.id),
-      appointmentNextVisit(appt?.id),
-      appointmentRxItems(appt?.id),
-      appointmentOrderedTests(appt?.id),
+      appointmentHistory(floor),
+      appointmentAdvice(floor),
+      appointmentRxText(floor),
+      appointmentNextVisit(floor),
+      appointmentRxItems(floor),
+      appointmentOrderedTests(floor),
     ]);
 
-  const doctor = (await rxDoctorFor(appt?.doctor_name)) || { name: "" };
+  const doctor = (await rxDoctorForVisit(visitId, appointmentId, pid)) ||
+    (await rxDoctorFor(appt?.doctor_name)) || { name: "" };
 
   // Lab history grouped by canonical name (mirrors GET /visit/:pid logic)
   const labHistory = {};
@@ -487,6 +525,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId } = {}) {
     );
 
   return {
+    builtAt,
     patient,
     doctor,
     rxDate:

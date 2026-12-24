@@ -9,8 +9,9 @@ import {
   healthrayFallback,
 } from "../healthray/notesRead.js";
 import { applyDraftMedicines } from "./draftRxMeds.js";
+import { PLAN_CHANGED_SINCE_RX_SQL } from "./rxFreshness.js";
 
-const RX_FOR_VISIT_SQL = `
+const rxForVisitSql = ({ only }) => `
   SELECT v.id AS visit_id, v.visit_date::text AS visit_date, v.current_status,
          v.appointment_id, v.editing_by,
          p.id AS patient_id, p.name, p.file_no,
@@ -18,6 +19,7 @@ const RX_FOR_VISIT_SQL = `
          d.id AS document_id, d.file_url, d.file_name, d.source AS doc_source,
          d.created_at AS rendered_at,
          meds.last_change,
+         ${PLAN_CHANGED_SINCE_RX_SQL("v", "d", only)} AS plan_changed,
          ${RX_NOTES_WAIT_COLUMNS("d.source")}
     FROM giniflow_visits v
     JOIN patients p ON p.id = v.patient_id
@@ -28,7 +30,8 @@ const RX_FOR_VISIT_SQL = `
        ORDER BY id DESC LIMIT 1
     ) cons ON TRUE
     LEFT JOIN LATERAL (
-      SELECT id, file_url, storage_path, file_name, source, created_at FROM documents dd
+      SELECT id, file_url, storage_path, file_name, source, created_at, extracted_data
+        FROM documents dd
        WHERE dd.patient_id = v.patient_id
          AND dd.doc_type = 'prescription'
          AND (dd.file_url IS NOT NULL OR dd.storage_path IS NOT NULL)
@@ -77,9 +80,8 @@ export async function assertDoctorChosen(visitId, db) {
 
 const isStale = (r) =>
   r.doc_source === "visit" &&
-  !!r.last_change &&
-  !!r.rendered_at &&
-  new Date(r.last_change) > new Date(r.rendered_at);
+  (!!r.plan_changed ||
+    (!!r.last_change && !!r.rendered_at && new Date(r.last_change) > new Date(r.rendered_at)));
 
 export function printStateOf(r) {
   const rxDraft = !r.consultation_id || r.editing_by != null;
@@ -96,7 +98,7 @@ export function printStateOf(r) {
 
 export async function rxForVisit(visitId, db) {
   const { key, consult } = await ownConsult(visitId, db);
-  const { rows } = await db.query(RX_FOR_VISIT_SQL, [visitId, ownConsultationId(consult)]);
+  const { rows } = await db.query(rxForVisitSql(key), [visitId, ownConsultationId(consult)]);
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
   return {
     ...rows[0],
@@ -127,7 +129,7 @@ export async function getPrintableRx(visitId, db = pool) {
       status: 409,
       reason: "stale",
       renderedAt: new Date(r.rendered_at).toISOString(),
-      changedAt: new Date(r.last_change).toISOString(),
+      changedAt: r.last_change ? new Date(r.last_change).toISOString() : null,
     });
   }
 
@@ -139,7 +141,10 @@ const rxFileName = (r, suffix = "") =>
 
 async function buildDraftRxFile(r, db) {
   const [payload, { rows: items }] = await Promise.all([
-    buildVisitPayloadFromDb(r.patient_id, { appointmentId: r.appointment_id }),
+    buildVisitPayloadFromDb(r.patient_id, {
+      appointmentId: r.appointment_id,
+      visitId: r.visit_id,
+    }),
     db.query(
       `SELECT * FROM giniflow_rx_items
         WHERE visit_id = $1${r.key.only()} ORDER BY sort_order, created_at`,
@@ -248,7 +253,7 @@ export async function regenerateRx(visitId, db = pool) {
     );
   }
 
-  const payload = await buildVisitPayloadFromDb(pid, { appointmentId });
+  const payload = await buildVisitPayloadFromDb(pid, { appointmentId, visitId });
   if (!payload) {
     throw Object.assign(new Error("Could not rebuild the prescription"), { status: 500 });
   }
@@ -256,6 +261,7 @@ export async function regenerateRx(visitId, db = pool) {
   const saved = await savePrescriptionForVisit(pid, payload, {
     source: "visit",
     appointmentId,
+    visitId,
     consultationId,
     clientInitiated: true,
     overwrite: true,

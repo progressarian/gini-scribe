@@ -103,7 +103,7 @@ try {
   // the rail's way out is the same one every station uses.
   check(
     "rail carries its controls",
-    ["Day report", "Time budgets", "← Stations"].every((t) => html.includes(t)),
+    ["Day report", "Time budgets", "Stations"].every((t) => html.includes(t)),
   );
   check("no raw 'undefined' leaked into the markup", !html.includes(">undefined<"));
   if (payload.bottleneck) check("bottleneck banner renders", html.includes("Bottleneck:"));

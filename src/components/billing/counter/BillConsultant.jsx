@@ -86,13 +86,18 @@ export default function BillConsultant({ bill, onBill }) {
         const changed = await changeToLabOnly.mutateAsync(bill.visit_id);
         toast(labOnlyNote("The visit", changed), "success", 6000);
       }
-      onBill(
-        await setConsultant.mutateAsync({
-          billId: bill.id,
-          visitId: bill.visit_id,
-          consultantId: Number(value),
-        }),
-      );
+      const changed = await setConsultant.mutateAsync({
+        billId: bill.id,
+        visitId: bill.visit_id,
+        consultantId: Number(value),
+      });
+      onBill(changed);
+      if (changed.visit_moved_to_chief)
+        toast(
+          `The visit moved to ${changed.consultant?.name || "this doctor"} — Chief Endocrinologist journey`,
+          "success",
+          6000,
+        );
       setPicked(null);
     } catch (err) {
       setError(errorOf(err, "The consultant could not be changed"));
