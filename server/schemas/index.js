@@ -1,6 +1,15 @@
 import { RX_COLOR_PATTERN, RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../shared/rxLetterhead.js";
 import { DEFAULT_RX_SECTION_ORDER } from "../../shared/rxSections.js";
 import { isValidRefNo, normalizeRefNo, REF_NO_HINT } from "../../shared/patientRefNo.js";
+import {
+  BLOCKED_OPTIONS,
+  DIAGNOSIS_MAX,
+  MAX_FILTER_AGE,
+  NOT_SEEN_OPTIONS,
+  PATIENT_SORTS,
+  SEX_OPTIONS,
+  VISIT_COUNT_OPTIONS,
+} from "../../shared/patientListFilters.js";
 import { z } from "zod";
 import { registrationConsentsSchema } from "./privacy.js";
 import {
@@ -186,6 +195,26 @@ export const patientHealthrayFetchSchema = z.object({
     .string()
     .trim()
     .regex(/^P_\d+$/i, "Enter a HealthRay UHID such as P_34080."),
+});
+
+const filterAge = z.coerce.number().int().min(0).max(MAX_FILTER_AGE).optional();
+const filterDate = z.iso.date("Enter a valid date").optional();
+const filterChoice = (options) => z.enum(options.map((option) => option.value)).optional();
+
+export const patientListQuerySchema = z.looseObject({
+  sort: filterChoice(PATIENT_SORTS),
+  sex: filterChoice(SEX_OPTIONS),
+  age_min: filterAge,
+  age_max: filterAge,
+  scheme: z.string().trim().max(50).optional(),
+  diagnosis: z.string().trim().max(DIAGNOSIS_MAX).optional(),
+  visits: filterChoice(VISIT_COUNT_OPTIONS),
+  not_seen: filterChoice(NOT_SEEN_OPTIONS),
+  visited_from: filterDate,
+  visited_to: filterDate,
+  registered_from: filterDate,
+  registered_to: filterDate,
+  blocked: filterChoice(BLOCKED_OPTIONS),
 });
 
 export const patientCreateSchema = z
@@ -2253,49 +2282,56 @@ const workupExamEntry = (item) => {
   });
 };
 
-export const newPatientWorkupSaveSchema = z.object({
-  appointment_id: z.coerce.number().int().positive("Open the patient from today's appointment"),
-  allergy: z
-    .strictObject({
-      status: z.enum(ALLERGY_STATES, { message: "Choose whether the patient has allergies" }),
-      note: workupNote.nullish(),
-    })
-    .nullish(),
-  expected_updated_at: z.string().max(40).nullish(),
-  correction: z.boolean().optional(),
-  history: z
-    .strictObject({
-      ...Object.fromEntries(HISTORY_TEXT_FIELDS.map((f) => [f.id, workupText.nullish()])),
-      ...Object.fromEntries(
-        HISTORY_YES_NO_FIELDS.map((f) => [
-          f.id,
-          z
-            .strictObject({ answer: z.enum(YES_NO).nullish(), note: workupNote.nullish() })
-            .nullish(),
-        ]),
-      ),
-    })
-    .default({}),
-  exam: z
-    .strictObject(
-      Object.fromEntries(
-        EXAM_REGIONS.map((region) => [
-          region.id,
-          z
-            .strictObject(
-              Object.fromEntries(
-                region.items.map((item) => [item.id, workupExamEntry(item).nullish()]),
-              ),
-            )
-            .nullish(),
-        ]),
-      ),
-    )
-    .default({}),
-});
+export const newPatientWorkupSaveSchema = z
+  .object({
+    appointment_id: z.coerce.number().int().positive().nullish(),
+    visit_id: z.string().uuid().nullish(),
+    allergy: z
+      .strictObject({
+        status: z.enum(ALLERGY_STATES, { message: "Choose whether the patient has allergies" }),
+        note: workupNote.nullish(),
+      })
+      .nullish(),
+    expected_updated_at: z.string().max(40).nullish(),
+    correction: z.boolean().optional(),
+    history: z
+      .strictObject({
+        ...Object.fromEntries(HISTORY_TEXT_FIELDS.map((f) => [f.id, workupText.nullish()])),
+        ...Object.fromEntries(
+          HISTORY_YES_NO_FIELDS.map((f) => [
+            f.id,
+            z
+              .strictObject({ answer: z.enum(YES_NO).nullish(), note: workupNote.nullish() })
+              .nullish(),
+          ]),
+        ),
+      })
+      .default({}),
+    exam: z
+      .strictObject(
+        Object.fromEntries(
+          EXAM_REGIONS.map((region) => [
+            region.id,
+            z
+              .strictObject(
+                Object.fromEntries(
+                  region.items.map((item) => [item.id, workupExamEntry(item).nullish()]),
+                ),
+              )
+              .nullish(),
+          ]),
+        ),
+      )
+      .default({}),
+  })
+  .refine((body) => body.appointment_id || body.visit_id, {
+    message: "Open the patient from today's visit",
+    path: ["visit_id"],
+  });
 
 export const newPatientWorkupQuerySchema = z.object({
   appointment_id: z.coerce.number().int().positive().optional(),
+  visit_id: z.string().uuid().optional(),
 });
 
 const labStamp = z.string().min(1, "Reload the page and try again");

@@ -42,11 +42,12 @@ export const qk = {
     ],
     labCount: (patientId) => ["visit", String(patientId), "lab-count"],
     notes: (patientId) => ["visit", String(patientId), "notes"],
-    workup: (patientId, appointmentId) => [
+    workup: (patientId, appointmentId, visitId) => [
       "visit",
       String(patientId),
       "workup",
       appointmentId ? String(appointmentId) : null,
+      visitId ? String(visitId) : null,
     ],
   },
   companion: {

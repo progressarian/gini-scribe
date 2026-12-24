@@ -9,8 +9,12 @@ import { isPatientBlocked } from "../services/patientBlockGuard.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { encryptAadhaar, decryptAadhaar, decryptAadhaarFull } from "../utils/aadhaarCrypt.js";
 import { carrySchemeToUpcoming, isKnownScheme } from "../services/patientSchemes.js";
-import { validate } from "../middleware/validate.js";
-import { patientCreateSchema, patientHealthrayFetchSchema } from "../schemas/index.js";
+import { validate, validateQuery } from "../middleware/validate.js";
+import {
+  patientCreateSchema,
+  patientHealthrayFetchSchema,
+  patientListQuerySchema,
+} from "../schemas/index.js";
 import { fetchHealthrayPatientByUhid } from "../services/healthray/patientImport.js";
 import { correctReferralSource, recordReferralSource } from "../crm/registration.js";
 import { recordConsents } from "../services/compliance/consents.js";
@@ -23,9 +27,9 @@ import {
   sealIdentity,
 } from "../services/patients/identity.js";
 import { requireDoctor, requireCapability } from "../middleware/auth.js";
-import { CAPABILITIES as CAP } from "../../shared/permissions.js";
+import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js";
 import { patientDirectory } from "../services/patientDirectory.js";
-import { patientSearchCondition } from "../services/patientSearch.js";
+import { listPatients } from "../services/patientList.js";
 import {
   findRefNoClash,
   isRefNoUniqueViolation,
@@ -40,7 +44,6 @@ import {
   convertGeniePatientById,
 } from "../services/genieImport.js";
 import { propagateToAllRows } from "./patientAuth.js";
-import { resolveStaffFilter, consultationStaffSql } from "../services/staffFilter.js";
 import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
 // Outbound Genie sync removed (2026-05-01): patients live in exactly one DB
@@ -51,81 +54,16 @@ import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 const router = Router();
 
 // List patients with search/filter (paginated)
-router.get("/patients", async (req, res) => {
+router.get("/patients", validateQuery(patientListQuerySchema), async (req, res) => {
   try {
-    const { q, doctor, period } = req.query;
-    const staff = await resolveStaffFilter(req.query.doctor_id);
+    if (req.query.blocked && !hasCapability(req.doctor?.role, CAP.ADMIN)) {
+      return res
+        .status(403)
+        .json({ error: "Only an administrator can filter by blocked patients." });
+    }
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 30));
-    const offset = (page - 1) * limit;
-
-    const baseSelect = `SELECT p.*,
-      (SELECT COUNT(*) FROM consultations c WHERE c.patient_id=p.id) as visit_count,
-      (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id=p.id) as last_visit,
-      (SELECT string_agg(DISTINCT d.label, ', ' ORDER BY d.label) FROM diagnoses d WHERE d.patient_id=p.id AND d.is_active=true) as diagnosis_labels,
-      (SELECT con_name FROM consultations c WHERE c.patient_id=p.id ORDER BY visit_date DESC LIMIT 1) as last_doctor
-      FROM patients p`;
-    const baseCount = `SELECT COUNT(*) FROM patients p`;
-
-    const conditions = [];
-    const params = [];
-    let idx = 1;
-    const search = await patientSearchCondition(q, idx);
-    if (search) {
-      conditions.push(search.sql);
-      params.push(...search.params);
-      idx += search.params.length;
-    }
-    if (staff) {
-      conditions.push(
-        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND ${consultationStaffSql(staff, "c", `$${idx}`, `$${idx + 1}`)})`,
-      );
-      params.push(staff.id, staff.names);
-      idx += 2;
-    } else if (doctor) {
-      conditions.push(
-        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND (
-          c.con_name ILIKE $${idx} OR c.mo_name ILIKE $${idx}
-          OR c.con_name IN (SELECT short_name FROM doctors WHERE name ILIKE $${idx})
-          OR c.mo_name IN (SELECT short_name FROM doctors WHERE name ILIKE $${idx})
-        ))`,
-      );
-      params.push(`%${doctor}%`);
-      idx++;
-    }
-    if (period === "today") {
-      conditions.push(
-        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND c.visit_date::date = CURRENT_DATE)`,
-      );
-    } else if (period === "week") {
-      conditions.push(
-        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND c.visit_date >= CURRENT_DATE - INTERVAL '7 days')`,
-      );
-    } else if (period === "month") {
-      conditions.push(
-        `EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id=p.id AND c.visit_date >= CURRENT_DATE - INTERVAL '30 days')`,
-      );
-    }
-    const where = conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
-    const orderBy = ` ORDER BY (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id=p.id) DESC NULLS LAST`;
-
-    const [countResult, dataResult] = await Promise.all([
-      pool.query(`${baseCount}${where}`, params),
-      pool.query(`${baseSelect}${where}${orderBy} LIMIT $${idx} OFFSET $${idx + 1}`, [
-        ...params,
-        limit,
-        offset,
-      ]),
-    ]);
-
-    const total = parseInt(countResult.rows[0].count);
-    res.json({
-      data: dataResult.rows,
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    });
+    res.json(await listPatients(req.query, { page, limit }));
   } catch (e) {
     handleError(res, e, "Patient");
   }

@@ -632,6 +632,7 @@ export default function DoctorConsultPage() {
           <VisitNewPatientWorkup
             patientId={consult.patientId}
             appointmentId={consult.appointmentId}
+            visitId={visitId}
             mode="auto"
             variant="station"
           />

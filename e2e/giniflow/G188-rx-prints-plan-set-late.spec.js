@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../helpers/db.mjs";
+import { apiAs } from "../helpers/auth.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
@@ -242,5 +243,19 @@ test.describe.serial("G188 the prescription prints the next visit and tests set 
       [made.patient],
     );
     expect(await stateOf(made.visit)).toMatchObject({ rxStale: false, canPrint: true });
+  });
+
+  test("12. an old browser tab that sends a null body still reaches the re-issue", async () => {
+    const made = await extraVisit(ids, "NullBody", { healthray: false });
+    const api = await apiAs("admin");
+    for (const data of ["null", "{}"]) {
+      const response = await api.post(`/api/giniflow/stations/rx/${made.visit}/reissue`, {
+        headers: { "content-type": "application/json" },
+        data: Buffer.from(data),
+      });
+      expect(response.status()).toBe(409);
+      expect(await response.json()).toMatchObject({ reason: "not_finalized" });
+    }
+    await api.dispose();
   });
 });

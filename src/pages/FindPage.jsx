@@ -11,8 +11,13 @@ import useAuthStore from "../stores/authStore.js";
 import usePatientStore from "../stores/patientStore.js";
 import useVisitStore from "../stores/visitStore.js";
 import useUiStore, { toast } from "../stores/uiStore.js";
-import Shimmer from "../components/Shimmer.jsx";
 import Dropdown from "../components/ui/Dropdown.jsx";
+import {
+  ActivePatientFilters,
+  PatientFilterButton,
+  PatientSort,
+} from "../components/patient/PatientListFilters.jsx";
+import { EMPTY_PATIENT_FILTERS } from "../../shared/patientListFilters.js";
 import api from "../services/api.js";
 import {
   useDayAvailability,
@@ -53,15 +58,6 @@ export default function FindPage() {
   };
   const { loadPatientDB } = usePatientStore();
   const {
-    todayAppointments,
-    todayApptLoading,
-    todayApptPage,
-    todayApptTotalPages,
-    todayApptTotal,
-    todayApptLoadingMore,
-    setTodayApptDoctorId,
-    fetchTodayAppointments,
-    loadMoreAppointments,
     showQuickBook,
     setShowQuickBook,
     quickBookPatient,
@@ -74,7 +70,9 @@ export default function FindPage() {
     searchQuery,
     searchPeriod,
     searchDoctor,
-    searchDoctorsList,
+    searchFilters,
+    searchSort,
+    searchFailed,
     searchStats,
     dbPatients,
     searchLoading,
@@ -83,10 +81,8 @@ export default function FindPage() {
     searchTotal,
     searchLoadingMore,
     debouncedSearch,
-    searchPatientsDB,
+    applySearch,
     loadMorePatients,
-    setSearchPeriod,
-    setSearchDoctor,
     initFind,
   } = useUiStore();
 
@@ -115,11 +111,8 @@ export default function FindPage() {
 
   // Fetch data on mount
   useEffect(() => {
-    setTodayApptDoctorId(useUiStore.getState().searchDoctor);
     initFind();
-    fetchTodayAppointments();
-    return () => setTodayApptDoctorId("");
-  }, [initFind, fetchTodayAppointments, setTodayApptDoctorId]);
+  }, [initFind]);
 
   useEffect(() => {
     if (!doctorsList.length) fetchDoctorsList();
@@ -168,17 +161,12 @@ export default function FindPage() {
     return () => observer.disconnect();
   }, [handleObserver]);
 
-  const onFilterPeriod = (val) => {
-    setSearchPeriod(val);
-    searchPatientsDB(searchQuery, val, searchDoctor);
-  };
+  const clearFilters = () =>
+    applySearch({ searchPeriod: "", searchDoctor: "", searchFilters: EMPTY_PATIENT_FILTERS });
 
-  const onFilterDoctor = (val) => {
-    setSearchDoctor(val);
-    searchPatientsDB(searchQuery, searchPeriod, val);
-    setTodayApptDoctorId(val);
-    fetchTodayAppointments();
-  };
+  const isFiltered = Boolean(
+    searchPeriod || searchDoctor || Object.values(searchFilters).some(Boolean),
+  );
 
   const searchedUhid = /^P_\d+$/i.test((searchQuery || "").trim())
     ? searchQuery.trim().toUpperCase()
@@ -187,13 +175,21 @@ export default function FindPage() {
   const autoFetched = useRef(new Set());
   useEffect(() => {
     if (!searchedUhid || !canFetchFromHealthray || searchLoading || dbPatients.length) return;
+    if (isFiltered || searchFailed) return;
     if (autoFetched.current.has(searchedUhid)) return;
     const timer = setTimeout(() => {
       autoFetched.current.add(searchedUhid);
       fetchFromHealthray();
     }, 1500);
     return () => clearTimeout(timer);
-  }, [searchedUhid, canFetchFromHealthray, searchLoading, dbPatients.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    searchedUhid,
+    canFetchFromHealthray,
+    searchLoading,
+    dbPatients.length,
+    isFiltered,
+    searchFailed,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchFromHealthray = async () => {
     setHrFetch({ busy: true, error: "", uhid: searchedUhid });
@@ -201,29 +197,13 @@ export default function FindPage() {
       const { data } = await api.post("/api/patients/healthray-fetch", { uhid: searchedUhid });
       setHrFetch({ busy: false, error: "", uhid: "" });
       toast(`${data.patient?.name || searchedUhid} added from HealthRay`, "success");
-      setSearchPeriod("");
-      setSearchDoctor("");
-      setTodayApptDoctorId("");
-      searchPatientsDB(searchQuery, "", "");
+      clearFilters();
     } catch (e) {
       setHrFetch({
         busy: false,
         uhid: searchedUhid,
         error: e?.response?.data?.error || "Could not fetch the patient from HealthRay. Try again.",
       });
-    }
-  };
-
-  const fmtTime = (slot) => {
-    if (!slot) return "—";
-    try {
-      return new Date(`2000-01-01T${slot}`).toLocaleTimeString("en-IN", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
-    } catch {
-      return slot;
     }
   };
 
@@ -287,7 +267,7 @@ export default function FindPage() {
         <span className="find__search-icon">🔍</span>
         <input
           value={searchQuery}
-          onChange={(e) => debouncedSearch(e.target.value, searchPeriod, searchDoctor)}
+          onChange={(e) => debouncedSearch(e.target.value)}
           placeholder="Search by name, phone, or file number..."
           className="find__search-input"
           autoFocus
@@ -304,20 +284,33 @@ export default function FindPage() {
         ].map((f) => (
           <button
             key={f.val}
-            onClick={() => onFilterPeriod(f.val)}
+            onClick={() => applySearch({ searchPeriod: f.val })}
+            aria-pressed={searchPeriod === f.val}
             className={`find__filter-btn ${searchPeriod === f.val ? "find__filter-btn--active" : ""}`}
           >
             {f.label}
           </button>
         ))}
+        <PatientFilterButton
+          filters={searchFilters}
+          canFilterBlocked={canBlock}
+          onChange={(next) => applySearch({ searchFilters: next })}
+        />
         <Dropdown
           value={searchDoctor}
           options={staffOptions}
-          onChange={onFilterDoctor}
+          onChange={(val) => applySearch({ searchDoctor: val })}
           ariaLabel="Filter by staff member"
           className="find__doctor-select"
         />
+        <PatientSort value={searchSort} onChange={(val) => applySearch({ searchSort: val })} />
       </div>
+
+      <ActivePatientFilters
+        filters={searchFilters}
+        onChange={(next) => applySearch({ searchFilters: next })}
+        onClearAll={clearFilters}
+      />
 
       {/* Quick Book Form */}
       {showQuickBook && (
@@ -516,7 +509,7 @@ export default function FindPage() {
                     time_slot: bookForm.tm || null,
                     visit_type: bookForm.ty || "OPD",
                   });
-                  fetchTodayAppointments();
+                  toast("Appointment booked", "success");
                   setShowQuickBook(false);
                   setQuickBookPatient({ name: "", file_no: "", phone: "" });
                 } catch (e) {
@@ -537,162 +530,6 @@ export default function FindPage() {
               Book
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Today's Appointments */}
-      {!searchQuery && (
-        <div style={{ marginBottom: 12 }}>
-          <div className="find__appts-header">
-            <div className="find__appts-title">Today's Appointments ({todayApptTotal})</div>
-            <button onClick={fetchTodayAppointments} className="find__appts-refresh">
-              ↻
-            </button>
-          </div>
-          {todayApptLoading ? (
-            <div style={{ padding: 12, background: "white", borderRadius: "0 0 8px 8px" }}>
-              <Shimmer type="list" count={4} />
-            </div>
-          ) : todayAppointments.length === 0 ? (
-            <div
-              style={{
-                padding: 20,
-                textAlign: "center",
-                color: "#64748b",
-                fontSize: 12,
-                background: "white",
-                borderRadius: "0 0 8px 8px",
-              }}
-            >
-              No appointments booked for today
-            </div>
-          ) : (
-            <div
-              style={{
-                background: "white",
-                border: "1px solid #f1f5f9",
-                borderRadius: "0 0 8px 8px",
-              }}
-            >
-              {todayAppointments.map((a) => {
-                const st = a.status || "scheduled";
-                const isCompleted = st === "completed";
-                const isInProgress = st === "in-progress";
-                const isCancelled = st === "cancelled";
-                const isNoShow = st === "no_show";
-                const isDone = isCompleted || isInProgress;
-                const statusColor = isCompleted
-                  ? "#059669"
-                  : isInProgress
-                    ? "#d97706"
-                    : isCancelled
-                      ? "#dc2626"
-                      : isNoShow
-                        ? "#6b7280"
-                        : "#2563eb";
-                const statusBg = isCompleted
-                  ? "#f0fdf4"
-                  : isInProgress
-                    ? "#fffbeb"
-                    : isCancelled
-                      ? "#fef2f2"
-                      : isNoShow
-                        ? "#f3f4f6"
-                        : "#eff6ff";
-                const statusLabel = isCompleted
-                  ? "Done"
-                  : isInProgress
-                    ? "In Progress"
-                    : isCancelled
-                      ? "Cancelled"
-                      : isNoShow
-                        ? "No Show"
-                        : "Scheduled";
-                return (
-                  <div
-                    key={a.id}
-                    className={`find__appt ${isDone ? "find__appt--done" : ""}`}
-                    onClick={() => {
-                      if (a.patient_id) {
-                        loadPatientDB({
-                          id: a.patient_id,
-                          name: a.patient_name,
-                          phone: a.phone,
-                          file_no: a.file_no,
-                          age: a.age,
-                          sex: a.sex,
-                        });
-                        navigate("/dashboard");
-                      }
-                    }}
-                  >
-                    <div>
-                      <div className="find__appt-time">{fmtTime(a.time_slot)}</div>
-                      <div className="find__appt-type">{a.visit_type || "OPD"}</div>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div className="find__appt-name">
-                        {a.patient_name || "Unknown"}
-                        {a.age ? ` (${a.age}Y/${(a.sex || "?").charAt(0)})` : ""}
-                      </div>
-                      <div className="find__appt-detail">
-                        {a.file_no ? `#${a.file_no}` : ""}
-                        {a.file_no && a.doctor_name ? " · " : ""}
-                        {a.doctor_name || ""}
-                      </div>
-                    </div>
-                    {isDone || isCancelled || isNoShow ? (
-                      <span
-                        className="find__appt-status"
-                        style={{ background: statusBg, color: statusColor }}
-                      >
-                        {statusLabel}
-                      </span>
-                    ) : (
-                      <div className="find__appt-action-btns">
-                        <button
-                          className="find__appt-check"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            api
-                              .put(`/api/appointments/${a.id}`, { status: "completed" })
-                              .then(() => fetchTodayAppointments());
-                          }}
-                        >
-                          ✓
-                        </button>
-                        <button
-                          className="find__appt-cancel"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            api
-                              .put(`/api/appointments/${a.id}`, { status: "cancelled" })
-                              .then(() => fetchTodayAppointments());
-                          }}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {todayApptPage < todayApptTotalPages && (
-                <div style={{ textAlign: "center", padding: 8, borderTop: "1px solid #f1f5f9" }}>
-                  <button
-                    onClick={loadMoreAppointments}
-                    disabled={todayApptLoadingMore}
-                    className="find__load-more-btn"
-                    style={{ width: "100%", fontSize: 11 }}
-                  >
-                    {todayApptLoadingMore
-                      ? "Loading..."
-                      : `Load More (${todayAppointments.length} of ${todayApptTotal})`}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
 
@@ -749,14 +586,31 @@ export default function FindPage() {
             </div>
           ))}
         </div>
+      ) : searchFailed ? (
+        <div className="find__empty" role="alert">
+          <div className="find__empty-text">Unable to load patients</div>
+          <button type="button" className="find__book-btn" onClick={() => applySearch({})}>
+            Try again
+          </button>
+        </div>
       ) : dbPatients.length === 0 ? (
         <div className="find__empty">
           <div className="find__empty-icon">🔍</div>
           <div className="find__empty-text">
-            {searchQuery ? "No patients found" : "Search or use filters above"}
+            {isFiltered
+              ? "No patients match these filters"
+              : searchQuery
+                ? "No patients found"
+                : "Search or use filters above"}
           </div>
-          <div className="find__empty-hint">Try name, phone number, or file number</div>
-          {searchedUhid && canFetchFromHealthray && (
+          {isFiltered ? (
+            <button type="button" className="find__book-btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          ) : (
+            <div className="find__empty-hint">Try name, phone number, or file number</div>
+          )}
+          {searchedUhid && canFetchFromHealthray && !isFiltered && (
             <div className="find__hr-fetch">
               <div className="find__empty-hint" role="status">
                 {hrFetch.busy
@@ -794,7 +648,7 @@ export default function FindPage() {
                 <div className="find__patient-name-row">
                   <span className="find__patient-name">{r.name}</span>
                   <span className="find__patient-age">
-                    {r.age}Y/{r.sex?.charAt(0)}
+                    {r.current_age ?? r.age ?? "—"}Y/{r.sex?.charAt(0) || "—"}
                   </span>
                   {r.file_no && <span className="find__patient-fileno">{r.file_no}</span>}
                   <BlockedBadge block={blocks[r.id]} size="sm" />
