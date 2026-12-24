@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COLLECTION_KINDS } from "../../shared/billingVocab.js";
 import { cleanDate, INT_MAX } from "../services/billing/common.js";
 import { CODE_MAX, FILTER_LABELS, PERIODS } from "../services/billing/reportsFilters.js";
 import { DASHBOARD_PERIODS } from "../services/billing/dashboardPeriods.js";
@@ -84,5 +85,25 @@ export const staffDashboardQuerySchema = z.strictObject({
   to: optional(day),
   staff: optional(id),
 });
+
+export const shiftCollectionsQuerySchema = z.strictObject({
+  from: optional(day),
+  to: optional(day),
+  staff: optional(id),
+  q: optional(z.string().trim().max(100)),
+  kind: optional(
+    z.enum(COLLECTION_KINDS, { message: `must be one of: ${COLLECTION_KINDS.join(", ")}` }),
+  ),
+  page: optional(id),
+});
+
+export const SHIFT_COLLECTIONS_LABELS = {
+  from: "From",
+  to: "To",
+  staff: "Receptionist",
+  q: "Search",
+  kind: "Method",
+  page: "Page",
+};
 
 export const STAFF_DASHBOARD_LABELS = { from: "From", to: "To", staff: "Staff" };

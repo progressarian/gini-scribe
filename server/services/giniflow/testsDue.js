@@ -124,6 +124,7 @@ async function lastResults(db, visits, tests) {
        JOIN lab_results r
          ON r.patient_id = vv.patient_id
         AND COALESCE(r.canonical_name, r.test_name) = w.name
+        AND (r.result IS NOT NULL OR NULLIF(BTRIM(r.result_text), '') IS NOT NULL)
         AND r.test_date <= vv.visit_date
       GROUP BY vv.id, w.key`,
     [visitsJson(visits), JSON.stringify(wanted)],

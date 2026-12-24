@@ -20,6 +20,8 @@ export const PAYMENT_MODES = ["cash", "card", "upi"];
 export const TAKE_MODES = [...PAYMENT_MODES, NEFT_MODE];
 export const NEW_TAKE_MODES = PAYMENT_MODES;
 export const DRAWER_MODE = "cash";
+export const TALLY_MODES = ["card", "upi"];
+export const COUNTED_MODES = [DRAWER_MODE, ...TALLY_MODES];
 
 export const NOTE_MAX = 500;
 const LIST_LIMIT = 200;
@@ -145,10 +147,16 @@ export async function shiftHoldingPayment(client, payment) {
   return rows[0]?.id ?? null;
 }
 
+const PHARMACY_NET = TALLY_MODES.map(
+  (mode) =>
+    `COALESCE(SUM(CASE WHEN pp.direction = 'in' THEN pp.amount ELSE -pp.amount END)
+               FILTER (WHERE pp.mode = '${mode}'), 0) AS pharmacy_${mode}_net`,
+).join(",\n             ");
+
 export const SHIFT_SQL = `
   SELECT s.id, s.user_id, s.opened_at, s.closed_at, s.opening_cash, s.expected_cash,
          s.counted_cash, s.difference, s.note, s.updated_by, s.handover, s.denominations,
-         s.not_counted,
+         s.not_counted, s.expected_card, s.counted_card, s.expected_upi, s.counted_upi,
          u.name AS user_name, u.short_name AS user_short_name,
          ${TOTAL_COLUMNS},
          t.payment_count, t.bill_count, t.refund_count, t.credit_note_count,
@@ -156,7 +164,7 @@ export const SHIFT_SQL = `
          hr.healthray_collected, hr.healthray_refunded, hr.prepaid_collected,
          hr.healthray_cash_in, hr.healthray_cash_out,
          ph.pharmacy_collected, ph.pharmacy_refunded, ph.pharmacy_cash_in, ph.pharmacy_cash_out,
-         ph.pharmacy_count
+         ph.pharmacy_count, ${TALLY_MODES.map((mode) => `ph.pharmacy_${mode}_net`).join(", ")}
     FROM cash_shifts s
     LEFT JOIN doctors u ON u.id = s.user_id
     LEFT JOIN LATERAL (
@@ -195,7 +203,8 @@ export const SHIFT_SQL = `
                AS pharmacy_cash_in,
              COALESCE(SUM(pp.amount) FILTER (WHERE pp.direction = 'out' AND pp.mode = '${DRAWER_MODE}'), 0)
                AS pharmacy_cash_out,
-             COUNT(*) FILTER (WHERE pp.direction = 'in') AS pharmacy_count
+             COUNT(*) FILTER (WHERE pp.direction = 'in') AS pharmacy_count,
+             ${PHARMACY_NET}
         FROM pharmacy_payments pp
        WHERE pp.shift_id = s.id
     ) ph ON TRUE`;
@@ -212,6 +221,24 @@ function flowOf(row, flow) {
 
 const drawerOf = (openingCash, collected, refunded) =>
   (paise(openingCash) + paise(collected[DRAWER_MODE]) - paise(refunded[DRAWER_MODE])) / 100;
+
+const liveTally = (row, mode) =>
+  (paise(row[`${mode}_collected`]) -
+    paise(row[`${mode}_refunded`]) +
+    paise(row[`pharmacy_${mode}_net`])) /
+  100;
+
+function tallyOf(row, mode) {
+  const stored = row[`expected_${mode}`];
+  const expected = stored === null || stored === undefined ? liveTally(row, mode) : money(stored);
+  const raw = row[`counted_${mode}`];
+  const counted = raw === null || raw === undefined ? null : money(raw);
+  return {
+    expected,
+    counted,
+    difference: counted === null ? null : (paise(counted) - paise(expected)) / 100,
+  };
+}
 
 export function shape(row) {
   if (!row) return null;
@@ -261,6 +288,7 @@ export function shape(row) {
       : money(row.expected_cash),
     counted_cash: row.counted_cash === null ? null : money(row.counted_cash),
     difference: row.difference === null ? null : money(row.difference),
+    tally: Object.fromEntries(TALLY_MODES.map((mode) => [mode, tallyOf(row, mode)])),
     note: row.note ?? null,
     closed_by: isOpen ? null : (row.updated_by ?? null),
     not_counted: Boolean(row.not_counted),
@@ -439,6 +467,11 @@ async function expectedCashFor(client, id) {
   return expected;
 }
 
+async function liveTallies(client, shiftId) {
+  const { rows } = await client.query(`${SHIFT_SQL} WHERE s.id = $1`, [shiftId]);
+  return Object.fromEntries(TALLY_MODES.map((mode) => [mode, liveTally(rows[0], mode)]));
+}
+
 export async function refreshClosedDrawer(client, shiftId, ctx) {
   const { rows } = await client.query(
     `SELECT closed_at, counted_cash FROM cash_shifts WHERE id = $1 FOR UPDATE`,
@@ -447,14 +480,20 @@ export async function refreshClosedDrawer(client, shiftId, ctx) {
   if (!rows[0]?.closed_at) return null;
   const before = await readShift(client, shiftId);
   const expected = await expectedCashFor(client, shiftId);
+  const tallies = await liveTallies(client, shiftId);
   await client.query(
-    `UPDATE cash_shifts SET expected_cash = $2, difference = $3, updated_at = NOW(), updated_by = $4
+    `UPDATE cash_shifts
+        SET expected_cash = $2, difference = $3, updated_at = NOW(), updated_by = $4,
+            expected_card = CASE WHEN expected_card IS NULL THEN NULL ELSE $5::numeric END,
+            expected_upi = CASE WHEN expected_upi IS NULL THEN NULL ELSE $6::numeric END
       WHERE id = $1`,
     [
       shiftId,
       expected,
       rows[0].counted_cash === null ? null : money(Number(rows[0].counted_cash) - expected),
       ctx?.actorId ?? null,
+      tallies.card,
+      tallies.upi,
     ],
   );
   const shift = await readShift(client, shiftId);
@@ -563,6 +602,10 @@ export async function closeShift(id, input = {}, ctx, db = pool) {
       `The note count comes to ₹${(denominations.total / 100).toFixed(2)}, but the counted cash is ₹${Number(countedCash).toFixed(2)} — correct one of them`,
     );
   }
+  const countedOf = (value, label) =>
+    notCounted || value === undefined || value === null ? null : cleanMoney(value, label);
+  const countedCard = countedOf(input.counted_card, "The card total");
+  const countedUpi = countedOf(input.counted_upi, "The UPI total");
   const note = cleanNote(input.note);
   return inTransaction(async (client) => {
     const { rows } = await client.query(
@@ -580,12 +623,22 @@ export async function closeShift(id, input = {}, ctx, db = pool) {
     }
     const before = await readShift(client, shiftId);
     const expected = await expectedCashFor(client, shiftId);
+    const tallies = await liveTallies(client, shiftId);
     const handover = await handoverOf(client, shiftId, current.now);
+    const tallySnapshot = (expectedAmount, counted) => ({
+      expected: paise(expectedAmount),
+      counted: counted === null ? null : paise(counted),
+      difference: counted === null ? null : paise(counted) - paise(expectedAmount),
+    });
     const snapshot = {
       ...handover,
       expected_cash: paise(expected),
       counted_cash: countedCash === null ? null : paise(countedCash),
       difference: countedCash === null ? null : paise(countedCash) - paise(expected),
+      tally: {
+        card: tallySnapshot(tallies.card, countedCard),
+        upi: tallySnapshot(tallies.upi, countedUpi),
+      },
       not_counted: notCounted,
       closed_by: actorId,
       closed_by_owner: actorId === current.user_id,
@@ -600,6 +653,10 @@ export async function closeShift(id, input = {}, ctx, db = pool) {
               not_counted = $7,
               handover = $9,
               denominations = $10,
+              expected_card = $11,
+              counted_card = $12,
+              expected_upi = $13,
+              counted_upi = $14,
               updated_at = NOW(),
               updated_by = $6
         WHERE id = $1`,
@@ -614,6 +671,10 @@ export async function closeShift(id, input = {}, ctx, db = pool) {
         current.now,
         snapshot,
         denominations,
+        tallies.card,
+        countedCard,
+        tallies.upi,
+        countedUpi,
       ],
     );
     const shift = await readShift(client, shiftId);

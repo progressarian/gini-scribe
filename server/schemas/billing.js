@@ -1449,6 +1449,8 @@ const denominations = z
 
 export const billingShiftCloseSchema = deskObject({
   counted_cash: z.union([money, z.null()]).optional(),
+  counted_card: z.union([money, z.null()]).optional(),
+  counted_upi: z.union([money, z.null()]).optional(),
   denominations,
   note: z.union([shiftNote, z.null()]).optional(),
 }).refine(
@@ -1458,6 +1460,8 @@ export const billingShiftCloseSchema = deskObject({
 
 export const billingShiftAdminCloseSchema = deskObject({
   counted_cash: z.union([money, z.null()]).optional(),
+  counted_card: z.union([money, z.null()]).optional(),
+  counted_upi: z.union([money, z.null()]).optional(),
   denominations,
   not_counted: z.boolean().optional(),
   note: z.union([shiftNote, z.null()]).optional(),
@@ -1685,6 +1689,8 @@ export const BILLING_DESK_LABELS = {
   amount: "The amount taken",
   reference: "Reference",
   counted_cash: "Counted cash",
+  counted_card: "Card total",
+  counted_upi: "UPI total",
   denominations: "Note count",
   not_counted: "Not counted",
   opening_cash: "Opening cash",

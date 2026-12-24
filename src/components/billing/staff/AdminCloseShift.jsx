@@ -3,15 +3,51 @@ import ConfirmModal from "../../ui/ConfirmModal";
 import { useAdminCloseShift } from "../../../queries/hooks/useStaffDashboard";
 import { errorOf } from "../format";
 import { money } from "../dashboard/dashboardText";
-import { cashPaise, cashTyped, countedProblem, countedWarning } from "./staffText";
+import { cashPaise, cashTyped, countedProblem, countedWarning, gapText } from "./staffText";
 
 const NOTE_MAX = 280;
+
+const TALLIES = [
+  { mode: "card", label: "Card machine total" },
+  { mode: "upi", label: "UPI app total" },
+];
+
+function TallyField({ label, expected, value, onChange, disabled }) {
+  const id = useId();
+  const problem = value ? countedProblem(value) : null;
+  return (
+    <div className="fset__field sd-close__field">
+      <label htmlFor={id}>{label} (optional)</label>
+      <input
+        id={id}
+        className="jb-assign"
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        disabled={disabled}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={`${id}-msg`}
+        onChange={(e) => onChange(cashTyped(e.target.value))}
+      />
+      <span id={`${id}-msg`} className="sd-field-msg">
+        {problem ? (
+          <span className="sd-field-msg--error">{problem}</span>
+        ) : value ? (
+          gapText(cashPaise(value) - expected, money)
+        ) : (
+          `Expected ${money(expected)}`
+        )}
+      </span>
+    </div>
+  );
+}
 
 export default function AdminCloseShift({ shift }) {
   const close = useAdminCloseShift();
   const countedId = useId();
   const noteId = useId();
   const [counted, setCounted] = useState("");
+  const [tallies, setTallies] = useState({ card: "", upi: "" });
   const [notCounted, setNotCounted] = useState(false);
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState({});
@@ -24,7 +60,9 @@ export default function AdminCloseShift({ shift }) {
   const noteError = notCounted && !note.trim() ? "Say why the cash isn't being counted." : null;
   const warning =
     notCounted || countedError ? null : countedWarning(countedPaise, shift.expected_cash);
-  const ready = !countedError && !noteError;
+  const tallyError =
+    !notCounted && Object.values(tallies).some((value) => value && countedProblem(value));
+  const ready = !countedError && !noteError && !tallyError;
   const show = (field) => touched[field] || touched.submit;
 
   const submit = async () => {
@@ -32,7 +70,16 @@ export default function AdminCloseShift({ shift }) {
     try {
       await close.mutateAsync({
         id: shift.id,
-        ...(notCounted ? { not_counted: true } : { counted_cash: counted.trim() }),
+        ...(notCounted
+          ? { not_counted: true }
+          : {
+              counted_cash: counted.trim(),
+              ...Object.fromEntries(
+                Object.entries(tallies)
+                  .filter(([, value]) => value)
+                  .map(([mode, value]) => [`counted_${mode}`, value]),
+              ),
+            }),
         note: note.trim() || null,
       });
       setConfirming(false);
@@ -85,6 +132,16 @@ export default function AdminCloseShift({ shift }) {
             ) : null}
           </span>
         </div>
+        {TALLIES.map(({ mode, label }) => (
+          <TallyField
+            key={mode}
+            label={label}
+            expected={shift.tally[mode].expected}
+            value={tallies[mode]}
+            disabled={notCounted}
+            onChange={(value) => setTallies((was) => ({ ...was, [mode]: value }))}
+          />
+        ))}
         <label className="sd-close__check">
           <input
             type="checkbox"

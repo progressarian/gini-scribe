@@ -22,7 +22,8 @@ The capability gates stay as they are (`doctorGate`, `moGate`), so no
 A test is **due** for a patient when all of these are true:
 
 1. The patient **has done it before**: there is at least one earlier record (see
-   Evidence). A patient with no record of the test is **never** prompted.
+   Evidence). A patient with no record of the test is **never** prompted. A record
+   from another hospital counts, so a visit 1 patient who brings one is prompted.
 2. The **latest** record is older than the interval:
 
    | Test   | Interval  | Floor machine id | Document `doc_type` |
@@ -51,7 +52,8 @@ That keeps one source for server and client.
 **Recorded first.** "Last done" is the newest of these records:
 
 - **Result**: `lab_results` rows named `ABI Left/Right` and `VPT Left/Right`
-  (`resultNames` in `shared/testsDue.js`), dated by `test_date`. These are
+  (`resultNames` in `shared/testsDue.js`), dated by `test_date`. A row with no
+  value does not count. These are
   parsed from HealthRay notes and go back to Oct 2022 (about 1,120 patients for
   each test, counted 4 Nov 2026). Fundus and Echo have no results.
 - **Floor**: `giniflow_lab_order_tests` reported on an earlier visit, matched by

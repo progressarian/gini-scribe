@@ -1,0 +1,119 @@
+.gf .cx-list,
+.gf .cx-tests {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf .cx-list {
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+}
+.gf .grp-lbl + div > .cx-list {
+  margin-top: 12px;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.gf .grp-lbl + div > .cx-list .cx-group {
+  padding-inline: 0;
+}
+.gf .grp-lbl + div > .cx-list .cx-group:last-child {
+  padding-bottom: 0;
+}
+.gf .cx-group {
+  padding: 12px 16px;
+}
+.gf .cx-group + .cx-group {
+  border-top: 1px solid var(--bd);
+}
+.gf .cx-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.gf .cx-group__who,
+.gf .cx-group__why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.gf .cx-group__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gf .cx-group__reason {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.gf .cx-group__meta {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf .cx-tests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.gf .cx-test {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--r);
+  background: var(--bg);
+}
+.gf .cx-test.is-restored {
+  background: var(--grn-l);
+}
+.gf .cx-test__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gf .cx-test__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gf .cx-test__price,
+.gf .cx-test__note,
+.gf .cx-test__restored {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf .cx-test__price {
+  font-variant-numeric: tabular-nums;
+}
+.gf .cx-test__restored {
+  color: var(--grn);
+}
+.gf .cx-test .st-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  font-size: 12px;
+}
+.gf .cx-test .st-btn:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+.gf .cx-panel .cx-count {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink3);
+  white-space: nowrap;
+}

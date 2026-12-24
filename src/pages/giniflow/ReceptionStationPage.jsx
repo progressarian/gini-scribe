@@ -125,6 +125,7 @@ import {
 } from "../../../shared/directConsult.js";
 import { labOnlyJourney, labOnlyKeepsStep, withProcedure } from "../../../shared/labOnly.js";
 import { homeStillNeeded } from "../../../shared/homeCollectors.js";
+import VisitTypeChange from "../../components/giniflow/reception/VisitTypeChange";
 import LabSiteControl from "../../components/giniflow/LabSiteControl";
 import ConsultChoiceControl from "../../components/giniflow/ConsultChoiceControl";
 import ConsultTypePicker from "../../components/giniflow/ConsultTypePicker";
@@ -1046,7 +1047,7 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
 const proceduresText = (services) =>
   `${services.count} procedure${services.count === 1 ? "" : "s"} · ₹${rupeesFromPaise(services.total)}`;
 
-function JourneyPanel({ arrival, onClose }) {
+function JourneyPanel({ arrival, onClose, onNote }) {
   const { data, isLoading } = useJourney(arrival.visitId);
   const { data: timeline } = useGiniflowTimeline(arrival.visitId);
   const step = useJourneyStep();
@@ -1106,6 +1107,9 @@ function JourneyPanel({ arrival, onClose }) {
                 <FloorStops stops={floorSteps} timeOf={clock} />
               </PaneSection>
             )}
+            {editing && canEdit && (
+              <VisitTypeChange arrival={arrival} journey={data} onNote={onNote} />
+            )}
             {steps.length > 0 && (
               <PaneSection
                 title="Planned stops"
@@ -1144,8 +1148,9 @@ function JourneyPanel({ arrival, onClose }) {
                       }
                     />
                     <p className="rec-jr-hint">
-                      A new step goes after the last finished one. Tests paid on a bill are added by
-                      themselves. A test added here raises an order for the payment desk.
+                      A new step goes after the last finished one. Steps already done or in progress
+                      can't be removed. Tests paid on a bill are added by themselves. A test added
+                      here raises an order for the payment desk.
                     </p>
                   </>
                 )}
@@ -2013,7 +2018,13 @@ export function ArrivalsTab({
         )}
       </div>
 
-      {journeyFor && <JourneyPanel arrival={journeyFor} onClose={() => setJourneyFor(null)} />}
+      {journeyFor && (
+        <JourneyPanel
+          arrival={everyone.find((a) => a.visitId === journeyFor.visitId) || journeyFor}
+          onClose={() => setJourneyFor(null)}
+          onNote={onNote}
+        />
+      )}
       {proceduresFor && (
         <ProceduresPanel arrival={proceduresFor} onClose={() => setProceduresFor(null)} />
       )}

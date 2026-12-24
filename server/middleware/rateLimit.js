@@ -12,7 +12,7 @@ export const loginLimiter = rateLimit({
 });
 
 export const pinAccountLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 60 * 1000,
   max: 5,
   keyGenerator: (req) => `pin_${String(req.body?.doctor_id ?? "unknown")}`,
   standardHeaders: true,
@@ -20,7 +20,7 @@ export const pinAccountLimiter = rateLimit({
   skipSuccessfulRequests: true,
   validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
   message: {
-    error: "Too many wrong PIN attempts for this account. Please try again after 15 minutes.",
+    error: "Too many wrong PIN attempts for this account. Please try again after 1 minute.",
   },
 });
 

@@ -1,0 +1,252 @@
+import { test, expect } from "@playwright/test";
+import { one, query } from "../../helpers/db.mjs";
+import { tokensFor } from "../../helpers/auth.mjs";
+import { USERS } from "../../fixtures/data.mjs";
+import { assertTestDatabase } from "../../setup/guard.mjs";
+import { API_URL } from "../../setup/testEnv.mjs";
+import { desk, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
+import {
+  admin,
+  db,
+  draftWith,
+  dropShifts,
+  finalBill,
+  openDeskShift,
+  prepareCategory,
+  refundApproved,
+} from "../phase4b/p4b-refunds.mjs";
+
+if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
+const payments = await import("../../../server/services/billing/payments.js");
+const deposits = await import("../../../server/services/billing/deposits.js");
+const shifts = await import("../../../server/services/billing/cashShifts.js");
+const board = await import("../../../server/services/billing/staffDashboard.js");
+const { correctPaymentMode } =
+  await import("../../../server/services/billing/paymentCorrection.js");
+const { shiftCollections } = await import("../../../server/services/billing/shiftCollections.js");
+
+const tag = newTag();
+const ME = USERS.reception.id;
+let ids;
+let shift;
+let before;
+const made = {};
+
+const view = (extra = {}, ctx = desk) =>
+  shiftCollections({ from: ids.day, to: ids.day, ...extra }, ctx, db, { today: ids.day });
+
+const rowFor = async (patientId, extra) =>
+  (await view(extra)).patients.rows.find((row) => row.patient_id === patientId);
+
+const get = async (query, role) =>
+  fetch(`${API_URL}/api/billing/shifts/collections${query}`, {
+    headers: { authorization: `Bearer ${(await tokensFor(role)).access}` },
+  });
+
+test.describe.serial("SD-04 shift collections", () => {
+  test.beforeAll(async () => {
+    ids = await setUp(tag);
+    await prepareCategory(ids);
+    before = await view();
+    shift = await openDeskShift(1000);
+  });
+
+  test.afterAll(async () => {
+    await query(`DELETE FROM pharmacy_payments WHERE receipt_no LIKE $1`, [`PH-${tag}%`]);
+    await tearDown(ids);
+    await dropShifts();
+  });
+
+  test("1. a split payment is one patient row with each method in its own column", async () => {
+    const { bill } = await draftWith(ids, "ScSplit", [{ item: ids.brace }]);
+    const total = bill.totals.payable / 100;
+    await payments.takePayments(
+      bill.id,
+      {
+        version: bill.version,
+        payments: [
+          { mode: "cash", amount: 100 },
+          { mode: "card", amount: 50, reference: `CARD-${tag}` },
+          { mode: "upi", amount: total - 150, reference: `UPI-${tag}`, upi_app: "icici" },
+        ],
+      },
+      desk,
+      db,
+    );
+    made.split = bill;
+    const row = await rowFor(bill.patient_id);
+    expect(row.cash).toBe(10000);
+    expect(row.card).toBe(5000);
+    expect(row.upi).toBe(bill.totals.payable - 15000);
+    expect(row.net).toBe(bill.totals.payable);
+    expect(row.receipts).toHaveLength(3);
+    expect(row.bills).toHaveLength(1);
+    expect(row.bills[0].payable).toBe(bill.totals.payable);
+    expect(row.bills[0].due).toBe(0);
+    expect(row.bills[0].items.map((item) => item.name)).toContain(bill.lines[0].bill_name);
+  });
+
+  test("2. a refund is taken off the net and shown on its own", async () => {
+    const { bill } = await finalBill(ids, "ScRefund", [{ item: ids.brace }], {
+      pay: (draft) => [{ mode: "cash", amount: draft.totals.payable / 100 }],
+    });
+    const note = (await refundApproved(bill.id, "whole")).credit_note;
+    made.refunded = note.totals.payable;
+    await payments.payOut(
+      note.id,
+      { version: note.version, payments: [{ mode: "cash", amount: made.refunded / 100 }] },
+      desk,
+      db,
+    );
+    expect(made.refunded).toBeGreaterThan(0);
+    const row = await rowFor(bill.patient_id);
+    expect(row.cash).toBe(bill.totals.payable);
+    expect(row.refunded).toBe(made.refunded);
+    expect(row.net).toBe(bill.totals.payable - made.refunded);
+  });
+
+  test("3. a voided deposit is listed but not counted, and deposit money used is not new money", async () => {
+    const { bill } = await draftWith(ids, "ScDeposit", [{ item: ids.brace }]);
+    const patient = bill.patient_id;
+    await deposits.receiveDeposit(patient, { mode: "cash", amount: 5000 }, desk, db);
+    await deposits.receiveDeposit(
+      patient,
+      { mode: "card", amount: 300, reference: `DEP-${tag}` },
+      desk,
+      db,
+    );
+    const entry = (await deposits.getDeposit(patient, db, desk)).entries[0];
+    await deposits.voidDeposit(entry.id, { reason: "Entered twice by mistake" }, admin, db);
+    await payments.takePayments(
+      bill.id,
+      { version: bill.version, payments: [{ mode: "deposit", amount: bill.totals.payable / 100 }] },
+      desk,
+      db,
+    );
+    const row = await rowFor(patient);
+    expect(row.cash).toBe(500000);
+    expect(row.card).toBe(0);
+    expect(row.net).toBe(500000);
+    expect(row.from_deposit).toBe(bill.totals.payable);
+    expect(row.receipts.filter((receipt) => receipt.voided)).toHaveLength(1);
+    const voided = await view({ kind: "voided" });
+    expect(voided.patients.rows.map((r) => r.patient_id)).toContain(patient);
+  });
+
+  test("4. pharmacy money taken on the shift counts in the list and in the expected card total", async () => {
+    const cardBefore = (await shifts.getShift(shift.id, db)).tally.card.expected;
+    await query(
+      `INSERT INTO pharmacy_payments (patient_id, mode, amount, reference, receipt_no, received_by, shift_id)
+       VALUES ($1, 'card', 70, 'PHCARD', $2, $3, $4)`,
+      [made.split.patient_id, `PH-${tag}`, ME, shift.id],
+    );
+    const row = await rowFor(made.split.patient_id);
+    expect(row.card).toBe(12000);
+    expect(row.has_pharmacy).toBe(true);
+    const after = (await shifts.getShift(shift.id, db)).tally.card.expected;
+    expect(after - cardBefore).toBe(70);
+  });
+
+  test("5. totals equal the staff dashboard plus pharmacy, and stay put while searching", async () => {
+    const data = await view();
+    const staff = await board.staffDashboard({ from: ids.day, to: ids.day, staff: ME }, db, {
+      today: ids.day,
+    });
+    const pharmacy = await one(
+      `SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS net
+         FROM pharmacy_payments WHERE received_by = $1 AND mode <> 'deposit'
+          AND (received_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date`,
+      [ME, ids.day],
+    );
+    const outside = (staff.total.money.healthray ?? 0) + (staff.total.money.prepaid ?? 0);
+    expect(data.total.net).toBe(
+      staff.total.collected - outside + Math.round(Number(pharmacy.net) * 100),
+    );
+    expect(data.patients.totals.net).toBe(data.total.net);
+    expect(data.total.net).toBeGreaterThan(before.total.net);
+
+    const found = await view({ q: `CARD-${tag}` });
+    expect(found.patients.rows.map((row) => row.patient_id)).toEqual([made.split.patient_id]);
+    expect(found.patients.totals.net).toBe(made.split.totals.payable + 7000);
+    expect(found.total.net).toBe(data.total.net);
+    expect((await view({ q: "%_nobody_%" })).patients.total).toBe(0);
+  });
+
+  test("6. a day starts and ends at midnight in India", async () => {
+    await query(
+      `INSERT INTO pharmacy_payments (patient_id, mode, amount, receipt_no, received_by, received_at)
+       VALUES ($1, 'cash', 11, $2, $4, '2026-01-05T18:29:59Z'), ($1, 'cash', 13, $3, $4, '2026-01-05T18:30:00Z')`,
+      [made.split.patient_id, `PH-${tag}-A`, `PH-${tag}-B`, ME],
+    );
+    const fifth = await view({ from: "2026-01-05", to: "2026-01-05" });
+    const sixth = await view({ from: "2026-01-06", to: "2026-01-06" });
+    const both = await view({ from: "2026-01-05", to: "2026-01-06" });
+    expect(fifth.total.net).toBe(1100);
+    expect(sixth.total.net).toBe(1300);
+    expect(both.patients.rows.map((row) => row.day)).toEqual(["2026-01-06", "2026-01-05"]);
+  });
+
+  test("7. closing saves card and UPI differences, and a later correction moves them", async () => {
+    const open = await shifts.getShift(shift.id, db);
+    const closed = await shifts.closeShift(
+      shift.id,
+      {
+        counted_cash: open.expected_cash,
+        counted_card: open.tally.card.expected,
+        counted_upi: open.tally.upi.expected - 20,
+      },
+      desk,
+      db,
+    );
+    expect(closed.tally.card.difference).toBe(0);
+    expect(closed.tally.upi.difference).toBe(-20);
+    expect(closed.handover.tally.upi.difference).toBe(-2000);
+
+    const paid = await one(
+      `SELECT id, amount FROM payments WHERE bill_id = $1 AND mode = 'card' AND direction = 'in'`,
+      [made.split.id],
+    );
+    await correctPaymentMode(
+      paid.id,
+      { mode: "upi", reference: `FIX-${tag}`, upi_app: "icici", reason: "Paid by UPI, not card" },
+      admin,
+      db,
+    );
+    const fixed = await shifts.getShift(shift.id, db);
+    expect(fixed.tally.card.difference).toBe(50);
+    expect(fixed.tally.upi.difference).toBe(-70);
+    expect(fixed.expected_cash).toBe(closed.expected_cash);
+    expect(fixed.handover.tally.card.difference).toBe(0);
+  });
+
+  test("8. a shift closed without card and UPI counts reads as not matched", async () => {
+    const next = await openDeskShift(0);
+    const closed = await shifts.closeShift(next.id, { counted_cash: 0 }, desk, db);
+    expect(closed.tally).toEqual({
+      card: { expected: 0, counted: null, difference: null },
+      upi: { expected: 0, counted: null, difference: null },
+    });
+  });
+
+  test("9. reception sees only its own login; admin sees everyone or one person", async () => {
+    const own = await get(`?from=${ids.day}&to=${ids.day}`, "reception");
+    expect(own.status).toBe(200);
+    const mine = await own.json();
+    expect(mine.sees_all).toBe(false);
+    expect(mine.filters.staff).toBe(ME);
+    expect(mine.staff_choices).toEqual([]);
+    expect(mine.by_staff).toEqual([]);
+
+    expect((await get(`?staff=${USERS.admin.id}`, "reception")).status).toBe(403);
+    expect((await get(`?staff=${ME}`, "reception")).status).toBe(200);
+    expect((await get(`?from=2026-02-31`, "reception")).status).toBe(400);
+    expect((await get("", "auditor")).status).toBe(403);
+
+    const all = await (await get(`?from=${ids.day}&to=${ids.day}`, "admin")).json();
+    expect(all.sees_all).toBe(true);
+    expect(all.by_staff.map((person) => person.id)).toContain(ME);
+    expect(all.by_staff.reduce((sum, person) => sum + person.net, 0)).toBe(all.total.net);
+    const one = await (await get(`?from=${ids.day}&to=${ids.day}&staff=${ME}`, "admin")).json();
+    expect(one.total.net).toBe(mine.total.net);
+  });
+});

@@ -16,13 +16,13 @@ import {
   getJourney,
   ensurePlan,
   addStep,
-  removeStep,
   reorderSteps,
   setStepStatus,
   insertLabStepsForOrder,
   syncLabStepsFromLab,
   trackByToken,
 } from "../services/giniflow/journey.js";
+import { removeStep } from "../services/giniflow/journeyEdit.js";
 import { advanceStatus } from "../services/giniflow/statusEngine.js";
 import { clearPayment } from "../services/giniflow/receptionStation.js";
 import { getVitalsQueue } from "../services/giniflow/vitalsStation.js";

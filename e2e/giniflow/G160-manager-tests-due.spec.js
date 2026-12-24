@@ -45,11 +45,20 @@ test.describe.serial("G160 flow manager: patients with yearly tests due", () => 
       healthray: false,
     });
     await addReport(made.online, "vpt", 14);
+
+    made.noRecord = await extraVisit(ids, "NoRecord", { healthray: false });
+    await query(
+      `INSERT INTO lab_results (patient_id, test_date, test_name, canonical_name, source)
+       VALUES ($1, ($2::date - INTERVAL '14 months')::date, 'ABI Left', 'ABI Left', 'scribe')`,
+      [made.noRecord.patient, ids.day],
+    );
+    await setStatus(made.noRecord, "checked_in");
   });
 
   test.afterAll(async () => {
     for (const visit of Object.values(made)) {
       await query(`DELETE FROM documents WHERE patient_id = $1`, [visit.patient]);
+      await query(`DELETE FROM lab_results WHERE patient_id = $1`, [visit.patient]);
     }
     await tearDown(ids);
   });
@@ -94,6 +103,7 @@ test.describe.serial("G160 flow manager: patients with yearly tests due", () => 
     await expect(panel).not.toContainText(`P4 DueNoShow ${tag}`);
     await expect(panel).not.toContainText(`P4 DoneRecently ${tag}`);
     await expect(panel).not.toContainText(`P4 DueOnline ${tag}`);
+    await expect(panel).not.toContainText(`P4 NoRecord ${tag}`);
     await page.screenshot({ path: "e2e/.artifacts/G160-tests-due-drawer.png" });
 
     await panel.getByRole("button", { name: "Close" }).click();

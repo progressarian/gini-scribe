@@ -11,7 +11,7 @@ import { count, money } from "../../components/billing/dashboard/dashboardText";
 import CashBadge from "../../components/billing/staff/CashBadge";
 import AdminCloseShift from "../../components/billing/staff/AdminCloseShift";
 import SlipDialog from "../../components/billing/staff/SlipDialog";
-import { Handover, OtherMoney } from "../../components/billing/staff/ShiftSummary";
+import { CardUpiMatch, Handover, OtherMoney } from "../../components/billing/staff/ShiftSummary";
 import {
   ACTIVITY_LABEL,
   clock,
@@ -496,6 +496,7 @@ export default function StaffShiftPage() {
             </h2>
           </div>
           <Handover shift={shift} />
+          <CardUpiMatch shift={shift} />
         </section>
         <section className="flow-card bdash-card" aria-labelledby="sd-other">
           <div className="fset__cardhead">

@@ -6,7 +6,6 @@ import { pollInterval } from "./giniflowPolling";
 const DESK = "/api/billing";
 
 const DUES = billingKeys.dues().slice(0, -1);
-const SHIFTS_MINE = billingKeys.myShifts().slice(0, -1);
 const COUNTER_PATIENTS = ["giniflow", "reception", "billing-counter"];
 const REFUND_BOARD = ["billing", "refund-board"];
 const REFUND_BOARD_POLL_MS = 20 * 1000;
@@ -649,7 +648,6 @@ export function useCorrectPaymentMode() {
       queryClient.invalidateQueries({ queryKey: billingKeys.billPayments(variables?.billId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitBills(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() });
-      queryClient.invalidateQueries({ queryKey: SHIFTS_MINE });
     },
   });
 }
@@ -676,10 +674,17 @@ export function usePatientDues(patientId) {
   });
 }
 
-export function useMyShifts(filters) {
+const COLLECTIONS_REFRESH_MS = 60 * 1000;
+
+export function useShiftCollections(filters, { enabled = true } = {}) {
+  const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
   return useQuery({
-    queryKey: billingKeys.myShifts(filters),
-    queryFn: () => read(`${DESK}/shifts/mine`, filters),
+    queryKey: [...billingKeys.currentShift(), "collections", params],
+    queryFn: () => read(`${DESK}/shifts/collections`, params),
+    enabled,
+    placeholderData: (previous) => previous,
+    refetchInterval: COLLECTIONS_REFRESH_MS,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -695,11 +700,7 @@ function useShiftMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() }),
-        queryClient.invalidateQueries({ queryKey: SHIFTS_MINE }),
-      ]),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() }),
   });
 }
 

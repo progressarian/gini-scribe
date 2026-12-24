@@ -113,6 +113,11 @@ import { duesToday } from "../services/billing/dues.js";
 import { refundBoard } from "../services/billing/refundBoard.js";
 import * as shifts from "../services/billing/cashShifts.js";
 import { shiftHandover } from "../services/billing/staffDashboard.js";
+import { shiftCollections } from "../services/billing/shiftCollections.js";
+import {
+  SHIFT_COLLECTIONS_LABELS,
+  shiftCollectionsQuerySchema,
+} from "../schemas/billingReports.js";
 import * as requests from "../services/billing/billingRequests.js";
 import {
   consultationSuggestion,
@@ -960,6 +965,13 @@ router.post(
   desk,
   validate(billingShiftSkipCloseSchema, BILLING_DESK_LABELS),
   run("Carry on without closing the shift", 200, (req) => shifts.skipEarlierClose(ctx(req))),
+);
+
+router.get(
+  `${BASE}/shifts/collections`,
+  desk,
+  validateQuery(shiftCollectionsQuerySchema, SHIFT_COLLECTIONS_LABELS),
+  run("Shift collections", 200, (req) => shiftCollections(req.query, ctx(req))),
 );
 
 router.get(

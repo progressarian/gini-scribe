@@ -237,7 +237,7 @@ const REPORTED_STATUS_SQL = LAB_RUNGS.filter((r) => r.key === "reported")
   .map((v) => `'${v}'`)
   .join(", ");
 
-const HR_LAB_EVIDENCE_SQL = `
+export const HR_LAB_EVIDENCE_SQL = `
   (SELECT count(*)::int FROM lab_cases lc
     WHERE lc.case_date = v.visit_date
       AND (lc.patient_id = v.patient_id
@@ -405,7 +405,7 @@ export async function getJourney(visitId, db = pool) {
     visitId,
   ]);
   const { rows: visitRows } = await db.query(
-    `SELECT current_status FROM giniflow_visits WHERE id = $1`,
+    `SELECT current_status, visit_type_id FROM giniflow_visits WHERE id = $1`,
     [visitId],
   );
   const visitStatus = visitRows[0]?.current_status || null;
@@ -428,6 +428,7 @@ export async function getJourney(visitId, db = pool) {
     visitId,
     steps,
     visitStatus,
+    visitTypeId: visitRows[0]?.visit_type_id || null,
     // A visit that ended is a record, not a worklist: nothing left in it is
     // still somebody's to do.
     finished: isTerminalStatus(visitStatus) || ABANDONED.includes(visitStatus),
@@ -441,7 +442,7 @@ export async function getJourney(visitId, db = pool) {
 
 // ── Writing one ────────────────────────────────────────────────────────────
 
-const insertSteps = async (client, visitId, steps) => {
+export const insertSteps = async (client, visitId, steps) => {
   const { rows } = await client.query(
     `SELECT COALESCE(max(step_order), 0)::int AS last FROM giniflow_visit_steps WHERE visit_id = $1`,
     [visitId],
@@ -809,7 +810,7 @@ export async function checkInWithJourney(visitId, choices, db = pool) {
   }
 }
 
-const notAllowed = (status, message) => Object.assign(new Error(message), { status });
+export const notAllowed = (status, message) => Object.assign(new Error(message), { status });
 
 export async function arriveForAppointmentIn(
   client,
@@ -1093,6 +1094,29 @@ export async function checkInIn(
   return { alreadyHere, alreadyPlanned, raised };
 }
 
+export async function planForType(db, visit, visitTypeId, { keepChoice = null } = {}) {
+  const machines = await getMachines(db);
+  const bill = await storedBill(visit.patient_id, visit.visit_date, db);
+  const billed = stepsAllowedByBill(
+    (await defaultPlan(visitTypeId, db)).filter((s) => s.included),
+    bill,
+    machines,
+  );
+  const chiefStep = visit.direct_consult ? false : await consultantChiefStep(db, visit.id);
+  const online = await isOnlineType(db, visitTypeId);
+  const choice =
+    keepChoice && chiefStep === true
+      ? keepChoice
+      : chiefStep === true && !online
+        ? chiefConsultChoice(await bookedWithOtherDoctors(db, visit.id))
+        : onlineConsultChoice(chiefStep);
+  const routed =
+    chiefStep === true || online
+      ? billed.filter((s) => keepsForChoice(s, choice))
+      : withoutChief(billed);
+  return { plan: visit.echo_referral ? echoFirst(routed, machines) : routed, bill, machines };
+}
+
 export async function ensurePlan(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id, v.visit_type_id, v.current_status, v.patient_id, v.visit_date,
@@ -1136,27 +1160,11 @@ export async function ensurePlan(visitId, db = pool) {
     ));
   if (!visitTypeId) return { seeded: false };
 
-  const machines = await getMachines(db);
-  const bill = await storedBill(visit.patient_id, visit.visit_date, db);
-  const billed = stepsAllowedByBill(
-    (await defaultPlan(visitTypeId, db)).filter((s) => s.included),
-    bill,
-    machines,
-  );
-  const chiefStep = visit.direct_consult ? false : await consultantChiefStep(db, visitId);
-  const online = await isOnlineType(db, visitTypeId);
-  const choice =
-    chiefStep === true && !online
-      ? chiefConsultChoice(await bookedWithOtherDoctors(db, visitId))
-      : onlineConsultChoice(chiefStep);
-  const routed =
-    chiefStep === true || online
-      ? billed.filter((s) => keepsForChoice(s, choice))
-      : withoutChief(billed);
+  const { plan: typePlan, bill, machines } = await planForType(db, visit, visitTypeId);
   const plan = await withBilledProcedure(
     db,
     visitId,
-    await labOnlyPlan(db, visitId, visit.echo_referral ? echoFirst(routed, machines) : routed),
+    await labOnlyPlan(db, visitId, typePlan),
     bill,
     machines,
   );
@@ -1201,7 +1209,7 @@ export async function ensurePlan(visitId, db = pool) {
   }
 }
 
-const ABANDONED = ["cancelled", "no_show"];
+export const ABANDONED = ["cancelled", "no_show"];
 async function evidencedStatuses(client, visitId, statuses) {
   const { rows } = await client.query(
     `SELECT DISTINCT status FROM giniflow_visit_events
@@ -1892,7 +1900,7 @@ async function reachedOnFloor(client, visitId, { chainStatus, currentStatus, pla
   };
 }
 
-async function hasLiveOrder(client, visitId, machine) {
+export async function hasLiveOrder(client, visitId, machine) {
   const { rows } = await client.query(
     `SELECT 1 FROM giniflow_lab_orders o
       WHERE o.visit_id = $1 AND o.kind = $2 AND o.urgency = 'today'
@@ -1906,7 +1914,7 @@ async function hasLiveOrder(client, visitId, machine) {
   return rows.length > 0;
 }
 
-async function orderAddedTest(client, visitId, step, { actorId, actorRole }) {
+export async function orderAddedTest(client, visitId, step, { actorId, actorRole }) {
   await orderPaidLabTests(visitId, { actorId, role: actorRole }, client);
   const machine = machineFor(await getMachines(client), step.catalogId);
   if (machine && (await hasLiveOrder(client, visitId, machine))) return;
@@ -1992,28 +2000,6 @@ export async function addStep(
   return getJourney(visitId, db);
 }
 
-export async function removeStep(stepId, db = pool) {
-  const { rows: found } = await db.query(
-    `SELECT visit_id, step_catalog_id, step_name FROM giniflow_visit_steps WHERE id = $1`,
-    [stepId],
-  );
-  const catalogId = found[0]?.step_catalog_id;
-  const machine = catalogId ? machineFor(await getMachines(db), catalogId) : null;
-  if (
-    (machine || catalogId === "blood_sample") &&
-    (await hasLiveOrder(db, found[0].visit_id, machine))
-  )
-    throw notAllowed(
-      409,
-      `${found[0].step_name} has a test order — cancel the order before removing this step`,
-    );
-  const { rows } = await db.query(
-    `DELETE FROM giniflow_visit_steps WHERE id = $1 RETURNING visit_id`,
-    [stepId],
-  );
-  if (!rows.length) throw Object.assign(new Error("Step not found"), { status: 404 });
-  return getJourney(rows[0].visit_id, db);
-}
 export async function reorderSteps(visitId, stepIds, db = pool) {
   const client = await db.connect();
   try {

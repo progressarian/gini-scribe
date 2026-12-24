@@ -38,8 +38,8 @@ const STAFF_COLUMN = `CASE
     ELSE m.mode END`;
 
 const dayOf = (column) => `(${column} AT TIME ZONE '${IST}')::date`;
-const startOf = (bind) => `(${bind}::date::timestamp AT TIME ZONE '${IST}')`;
-const endOf = (bind) => `((${bind}::date + 1)::timestamp AT TIME ZONE '${IST}')`;
+export const startOf = (bind) => `(${bind}::date::timestamp AT TIME ZONE '${IST}')`;
+export const endOf = (bind) => `((${bind}::date + 1)::timestamp AT TIME ZONE '${IST}')`;
 
 function cleanStaff(value) {
   if (value === undefined || value === null || value === "") return null;
@@ -171,7 +171,7 @@ async function hourFacts(filters, db) {
   }));
 }
 
-async function shiftRows(filters, db) {
+export async function shiftRows(filters, db) {
   const { params, staff } = scoped(filters, "s.user_id");
   params.push(SHIFT_LIST_MAX);
   const { rows } = await db.query(
@@ -313,6 +313,16 @@ export function shiftInPaise(shift, today) {
     expected_cash: paise(shift.expected_cash),
     counted_cash: toPaise(shift.counted_cash),
     difference: toPaise(shift.difference),
+    tally: Object.fromEntries(
+      Object.entries(shift.tally).map(([mode, count]) => [
+        mode,
+        {
+          expected: paise(count.expected),
+          counted: toPaise(count.counted),
+          difference: toPaise(count.difference),
+        },
+      ]),
+    ),
     opened_day: openedDay,
     left_open: shift.is_open && openedDay < today,
     crosses_midnight: Boolean(closedDay) && closedDay !== openedDay,

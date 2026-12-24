@@ -6,6 +6,7 @@ import { nextNumber, seriesFor } from "./billNumber.js";
 import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions.js";
 import {
   cashOutShift,
+  COUNTED_MODES,
   DRAWER_MODE,
   openShiftIdFor,
   PAYMENT_MODES,
@@ -827,7 +828,7 @@ export async function voidDeposit(entryIdValue, input, ctx, db = pool) {
       },
       ctx,
     );
-    if (row.mode === DRAWER_MODE && row.shift_id) {
+    if (COUNTED_MODES.includes(row.mode) && row.shift_id) {
       await refreshClosedDrawer(client, row.shift_id, ctx);
     }
     return {

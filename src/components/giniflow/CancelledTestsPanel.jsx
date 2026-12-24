@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import ConfirmModal from "../ui/ConfirmModal";
 import LoadingRows from "./LoadingRows";
 import { useCancelledTests, useRestoreTest } from "../../queries/hooks/useGiniflowCancelled";
+import "./cancelledTests.css";
 
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
@@ -18,7 +19,38 @@ const when = (iso) =>
 const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const paidText = (row) =>
-  row.amountPaid > 0 ? `${rupees(row.amountPaid)} paid` : `Not paid · ${rupees(row.price)}`;
+  row.amountPaid > 0 ? `${rupees(row.amountPaid)} paid` : `${rupees(row.price)} · Not paid`;
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const patientMeta = ({ patient, visitDate }) =>
+  [
+    patient.age && patient.sex ? `${patient.age}${patient.sex[0]}` : patient.age,
+    visitDate === todayIso() ? "Today" : visitDate,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const cancelledBy = (row) => row.cancelledBy || (row.source === "healthray" ? "HealthRay" : null);
+
+const groupKey = (row) =>
+  JSON.stringify([
+    row.patient.id,
+    row.visitDate,
+    when(row.cancelledAt),
+    cancelledBy(row),
+    row.reasonLabel,
+    row.note,
+  ]);
+
+const groupCancels = (rows) => [
+  ...rows
+    .reduce((groups, row) => {
+      const key = groupKey(row);
+      return groups.set(key, [...(groups.get(key) || []), row]);
+    }, new Map())
+    .entries(),
+];
 
 function RestoreBody({ row }) {
   return (
@@ -83,41 +115,76 @@ function UploadReport({ row, onUpload, busy }) {
   );
 }
 
-function RowState({ row, canRestore, busy, onAsk, onUpload }) {
+function TestAction({ row, canRestore, busy, onAsk, onUpload }) {
   if (row.restoredAt) {
-    const past = row.visitDate !== todayIso();
-    return (
-      <>
-        <div className="sp sp-ready">Restored</div>
-        <div className="pc-tlbl">
-          {when(row.restoredAt)}
-          {row.restoredBy ? ` · ${row.restoredBy}` : ""}
-        </div>
-        {row.reported ? (
-          <div className="pc-tlbl">Report uploaded</div>
-        ) : past && onUpload ? (
-          <UploadReport row={row} onUpload={onUpload} busy={busy} />
-        ) : (
-          !past && <div className="pc-tlbl">Back in the queue</div>
-        )}
-      </>
-    );
+    if (!row.reported && row.visitDate !== todayIso() && onUpload)
+      return <UploadReport row={row} onUpload={onUpload} busy={busy} />;
+    return null;
   }
+  if (!canRestore || !row.canRestore) return null;
   return (
-    <>
-      <div className="sp sp-process">Cancelled</div>
-      {canRestore && row.canRestore && (
-        <button
-          type="button"
-          className="st-btn st-btn-g"
-          disabled={busy}
-          onClick={() => onAsk(row)}
-        >
-          Restore
-        </button>
-      )}
-      {row.whyNot && <div className="pc-tlbl">{row.whyNot}</div>}
-    </>
+    <button
+      type="button"
+      className="st-btn st-btn-g"
+      aria-label={`Restore ${row.tests} for ${row.patient.name}`}
+      disabled={busy}
+      onClick={() => onAsk(row)}
+    >
+      Restore
+    </button>
+  );
+}
+
+const restoredText = (row) =>
+  [
+    `Restored ${when(row.restoredAt)}${row.restoredBy ? ` by ${row.restoredBy}` : ""}`,
+    row.reported ? "Report uploaded" : row.visitDate === todayIso() ? "Back in the queue" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+function CancelledTest({ row, ...action }) {
+  return (
+    <li className={`cx-test${row.restoredAt ? " is-restored" : ""}`}>
+      <div className="cx-test__body">
+        <span className="cx-test__name">{row.tests}</span>
+        <span className="cx-test__price">{paidText(row)}</span>
+        {row.restoredAt && <span className="cx-test__restored">{restoredText(row)}</span>}
+        {!row.restoredAt && row.whyNot && <span className="cx-test__note">{row.whyNot}</span>}
+      </div>
+      <TestAction row={row} {...action} />
+    </li>
+  );
+}
+
+function CancelGroup({ rows, ...action }) {
+  const [first] = rows;
+  const by = cancelledBy(first);
+  return (
+    <li className="cx-group">
+      <div className="cx-group__head">
+        <div className="cx-group__who">
+          <span className="cx-group__name">{first.patient.name}</span>
+          {first.patient.fileNo && <span className="badge b-ink">{first.patient.fileNo}</span>}
+          <span className="cx-group__meta">{patientMeta(first)}</span>
+        </div>
+        <div className="cx-group__why">
+          <span className="cx-group__reason">
+            {first.reasonLabel}
+            {first.note ? ` — ${first.note}` : ""}
+          </span>
+          <span className="cx-group__meta">
+            {when(first.cancelledAt)}
+            {by ? ` by ${by}` : ""}
+          </span>
+        </div>
+      </div>
+      <ul className="cx-tests" aria-label={`Cancelled tests of ${first.patient.name}`}>
+        {rows.map((row) => (
+          <CancelledTest key={row.orderId} row={row} {...action} />
+        ))}
+      </ul>
+    </li>
   );
 }
 
@@ -134,7 +201,8 @@ export default function CancelledTestsPanel({
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(null);
   const [error, setError] = useState(null);
-  const waiting = rows.filter((r) => !r.restoredAt).length;
+  const waiting = rows.filter((r) => !r.restoredAt);
+  const patients = new Set(waiting.map((r) => r.patient.id)).size;
   const panelId = `${station}-cancelled`;
 
   const confirm = () =>
@@ -167,7 +235,11 @@ export default function CancelledTestsPanel({
             </span>
             Cancelled — last 3 days
           </button>
-          <span className="grp-split">{waiting}</span>
+          {waiting.length > 0 && (
+            <span className="cx-count">
+              {plural(patients, "patient")} · {plural(waiting.length, "test")}
+            </span>
+          )}
         </div>
       )}
       <div id={panelId} hidden={!inTab && !open}>
@@ -183,56 +255,21 @@ export default function CancelledTestsPanel({
         ) : !rows.length ? (
           <div className="empty-note">No tests were cancelled here in the last 3 days.</div>
         ) : (
-          <div className="mroom__stage pt-list">
-            {rows.map((row) => (
-              <div key={row.orderId} className="pt-card is-readonly">
-                <div className="pc-body">
-                  <div className="pc-name">
-                    {row.patient.name}
-                    {row.patient.fileNo && (
-                      <span className="badge b-ink">{row.patient.fileNo}</span>
-                    )}
-                  </div>
-                  <div className="pc-meta">
-                    {[
-                      row.patient.age && row.patient.sex
-                        ? `${row.patient.age}${row.patient.sex[0]}`
-                        : row.patient.age,
-                      row.visitDate === todayIso() ? "Today" : row.visitDate,
-                      paidText(row),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                  <div className="pc-tests">
-                    <span className="pc-test">{row.tests}</span>
-                  </div>
-                  <div className="pc-tlbl">
-                    Cancelled {when(row.cancelledAt)}
-                    {row.cancelledBy
-                      ? ` by ${row.cancelledBy}`
-                      : row.source === "healthray"
-                        ? " by HealthRay"
-                        : ""}
-                    {` · ${row.reasonLabel}`}
-                    {row.note ? ` — ${row.note}` : ""}
-                  </div>
-                </div>
-                <div className="pc-r">
-                  <RowState
-                    row={row}
-                    canRestore={canRestore}
-                    busy={restore.isPending || uploading}
-                    onAsk={(r) => {
-                      setError(null);
-                      setAsking(r);
-                    }}
-                    onUpload={onUpload}
-                  />
-                </div>
-              </div>
+          <ul className="cx-list">
+            {groupCancels(rows).map(([key, group]) => (
+              <CancelGroup
+                key={key}
+                rows={group}
+                canRestore={canRestore}
+                busy={restore.isPending || uploading}
+                onAsk={(row) => {
+                  setError(null);
+                  setAsking(row);
+                }}
+                onUpload={onUpload}
+              />
             ))}
-          </div>
+          </ul>
         )}
       </div>
       <ConfirmModal

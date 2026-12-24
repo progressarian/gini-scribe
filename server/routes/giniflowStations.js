@@ -125,6 +125,7 @@ import {
   giniflowStepStatusSchema,
   giniflowJourneyOrderSchema,
   giniflowConsultChoiceSchema,
+  giniflowVisitTypeSchema,
   giniflowLabCaseActionSchema,
   giniflowReportSchema,
   giniflowMachineQuerySchema,
@@ -350,11 +351,11 @@ import {
   getJourney,
   ensurePlan,
   addStep,
-  removeStep,
   reorderSteps,
   setStepStatus,
   syncLabStepsFromLab,
 } from "../services/giniflow/journey.js";
+import { changeVisitType, removeStep } from "../services/giniflow/journeyEdit.js";
 import { changeConsultChoice } from "../services/giniflow/consultChoice.js";
 import { saveVisitDates } from "../services/giniflow/visitDates.js";
 import { sendFlowCheckin } from "../services/msg91.js";
@@ -2332,7 +2333,10 @@ router.patch(
 
 router.delete("/giniflow/journey/steps/:stepId", journeyEditGate, async (req, res) => {
   try {
-    res.json(await removeStep(req.params.stepId));
+    if (!(await mayTickStep(req, req.params.stepId))) {
+      return res.status(403).json({ error: "Lab Billing is reception's to remove" });
+    }
+    res.json(await removeStep(req.params.stepId, { actorId: req.doctor?.doctor_id ?? null }));
   } catch (e) {
     handleError(res, e, "Gini Flow journey remove step");
   }
@@ -2347,6 +2351,25 @@ router.post(
       res.json(await reorderSteps(req.params.visitId, req.body.stepIds));
     } catch (e) {
       handleError(res, e, "Gini Flow journey reorder");
+    }
+  },
+);
+
+router.put(
+  "/giniflow/journey/:visitId/visit-type",
+  journeyEditGate,
+  validate(giniflowVisitTypeSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await changeVisitType(req.params.visitId, {
+          visitTypeId: req.body.visitTypeId,
+          actorId: req.doctor?.doctor_id ?? null,
+          actorRole: req.doctor?.role || "reception",
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow journey visit type");
     }
   },
 );

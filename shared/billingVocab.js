@@ -34,6 +34,8 @@ export const PREPAID_LABEL = "Paid earlier / online";
 export const UPI_MODE = "upi";
 export const NEFT_MODE = "neft";
 export const NEFT_LABEL = "NEFT / Cheque";
+export const COLLECTIONS_PAGE_SIZE = 50;
+export const COLLECTION_KINDS = ["cash", "card", "upi", "neft", "refund", "pharmacy", "voided"];
 export const UPI_APP_LABEL = {
   bharatpe: "BharatPe (QR)",
   phonepe: "PhonePe",

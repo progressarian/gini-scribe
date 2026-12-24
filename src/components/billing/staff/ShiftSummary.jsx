@@ -1,6 +1,7 @@
 import { NEFT_LABEL } from "../../../../shared/billingVocab.js";
 import { count, money } from "../dashboard/dashboardText";
 import CashBadge from "./CashBadge";
+import { gapText } from "./staffText";
 
 export function Handover({ shift }) {
   const takenCount = shift.payment_count + shift.deposits.count;
@@ -51,6 +52,42 @@ export function Handover({ shift }) {
         </tr>
       </tbody>
       <caption className="sr-only">{count(takenCount)} payments and deposits in this shift</caption>
+    </table>
+  );
+}
+
+export function CardUpiMatch({ shift }) {
+  return (
+    <table className="bdash-bridge" aria-label="Card and UPI matching">
+      <thead>
+        <tr>
+          <th scope="col">Method</th>
+          <th scope="col" className="brep-num">
+            Expected
+          </th>
+          <th scope="col" className="brep-num">
+            Counted
+          </th>
+          <th scope="col" className="brep-num">
+            Result
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {[
+          ["Card", shift.tally.card],
+          ["UPI", shift.tally.upi],
+        ].map(([label, row]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td className="brep-num">{money(row.expected)}</td>
+            <td className="brep-num">{row.counted === null ? "—" : money(row.counted)}</td>
+            <td className="brep-num">
+              {shift.is_open ? "Not closed yet" : gapText(row.difference, money)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
     </table>
   );
 }

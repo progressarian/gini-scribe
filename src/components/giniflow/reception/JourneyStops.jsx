@@ -1,6 +1,7 @@
 import { Check, CircleSlash, Clock, MapPin, Undo2, X } from "lucide-react";
 import Ico from "../Ico";
 import { MoveButtons } from "../JourneyBuilder";
+import { stepIsFinished } from "../../../../shared/journeyOrder.js";
 
 const STATUS_LABEL = {
   pending: "Pending",
@@ -150,8 +151,6 @@ export function FloorStops({ stops, timeOf }) {
   );
 }
 
-const addedHere = (step) => step.source === "added" || step.source === "custom";
-
 function StepEdit({ step, index, count, busy, onMove, onRemove }) {
   return (
     <span className="jbuild-step__acts">
@@ -162,7 +161,7 @@ function StepEdit({ step, index, count, busy, onMove, onRemove }) {
         disabled={busy}
         onMove={(by) => onMove(index, by)}
       />
-      {addedHere(step) && (
+      {!stepIsFinished(step) && (
         <button
           type="button"
           className="jbuild-icon jbuild-icon--remove"

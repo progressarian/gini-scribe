@@ -139,3 +139,25 @@ export function dropUnbilledTestSteps(
   );
   return next.length === steps.length ? steps : next;
 }
+
+const FINISHED_STEP = ["done", "in_progress"];
+
+export const stepIsFinished = (step) => FINISHED_STEP.includes(step.status);
+
+export function replanJourney(steps, plan, keeps = () => false) {
+  const finished = steps.filter(stepIsFinished);
+  const open = steps.filter((s) => !stepIsFinished(s));
+  const has = (list, id) => list.some((s) => s.catalogId === id);
+  const next = [
+    ...finished,
+    ...plan
+      .filter((p) => !has(finished, p.catalogId))
+      .map((p) => open.find((s) => s.catalogId === p.catalogId) || p),
+  ];
+  steps.forEach((step, index) => {
+    if (next.includes(step) || !keeps(step)) return;
+    const before = steps.slice(0, index).findLast((s) => next.includes(s));
+    next.splice(Math.max(next.indexOf(before) + 1, finished.length), 0, step);
+  });
+  return next;
+}
