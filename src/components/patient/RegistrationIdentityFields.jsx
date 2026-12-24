@@ -5,7 +5,7 @@ import {
   GOVT_ID_TYPES,
   aadhaarDigits,
   formatAadhaar,
-  hasIdNumber,
+  identityEditProblems,
   identityProblems,
   schemeNeedsCard,
 } from "../../../shared/patientIdentity.js";
@@ -31,22 +31,37 @@ const requiresCard = (code) => {
   return schemeNeedsCard(code, meta?.parent, meta?.requiresRef);
 };
 
-export const requiredScan = (code, identity) =>
-  !code ? (hasIdNumber(identity) ? "id_proof" : null) : requiresCard(code) ? "scheme_card" : null;
+const categoryUnchanged = (identity, onFile) =>
+  Boolean(onFile) && identity.scheme_code === onFile.scheme_code;
+
+const problemsOf = (identity, onFile) => {
+  const options = {
+    requiresCard: requiresCard(identity.scheme_code),
+    useOtherId: !identity.scheme_code && identity.use_other_id,
+  };
+  return onFile
+    ? identityEditProblems(identity, onFile, options)
+    : identityProblems(identity, options);
+};
+
+const cardScanNeeded = (identity, onFile) =>
+  requiresCard(identity.scheme_code) && !categoryUnchanged(identity, onFile);
+
+export const identityOnFile = (onFile) => ({
+  ...EMPTY_IDENTITY,
+  scheme_code: onFile.scheme_code,
+  govt_id_type: onFile.govt_id_type,
+  use_other_id: Boolean(onFile.govt_id && !onFile.aadhaar),
+});
 
 export function registrationProblems(
   identity,
   files,
-  { withFiles = true, withConsent = withFiles } = {},
+  { withFiles = true, withConsent = withFiles, onFile = null } = {},
 ) {
-  const problems = identityProblems(identity, {
-    requiresCard: requiresCard(identity.scheme_code),
-    useOtherId: !identity.scheme_code && identity.use_other_id,
-  });
-  const scan = requiredScan(identity.scheme_code, identityPayload(identity));
-  if (withFiles && scan && !files?.[scan]) {
-    problems[scan] =
-      scan === "scheme_card" ? "Scan or upload the card." : "Scan or upload the ID proof.";
+  const problems = problemsOf(identity, onFile);
+  if (withFiles && cardScanNeeded(identity, onFile) && !files?.scheme_card) {
+    problems.scheme_card = "Scan or upload the card.";
   }
   return withConsent ? { ...problems, ...consentProblems(identity.consents) } : problems;
 }
@@ -61,6 +76,16 @@ export function identityPayload(identity) {
     govt_id_type: otherId ? identity.govt_id_type : "",
     govt_id: otherId ? identity.govt_id.trim().toUpperCase() : "",
     ...(Object.keys(identity.consents).length ? { consents: identity.consents } : null),
+  };
+}
+
+export function identityChanges(identity, onFile) {
+  const { scheme_code, scheme_ref, aadhaar, govt_id_type, govt_id } = identityPayload(identity);
+  return {
+    ...(categoryUnchanged(identity, onFile) ? null : { scheme_code, scheme_ref }),
+    ...(scheme_ref ? { scheme_ref } : null),
+    ...(aadhaar ? { aadhaar } : null),
+    ...(govt_id ? { govt_id_type, govt_id } : null),
   };
 }
 
@@ -94,20 +119,38 @@ export async function uploadRegistrationFiles(patientId, files) {
 
 export const FILE_LABELS = { id_proof: "ID proof", scheme_card: "Card scan" };
 
-const CATEGORY_OPTIONS = PATIENT_CATEGORIES.map((c) => ({
-  value: c.value,
-  label: c.value ? `${c.sub ? "\u00a0\u00a0" : ""}${c.label}` : "General",
-}));
+const categoryOptions = (onFile) => {
+  const options = PATIENT_CATEGORIES.map((c) => ({
+    value: c.value,
+    label: c.value ? `${c.sub ? "\u00a0\u00a0" : ""}${c.label}` : "General",
+  }));
+  const current = onFile?.scheme_code;
+  return !current || categoryMeta(current)
+    ? options
+    : [...options, { value: current, label: onFile.scheme_label || current }];
+};
+
+const keepHint = (saved) =>
+  saved
+    ? `${saved.last4 ? `Saved, ends in ${saved.last4}` : "Already saved"}. Leave blank to keep it.`
+    : null;
+
+const SCAN_SAVED = "A scan is already saved. Add a new one to replace it.";
 
 const GOVT_ID_OPTIONS = GOVT_ID_TYPES.map((t) => ({ value: t, label: t }));
 
-function Field({ id, label, error, children }) {
+function Field({ id, label, error, hint, children }) {
   return (
     <div className="regid__field">
       <label className="regid__label" htmlFor={id} id={`${id}-label`}>
         {label}
       </label>
       {children}
+      {hint && !error && (
+        <span className="capslot__hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      )}
       {error && (
         <span className="regid__err" id={`${id}-err`} role="alert">
           {error}
@@ -125,6 +168,7 @@ export default function RegistrationIdentityFields({
   onFilesChange,
   withFiles = true,
   withConsent = withFiles,
+  onFile = null,
 }) {
   const uid = useId();
   const [touched, setTouched] = useState({});
@@ -136,10 +180,15 @@ export default function RegistrationIdentityFields({
   const general = !code;
   const setFile = (kind, item) => onFilesChange({ ...files, [kind]: item });
 
-  const live = identityProblems(value, {
-    requiresCard: cardNeeded,
-    useOtherId: general && value.use_other_id,
-  });
+  const sameCategory = categoryUnchanged(value, onFile);
+  const cardRequired = cardScanNeeded(value, onFile);
+  const hints = {
+    scheme_ref: sameCategory ? keepHint(onFile.scheme_ref) : null,
+    aadhaar: keepHint(onFile?.aadhaar),
+    govt_id: value.govt_id_type === onFile?.govt_id_type ? keepHint(onFile?.govt_id) : null,
+  };
+
+  const live = problemsOf(value, onFile);
   const shown = (key) => errors[key] || (touched[key] && live[key]) || null;
   const touch = (key) => () => setTouched((t) => ({ ...t, [key]: true }));
   const inputProps = (key) => {
@@ -149,8 +198,8 @@ export default function RegistrationIdentityFields({
       id,
       onBlur: touch(key),
       "aria-invalid": error ? "true" : undefined,
-      "aria-describedby": error ? `${id}-err` : undefined,
-      "aria-required": "true",
+      "aria-describedby": error ? `${id}-err` : hints[key] ? `${id}-hint` : undefined,
+      "aria-required": hints[key] ? undefined : "true",
     };
   };
 
@@ -161,7 +210,7 @@ export default function RegistrationIdentityFields({
           <Dropdown
             className="regid__dropdown"
             value={code}
-            options={CATEGORY_OPTIONS}
+            options={categoryOptions(onFile)}
             onChange={(next) => {
               set({ scheme_code: next, scheme_ref: "" });
               setTouched({});
@@ -175,7 +224,8 @@ export default function RegistrationIdentityFields({
         {cardNeeded && (
           <Field
             id={`${uid}-scheme_ref`}
-            label={`${cardLabel} card number *`}
+            label={`${cardLabel} card number${cardRequired ? " *" : ""}`}
+            hint={hints.scheme_ref}
             error={shown("scheme_ref")}
           >
             <input
@@ -191,7 +241,12 @@ export default function RegistrationIdentityFields({
         )}
 
         {(!general || !value.use_other_id) && (
-          <Field id={`${uid}-aadhaar`} label="Aadhaar number (optional)" error={shown("aadhaar")}>
+          <Field
+            id={`${uid}-aadhaar`}
+            label="Aadhaar number (optional)"
+            hint={hints.aadhaar}
+            error={shown("aadhaar")}
+          >
             <input
               className="regid__input"
               value={formatAadhaar(value.aadhaar)}
@@ -223,7 +278,12 @@ export default function RegistrationIdentityFields({
                 aria-describedby={shown("govt_id_type") ? `${uid}-govt_id_type-err` : undefined}
               />
             </Field>
-            <Field id={`${uid}-govt_id`} label="ID number *" error={shown("govt_id")}>
+            <Field
+              id={`${uid}-govt_id`}
+              label={hints.govt_id ? "ID number" : "ID number *"}
+              hint={hints.govt_id}
+              error={shown("govt_id")}
+            >
               <input
                 className="regid__input"
                 value={value.govt_id}
@@ -256,21 +316,22 @@ export default function RegistrationIdentityFields({
           {general && (
             <CaptureSlot
               label={value.use_other_id ? "ID proof scan" : "Aadhaar scan"}
-              required={hasIdNumber(identityPayload(value))}
               facing="environment"
               value={files.id_proof}
               onChange={(item) => setFile("id_proof", item)}
               error={errors.id_proof}
+              hint={onFile?.has_id_scan ? SCAN_SAVED : null}
             />
           )}
           {cardNeeded && (
             <CaptureSlot
               label={`${cardLabel} card scan`}
-              required
+              required={cardRequired}
               facing="environment"
               value={files.scheme_card}
               onChange={(item) => setFile("scheme_card", item)}
               error={errors.scheme_card}
+              hint={sameCategory && onFile.has_card_scan ? SCAN_SAVED : null}
             />
           )}
         </div>

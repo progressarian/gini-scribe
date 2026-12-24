@@ -3,6 +3,7 @@ import Ico from "../Ico";
 import RecentConsultChip from "../RecentConsultChip";
 import { avatarColour, initials } from "../lab/labDisplay";
 import { arrivalIdentity } from "./ArrivalCard";
+import "./arrivalPanelHead.css";
 
 export default function ArrivalPanelHead({
   arrival,
@@ -10,6 +11,7 @@ export default function ArrivalPanelHead({
   facts = [],
   onClose,
   closeDisabled = false,
+  children = null,
 }) {
   const shown = facts.filter((fact) => fact?.text);
   return (
@@ -38,6 +40,7 @@ export default function ArrivalPanelHead({
             ))}
           </ul>
         )}
+        {children}
       </div>
       <button type="button" className="rec-head__back" disabled={closeDisabled} onClick={onClose}>
         <Ico as={ArrowLeft} size={14} /> Back

@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Activity,
-  ArrowLeft,
   ChartColumn,
   Check,
   CircleCheck,
@@ -39,6 +38,7 @@ import {
   useMachines,
 } from "../../queries/hooks/useGiniflowMachine";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
+import ArrivalPanelHead from "../../components/giniflow/reception/ArrivalPanelHead";
 import StationBar from "../../components/giniflow/StationBar";
 import StationNotice from "../../components/giniflow/StationNotice";
 import CancelTestControl from "../../components/giniflow/CancelTestControl";
@@ -324,45 +324,35 @@ function TestPane({
         role="dialog"
         aria-label="Machine test"
       >
-        <div className="dp-head">
-          <div className="dp-name">
-            {order.name} <RecentConsultChip recent={order.recentConsult} detail />
-          </div>
-          <div className="dp-meta">
-            {[order.age && order.sex ? `${order.age}${order.sex[0]}` : order.age, order.fileNo]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-          <div className="dp-acts">
-            <button className="rbtn" type="button" onClick={onClose}>
-              <Ico as={ArrowLeft} /> Back
-            </button>
-            {siblings.length > 1 ? (
-              <div className="mroom__switch" role="group" aria-label="This patient's tests">
-                {siblings.map((s) => {
-                  const m = machineFor(catalogue, s.machine);
-                  return (
-                    <button
-                      key={s.orderId}
-                      type="button"
-                      className={s.orderId === order.orderId ? "on" : ""}
-                      aria-pressed={s.orderId === order.orderId}
-                      onClick={() => onSwitch(s.orderId)}
-                    >
-                      {m && <MachineIcon id={m.id} />}
-                      {m ? m.name : s.machine}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="sp sp-process">
-                {machine && <MachineIcon id={machine.id} />}{" "}
-                {machine ? machine.name : "Machine test"}
-              </span>
-            )}
-          </div>
-        </div>
+        <ArrivalPanelHead
+          arrival={order}
+          facts={[
+            siblings.length > 1
+              ? null
+              : { icon: Activity, text: machine ? machine.name : "Machine test" },
+          ]}
+          onClose={onClose}
+        >
+          {siblings.length > 1 ? (
+            <div className="mroom__switch" role="group" aria-label="This patient's tests">
+              {siblings.map((s) => {
+                const m = machineFor(catalogue, s.machine);
+                return (
+                  <button
+                    key={s.orderId}
+                    type="button"
+                    className={s.orderId === order.orderId ? "on" : ""}
+                    aria-pressed={s.orderId === order.orderId}
+                    onClick={() => onSwitch(s.orderId)}
+                  >
+                    {m && <MachineIcon id={m.id} />}
+                    {m ? m.name : s.machine}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </ArrivalPanelHead>
 
         <div className="dp-scroll">
           <div className="dp-inner">
