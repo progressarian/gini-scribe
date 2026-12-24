@@ -33,6 +33,7 @@ import { httpError, inTransaction } from "./transaction.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL } from "./orderLinks.js";
 import { orderBilledLabTests } from "./billedLabOrders.js";
+import { orderBilledMachineTests } from "./billedMachineOrders.js";
 import {
   auditFields,
   cleanDate,
@@ -344,7 +345,8 @@ export const UNCOVERED_SQL = (billParam, orderExpr) => `
                SELECT SUM(bl.quantity) FROM bill_lines bl
                  JOIN service_items si ON si.id = bl.service_item_id
                 WHERE bl.bill_id = ${billParam} AND bl.lab_order_id = ${orderExpr}
-                  AND bl.is_live AND si.test_catalog_id = t.catalog_id), 0)), 0)`;
+                  AND bl.is_live
+                  AND (si.test_catalog_id = t.catalog_id OR si.test_catalog_id IS NULL)), 0)), 0)`;
 
 async function uncoveredPaise(client, billId, orderId) {
   const { rows } = await client.query(`SELECT ${UNCOVERED_SQL("$1", "$2")} AS uncovered`, [
@@ -447,7 +449,10 @@ export async function orderShares(client, bill) {
 }
 
 export async function settleTestOrders(client, bill, ctx) {
-  if (!(await moneyOn(client, bill.id)).balance) await orderBilledLabTests(client, bill, ctx);
+  if (!(await moneyOn(client, bill.id)).balance) {
+    await orderBilledLabTests(client, bill, ctx);
+    await orderBilledMachineTests(client, bill, ctx);
+  }
   const shares = await orderShares(client, bill);
   const opened = [];
   for (const [orderId, share] of shares) {

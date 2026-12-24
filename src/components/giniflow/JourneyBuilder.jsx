@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import Ico from "./Ico";
+import Dropdown from "../ui/Dropdown";
 import { useFlowStepCatalog, useFlowStaff } from "../../queries/hooks/useFlow";
 import { useReceptionTestCatalog } from "../../queries/hooks/useGiniflowReception";
 import useAuthStore from "../../stores/authStore";
@@ -86,22 +87,17 @@ export function TestPicker({ picked, onChange, withMachines = false }) {
           ))}
         </ul>
       )}
-      <select
-        className="jbuild-in"
-        aria-label="Add a test"
-        value=""
+      <Dropdown
+        className="jbuild-add"
+        ariaLabel="Add a test"
+        placeholder={picked.length ? "+ another test" : "+ which tests?"}
+        value={null}
         disabled={isLoading}
-        onChange={(e) => e.target.value && onChange([...picked, e.target.value])}
-      >
-        <option value="">{picked.length ? "+ another test" : "+ which tests?"}</option>
-        {lab
+        options={lab
           .filter((t) => !picked.includes(t.name))
-          .map((t) => (
-            <option key={t.name} value={t.name}>
-              {t.name} — {rupees(t.price)}
-            </option>
-          ))}
-      </select>
+          .map((t) => ({ value: t.name, label: `${t.name} — ${rupees(t.price)}` }))}
+        onChange={(name) => onChange([...picked, name])}
+      />
       <p className="jbuild-tests__sum">
         {picked.length > 0 ? (
           <>
@@ -199,12 +195,132 @@ function StepDetail({ step, labOnly, onTests }) {
   return null;
 }
 
+export function MoveButtons({ name, index, count, disabled = false, onMove }) {
+  return (
+    <>
+      <button
+        type="button"
+        className="jbuild-icon"
+        disabled={disabled || index === 0}
+        onClick={() => onMove(-1)}
+        title="Move up"
+        aria-label={`Move ${name} up`}
+      >
+        <Ico as={ChevronUp} size={16} />
+      </button>
+      <button
+        type="button"
+        className="jbuild-icon"
+        disabled={disabled || index === count - 1}
+        onClick={() => onMove(1)}
+        title="Move down"
+        aria-label={`Move ${name} down`}
+      >
+        <Ico as={ChevronDown} size={16} />
+      </button>
+    </>
+  );
+}
+
+const EMPTY_CUSTOM = { name: "", minutes: "" };
+
+export function AddStepRow({ catalog, onAdd, disabled = false }) {
+  const [custom, setCustom] = useState(null);
+
+  const addFromCatalog = (catalogId) => {
+    const c = catalog.find((x) => x.id === catalogId);
+    if (!c) return;
+    onAdd({
+      catalogId: c.id,
+      name: c.name,
+      minutes: c.default_duration_min,
+      station: c.station,
+      role: c.assigned_role,
+      chainStatus: c.chain_status,
+      machine: !!c.machine,
+      source: "added",
+    });
+  };
+
+  const addCustom = (e) => {
+    e.preventDefault();
+    if (!custom.name.trim()) return;
+    onAdd({
+      catalogId: null,
+      name: custom.name.trim(),
+      minutes: Number(custom.minutes) || 0,
+      station: null,
+      role: null,
+      chainStatus: null,
+      source: "custom",
+    });
+    setCustom(null);
+  };
+
+  if (custom) {
+    return (
+      <form className="jbuild-foot" onSubmit={addCustom}>
+        <input
+          autoFocus
+          className="jbuild-in"
+          aria-label="Custom step name"
+          placeholder="What is this step?"
+          value={custom.name}
+          onChange={(e) => setCustom({ ...custom, name: e.target.value })}
+        />
+        <input
+          className="jbuild-in jbuild-in--min"
+          type="number"
+          min="0"
+          aria-label="Custom step minutes"
+          placeholder="Min"
+          value={custom.minutes}
+          onChange={(e) => setCustom({ ...custom, minutes: e.target.value })}
+        />
+        <button
+          className="st-btn st-btn-grn"
+          type="submit"
+          disabled={disabled || !custom.name.trim()}
+        >
+          Add step
+        </button>
+        <button className="st-btn st-btn-g" type="button" onClick={() => setCustom(null)}>
+          Cancel
+        </button>
+      </form>
+    );
+  }
+  return (
+    <div className="jbuild-foot">
+      <Dropdown
+        className="jbuild-add"
+        ariaLabel="Add a step"
+        placeholder="+ Add step"
+        value={null}
+        disabled={disabled || !catalog.length}
+        options={catalog.map((c) => ({
+          value: c.id,
+          label: `${c.name} (${c.default_duration_min}m)`,
+        }))}
+        onChange={addFromCatalog}
+      />
+      <button
+        type="button"
+        className="st-btn st-btn-g"
+        disabled={disabled}
+        onClick={() => setCustom(EMPTY_CUSTOM)}
+      >
+        <Ico as={Plus} size={14} /> Custom step
+      </button>
+    </div>
+  );
+}
+
 export default function JourneyBuilder({ steps, onChange, labOnly = false }) {
   // /flow/step-catalog already withholds the lab's background stages — they
   // belong to a test, not to a patient's journey, and the older module has the
   // scar to prove it. Nothing to filter here.
   const { data: catalog = [] } = useFlowStepCatalog();
-  const [custom, setCustom] = useState(null);
   const doctorsLoaded = useAuthStore((s) => s.doctorsList?.length > 0);
   const fetchDoctorsList = useAuthStore((s) => s.fetchDoctorsList);
 
@@ -221,42 +337,6 @@ export default function JourneyBuilder({ steps, onChange, labOnly = false }) {
     const next = [...steps];
     [next[i], next[to]] = [next[to], next[i]];
     onChange(next);
-  };
-
-  const addFromCatalog = (catalogId) => {
-    const c = catalog.find((x) => x.id === catalogId);
-    if (!c) return;
-    onChange([
-      ...steps,
-      {
-        catalogId: c.id,
-        name: c.name,
-        minutes: c.default_duration_min,
-        station: c.station,
-        role: c.assigned_role,
-        chainStatus: c.chain_status,
-        machine: !!c.machine,
-        source: "added",
-      },
-    ]);
-  };
-
-  const addCustom = (e) => {
-    e.preventDefault();
-    if (!custom.name.trim()) return;
-    onChange([
-      ...steps,
-      {
-        catalogId: null,
-        name: custom.name.trim(),
-        minutes: Number(custom.minutes) || 0,
-        station: custom.station.trim() || null,
-        role: null,
-        chainStatus: null,
-        source: "custom",
-      },
-    ]);
-    setCustom(null);
   };
 
   return (
@@ -296,26 +376,12 @@ export default function JourneyBuilder({ steps, onChange, labOnly = false }) {
                 </label>
                 <AssignSelect step={step} onChange={(patch) => replace(i, patch)} />
                 <span className="jbuild-step__acts">
-                  <button
-                    type="button"
-                    className="jbuild-icon"
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                    title="Move up"
-                    aria-label={`Move ${step.name} up`}
-                  >
-                    <Ico as={ChevronUp} size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="jbuild-icon"
-                    disabled={i === steps.length - 1}
-                    onClick={() => move(i, 1)}
-                    title="Move down"
-                    aria-label={`Move ${step.name} down`}
-                  >
-                    <Ico as={ChevronDown} size={16} />
-                  </button>
+                  <MoveButtons
+                    name={step.name}
+                    index={i}
+                    count={steps.length}
+                    onMove={(by) => move(i, by)}
+                  />
                   <button
                     type="button"
                     className="jbuild-icon jbuild-icon--remove"
@@ -337,56 +403,7 @@ export default function JourneyBuilder({ steps, onChange, labOnly = false }) {
         </ol>
       )}
 
-      {custom ? (
-        <form className="jbuild-foot" onSubmit={addCustom}>
-          <input
-            autoFocus
-            className="jbuild-in"
-            aria-label="Custom step name"
-            placeholder="What is this step?"
-            value={custom.name}
-            onChange={(e) => setCustom({ ...custom, name: e.target.value })}
-          />
-          <input
-            className="jbuild-in jbuild-in--min"
-            type="number"
-            min="0"
-            aria-label="Custom step minutes"
-            placeholder="Min"
-            value={custom.minutes}
-            onChange={(e) => setCustom({ ...custom, minutes: e.target.value })}
-          />
-          <button className="st-btn st-btn-grn" type="submit" disabled={!custom.name.trim()}>
-            Add step
-          </button>
-          <button className="st-btn st-btn-g" type="button" onClick={() => setCustom(null)}>
-            Cancel
-          </button>
-        </form>
-      ) : (
-        <div className="jbuild-foot">
-          <select
-            className="jbuild-in"
-            aria-label="Add a step"
-            value=""
-            onChange={(e) => addFromCatalog(e.target.value)}
-          >
-            <option value="">+ Add step</option>
-            {catalog.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.default_duration_min}m)
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            onClick={() => setCustom({ name: "", minutes: "", station: "" })}
-          >
-            <Ico as={Plus} size={14} /> Custom step
-          </button>
-        </div>
-      )}
+      <AddStepRow catalog={catalog} onAdd={(step) => onChange([...steps, step])} />
     </PaneSection>
   );
 }

@@ -2290,7 +2290,12 @@ router.post(
   validate(giniflowJourneyStepSchema),
   async (req, res) => {
     try {
-      res.json(await addStep(req.params.visitId, req.body));
+      res.json(
+        await addStep(req.params.visitId, req.body, {
+          actorId: req.doctor?.doctor_id ?? null,
+          actorRole: req.doctor?.role || "reception",
+        }),
+      );
     } catch (e) {
       handleError(res, e, "Gini Flow journey add step");
     }

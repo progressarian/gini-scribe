@@ -1469,6 +1469,50 @@ export async function insertMachineStepsForOrders(client, visitId, machineIds) {
   });
 }
 
+const lastFinished = (plan) => plan.findLast((s) => ["done", "in_progress"].includes(s.status));
+
+async function reopenTestSteps(client, visitId, stepIds) {
+  const { rows: reopened } = await client.query(
+    `UPDATE giniflow_visit_steps
+        SET status = 'pending', started_at = NULL, completed_at = NULL
+      WHERE visit_id = $1 AND step_catalog_id = ANY($2::text[])
+        AND step_catalog_id <> 'lab_billing' AND status IN ('done', 'skipped')
+      RETURNING id`,
+    [visitId, stepIds],
+  );
+  if (!reopened.length) return;
+  const { rows: plan } = await client.query(
+    `SELECT id, status FROM giniflow_visit_steps WHERE visit_id = $1 ORDER BY step_order`,
+    [visitId],
+  );
+  const moving = new Set(reopened.map((s) => s.id));
+  const rest = plan.filter((s) => !moving.has(s.id));
+  const finished = lastFinished(rest);
+  if (!finished) return;
+  const at = rest.indexOf(finished) + 1;
+  const next = [...rest.slice(0, at), ...plan.filter((s) => moving.has(s.id)), ...rest.slice(at)];
+  await client.query(`SET CONSTRAINTS giniflow_visit_steps_order DEFERRED`);
+  await client.query(
+    `UPDATE giniflow_visit_steps s SET step_order = x.ord
+       FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, ord)
+      WHERE s.id = x.id`,
+    [next.map((s) => s.id)],
+  );
+}
+
+export async function addPaidTestSteps(client, visitId, stepIds) {
+  const { rows } = await client.query(`SELECT current_status FROM giniflow_visits WHERE id = $1`, [
+    visitId,
+  ]);
+  const status = rows[0]?.current_status;
+  if (!stepIds.length || !status || isTerminalStatus(status) || status === BACK_FOR_TESTS) return;
+  await reopenTestSteps(client, visitId, stepIds);
+  await insertAutoSteps(client, visitId, stepIds, (plan) => {
+    const finished = lastFinished(plan);
+    return finished ? finished.step_order + 1 : firstPendingAfterVitals(plan)?.step_order;
+  });
+}
+
 const AFTER_COORDINATOR = ["rx_pending", "with_rx", "pharmacy_pending", "dispensed"];
 
 export async function insertCoordinatorStep(client, visitId) {
@@ -1820,26 +1864,109 @@ export async function setStepStatus(stepId, status, db = pool) {
   return getJourney(rows[0].visit_id, db);
 }
 
-export async function addStep(visitId, step, db = pool) {
+async function reachedOnFloor(client, visitId, { chainStatus, currentStatus, plan }) {
+  const notReached = { status: "pending", startedAt: null, completedAt: null };
+  if (!chainStatus || plan.some((s) => s.chain_status === chainStatus)) return notReached;
+  if (chainIndex(currentStatus) < chainIndex(chainStatus)) return notReached;
+  const { rows } = await client.query(
+    `SELECT e.occurred_at AS started_at,
+            (SELECT MIN(n.occurred_at) FROM giniflow_visit_events n
+              WHERE n.visit_id = e.visit_id AND n.occurred_at > e.occurred_at
+                AND n.status <> e.status) AS left_at
+       FROM giniflow_visit_events e
+      WHERE e.visit_id = $1 AND e.status = $2
+      ORDER BY e.occurred_at DESC LIMIT 1`,
+    [visitId, chainStatus],
+  );
+  if (currentStatus === chainStatus)
+    return {
+      status: "in_progress",
+      startedAt: rows[0]?.started_at ?? new Date(),
+      completedAt: null,
+    };
+  if (!rows.length) return notReached;
+  return {
+    status: "done",
+    startedAt: rows[0].started_at,
+    completedAt: rows[0].left_at ?? rows[0].started_at,
+  };
+}
+
+async function hasLiveOrder(client, visitId, machine) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM giniflow_lab_orders o
+      WHERE o.visit_id = $1 AND o.kind = $2 AND o.urgency = 'today'
+        AND o.sample_status <> 'cancelled'
+        AND EXISTS (SELECT 1 FROM giniflow_lab_order_tests t
+                     WHERE t.lab_order_id = o.id AND t.status <> 'cancelled'
+                       AND ($3::text[] IS NULL OR t.test_name = ANY($3::text[])))
+      LIMIT 1`,
+    [visitId, machine ? "machine" : "lab", machine?.tests ?? null],
+  );
+  return rows.length > 0;
+}
+
+async function orderAddedTest(client, visitId, step, { actorId, actorRole }) {
+  await orderPaidLabTests(visitId, { actorId, role: actorRole }, client);
+  const machine = machineFor(await getMachines(client), step.catalogId);
+  if (machine && (await hasLiveOrder(client, visitId, machine))) return;
+  await raiseOrdersFromSteps(client, visitId, [step], actorId);
+}
+
+export async function addStep(
+  visitId,
+  step,
+  { actorId = null, actorRole = "reception" } = {},
+  db = pool,
+) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
     // The visit is the lock for its own journey: two people adding a stop at the
     // same moment would otherwise both take MAX+1 and one would fail.
-    await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
-    const { rows } = await client.query(
-      `SELECT COALESCE(MAX(step_order), 0) AS last FROM giniflow_visit_steps WHERE visit_id = $1`,
+    const { rows: visit } = await client.query(
+      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
       [visitId],
+    );
+    if (!visit.length) throw notAllowed(404, "Visit not found");
+    const currentStatus = visit[0].current_status;
+    if (isTerminalStatus(currentStatus) || ABANDONED.includes(currentStatus))
+      throw notAllowed(409, "This visit has ended — its journey can no longer be changed");
+    const { rows: catalog } = await client.query(
+      `SELECT chain_status, COALESCE(machine, FALSE) AS machine FROM flow_step_catalog WHERE id = $1`,
+      [step.catalogId || null],
+    );
+    const ordersTest = step.catalogId === "blood_sample" || !!catalog[0]?.machine;
+    if (ordersTest) await orderAddedTest(client, visitId, step, { actorId, actorRole });
+    const { rows: plan } = await client.query(
+      `SELECT step_order, step_catalog_id, status, chain_status FROM giniflow_visit_steps
+        WHERE visit_id = $1 ORDER BY step_order`,
+      [visitId],
+    );
+    if (ordersTest && plan.some((s) => s.step_catalog_id === step.catalogId)) {
+      await syncLabStepsFromLab(client, visitId);
+      await client.query("COMMIT");
+      return await getJourney(visitId, client);
+    }
+    const chainStatus = catalog[0]?.chain_status ?? null;
+    const reached = await reachedOnFloor(client, visitId, { chainStatus, currentStatus, plan });
+    const after = lastFinished(plan) ?? plan.at(-1);
+    const at = (after?.step_order ?? 0) + 1;
+    await client.query(`SET CONSTRAINTS giniflow_visit_steps_order DEFERRED`);
+    await client.query(
+      `UPDATE giniflow_visit_steps SET step_order = step_order + 1
+        WHERE visit_id = $1 AND step_order >= $2`,
+      [visitId, at],
     );
     await client.query(
       `INSERT INTO giniflow_visit_steps
          (visit_id, step_order, step_catalog_id, step_name, planned_duration_min,
-          station, assigned_role, assigned_staff_id, assigned_staff_name, chain_status, source)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
-               (SELECT chain_status FROM flow_step_catalog WHERE id = $3), $10)`,
+          station, assigned_role, assigned_staff_id, assigned_staff_name, chain_status, source,
+          status, started_at, completed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [
         visitId,
-        rows[0].last + 1,
+        at,
         step.catalogId || null,
         trimmed(step.name) || "Step",
         clampMinutes(step.minutes),
@@ -1847,9 +1974,14 @@ export async function addStep(visitId, step, db = pool) {
         trimmed(step.role, 60) || null,
         step.staffId ? String(step.staffId).slice(0, 40) : null,
         trimmed(step.staffName) || null,
+        chainStatus,
         step.catalogId ? "added" : "custom",
+        reached.status,
+        reached.startedAt,
+        reached.completedAt,
       ],
     );
+    if (ordersTest) await syncLabStepsFromLab(client, visitId);
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK");
@@ -1861,6 +1993,20 @@ export async function addStep(visitId, step, db = pool) {
 }
 
 export async function removeStep(stepId, db = pool) {
+  const { rows: found } = await db.query(
+    `SELECT visit_id, step_catalog_id, step_name FROM giniflow_visit_steps WHERE id = $1`,
+    [stepId],
+  );
+  const catalogId = found[0]?.step_catalog_id;
+  const machine = catalogId ? machineFor(await getMachines(db), catalogId) : null;
+  if (
+    (machine || catalogId === "blood_sample") &&
+    (await hasLiveOrder(db, found[0].visit_id, machine))
+  )
+    throw notAllowed(
+      409,
+      `${found[0].step_name} has a test order — cancel the order before removing this step`,
+    );
   const { rows } = await db.query(
     `DELETE FROM giniflow_visit_steps WHERE id = $1 RETURNING visit_id`,
     [stepId],

@@ -83,6 +83,7 @@ import ConfirmModal from "../../components/ui/ConfirmModal";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
 import StationNotice from "../../components/giniflow/StationNotice";
 import JourneyBuilder, {
+  AddStepRow,
   TestPicker,
   VisitTypePicker,
   minutesOf,
@@ -311,7 +312,22 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const onlineChoice = visitType?.for_online
     ? onlineConsultChoice(!arrival.consultsDirect && bookedDoctor?.chief_step === true)
     : null;
-  const planChoice = onlineChoice || (arrival.twoConsults ? "both" : consultChoice);
+  const pickedDoctorId = Number(
+    (steps || []).find((s) => s.chainStatus === "with_doctor" && s.staffId)?.staffId,
+  );
+  const pickedDoctor = useAuthStore((st) =>
+    (st.doctorsList || []).find((d) => d.id === pickedDoctorId),
+  );
+  const movesToChief =
+    pickedDoctor?.chief_step === true &&
+    pickedDoctorId !== arrival.assignedDoctorId &&
+    !arrival.twoConsults &&
+    !samplesOnly;
+  const [pickedChiefChoice, setPickedChiefChoice] = useState(
+    arrival.otherDoctors?.length ? "both" : "chief",
+  );
+  const deskChoice = movesToChief && pickedChiefChoice === "both" ? "both" : consultChoice;
+  const planChoice = onlineChoice || (arrival.twoConsults ? "both" : deskChoice);
   // Answers to the template's conditions. Only the keys this type's template
   // actually uses ever appear, and every one starts true: the journey a desk
   // sees on open is the journey they saw before this gate existed, and saying
@@ -501,6 +517,12 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     !samplesOnly &&
     consultSteps.length > 0;
 
+  const showPickedChiefChoice =
+    movesToChief &&
+    !billFor &&
+    !visitType?.for_online &&
+    consultSteps.some((p) => p.chainStatus === "with_sd" && keepsForChoice(p, "chief"));
+
   useEffect(() => {
     if (consultChoice !== "both" && consultSteps.length && !choiceKeepsConsult(consultChoice))
       setConsultChoice("both");
@@ -518,17 +540,6 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const consultingDoctor = useAuthStore((st) =>
     (st.doctorsList || []).find((d) => d.id === consultingDoctorId),
   );
-  const pickedDoctorId = Number(
-    list.find((s) => s.chainStatus === "with_doctor" && s.staffId)?.staffId,
-  );
-  const pickedDoctor = useAuthStore((st) =>
-    (st.doctorsList || []).find((d) => d.id === pickedDoctorId),
-  );
-  const movesToChief =
-    pickedDoctor?.chief_step === true &&
-    pickedDoctorId !== arrival.assignedDoctorId &&
-    !arrival.twoConsults &&
-    !samplesOnly;
   const asksToken =
     canAssignToken &&
     consultingDoctor?.token_queue === true &&
@@ -764,6 +775,17 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 unavailable={DESK_CONSULT_CHOICES.map((c) => c.value).filter(
                   (choice) => !choiceKeepsConsult(choice),
                 )}
+              />
+            )}
+
+            {showPickedChiefChoice && (
+              <ConsultTypePicker
+                value={pickedChiefChoice}
+                onChange={setPickedChiefChoice}
+                patient={arrival}
+                chiefName={pickedDoctor.name}
+                hint={`Set because ${pickedDoctor.name} is the consultant. Change it only if this patient's plan is different.`}
+                unavailable={arrival.otherDoctors?.length ? ["chief"] : []}
               />
             )}
 
@@ -1028,7 +1050,21 @@ function JourneyPanel({ arrival, onClose }) {
   const { data, isLoading } = useJourney(arrival.visitId);
   const { data: timeline } = useGiniflowTimeline(arrival.visitId);
   const step = useJourneyStep();
+  const { data: catalog = [] } = useFlowStepCatalog();
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(null);
   const steps = data?.steps || [];
+  const canEdit = !!data && !data.finished;
+  const [ordering, setOrdering] = useState(null);
+  const addable = catalog.filter((c) => !steps.some((s) => s.catalogId === c.id));
+  const addStop = (added) => step.mutate({ action: "add", visitId: arrival.visitId, ...added });
+  const drawsBlood = ordering?.catalogId === "blood_sample";
+  const orderingTests = ordering?.tests || [];
+  const moveStep = (index, by) => {
+    const stepIds = steps.map((s) => s.stepId);
+    [stepIds[index], stepIds[index + by]] = [stepIds[index + by], stepIds[index]];
+    step.mutate({ action: "order", visitId: arrival.visitId, stepIds });
+  };
   const skippedCount = steps.filter((s) => s.status === "skipped").length;
   const planColumns = new Set(
     steps.map((s) => s.chainStatus && columnForStatus(s.chainStatus)).filter(Boolean),
@@ -1071,14 +1107,55 @@ function JourneyPanel({ arrival, onClose }) {
               </PaneSection>
             )}
             {steps.length > 0 && (
-              <PaneSection title="Planned stops" flush>
+              <PaneSection
+                title="Planned stops"
+                meta={
+                  canEdit && (
+                    <button
+                      type="button"
+                      className="st-btn st-btn-g"
+                      aria-pressed={editing}
+                      onClick={() => setEditing(!editing)}
+                    >
+                      {editing ? "Finish editing" : "Edit steps"}
+                    </button>
+                  )
+                }
+                flush
+              >
                 <JourneyStops
                   steps={steps}
                   finished={!!data?.finished}
                   busy={step.isPending}
                   onStatus={(stepId, status) => step.mutate({ action: "status", stepId, status })}
+                  editing={editing && canEdit}
+                  onMove={moveStep}
+                  onRemove={setRemoving}
                 />
+                {editing && canEdit && (
+                  <>
+                    <AddStepRow
+                      catalog={addable}
+                      disabled={step.isPending}
+                      onAdd={(added) =>
+                        added.machine || added.catalogId === "blood_sample"
+                          ? setOrdering(added)
+                          : addStop(added)
+                      }
+                    />
+                    <p className="rec-jr-hint">
+                      A new step goes after the last finished one. Tests paid on a bill are added by
+                      themselves. A test added here raises an order for the payment desk.
+                    </p>
+                  </>
+                )}
               </PaneSection>
+            )}
+            {step.isError && (
+              <PaneNote icon={TriangleAlert} tone="warn" role="alert">
+                {step.error?.response?.data?.error ||
+                  "Could not change the journey — nothing was saved. Try again."}
+              </PaneNote>
             )}
             {!isLoading && steps.length === 0 && (
               <LabEmpty icon={Footprints} title="No journey recorded for this visit." />
@@ -1086,6 +1163,52 @@ function JourneyPanel({ arrival, onClose }) {
           </div>
         </div>
       </div>
+      <ConfirmModal
+        open={!!ordering}
+        variant="brand"
+        title={`Add ${ordering?.name}?`}
+        message={
+          <>
+            <p>
+              For {arrival.name} ({arrival.fileNo || "no file no"}).{" "}
+              {drawsBlood
+                ? "The tests you choose are ordered and sent to the payment desk. Choose none to put back only the step."
+                : "The test is ordered and sent to the payment desk. If it is already ordered today, only the step is added."}
+            </p>
+            {drawsBlood && (
+              <div className="gf rec-jr-ask">
+                <TestPicker
+                  picked={orderingTests}
+                  onChange={(tests) => setOrdering({ ...ordering, tests })}
+                />
+              </div>
+            )}
+          </>
+        }
+        confirmLabel={
+          !drawsBlood
+            ? "Add and order"
+            : orderingTests.length
+              ? `Order ${orderingTests.length} test${orderingTests.length === 1 ? "" : "s"}`
+              : "Add step only"
+        }
+        onConfirm={() => {
+          addStop(ordering);
+          setOrdering(null);
+        }}
+        onCancel={() => setOrdering(null)}
+      />
+      <ConfirmModal
+        open={!!removing}
+        title={`Remove ${removing?.name}?`}
+        message={`${removing?.name} will be taken off the journey of ${arrival.name} (${arrival.fileNo || "no file no"}). You can add it again.`}
+        confirmLabel="Remove step"
+        onConfirm={() => {
+          step.mutate({ action: "remove", stepId: removing.stepId });
+          setRemoving(null);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
     </div>
   );
 }

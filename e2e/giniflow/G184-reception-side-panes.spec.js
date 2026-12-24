@@ -66,7 +66,8 @@ test.describe("G184 reception side panes", () => {
     await expect(pane.locator(".dp-foot .btn-full")).toBeDisabled();
     await shot(page, "check-in-empty");
 
-    await journey.getByLabel("Add a step").selectOption("vitals");
+    await journey.getByRole("button", { name: "Add a step" }).click();
+    await page.getByRole("option", { name: /^Vitals/ }).click();
     await expect(journey.getByText("1 step · about")).toBeVisible();
     await journey.getByRole("button", { name: "Custom step" }).click();
     await journey.getByLabel("Custom step name").fill("Show the insulin pen");
@@ -81,7 +82,8 @@ test.describe("G184 reception side panes", () => {
     });
     await shot(page, "check-in-custom");
 
-    await journey.getByLabel("Add a step").selectOption("blood_sample");
+    await journey.getByRole("button", { name: "Add a step" }).click();
+    await page.getByRole("option", { name: /^Blood Sample/ }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await fitsAcross(pane);
     await shot(page, "check-in-phone");
@@ -95,7 +97,8 @@ test.describe("G184 reception side panes", () => {
     await expect(
       pane.getByRole("button", { name: "Choose a test to send back for" }),
     ).toBeDisabled();
-    await pane.getByLabel("Add a test").selectOption({ index: 1 });
+    await pane.getByRole("button", { name: "Add a test" }).click();
+    await page.getByRole("option").first().click();
     await expect(pane.getByRole("button", { name: "Send back for 1 test" })).toBeEnabled();
     await shot(page, "back-for-tests");
     await fitsAcross(pane);

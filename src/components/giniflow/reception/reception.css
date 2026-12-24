@@ -630,6 +630,17 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   background: var(--amb-l);
   color: var(--amb);
 }
+.gf.rec-jr-ask {
+  margin-top: 12px;
+  background: none;
+}
+.rec-jr-hint {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink3);
+}
 .gf .rec-jr__step .st-btn {
   flex: none;
   min-height: 30px;
