@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import api from "../../services/api";
 import useAuthStore from "../../stores/authStore";
 import { hasCapability, CAPABILITIES as CAP } from "../../../shared/permissions";
@@ -56,25 +57,38 @@ import {
   useConsultFee,
 } from "../../queries/hooks/useGiniflowTriage";
 import { consultFeeText } from "../../lib/consultFeeText";
-import LiveBadge from "../../components/giniflow/LiveBadge";
 import { dayClock } from "../../lib/giniflowTime";
 import useDebounced from "../../hooks/useDebounced";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
-import StationDateFilter from "../../components/giniflow/StationDateFilter";
+import StationDateFilter, {
+  StationPastDayBanner,
+} from "../../components/giniflow/StationDateFilter";
 import TokenChip from "../../components/giniflow/TokenChip";
 import TokenQueue from "../../components/giniflow/TokenQueue";
-import AnchoredPopover from "../../components/ui/AnchoredPopover";
+import CardPopover from "../../components/giniflow/manager/CardPopover";
+import CategoryIcon from "../../components/giniflow/manager/CategoryIcon";
+import DrawerHead from "../../components/giniflow/manager/DrawerHead";
+import StationAverages from "../../components/giniflow/manager/StationAverages";
+import StationBar from "../../components/giniflow/StationBar";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import { Tile } from "../../components/giniflow/lab/LabStageTiles";
+import { initials } from "../../components/giniflow/lab/labDisplay";
+import { longDay } from "../../components/billing/counter/CounterDate";
+import ConfirmModal from "../../components/ui/ConfirmModal";
+import SearchBox from "../../components/ui/SearchBox";
 import { lastDoneText } from "../../lib/testsDueText.js";
 import { downloadFile } from "../../lib/downloadBlob.js";
 import {
   Activity,
-  ArrowLeft,
-  ArrowRight,
   Ban,
   ChartColumn,
   Check,
   Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleStop,
+  Clock,
   Download,
   CreditCard,
   Droplet,
@@ -90,30 +104,24 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Search,
+  SearchX,
+  Send,
   Settings,
+  ShieldCheck,
   Siren,
-  Square,
   Stethoscope,
   Ticket,
   Timer,
   TriangleAlert,
+  Users,
   Workflow,
   X,
 } from "lucide-react";
 import { ColumnIcon, HintIcon, Ico, PriorityIcon } from "../../components/giniflow/flowIcons.jsx";
+import "../../components/giniflow/lab/labRoom.css";
 import "../../styles/giniflow.css";
 import { homeSampleText } from "../../../shared/homeCollection.js";
-
-// Each category needs its own mark: 🟡 for both "worse in range" and "getting
-// better" made two clinically opposite states look identical (GF-30). The title
-// carries the words, so the dot is never the only signal (GF-16).
-const CATEGORY_DOT = {
-  worse_out_of_range: { icon: "🔴", label: "HbA1c: Worse — out of range" },
-  worse_in_range: { icon: "🟠", label: "HbA1c: Worse — still in range" },
-  getting_better: { icon: "🟡", label: "HbA1c: Getting better" },
-  in_control: { icon: "✅", label: "HbA1c: In control" },
-  no_reports: { icon: "🔵", label: "HbA1c: No reports" },
-};
 
 // How many categories carry an override for one station — the count on the
 // drawer's toggle, so a folded row still says it holds something.
@@ -133,19 +141,7 @@ const budgetColour = (minutes, budget) => {
   return "green";
 };
 
-const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
-
-const initials = (name = "") =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
-// Deterministic so a patient keeps the same colour all day across refetches.
-const avatarColour = (patientId) =>
-  AVATAR_COLOURS[Math.abs(patientId ?? 0) % AVATAR_COLOURS.length];
+const plainText = (text) => (text || "").replace(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u, "");
 
 const clockAt = (iso) =>
   iso
@@ -223,7 +219,7 @@ function useTick(intervalMs = 1000) {
   return now;
 }
 
-function CardMenu({ card, onPriority, onClose }) {
+function CardMenu({ card, anchorRef, onPriority, onClose }) {
   const ref = useRef(null);
   const [pending, setPending] = useState(null);
   const [reason, setReason] = useState(card.priorityReason || "");
@@ -236,21 +232,27 @@ function CardMenu({ card, onPriority, onClose }) {
   const choose = (p) => (p === "normal" ? onPriority(p, null) : setPending(p));
 
   return (
-    <div className="pc-menu" ref={ref} role="menu">
-      <div className="pcm-hd">Priority</div>
+    <CardPopover
+      key={pending ? "why" : "pick"}
+      anchorRef={anchorRef}
+      popoverRef={ref}
+      title="Priority"
+      patient={card.name}
+      label={`Priority for ${card.name}`}
+    >
       {PRIORITIES.map((p) => (
         <button
           key={p}
           type="button"
-          role="menuitemradio"
-          aria-checked={card.priority === p}
+          aria-pressed={card.priority === p}
           className={`pcm-item${card.priority === p ? " on" : ""}${pending === p ? " pending" : ""}`}
           onClick={() => choose(p)}
         >
           <span className={`pri-dot pri-${p}`} aria-hidden="true">
-            <PriorityIcon priority={p} />
+            {p === "normal" ? <Ico icon={Circle} size={9} /> : <PriorityIcon priority={p} />}
           </span>
           {PRIORITY_LABEL[p]}
+          {card.priority === p && <Ico icon={Check} size={13} className="pcm-tick" />}
         </button>
       ))}
       {pending && (
@@ -261,7 +263,7 @@ function CardMenu({ card, onPriority, onClose }) {
             type="text"
             maxLength={200}
             value={reason}
-            autoFocus
+            data-first-focus
             placeholder="e.g. chest pain, elderly, travelling far"
             onChange={(e) => setReason(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && onPriority(pending, reason.trim() || null)}
@@ -275,7 +277,7 @@ function CardMenu({ card, onPriority, onClose }) {
           </button>
         </div>
       )}
-    </div>
+    </CardPopover>
   );
 }
 
@@ -295,77 +297,79 @@ function ConsultantMenu({ card, staff, anchorRef, onAssign, onClose }) {
   const pickable = shown.filter((d) => d.id !== card.assignedDoctorId);
 
   return (
-    <AnchoredPopover anchorRef={anchorRef} popoverRef={ref} align="right" className="gf gf-layer">
-      <div
-        className="pc-menu assign consult"
-        role="dialog"
-        aria-label={`Change consultant for ${card.name}`}
-      >
-        <div className="pcm-hd">Change consultant</div>
-        {consultants.length > 0 && (
-          <div className="pcm-search">
-            <input
-              type="search"
-              value={query}
-              autoFocus
-              aria-label="Search consultants"
-              placeholder="Search consultant"
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && pickable.length === 1)
-                  setPicked({ id: pickable[0].id, name: pickable[0].shortName });
-              }}
-            />
-          </div>
-        )}
-        <div className="pcm-list">
-          {!consultants.length && <div className="pcm-note">Nobody on today</div>}
-          {consultants.length > 0 && !shown.length && (
-            <div className="pcm-note">No consultant matches “{query.trim()}”</div>
-          )}
-          {shown.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={picked?.id === d.id}
-              className={`pcm-item${picked?.id === d.id ? " on" : ""}`}
-              disabled={d.id === card.assignedDoctorId}
-              onClick={() => setPicked({ id: d.id, name: d.shortName })}
-            >
-              <span className="pcm-name">
-                {d.shortName}
-                {d.id === card.assignedDoctorId ? " · now" : ""}
-              </span>
-              <span className="pcm-load">{d.assignedToday}</span>
-            </button>
-          ))}
+    <CardPopover
+      anchorRef={anchorRef}
+      popoverRef={ref}
+      title="Change consultant"
+      patient={card.name}
+      className="consult"
+      label={`Change consultant for ${card.name}`}
+    >
+      {consultants.length > 0 && (
+        <div className="pcm-search">
+          <Ico icon={Search} size={14} />
+          <input
+            type="search"
+            value={query}
+            data-first-focus
+            aria-label="Search consultants"
+            placeholder="Search consultant"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pickable.length === 1)
+                setPicked({ id: pickable[0].id, name: pickable[0].shortName });
+            }}
+          />
         </div>
-        {picked && (
-          <div className="pcm-reason pcm-foot">
-            <div className="pcm-note" role="status">
-              {fee.isLoading
-                ? "Checking the consultation fee…"
-                : fee.isError
-                  ? "The fee could not be checked — the counter will settle any difference."
-                  : fee.data && consultFeeText(fee.data, picked.name)}
-            </div>
-            <button
-              type="button"
-              className="pcm-apply"
-              onClick={() => onAssign(card.id, picked.id, picked.name)}
-            >
-              Change to {picked.name}
-            </button>
-          </div>
+      )}
+      <div className="pcm-list">
+        {!consultants.length && <div className="pcm-note">Nobody on today</div>}
+        {consultants.length > 0 && !shown.length && (
+          <div className="pcm-note">No consultant matches “{query.trim()}”</div>
         )}
+        {shown.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={picked?.id === d.id}
+            className={`pcm-item${picked?.id === d.id ? " on" : ""}`}
+            disabled={d.id === card.assignedDoctorId}
+            onClick={() => setPicked({ id: d.id, name: d.shortName })}
+          >
+            <span className="pcm-name">
+              {d.shortName}
+              {d.id === card.assignedDoctorId ? " · now" : ""}
+            </span>
+            <span className="pcm-load">{d.assignedToday}</span>
+          </button>
+        ))}
       </div>
-    </AnchoredPopover>
+      {picked && (
+        <div className="pcm-reason pcm-foot">
+          <div className="pcm-note" role="status">
+            {fee.isLoading
+              ? "Checking the consultation fee…"
+              : fee.isError
+                ? "The fee could not be checked — the counter will settle any difference."
+                : fee.data && consultFeeText(fee.data, picked.name)}
+          </div>
+          <button
+            type="button"
+            className="pcm-apply"
+            onClick={() => onAssign(card.id, picked.id, picked.name)}
+          >
+            Change to {picked.name}
+          </button>
+        </div>
+      )}
+    </CardPopover>
   );
 }
 
 function ReleaseControl({ card, onRelease }) {
   const ref = useRef(null);
+  const anchorRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const close = useCallback(() => setOpen(false), []);
@@ -379,10 +383,11 @@ function ReleaseControl({ card, onRelease }) {
   };
 
   return (
-    <div className="pc-acts" ref={ref}>
+    <>
       <button
+        ref={anchorRef}
         type="button"
-        className="pc-hold pc-release"
+        className="pc-wide pc-wide--amb"
         data-gf-toggle
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -392,12 +397,16 @@ function ReleaseControl({ card, onRelease }) {
           setOpen((v) => !v);
         }}
       >
-        <Ico icon={LockOpen} size={11} />
-        <span className="pc-hold-t">Release</span>
+        <Ico icon={LockOpen} size={13} /> Release
       </button>
       {open && (
-        <div className="pc-menu" role="dialog" aria-label={`Release ${card.name} from the station`}>
-          <div className="pcm-hd">Release from station</div>
+        <CardPopover
+          anchorRef={anchorRef}
+          popoverRef={ref}
+          title="Release from station"
+          patient={card.name}
+          label={`Release ${card.name} from the station`}
+        >
           <div className="pcm-reason">
             <label htmlFor={`release-${card.id}`}>Why?</label>
             <input
@@ -405,7 +414,7 @@ function ReleaseControl({ card, onRelease }) {
               type="text"
               maxLength={160}
               value={reason}
-              autoFocus
+              data-first-focus
               placeholder="e.g. started by mistake, machine down"
               onChange={(e) => setReason(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && submit()}
@@ -414,9 +423,9 @@ function ReleaseControl({ card, onRelease }) {
               Release
             </button>
           </div>
-        </div>
+        </CardPopover>
       )}
-    </div>
+    </>
   );
 }
 
@@ -424,18 +433,20 @@ function ReleaseControl({ card, onRelease }) {
 // own assign endpoint rather than adding a second way to write the same column —
 // which is also why an assignment made here shows up there, and why the board
 // refreshes itself without a reload.
-function AssignMenu({ card, staff, onAssign, onClose }) {
+function AssignMenu({ card, staff, anchorRef, onAssign, onClose }) {
   const ref = useRef(null);
   useDismissable(true, onClose, ref);
 
   return (
-    <div className="pc-menu assign" ref={ref} role="menu">
-      <div className="pcm-hd">Send to</div>
-      {!staff.length && (
-        <div className="pcm-item" aria-disabled="true">
-          Nobody on today
-        </div>
-      )}
+    <CardPopover
+      anchorRef={anchorRef}
+      popoverRef={ref}
+      title="Send to"
+      patient={card.name}
+      role="menu"
+      label={`Send ${card.name} to`}
+    >
+      {!staff.length && <div className="pcm-note">Nobody on today</div>}
       {staff.map((d) => (
         <button
           key={d.id}
@@ -450,16 +461,22 @@ function AssignMenu({ card, staff, onAssign, onClose }) {
           <span className="pcm-load">{d.assignedToday}</span>
         </button>
       ))}
-    </div>
+    </CardPopover>
   );
 }
 
-function RxMoMenu({ card, rxMos, onAssign, onClose }) {
+function RxMoMenu({ card, rxMos, anchorRef, onAssign, onClose }) {
   const ref = useRef(null);
   useDismissable(true, onClose, ref);
   return (
-    <div className="pc-menu assign" ref={ref} role="menu" aria-label={`Rx MO for ${card.name}`}>
-      <div className="pcm-hd">MO writing the prescription</div>
+    <CardPopover
+      anchorRef={anchorRef}
+      popoverRef={ref}
+      title="MO writing the prescription"
+      patient={card.name}
+      role="menu"
+      label={`Rx MO for ${card.name}`}
+    >
       {rxMos.map((d) => (
         <button
           key={d.id}
@@ -482,7 +499,7 @@ function RxMoMenu({ card, rxMos, onAssign, onClose }) {
           <span>Remove the MO</span>
         </button>
       )}
-    </div>
+    </CardPopover>
   );
 }
 
@@ -513,6 +530,9 @@ function PatientCard({
   const [assignOpen, setAssignOpen] = useState(false);
   const [consultantOpen, setConsultantOpen] = useState(false);
   const consultantBtnRef = useRef(null);
+  const rxMoBtnRef = useRef(null);
+  const menuBtnRef = useRef(null);
+  const assignBtnRef = useRef(null);
   const isMachine = !!card.machine && isMachineColumn(card.column);
   const trackData = isMachine
     ? card.machine
@@ -521,6 +541,7 @@ function PatientCard({
       : null;
   const isLab = !!trackData;
   const isLabOnly = isLab && !isMachine && !!card.labOnly;
+  const canHold = !TERMINAL_STATUSES.includes(card.status);
   const canPickRxMo = canAssign && !isTerminalStatus(card.status) && rxMos.length > 0;
   const anchor = isLab ? trackData.since : card.statusSince;
   const machineNow = now - offsetMs;
@@ -578,7 +599,7 @@ function PatientCard({
         card.priority && card.priority !== "normal" ? ` pri-${card.priority}` : ""
       }${canMenu && isLab && card.heldByStation ? " pc-held" : ""}${
         isEmergencyToken(card.token) ? " pc-emergency" : ""
-      }`}
+      }${card.finished && !isLab ? " pc-finished" : ""}`}
       data-card-id={card.id}
       draggable={draggable}
       onDragStart={(e) => {
@@ -589,18 +610,15 @@ function PatientCard({
         onDragStart(card);
       }}
       onDragEnd={onDragEnd}
-      style={card.finished && !isLab ? { opacity: 0.78 } : undefined}
     >
       <button type="button" className="pc-open" onClick={() => onOpen(card)}>
         <div className="pc-top">
-          <div className="pc-av" style={{ background: avatarColour(card.patientId) }}>
-            {initials(card.name)}
+          <div className="pc-av">
+            <span aria-hidden="true">{initials(card.name)}</span>
+            <CategoryIcon category={card.category} />
           </div>
           <div className="pc-name" title={card.name}>
             {card.name}
-          </div>
-          <div className="pc-cat" title={CATEGORY_DOT[card.category]?.label || "Uncategorised"}>
-            {CATEGORY_DOT[card.category]?.icon || ""}
           </div>
         </div>
         {((card.priority && card.priority !== "normal") ||
@@ -649,7 +667,7 @@ function PatientCard({
         )}
         <div className="pc-id">
           <TokenChip token={card.token} className="pc-tok" />
-          <span className="pc-id-t">
+          <span>
             {card.age}
             {(card.sex || "")[0] || ""} · {card.fileNo || "—"} · Visit {card.visitNumber ?? "—"}
           </span>
@@ -667,7 +685,8 @@ function PatientCard({
               .map((test) => `${test.label} — ${lastDoneText(test, testsDue.date)}`)
               .join("\n")}
           >
-            Tests due: {testsDue.due.map((test) => test.label).join(" · ")}
+            <Ico icon={Stethoscope} size={11} />
+            <span>Tests due: {testsDue.due.map((test) => test.label).join(" · ")}</span>
           </div>
         )}
         {isLabOnly && !!card.labTests?.length && (
@@ -719,13 +738,20 @@ function PatientCard({
                   ? "Test done — report pending"
                   : "Waiting for the machine"
             : isLab
-              ? card.lab.subtitle
-              : card.subtitle}
+              ? plainText(card.lab.subtitle)
+              : plainText(card.subtitle)}
         </div>
         {/* What this patient still has left of their own journey — the columns
             say where they are, not how much of it is done. */}
         {!isLab && card.journey && (
           <div className="pc-journey">
+            <span className="pc-steps" aria-hidden="true">
+              <span
+                style={{
+                  width: `${card.journey.total ? (card.journey.done / card.journey.total) * 100 : 0}%`,
+                }}
+              />
+            </span>
             {card.journey.done}/{card.journey.total}
             {card.journey.next
               ? `${card.journey.nextStarted ? " · now: " : " · next: "}${card.journey.next}`
@@ -762,7 +788,7 @@ function PatientCard({
         {card.paused && (
           <div className="wait4 blocked">
             <span className="w-ico">
-              <Ico icon={hasNotStarted(card.status) ? Square : Pause} size={11} />
+              <Ico icon={hasNotStarted(card.status) ? CircleStop : Pause} size={11} />
             </span>{" "}
             {isSampleBreak(card.pausedReason)
               ? `Sample given — on break since ${clockAt(card.pausedAt)}`
@@ -844,60 +870,56 @@ function PatientCard({
           </div>
         )}
       </button>
-      {/* The hold lives on the card, not in the ⋮ menu. A control nobody can see
-          is a control nobody uses: the menu button is revealed on hover, so
-          "they stepped out" was two hidden steps away from the person watching
-          them walk out. A paused card keeps its button lit and labelled, because
-          a held clock has to be obviously undoable. */}
       {canMenu && !isLab && (
         <div className="pc-acts">
-          {!TERMINAL_STATUSES.includes(card.status) && (
+          {canHold && !card.paused && (
             <button
               type="button"
-              className={`pc-hold${card.paused ? " on" : ""}`}
+              className="pc-act"
               title={
                 hasNotStarted(card.status)
-                  ? card.paused
-                    ? "They are back — their wait starts again from zero, because nobody had seen them yet"
-                    : "They left before anyone saw them — stop their clock until they come back"
-                  : card.paused
-                    ? "They are back — the clocks start again and the break is left out of their waiting time"
-                    : "They have stepped out — hold their clocks until they are back"
+                  ? "They left before anyone saw them — stop their clock until they come back"
+                  : "They have stepped out — hold their clocks until they are back"
               }
-              onClick={(e) => {
-                e.stopPropagation();
-                (card.paused ? onResume : onPause)();
-              }}
+              aria-label={`${hasNotStarted(card.status) ? "Stop" : "Pause"} the clock for ${card.name}`}
+              onClick={onPause}
             >
-              <Ico
-                icon={card.paused ? Play : hasNotStarted(card.status) ? Square : Pause}
-                size={11}
-              />
-              <span className="pc-hold-t">
-                {card.paused && isSampleBreak(card.pausedReason)
-                  ? "Back"
-                  : hasNotStarted(card.status)
-                    ? card.paused
-                      ? "Restart"
-                      : "Stop"
-                    : card.paused
-                      ? "Resume"
-                      : "Pause"}
-              </span>
+              <Ico icon={hasNotStarted(card.status) ? CircleStop : Pause} size={13} />
             </button>
           )}
           <button
+            ref={menuBtnRef}
             type="button"
-            className="pc-menu-btn"
+            className="pc-act"
             data-gf-toggle
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             aria-expanded={menuOpen}
             aria-label={`Priority for ${card.name}`}
+            title="Priority"
             onClick={() => setMenuOpen((v) => !v)}
           >
-            <Ico icon={EllipsisVertical} size={14} />
+            <Ico icon={EllipsisVertical} size={15} />
           </button>
         </div>
+      )}
+      {canMenu && !isLab && canHold && card.paused && (
+        <button
+          type="button"
+          className="pc-wide pc-wide--on"
+          title={
+            hasNotStarted(card.status)
+              ? "They are back — their wait starts again from zero, because nobody had seen them yet"
+              : "They are back — the clocks start again and the break is left out of their waiting time"
+          }
+          onClick={onResume}
+        >
+          <Ico icon={Play} size={13} />{" "}
+          {isSampleBreak(card.pausedReason)
+            ? "Back"
+            : hasNotStarted(card.status)
+              ? "Restart"
+              : "Resume"}
+        </button>
       )}
       {canMenu && isLab && card.heldByStation && (
         <ReleaseControl card={card} onRelease={onRelease} />
@@ -907,11 +929,11 @@ function PatientCard({
           <span className={`pc-consult-tag${card.assignedDoctorName ? "" : " none"}`}>
             {card.assignedDoctorName ? (
               <>
-                <Ico icon={ArrowRight} size={10} /> {card.assignedDoctorName}
+                <Ico icon={Stethoscope} size={12} /> {card.assignedDoctorName}
               </>
             ) : (
               <>
-                <Ico icon={Hourglass} size={10} /> No consultant
+                <Ico icon={TriangleAlert} size={12} /> No consultant
               </>
             )}
           </span>
@@ -926,7 +948,7 @@ function PatientCard({
               aria-label={`Change consultant for ${card.name}`}
               onClick={() => setConsultantOpen((v) => !v)}
             >
-              <Ico icon={card.assignedDoctorName ? RotateCcw : Plus} size={10} />{" "}
+              <Ico icon={card.assignedDoctorName ? RotateCcw : Plus} size={11} />{" "}
               {card.assignedDoctorName ? "Change" : "Assign"}
             </button>
           )}
@@ -934,17 +956,20 @@ function PatientCard({
       )}
       {!isLabOnly && (card.rxMoId || canPickRxMo) && (
         <div className="pc-consult">
-          <span className={`pc-consult-tag rx-mo${card.rxMoId ? "" : " unset"}`}>
+          <span className={`pc-consult-tag${card.rxMoId ? "" : " unset"}`}>
             {card.rxMoId ? (
               <>
-                <Ico icon={PenLine} size={10} /> Rx MO · {card.rxMoName || "MO"}
+                <Ico icon={PenLine} size={12} /> Rx MO · {card.rxMoName || "MO"}
               </>
             ) : (
-              "No Rx MO"
+              <>
+                <Ico icon={PenLine} size={12} /> No Rx MO
+              </>
             )}
           </span>
           {canPickRxMo && (
             <button
+              ref={rxMoBtnRef}
               type="button"
               className="pc-consult-btn"
               data-gf-toggle
@@ -953,7 +978,7 @@ function PatientCard({
               aria-label={`MO writing the prescription for ${card.name}`}
               onClick={() => setRxMoOpen((v) => !v)}
             >
-              <Ico icon={card.rxMoId ? RotateCcw : Plus} size={10} />{" "}
+              <Ico icon={card.rxMoId ? RotateCcw : Plus} size={11} />{" "}
               {card.rxMoId ? "Change" : "Rx MO"}
             </button>
           )}
@@ -963,6 +988,7 @@ function PatientCard({
         <RxMoMenu
           card={card}
           rxMos={rxMos}
+          anchorRef={rxMoBtnRef}
           onAssign={(rxMoId, name) => {
             setRxMoOpen(false);
             onAssignRxMo(card.id, rxMoId, name);
@@ -972,20 +998,22 @@ function PatientCard({
       )}
       {canAssign && isLabOnly && (
         <button
+          ref={assignBtnRef}
           type="button"
-          className="pc-assign-btn"
+          className="pc-wide"
           data-gf-toggle
           aria-haspopup="menu"
           aria-expanded={assignOpen}
           onClick={() => setAssignOpen((v) => !v)}
         >
-          Assign doctor
+          <Ico icon={Plus} size={13} /> Assign doctor
         </button>
       )}
       {assignOpen && (
         <AssignMenu
           card={card}
           staff={staff || []}
+          anchorRef={assignBtnRef}
           onAssign={(doctorId, doctorName) => {
             setAssignOpen(false);
             onAssign(card.id, doctorId, doctorName);
@@ -994,7 +1022,12 @@ function PatientCard({
         />
       )}
       {menuOpen && (
-        <CardMenu card={card} onPriority={act(onPriority)} onClose={() => setMenuOpen(false)} />
+        <CardMenu
+          card={card}
+          anchorRef={menuBtnRef}
+          onPriority={act(onPriority)}
+          onClose={() => setMenuOpen(false)}
+        />
       )}
       {consultantOpen && (
         <ConsultantMenu
@@ -1018,18 +1051,50 @@ function PatientCard({
 const ORDERABLE = (key) =>
   key !== "done" && key !== "coordinator" && !SIDE_TRACK_COLUMNS.includes(key);
 
+function BoardMessage({ title, text, onRetry }) {
+  return (
+    <div className="gf mgr-room">
+      <StationBar icon={<Ico icon={Workflow} size={16} />} title="Flow Manager" />
+      <div className="td-empty mgr-message" role="alert">
+        <Ico icon={CircleAlert} size={26} />
+        <strong>{title}</strong>
+        {text}
+        {onRetry && (
+          <button type="button" className="mgr-btn" onClick={() => onRetry()}>
+            Try again
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function BoardSkeleton() {
   return (
-    <div className="gf" aria-busy="true">
-      <div className="board-loading" role="status">
-        Loading floor…
+    <div className="gf mgr-room" aria-busy="true">
+      <StationBar icon={<Ico icon={Workflow} size={16} />} title="Flow Manager" />
+      <div className="lab-queue mgr-tiles">
+        <div className="stats lab-tiles" role="status" aria-label="Loading floor…">
+          {STAT_TILES.map((tile) => (
+            <Tile
+              key={tile.key}
+              loading
+              icon={tile.icon}
+              tone={tile.tone}
+              label={tile.label}
+              sub={tile.sub}
+            />
+          ))}
+        </div>
       </div>
       <div className="board-wrap">
         <div className="board">
           {BOARD_COLUMNS.map((column) => (
             <div className="col" key={column.key}>
               <div className="col-hd">
-                <ColumnIcon columnKey={column.key} />
+                <span className="col-ico">
+                  <ColumnIcon columnKey={column.key} size={15} />
+                </span>
                 <span className="col-name">{column.name}</span>
                 <span className="col-count">…</span>
               </div>
@@ -1104,7 +1169,7 @@ function Column({
     e.preventDefault();
     const gap = dropIndex ?? cards.length;
     setDropIndex(null);
-    if (!sameColumn) return onMove(drag.id, column.key, drag.name);
+    if (!sameColumn) return onMove(drag.id, column.key, drag.name, drag.fileNo);
     const from = cards.findIndex((c) => c.id === drag.id);
     const to = gap > from ? gap - 1 : gap;
     if (from === -1 || from === to) return;
@@ -1125,19 +1190,14 @@ function Column({
       onDrop={handleDrop}
     >
       <div className="col-hd">
-        <ColumnIcon columnKey={column.key} />
-        <span className="col-name" style={column.hot ? { color: "var(--red)" } : undefined}>
-          {column.name}
+        <span className="col-ico">
+          <ColumnIcon columnKey={column.key} size={15} />
         </span>
-        <span
-          className="col-count"
-          style={column.hot ? { color: "var(--red)", borderColor: "var(--red-b)" } : undefined}
-        >
-          {column.count}
-        </span>
+        <span className="col-name">{column.name}</span>
+        <span className="col-count">{column.count}</span>
       </div>
       {column.budgetMinutes && (
-        <div className="col-sla" style={column.hot ? { color: "var(--red)" } : undefined}>
+        <div className="col-sla">
           {column.key === "lab"
             ? "Sample→upload budget: "
             : isMachineColumn(column.key)
@@ -1155,7 +1215,9 @@ function Column({
         </div>
       )}
       <div className="col-body" ref={bodyRef}>
-        {cards.length === 0 && <div className="col-empty">{accepts ? "Drop here" : "—"}</div>}
+        {cards.length === 0 && (
+          <div className="col-empty">{accepts ? "Drop here" : "No patients here"}</div>
+        )}
         {cards.map((card, i) => (
           <Fragment key={`${column.key}-${card.id}`}>
             {accepts && sameColumn && dropIndex === i && <div className="drop-line" />}
@@ -1200,19 +1262,13 @@ function TokenDrawer({ open, date, onClose }) {
       aria-labelledby="tq-drawer-title"
       aria-hidden={!open}
     >
-      <div className="dr-hd tq-drawer__hd">
-        <div>
-          <div className="dr-title" id="tq-drawer-title">
-            Chief Endocrinologist tokens
-          </div>
-          <div className="dr-sub">
-            Token 0 is an emergency and goes first; then the lowest token, by arrival
-          </div>
-        </div>
-        <button type="button" className="tq-drawer__close" onClick={onClose}>
-          Close
-        </button>
-      </div>
+      <DrawerHead
+        icon={Ticket}
+        title="Chief Endocrinologist tokens"
+        titleId="tq-drawer-title"
+        sub="Token 0 is an emergency and goes first; then the lowest token, by arrival"
+        onClose={onClose}
+      />
       <div className="dr-body">{open && <TokenQueue date={date} compact />}</div>
     </div>
   );
@@ -1250,28 +1306,24 @@ function TestsDueDrawer({ open, boardDate, today, onClose }) {
   };
   return (
     <div
-      className={`drawer td-drawer${open ? " open" : ""}`}
+      className={`drawer${open ? " open" : ""}`}
       ref={panelRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="td-drawer-title"
       aria-hidden={!open}
     >
-      <div className="dr-hd tq-drawer__hd">
-        <div>
-          <div className="dr-title" id="td-drawer-title">
-            Tests due
-            {data && ` — ${patients.length} ${patients.length === 1 ? "patient" : "patients"}`}
-          </div>
-          <div className="dr-sub">
-            VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk
-            to the patient about them.
-          </div>
-        </div>
-        <button type="button" className="tq-drawer__close" onClick={onClose}>
-          Close
-        </button>
-      </div>
+      <DrawerHead
+        icon={Stethoscope}
+        title={
+          data
+            ? `Tests due — ${patients.length} ${patients.length === 1 ? "patient" : "patients"}`
+            : "Tests due"
+        }
+        titleId="td-drawer-title"
+        sub="VPT, ABI, Fundus and Echo past their repeat interval, not ordered or on a bill yet. Talk to the patient about them."
+        onClose={onClose}
+      />
       <div className="td-tools">
         <StationDateFilter
           date={date === today ? null : date}
@@ -1285,13 +1337,13 @@ function TestsDueDrawer({ open, boardDate, today, onClose }) {
           }}
         />
         {date !== today && (
-          <button type="button" className="rbtn" onClick={() => setDate(today)}>
+          <button type="button" className="mgr-btn" onClick={() => setDate(today)}>
             Today
           </button>
         )}
         <button
           type="button"
-          className="rbtn td-download"
+          className="mgr-btn mgr-btn--primary td-download"
           disabled={!patients.length || downloading}
           onClick={download}
         >
@@ -1303,15 +1355,17 @@ function TestsDueDrawer({ open, boardDate, today, onClose }) {
           </p>
         )}
       </div>
-      <div className="dr-body td-body">
-        {open && !data && !isError && <p className="td-empty">Loading tests due…</p>}
+      <div className="dr-body">
+        {open && !data && !isError && <LoadingRows label="Loading tests due…" />}
         {open && isError && (
           <p className="td-empty" role="alert">
+            <Ico icon={CircleAlert} size={22} />
             Could not load the tests due. They load again in two minutes.
           </p>
         )}
         {open && data && !patients.length && (
           <p className="td-empty">
+            <Ico icon={CircleCheck} size={22} />
             No patient booked for this date has a VPT, ABI, Fundus or Echo due.
           </p>
         )}
@@ -1385,43 +1439,41 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
   }, [open, slaConfig]);
 
   return (
-    <div className={`drawer${open ? " open" : ""}`} ref={panelRef}>
-      <div className="dr-hd">
-        <div className="dr-title">
-          <Ico icon={Settings} size={14} /> Time budgets (SLA)
-        </div>
-        <div className="dr-sub">
-          Set expected time per station — cards turn amber at 80%, red when over
-        </div>
-      </div>
+    <div
+      className={`drawer${open ? " open" : ""}`}
+      ref={panelRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sla-drawer-title"
+      aria-hidden={!open}
+    >
+      <DrawerHead
+        icon={Settings}
+        title="Time budgets"
+        titleId="sla-drawer-title"
+        sub="Set expected time per station — cards turn amber at 80%, red when over"
+        onClose={onClose}
+      />
       <div className="dr-body">
-        {slaConfig.map((s, i) => (
+        {slaConfig.map((s) => (
           <div
-            className="sla-row"
+            className={`sla-row${s.station === "total_journey" ? " sla-row--total" : ""}`}
             key={s.station}
-            style={i === slaConfig.length - 1 ? { borderBottom: "none" } : undefined}
           >
             <div>
-              <div
-                className="sla-name"
-                style={s.station === "total_journey" ? { color: "var(--tl)" } : undefined}
-              >
-                {s.label}
-              </div>
+              <div className="sla-name">{s.label}</div>
               <div className="sla-desc">{s.description}</div>
             </div>
             <input
               className="sla-inp"
               type="number"
               min="1"
+              max="600"
+              aria-label={`${s.label} budget in minutes`}
+              aria-invalid={invalid(draft[s.station])}
               disabled={!canEdit}
               value={draft[s.station] ?? s.budgetMinutes}
               onChange={(e) => setDraft((d) => ({ ...d, [s.station]: e.target.value }))}
-              style={
-                s.station === "total_journey"
-                  ? { borderColor: "var(--tl)", fontWeight: 700 }
-                  : undefined
-              }
             />
             <span className="sla-unit">min</span>
 
@@ -1452,12 +1504,14 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
                 {CATEGORIES.map((cat) => (
                   <label className="sla-cat" key={cat}>
                     <span>
-                      {CATEGORY_META[cat]?.icon} {CATEGORY_META[cat]?.short || cat}
+                      <CategoryIcon category={cat} /> {CATEGORY_META[cat]?.short || cat}
                     </span>
                     <input
                       className="sla-inp"
                       type="number"
                       min="1"
+                      max="600"
+                      aria-invalid={invalid(overrides[`${s.station}:${cat}`])}
                       disabled={!canEdit}
                       placeholder={String(draft[s.station] ?? s.budgetMinutes)}
                       value={overrides[`${s.station}:${cat}`] ?? ""}
@@ -1476,29 +1530,40 @@ function SlaDrawer({ open, slaConfig, canEdit, onClose, onSave, saving, error })
           </div>
         ))}
         <div className="sla-warn">
-          <Ico icon={TriangleAlert} size={12} /> These budgets apply hospital-wide, to every station
-          screen and every report — not just to your view of the board.
+          <Ico icon={TriangleAlert} size={14} />
+          <span>
+            These budgets apply hospital-wide, to every station screen and every report — not just
+            to your view of the board.
+          </span>
         </div>
         <div className="sla-hint">
-          <Ico icon={Lightbulb} size={12} /> <strong>Per category</strong> sets a different budget
-          for one kind of patient — a longer doctor budget for red-category, a shorter one for
-          in-control follow-ups. Anything left blank uses the station budget.
+          <Ico icon={Lightbulb} size={14} />
+          <span>
+            <strong>Per category</strong> sets a different budget for one kind of patient — a longer
+            doctor budget for red-category, a shorter one for in-control follow-ups. Anything left
+            blank uses the station budget.
+          </span>
         </div>
       </div>
       <div className="dr-foot">
-        {error && <div className="dr-err">{error}</div>}
+        {(error || anyInvalid) && (
+          <div className="dr-err" role="alert">
+            {anyInvalid ? "Enter whole minutes from 1 to 600." : error}
+          </div>
+        )}
+        <button type="button" className="mgr-btn" onClick={onClose}>
+          {canEdit ? "Cancel" : "Close"}
+        </button>
         {canEdit && (
           <button
-            className="btn btn-tl"
+            type="button"
+            className="mgr-btn mgr-btn--primary"
             disabled={saving || anyInvalid}
             onClick={() => onSave({ draft, overrides })}
           >
             {saving ? "Saving…" : "Save budgets"}
           </button>
         )}
-        <button className="btn btn-g" onClick={onClose}>
-          {canEdit ? "Cancel" : "Close"}
-        </button>
       </div>
     </div>
   );
@@ -1522,7 +1587,7 @@ const hoursMins = (m) =>
   m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`;
 
 function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
-  const { data, isLoading } = useGiniflowTimeline(visitId);
+  const { data, isLoading, isError, refetch } = useGiniflowTimeline(visitId);
   const editsConsult = canEditJourney && !!card && !card.online && !card.labOnly && !card.finished;
   const journey = useJourney(editsConsult ? visitId : null);
   const tick = useTick();
@@ -1790,11 +1855,14 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
 
   return (
     <div className="tmodal open" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tbox">
+      <div className="tbox" role="dialog" aria-modal="true" aria-labelledby="mgr-timeline-title">
         <div className="tb-hd">
-          <div>
-            <div className="tb-name">
-              {visit?.name || "Patient"}{" "}
+          <span className="tb-av" aria-hidden="true">
+            {initials(visit?.name || card?.name || "Patient")}
+          </span>
+          <div className="tb-who">
+            <h2 className="tb-name" id="mgr-timeline-title">
+              {visit?.name || card?.name || "Patient"}{" "}
               {visit?.labOnly && (
                 <span
                   className="pc-lo"
@@ -1816,18 +1884,37 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
                   BACK FOR TESTS
                 </span>
               )}
-            </div>
+            </h2>
             <div className="tb-meta">
               {visit
                 ? `${visit.age}${(visit.sex || "")[0] || ""} · ${visit.file_no} · Visit ${visit.visit_number}`
                 : "—"}
             </div>
           </div>
-          <button className="tb-cls" onClick={onClose} aria-label="Close">
+          <button type="button" className="mgr-x" autoFocus onClick={onClose} aria-label="Close">
             <Ico icon={X} size={16} />
           </button>
         </div>
         <div className="tb-body">
+          {!isLoading && steps.length > 0 && (
+            <div className="ts-summary">
+              <Ico icon={Clock} size={14} />
+              <span>
+                {journeySoFar}m in the building
+                {journeyTarget && !visit?.labOnly ? ` of a ${journeyTarget}m target` : ""}
+                {preArrivalGap !== null
+                  ? ` · ${reportsBeforeArrival ? "reports ready" : "tests done"} ${hoursMins(
+                      preArrivalGap,
+                    )} before check-in`
+                  : ""}
+                {finished
+                  ? " · journey complete"
+                  : stepsLeft
+                    ? ` · ${stepsLeft} step${stepsLeft === 1 ? "" : "s"} left`
+                    : ""}
+              </span>
+            </div>
+          )}
           {journey.data && !journey.data.finished && (
             <ConsultChoiceControl
               className="tb-edit"
@@ -1837,7 +1924,16 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
               patient={card}
             />
           )}
-          {isLoading && <div className="ts-note">Loading…</div>}
+          {isLoading && <LoadingRows label="Loading the visit…" />}
+          {isError && !data && (
+            <div className="td-empty" role="alert">
+              <Ico icon={CircleAlert} size={22} />
+              Could not load this visit.
+              <button type="button" className="mgr-btn" onClick={() => refetch()}>
+                Try again
+              </button>
+            </div>
+          )}
           {preArrival.length > 0 && (
             <div className="ts-track-hd">
               <Ico icon={Hourglass} size={12} /> Before check-in at {clockAt(checkedInAt)} — lab
@@ -1935,22 +2031,6 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
               <Ico icon={Ban} size={12} /> {visit.blocked_reason}
             </div>
           )}
-          {!isLoading && steps.length > 0 && (
-            <div className="ts-summary">
-              {journeySoFar}m in the building
-              {journeyTarget && !visit?.labOnly ? ` of a ${journeyTarget}m target` : ""}
-              {preArrivalGap !== null
-                ? ` · ${reportsBeforeArrival ? "reports ready" : "tests done"} ${hoursMins(
-                    preArrivalGap,
-                  )} before check-in`
-                : ""}
-              {finished
-                ? " · journey complete"
-                : stepsLeft
-                  ? ` · ${stepsLeft} step${stepsLeft === 1 ? "" : "s"} left`
-                  : ""}
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -2002,33 +2082,39 @@ const STAT_FILTERS = {
   },
 };
 
-function StatTile({ value, unit, label, sub, colour, dark, filterKey, activeFilter, onFilter }) {
-  const clickable = !!filterKey;
-  const active = clickable && activeFilter === filterKey;
-  const body = (
-    <>
-      <div className="sv" style={colour ? { color: colour } : undefined}>
-        {value}
-        {unit && <span className="sv-unit">{unit}</span>}
-      </div>
-      <div>
-        <div className="sl">{label}</div>
-        <div className="ss">{sub}</div>
-      </div>
-    </>
-  );
-  if (!clickable) return <div className={`stat${dark ? " dark" : ""}`}>{body}</div>;
-  return (
-    <button
-      type="button"
-      className={`stat clickable${dark ? " dark" : ""}${active ? " active" : ""}`}
-      aria-pressed={active}
-      onClick={() => onFilter(active ? null : filterKey)}
-    >
-      {body}
-    </button>
-  );
-}
+const STAT_TILES = [
+  { key: "inBuilding", icon: Users, tone: "floor", label: "In building now", sub: "on the floor" },
+  { key: "completed", icon: CircleCheck, tone: "good", label: "Completed", sub: "left today" },
+  {
+    key: "overBudget",
+    icon: Timer,
+    tone: "over",
+    label: "Over time budget",
+    sub: "need attention",
+  },
+  { key: "blocked", icon: Ban, tone: "warn", label: "Blocked", sub: "reports / payment" },
+  {
+    key: "withCoordinator",
+    icon: Handshake,
+    tone: "floor",
+    label: "With Care Coordinator",
+    sub: "nobody waiting",
+  },
+  {
+    key: "avgJourney",
+    icon: Clock,
+    tone: "floor",
+    label: "Avg journey today",
+    sub: "check-in to exit",
+  },
+  {
+    key: "withinSla",
+    icon: ShieldCheck,
+    tone: "good",
+    label: "Within SLA",
+    sub: "transitions today",
+  },
+];
 
 export default function FlowManagerPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
@@ -2051,14 +2137,14 @@ export default function FlowManagerPage() {
   const [slaError, setSlaError] = useState("");
   const [date, setDate] = useState(null);
   const [search, setSearch] = useState("");
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(null);
   const [drag, setDrag] = useState(null);
   const [pendingMove, setPendingMove] = useState(null);
   const toastTimer = useRef(null);
 
   const debouncedSearch = useDebounced(search, 250);
   const { data: searchData, isFetching: searching } = useGiniflowSearch(debouncedSearch, date);
-  const { data, isLoading, isError, error, dataUpdatedAt } = useGiniflowBoard(date);
+  const { data, isLoading, isError, error, dataUpdatedAt, refetch } = useGiniflowBoard(date);
   const testsDueQuery = useGiniflowTestsDue(date);
   const testsDueByVisit = useMemo(
     () =>
@@ -2140,16 +2226,9 @@ export default function FlowManagerPage() {
       // Said plainly when nothing went out. A green tick over an undelivered
       // message is worse than an honest failure — the coordinator would think
       // the desk had been told.
-      showToast(
-        !data?.delivered
-          ? "Could not reach the station screens — tell them directly"
-          : data.reachable
-            ? `✓ Sent to ${station}`
-            : // Published, but no screen can subscribe yet. Saying "sent" here
-              // would stop the coordinator walking over, which is the one thing
-              // that still works.
-              `Sent, but no ${station} screen can receive it yet — tell them directly`,
-      );
+      if (!data?.delivered) showToast("Could not reach the station screens — tell them directly");
+      else if (data.reachable) showToast(`Sent to ${station}`, CircleCheck);
+      else showToast(`Sent, but no ${station} screen can receive it yet — tell them directly`);
     } catch (e) {
       showToast(e?.response?.data?.error || "Could not send that");
     } finally {
@@ -2157,10 +2236,10 @@ export default function FlowManagerPage() {
     }
   };
 
-  const showToast = (msg) => {
-    setToast(msg);
+  const showToast = (text, icon = CircleAlert) => {
+    setToast({ text, icon });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 3000);
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
   };
 
   // A rejected rearrangement is the manager's mis-drop, not a fault: say what the
@@ -2184,7 +2263,8 @@ export default function FlowManagerPage() {
     pauseVisit.mutate(
       { visitId },
       {
-        onSuccess: () => showToast(`⏸ ${name} paused — their clocks are held until they are back`),
+        onSuccess: () =>
+          showToast(`${name} paused — their clocks are held until they are back`, Pause),
         onError: pauseErr,
       },
     );
@@ -2196,8 +2276,9 @@ export default function FlowManagerPage() {
         onSuccess: (r) =>
           showToast(
             r?.restarted
-              ? `▶ ${name} is back — their wait starts from now`
-              : `▶ ${name} resumed — the break is left out of their waiting time`,
+              ? `${name} is back — their wait starts from now`
+              : `${name} resumed — the break is left out of their waiting time`,
+            Play,
           ),
         onError: pauseErr,
       },
@@ -2207,7 +2288,7 @@ export default function FlowManagerPage() {
     releaseStation.mutate(
       { visitId, reason },
       {
-        onSuccess: () => showToast(`🔓 ${name} released — any station can take them now`),
+        onSuccess: () => showToast(`${name} released — any station can take them now`, LockOpen),
         onError: pauseErr,
       },
     );
@@ -2221,10 +2302,11 @@ export default function FlowManagerPage() {
         onSuccess: (data) =>
           showToast(
             data?.assignment?.billing?.change_id
-              ? `✓ ${doctorName} assigned — the Billing Counter will settle the fee difference`
+              ? `${doctorName} assigned — the Billing Counter will settle the fee difference`
               : data?.assignment?.billing?.draft
-                ? `✓ ${doctorName} assigned — the draft bill now carries the new fee`
-                : `✓ ${doctorName} assigned`,
+                ? `${doctorName} assigned — the draft bill now carries the new fee`
+                : `${doctorName} assigned`,
+            CircleCheck,
           ),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not assign that patient — nothing changed"),
@@ -2236,7 +2318,7 @@ export default function FlowManagerPage() {
       { visitId, rxMoId },
       {
         onSuccess: () =>
-          showToast(rxMoId ? `✓ ${name} will write the prescription` : "✓ MO removed"),
+          showToast(rxMoId ? `${name} will write the prescription` : "MO removed", CircleCheck),
         onError: (e) =>
           showToast(e?.response?.data?.error || "Could not assign the MO — nothing changed"),
       },
@@ -2266,10 +2348,10 @@ export default function FlowManagerPage() {
   // a correction can only be a further forward event, and there are none left —
   // so a mis-drop on a touch wall display would be permanent. It asks first
   // (BQ-03); every other column applies straight away.
-  const onMove = (visitId, column, name) => {
+  const onMove = (visitId, column, name, fileNo) => {
     if (column !== "done") return runMove(visitId, column);
     setDrag(null);
-    setPendingMove({ visitId, column, name });
+    setPendingMove({ visitId, column, name, fileNo });
   };
 
   const saveSla = useMutation({
@@ -2292,7 +2374,7 @@ export default function FlowManagerPage() {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
       setDrawerOpen(false);
       setSlaError("");
-      showToast("✓ Time budgets saved — all timers recalculated");
+      showToast("Time budgets saved — all timers recalculated", CircleCheck);
     },
     onError: (e) =>
       setSlaError(
@@ -2305,11 +2387,16 @@ export default function FlowManagerPage() {
   if (isLoading && !data) return <BoardSkeleton />;
   if (expired)
     return (
-      <div className="gf gf-loading">
-        Session expired — sign in again to keep the floor board live.
-      </div>
+      <BoardMessage title="Session expired" text="Sign in again to keep the floor board live." />
     );
-  if (isError && !data) return <div className="gf gf-loading">Board unavailable — retrying…</div>;
+  if (isError && !data)
+    return (
+      <BoardMessage
+        title="Board unavailable"
+        text="The floor could not be loaded. It keeps retrying on its own."
+        onRetry={refetch}
+      />
+    );
 
   const { columns = [], stats = {}, bottleneck, stationAverages = [], slaConfig = [] } = data || {};
   const boardNow = dayClock(date, now);
@@ -2338,6 +2425,38 @@ export default function FlowManagerPage() {
           return { ...col, cards, count: cards.length };
         })
       : columns;
+  const clearFilters = () => {
+    setStatFilter(null);
+    setSearch("");
+  };
+  const onDate = (day) => setDate(day === istDay ? null : day);
+  const tileFacts = {
+    inBuilding: { value: stats.inBuilding ?? 0, sub: `of ${stats.booked ?? 0} booked` },
+    completed: {
+      value: stats.completed ?? 0,
+      sub: stats.avgCompletedMinutes ? `avg ${stats.avgCompletedMinutes} min` : "none yet",
+    },
+    overBudget: { value: stats.overBudget ?? 0 },
+    blocked: { value: stats.blocked ?? 0 },
+    withCoordinator: {
+      value: withCoordinator.length,
+      sub: withCoordinator.length ? `longest ${longestWithCoordinator}m` : "nobody waiting",
+    },
+    avgJourney: {
+      value: stats.avgCompletedMinutes ? `${stats.avgCompletedMinutes}m` : "—",
+      sub: `target ${stats.journeyTargetMinutes}m${
+        !stats.avgCompletedMinutes
+          ? ""
+          : stats.avgCompletedMinutes <= stats.journeyTargetMinutes
+            ? " · on track"
+            : " · over target"
+      }`,
+    },
+    withinSla: {
+      value: stats.withinSlaPct == null ? "—" : `${stats.withinSlaPct}%`,
+      sub: `${stats.slaTransitions ?? 0} transitions`,
+    },
+  };
   const filteredCount =
     filter || searchIds ? new Set(shownColumns.flatMap((c) => c.cards.map((x) => x.id))).size : 0;
   // A reorder sends the column's whole order, so it can only be done against the
@@ -2351,184 +2470,97 @@ export default function FlowManagerPage() {
   const canUseCardMenu = canManageQueue && !date;
 
   return (
-    <div className="gf gf--page">
-      <header className="rail">
-        <div className="rail-head">
-          <h1 className="rail-title">
-            <Ico icon={Workflow} size={18} /> Flow Manager
-          </h1>
-          <div className="rail-sub">
-            <LiveBadge live={live} stale={stale} />
-            <span className="rail-date-label">
-              {new Date().toLocaleDateString("en-IN", {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-        </div>
-        <div className="rr">
-          {canSeeReports && (
-            <a className="rbtn" href="/giniflow/reports">
-              <Ico icon={ChartColumn} size={13} /> Day report
-            </a>
-          )}
-          {canToken && (
-            <button
-              type="button"
-              className="rbtn"
-              data-gf-toggle
-              onClick={() => setTokensOpen(true)}
-            >
-              <Ico icon={Ticket} size={13} /> Chief tokens
-            </button>
-          )}
+    <div className="gf mgr-room">
+      <StationBar
+        icon={<Ico icon={Workflow} size={16} />}
+        title="Flow Manager"
+        sub={`${longDay(date || istDay)} · ${clockAt(now)}`}
+        stale={stale}
+        tools={
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label="Search today's patients"
+              placeholder="Name, file no, phone…"
+              alwaysOpen
+            />
+            <StationDateFilter
+              date={date}
+              today={istDay}
+              onDate={onDate}
+              label="Board date"
+              inline
+            />
+          </>
+        }
+      >
+        {canSeeReports && (
+          <Link className="station-bar-btn" to="/giniflow/reports">
+            <Ico icon={ChartColumn} size={14} /> Day report
+          </Link>
+        )}
+        {canToken && (
           <button
             type="button"
-            className="rbtn"
+            className="station-bar-btn"
             data-gf-toggle
-            onClick={() => setTestsDueOpen(true)}
+            onClick={() => setTokensOpen(true)}
           >
-            <Ico icon={Stethoscope} size={13} /> Tests due
-            {testsDueByVisit.size > 0 && <span className="rbtn-n">{testsDueByVisit.size}</span>}
+            <Ico icon={Ticket} size={14} /> Chief tokens
           </button>
-          <button className="rbtn" data-gf-toggle onClick={() => setDrawerOpen(true)}>
-            <Ico icon={Settings} size={13} /> Time budgets
-          </button>
-          {/* The launcher, which is where the station screens are chosen from.
-              A plain link, matching every station's own way back: it survives
-              without JS and keeps the rail free of a router dependency. Still
-              never the old /flow/* pages — linking those would reconnect the two
-              systems in the UI (GF-13). */}
-          <a className="rbtn" href="/giniflow/stations">
-            <Ico icon={ArrowLeft} size={13} /> Stations
-          </a>
-          <span className="rail-clock">
-            {new Date(now).toLocaleTimeString("en-IN", {
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            })}
-          </span>
-        </div>
-      </header>
+        )}
+        <button
+          type="button"
+          className="station-bar-btn"
+          data-gf-toggle
+          onClick={() => setTestsDueOpen(true)}
+        >
+          <Ico icon={Stethoscope} size={14} /> Tests due
+          {testsDueByVisit.size > 0 && <span className="mgr-n">{testsDueByVisit.size}</span>}
+        </button>
+        <button
+          type="button"
+          className="station-bar-btn"
+          data-gf-toggle
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Ico icon={Settings} size={14} /> Time budgets
+        </button>
+      </StationBar>
 
-      <div
-        className="stats stats--compact"
-        aria-label="Day totals — select one to filter the board"
-      >
-        <StatTile
-          value={stats.inBuilding ?? 0}
-          label="In building now"
-          sub={`of ${stats.booked ?? 0} booked`}
-          filterKey="inBuilding"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <StatTile
-          value={stats.completed ?? 0}
-          colour="var(--grn)"
-          label="Completed"
-          sub={stats.avgCompletedMinutes ? `avg ${stats.avgCompletedMinutes} min` : "—"}
-          filterKey="completed"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <StatTile
-          value={stats.overBudget ?? 0}
-          colour="var(--red)"
-          label="Over time budget"
-          sub="need attention"
-          filterKey="overBudget"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <StatTile
-          value={stats.blocked ?? 0}
-          colour="var(--amb)"
-          label="Blocked"
-          sub="missing reports / payment"
-          filterKey="blocked"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <StatTile
-          value={withCoordinator.length}
-          label="With Care Coordinator"
-          sub={withCoordinator.length ? `longest ${longestWithCoordinator}m` : "nobody waiting"}
-          filterKey="withCoordinator"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <StatTile
-          dark
-          value={stats.avgCompletedMinutes ?? "—"}
-          unit="m"
-          colour="#fff"
-          label="Avg journey today"
-          sub={`target ${stats.journeyTargetMinutes}m · ${
-            stats.avgCompletedMinutes && stats.avgCompletedMinutes <= stats.journeyTargetMinutes
-              ? "✓ on track"
-              : "over target"
-          }`}
-          filterKey="avgJourney"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        {/* Measures completed station-to-station hops today, which is what the
-            label says. The filter shows who is currently inside budget — related,
-            but not the same set, so the sub-label spells out which is which. */}
-        <StatTile
-          value={stats.withinSlaPct === null ? "—" : `${stats.withinSlaPct}%`}
-          colour="var(--tl)"
-          label="Within SLA"
-          sub={`${stats.slaTransitions ?? 0} completed transitions`}
-          filterKey="withinSla"
-          activeFilter={statFilter}
-          onFilter={setStatFilter}
-        />
-        <div className="stats-tools">
-          <input
-            className="rail-search"
-            type="search"
-            value={search}
-            placeholder="Search name, file no, phone…"
-            aria-label="Search today's patients"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {(filter || searchActive) && (
-            <button
-              type="button"
-              className="rbtn"
-              onClick={() => {
-                setStatFilter(null);
-                setSearch("");
-              }}
-            >
-              <Ico icon={X} size={12} /> Clear
-            </button>
-          )}
-          <input
-            className="rail-date"
-            type="date"
-            value={date || istDay}
-            max={istDay}
-            aria-label="Board date"
-            onChange={(e) => setDate(e.target.value === istDay ? null : e.target.value || null)}
-          />
-          {date && (
-            <button className="rbtn" onClick={() => setDate(null)}>
-              Back to today
-            </button>
-          )}
+      <StationPastDayBanner
+        date={date}
+        onToday={() => setDate(null)}
+        hint="this board is for viewing only"
+      />
+
+      <div className="lab-queue mgr-tiles">
+        <div
+          className="stats lab-tiles"
+          role="group"
+          aria-label="Day totals — select one to filter the board"
+        >
+          {STAT_TILES.map((tile) => (
+            <Tile
+              key={tile.key}
+              ready
+              icon={tile.icon}
+              tone={tile.tone}
+              label={tile.label}
+              value={tileFacts[tile.key].value}
+              sub={tileFacts[tile.key].sub ?? tile.sub}
+              pressed={statFilter === tile.key}
+              onPress={() => setStatFilter(statFilter === tile.key ? null : tile.key)}
+            />
+          ))}
         </div>
       </div>
 
       {(filter || searchActive) && (
         <div className="filter-bar">
-          <span className="fb-t">
+          <Ico icon={!searching && filteredCount === 0 ? SearchX : Search} size={14} />
+          <span className="fb-t" role="status">
             {searching && searchActive ? (
               "Searching…"
             ) : (
@@ -2544,6 +2576,9 @@ export default function FlowManagerPage() {
               </>
             )}
           </span>
+          <button type="button" className="mgr-btn" onClick={clearFilters}>
+            <Ico icon={X} size={13} /> Clear
+          </button>
         </div>
       )}
 
@@ -2562,17 +2597,13 @@ export default function FlowManagerPage() {
               : ""}{" "}
             Suggest: {bottleneck.suggestion}
           </div>
-          {/* Real now. The toast used to say "station screens are not built yet",
-              which stopped being true some time ago — but rewording it would
-              have been lipstick, because there was no way to send a sentence
-              nobody had inserted into a table. That is what Realtime Broadcast
-              added (21-SUPABASE-REALTIME-PLAN.md §3). */}
           <button
-            className="rbtn bn-btn"
+            type="button"
+            className="mgr-btn bn-btn"
             disabled={notifying}
             onClick={() => notifyStations(bottleneck)}
           >
-            {notifying ? "Sending…" : "Notify stations"}
+            <Ico icon={Send} size={13} /> {notifying ? "Sending…" : "Notify stations"}
           </button>
         </div>
       )}
@@ -2594,6 +2625,7 @@ export default function FlowManagerPage() {
                 setDrag({
                   id: card.id,
                   name: card.name,
+                  fileNo: card.fileNo,
                   column: card.column,
                   status: card.status,
                   resumeStatus: card.resumeStatus,
@@ -2616,47 +2648,7 @@ export default function FlowManagerPage() {
         </div>
       </div>
 
-      <div className="perf">
-        {stationAverages.map((s) => (
-          <div
-            className="pf"
-            key={s.station}
-            style={
-              s.station === "total_journey"
-                ? { background: "var(--nv)", borderColor: "var(--nv)" }
-                : undefined
-            }
-          >
-            <div
-              className="pf-name"
-              style={s.station === "total_journey" ? { color: "rgba(255,255,255,.5)" } : undefined}
-            >
-              {s.label}
-            </div>
-            <div
-              className={`pf-val ${s.colour === "red" ? "r" : s.colour === "amber" ? "a" : "g"}`}
-              style={s.station === "total_journey" ? { color: "#fff" } : undefined}
-            >
-              {s.actualMinutes === null ? "—" : `${s.actualMinutes}m`}{" "}
-              <span className="pf-sla">/ {s.budgetMinutes}m</span>
-            </div>
-            <div className="pf-bar">
-              <div
-                className="pf-fill"
-                style={{
-                  width: `${s.fillPct}%`,
-                  background:
-                    s.colour === "red"
-                      ? "var(--red)"
-                      : s.colour === "amber"
-                        ? "var(--amb)"
-                        : "var(--grn)",
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+      <StationAverages stations={stationAverages} />
 
       {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
       {tokensOpen && <div className="drawer-backdrop" onClick={() => setTokensOpen(false)} />}
@@ -2679,42 +2671,29 @@ export default function FlowManagerPage() {
         onSave={saveSla.mutate}
         error={slaError}
       />
-      {pendingMove && (
-        <div
-          className="tmodal open"
-          onClick={(e) => e.target === e.currentTarget && setPendingMove(null)}
-        >
-          <div className="tbox confirm" role="alertdialog" aria-label="Confirm end of visit">
-            <div className="tb-hd">
-              <div>
-                <div className="tb-name">Send {pendingMove.name} to Done?</div>
-                <div className="tb-meta">Records the medicines as dispensed</div>
-              </div>
-            </div>
-            <div className="tb-body">
-              <p className="cf-warn">
-                This ends {pendingMove.name}&apos;s journey on the board. Gini Flow&apos;s log only
-                moves forward, so it cannot be undone from here.
-              </p>
-              <div className="cf-actions">
-                <button className="btn btn-g" onClick={() => setPendingMove(null)}>
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-tl"
-                  autoFocus
-                  onClick={() => {
-                    runMove(pendingMove.visitId, pendingMove.column);
-                    setPendingMove(null);
-                  }}
-                >
-                  Yes — dispensed, done
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        open={Boolean(pendingMove)}
+        variant="brand"
+        title={`Send ${pendingMove?.name} to Done?`}
+        message={
+          <>
+            <strong>
+              {pendingMove?.name}
+              {pendingMove?.fileNo ? ` (${pendingMove.fileNo})` : ""}
+            </strong>
+            <br />
+            Records the medicines as dispensed and ends this journey on the board. Gini Flow&apos;s
+            log only moves forward, so it cannot be undone from here.
+          </>
+        }
+        confirmLabel="Yes — dispensed, done"
+        focusConfirm
+        onCancel={() => setPendingMove(null)}
+        onConfirm={() => {
+          runMove(pendingMove.visitId, pendingMove.column);
+          setPendingMove(null);
+        }}
+      />
       {openVisit && (
         <TimelineModal
           visitId={openVisit.id}
@@ -2724,7 +2703,11 @@ export default function FlowManagerPage() {
           onClose={() => setOpenVisit(null)}
         />
       )}
-      {toast && <div className="toast show">{toast}</div>}
+      {toast && (
+        <div className="toast show" role="status">
+          <Ico icon={toast.icon} size={15} /> {toast.text}
+        </div>
+      )}
     </div>
   );
 }

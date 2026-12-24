@@ -137,13 +137,14 @@ async function finalizedVisit(db, visitId) {
   };
 }
 
-function reissuePrescription(visit) {
+function reissuePrescription(visitId, visit) {
   if (!visit.consultation_id) return;
-  buildVisitPayloadFromDb(visit.patient_id, { appointmentId: visit.appointment_id })
+  buildVisitPayloadFromDb(visit.patient_id, { appointmentId: visit.appointment_id, visitId })
     .then((payload) =>
       payload
         ? savePrescriptionForVisit(visit.patient_id, payload, {
             appointmentId: visit.appointment_id,
+            visitId,
             consultationId: visit.consultation_id,
             source: "visit",
             editedVisitDate: visit.visit_date,
@@ -168,7 +169,7 @@ export async function saveVisitDates(visitId, body, { actorId = null } = {}, db 
   } finally {
     client.release();
   }
-  reissuePrescription(visit);
+  reissuePrescription(visitId, visit);
   return {
     nextVisitDate: saved.next_visit_date || null,
     nextVisitInterval: saved.next_visit_interval || null,

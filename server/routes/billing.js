@@ -87,6 +87,7 @@ import { generateBillPdf, generateCreditNotePdf } from "../services/billing/bill
 import { generateReceiptPdf, generateRefundReceiptPdf } from "../services/billing/receiptPdf.js";
 import * as creditNotes from "../services/billing/creditNotes.js";
 import * as bills from "../services/billing/bills.js";
+import { changeBillConsultant } from "../services/billing/billConsultantVisit.js";
 import * as billEdit from "../services/billing/billEdit.js";
 import * as memberships from "../services/billing/membershipCards.js";
 import { listPlans } from "../services/billing/membershipPlans.js";
@@ -487,7 +488,7 @@ router.patch(
   desk,
   validate(billingConsultantSetSchema, BILLING_DESK_LABELS),
   run("Set bill consultant", 200, (req) =>
-    bills.setConsultant(req.params.billId, req.body, ctx(req)),
+    changeBillConsultant(req.params.billId, req.body, ctx(req)),
   ),
 );
 

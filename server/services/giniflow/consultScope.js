@@ -86,7 +86,13 @@ export async function consultOfRow(db, table, rowId) {
   return rows.length ? { visitId: rows[0].visit_id, side: rows[0].side } : null;
 }
 
-export async function visitForAppointment(db, appointmentId) {
+export async function visitForAppointment(db, target) {
+  const { visitId = null, appointmentId = null } =
+    target && typeof target === "object" ? target : { appointmentId: target };
+  if (visitId) {
+    const key = await consultKey(db, visitId);
+    if (!key.shared) return { visitId, key };
+  }
   if (!appointmentId) return null;
   if (await consultKeysReady(db)) {
     const { rows } = await db.query(

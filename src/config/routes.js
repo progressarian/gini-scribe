@@ -224,6 +224,7 @@ export const PAGE_CAPABILITIES = {
 };
 
 export const ROLE_NAV_ALLOWLIST = {
+  [ROLES.CONSULTANT]: ["/giniflow/stations", "/settings"],
   [ROLES.OBT]: ["/obt-dashboard", "/ghm", "/find", "/companion", "/giniflow/stations"],
   [ROLES.CARE_COORDINATOR]: [
     "/care-followups",

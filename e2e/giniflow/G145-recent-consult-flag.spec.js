@@ -131,7 +131,7 @@ test.describe.serial("G145 patients back within 3 days of a consultation are mar
     await loginAs(page, "admin");
     const row = (label) => page.locator(".ar-row", { hasText: `P4 ${label} ${tag}` }).first();
     await gotoReady(page, "/giniflow/station/reception", () => row("RcRecent"));
-    await expect(row("RcRecent").getByTestId("recent-consult-chip")).toHaveText("↻ Within 3 days");
+    await expect(row("RcRecent").getByTestId("recent-consult-chip")).toHaveText("Within 3 days");
     await expect(row("RcRecent").getByTestId("recent-consult-chip")).toHaveAttribute(
       "title",
       new RegExp(`Last consulted on .* by Dr Prior ${tag} — back within 3 days`),

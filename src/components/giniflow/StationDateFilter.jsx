@@ -62,13 +62,13 @@ export default function StationDateFilter({
   );
 }
 
-export function StationPastDayBanner({ date, onToday }) {
+export function StationPastDayBanner({ date, onToday, hint = "saving reopens the visit" }) {
   if (!date) return null;
   return (
     <div className="sd-pastday" role="status">
       <span className="sd-pastday__text">
         <strong>Past day · {longDay(date)}</strong>
-        <span className="sd-pastday__hint"> — saving reopens the visit</span>
+        <span className="sd-pastday__hint"> — {hint}</span>
       </span>
       <button type="button" className="sd-pastday__today" onClick={onToday}>
         Back to today

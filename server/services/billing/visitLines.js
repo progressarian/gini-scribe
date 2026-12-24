@@ -76,13 +76,21 @@ async function visitFor(client, visitId) {
                      (SELECT d.id FROM doctors d
                        WHERE lower(btrim(d.name)) = lower(btrim(a.doctor_name))
                        ORDER BY d.is_active IS NOT FALSE DESC, d.id LIMIT 1)) AS appointment_doctor_id,
-            (SELECT d.id FROM giniflow_visit_steps s
-               JOIN doctors d ON d.id::text = s.assigned_staff_id
-              WHERE s.visit_id = v.id AND s.chain_status = 'with_doctor'
-                AND s.status NOT IN ('skipped', 'cancelled')
-              ORDER BY COALESCE(d.is_chief, FALSE) DESC, s.step_catalog_id = 'sd_consult' DESC,
-                       s.step_order
-              LIMIT 1) AS journey_doctor_id,
+            COALESCE(
+              (SELECT d.id FROM giniflow_visit_steps s
+                 JOIN doctors d ON d.id::text = s.assigned_staff_id
+                WHERE s.visit_id = v.id AND s.chain_status = 'with_doctor'
+                  AND s.status NOT IN ('skipped', 'cancelled')
+                ORDER BY COALESCE(d.is_chief, FALSE) DESC, s.step_catalog_id = 'sd_consult' DESC,
+                         s.step_order
+                LIMIT 1),
+              (SELECT d.id FROM doctors d
+                WHERE d.id = v.assigned_doctor_id AND d.chief_step
+                  AND v.appointment_id IS NULL
+                  AND EXISTS (SELECT 1 FROM giniflow_visit_steps s
+                               WHERE s.visit_id = v.id AND s.chain_status = 'with_sd'
+                                 AND s.status NOT IN ('skipped', 'cancelled')))
+            ) AS journey_doctor_id,
             CASE WHEN vt.id IS NULL THEN NULL
                  WHEN vt.for_followup THEN 'Follow Up' ELSE 'New' END AS journey_visit_type
        FROM giniflow_visits v

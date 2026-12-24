@@ -20,7 +20,8 @@ import {
   twoConsultSql,
   unfinishedStatuses,
 } from "./visitConsults.js";
-import { keepBothConsultStops } from "./consultChoice.js";
+import { keepBothConsultStops, keepChiefStop } from "./consultChoice.js";
+import { moveVisitToChiefIn } from "./reassign.js";
 import { advanceStatus, reopenResultsForNewOrder } from "./statusEngine.js";
 import {
   labOnlyJourney,
@@ -959,6 +960,9 @@ async function settlePlanIn(
     ],
   );
   await keepBothConsultStops(client, visitId, { actorId });
+  const picked = await consultantPicked(client, askedSteps);
+  if (picked) await moveVisitToChiefIn(client, visitId, picked, { actorId });
+  await keepChiefStop(client, visitId, { actorId });
   await requireConsultant(client, visitId);
   const { rows: nowAt } = await client.query(
     `SELECT current_status FROM giniflow_visits WHERE id = $1`,

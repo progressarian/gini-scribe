@@ -365,7 +365,7 @@ test.describe.serial("G69 reassigning the consultant moves the bill with them", 
     await loginAs(page, "admin");
     await gotoReady(page, "/giniflow/manager", () => page.locator(`[data-card-id="${visit}"]`));
     const card = page.locator(`[data-card-id="${visit}"]`);
-    await expect(card).toContainText(`→ ${CONSULTANTS.banshali.short_name}`);
+    await expect(card).toContainText(CONSULTANTS.banshali.short_name);
     await card.getByRole("button", { name: `Change consultant for P4 Board ${tag}` }).click();
     const picker = page.getByRole("dialog", { name: `Change consultant for P4 Board ${tag}` });
     await picker.getByRole("menuitemradio", { name: /Dr Rahul/ }).click();

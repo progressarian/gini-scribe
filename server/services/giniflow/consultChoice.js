@@ -328,6 +328,18 @@ export async function routeToConsultantIn(client, visitId, { actorId = null } = 
   return { from, to: choice };
 }
 
+export async function keepChiefStop(client, visitId, { actorId = null } = {}) {
+  const visit = await lockVisit(client, visitId);
+  if (!visit.chief_step || visit.direct_consult || !visit.visit_type_id) return null;
+  const { steps } = await getJourney(visitId, client);
+  if (consultChoiceOf(steps) !== "consultant") return null;
+  if (consultChoiceLock(steps, visit.current_status)) return null;
+  const hasChiefStop = (await defaultPlan(visit.visit_type_id, client)).some(
+    (p) => p.included && p.chainStatus === "with_sd" && keepsForChoice(p, "chief"),
+  );
+  return hasChiefStop ? routeToConsultantIn(client, visitId, { actorId }) : null;
+}
+
 async function skipToConsultantQueue(client, visitId, fromStatus) {
   await client.query("SAVEPOINT straight_to_consultant");
   try {

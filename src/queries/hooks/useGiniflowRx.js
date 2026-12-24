@@ -102,7 +102,7 @@ export function useReissueRx() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ visitId, doctor }) =>
-      (await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, null, ofDoctor(doctor))).data,
+      (await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, {}, ofDoctor(doctor))).data,
     onSuccess: () => invalidate(queryClient),
   });
 }
@@ -161,7 +161,7 @@ export async function fetchPrintableRx(visitId, doctor) {
       const body = await rxErrorOf(error);
       if (body.reason === "stale" && !reissued) {
         reissued = true;
-        await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, null, ofDoctor(doctor));
+        await api.post(`/api/giniflow/stations/rx/${visitId}/reissue`, {}, ofDoctor(doctor));
         continue;
       }
       if (body.reason === "not_ready") {

@@ -1,3 +1,17 @@
+.gf.tq-room .station-bar-icon {
+  background: var(--gini);
+}
+.gf.tq-room .station-bar-btn .lu-ico {
+  color: var(--gini);
+}
+.gf.tq-room .station-bar-btn:hover {
+  color: var(--gini-d);
+  background: var(--gini-l);
+  border-color: var(--gini-b);
+}
+.gf.tq-room .station-bar-btn:focus-visible {
+  outline-color: var(--gini);
+}
 .gf .tq-page {
   display: flex;
   flex-direction: column;
