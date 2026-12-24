@@ -184,9 +184,7 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     });
   });
 
-  test("4. cash goes back only from an open shift, the same as taking a payment", async ({
-    page,
-  }) => {
+  test("4. cash is paid back without opening a shift", async ({ page }) => {
     const asked = await requests.createRefundRequest(
       { bill_id: ids.cash.id, whole_bill: true, reason_code: "patient_declined" },
       { actorId: 9003, role: "reception" },
@@ -198,16 +196,9 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await loginAs(page, "reception");
     await openBill(page, ids.cash);
     const payOut = refunds(page).getByRole("group", { name: `Pay out on ${cn}` });
-    await expect(payOut).toContainText("No shift is open, so cash can't be paid back yet");
+    await expect(payOut).not.toContainText("shift");
     await payOut.getByRole("button", { name: "Pay out ₹800" }).click();
-    await expect(payOut).toContainText("Open your shift first");
-    try {
-      await openDeskShift(1000);
-      await payOut.getByRole("button", { name: "Pay out ₹800" }).click();
-      await expect(refunds(page)).toContainText(`Paid back ₹800 on ${cn}.`);
-    } finally {
-      await dropShifts();
-    }
+    await expect(refunds(page)).toContainText(`Paid back ₹800 on ${cn}.`);
   });
 
   test("5. a rejected refund shows the admin's note, and the desk may ask again", async ({

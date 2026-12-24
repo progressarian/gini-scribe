@@ -452,8 +452,8 @@ export default function BillingDesk({
                 className="bc-list__search"
                 type="search"
                 value={search}
-                placeholder="Name, file no, ref no or phone"
-                title="Search any patient by name, file no, ref no or phone"
+                placeholder="Name, file, ref, bill no or phone"
+                title="Search any patient by name, file no, ref no, bill no or phone"
                 aria-label={pastDay ? "Search this day's patients" : "Search today's patients"}
                 onChange={(e) => {
                   setSearch(e.target.value);

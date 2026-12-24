@@ -303,13 +303,14 @@ async function readShift(db, id) {
   return shape(rows[0]);
 }
 
-export async function cashOutShift(client, userId) {
+export async function cashOutShiftId(client, userId, amount) {
   const { rows } = await client.query(
     `SELECT id FROM cash_shifts WHERE user_id = $1 AND closed_at IS NULL FOR UPDATE`,
     [cleanUserId(userId)],
   );
   if (!rows.length) return null;
-  return { id: rows[0].id, cash: paise(await drawerCash(client, rows[0].id)) };
+  const held = paise(await drawerCash(client, rows[0].id));
+  return held >= amount ? rows[0].id : null;
 }
 
 export async function openShiftIdFor(client, userId) {

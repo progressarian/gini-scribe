@@ -20,7 +20,7 @@ import { holdFor, recordApplied, restoreToDeposit } from "./deposits.js";
 import { writeAudit } from "./audit.js";
 import { billReceiptNumber } from "./receiptNumber.js";
 import {
-  cashOutShift,
+  cashOutShiftId,
   DRAWER_MODE,
   openShiftIdFor,
   PAYMENT_MODES,
@@ -706,12 +706,6 @@ async function collectOnBill(billId, version, plan, ctx, db) {
     const takesCash = wanted.some((payment) => payment.mode === DRAWER_MODE);
     if (takesCash && !ctx?.actorId) throw httpError(401, "Sign in again to take a payment");
     const shiftId = ctx?.actorId ? await openShiftIdFor(client, ctx.actorId) : null;
-    if (takesCash && !shiftId) {
-      throw httpError(
-        409,
-        "Open your shift first, so this cash is in a drawer that can be counted at the end of it",
-      );
-    }
     const fromDeposit = wanted
       .filter((payment) => payment.mode === DEPOSIT_MODE)
       .reduce((sum, payment) => sum + payment.amount, 0);
@@ -1061,20 +1055,7 @@ export async function payOut(creditNoteId, input, ctx, db = pool) {
     if (cash && !ctx?.actorId) throw httpError(401, "Sign in again to pay money back");
     let shiftId = null;
     if (cash) {
-      const shift = await cashOutShift(client, ctx.actorId);
-      if (!shift) {
-        throw httpError(
-          409,
-          "Open your shift first, so this cash comes out of a drawer that is counted at the end of it",
-        );
-      }
-      if (shift.cash < cash) {
-        throw httpError(
-          409,
-          `Your drawer holds ₹${rupees(shift.cash)}, so ₹${rupees(cash)} can't be paid back in cash`,
-        );
-      }
-      shiftId = shift.id;
+      shiftId = await cashOutShiftId(client, ctx.actorId, cash);
     } else if (ctx?.actorId) {
       shiftId = await openShiftIdFor(client, ctx.actorId);
     }

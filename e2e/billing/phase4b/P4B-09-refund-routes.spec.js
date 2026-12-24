@@ -216,7 +216,7 @@ test.describe.serial("P4B-09 refund schemas and routes", () => {
     ids.upiNote = read.body;
   });
 
-  test("5. pay-out: UPI needs no reference, cash needs an open shift, never more than is due", async () => {
+  test("5. pay-out: UPI needs no reference, cash needs no shift, never more than is due", async () => {
     const note = ids.upiNote;
     const upi = (amount) => ({ version: note.version, payments: [{ mode: "upi", amount }] });
     const cash = await payOut(note.id, {
@@ -241,16 +241,8 @@ test.describe.serial("P4B-09 refund schemas and routes", () => {
       version: partNote.version,
       payments: [{ mode: "cash", amount: partNote.refund.due / 100 }],
     });
-    expect(noShift.status).toBe(409);
-    expect(noShift.body.error).toMatch(/Open your shift first/);
-    const shift = await openDeskShift(5000);
-    const outOfShift = await payOut(partNote.id, {
-      version: partNote.version,
-      payments: [{ mode: "cash", amount: partNote.refund.due / 100 }],
-    });
-    expect(outOfShift.status, JSON.stringify(outOfShift.body)).toBe(201);
-    expect(outOfShift.body.payments[0]).toMatchObject({ mode: "cash", shift_id: shift.id });
-    await dropShifts();
+    expect(noShift.status, JSON.stringify(noShift.body)).toBe(201);
+    expect(noShift.body.payments[0]).toMatchObject({ mode: "cash", shift_id: null });
   });
 
   test("6. a pay-later bill's credit reduces the balance first, and never more is paid back than was paid", async () => {

@@ -4,6 +4,7 @@ import { loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const { addStep, ensurePlan, getJourney } =
@@ -13,6 +14,7 @@ const { changeVisitType, removeStep } =
 
 const tag = newTag();
 let ids;
+let adminDoctor = null;
 
 async function onFloor(label, status = "checked_in", type = "FU_APPT") {
   const { visit } = await extraVisit(ids, label, { healthray: false });
@@ -44,10 +46,22 @@ const markDone = (visit, id) =>
 test.describe("G192 remove any open step and change the visit type", () => {
   test.beforeAll(async () => {
     ids = await setUp(tag);
+    const existing = await one(`SELECT id FROM doctors WHERE name = $1`, [LAB_ONLY_DOCTOR]);
+    if (!existing)
+      adminDoctor = (
+        await one(
+          `INSERT INTO doctors (name, role, pin, is_active)
+           VALUES ($1, 'consultant', 'x', TRUE) RETURNING id`,
+          [LAB_ONLY_DOCTOR],
+        )
+      ).id;
   });
 
   test.afterAll(async () => {
+    if (adminDoctor)
+      await query(`UPDATE appointments SET doctor_id = NULL WHERE doctor_id = $1`, [adminDoctor]);
     await tearDown(ids);
+    if (adminDoctor) await query(`DELETE FROM doctors WHERE id = $1`, [adminDoctor]);
   });
 
   test("1. a planned step can be removed, a finished or running one cannot", async () => {
@@ -83,7 +97,7 @@ test.describe("G192 remove any open step and change the visit type", () => {
   });
 
   test("4. Lab Billing with an ordered test stays, so the payment gate holds", async () => {
-    const visit = await onFloor("Gate");
+    const visit = await onFloor("Gate", "checked_in", "FU_APPT_TESTS");
     const journey = await addStep(visit, { catalogId: "abi", name: "ABI Test", minutes: 10 });
     await expect(removeStep(step(journey, "lab_billing").stepId)).rejects.toMatchObject({
       status: 409,
@@ -183,7 +197,7 @@ test.describe("G192 remove any open step and change the visit type", () => {
     await page.screenshot({ path: "e2e/.artifacts/G192-pane.png" });
 
     await types.getByRole("button", { name: "Lab only" }).click();
-    await page.getByRole("button", { name: "Change to lab only" }).click();
+    await page.getByRole("button", { name: "Change to lab only" }).last().click();
     await expect(types.getByRole("button", { name: /^Lab only/ })).toHaveAttribute(
       "aria-pressed",
       "true",

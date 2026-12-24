@@ -4,7 +4,6 @@ import {
   depositConsentHref,
   depositReceiptPdfHref,
   depositSlipPdfHref,
-  useCurrentShift,
   useDeposit,
   useReceiveDeposit,
 } from "../../../queries/hooks/useBilling";
@@ -16,7 +15,6 @@ import DepositMoves, { AmountField } from "./DepositMoves";
 import VoidDepositDialog from "./VoidDepositDialog";
 import { DEFAULT_UPI_APP, DEPOSIT_MAX, UPI_MODE } from "../../../../shared/billingVocab.js";
 import InfoTip from "../../ui/InfoTip";
-import { useEarlierShiftCheck } from "./useEarlierShiftCheck";
 import { CounterSelectField } from "./CounterSelect";
 import { optionsOf } from "../../pharmacy/Fields";
 
@@ -84,9 +82,7 @@ const SLIP_KINDS = ["transfer_out", "transfer_in", "to_ipd", "refunded"];
 
 export default function DepositPanel({ patientId, patientName, patientFileNo, open, onToggle }) {
   const { data, isLoading, isError, refetch } = useDeposit(patientId);
-  const { data: shift } = useCurrentShift();
   const receive = useReceiveDeposit();
-  const shiftCheck = useEarlierShiftCheck();
   const [form, setForm] = useState(blankForm);
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
@@ -98,9 +94,8 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
   const entries = data?.entries ?? [];
   const amount = Math.round(Number(form.amount || 0) * 100);
   const needsReference = Boolean(form.mode) && form.mode !== "cash";
-  const needsShift = form.mode === "cash" && !shift?.is_open;
   const needsApp = needsUpiApp(form.mode);
-  const ready = amount > 0 && Boolean(form.mode) && !needsShift && !receive.isPending;
+  const ready = amount > 0 && Boolean(form.mode) && !receive.isPending;
 
   const change = (patch) => {
     setForm((was) => ({ ...was, ...patch }));
@@ -207,14 +202,7 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
               cancelled services can be kept here too.
             </InfoTip>
           </div>
-          <form
-            className="bc-deposit__form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              shiftCheck.guard(submit)(event);
-            }}
-            aria-label="Take a deposit"
-          >
+          <form className="bc-deposit__form" onSubmit={submit} aria-label="Take a deposit">
             <CounterSelectField
               label="Mode"
               placeholder="Choose mode"
@@ -256,11 +244,6 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
                 onChange={(e) => change({ note: e.target.value })}
               />
             </label>
-            {needsShift && (
-              <div className="bc-hint" role="status">
-                Open your shift (Shift tab) before taking cash, so it is counted in your drawer.
-              </div>
-            )}
             {confirming && (
               <div className="bc-note" role="status">
                 Take {fromPaise(amount)} by {takenModeText(form.mode, form.upiApp)} as a deposit for{" "}
@@ -423,7 +406,6 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
           }}
         />
       )}
-      {shiftCheck.dialog}
     </section>
   );
 }

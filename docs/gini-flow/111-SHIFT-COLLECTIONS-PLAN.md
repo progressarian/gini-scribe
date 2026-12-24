@@ -9,12 +9,16 @@ Status: built (2026-12-24). Needs migration `2027-03-31_cash_shift_card_upi_coun
 - Everyone can filter by date (Today, Yesterday, This week, This month, Last month, Custom).
 - Reception sees only its own login. `BILLING_REPORTS` holders (admin, reception admin) see every
   login and can pick one.
-- The match-and-close card and the shift list show to reception only. `BILLING_REPORTS` holders open a
-  shift from the payment screen, and see and close shifts from Staff & shifts (`/billing/staff`).
+- The match-and-close card and the shift list show to reception only. `BILLING_REPORTS` holders see and
+  close shifts from Staff & shifts (`/billing/staff`).
 - Closing a shift matches cash, card and UPI. Each difference is saved with the shift.
 
 ## Rules
 
+- A shift is optional. Cash is taken and paid back without one, and is tracked by the login that
+  handled it (`payments.received_by`).
+- If a shift is open, cash still joins it. A cash refund larger than that drawer holds is recorded on
+  the login only (`shift_id` null), so the shift can still be closed.
 - The list follows the **dates**; the match card follows the **whole shift**, which can span days.
 - Totals cover the dates and login, and do not change with search or method. The table footer does.
 - Voided receipts are listed but not counted. Deposit money used on a bill is not new money.

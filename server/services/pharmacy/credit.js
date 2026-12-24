@@ -304,7 +304,7 @@ export async function listDues({ q, limit = 50, offset = 0 } = {}, db = pool) {
   };
 }
 
-export async function collectDue(billId, { version, payments }, ctx = {}, db = pool, options = {}) {
+export async function collectDue(billId, { version, payments }, ctx = {}, db = pool) {
   return inTransaction(async (client) => {
     const bill = await lockBill(client, billId);
     if (bill.bill_type !== "invoice" || bill.status !== "final") {
@@ -331,7 +331,6 @@ export async function collectDue(billId, { version, payments }, ctx = {}, db = p
       client,
       { billId, patientId: bill.patient_id, payments },
       ctx,
-      { requireShiftForCash: Boolean(options.requireShiftForCash) },
     );
     await client.query(
       `UPDATE pharmacy_bills

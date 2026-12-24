@@ -249,7 +249,9 @@ test.describe.serial("SD-03 staff & shifts pages", () => {
     );
     await expect(page.getByText(/^Showing 1–/)).toBeVisible();
     await page.goto(`/billing/staff/shifts/not-a-shift`);
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ has: page.getByRole("button", { name: "Try again" }) }),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to Staff & shifts" })).toBeVisible();
   });
 });

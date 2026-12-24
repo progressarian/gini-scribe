@@ -136,7 +136,7 @@ test.describe.serial("E4 a % discount on a final bill is a share of the full bil
     expect(account.balance).toBe(230);
   });
 
-  test("6. a cash refund needs an open shift with enough cash", async () => {
+  test("6. a cash refund needs no open shift", async () => {
     await query(
       `UPDATE cash_shifts SET closed_at = NOW(), expected_cash = opening_cash,
                    counted_cash = opening_cash, difference = 0
@@ -144,11 +144,12 @@ test.describe.serial("E4 a % discount on a final bill is a share of the full bil
       [USERS.reception.id],
     );
     const { bill: paid } = await paidBill("NoShift");
-    await refused(
-      credits.discountFinalBill(paid.id, { kind: "percent", value: 20, payback: "cash" }, desk, db),
-      409,
-      /Open your shift first/,
-      "cash refund without a shift",
+    const made = await credits.discountFinalBill(
+      paid.id,
+      { kind: "percent", value: 20, payback: "cash" },
+      desk,
+      db,
     );
+    expect(made).toMatchObject({ amount: 23000, paid_in_cash: 23000 });
   });
 });

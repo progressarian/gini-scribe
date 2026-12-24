@@ -320,7 +320,9 @@ router.get(
   `${BASE}/counter/patient-search`,
   desk,
   validateQuery(billingPatientSearchQuerySchema, BILLING_DESK_LABELS),
-  run("Counter patient search", 200, (req) => searchCounterPatients(req.query.q)),
+  run("Counter patient search", 200, (req) =>
+    searchCounterPatients(req.query.q, undefined, { byBillNumber: true }),
+  ),
 );
 
 router.get(

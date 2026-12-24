@@ -15,7 +15,7 @@ const PAYBACK = [
   {
     value: "cash",
     label: "Refund in cash now",
-    hint: "Comes out of your cash drawer — open your shift first",
+    hint: "Handed back at the counter now",
   },
   {
     value: "deposit",

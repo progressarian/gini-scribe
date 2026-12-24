@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { toLocal10 } from "../../../shared/phone.js";
 import { patientSearchCondition } from "../patientSearch.js";
+import { billNumberPattern } from "./billNumberSearch.js";
 import { listPatientBills } from "./bills.js";
 import { httpError } from "./transaction.js";
 
@@ -23,18 +24,23 @@ const searchText = (q) => {
   return toLocal10(text);
 };
 
-export async function searchCounterPatients(q, db = pool) {
+export async function searchCounterPatients(q, db = pool, { byBillNumber = false } = {}) {
   const match = await patientSearchCondition(searchText(q));
   if (!match) return { patients: [], more: false };
+  const billNo = byBillNumber ? billNumberPattern(q) : null;
+  const params = billNo ? [...match.params, billNo] : match.params;
+  const matches = billNo
+    ? `(${match.sql} OR p.id IN (SELECT b.patient_id FROM bills b WHERE b.bill_no ILIKE $${params.length}))`
+    : match.sql;
   const { rows } = await db.query(
     `SELECT p.id, p.name, p.file_no, p.ref_no, p.phone, p.age, p.sex,
             (SELECT MAX(v.visit_date)::text FROM giniflow_visits v WHERE v.patient_id = p.id)
               AS last_visit
        FROM patients p
-      WHERE ${match.sql} AND NOT COALESCE(p.is_blocked, FALSE)
+      WHERE ${matches} AND NOT COALESCE(p.is_blocked, FALSE)
       ORDER BY last_visit DESC NULLS LAST, p.name, p.id
       LIMIT ${RESULTS_MAX + 1}`,
-    match.params,
+    params,
   );
   return {
     patients: rows

@@ -708,12 +708,6 @@ export function useOpenShift() {
   return useShiftMutation(async (body) => (await api.post(`${DESK}/shifts/open`, body ?? {})).data);
 }
 
-export function useSkipShiftClose() {
-  return useShiftMutation(
-    async () => (await api.post(`${DESK}/shifts/current/skip-close`, {})).data,
-  );
-}
-
 export function useCloseShift() {
   return useShiftMutation(async (body) => (await api.post(`${DESK}/shifts/close`, body)).data);
 }

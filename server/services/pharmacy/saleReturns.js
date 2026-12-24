@@ -200,7 +200,7 @@ export async function createSaleReturn(id, input, ctx = {}, db = pool, { dueOnly
           input.refund.reference ?? null,
           null,
           ctx.actorId ?? null,
-          await shiftForPayments(client, ctx, [input.refund.mode]),
+          await shiftForPayments(client, ctx),
           bill.patient_id,
         ],
       );

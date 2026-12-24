@@ -12,6 +12,7 @@ import {
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "../giniflow/labOnlyVisits.js";
 import { searchDayVisits } from "../giniflow/board.js";
 import { IST_TODAY } from "../giniflow/statusEngine.js";
+import { patientsOnBillNumber } from "./billNumberSearch.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import {
   ON_PATIENT_DAY_BILL_SQL,
@@ -312,8 +313,16 @@ export async function counterPatients(visitDate, q = "", now = new Date(), db = 
   let visible = rows;
   const query = String(q || "").trim();
   if (query.length >= 2) {
-    const hits = new Set((await searchDayVisits(date, query, db)).map((r) => r.visitId));
-    visible = rows.filter((r) => hits.has(r.id));
+    const [found, billed] = await Promise.all([
+      searchDayVisits(date, query, db),
+      patientsOnBillNumber(
+        query,
+        rows.map((r) => r.patient_id),
+        db,
+      ),
+    ]);
+    const hits = new Set(found.map((r) => r.visitId));
+    visible = rows.filter((r) => hits.has(r.id) || billed.has(r.patient_id));
   }
 
   const shaped = visible.map((r) => {

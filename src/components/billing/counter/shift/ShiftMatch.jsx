@@ -92,7 +92,10 @@ export default function ShiftMatch({ onShowDates, shownFrom }) {
 
       {!isLoading && !isError && !shift?.is_open && (
         <>
-          <div className="bc-hint">No shift is open, so cash can&apos;t be taken yet.</div>
+          <div className="bc-hint">
+            No shift is open. Cash can still be taken and paid back; open a shift only to count the
+            drawer.
+          </div>
           <OpenShiftForm form={count.form} onOpening={() => setClosed(null)} />
         </>
       )}
