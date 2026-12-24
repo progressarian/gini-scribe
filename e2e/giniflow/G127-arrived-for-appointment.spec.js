@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
+import { loginAs } from "../helpers/auth.mjs";
+import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { db } from "../billing/phase4b/p4b-refunds.mjs";
@@ -199,5 +201,67 @@ test.describe.serial("G127 a lab-only patient who is then sent to a consultant",
         new Date(arrived.occurred_at).getTime() - 1000,
       );
     expect(steps[0].totalMinutes ?? 0).toBeLessThan(5);
+  });
+
+  test("7. the desk can pick a visit type and add the consultation while the visit still counts as lab only", async ({
+    page,
+  }) => {
+    const made = await extraVisit(ids, "Panel", { healthray: false });
+    await bookedWithRahul(made.appointment);
+    await query(
+      `UPDATE giniflow_visits SET current_status = 'booked', assigned_doctor_id = $2 WHERE id = $1`,
+      [made.visit, CONSULTANTS.rahul.id],
+    );
+    await checkInWithJourney(
+      made.visit,
+      {
+        visitTypeId: null,
+        steps: [{ catalogId: "check_in", name: "Check-in", minutes: 2 }, ...LAB_PLAN],
+      },
+      db,
+    );
+    await query(
+      `UPDATE giniflow_visit_steps SET status = 'done'
+        WHERE visit_id = $1 AND step_catalog_id IN ('check_in', 'blood_sample')`,
+      [made.visit],
+    );
+    const row = await rowOf(made.visit);
+    expect(row.samplesOnly).toBe(true);
+    expect(row.awaitsAppointment).not.toBeNull();
+
+    await loginAs(page, "reception");
+    await gotoReady(page, "/giniflow/station/reception", () =>
+      page.getByRole("tab", { name: /^Arrivals/ }),
+    );
+    await page
+      .locator(".ar-row")
+      .filter({ hasText: `P4 Panel ${tag}` })
+      .getByRole("button", { name: "Arrived for appointment" })
+      .click();
+    const panel = page.getByRole("dialog", { name: "Check in" });
+    await expect(panel.getByText("Arrived for their appointment")).toBeVisible();
+    await expect(panel.locator(".jb-type").filter({ hasText: "Lab only" })).toHaveCount(0);
+
+    const type = panel.locator(".jb-type").filter({ hasText: /^F\/U Appt\d+m$/ });
+    await type.click();
+    await expect(type).toHaveClass(/\bon\b/);
+    await expect(panel.locator(".jb-step").filter({ hasText: "Vitals" })).toHaveCount(1);
+    await expect(panel.locator(".jb-step").filter({ hasText: "Blood Sample" })).toHaveCount(0);
+
+    const answer = page.waitForResponse((r) =>
+      r.url().includes(`/stations/reception/${made.visit}/arrive-for-appointment`),
+    );
+    const arrive = panel.locator(".dp-foot .btn-full");
+    await expect(arrive).toBeEnabled({ timeout: 15000 });
+    await arrive.click();
+    const response = await answer;
+    expect(response.status(), await response.text()).toBe(200);
+
+    const after = await stepsOf(made.visit);
+    expect(after.filter(([id]) => id === "blood_sample")).toEqual([["blood_sample", "done"]]);
+    expect(after).toEqual(expect.arrayContaining([["vitals", "pending"]]));
+    const updated = await rowOf(made.visit);
+    expect(updated.samplesOnly).toBe(false);
+    expect(updated.awaitsAppointment).toBeNull();
   });
 });

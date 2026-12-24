@@ -15,6 +15,8 @@ import RegistrationIdentityFields, {
   EMPTY_FILES,
   EMPTY_IDENTITY,
   FILE_LABELS,
+  identityChanges,
+  identityOnFile,
   identityPayload,
   registrationProblems,
   uploadRegistrationFiles,
@@ -186,16 +188,55 @@ function Section({ title, aside = null, children }) {
   );
 }
 
+const savedReferral = (answer) =>
+  answer
+    ? {
+        answer_type: answer.answer_type,
+        doctor_id: answer.doctor_id,
+        free_text: answer.free_text || "",
+      }
+    : null;
+
+function EditReferral({ saved, value, onChange }) {
+  if (!saved.available) {
+    return (
+      <p className="flow-muted">
+        Referral details can’t be loaded right now. Other changes can still be saved.
+      </p>
+    );
+  }
+  if (saved.answer?.answer_type === "doctor") {
+    return (
+      <div className="refsrc">
+        <span className="refsrc__label">Referred by</span>
+        <div className="refsrc__picked">
+          <span className="refsrc__picked-name">{saved.answer.doctor_name || "A doctor"}</span>
+          <span className="refsrc__picked-meta">
+            Already counted as this doctor’s referral, so it can’t be changed here.
+          </span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ReferralSourcePicker value={value} onChange={onChange} required={Boolean(saved.answer)} />
+  );
+}
+
 function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
   const isEdit = Boolean(patient);
   const [f, setF] = useState(() => (isEdit ? formFromPatient(patient) : { ...EMPTY, ...initial }));
-  const [referralSource, setReferralSource] = useState(SELF_REFERRAL);
+  const [referralSource, setReferralSource] = useState(() =>
+    isEdit ? savedReferral(patient.referral.answer) : SELF_REFERRAL,
+  );
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [refNoError, setRefNoError] = useState("");
   const [dupe, setDupe] = useState(null);
   const [more, setMore] = useState(false);
-  const [identity, setIdentity] = useState(EMPTY_IDENTITY);
+  const [identity, setIdentity] = useState(() =>
+    isEdit ? identityOnFile(patient.identity) : EMPTY_IDENTITY,
+  );
   const [files, setFiles] = useState(EMPTY_FILES);
   const [idErrs, setIdErrs] = useState({});
   const [created, setCreated] = useState(null);
@@ -210,8 +251,8 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
   const refNo = normalizeRefNo(f.ref_no);
   const refNoOk = isValidRefNo(refNo);
   const referral = referralSourcePayload(referralSource);
-  const canSave =
-    f.name.trim() && phoneOk && refNoOk && (f.age || f.dob) && f.sex && (isEdit || referral);
+  const referralOk = Boolean(referral) || (isEdit && !referralSource);
+  const canSave = f.name.trim() && phoneOk && refNoOk && (f.age || f.dob) && f.sex && referralOk;
 
   const findDuplicate = async () => {
     try {
@@ -254,22 +295,37 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
     setErr(responseError(e, "Unable to save the patient. Please try again."));
   };
 
+  const identityReady = () => {
+    const problems = registrationProblems(identity, files, {
+      withConsent: false,
+      onFile: patient?.identity,
+    });
+    setIdErrs(problems);
+    const [first] = Object.values(problems);
+    if (first) setErr(first);
+    return !first;
+  };
+
   const saveEdit = async () => {
+    if (!identityReady()) return;
+    const before = referralSourcePayload(savedReferral(patient.referral.answer));
+    const referralChanged = referral && JSON.stringify(referral) !== JSON.stringify(before);
     const { data } = await api.put(`/api/patients/${patient.id}`, {
       ...demographics(),
       ref_no: refNo,
+      ...identityChanges(identity, patient.identity),
+      ...(referralChanged ? { referral_source: referral } : null),
+      registration: "desk",
     });
-    toast(`Saved ${data.name} · File ${data.file_no}`, "success");
-    onSaved(data, { isNew: false });
+    if (referralChanged && !data._referralSaved) {
+      toast("The referral could not be changed. Other details were saved.", "error");
+    }
+    setCreated(data);
+    await saveFiles(data, files);
   };
 
   const saveNew = async (force) => {
-    const problems = registrationProblems(identity, files, { withConsent: false });
-    setIdErrs(problems);
-    if (Object.keys(problems).length) {
-      setErr(Object.values(problems)[0]);
-      return;
-    }
+    if (!identityReady()) return;
     if (!force) {
       const hit = await findDuplicate();
       if (hit) {
@@ -314,8 +370,8 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
     const { failed } = await uploadRegistrationFiles(saved.id, toSave);
     setFailedFiles(failed);
     if (failed.length) return;
-    toast(`Registered ${saved.name} · File ${saved.file_no}`, "success");
-    onSaved(saved, { isNew: true });
+    toast(`${isEdit ? "Saved" : "Registered"} ${saved.name} · File ${saved.file_no}`, "success");
+    onSaved(saved, { isNew: !isEdit });
   };
 
   const retryFiles = async () => {
@@ -508,36 +564,41 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
         )}
       </Section>
 
-      {!isEdit && (
-        <>
-          <Section title="Category and ID">
-            <RegistrationIdentityFields
-              value={identity}
-              onChange={(v) => {
-                setIdentity(v);
-                setIdErrs({});
-              }}
-              errors={idErrs}
-              withConsent={false}
-              files={files}
-              onFilesChange={(next) => {
-                setFiles(next);
-                setIdErrs((e) => ({ ...e, id_proof: null, scheme_card: null }));
-              }}
-            />
-          </Section>
-          <Section title="Referral">
-            <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
-          </Section>
-        </>
-      )}
+      <Section title="Category and ID">
+        <RegistrationIdentityFields
+          value={identity}
+          onChange={(v) => {
+            setIdentity(v);
+            setIdErrs({});
+          }}
+          errors={idErrs}
+          withConsent={false}
+          files={files}
+          onFilesChange={(next) => {
+            setFiles(next);
+            setIdErrs((e) => ({ ...e, id_proof: null, scheme_card: null }));
+          }}
+          onFile={patient?.identity}
+        />
+      </Section>
+      <Section title="Referral">
+        {isEdit ? (
+          <EditReferral
+            saved={patient.referral}
+            value={referralSource}
+            onChange={setReferralSource}
+          />
+        ) : (
+          <ReferralSourcePicker value={referralSource} onChange={setReferralSource} />
+        )}
+      </Section>
 
       {created && failedFiles.length > 0 && (
         <div className="patient-dialog__notice patient-dialog__notice--error" role="alert">
           <p>
-            <b>{created.name}</b> ({created.file_no}) is registered, but the{" "}
-            {failedFiles.map((k) => FILE_LABELS[k]).join(", ")} could not be saved. The patient
-            stays “ID pending” until it is.
+            <b>{created.name}</b> ({created.file_no}) is {isEdit ? "saved" : "registered"}, but the{" "}
+            {failedFiles.map((k) => FILE_LABELS[k]).join(", ")} could not be saved.
+            {!isEdit && " The patient stays “ID pending” until it is."}
           </p>
           <div className="patient-dialog__notice-acts">
             <button
@@ -551,7 +612,7 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
             <button
               type="button"
               className="patient-dialog__btn patient-dialog__btn--ghost"
-              onClick={() => onSaved(created, { isNew: true })}
+              onClick={() => onSaved(created, { isNew: !isEdit })}
               disabled={saving}
             >
               Continue without it

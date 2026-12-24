@@ -12,11 +12,12 @@ import { carrySchemeToUpcoming, isKnownScheme } from "../services/patientSchemes
 import { validate } from "../middleware/validate.js";
 import { patientCreateSchema, patientHealthrayFetchSchema } from "../schemas/index.js";
 import { fetchHealthrayPatientByUhid } from "../services/healthray/patientImport.js";
-import { recordReferralSource } from "../crm/registration.js";
+import { correctReferralSource, recordReferralSource } from "../crm/registration.js";
 import { recordConsents } from "../services/compliance/consents.js";
 import { inTransaction } from "../services/billing/transaction.js";
 import { nextPatientFileNo } from "../services/patientFileNo.js";
 import {
+  checkIdentityEdit,
   checkNewPatientIdentity,
   identityFailure,
   sealIdentity,
@@ -731,6 +732,16 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
     }
     const refOwner = await findRefNoClash(n(p.ref_no), Number(req.params.id));
     if (refOwner) return res.status(409).json(refNoClashResponse(p.ref_no, refOwner));
+    const deskEdit = p.registration === "desk";
+    let idPending = null;
+    if (deskEdit) {
+      const check = await checkIdentityEdit(p, req.params.id);
+      if (!check.identity) return identityFailure(res, check);
+      p.aadhaar = check.identity.aadhaar;
+      p.govt_id = check.identity.govt_id;
+      p.govt_id_type = check.identity.govt_id && check.identity.govt_id_type;
+      idPending = check.idPending;
+    }
     const schemeBefore = (
       await pool.query(`SELECT scheme_code FROM patients WHERE id = $1`, [req.params.id])
     ).rows[0]?.scheme_code;
@@ -751,6 +762,7 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
                           WHEN $16 = '' THEN NULL ELSE $16 END,
        ref_no      = CASE WHEN $17::text IS NULL THEN ref_no
                           WHEN $17 = '' THEN NULL ELSE $17 END,
+       id_pending  = COALESCE($18, id_pending),
        updated_at=NOW()
        WHERE id=$1 RETURNING *`,
       [
@@ -778,12 +790,20 @@ router.put("/patients/:id", validate(patientCreateSchema), async (req, res) => {
             ? encryptAadhaar(String(p.scheme_ref).trim())
             : "",
         p.ref_no ?? null,
+        idPending,
       ],
     );
     if (!result.rows[0]) return res.status(404).json({ error: "Patient not found" });
     const row = result.rows[0];
     if ((row.scheme_code ?? null) !== (schemeBefore ?? null)) {
       await carrySchemeToUpcoming(row.id, row.scheme_code);
+    }
+    if (deskEdit && p.referral_source) {
+      row._referralSaved = await correctReferralSource(
+        row.id,
+        { ...p.referral_source, patient_phone: row.phone },
+        req.doctor?.doctor_id ?? null,
+      );
     }
     if (row.aadhaar) row.aadhaar = decryptAadhaar(row.aadhaar);
     if (row.scheme_ref) row.scheme_ref = decryptAadhaarFull(row.scheme_ref);

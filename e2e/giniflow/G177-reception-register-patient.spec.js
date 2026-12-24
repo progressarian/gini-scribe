@@ -11,6 +11,7 @@ const stamp = String(Date.now()).slice(-7);
 const REF = `P_9${stamp}`;
 const NEW_REF = `P_8${stamp}`;
 const NAME = `Walkin Register ${stamp}`;
+const ID_NAME = `Walkin Aadhaar ${stamp}`;
 
 const patientByName = async (name) =>
   (await query(`SELECT * FROM patients WHERE name = $1`, [name])).rows;
@@ -20,7 +21,7 @@ async function openWalkIn(page) {
   await gotoReady(page, "/giniflow/station/reception", () =>
     page.getByRole("tab", { name: /^Arrivals/ }),
   );
-  await page.getByRole("button", { name: "+ Walk-in" }).click();
+  await page.getByRole("button", { name: "Walk-in", exact: true }).click();
   return page.locator(".wi-panel");
 }
 
@@ -152,6 +153,71 @@ test.describe.serial("G177 reception registers and edits a walk-in patient", () 
     expect((await taken.json()).field).toBe("ref_no");
     const details = await api.get(`/api/patients/${holder.id}/registration`);
     expect((await details.json()).ref_no).toBe(NEW_REF);
+    await api.dispose();
+  });
+
+  test("6. an Aadhaar number registers without a photo", async ({ page }) => {
+    const panel = await openWalkIn(page);
+    await panel.getByRole("button", { name: "New patient" }).click();
+    const dialog = page.getByRole("dialog", { name: "Register new patient" });
+    await fillNewPatient(dialog, { name: ID_NAME });
+    await dialog.getByLabel("Aadhaar number (optional)").fill("234567890123");
+    await expect(dialog.getByText("Aadhaar scan (optional)")).toBeVisible();
+    await dialog.getByRole("button", { name: "Register patient" }).click();
+    await expect(dialog).toHaveCount(0);
+    const [saved] = await patientByName(ID_NAME);
+    expect(saved.aadhaar).toBeTruthy();
+    expect(saved.aadhaar).not.toContain("234567890123");
+  });
+
+  test("7. editing offers category, ID and referral and saves them", async ({ page }) => {
+    const [before] = await patientByName(ID_NAME);
+    const panel = await openWalkIn(page);
+    await panel.getByRole("textbox").fill(before.file_no);
+    await panel.getByRole("button", { name: `Edit ${ID_NAME}` }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit patient" });
+    await expect(dialog.getByText("Saved, ends in 0123. Leave blank to keep it.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Upload file" })).toBeVisible();
+    await dialog.getByRole("button", { name: /Patient category/ }).click();
+    await page.getByRole("option", { name: "Senior Citizen" }).click();
+    await dialog.getByRole("button", { name: "Someone else" }).click();
+    await expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await dialog.getByPlaceholder("Who told them about us?").fill("Neighbour");
+    await page.screenshot({
+      path: "e2e/.artifacts/reception-edit-patient.png",
+      animations: "disabled",
+    });
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const [after] = await patientByName(ID_NAME);
+    expect(after.scheme_code).toBe("senior_citizen");
+    expect(after.aadhaar).toBe(before.aadhaar);
+    const { rows } = await query(
+      `SELECT answer_type, free_text FROM crm.patient_referral_sources WHERE patient_id = $1`,
+      [after.id],
+    );
+    expect(rows).toEqual([{ answer_type: "free_text", free_text: "Neighbour" }]);
+  });
+
+  test("8. the API checks ID edits and never returns the full number", async () => {
+    const [holder] = await patientByName(ID_NAME);
+    const api = await apiAs("reception");
+    const edit = (data) =>
+      api.put(`/api/patients/${holder.id}`, { data: { registration: "desk", ...data } });
+    const shortAadhaar = await edit({ aadhaar: "1234" });
+    expect(shortAadhaar.status()).toBe(400);
+    expect((await shortAadhaar.json()).fields.aadhaar).toBeTruthy();
+    const noCard = await edit({ scheme_code: "cghs", scheme_ref: "" });
+    expect(noCard.status()).toBe(400);
+    expect((await noCard.json()).fields.scheme_ref).toBeTruthy();
+    expect((await edit({ scheme_code: "cghs", scheme_ref: "CG-778899" })).status()).toBe(200);
+    expect((await patientByName(ID_NAME))[0].id_pending).toBe(true);
+    const details = await (await api.get(`/api/patients/${holder.id}/registration`)).text();
+    expect(details).toContain("0123");
+    expect(details).not.toContain("234567890123");
+    expect(details).not.toContain("CG-778899");
+    expect((await edit({ scheme_code: "" })).status()).toBe(200);
     await api.dispose();
   });
 });

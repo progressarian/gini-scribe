@@ -80,6 +80,18 @@ export function identityProblems(p, { requiresCard = false, useOtherId = false }
   return problems;
 }
 
+export function identityEditProblems(p, current, options = {}) {
+  const problems = identityProblems(p, options);
+  if ((p.scheme_code || "") === (current.scheme_code || "") && !filled(p.scheme_ref)) {
+    delete problems.scheme_ref;
+  }
+  if (current.govt_id && !filled(p.govt_id) && p.govt_id_type === current.govt_id_type) {
+    delete problems.govt_id;
+    delete problems.govt_id_type;
+  }
+  return problems;
+}
+
 export const hasIdNumber = (p) => filled(p?.aadhaar) || filled(p?.govt_id);
 
 export const ageFromDob = (dob) => {

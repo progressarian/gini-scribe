@@ -78,6 +78,7 @@ jobs:
         2026-11-10_crm_days_off.sql
         2026-12-05_crm_leave_emergency.sql
         2026-12-06_crm_activity_days.sql
+        2027-03-28_crm_referral_correction.sql
 
     steps:
       - uses: actions/checkout@v4

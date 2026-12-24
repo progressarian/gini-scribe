@@ -15,8 +15,8 @@ import {
   Pause,
   Pencil,
   Play,
+  RotateCcw,
   SearchX,
-  Smartphone,
   Square,
   Stethoscope,
   TriangleAlert,
@@ -82,7 +82,11 @@ import { REFUND_TOAST_MS, TOAST_MS } from "../../lib/testCancelText.js";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import OrderedServicesPanel from "../../components/billing/OrderedServicesPanel";
 import StationNotice from "../../components/giniflow/StationNotice";
-import JourneyBuilder, { TestPicker } from "../../components/giniflow/JourneyBuilder";
+import JourneyBuilder, {
+  TestPicker,
+  VisitTypePicker,
+  minutesOf,
+} from "../../components/giniflow/JourneyBuilder";
 import ArrivalBill, {
   arrivalBlocker,
   arrivalButtonText,
@@ -137,6 +141,7 @@ import ArrivalTiles, {
   ARRIVAL_SECTION,
   ARRIVAL_SECTION_ICONS,
 } from "../../components/giniflow/reception/ArrivalTiles";
+import PaneSection, { PaneNote } from "../../components/giniflow/reception/PaneSection";
 import ArrivalToolbar from "../../components/giniflow/reception/ArrivalToolbar";
 import ArrivalCard, {
   LateChip,
@@ -268,7 +273,7 @@ const billNote = (bill, loading, labOnly = false) => {
     return "Today's HealthRay bill has no lab or machine tests — test steps were left out of the journey";
   if (bill.status === "blocked")
     return bill.blockedUntil
-      ? `HealthRay is not reachable until ${clock(bill.blockedUntil)} — ${addTests} if the patient has any`
+      ? null
       : `Couldn't read the HealthRay bill just now — ${addTests} if the patient has any, or try again shortly`;
   if (bill.status === "loading")
     return "Checking the HealthRay bill — another bill is being read; test steps are kept until it's in";
@@ -284,7 +289,9 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const { data: visitTypes = [] } = useFlowVisitTypes();
   const [visitTypeId, setVisitTypeId] = useState(arrival.suggestedVisitTypeId || null);
   const [labOnlyChosen, setLabOnlyChosen] = useState(false);
-  const samplesOnly = arrival.samplesOnly || labOnlyChosen;
+  const forAppointment = Boolean(arrival.forAppointment && arrival.awaitsAppointment);
+  const bookedLabOnly = Boolean(arrival.samplesOnly) && !forAppointment;
+  const samplesOnly = bookedLabOnly || labOnlyChosen;
   const [steps, setSteps] = useState(null);
   const bookedDoctor = useAuthStore((st) =>
     (st.doctorsList || []).find((d) => d.id === arrival.assignedDoctorId),
@@ -315,14 +322,13 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
     () => (visitTypes || []).filter((t) => !t.for_lab_only),
     [visitTypes],
   );
-  const { data: labPlan } = useJourneyPlan(arrival.samplesOnly ? labType?.id : null);
+  const { data: labPlan } = useJourneyPlan(bookedLabOnly ? labType?.id : null);
   const { data: typePlan } = useJourneyPlan(visitTypeId);
-  const savedLab = !!arrival.samplesOnly && labPlan?.length > 0;
-  const waitingLab = !!arrival.samplesOnly && !!labType && labPlan === undefined;
+  const savedLab = bookedLabOnly && labPlan?.length > 0;
+  const waitingLab = bookedLabOnly && !!labType && labPlan === undefined;
   const plan = waitingLab ? undefined : savedLab ? labPlan : typePlan;
   const checkIn = useCheckIn();
   const arriveForAppointment = useArriveForAppointment();
-  const forAppointment = Boolean(arrival.forAppointment && arrival.awaitsAppointment);
   const alreadyHad = useMemo(
     () => new Set(forAppointment ? arrival.awaitsAppointment.have : []),
     [forAppointment, arrival],
@@ -401,7 +407,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
       : samplesOnly
         ? withProcedure(
             labOnlyJourney(list, catalogRef.current, {
-              withLeg: labOnlyChosen && !arrival.samplesOnly,
+              withLeg: labOnlyChosen && !bookedLabOnly,
               saved: savedLab,
             }),
             stepsBill.current?.procedure,
@@ -552,7 +558,10 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
       return arrivalBlocker(arrivalPreview, arrivalChoices, shiftOpen);
     return null;
   };
-  const minutes = list.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  const minutes = minutesOf(list);
+  const journeyBlocker = !list.length || consultantMissing ? lockedBecause() : null;
+  const note = billNote(bill, billLoading, samplesOnly);
+  const noteTone = bill?.status === "ok" ? "ok" : bill?.status === "blocked" ? "warn" : "info";
   const doneBy = new Date(Date.now() + minutes * 60000).toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
@@ -651,7 +660,22 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
         <ArrivalPanelHead arrival={arrival} category={visitCategory(arrival)} onClose={onClose} />
 
         <div className="dp-scroll">
-          <div className="dp-inner ci-panel">
+          <div className="dp-inner">
+            {forAppointment && (
+              <PaneNote icon={CircleCheck} role="status">
+                Arrived for their appointment
+                {arrival.awaitsAppointment.booking ? ` — ${arrival.awaitsAppointment.booking}` : ""}
+                . The lab stops already done stay done; the stops below are added after them.
+              </PaneNote>
+            )}
+            {billFor && (
+              <PaneNote icon={CircleCheck} tone="ok" role="status">
+                {arrival.name} is checked in —{" "}
+                {billsAtArrival
+                  ? "collect below, or open their bill."
+                  : "open their bill to take the payment."}
+              </PaneNote>
+            )}
             {!forAppointment &&
               arrival.visitId &&
               (homeNow || (steps || []).some((s) => s.catalogId === "blood_sample")) && (
@@ -686,33 +710,36 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 )}
               </section>
             )}
-            <div className="wi-head">
-              <strong>What is this visit?</strong>
-            </div>
-            {forAppointment && (
-              <div className="dp-hint" role="status">
-                Arrived for their appointment
-                {arrival.awaitsAppointment.booking ? ` — ${arrival.awaitsAppointment.booking}` : ""}
-                . The lab stops already done stay done; the stops below are added after them.
-              </div>
-            )}
-            {billFor && (
-              <div className="dp-hint" role="status">
-                <Ico as={CircleCheck} /> {arrival.name} is checked in —{" "}
-                {billsAtArrival
-                  ? "collect below, or open their bill."
-                  : "open their bill to take the payment."}
-              </div>
-            )}
-            {billNote(bill, billLoading, samplesOnly) && (
-              <div className="dp-hint">{billNote(bill, billLoading, samplesOnly)}</div>
-            )}
+            <PaneSection title="What is this visit?">
+              <VisitTypePicker
+                visitTypes={pickableTypes}
+                visitTypeId={visitTypeId}
+                onTypeChange={(id) => {
+                  setLabOnlyChosen(false);
+                  setVisitTypeId(id);
+                }}
+                labOnly={samplesOnly}
+                labOnlyMinutes={minutes}
+                onLabOnly={
+                  bookedLabOnly || forAppointment
+                    ? undefined
+                    : () => {
+                        setLabOnlyChosen(true);
+                        const testsType = pickableTypes.find((t) => t.for_tests);
+                        if (testsType) setVisitTypeId(testsType.id);
+                      }
+                }
+                askable={askable}
+                conditions={conditions}
+                onConditionChange={(key, value) => setConditions((c) => ({ ...c, [key]: value }))}
+              />
+            </PaneSection>
             {arrival.twoConsults && !visitType?.for_online && !samplesOnly && (
-              <div className="dp-hint" role="status">
+              <PaneNote icon={Stethoscope} role="status">
                 Booked with two doctors today: {arrival.assignedDoctorName}
                 {arrival.otherDoctors?.length ? ` and ${arrival.otherDoctors.join(", ")}` : ""}.
                 Both consultations are on this journey.
-              </div>
+              </PaneNote>
             )}
             {showConsultChoice && (
               <ConsultTypePicker
@@ -739,56 +766,29 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
               />
             )}
 
-            <JourneyBuilder
-              steps={list}
-              onChange={setSteps}
-              visitTypes={pickableTypes}
-              visitTypeId={visitTypeId}
-              onTypeChange={(id) => {
-                setLabOnlyChosen(false);
-                setVisitTypeId(id);
-              }}
-              labOnly={samplesOnly}
-              onLabOnly={
-                arrival.samplesOnly
-                  ? undefined
-                  : () => {
-                      setLabOnlyChosen(true);
-                      const testsType = pickableTypes.find((t) => t.for_tests);
-                      if (testsType) setVisitTypeId(testsType.id);
-                    }
-              }
-              askable={askable}
-              conditions={conditions}
-              onConditionChange={(key, value) => setConditions((c) => ({ ...c, [key]: value }))}
-            />
+            {note && (
+              <PaneNote icon={bill?.status === "ok" ? CircleCheck : FlaskConical} tone={noteTone}>
+                {note}
+              </PaneNote>
+            )}
+            <JourneyBuilder steps={list} onChange={setSteps} labOnly={samplesOnly} />
 
-            {arrival.phone && (
-              <div className="ci-wa">
-                <div className="ci-wa-t">
-                  <Ico as={Smartphone} size={12} /> WhatsApp preview
-                </div>
-                <div>
+            {consultantMissing && (
+              <PaneNote icon={TriangleAlert} tone="warn" role="alert">
+                No consultant is booked for {arrival.name}. Choose one on the consultant step before
+                checking in.
+              </PaneNote>
+            )}
+            {arrival.phone && !forAppointment && !billFor && list.length > 0 && (
+              <PaneSection title="WhatsApp preview" meta="Sent only if you choose to">
+                <p className="ci-msg">
                   🏥 Gini Advanced Care
                   <br />
                   Namaste {(arrival.name || "").split(" ")[0]} — file {arrival.fileNo || "—"}
                   <br />
                   Est. visit: ~{minutes} min · Done by ~{doneBy}
-                </div>
-              </div>
-            )}
-
-            {!list.length && (
-              <div className="dp-hint">
-                Add at least one step — a journey with no stops tells the floor nothing.
-              </div>
-            )}
-
-            {consultantMissing && (
-              <div className="dp-hint" role="alert">
-                No consultant is booked for {arrival.name}. Choose one on the consultant step before
-                checking in.
-              </div>
+                </p>
+              </PaneSection>
             )}
             {billHere && billVisitId && (
               <ArrivalBill
@@ -836,14 +836,21 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
           </div>
         ) : (
           <div className="dp-foot">
+            {!homeMissing && journeyBlocker && (
+              <p className="ci-foot__why" id="ci-blocked">
+                {journeyBlocker}
+              </p>
+            )}
             {homeMissing && (
-              <p className="ci-home-need btn-full" role="status">
+              <p className="ci-home-need ci-foot__why" role="status">
                 Home sample — still needed: {homeStillNeeded(homeProblems).join(", ")}
               </p>
             )}
             <button
+              type="button"
               className="btn-full st-btn st-btn-grn"
               disabled={blocked}
+              aria-describedby={!homeMissing && journeyBlocker ? "ci-blocked" : undefined}
               title={blocked ? lockedBecause() || undefined : undefined}
               onClick={() => submit(false)}
             >
@@ -866,6 +873,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
             </button>
             {arrival.phone && !forAppointment && (
               <button
+                type="button"
                 className="st-btn st-btn-g"
                 disabled={blocked}
                 title={blocked ? lockedBecause() || undefined : undefined}
@@ -905,8 +913,16 @@ function ProceduresPanel({ arrival, onClose }) {
           facts={[{ icon: Bandage, text: "Procedures priced for this patient" }]}
           onClose={onClose}
         />
-        <div className="dp-sec">
-          <OrderedServicesPanel station="reception" visitId={arrival.visitId} readOnly={!canBill} />
+        <div className="dp-scroll">
+          <div className="dp-inner">
+            <PaneSection title="Procedures">
+              <OrderedServicesPanel
+                station="reception"
+                visitId={arrival.visitId}
+                readOnly={!canBill}
+              />
+            </PaneSection>
+          </div>
         </div>
       </div>
     </div>
@@ -945,21 +961,37 @@ function BackForTestsPanel({ arrival, onClose, onNote }) {
           onClose={onClose}
           closeDisabled={send.isPending}
         />
-        <div className="dp-sec">
-          <p className="ar-note">
-            The visit reopens for these tests only. Consultation, Rx desk and pharmacy stay done;
-            the patient exits again once the reports are in.
-          </p>
-          <TestPicker picked={tests} onChange={setTests} withMachines />
+        <div className="dp-scroll">
+          <div className="dp-inner">
+            <PaneNote icon={RotateCcw}>
+              The visit reopens for these tests only. Consultation, Rx desk and pharmacy stay done;
+              the patient exits again once the reports are in.
+            </PaneNote>
+            <PaneSection title="Tests to do">
+              <TestPicker picked={tests} onChange={setTests} withMachines />
+            </PaneSection>
+          </div>
+        </div>
+        <div className="dp-foot">
           <button
             type="button"
-            className="st-btn st-btn-grn"
+            className="btn-full st-btn st-btn-grn"
             disabled={!tests.length || send.isPending}
             onClick={submit}
           >
             {send.isPending
               ? "Sending…"
-              : `Send back for ${tests.length || ""} test${tests.length === 1 ? "" : "s"}`}
+              : tests.length
+                ? `Send back for ${tests.length} test${tests.length === 1 ? "" : "s"}`
+                : "Choose a test to send back for"}
+          </button>
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            disabled={send.isPending}
+            onClick={onClose}
+          >
+            Cancel
           </button>
         </div>
       </div>
@@ -988,7 +1020,7 @@ function JourneyPanel({ arrival, onClose }) {
 
   return (
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="detail-pane ci-pane rec-jr-pane" role="dialog" aria-label="Journey">
+      <div className="detail-pane ci-pane" role="dialog" aria-label="Journey">
         <ArrivalPanelHead
           arrival={arrival}
           category={visitCategory(arrival)}
@@ -1000,7 +1032,7 @@ function JourneyPanel({ arrival, onClose }) {
         />
 
         <div className="dp-scroll">
-          <div className="dp-inner ci-panel">
+          <div className="dp-inner">
             {isLoading && <LoadingRows label="Loading the journey" rows={5} />}
             {steps.length > 0 && <JourneySummary journey={data} skippedCount={skippedCount} />}
             {!data?.finished && steps.length > 0 && (
@@ -1012,23 +1044,19 @@ function JourneyPanel({ arrival, onClose }) {
               />
             )}
             {floorSteps.length > 0 && (
-              <section className="rec-jr-sec" aria-label="Stops outside this visit's plan">
-                <h3 className="rec-jr-sec__title">
-                  On the floor — stops outside this visit&apos;s plan
-                </h3>
+              <PaneSection title="On the floor — stops outside this visit's plan" flush>
                 <FloorStops stops={floorSteps} timeOf={clock} />
-              </section>
+              </PaneSection>
             )}
             {steps.length > 0 && (
-              <section className="rec-jr-sec" aria-label="Planned stops">
-                <h3 className="rec-jr-sec__title">Planned stops</h3>
+              <PaneSection title="Planned stops" flush>
                 <JourneyStops
                   steps={steps}
                   finished={!!data?.finished}
                   busy={step.isPending}
                   onStatus={(stepId, status) => step.mutate({ action: "status", stepId, status })}
                 />
-              </section>
+              </PaneSection>
             )}
             {!isLoading && steps.length === 0 && (
               <LabEmpty icon={Footprints} title="No journey recorded for this visit." />

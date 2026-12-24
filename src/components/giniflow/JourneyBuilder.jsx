@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import Ico from "./Ico";
 import { useFlowStepCatalog, useFlowStaff } from "../../queries/hooks/useFlow";
 import { useReceptionTestCatalog } from "../../queries/hooks/useGiniflowReception";
 import useAuthStore from "../../stores/authStore";
 import { CONDITIONS } from "../../../shared/giniflowConditions.js";
+import PaneSection from "./reception/PaneSection";
+import "./journeyBuilder.css";
 
 // The journey reception confirms before an arrival completes: what this patient
 // is here for, in the order they will do it.
@@ -17,7 +19,7 @@ import { CONDITIONS } from "../../../shared/giniflowConditions.js";
 // Doctor roles are picked from the doctors list; everyone else from flow_staff.
 const DOCTOR_ROLES = ["mo", "sd", "chief", "doctor", "consultant"];
 
-const minutesOf = (steps) => steps.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+export const minutesOf = (steps) => steps.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
 
 function AssignSelect({ step, onChange }) {
   const doctorsList = useAuthStore((s) => s.doctorsList) || [];
@@ -65,22 +67,28 @@ export function TestPicker({ picked, onChange, withMachines = false }) {
   const total = picked.reduce((sum, n) => sum + priceOf(n), 0);
 
   return (
-    <div className="jb-tests">
-      {picked.map((name) => (
-        <span className="jb-test" key={name}>
-          {name} <span className="jb-test-p">{rupees(priceOf(name))}</span>
-          <button
-            type="button"
-            title={`Remove ${name}`}
-            aria-label={`Remove ${name}`}
-            onClick={() => onChange(picked.filter((n) => n !== name))}
-          >
-            <Ico as={X} size={11} />
-          </button>
-        </span>
-      ))}
+    <div className="jbuild-tests">
+      {picked.length > 0 && (
+        <ul className="jbuild-tests__list" aria-label="Tests chosen">
+          {picked.map((name) => (
+            <li className="jbuild-test" key={name}>
+              {name} <span className="jbuild-test__price">{rupees(priceOf(name))}</span>
+              <button
+                type="button"
+                className="jbuild-icon jbuild-icon--remove"
+                title={`Remove ${name}`}
+                aria-label={`Remove ${name}`}
+                onClick={() => onChange(picked.filter((n) => n !== name))}
+              >
+                <Ico as={X} size={13} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <select
-        className="jb-test-add"
+        className="jbuild-in"
+        aria-label="Add a test"
         value=""
         disabled={isLoading}
         onChange={(e) => e.target.value && onChange([...picked, e.target.value])}
@@ -94,32 +102,104 @@ export function TestPicker({ picked, onChange, withMachines = false }) {
             </option>
           ))}
       </select>
-      {picked.length > 0 && (
-        <span className="jb-test-total">
-          {picked.length} test{picked.length === 1 ? "" : "s"} · {rupees(total)} to collect
-        </span>
-      )}
-      {picked.length === 0 && (
-        <span className="jb-test-none">No tests named — nothing will reach the lab</span>
-      )}
+      <p className="jbuild-tests__sum">
+        {picked.length > 0 ? (
+          <>
+            {picked.length} test{picked.length === 1 ? "" : "s"} ·{" "}
+            <strong>{rupees(total)} to collect</strong>
+          </>
+        ) : (
+          "No tests named — nothing will reach the lab"
+        )}
+      </p>
     </div>
   );
 }
 
-export default function JourneyBuilder({
-  steps,
-  onChange,
+export function VisitTypePicker({
   visitTypes,
   visitTypeId,
   onTypeChange,
   labOnly = false,
+  labOnlyMinutes = 0,
   onLabOnly,
-  // Only the conditions this type's template actually uses are asked about, so
-  // a journey with no conditional steps shows no questions at all.
   askable = [],
   conditions = {},
   onConditionChange,
 }) {
+  return (
+    <>
+      <div className="jbuild-types" role="group" aria-label="Visit type">
+        {visitTypes.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={`jbuild-type jb-type${!labOnly && t.id === visitTypeId ? " on" : ""}`}
+            aria-pressed={!labOnly && t.id === visitTypeId}
+            onClick={() => onTypeChange(t.id)}
+          >
+            {t.label}
+            {t.max_time_min > 0 && <span className="jbuild-type__min">{t.max_time_min}m</span>}
+          </button>
+        ))}
+        {(onLabOnly || labOnly) && (
+          <button
+            type="button"
+            className={`jbuild-type jb-type${labOnly ? " on" : ""}`}
+            aria-pressed={labOnly}
+            onClick={onLabOnly}
+          >
+            Lab only
+            {labOnly && labOnlyMinutes > 0 && (
+              <span className="jbuild-type__min">{labOnlyMinutes}m</span>
+            )}
+          </button>
+        )}
+      </div>
+      {askable.length > 0 && onConditionChange && (
+        <div className="jbuild-conds">
+          {CONDITIONS.filter((c) => askable.includes(c.key)).map((c) => (
+            <label key={c.key} className="jbuild-cond" title={c.hint}>
+              <input
+                type="checkbox"
+                checked={conditions[c.key] !== false}
+                onChange={(e) => onConditionChange(c.key, e.target.checked)}
+              />
+              {c.question}
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function StepDetail({ step, labOnly, onTests }) {
+  if (step.billedIn === "healthray" && !step.machine) {
+    return (
+      <p className="jbuild-step__note">
+        {step.tests?.length
+          ? `From the HealthRay bill: ${step.tests.join(", ")} — collect the payment on the Bill tab`
+          : "From the HealthRay bill — clears when the bill is paid on the Bill tab"}
+      </p>
+    );
+  }
+  if (step.catalogId === "blood_sample") {
+    return labOnly && !step.tests?.length ? (
+      <p className="jbuild-step__note">
+        Tests are taken from the bill and reach the lab once it is paid
+      </p>
+    ) : (
+      <TestPicker picked={step.tests || []} onChange={onTests} />
+    );
+  }
+  if (step.catalogId && step.machine) {
+    return <p className="jbuild-step__note">Raises a {step.name} order for the payment desk</p>;
+  }
+  return null;
+}
+
+export default function JourneyBuilder({ steps, onChange, labOnly = false }) {
   // /flow/step-catalog already withholds the lab's background stages — they
   // belong to a test, not to a patient's journey, and the older module has the
   // scar to prove it. Nothing to filter here.
@@ -180,177 +260,133 @@ export default function JourneyBuilder({
   };
 
   return (
-    <div className="jb">
-      <div className="jb-types">
-        {visitTypes.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`jb-type${!labOnly && t.id === visitTypeId ? " on" : ""}`}
-            onClick={() => onTypeChange(t.id)}
-          >
-            {t.label}
-            <span className="jb-type-min">{t.max_time_min}m</span>
-          </button>
-        ))}
-        {(onLabOnly || labOnly) && (
-          <button
-            type="button"
-            className={`jb-type${labOnly ? " on" : ""}`}
-            aria-pressed={labOnly}
-            onClick={onLabOnly}
-          >
-            Lab only
-            <span className="jb-type-min">{minutesOf(steps)}m</span>
-          </button>
-        )}
-      </div>
-
-      {askable.length > 0 && onConditionChange && (
-        <div className="jb-conds">
-          {CONDITIONS.filter((c) => askable.includes(c.key)).map((c) => (
-            <label key={c.key} className="jb-cond" title={c.hint}>
-              <input
-                type="checkbox"
-                checked={conditions[c.key] !== false}
-                onChange={(e) => onConditionChange(c.key, e.target.checked)}
+    <PaneSection
+      title="Journey"
+      meta={
+        steps.length > 0
+          ? `${steps.length} step${steps.length === 1 ? "" : "s"} · about ${minutesOf(steps)} min`
+          : null
+      }
+      flush
+    >
+      {steps.length === 0 ? (
+        <p className="jbuild-empty">
+          <strong>No steps yet</strong>
+          This visit type has no default journey. Add the stops this patient needs.
+        </p>
+      ) : (
+        <ol className="jbuild-steps">
+          {steps.map((step, i) => (
+            <li className="jbuild-step jb-step" key={`${step.catalogId || "custom"}-${i}`}>
+              <div className="jbuild-step__row">
+                <span className="jbuild-step__no" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="jbuild-step__name">{step.name}</span>
+                <label className="jbuild-min">
+                  <input
+                    className="jbuild-in"
+                    type="number"
+                    min="0"
+                    aria-label={`Minutes for ${step.name}`}
+                    value={step.minutes}
+                    onChange={(e) => replace(i, { minutes: e.target.value })}
+                  />
+                  min
+                </label>
+                <AssignSelect step={step} onChange={(patch) => replace(i, patch)} />
+                <span className="jbuild-step__acts">
+                  <button
+                    type="button"
+                    className="jbuild-icon"
+                    disabled={i === 0}
+                    onClick={() => move(i, -1)}
+                    title="Move up"
+                    aria-label={`Move ${step.name} up`}
+                  >
+                    <Ico as={ChevronUp} size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="jbuild-icon"
+                    disabled={i === steps.length - 1}
+                    onClick={() => move(i, 1)}
+                    title="Move down"
+                    aria-label={`Move ${step.name} down`}
+                  >
+                    <Ico as={ChevronDown} size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="jbuild-icon jbuild-icon--remove"
+                    title="Remove step"
+                    aria-label={`Remove ${step.name}`}
+                    onClick={() => onChange(steps.filter((_, idx) => idx !== i))}
+                  >
+                    <Ico as={X} size={16} />
+                  </button>
+                </span>
+              </div>
+              <StepDetail
+                step={step}
+                labOnly={labOnly}
+                onTests={(tests) => replace(i, { tests })}
               />
-              {c.question}
-            </label>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
-
-      <div className="jb-head">
-        <span>Step</span>
-        <span className="jb-h-min">Min</span>
-        <span className="jb-h-assign">Assigned</span>
-        <span />
-      </div>
-
-      {steps.length === 0 && (
-        <div className="empty-note">
-          No steps yet — this visit type has no default journey. Add the stops this patient needs.
-        </div>
-      )}
-
-      {steps.map((step, i) => (
-        <div className="jb-step-wrap" key={`${step.catalogId || "custom"}-${i}`}>
-          <div className="jb-step">
-            <span className="jb-move">
-              <button
-                type="button"
-                disabled={i === 0}
-                onClick={() => move(i, -1)}
-                title="Move up"
-                aria-label={`Move ${step.name} up`}
-              >
-                <Ico as={ChevronUp} size={12} />
-              </button>
-              <button
-                type="button"
-                disabled={i === steps.length - 1}
-                onClick={() => move(i, 1)}
-                title="Move down"
-                aria-label={`Move ${step.name} down`}
-              >
-                <Ico as={ChevronDown} size={12} />
-              </button>
-            </span>
-            <span className="jb-name">
-              {i + 1}. {step.name}
-            </span>
-            <input
-              className="jb-dur"
-              type="number"
-              min="0"
-              value={step.minutes}
-              onChange={(e) => replace(i, { minutes: e.target.value })}
-            />
-            <AssignSelect step={step} onChange={(patch) => replace(i, patch)} />
-            <button
-              type="button"
-              className="jb-remove"
-              title="Remove step"
-              aria-label={`Remove ${step.name}`}
-              onClick={() => onChange(steps.filter((_, idx) => idx !== i))}
-            >
-              <Ico as={X} size={13} />
-            </button>
-          </div>
-          {step.billedIn === "healthray" && !step.machine ? (
-            <div className="jb-tests">
-              <span className="jb-test-total">
-                {step.tests?.length
-                  ? `From the HealthRay bill: ${step.tests.join(", ")} — collect the payment on the Bill tab`
-                  : "From the HealthRay bill — clears when the bill is paid on the Bill tab"}
-              </span>
-            </div>
-          ) : step.catalogId === "blood_sample" && labOnly && !step.tests?.length ? (
-            <div className="jb-tests">
-              <span className="jb-test-total">
-                Tests are taken from the bill and reach the lab once it is paid
-              </span>
-            </div>
-          ) : step.catalogId === "blood_sample" ? (
-            <TestPicker picked={step.tests || []} onChange={(tests) => replace(i, { tests })} />
-          ) : null}
-          {step.catalogId && step.machine && (
-            <div className="jb-tests">
-              <span className="jb-test-total">Raises a {step.name} order for the payment desk</span>
-            </div>
-          )}
-        </div>
-      ))}
-
-      <select className="jb-add" value="" onChange={(e) => addFromCatalog(e.target.value)}>
-        <option value="">+ Add step</option>
-        {catalog.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name} ({c.default_duration_min}m)
-          </option>
-        ))}
-      </select>
 
       {custom ? (
-        <form className="jb-custom" onSubmit={addCustom}>
+        <form className="jbuild-foot" onSubmit={addCustom}>
           <input
             autoFocus
-            className="ar-reason-input"
+            className="jbuild-in"
+            aria-label="Custom step name"
             placeholder="What is this step?"
             value={custom.name}
             onChange={(e) => setCustom({ ...custom, name: e.target.value })}
           />
           <input
-            className="ar-reason-input jb-dur"
+            className="jbuild-in jbuild-in--min"
             type="number"
             min="0"
+            aria-label="Custom step minutes"
             placeholder="Min"
             value={custom.minutes}
             onChange={(e) => setCustom({ ...custom, minutes: e.target.value })}
           />
-          <button className="st-btn st-btn-blu" type="submit">
-            Add
+          <button className="st-btn st-btn-grn" type="submit" disabled={!custom.name.trim()}>
+            Add step
           </button>
-          <button className="st-btn st-btn-ghost" type="button" onClick={() => setCustom(null)}>
+          <button className="st-btn st-btn-g" type="button" onClick={() => setCustom(null)}>
             Cancel
           </button>
         </form>
       ) : (
-        <button
-          type="button"
-          className="jb-add-custom"
-          onClick={() => setCustom({ name: "", minutes: "", station: "" })}
-        >
-          + Custom step (type your own)
-        </button>
+        <div className="jbuild-foot">
+          <select
+            className="jbuild-in"
+            aria-label="Add a step"
+            value=""
+            onChange={(e) => addFromCatalog(e.target.value)}
+          >
+            <option value="">+ Add step</option>
+            {catalog.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.default_duration_min}m)
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            onClick={() => setCustom({ name: "", minutes: "", station: "" })}
+          >
+            <Ico as={Plus} size={14} /> Custom step
+          </button>
+        </div>
       )}
-
-      <div className="jb-total">
-        <strong>
-          {steps.length} step{steps.length === 1 ? "" : "s"} · Est. {minutesOf(steps)} min
-        </strong>
-      </div>
-    </div>
+    </PaneSection>
   );
 }

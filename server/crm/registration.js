@@ -1,4 +1,4 @@
-import { withRegistrationContext } from "./db.js";
+import { resolveCrmUser, withRegistrationContext } from "./db.js";
 import { REFERRAL_ANSWER_TYPE_VALUES } from "../../shared/crmVocab.js";
 
 // "Who referred you?" at patient registration — the CRM's primary attribution
@@ -11,6 +11,14 @@ import { REFERRAL_ANSWER_TYPE_VALUES } from "../../shared/crmVocab.js";
 // an answer and nothing else. See 2026-10-01_crm_registration.sql.
 
 const HOSPITAL_CODE = "GACH";
+
+const crmUserIdOf = async (doctorId) => {
+  try {
+    return (await resolveCrmUser(doctorId))?.id ?? null;
+  } catch {
+    return null;
+  }
+};
 
 export async function searchReferringDoctors(query, limit = 10) {
   const q = (query || "").trim();
@@ -52,15 +60,7 @@ export async function recordReferralSource(patientId, answer, capturedBy = null)
   if (answer.answer_type === "doctor" && !doctorId) throw new Error("Pick a doctor");
   if (answer.answer_type === "free_text" && !freeText) throw new Error("Say who referred them");
 
-  let capturedByCrmId = null;
-  if (capturedBy) {
-    try {
-      const { resolveCrmUser } = await import("./db.js");
-      capturedByCrmId = (await resolveCrmUser(capturedBy))?.id ?? null;
-    } catch {
-      capturedByCrmId = null;
-    }
-  }
+  const capturedByCrmId = await crmUserIdOf(capturedBy);
 
   try {
     return await withRegistrationContext(async (sql) => {
@@ -83,6 +83,42 @@ export async function recordReferralSource(patientId, answer, capturedBy = null)
     // queue, which is the same place every unattended path lands.
     if (err.code === "3F000" || err.code === "42P01") return false;
     console.error("CRM referral source not recorded:", err.message);
+    return false;
+  }
+}
+
+export async function readReferralSource(patientId) {
+  try {
+    const rows = await withRegistrationContext(
+      async (sql) =>
+        (await sql("SELECT * FROM crm.registration_referral_source($1)", [patientId])).rows,
+    );
+    return { available: true, answer: rows[0] || null };
+  } catch (err) {
+    console.error("CRM referral source not read:", err.message);
+    return { available: false, answer: null };
+  }
+}
+
+export async function correctReferralSource(patientId, answer, capturedBy = null) {
+  const capturedByCrmId = await crmUserIdOf(capturedBy);
+  try {
+    return await withRegistrationContext(async (sql) => {
+      const { rows } = await sql(
+        "SELECT crm.correct_referral_source($1, $2, $3, $4, $5, $6) AS saved",
+        [
+          patientId,
+          answer.answer_type,
+          answer.doctor_id || null,
+          answer.free_text || null,
+          capturedByCrmId,
+          answer.patient_phone ?? null,
+        ],
+      );
+      return rows[0]?.saved === true;
+    });
+  } catch (err) {
+    console.error("CRM referral source not corrected:", err.message);
     return false;
   }
 }

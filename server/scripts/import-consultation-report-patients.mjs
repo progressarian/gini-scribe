@@ -31,9 +31,12 @@ function readPatients(file) {
       "usage: node scripts/import-consultation-report-patients.mjs <report.xlsx> [--apply]",
     );
   const book = XLSX.readFile(file);
-  const grid = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false });
-  const headerAt = grid.findIndex((row) => row.includes("UHID") && row.includes("MOBILE NO."));
-  if (headerAt < 0) throw new Error("No header row with UHID and MOBILE NO. columns");
+  const isHeader = (row) => row.includes("UHID") && row.includes("MOBILE NO.");
+  const grid = book.SheetNames.map((name) =>
+    XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, raw: false }),
+  ).find((rows) => rows.some(isHeader));
+  if (!grid) throw new Error("No sheet has a header row with UHID and MOBILE NO. columns");
+  const headerAt = grid.findIndex(isHeader);
   const column = Object.fromEntries(grid[headerAt].map((label, index) => [text(label), index]));
   const byUhid = new Map();
   for (const row of grid.slice(headerAt + 1)) {

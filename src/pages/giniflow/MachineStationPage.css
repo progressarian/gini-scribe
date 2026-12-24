@@ -366,8 +366,9 @@
   gap: 3px;
   min-width: 0;
   padding: 3px;
-  background: rgb(255 255 255 / 0.08);
-  border: 1px solid rgb(255 255 255 / 0.16);
+  margin-top: 8px;
+  background: #eef2f6;
+  border: 1px solid var(--bd);
   border-radius: 999px;
 }
 .mroom__switch button {
@@ -382,7 +383,7 @@
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  color: rgb(255 255 255 / 0.72);
+  color: var(--ink2);
   background: transparent;
   border: 0;
   border-radius: 999px;
@@ -392,16 +393,16 @@
     color 0.15s;
 }
 .mroom__switch button:hover {
-  color: #fff;
-  background: rgb(255 255 255 / 0.12);
+  color: var(--ink);
+  background: rgb(15 23 42 / 0.05);
 }
 .mroom__switch button.on {
-  color: var(--nv);
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  color: var(--gini-d);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.16);
 }
 .mroom__switch button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--gini);
   outline-offset: 2px;
 }
 
@@ -812,13 +813,9 @@
   background: var(--gini);
   color: #fff;
 }
-.gf.mroom .dp-name {
-  font-family: var(--fb);
-  font-size: 18px;
-  font-style: normal;
-  font-weight: 700;
+.gf.mroom .dp-scroll {
+  background: var(--bg);
 }
-.gf.mroom .dp-meta,
 .gf.mroom .dp-hint {
   font-size: 12.5px;
 }

@@ -1,0 +1,80 @@
+.pane-sec {
+  min-width: 0;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+.pane-sec__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--bd);
+}
+.pane-sec__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pane-sec__meta {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink3);
+}
+.pane-sec__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+.pane-sec__flush {
+  overflow: hidden;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+
+.pane-note {
+  --note: var(--ink2);
+  --note-l: var(--white);
+  --note-b: var(--bd);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--note-b);
+  border-radius: var(--r);
+  background: var(--note-l);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.pane-note[data-tone="info"] {
+  --note: var(--gini);
+}
+.pane-note[data-tone="ok"] {
+  --note: var(--grn);
+  --note-l: var(--grn-l);
+  --note-b: var(--grn-b);
+}
+.pane-note[data-tone="warn"] {
+  --note: var(--amb);
+  --note-l: var(--amb-l);
+  --note-b: color-mix(in srgb, var(--amb) 30%, white);
+}
+.pane-note > .lu-ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--note);
+}
+.pane-note__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pane-note strong {
+  color: var(--ink);
+}

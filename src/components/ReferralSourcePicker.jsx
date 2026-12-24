@@ -17,7 +17,13 @@ const OTHER = "free_text";
 
 const label = (v) => REFERRAL_ANSWER_TYPES.find((a) => a.value === v)?.label || v;
 
-export default function ReferralSourcePicker({ value, onChange, error, autoFocus = false }) {
+export default function ReferralSourcePicker({
+  value,
+  onChange,
+  error,
+  autoFocus = false,
+  required = true,
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -76,7 +82,7 @@ export default function ReferralSourcePicker({ value, onChange, error, autoFocus
 
   return (
     <div className={`refsrc ${error ? "refsrc--error" : ""}`} ref={boxRef}>
-      <span className="refsrc__label">Who referred this patient? *</span>
+      <span className="refsrc__label">Who referred this patient?{required && " *"}</span>
 
       <div className="refsrc__choices" role="group" aria-label="Referral source">
         <button
