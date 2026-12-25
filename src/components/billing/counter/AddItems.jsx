@@ -40,6 +40,7 @@ export default function AddItems({ bill, onBill, form }) {
 
   const { data, isFetching } = useItemSearch(debounced, bill.category, {
     enabled: open,
+    doctorId: debounced ? bill.consultant?.id : null,
   });
 
   useEffect(() => {
@@ -192,7 +193,7 @@ export default function AddItems({ bill, onBill, form }) {
               className="bc-field__in"
               type="search"
               value={search}
-              placeholder="Search by name or code — use commas for several: cbc, hba1c"
+              placeholder="Search by name, code or doctor, e.g. 3 days — use commas for several: cbc, hba1c"
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
@@ -234,7 +235,8 @@ export default function AddItems({ bill, onBill, form }) {
             <ul className="bc-results bc-results--scroll" aria-label="Item search results">
               {listed.map((item) => {
                 const stop = billed[item.id];
-                const needsPrice = !item.no_charge && (item.price_per_patient || !item.rate);
+                const needsPrice =
+                  !item.no_charge && (item.price_per_patient || item.rate === null);
                 return (
                   <li key={item.id} className={`bc-result${stop ? " bc-result--billed" : ""}`}>
                     <span className="bc-result__name" title={item.name}>

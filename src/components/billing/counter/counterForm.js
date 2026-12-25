@@ -47,6 +47,7 @@ export const BILL_FORM = {
   payLater: { blank: false, valid: (value) => typeof value === "boolean" },
   code: text(40),
   chosen: { blank: null, valid: (value) => value === null || isText(value, 80) },
+  consultant: { blank: null, valid: (value) => value === null || isText(value, 20) },
   search: text(100),
   addOpen: { blank: false, valid: (value) => typeof value === "boolean" },
   again: {

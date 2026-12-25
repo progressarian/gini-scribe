@@ -107,6 +107,7 @@ const PatientRequestsPage = import.meta.env.DEV
 const CareFollowupsPage = lazyWithRetry(() => import("./pages/care/CareFollowupsPage"));
 const DoctorManagementPage = lazyWithRetry(() => import("./pages/DoctorManagementPage"));
 const PatientBlocklistPage = lazyWithRetry(() => import("./pages/PatientBlocklistPage"));
+const PastePrescriptionPage = lazyWithRetry(() => import("./pages/PastePrescriptionPage"));
 const PrescriptionFooterPage = lazyWithRetry(() => import("./pages/PrescriptionFooterPage"));
 const MedicineOrderSettingsPage = lazyWithRetry(() => import("./pages/MedicineOrderSettingsPage"));
 const SchemesSettingsPage = lazyWithRetry(() => import("./pages/SchemesSettingsPage"));
@@ -308,6 +309,7 @@ const router = createBrowserRouter([
                 element: <Navigate to="/settings/slots" replace />,
               },
               { path: "/admin/blocklist", element: lazyEl(PatientBlocklistPage) },
+              { path: "/admin/paste-prescription", element: lazyEl(PastePrescriptionPage) },
               { path: "/desk-requests", element: lazyEl(DeskRequestsHome) },
               {
                 path: "/settings",

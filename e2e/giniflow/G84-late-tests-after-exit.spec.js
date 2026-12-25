@@ -238,25 +238,7 @@ test.describe.serial("G84 a test ordered after the patient exited reopens the vi
     expect(inColumn("done")).toBe(false);
   });
 
-  test("8. an exited visit's HealthRay bill is re-read for 3 hours, then left alone", async () => {
-    const { visit: recent, appointment: recentAppt } = await exitedVisit("ScanRecent");
-    const { visit: old, appointment: oldAppt } = await exitedVisit("ScanOld", {
-      exitedMinutesAgo: 240,
-    });
-    await query(
-      `UPDATE appointments SET healthray_patient_id = '900' || id::text WHERE id = ANY($1)`,
-      [[recentAppt, oldAppt]],
-    );
-    await query(`UPDATE giniflow_visits SET machine_scan_at = NULL WHERE id = ANY($1)`, [
-      [recent, old],
-    ]);
-    const targets = await machineSync.scanTargets(ids.day, db, 500);
-    const target = targets.find((t) => t.visit_id === recent);
-    expect(target?.bill_tier).toBe("E");
-    expect(targets.some((t) => t.visit_id === old)).toBe(false);
-  });
-
-  test("9. only bill lines added since the last read before exit count as late tests", () => {
+  test("8. only bill lines added since the last read before exit count as late tests", () => {
     const line = (itemId, desc) => ({ name: desc, line: { itemId, invoice: "OPD/1", desc } });
     const before = [
       { itemId: 1, invoice: "OPD/1", desc: "New Appointment" },

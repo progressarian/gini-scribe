@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { OPD_BUCKETS, OPD_TYPE_SETS } from "../../../shared/opdSummary.js";
 import { TEST_FILE_PREFIX } from "../../../shared/opdMetrics.js";
+import { FOLLOW_UP, visitTypeNameSql } from "../../../shared/visitTypeName.js";
 import { journeyTimesFor } from "../giniflow/reports.js";
 
 export const VISIT_ROW_CAP = 20000;
@@ -60,7 +61,7 @@ export const BASE = `
              WHEN lower(COALESCE(a.visit_type, '')) LIKE '%tele%'
                OR lower(btrim(COALESCE(a.appointment_type, ''))) IN ('online', 'tele') THEN 'tele'
              WHEN a.visit_type = 'New Patient' THEN 'new'
-             WHEN a.visit_type = 'Follow-Up' THEN 'follow_up'
+             WHEN ${visitTypeNameSql("a.visit_type")} = '${FOLLOW_UP}' THEN 'follow_up'
              ELSE 'other'
            END AS bucket,
            CASE

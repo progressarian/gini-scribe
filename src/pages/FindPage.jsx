@@ -32,11 +32,6 @@ export default function FindPage() {
   const { currentDoctor } = useAuthStore();
   const canExportDirectory = hasCapability(currentDoctor?.role, CAPABILITIES.ADMIN);
   const [exporting, setExporting] = useState(false);
-  const canFetchFromHealthray =
-    hasCapability(currentDoctor?.role, CAPABILITIES.RECEPTION_OPS) ||
-    hasCapability(currentDoctor?.role, CAPABILITIES.OBT_OPS);
-  const [hrFetch, setHrFetch] = useState({ busy: false, error: "", uhid: "" });
-
   const exportDirectory = async () => {
     setExporting(true);
     try {
@@ -90,52 +85,10 @@ export default function FindPage() {
 
   const isFiltered = Object.values(searchFilters).some(Boolean);
 
-  const searchedUhid = /^P_\d+$/i.test((searchQuery || "").trim())
-    ? searchQuery.trim().toUpperCase()
-    : "";
-
-  const autoFetched = useRef(new Set());
-  useEffect(() => {
-    if (!searchedUhid || !canFetchFromHealthray || searchLoading || dbPatients.length) return;
-    if (isFiltered || searchFailed) return;
-    if (autoFetched.current.has(searchedUhid)) return;
-    const timer = setTimeout(() => {
-      autoFetched.current.add(searchedUhid);
-      fetchFromHealthray();
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [
-    searchedUhid,
-    canFetchFromHealthray,
-    searchLoading,
-    dbPatients.length,
-    isFiltered,
-    searchFailed,
-  ]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const fetchFromHealthray = async () => {
-    setHrFetch({ busy: true, error: "", uhid: searchedUhid });
-    try {
-      const { data } = await api.post("/api/patients/healthray-fetch", { uhid: searchedUhid });
-      setHrFetch({ busy: false, error: "", uhid: "" });
-      toast(`${data.patient?.name || searchedUhid} added from HealthRay`, "success");
-      clearFilters();
-    } catch (e) {
-      setHrFetch({
-        busy: false,
-        uhid: searchedUhid,
-        error: e?.response?.data?.error || "Could not fetch the patient from HealthRay. Try again.",
-      });
-    }
-  };
-
   const openPatient = (patient) => {
     loadPatientDB(patient);
     navigate("/dashboard");
   };
-
-  const hrFailed = Boolean(hrFetch.error) && hrFetch.uhid === searchedUhid;
-  const showHealthray = searchedUhid && canFetchFromHealthray && !isFiltered;
 
   return (
     <>
@@ -228,31 +181,6 @@ export default function FindPage() {
                       />
                     ))}
                   </ul>
-                )}
-                {!searchLoading && !searchFailed && !dbPatients.length && showHealthray && (
-                  <div className="find__healthray">
-                    <p role="status">
-                      {hrFetch.busy
-                        ? `Looking up ${searchedUhid} in HealthRay…`
-                        : hrFailed
-                          ? "Not added from HealthRay."
-                          : `Checking HealthRay for ${searchedUhid}…`}
-                    </p>
-                    {hrFailed && !hrFetch.busy && (
-                      <>
-                        <button
-                          type="button"
-                          className="st-btn st-btn-g"
-                          onClick={fetchFromHealthray}
-                        >
-                          Try HealthRay again
-                        </button>
-                        <p className="find__healthray-error" role="alert">
-                          {hrFetch.error}
-                        </p>
-                      </>
-                    )}
-                  </div>
                 )}
               </LabSection>
 

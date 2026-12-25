@@ -282,10 +282,8 @@ test.describe.serial("G69 reassigning the consultant moves the bill with them", 
     const card = page.locator("article.pt-card", { hasText: `P4 Menu ${tag}` });
     await card.getByRole("button", { name: "↺ Change" }).click();
     const dialog = page.getByRole("dialog", { name: `Triage P4 Menu ${tag}` });
-    await dialog
-      .getByRole("button", { name: /Dr Rahul/ })
-      .last()
-      .click();
+    await dialog.getByRole("button", { name: /Dr Banshali/ }).click();
+    await dialog.getByRole("option", { name: /Dr Rahul/ }).click();
     await expect(dialog.getByRole("status")).toContainText("₹500 more to collect");
     await dialog.getByRole("button", { name: "Cancel" }).click();
   });

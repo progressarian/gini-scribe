@@ -82,6 +82,9 @@ import SearchBox from "../components/ui/SearchBox.jsx";
 import BlockedBadge from "../components/ui/BlockedBadge.jsx";
 import { usePatientBlockStatus } from "../queries/hooks/usePatientBlocks.js";
 import DatePicker from "../components/DatePicker.jsx";
+import Checkbox from "../components/ui/Checkbox.jsx";
+import FormField from "../components/ui/FormField.jsx";
+import SuggestInput from "../components/ui/SuggestInput.jsx";
 import useBodyScrollLock from "../hooks/useBodyScrollLock.js";
 import useViewportFill from "../hooks/useViewportFill.js";
 import {
@@ -448,10 +451,8 @@ const CELL_DATE_STYLE = {
   textAlign: "center",
 };
 
-const MODE_OPTIONS = [
-  { value: "", label: "—" },
-  ...APPOINTMENT_MODES.map((m) => ({ value: m, label: m })),
-];
+const MODE_CHOICES = APPOINTMENT_MODES.map((m) => ({ value: m, label: m }));
+const MODE_OPTIONS = [{ value: "", label: "—" }, ...MODE_CHOICES];
 
 // A cell whose stored value is no longer offered (a retired mode, a doctor who
 // left) still has to show it — a dropdown that renders blank reads as "not set"
@@ -992,6 +993,16 @@ const bookingStatusOptions = (row) => {
 
 // Gender values the patients table accepts — the column has a CHECK on them.
 const SEXES = ["Male", "Female", "Other"];
+const SEX_OPTIONS = [
+  { value: "", label: "— Select gender" },
+  ...SEXES.map((s) => ({ value: s, label: s })),
+];
+
+const FORM_DATE_STYLE = {
+  padding: "8px 32px 8px 34px",
+  border: "1.5px solid #d1d9e0",
+  borderRadius: 7,
+};
 
 const toDateInput = (v) => (v ? String(v).slice(0, 10) : "");
 
@@ -1107,17 +1118,23 @@ function DemographicFields({ dob, age, sex, onChange }) {
   };
   return (
     <>
-      <label className="fld">
-        <span>
-          Date of Birth <em className="fld__opt">(optional — or just give the age)</em>
-        </span>
-        <input
-          type="date"
-          max={todayStr()}
+      <FormField
+        className="fld"
+        label={
+          <>
+            Date of Birth <em className="fld__opt">(optional — or just give the age)</em>
+          </>
+        }
+      >
+        <DatePicker
           value={dob}
-          onChange={(e) => onChange("dob", e.target.value)}
+          onChange={(v) => onChange("dob", v)}
+          maxDate={todayStr()}
+          placeholder="DD/MM/YYYY"
+          yearNav
+          style={FORM_DATE_STYLE}
         />
-      </label>
+      </FormField>
       <label className="fld">
         <span>
           Age{" "}
@@ -1135,17 +1152,9 @@ function DemographicFields({ dob, age, sex, onChange }) {
           placeholder="Years"
         />
       </label>
-      <label className="fld">
-        <span>Gender</span>
-        <select value={sex} onChange={(e) => onChange("sex", e.target.value)}>
-          <option value="">— Select gender</option>
-          {SEXES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
+      <FormField className="fld" label="Gender">
+        <Dropdown value={sex} options={SEX_OPTIONS} onChange={(v) => onChange("sex", v)} />
+      </FormField>
     </>
   );
 }
@@ -1407,6 +1416,29 @@ export function NewAppointmentModal({
     );
   }
 
+  const slotChoices = [
+    {
+      value: "",
+      label: isOnlineRow(form)
+        ? ONLINE_NO_SLOT
+        : canPickSlot
+          ? "— Select slot"
+          : "Set later by slot staff",
+    },
+    ...slotOptions(availSlots, slotCatalog).map((slot) => ({
+      value: slot.slot_label,
+      label: slotOptionLabel(slot),
+      disabled: !slot.available,
+    })),
+  ];
+  const doctorChoices = [
+    { value: "", label: "— Select doctor" },
+    ...(form.doctor_name && !doctors.includes(form.doctor_name)
+      ? [form.doctor_name, ...doctors]
+      : doctors
+    ).map((name) => ({ value: name, label: name })),
+  ];
+
   return (
     <>
       <div className="modal-overlay" onClick={onClose}>
@@ -1529,68 +1561,43 @@ export function NewAppointmentModal({
                 sex={form.sex}
                 onChange={(k, v) => set(k, v)}
               />
-              <label className="fld">
-                <span>Date *</span>
-                <input
-                  type="date"
+              <FormField className="fld" label="Date" required>
+                <DatePicker
                   value={form.appointment_date}
-                  onChange={(e) => set("appointment_date", e.target.value)}
+                  onChange={(v) => set("appointment_date", v)}
+                  clearable={false}
+                  style={FORM_DATE_STYLE}
                 />
-              </label>
-              <label className="fld">
-                <span>{canPickSlot && !isOnlineRow(form) ? "Time Slot *" : "Time Slot"}</span>
-                <select
+              </FormField>
+              <FormField
+                className="fld"
+                label="Time Slot"
+                required={canPickSlot && !isOnlineRow(form)}
+              >
+                <Dropdown
                   value={isOnlineRow(form) ? "" : form.time_slot}
-                  onChange={(e) => set("time_slot", e.target.value)}
+                  onChange={(v) => set("time_slot", v)}
                   disabled={!canPickSlot || isOnlineRow(form)}
                   title={
                     isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
                   }
-                >
-                  <option value="">
-                    {isOnlineRow(form)
-                      ? ONLINE_NO_SLOT
-                      : canPickSlot
-                        ? "— Select slot"
-                        : "Set later by slot staff"}
-                  </option>
-                  {slotOptions(availSlots, slotCatalog).map((s) => (
-                    <option key={s.slot_label} value={s.slot_label} disabled={!s.available}>
-                      {slotOptionLabel(s)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fld fld--wide">
-                <span>Doctor *</span>
-                <select
+                  options={slotChoices}
+                />
+              </FormField>
+              <FormField className="fld fld--wide" label="Doctor" required>
+                <Dropdown
                   value={form.doctor_name}
-                  onChange={(e) => set("doctor_name", e.target.value)}
-                >
-                  <option value="">— Select doctor</option>
-                  {(form.doctor_name && !doctors.includes(form.doctor_name)
-                    ? [form.doctor_name, ...doctors]
-                    : doctors
-                  ).map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fld">
-                <span>Visit Type</span>
-                <select
+                  onChange={(v) => set("doctor_name", v)}
+                  options={doctorChoices}
+                />
+              </FormField>
+              <FormField className="fld" label="Visit Type">
+                <Dropdown
                   value={form.appointment_type}
-                  onChange={(e) => set("appointment_type", e.target.value)}
-                >
-                  {APPOINTMENT_MODES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(v) => set("appointment_type", v)}
+                  options={MODE_CHOICES}
+                />
+              </FormField>
               <label className="fld">
                 <span>Condition</span>
                 <input
@@ -1640,10 +1647,9 @@ export function NewAppointmentModal({
                 />
               </label>
               <label className="fld fld--check fld--wide">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={form.home_collection}
-                  onChange={(e) => set("home_collection", e.target.checked)}
+                  onChange={(checked) => set("home_collection", checked)}
                 />
                 <span>Needs home sample collection</span>
               </label>
@@ -1837,63 +1843,46 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
                 sex={form.sex}
                 onChange={(k, v) => set(k, v)}
               />
-              <label className="fld">
-                <span>Date *</span>
-                <input
-                  type="date"
+              <FormField className="fld" label="Date" required>
+                <DatePicker
                   value={form.appointment_date}
-                  onChange={(e) => set("appointment_date", e.target.value)}
+                  onChange={(v) => set("appointment_date", v)}
+                  clearable={false}
+                  style={FORM_DATE_STYLE}
                 />
-              </label>
-              <label className="fld">
-                <span>Time Slot</span>
-                <select
+              </FormField>
+              <FormField className="fld" label="Time Slot">
+                <Dropdown
                   value={isOnlineRow(form) ? "" : form.time_slot}
-                  onChange={(e) => set("time_slot", e.target.value)}
+                  onChange={(v) => set("time_slot", v)}
                   disabled={!canPickSlot || isOnlineRow(form)}
                   title={
                     isOnlineRow(form) ? ONLINE_SLOT_HINT : canPickSlot ? undefined : NO_SLOT_ACCESS
                   }
-                >
-                  <option value="">{isOnlineRow(form) ? ONLINE_NO_SLOT : "— Select slot"}</option>
-                  {slotList.map((s) => (
-                    <option
-                      key={s.value}
-                      value={s.value}
-                      disabled={s.available === false && s.value !== form.time_slot}
-                    >
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fld fld--wide">
-                <span>Doctor *</span>
-                <select
+                  options={[
+                    { value: "", label: isOnlineRow(form) ? ONLINE_NO_SLOT : "— Select slot" },
+                    ...slotList.map((s) => ({
+                      value: s.value,
+                      label: s.label,
+                      disabled: s.available === false && s.value !== form.time_slot,
+                    })),
+                  ]}
+                />
+              </FormField>
+              <FormField className="fld fld--wide" label="Doctor" required>
+                <Dropdown
                   value={form.doctor_name}
-                  onChange={(e) => set("doctor_name", e.target.value)}
-                >
-                  <option value="">— Select doctor</option>
-                  {doctorList.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="fld">
-                <span>Visit Type</span>
-                <select
+                  onChange={(v) => set("doctor_name", v)}
+                  options={[{ value: "", label: "— Select doctor" }, ...doctorList]}
+                />
+              </FormField>
+              <FormField className="fld" label="Visit Type">
+                <Dropdown
                   value={form.appointment_type}
-                  onChange={(e) => set("appointment_type", e.target.value)}
-                >
-                  {withCurrent(MODE_OPTIONS, form.appointment_type).map((v) => (
-                    <option key={v.value} value={v.value}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(v) => set("appointment_type", v)}
+                  options={withCurrent(MODE_OPTIONS, form.appointment_type)}
+                />
+              </FormField>
               <label className="fld">
                 <span>Condition</span>
                 <input
@@ -1927,10 +1916,9 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
                 />
               </label>
               <label className="fld fld--check fld--wide">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={form.home_collection}
-                  onChange={(e) => set("home_collection", e.target.checked)}
+                  onChange={(checked) => set("home_collection", checked)}
                 />
                 <span>Needs home sample collection</span>
               </label>
@@ -2277,30 +2265,28 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
 
           {lockTitle && <p className="hist-lock">{lockTitle}</p>}
           <div className="hist-form" hidden={!!lockTitle}>
-            <select
+            <Dropdown
               value={outcome}
-              onChange={(e) => setOutcome(e.target.value)}
-              className={`csel csel--${callColor(outcome)}`}
-            >
-              {ATTEMPT_OUTCOMES.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <input
-              list="cc-agents-list"
+              options={ATTEMPT_OUTCOMES}
+              onChange={setOutcome}
+              variant="color"
+              ariaLabel="Call outcome"
+            />
+            <SuggestInput
               value={calledBy}
-              onChange={(e) => setCalledBy(e.target.value)}
+              options={ccAgents}
+              onCommit={setCalledBy}
               placeholder="Called by"
+              ariaLabel="Called by"
               className="hist-input hist-input--by"
             />
             {outcome === "rescheduled" && (
-              <input
-                type="date"
+              <DatePicker
                 value={reschedule}
-                onChange={(e) => setReschedule(e.target.value)}
-                className="hist-input"
+                onChange={setReschedule}
+                ariaLabel="Rescheduled to"
+                placeholder="Rescheduled to"
+                style={FORM_DATE_STYLE}
               />
             )}
             <input
@@ -2870,7 +2856,7 @@ function DivideCallsDialog({ open, onClose, team, loadList, divide }) {
     <ConfirmModal
       open={open}
       title="Divide calls for today"
-      variant="primary"
+      variant="brand"
       confirmLabel={divide.isPending ? "Dividing…" : `Divide ${unassigned} patients`}
       confirmDisabled={!list || !unassigned || !members.length || divide.isPending}
       busy={divide.isPending}
@@ -2892,11 +2878,7 @@ function DivideCallsDialog({ open, onClose, team, loadList, divide }) {
               <legend>Share the unassigned patients between</legend>
               {team.map((m) => (
                 <label key={m.id} className="divide__member">
-                  <input
-                    type="checkbox"
-                    checked={members.includes(m.id)}
-                    onChange={() => toggle(m.id)}
-                  />
+                  <Checkbox checked={members.includes(m.id)} onChange={() => toggle(m.id)} />
                   <span className="divide__name">{m.name}</span>
                   <span className="divide__load">{loadOf(m.id)} assigned</span>
                 </label>
@@ -3617,7 +3599,7 @@ export default function GHMPage() {
         <ConfirmModal
           open={!!preferredChange}
           title="Change the preferred date someone else set?"
-          variant="primary"
+          variant="brand"
           cancelLabel={preferredChange ? `Keep ${prettyDate(preferredChange.current)}` : "Cancel"}
           confirmLabel={
             preferredChange?.value
@@ -3661,13 +3643,6 @@ export default function GHMPage() {
           loadList={loadDivideList}
           divide={divideCalls}
         />
-
-        {/* CC agents datalist — used by all "Called By" inputs */}
-        <datalist id="cc-agents-list">
-          {ccAgents.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
 
         <div className="ghm__top">
           {/* ── Header ── */}
@@ -4615,9 +4590,8 @@ export default function GHMPage() {
                           filled in beside "Not Called Yet" reads as a call nobody made. */}
                             {showCalledBy && (
                               <td>
-                                <input
-                                  list="cc-agents-list"
-                                  defaultValue={
+                                <SuggestInput
+                                  value={
                                     callLogged
                                       ? row.call_made_by ||
                                         activeCall?.calling_by ||
@@ -4625,17 +4599,14 @@ export default function GHMPage() {
                                         ""
                                       : row.call_made_by || ""
                                   }
-                                  key={`cb-${row.id}-${row.call_made_by}-${activeCall?.calling_by || ""}-${callLogged ? 1 : 0}`}
-                                  disabled={!callLogged || rowLocked}
-                                  title={lockTitle || (callLogged ? undefined : CALL_LOCK_HINT)}
-                                  onBlur={(e) => {
-                                    const v = e.target.value.trim();
+                                  options={ccAgents}
+                                  onCommit={(v) => {
                                     if (v !== (row.call_made_by || ""))
                                       patch(row.id, "call_made_by", v);
                                   }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") e.target.blur();
-                                  }}
+                                  ariaLabel={`Called by for ${row.patient_name}`}
+                                  disabled={!callLogged || rowLocked}
+                                  title={lockTitle || (callLogged ? undefined : CALL_LOCK_HINT)}
                                   placeholder={callLogged ? "CC name" : "Set call status"}
                                   className="cc-input"
                                 />

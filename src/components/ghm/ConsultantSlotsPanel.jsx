@@ -5,6 +5,9 @@ import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { availabilityQuery, SLOT_REASON } from "../../lib/slotAvailability";
 import { PATIENT_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
+import DatePicker from "../DatePicker.jsx";
+import Dropdown from "../ui/Dropdown.jsx";
+import FormField from "../ui/FormField.jsx";
 import "./ConsultantSlotsPanel.css";
 
 const longDate = (iso) =>
@@ -258,23 +261,24 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                   : `${doctors.length} consultants`}
               </small>
             </label>
-            <label className="fld">
-              <span>Consultant</span>
-              <select value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-                <option value="">
-                  {terms.length && !matches.length
-                    ? "— No match, clear the search"
-                    : "— Choose a consultant"}
-                </option>
-                {choices.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FormField className="fld" label="Consultant">
+              <Dropdown
+                value={doctor}
+                onChange={setDoctor}
+                options={[
+                  {
+                    value: "",
+                    label:
+                      terms.length && !matches.length
+                        ? "— No match, clear the search"
+                        : "— Choose a consultant",
+                  },
+                  ...choices.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            </FormField>
             <div className="fld">
-              <span id="cslots-date">Date</span>
+              <span>Date</span>
               <div className="cslots__daynav">
                 <button
                   type="button"
@@ -283,12 +287,9 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                 >
                   <ChevronLeft size={16} aria-hidden="true" />
                 </button>
-                <input
-                  type="date"
-                  aria-labelledby="cslots-date"
-                  value={date}
-                  onChange={(e) => e.target.value && setDate(e.target.value)}
-                />
+                <div className="cslots__date">
+                  <DatePicker ariaLabel="Date" value={date} onChange={setDate} clearable={false} />
+                </div>
                 <button
                   type="button"
                   aria-label="Next day"

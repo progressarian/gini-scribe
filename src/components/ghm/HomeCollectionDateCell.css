@@ -14,7 +14,7 @@
 }
 .hc-date__given {
   display: block;
-  color: #1d4ed8;
+  color: var(--gini-d);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;

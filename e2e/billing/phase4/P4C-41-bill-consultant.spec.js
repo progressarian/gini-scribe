@@ -217,7 +217,7 @@ test.describe.serial("P4C-41 every bill has a consultant, Hospital Admin when te
       .click();
 
     const consultant = page.getByRole("button", { name: /^Consultant/ });
-    await expect(consultant).toContainText("Hospital Admin (tests only)");
+    await expect(consultant).toContainText("Lab (tests only)");
     await expect(page.getByRole("button", { name: "Change consultant" })).toBeDisabled();
 
     await chooseOption(consultant, CONSULTANTS.banshali.name);

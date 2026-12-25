@@ -190,13 +190,6 @@ const refNoField = z
   .optional()
   .nullable();
 
-export const patientHealthrayFetchSchema = z.object({
-  uhid: z
-    .string()
-    .trim()
-    .regex(/^P_\d+$/i, "Enter a HealthRay UHID such as P_34080."),
-});
-
 const filterAge = z.coerce.number().int().min(0).max(MAX_FILTER_AGE).optional();
 const filterDate = z.iso.date("Enter a valid date").optional();
 const filterChoice = (options) => z.enum(options.map((option) => option.value)).optional();

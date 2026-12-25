@@ -5,7 +5,6 @@ import { one, query } from "../helpers/db.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
-const sync = await import("../../server/services/cron/healthraySync.js");
 const { vitalsAsBiomarkers } = await import("../../server/services/opdBiomarkers.js");
 
 const tag = String(Date.now()).slice(-7);
@@ -28,7 +27,7 @@ const appointment = async (daysAgo, values = {}) => {
 
 const reload = (id) => one(`SELECT * FROM appointments WHERE id = $1`, [id]);
 
-test.describe.serial("HR-02 vitals reach biomarkers and finished visits get a consultation", () => {
+test.describe.serial("HR-02 vitals reach biomarkers", () => {
   test.beforeAll(async () => {
     patient = await buildPatient();
     api = await apiAs("admin");
@@ -68,27 +67,5 @@ test.describe.serial("HR-02 vitals reach biomarkers and finished visits get a co
       bpSys: 130,
       bpDia: 84,
     });
-  });
-
-  test("3. the sweep gives a recent finished visit its consultation, once", async () => {
-    const diagnoses = JSON.stringify([{ id: "dm2", name: "Type 2 Diabetes", status: "Active" }]);
-    const recent = await appointment(1, {
-      healthray_id: `9${tag}1`,
-      healthray_diagnoses: diagnoses,
-    });
-    const old = await appointment(30, {
-      healthray_id: `9${tag}2`,
-      healthray_diagnoses: diagnoses,
-    });
-
-    const first = await sync.runStuckStatusRecovery(5);
-    expect(first).toMatchObject({ total: 1, fixed: 1, errors: 0 });
-    const done = await reload(recent.id);
-    expect(done.consultation_id).toBeTruthy();
-    expect(done.status).toBe("completed");
-    expect((await reload(old.id)).consultation_id).toBeNull();
-
-    const second = await sync.runStuckStatusRecovery(5);
-    expect(second.total).toBe(0);
   });
 });

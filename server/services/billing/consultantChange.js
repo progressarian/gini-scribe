@@ -233,6 +233,19 @@ async function raiseChange(client, visit, fromDoctorId, to, ctx) {
   return rows[0];
 }
 
+export async function closeChangeBilledIn(client, visitId, doctorId, ctx) {
+  const open = await pendingChange(client, visitId);
+  if (!open || open.to_doctor_id !== doctorId) return;
+  if ((await consultLines(client, visitId, doctorId)).length) return;
+  const { rows } = await client.query(
+    `UPDATE consultant_changes
+        SET status = 'void', decided_by = $2, decided_at = NOW(), note = $3
+      WHERE id = $1 RETURNING ${CHANGE_COLUMNS.replaceAll("c.", "")}`,
+    [open.id, ctx?.actorId ?? null, "Consultant changed on the bill itself"],
+  );
+  await auditChange(client, open.id, "cancel", open, rows[0], ctx);
+}
+
 export async function consultantChangedIn(client, visitId, toDoctorId, ctx) {
   await holdConsultation(client, visitId);
   await client.query(`SELECT id FROM bills WHERE visit_id = $1 ORDER BY id FOR UPDATE`, [visitId]);

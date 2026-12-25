@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { CircleCheck, Clock, RotateCcw, Send, SkipForward } from "lucide-react";
 import {
   CLOSE_OUTCOMES,
   NOT_AVAILABLE_REASONS,
@@ -7,8 +8,10 @@ import {
   REASON_MIN,
 } from "../../../shared/careFollowups.js";
 import { requestErrorOf } from "../../components/billing/format";
-import useDialog from "../../components/billing/useDialog";
-import BillDialogLayer from "../../components/billing/BillDialogLayer";
+import Dropdown from "../../components/ui/Dropdown";
+import FormField from "../../components/ui/FormField";
+import OptionCards from "../../components/ui/OptionCards";
+import RequestDialog, { RequestFacts } from "../../components/billing/RequestDialog";
 import {
   HOLD_DECISIONS,
   HOLD_DECISION_LABEL,
@@ -23,59 +26,38 @@ import {
   useReopenFollowup,
   useSkipHold,
 } from "../../queries/hooks/useCareFollowups";
-import "../../styles/flow.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "../../components/giniflow/cancelRequests.css";
+import "./careFollowups.css";
 
-function Shell({ title, item, onClose, onSubmit, busy, submitLabel, error, children }) {
-  const ref = useDialog(true, onClose);
-  const titleId = useId();
+const asOptions = (reasons) => reasons.map((reason) => ({ value: reason, label: reason }));
+
+function Shell({ title, icon, item, onClose, onSubmit, busy, submitLabel, error, children }) {
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={onClose} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog cxl-dialog cfu-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-          }}
-          noValidate
-        >
-          <h2 id={titleId} className="bill-dialog__title">
-            {title}
-          </h2>
-          <dl className="cxl-facts">
-            <dt>Patient</dt>
-            <dd>
-              {item.patient.name} · {item.patient.fileNo || "no file no"}
-              {item.patient.phone ? ` · ${item.patient.phone}` : ""}
-            </dd>
-            <dt>For</dt>
-            <dd>{item.target}</dd>
-          </dl>
-          {children}
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="bill-dialog__actions">
-            <button type="button" className="flow-btn flow-btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="flow-btn flow-btn-primary" disabled={busy}>
-              {busy ? "Saving…" : submitLabel}
-            </button>
-          </div>
-        </form>
-      </div>
-    </BillDialogLayer>
+    <RequestDialog
+      title={title}
+      icon={icon}
+      noValidate
+      error={error}
+      submitLabel={busy ? "Saving…" : submitLabel}
+      submitDisabled={busy}
+      onClose={onClose}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <RequestFacts
+        facts={[
+          [
+            "Patient",
+            [item.patient.name, item.patient.fileNo || "no file no", item.patient.phone]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+          ["For", item.target],
+        ]}
+      />
+      {children}
+    </RequestDialog>
   );
 }
 
@@ -114,8 +96,6 @@ export function OutcomeDialog({
   onDone,
 }) {
   const save = useCloseFollowup();
-  const seenById = useId();
-  const seenByErrId = useId();
   const [outcome, setOutcome] = useState(initial);
   const [preset, setPreset] = useState("");
   const [seenBy, setSeenBy] = useState(suggestedDoctor);
@@ -141,6 +121,7 @@ export function OutcomeDialog({
   };
   return (
     <Shell
+      icon={CircleCheck}
       title={`Close follow-up — ${item.patient.name}`}
       item={item}
       onClose={onClose}
@@ -149,66 +130,45 @@ export function OutcomeDialog({
       submitLabel="Save outcome"
       error={error}
     >
-      <fieldset className="cxl-charge">
-        <legend>What happened? (required)</legend>
-        <div className="cxl-charge__types cfu-outcome__types" role="radiogroup">
-          {CLOSE_OUTCOMES.map((o) => (
-            <label key={o.value} className="cxl-radio">
-              <input
-                type="radio"
-                name="followup-outcome"
-                checked={outcome === o.value}
-                onChange={() => {
-                  setOutcome(o.value);
-                  setPreset("");
-                }}
-              />
-              {outcomeLabel(o)}
-            </label>
-          ))}
-        </div>
-        {touched && !outcome ? <p className="bill-dialog__error">Choose what happened</p> : null}
-        {seenInHouse && (
-          <div className="fset__field cfu-outcome__seen">
-            <label htmlFor={seenById}>Seen by (required)</label>
-            <select
-              id={seenById}
-              className="jb-assign"
-              value={seenBy}
-              onChange={(e) => setSeenBy(e.target.value)}
-              aria-invalid={Boolean(touched && missingDoctor)}
-              aria-describedby={touched && missingDoctor ? seenByErrId : undefined}
-            >
-              <option value="">Choose the doctor</option>
-              {doctors.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            {touched && missingDoctor ? (
-              <p id={seenByErrId} className="bill-dialog__error">
-                Choose the doctor who saw the patient
-              </p>
-            ) : null}
-          </div>
-        )}
-        {outcome === "not_available" && (
-          <div className="cxl-charge__types" role="radiogroup" aria-label="Common reasons">
-            {NOT_AVAILABLE_REASONS.map((r) => (
-              <label key={r} className="cxl-radio">
-                <input
-                  type="radio"
-                  name="followup-preset"
-                  checked={preset === r}
-                  onChange={() => setPreset(r)}
-                />
-                {r}
-              </label>
-            ))}
-          </div>
-        )}
-      </fieldset>
+      <OptionCards
+        compact
+        legend="What happened? (required)"
+        options={CLOSE_OUTCOMES.map((o) => ({ value: o.value, label: outcomeLabel(o) }))}
+        value={outcome}
+        onSelect={(value) => {
+          setOutcome(value);
+          setPreset("");
+        }}
+      />
+      {touched && !outcome ? (
+        <p className="bill-dialog__error" role="alert">
+          Choose what happened
+        </p>
+      ) : null}
+      {seenInHouse && (
+        <FormField
+          label="Seen by (required)"
+          error={touched && missingDoctor ? "Choose the doctor who saw the patient" : null}
+        >
+          <Dropdown
+            value={seenBy}
+            options={[
+              { value: "", label: "Choose the doctor" },
+              ...doctors.map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={setSeenBy}
+          />
+        </FormField>
+      )}
+      {outcome === "not_available" && (
+        <OptionCards
+          compact
+          legend="Common reasons"
+          options={asOptions(NOT_AVAILABLE_REASONS)}
+          value={preset}
+          onSelect={setPreset}
+        />
+      )}
       <ReasonField
         value={reason}
         onChange={setReason}
@@ -239,6 +199,7 @@ export function PendingDialog({ item, onClose, onDone }) {
   };
   return (
     <Shell
+      icon={Clock}
       title={`Mark pending — ${item.patient.name}`}
       item={item}
       onClose={onClose}
@@ -247,29 +208,20 @@ export function PendingDialog({ item, onClose, onDone }) {
       submitLabel="Mark pending"
       error={error}
     >
-      <fieldset className="cxl-charge">
-        <legend>What did the patient say?</legend>
-        <div className="cxl-charge__types" role="radiogroup">
-          {PENDING_REASONS.map((r) => (
-            <label key={r} className="cxl-radio">
-              <input
-                type="radio"
-                name="followup-pending"
-                checked={preset === r}
-                onChange={() => setPreset(r)}
-              />
-              {r}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <OptionCards
+        compact
+        legend="What did the patient say?"
+        options={asOptions(PENDING_REASONS)}
+        value={preset}
+        onSelect={setPreset}
+      />
       <ReasonField
         value={reason}
         onChange={setReason}
         touched={touched && fullReason.length < REASON_MIN}
         label="More detail (optional)"
       />
-      <p className="cxl-confirm">
+      <p className="cfu-hint">
         Moves to the Pending list. You can still log calls and book it from there.
       </p>
     </Shell>
@@ -295,6 +247,7 @@ export function ReopenDialog({ item, onClose, onDone }) {
   };
   return (
     <Shell
+      icon={RotateCcw}
       title={`${fromPending ? "Move back to Open" : "Reopen follow-up"} — ${item.patient.name}`}
       item={item}
       onClose={onClose}
@@ -359,6 +312,7 @@ export function HoldDoneDialog({ row, onClose, onDone }) {
   };
   return (
     <Shell
+      icon={Send}
       title={`Send to Prescription Explain — ${row.name}`}
       item={holdItem(row)}
       onClose={onClose}
@@ -367,32 +321,25 @@ export function HoldDoneDialog({ row, onClose, onDone }) {
       submitLabel="Done — send to Rx desk"
       error={error}
     >
-      <fieldset className="cxl-charge">
-        <legend>What was decided? (required)</legend>
-        <div className="cxl-charge__types" role="radiogroup">
-          {HOLD_DECISIONS.map((d) => (
-            <label key={d.value} className="cxl-radio">
-              <input
-                type="radio"
-                name="hold-decision"
-                checked={decision === d.value}
-                onChange={() => setDecision(d.value)}
-              />
-              {d.label}
-            </label>
-          ))}
-        </div>
-        {touched && !decision ? (
-          <p className="bill-dialog__error">Choose what was decided</p>
-        ) : null}
-      </fieldset>
+      <OptionCards
+        compact
+        legend="What was decided? (required)"
+        options={HOLD_DECISIONS}
+        value={decision}
+        onSelect={setDecision}
+      />
+      {touched && !decision ? (
+        <p className="bill-dialog__error" role="alert">
+          Choose what was decided
+        </p>
+      ) : null}
       <HoldNoteField
         value={note}
         onChange={setNote}
         required={needsNote}
         invalid={Boolean(touched && noteShort)}
       />
-      <p className="cxl-confirm">
+      <p className="cfu-hint">
         The patient goes on to Prescription Explain. Their follow-up stays on this list
         {decision === "call_later" ? " so the calls carry on" : ""}.
       </p>
@@ -419,6 +366,7 @@ export function HoldSkipDialog({ row, onClose, onDone }) {
   };
   return (
     <Shell
+      icon={SkipForward}
       title={`Send on without the Care Coordinator — ${row.name}`}
       item={holdItem(row)}
       onClose={onClose}
@@ -433,7 +381,7 @@ export function HoldSkipDialog({ row, onClose, onDone }) {
         required
         invalid={Boolean(touched && short)}
       />
-      <p className="cxl-confirm">Recorded with your name. The referral stays on Follow-ups.</p>
+      <p className="cfu-hint">Recorded with your name. The referral stays on Follow-ups.</p>
     </Shell>
   );
 }

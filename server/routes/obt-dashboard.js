@@ -3,6 +3,7 @@ import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { dayWindowWhere, callStatusToday, NOT_REPLACED_CANCEL } from "../services/ghmDayWindow.js";
 import { OPEN_CALL_STATUSES, UNREACHABLE_STATUSES, pgArray } from "../../shared/callStatuses.js";
+import { visitTypeNameSql } from "../../shared/visitTypeName.js";
 
 // Blocked patients are hidden from working lists — nobody should be calling,
 // booking or preparing for them. They stay findable in /find and on the admin
@@ -19,7 +20,7 @@ const OPEN_CALL_SQL = pgArray(OPEN_CALL_STATUSES);
 const CALL_STAT = callStatusToday("a");
 const OPEN_CALL = `${CALL_STAT} = ANY(${OPEN_CALL_SQL})`;
 
-const VISIT_TYPE = `COALESCE(NULLIF(TRIM(a.visit_type), ''), 'Not set')`;
+const VISIT_TYPE = `COALESCE(NULLIF(${visitTypeNameSql("a.visit_type")}, ''), 'Not set')`;
 
 const isoDate = (d) => d.toISOString().split("T")[0];
 

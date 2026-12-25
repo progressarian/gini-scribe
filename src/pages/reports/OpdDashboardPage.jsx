@@ -25,7 +25,6 @@ import {
   useOpdDoctorOptions,
   useOpdTimes,
 } from "../../queries/hooks/useOpdSummary";
-import { useReceptionHealthray } from "../../queries/hooks/useGiniflowReception";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions";
 import { OPD_DEFINITIONS } from "../../../shared/opdMetrics.js";
@@ -51,13 +50,6 @@ const IST_TIME = new Intl.DateTimeFormat("en-IN", {
   hour: "numeric",
   minute: "2-digit",
 });
-
-function Freshness({ enabled }) {
-  const sync = useReceptionHealthray({ enabled });
-  const at = sync.data?.lastSyncedAt;
-  if (!enabled || !at) return null;
-  return <span className="bdash-asof">HealthRay synced {IST_TIME.format(new Date(at))}</span>;
-}
 
 export default function OpdDashboardPage() {
   const [params, setParams] = useSearchParams();
@@ -106,9 +98,6 @@ export default function OpdDashboardPage() {
         <div className="fset__cardhead">
           <h1 className="flow-sec-title">OPD dashboard</h1>
           <div className="bdash-actions">
-            <Freshness
-              enabled={hasAnyCapability(currentDoctor, CAPABILITIES.GINIFLOW_STATION_RECEPTION)}
-            />
             {hasAnyCapability(currentDoctor, CAPABILITIES.RECEPTION_OPS) ? (
               <Link className="flow-btn flow-btn-mini flow-btn-ghost" to="/opd?tab=dashboard">
                 Today&apos;s clinical view

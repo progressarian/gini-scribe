@@ -278,6 +278,7 @@ export default function BillingDesk({
   const feePatient = changed
     ? { name: changed.patient.name, fileNo: changed.patient.file_no }
     : null;
+  const shownPatient = selected || bill?.patient || duePatient || feePatient || sentPatient;
 
   const pick = (id) => {
     setDuePatient(null);
@@ -521,10 +522,7 @@ export default function BillingDesk({
               )}
               {error && <div className="bc-err">{error}</div>}
               {(visitId || billId) && !bill && !error && (
-                <BillOpening
-                  patient={selected || duePatient || feePatient || sentPatient}
-                  onClose={() => pick(null)}
-                />
+                <BillOpening patient={shownPatient} onClose={() => pick(null)} />
               )}
               {newerDraft && (
                 <div className="bc-hint" role="status">
@@ -560,7 +558,7 @@ export default function BillingDesk({
                   />
                   <PharmacyDue patientId={bill.patient_id} />
                   <PatientHeader
-                    patient={selected || duePatient || feePatient || sentPatient}
+                    patient={shownPatient}
                     bill={bill}
                     needsCategory={needsCategory}
                     suggestions={bill.suggestions}
@@ -583,7 +581,7 @@ export default function BillingDesk({
                         <ConsultantChange
                           key={`cc-${visitId}`}
                           visitId={visitId}
-                          patient={selected || duePatient || feePatient || sentPatient}
+                          patient={shownPatient}
                           onSettled={openVisitDraft}
                         />
                       )}
@@ -621,9 +619,7 @@ export default function BillingDesk({
                           <OrderedNotBilledTests
                             tests={notBilled}
                             ordered={orderedToday}
-                            patientName={
-                              (selected || duePatient || feePatient || sentPatient)?.name
-                            }
+                            patientName={shownPatient?.name}
                             onChanged={refreshBill}
                           />
                           <RepeatOrderedTests requests={repeats} bill={bill} onBill={setBill} />
@@ -655,7 +651,7 @@ export default function BillingDesk({
                                 bill={bill}
                                 onBill={setBill}
                                 form={form}
-                                patient={selected || duePatient || feePatient || sentPatient}
+                                patient={shownPatient}
                               />
                             }
                           />
@@ -670,9 +666,7 @@ export default function BillingDesk({
                             }}
                             onRefunded={refreshBill}
                             onPricesChanged={() => reopenVisit(bill.visit_id)}
-                            patientName={
-                              (selected || duePatient || feePatient || sentPatient)?.name
-                            }
+                            patientName={shownPatient?.name}
                             schemes={schemes || []}
                             needsCategory={needsCategory}
                             opening={openDraft.isPending}
@@ -691,10 +685,8 @@ export default function BillingDesk({
                       <DepositPanel
                         key={`deposit-${bill.patient_id}`}
                         patientId={bill.patient_id}
-                        patientName={(selected || duePatient || feePatient || sentPatient)?.name}
-                        patientFileNo={
-                          (selected || duePatient || feePatient || sentPatient)?.fileNo
-                        }
+                        patientName={shownPatient?.name}
+                        patientFileNo={shownPatient?.fileNo}
                         open={depositOpen}
                         onToggle={() => setDepositOpen((was) => !was)}
                       />

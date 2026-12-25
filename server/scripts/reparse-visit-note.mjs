@@ -1,7 +1,7 @@
 import "../loadEnv.js";
 import pool from "../config/db.js";
 import { parsePrescriptionWithAi } from "../services/healthray/parser.js";
-import { applyOpdParse } from "../services/cron/healthraySync.js";
+import { applyOpdParse } from "../services/healthray/notesParse.js";
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const [fileNo, date] = args;

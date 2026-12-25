@@ -1,55 +1,32 @@
 import { useState } from "react";
-import { Phone } from "lucide-react";
+import { CircleCheck, DoorOpen, Footprints, SkipForward } from "lucide-react";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import useAuthStore from "../../stores/authStore";
 import { toast } from "../../stores/uiStore";
 import { useOnFloorHolds } from "../../queries/hooks/useCareFollowups";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
+import LoadFailed from "../../components/billing/reportView/LoadFailed";
+import Ico from "../../components/giniflow/Ico";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import InfoTip from "../../components/ui/InfoTip";
+import { PatientCell } from "./FollowupCells";
 import { HoldDoneDialog, HoldSkipDialog } from "./FollowupDialogs";
-
-const callHref = (phone) => `tel:${String(phone).replace(/\D/g, "")}`;
-
-const clock = (iso) =>
-  iso
-    ? new Date(iso).toLocaleTimeString("en-IN", {
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      })
-    : "";
+import { clockText } from "./followupText";
 
 function Referrals({ row }) {
-  if (!row.referrals.length) return <span className="muted">Referral</span>;
+  if (!row.referrals.length) return <span className="dreq__muted">Referral</span>;
   return row.referrals.map((r, i) => (
     <div key={`${r.target}-${i}`} className="cfu-what">
       {r.target}
-      {r.where ? <span className="muted"> · at {r.where}</span> : null}
+      {r.where ? <span className="dreq__muted"> · at {r.where}</span> : null}
     </div>
   ));
 }
 
-function PatientCell({ row }) {
-  return (
-    <div className="pcell">
-      <span className="pcell__name">{row.name}</span>
-      {row.phone ? (
-        <a className="pcell__ph" href={callHref(row.phone)} title={`Call ${row.name}`}>
-          <Phone size={12} aria-hidden="true" />
-          {row.phone}
-        </a>
-      ) : null}
-      <span className="pcell__file">
-        {row.fileNo || "no file no"}
-        {row.age ? ` · ${row.age}${(row.sex || "")[0] || ""}` : ""}
-        {row.doctorName ? ` · ${row.doctorName}` : ""}
-      </span>
-    </div>
-  );
-}
-
 export default function OnFloorHolds() {
   useGiniflowLive();
-  const { data, isLoading, isError, refetch } = useOnFloorHolds();
+  const { data, isLoading, isError, error, refetch } = useOnFloorHolds();
   const canSkip = hasCapability(
     useAuthStore((st) => st.currentDoctor),
     CAPABILITIES.CARE_HOLD_SKIP,
@@ -66,108 +43,111 @@ export default function OnFloorHolds() {
   };
 
   return (
-    <section className="flow-card bill-stack cfu-floor" aria-labelledby="cfu-floor-title">
-      <div className="cfu-floor__head">
-        <h2 id="cfu-floor-title" className="cfu-floor__title">
-          On the floor now — waiting for you
-          <span className="cfu-floor__count">{waiting.length}</span>
-        </h2>
-        <p className="cfu__sub">
-          {data?.blocking
-            ? "Referred today and still in the building. The Rx desk explains the prescription only after you press Done."
-            : "Referred today and still in the building. Press Done once you have seen them."}
-        </p>
-      </div>
+    <>
+      <LabSection
+        icon={Footprints}
+        title="On the floor now — waiting for you"
+        count={data ? waiting.length : "–"}
+        tone={waiting.length ? "results" : undefined}
+        action={
+          <InfoTip label="patients waiting for you">
+            {data?.blocking
+              ? "Referred today and still in the building. The Rx desk explains the prescription only after you press Done."
+              : "Referred today and still in the building. Press Done once you have seen them."}
+          </InfoTip>
+        }
+        className="dreq-card bill-stack cfu-floor"
+      >
+        {isLoading && (
+          <LoadingRows className="dreq-loading" label="Loading patients waiting" rows={2} />
+        )}
+        {isError && !data && (
+          <LoadFailed
+            title="Could not load the patients waiting for you"
+            error={error}
+            onRetry={refetch}
+          />
+        )}
+        {data && !waiting.length && (
+          <LabEmpty icon={DoorOpen} title="Nobody referred is waiting for you right now." />
+        )}
 
-      {isLoading && <div className="cfu__skeleton" aria-busy="true" />}
-      {isError && (
-        <div className="cfu-floor__empty" role="alert">
-          Could not load the patients waiting for you.{" "}
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => refetch()}>
-            Try again
-          </button>
-        </div>
-      )}
-      {data && !waiting.length && (
-        <div className="cfu-floor__empty">Nobody referred is waiting for you right now.</div>
-      )}
-
-      {waiting.length > 0 && (
-        <div className="tbl-wrap cfu-sheet">
-          <table className="tbl" aria-label="Referred patients waiting for the Care Coordinator">
-            <thead>
-              <tr>
-                <th className="tl" style={{ minWidth: 220 }}>
-                  Patient
-                </th>
-                <th className="tl" style={{ minWidth: 240 }}>
-                  Referred to
-                </th>
-                <th className="tl" style={{ minWidth: 160 }}>
-                  Where now
-                </th>
-                <th style={{ minWidth: 90 }}>Waiting</th>
-                <th style={{ minWidth: 220 }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {waiting.map((row) => (
-                <tr key={row.visitId} className="tbl__row">
-                  <td>
-                    <PatientCell row={row} />
-                  </td>
-                  <td className="tl">
-                    <Referrals row={row} />
-                  </td>
-                  <td className="tl">{row.statusLabel}</td>
-                  <td className="tc">{row.minutes}m</td>
-                  <td>
-                    <div className="cfu-actions">
-                      <button
-                        type="button"
-                        className="flow-btn flow-btn-primary flow-btn-mini"
-                        aria-label={`Done with ${row.name} — send to the Rx desk`}
-                        onClick={() => setDialog({ kind: "done", row })}
-                      >
-                        Done — send to Rx desk
-                      </button>
-                      {canSkip && (
+        {waiting.length > 0 && (
+          <div className="fset__scroll fset__scroll--wide">
+            <table
+              className="flow-table"
+              aria-label="Referred patients waiting for the Care Coordinator"
+            >
+              <thead>
+                <tr>
+                  {["Patient", "Referred to", "Where now", "Waiting", "Actions"].map((column) => (
+                    <th key={column} scope="col">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {waiting.map((row) => (
+                  <tr key={row.visitId}>
+                    <td data-label="Patient">
+                      <PatientCell {...row} extra={row.doctorName} />
+                    </td>
+                    <td data-label="Referred to">
+                      <Referrals row={row} />
+                    </td>
+                    <td data-label="Where now">{row.statusLabel}</td>
+                    <td data-label="Waiting">
+                      <strong>{row.minutes} min</strong>
+                    </td>
+                    <td className="cfu-acts">
+                      <div>
                         <button
                           type="button"
-                          className="flow-btn flow-btn-ghost flow-btn-mini"
-                          aria-label={`Send ${row.name} on without the Care Coordinator`}
-                          onClick={() => setDialog({ kind: "skip", row })}
+                          className="flow-btn flow-btn-primary flow-btn-mini cfu-acts__main"
+                          aria-label={`Done with ${row.name} — send to the Rx desk`}
+                          onClick={() => setDialog({ kind: "done", row })}
                         >
-                          Skip
+                          <Ico as={CircleCheck} size={13} /> Done — send to Rx desk
                         </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                        {canSkip && (
+                          <button
+                            type="button"
+                            className="flow-btn flow-btn-ghost flow-btn-mini"
+                            aria-label={`Send ${row.name} on without the Care Coordinator`}
+                            onClick={() => setDialog({ kind: "skip", row })}
+                          >
+                            <Ico as={SkipForward} size={13} /> Skip
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {done.length > 0 && (
-        <details className="cfu-floor__done">
-          <summary>Sent on today ({done.length})</summary>
-          <ul>
-            {done.map((row) => (
-              <li key={row.visitId}>
-                <strong>{row.name}</strong> · {row.fileNo || "no file no"} ·{" "}
-                {row.holdStatus === "skipped" ? "Sent on without you" : row.decisionLabel}
-                {row.note ? ` — ${row.note}` : ""}
-                <span className="muted">
-                  {" "}
-                  · {row.doneBy || "System"} {clock(row.doneAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+        {done.length > 0 && (
+          <details className="cfu-floor__done">
+            <summary>Sent on today ({done.length})</summary>
+            <ul>
+              {done.map((row) => (
+                <li key={row.visitId}>
+                  <strong>{row.name}</strong> · {row.fileNo || "no file no"} ·{" "}
+                  {row.holdStatus === "skipped" ? "Sent on without you" : row.decisionLabel}
+                  {row.note ? ` — ${row.note}` : ""}
+                  <span className="dreq__muted">
+                    {" "}
+                    · {row.doneBy || "System"} {clockText(row.doneAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </LabSection>
 
       {dialog?.kind === "done" && (
         <HoldDoneDialog row={dialog.row} onClose={() => setDialog(null)} onDone={close} />
@@ -175,6 +155,6 @@ export default function OnFloorHolds() {
       {dialog?.kind === "skip" && (
         <HoldSkipDialog row={dialog.row} onClose={() => setDialog(null)} onDone={close} />
       )}
-    </section>
+    </>
   );
 }

@@ -5,15 +5,11 @@
 // re-parse the patient's latest clinical notes and refresh the JSONB +
 // normalised diagnoses / medications tables.
 //
-// Skips:
-//   - source='healthray' inserts (syncAppointment already parses + syncs
-//     inline at server/services/cron/healthraySync.js:641-657)
-//   - duplicate fires for the same patient within a 30s window (e.g. when
-//     the Google Sheets sync inserts several rows in one tick)
+// Skips duplicate fires for the same patient within a 30s window.
 
 import pg from "pg";
 import { dbUrl, needsSsl } from "../../config/db.js";
-import { backfillPatientOpd } from "./healthraySync.js";
+import { backfillPatientOpd } from "../healthray/notesParse.js";
 
 const CHANNEL = "appt_inserted";
 const DEDUP_WINDOW_MS = 30 * 1000;
@@ -32,18 +28,8 @@ async function handleNotification(msg) {
   } catch {
     return;
   }
-  const { patient_id, source, appt_id, healthray_id } = payload || {};
+  const { patient_id, source, appt_id } = payload || {};
   if (!patient_id) return;
-
-  // HealthRay sync already runs the full parse + JSONB write + normalised
-  // table sync inline when it inserts the row. Skipping here avoids burning
-  // Claude tokens on every realtime-sync tick (10-15 s loop).
-  //
-  // The INSERT branch of upsertAppointment (server/services/healthray/db.js)
-  // does NOT write `source='healthray'` (only the UPDATE branch does), so we
-  // use `healthray_id` as the definitive signal that HealthRay sync created
-  // the row.
-  if (source === "healthray" || (healthray_id && healthray_id !== "")) return;
 
   if (inflight.has(patient_id)) return;
   const handle = setTimeout(() => inflight.delete(patient_id), DEDUP_WINDOW_MS);
@@ -53,11 +39,7 @@ async function handleNotification(msg) {
     `[ApptInsert] backfill kick patient=${patient_id} appt=${appt_id} source=${source || "(null)"}`,
   );
 
-  // Only the day-before (source='sheets') imports batch — they have ~1 day of
-  // slack before the OBT call team works the list, so a ~1h enrichment delay is
-  // harmless and earns the 50% batch discount. Same-day walk-in / GHM inserts
-  // parse inline (allowBatch=false) so their clinical context is ready instantly.
-  backfillPatientOpd(patient_id, { allowBatch: source === "sheets", origin: "day_before" })
+  backfillPatientOpd(patient_id, { origin: "appointment_insert" })
     .then((result) => {
       console.log(
         `[ApptInsert] patient=${patient_id} → ${result.status}${result.apptId ? ` (appt ${result.apptId})` : ""}`,

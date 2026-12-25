@@ -159,6 +159,10 @@ export default function BillActions({
         <BillEditBar
           bill={bill}
           categoryPending={form.value.chosen !== null}
+          consultantPending={
+            form.value.consultant !== null &&
+            form.value.consultant !== String(bill.consultant?.id ?? "")
+          }
           patientName={patientName}
           onBill={(saved) => {
             onBill(saved);

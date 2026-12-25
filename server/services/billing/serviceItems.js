@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { isLabOnlyDoctor } from "../../../shared/labOnly.js";
 import { billingVisitType } from "../../../shared/billingVisitType.js";
 import { CONSULTATION_VISIT_TYPES, ITEM_KINDS } from "./importColumns.js";
+import { searchTerms } from "./itemSearchTerms.js";
 import { looksLikeSameTest, normalizeTestName } from "./testNames.js";
 import { checkItemPrices } from "./paymentRules.js";
 import { writeAudit } from "./audit.js";
@@ -403,7 +404,6 @@ function cleanReason(value) {
 }
 
 export const DESK_SEARCH_LIMIT = 30;
-const DESK_SEARCH_TERMS = 8;
 
 export async function followUpAnchor({ patientId, visitDate }, doctorId, db = pool) {
   if (!patientId || !visitDate || !doctorId) return null;
@@ -480,34 +480,35 @@ export async function searchDeskItems(filters = {}, db = pool) {
   const asked = cleanId(filters.limit, "limit") ?? DESK_SEARCH_LIMIT;
   const limit = Math.min(asked, DESK_SEARCH_LIMIT);
   const params = [limit + 1];
-  const terms = q
-    .split(",")
-    .map((term) => term.split(/\s+/).filter(Boolean).slice(0, 6))
-    .filter((words) => words.length)
-    .slice(0, DESK_SEARCH_TERMS);
+  const bind = (value) => `$${params.push(value)}`;
+  const terms = searchTerms(q);
   const termSql = terms.map(
-    (words) =>
+    ({ words }) =>
       `(${words
-        .map((word) => {
-          params.push(`%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-          return `(i.name ILIKE $${params.length} OR i.code ILIKE $${params.length})`;
-        })
+        .map(({ like, flatLike }) =>
+          flatLike
+            ? `(t.typed ILIKE ${bind(like)} OR t.flat LIKE ${bind(flatLike)})`
+            : `t.typed ILIKE ${bind(like)}`,
+        )
         .join(" AND ")})`,
   );
   const wordStartSql = terms.map(
-    (words) =>
-      `(${words
-        .map((word) => {
-          params.push(`\\m${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-          return `(i.name ~* $${params.length} OR i.code ~* $${params.length})`;
-        })
-        .join(" AND ")})`,
+    ({ words }) => `(${words.map(({ start }) => `t.typed ~* ${bind(start)}`).join(" AND ")})`,
   );
+  const phraseSql = terms
+    .filter(({ phrase }) => phrase)
+    .map(({ phrase }) => `t.flat LIKE ${bind(`%${phrase}%`)}`);
   const match = termSql.length ? `AND (${termSql.join(" OR ")})` : "";
   const wordStart = wordStartSql.length ? wordStartSql.join(" OR ") : "TRUE";
+  const phrase = phraseSql.length ? phraseSql.join(" OR ") : "TRUE";
   const termRank =
     termSql.length > 1
       ? `CASE ${termSql.map((sql, index) => `WHEN ${sql} THEN ${index}`).join(" ")} END`
+      : "0";
+  const doctorId = cleanId(filters.doctorId, "doctor");
+  const doctorRank =
+    doctorId && terms.length
+      ? `CASE WHEN i.doctor_id = ${bind(doctorId)} THEN 0 WHEN i.doctor_id IS NULL THEN 1 ELSE 2 END`
       : "0";
   const { rows } = await db.query(
     `WITH found AS (
@@ -515,10 +516,22 @@ export async function searchDeskItems(filters = {}, db = pool) {
               i.doctor_id, i.visit_type, i.follow_up_within_days, i.price_per_patient, i.is_outsourced, i.no_charge,
               s.name AS subgroup_name, g.name AS group_name,
               ${termRank} AS term_rank,
-              (${wordStart}) AS word_start
+              (${wordStart}) AS word_start,
+              (${phrase}) AS phrase_match,
+              ${doctorRank} AS doctor_rank
          FROM service_items i
          JOIN service_subgroups s ON s.id = i.subgroup_id
          JOIN service_groups g ON g.id = s.group_id
+         LEFT JOIN doctors d ON d.id = i.doctor_id
+         LEFT JOIN giniflow_test_catalog c ON c.id = i.test_catalog_id
+         LEFT JOIN (SELECT service_item_id, string_agg(name, ' | ') AS names
+                      FROM service_item_aliases GROUP BY service_item_id) a
+                ON a.service_item_id = i.id
+        CROSS JOIN LATERAL (
+          SELECT concat_ws(' | ', i.name, i.code, i.visit_type, i.follow_up_within_days || ' days',
+                           d.name, c.test_name, a.names) AS typed) w
+        CROSS JOIN LATERAL (
+          SELECT w.typed, regexp_replace(lower(w.typed), '[^a-z0-9|]+', '', 'g') AS flat) t
         WHERE i.is_active AND s.is_active AND g.is_active ${match}),
      used AS (
        SELECT l.service_item_id, COUNT(*)::int AS uses
@@ -530,7 +543,8 @@ export async function searchDeskItems(filters = {}, db = pool) {
         GROUP BY l.service_item_id)
      SELECT found.*, COALESCE(used.uses, 0) AS uses
        FROM found LEFT JOIN used ON used.service_item_id = found.id
-      ORDER BY NOT word_start, term_rank, COALESCE(used.uses, 0) DESC, lower(name), id
+      ORDER BY NOT word_start, term_rank, NOT phrase_match, doctor_rank,
+               COALESCE(used.uses, 0) DESC, lower(name), id
       LIMIT $1`,
     params,
   );
@@ -541,7 +555,7 @@ export async function searchDeskItems(filters = {}, db = pool) {
     db,
   );
   return {
-    items: shown.map(({ term_rank: rank, ...row }) => ({
+    items: shown.map(({ term_rank, phrase_match, doctor_rank, ...row }) => ({
       ...row,
       max_quantity: row.max_quantity === null ? null : Number(row.max_quantity),
       rate: rates.get(row.id)?.rate ?? null,

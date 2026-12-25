@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
 import { doctorLabel, LAB_ONLY_LABEL } from "../../../../shared/labOnly.js";
 import { useBillConsultants, useSetBillConsultant } from "../../../queries/hooks/useBilling";
 import { useChangeToLabOnly } from "../../../queries/hooks/useGiniflowJourney";
 import { toast } from "../../../stores/uiStore";
+import Ico from "../../giniflow/Ico";
 import { labOnlyNote } from "../../giniflow/LabOnlyDialog";
 import { errorOf } from "../format";
 import { CounterSelectField } from "./CounterSelect";
@@ -13,43 +15,67 @@ const hasConsultation = (bill) =>
 function changeHint(bill, pickedId, options) {
   if (!pickedId) return null;
   if (options?.hospital_admin && pickedId === options.hospital_admin.id) {
-    return hasConsultation(bill)
+    const bills = hasConsultation(bill)
       ? "The consultation fee will be removed — this becomes a tests-only bill."
       : `This becomes a tests-only bill under ${LAB_ONLY_LABEL}.`;
+    return bill.editing && options.can_become_lab_only
+      ? `${bills} Today's visit also changes to lab only when you save the bill.`
+      : bills;
   }
-  return hasConsultation(bill)
+  const fee = hasConsultation(bill)
     ? "The consultation fee will change to this doctor's."
     : "This doctor's consultation fee will be added to the bill.";
+  const when = bill.editing ? " when you save the bill" : "";
+  return `${fee} If no doctor has started with the patient, today's visit moves to this doctor too${when}.`;
 }
 
-export default function BillConsultant({ bill, onBill }) {
-  const draft = bill.status === "draft";
+export default function BillConsultant({ bill, onBill, form, editFinal }) {
+  const { editable } = bill;
   const {
     data: options,
     isLoading,
     isError,
     isFetching,
     refetch,
-  } = useBillConsultants(bill.id, { enabled: draft });
+  } = useBillConsultants(bill.id, { enabled: editable });
   const setConsultant = useSetBillConsultant();
   const current = bill.consultant?.id ? String(bill.consultant.id) : "";
-  const [picked, setPicked] = useState(null);
+  const picked = form.value.consultant === current ? null : form.value.consultant;
+  const setPicked = (next) => form.set("consultant", next);
   const [error, setError] = useState(null);
   const [moveVisit, setMoveVisit] = useState(true);
   const changeToLabOnly = useChangeToLabOnly();
   const saving = setConsultant.isPending || changeToLabOnly.isPending;
 
-  useEffect(() => {
-    setPicked(null);
-    setError(null);
-    setMoveVisit(true);
-  }, [bill.id, current]);
+  const pickerRef = useRef(null);
+  const [focusPicker, setFocusPicker] = useState(false);
 
-  if (!draft) {
-    return bill.consultant ? (
+  useEffect(() => {
+    if (!focusPicker || !editable || isLoading) return;
+    pickerRef.current?.querySelector("button")?.focus();
+    setFocusPicker(false);
+  }, [focusPicker, editable, isLoading]);
+
+  if (!editable) {
+    const change = async () => {
+      setPicked(null);
+      if (await editFinal.start()) setFocusPicker(true);
+    };
+    return bill.consultant || editFinal.allowed ? (
       <div className="bc-head__row">
         <span className="bc-field__lbl">Consultant</span>
-        <span>{doctorLabel(bill.consultant.name)}</span>
+        <span>{doctorLabel(bill.consultant?.name) || "—"}</span>
+        {editFinal.allowed && (
+          <button
+            type="button"
+            className="bc-head__change"
+            disabled={editFinal.starting}
+            onClick={change}
+          >
+            <Ico as={Pencil} size={12} />
+            {editFinal.starting ? "Opening…" : "Change consultant"}
+          </button>
+        )}
       </div>
     ) : null;
   }
@@ -73,6 +99,7 @@ export default function BillConsultant({ bill, onBill }) {
   ];
   const hint = changeHint(bill, picked ? Number(picked) : null, options);
   const offersLabOnly =
+    !bill.editing &&
     options?.can_become_lab_only &&
     options.hospital_admin &&
     value === String(options.hospital_admin.id);
@@ -93,12 +120,6 @@ export default function BillConsultant({ bill, onBill }) {
         consultantId: Number(value),
       });
       onBill(changed);
-      if (changed.visit_moved_to_chief)
-        toast(
-          `The visit moved to ${changed.consultant?.name || "this doctor"} — Chief Endocrinologist journey`,
-          "success",
-          6000,
-        );
       setPicked(null);
     } catch (err) {
       setError(errorOf(err, "The consultant could not be changed"));
@@ -106,7 +127,7 @@ export default function BillConsultant({ bill, onBill }) {
   };
 
   return (
-    <form className="bc-head__row" onSubmit={save}>
+    <form ref={pickerRef} className="bc-head__row" onSubmit={save}>
       <CounterSelectField
         label="Consultant"
         placeholder="Choose a consultant"

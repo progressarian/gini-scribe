@@ -89,8 +89,8 @@ bills are unchanged.
 - Copying HealthRay discounts (H4).
 - Changing the consultant on a **final** bill (plan 62 flow handles fee changes).
 - Removing the "consultation only after HealthRay billed one" gate
-  (`healthrayBilledConsultation`). It stays while HealthRay is live; when HealthRay is retired the
-  gate becomes "the visit's consult step is done". Hospital Admin bills never auto-add a
+  (`healthrayBilledConsultation`). HealthRay was retired in December 2026, so the gate is now "the
+  visit's consult step is done" (`consultDone.js`), or an older stored HealthRay consultation. Hospital Admin bills never auto-add a
   consultation either way.
 
 ## Tasks (each tested before the next)
@@ -107,3 +107,16 @@ bills are unchanged.
 
 1. Options list: today's doctors first, then all active consultants, then Hospital Admin.
 2. Picking a doctor on a samples-only patient's bill changes the bill only, never the floor.
+
+## Changed 25 Dec 2026 — the visit follows the bill
+
+Replaces "the choice changes the bill only" in B3, at the hospital's request.
+
+- **A doctor** picked on the bill also becomes the visit's doctor, for any consultant, as long as it is
+  today's visit and no doctor has started with the patient. A visit booked with both the Chief and
+  another consultant is left alone. A samples-only visit still gets its doctor steps when the bill
+  is finalised (`billedConsult.js`).
+- **Lab (tests only)** makes the visit lab only when it still can be (`canBecomeLabOnlySql`).
+- **Auto-selected** from today's bookings: the Chief (`doctors.is_chief`), else another consultant, else Lab.
+  The automatic consultation fee follows the same order. The list itself keeps its order (B2).
+- A **final** bill has **Change consultant** too: see plan 98.

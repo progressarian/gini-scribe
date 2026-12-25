@@ -124,8 +124,8 @@
 
 .prm__tab--active,
 .prm__tab--active:hover {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--gini-l);
+  color: var(--gini);
 }
 
 .prm__count {
@@ -138,7 +138,7 @@
 }
 
 .prm__tab--active .prm__count {
-  background: #2563eb;
+  background: var(--gini);
   color: #fff;
 }
 
@@ -240,8 +240,8 @@
 }
 
 .prm-btn:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--gini);
+  color: var(--gini);
 }
 
 .prm-viewer {

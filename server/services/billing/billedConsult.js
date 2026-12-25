@@ -19,7 +19,7 @@ const BILLED_CONSULT_SQL = `
     FROM ${FINAL_CONSULT_LINES_SQL("$2")}
    WHERE b.id = $1
      AND ($3::text[] IS NULL OR l.id::text = ANY($3::text[]))
-   ORDER BY l.line_no LIMIT 1`;
+   ORDER BY COALESCE(d.is_chief, FALSE) DESC, l.line_no LIMIT 1`;
 
 const LAB_VISIT_SQL = `
   SELECT v.id, v.current_status, v.patient_id, v.visit_date, v.echo_referral,

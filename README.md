@@ -38,13 +38,12 @@ Around that core sit the OPD queue, the patient-flow (station) module, lab and d
 
 ## Architecture
 
-Three processes share one PostgreSQL database:
+Two processes share one PostgreSQL database:
 
 | Process    | Entry point                       | Role                                                                                           |
 | ---------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | **Client** | `src/main.jsx` → `src/router.jsx` | React 18 + Vite SPA. react-router, TanStack Query, Zustand                                     |
-| **API**    | `server/index.js`                 | Express. Mounts every `server/routes/*.js` under `/api`, and serves the built SPA from `dist/` |
-| **Worker** | `server/worker.js`                | All cron/sync loops — HealthRay, lab, Genie, Google Sheets                                     |
+| **API**    | `server/index.js`                 | Express. Mounts every `server/routes/*.js` under `/api`, serves the built SPA from `dist/`, and runs the background jobs when `RUN_CRON_IN_API=1` |
 
 ```
         Browser (React SPA)
@@ -52,25 +51,25 @@ Three processes share one PostgreSQL database:
               |                     transcription + extraction
               |  /api  (axios, x-auth-token)
               v
-   +---------------------------+          +---------------------------+
-   |  API  (server/index.js)   |          | Worker (server/worker.js) |
-   |  routes/ -> services/     |          |  services/cron/*          |
-   |  pool: max 15             |          |  cronPool: max 4          |
-   +------------+--------------+          +-------------+-------------+
-                |                                       |
-                +------------------+--------------------+
-                                   v
-                          PostgreSQL (Railway)
-                                   |
-        +--------------------------+--------------------------+
-        |                |                  |                 |
-   Supabase Storage   HealthRay        MyHealth Genie     Google Sheets
-   (PDFs, images,     (hospital HIS:   (patient app,      (appointment
-    audio; signed     appointments,     Supabase RPC)      imports)
-    URLs)             labs, docs)
+   +---------------------------+
+   |  API  (server/index.js)   |
+   |  routes/ -> services/     |
+   |  pool: max 15             |
+   |  background jobs          |
+   |  cronPool: max 4          |
+   +------------+--------------+
+                |
+                v
+           PostgreSQL
+                |
+        +-------+------------------+
+        |                          |
+   Supabase Storage          MyHealth Genie
+   (PDFs, images, audio;     (patient app,
+    signed URLs)              Supabase RPC)
 ```
 
-Cron runs in the **worker**, not the API, so a heavy HealthRay sync can't starve the API's connection pool or event loop. `RUN_CRON_IN_API=1` collapses both back into one process for local work. `server/config/db.js` exports two pools accordingly: `pool` (user requests) and `cronPool` (background jobs).
+Background jobs (`server/services/cron/background.js`) run inside the API process when `RUN_CRON_IN_API=1`; set it on exactly one API instance. `server/config/db.js` exports two pools so jobs cannot take the connections user requests need: `pool` (user requests) and `cronPool` (background jobs).
 
 ---
 
@@ -112,9 +111,8 @@ gini-scribe/
 │   ├── OPD.jsx, Companion.jsx # the two remaining large legacy screens
 │   └── styles/, hooks/, utils/, lib/
 │
-├── server/                    # API + worker (its own package.json / node_modules)
+├── server/                    # API and background jobs (its own package.json / node_modules)
 │   ├── index.js               # Express app; mounts routes/*, serves ../dist
-│   ├── worker.js              # starts the cron loops
 │   ├── routes/                # HTTP layer only (~44 files)
 │   ├── services/              # domain logic
 │   │   ├── healthray/         # hospital HIS scraping + parsing
@@ -205,13 +203,11 @@ Stock is a batch ledger: `pharmacy_stock` is a cache of the append-only `pharmac
 
 ## External Systems
 
-**HealthRay** — the hospital's HIS, and the authoritative source for appointments, visit completion, labs, and scanned documents. It has no webhooks, so sync is a set of self-rescheduling loops in `server/services/cron/`. The cadences are deliberately slow (roughly 2–3 minutes): tighter polling repeatedly tripped HealthRay's WAF into a 403 IP-block. `HEALTHRAY_PROXY_URL` points all HealthRay traffic through a static-IP proxy so the IP can be allowlisted — that is the permanent fix. `labapi.healthray.com` is a **separate** system from `node.healthray.com` with its own credentials and its own loop.
+**HealthRay** — the hospital's former HIS. Scribe stopped syncing with it in December 2026; nothing polls it. Appointments, notes, labs and bills copied earlier stay in the database. The one remaining connection opens older scanned documents that were never copied into storage (`server/services/healthray/client.js`), so its login variables are needed until those files are backfilled.
 
 **MyHealth Genie** — the patient-facing app, on Supabase. Sync is bi-directional (`server/genie-sync.cjs`, `server/services/genieImport.js`) and always non-blocking: patient profile, care team, medications, labs, diagnoses, goals, lifestyle advice, self-monitoring. Patients raise refill, dose-change, lab and side-effect requests there; those land in the corresponding inbox pages here.
 
 **Supabase Storage** — lab PDFs, document images, and audio, served as signed URLs.
-
-**Google Sheets** — appointment imports, on its own cron loop.
 
 **MSG91 / Firebase** — WhatsApp templates and push notifications (see `docs/MSG91_SETUP.md`).
 
@@ -272,7 +268,7 @@ Request bodies are validated with Zod schemas from `server/schemas/index.js` via
 
 ## Environment Variables
 
-Both the API and the worker load the **repo-root `.env`** (`server/loadEnv.js` resolves it relative to `server/`, not the working directory). There is no separate `server/.env`. `VITE_*` variables are inlined into the browser bundle at build time. See `.env.example` for the full annotated list.
+The API loads the **repo-root `.env`** (`server/loadEnv.js` resolves it relative to `server/`, not the working directory). There is no separate `server/.env`. `VITE_*` variables are inlined into the browser bundle at build time. See `.env.example` for the full annotated list.
 
 | Variable                                                     | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -287,15 +283,11 @@ Both the API and the worker load the **repo-root `.env`** (`server/loadEnv.js` r
 | `VITE_ANTHROPIC_KEY`, `VITE_DEEPGRAM_KEY`, `VITE_OPENAI_KEY` | Yes      | Browser-side extraction and transcription                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `GENIE_SUPABASE_URL` / `GENIE_SUPABASE_SERVICE_KEY`          | No       | Genie sync; disabled with a warning if unset                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `VITE_GENIE_SUPABASE_URL` / `VITE_GENIE_SUPABASE_ANON_KEY`   | No       | Browser Supabase client for the realtime lab/reception inboxes                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `HEALTHRAY_MOBILE` / `_PASSWORD` / `_CAPTCHA` / `_ORG_ID`    | No       | HealthRay HIS login                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `HEALTHRAY_MOBILE` / `_PASSWORD` / `_CAPTCHA` / `_ORG_ID`    | No       | Opening old HealthRay documents not yet copied to storage                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `HEALTHRAY_PROXY_URL`                                        | No       | Static-IP egress proxy — the permanent fix for WAF 403 blocks                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `LAB_HEALTHRAY_*`                                            | No       | Credentials and rate limits for the separate lab API                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `GOOGLE_CREDENTIALS`                                         | No       | Service-account JSON for Sheets appointment import                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `MSG91_*`, `FIREBASE_SERVICE_ACCOUNT`                        | No       | WhatsApp and push notifications                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `HOSPITAL_PHONE` / `HOSPITAL_NAME`                           | No       | Shown on the patient chat's "call clinic" card                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `RUN_CRON_IN_API`                                            | No       | `1` runs cron inside the API process instead of the worker                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `SHEETS_UPCOMING_SYNC`                                       | No       | `on` imports the Google booking sheet's Tomorrow / Day After / Day After + 1 tabs into `appointments` every 30 min. Off unless set.                                                                                                                                                                                                                                                                                                                                                          |
-| `SHEETS_TODAYS_SHOW_SYNC`                                    | No       | `on` reads the Google booking sheet's "Today's Appt" tab every 5 min: marks Show/No-Show and creates no-show bookings. Off unless set.                                                                                                                                                                                                                                                                                                                                                       |
+| `RUN_CRON_IN_API`                                            | No       | `1` runs the background jobs inside the API. Required in production                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `SCRIBE_MANUAL_FLOOR`                                        | No       | The floor is manual by default — Scribe is the system of record. Set to `0` (and only `0`) to hand the flow back to the HealthRay sync                                                                                                                                                                                                                                                                                                                                                       |
 | `SCRIBE_BILL_TAKES_TEST_PAYMENTS`                            | No       | Off by default: reception's Payments tab takes money for tests exactly as before. Set to `1` (and only `1`) once the Billing Counter is live on the floor — reception then refuses to take money for any test that is on a live bill line ("HbA1c is on bill …, take the payment there"), so one test is paid once. Leave it off until then: every priced test ordered on the floor already gets a draft bill line, so turning it on early stops reception collecting for tests (task P4-40) |
 | `AADHAAR_ENCRYPTION_KEY`                                     | No       | Encrypts stored Aadhaar numbers                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -312,12 +304,12 @@ Node.js >= 20, a PostgreSQL instance, and API keys for Anthropic, Deepgram, and 
 
 ```bash
 npm install                    # client + dev tooling
-cd server && npm install       # API/worker deps live in their own manifest
+cd server && npm install       # Server deps live in their own manifest
 ```
 
 ### Configure
 
-Copy `.env.example` to `.env` in the repo root and fill it in. One file serves the client, API, and worker.
+Copy `.env.example` to `.env` in the repo root and fill it in. One file serves the client and the API.
 
 ### Initialize the database
 
@@ -333,7 +325,6 @@ cd server && node migrations/_runOne.mjs migrations/<file>.sql
 npm run dev          # formats, then runs Vite (:3000) + API (:3001) together
 npm run dev:client   # Vite only
 npm run dev:server   # API only (nodemon, no cron)
-npm run dev:worker   # cron/sync loops only
 ```
 
 Vite proxies `/api` to `http://localhost:3001` (override with `VITE_DEV_API_URL`).
@@ -358,15 +349,14 @@ There is no test suite and no linter. `server/scripts/` holds ~50 ad-hoc `.mjs`/
 
 ## Deployment (Railway)
 
-The API and the worker deploy as **two Railway services built from the same image** (`server/Dockerfile`, `server/railway.json`), differing only in start command: `node index.js` and `node worker.js`. Running two workers would double every sync loop.
+The API deploys as **one Railway service** (`server/Dockerfile`, `server/railway.json`, start command `node index.js`) with `RUN_CRON_IN_API=1`. There is no separate worker service.
 
 The frontend is a Vite static build; the API serves `dist/` for any non-`/api` path, so it does not need a separate service.
 
 1. Create the PostgreSQL instance and copy its `DATABASE_URL`.
 2. Deploy the API service with root directory `server`; Railway builds the Dockerfile.
-3. Deploy the worker service from the same repo, start command `node worker.js`.
-4. Set the environment variables on both services.
-5. Build the frontend (`npm run build`) so `dist/` ships with the image.
+3. Set the environment variables, including `RUN_CRON_IN_API=1`.
+4. Build the frontend (`npm run build`) so `dist/` ships with the image.
 
 ---
 

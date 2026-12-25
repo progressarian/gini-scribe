@@ -70,3 +70,15 @@ closed and **Discount on this final bill** opens with the same discount filled i
   new total is below what was collected (refund the bill, then make a new one).
 
 Tests: `e2e/billing/edit/E6-change-category-on-final-bill.spec.js`.
+
+## Correcting a wrong consultant
+
+**Change consultant** beside the consultant's name opens the edit and moves to the picker.
+
+- The consultation fee is swapped for the new doctor's, or removed for Lab (tests only).
+- The visit moves (or becomes lab only) only when the edit is **saved**, so discarding leaves both the
+  bill and the floor as they were. A patient a doctor has already started with stays where they are.
+- Refused when the new total is below what was collected: refund the consultation first.
+- A consultant fee change still waiting at the counter for the same doctor is closed by the save.
+
+Tests: `e2e/billing/edit/E7-change-consultant-on-final-bill.spec.js`.

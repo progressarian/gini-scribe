@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { chainIndex, consultStarted, isChainStatus } from "../../../shared/giniflowStatus.js";
 import { consultSide, sqlKey } from "../../../shared/directConsult.js";
-import { isLabOnlyDoctor } from "../../../shared/labOnly.js";
+import { isLabOnlyDoctor, LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { logFieldChanges } from "../appointmentHistory.js";
 import { IST_TODAY } from "./istDay.js";
 import { advanceStatus, isLabOnlyVisit } from "./statusEngine.js";
@@ -172,11 +172,14 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing };
 }
 
-export async function moveVisitToChiefIn(client, visitId, doctorId, ctx) {
+const CHIEF_JOURNEY_SQL = "d.chief_step AND NOT COALESCE(d.direct_consult, FALSE)";
+const SEES_PATIENTS_SQL = `d.role = 'consultant' AND ${sqlKey("d.name")} <> ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)}`;
+
+async function moveVisitIn(client, visitId, doctorId, ctx, doctorSql) {
   const { rows } = await client.query(
     `SELECT v.assigned_doctor_id, v.current_status
        FROM giniflow_visits v
-       JOIN doctors d ON d.id = $2 AND d.chief_step AND NOT COALESCE(d.direct_consult, FALSE)
+       JOIN doctors d ON d.id = $2 AND ${doctorSql}
       WHERE v.id = $1 AND v.visit_date >= ${IST_TODAY} AND NOT ${twoConsultSql("v")}`,
     [visitId, doctorId],
   );
@@ -193,6 +196,12 @@ export async function moveVisitToChiefIn(client, visitId, doctorId, ctx) {
   await reassignConsultantIn(client, visitId, doctorId, ctx);
   return true;
 }
+
+export const moveVisitToChiefIn = (client, visitId, doctorId, ctx) =>
+  moveVisitIn(client, visitId, doctorId, ctx, CHIEF_JOURNEY_SQL);
+
+export const moveVisitToConsultantIn = (client, visitId, doctorId, ctx) =>
+  moveVisitIn(client, visitId, doctorId, ctx, SEES_PATIENTS_SQL);
 
 export async function reassignConsultant(visitId, doctorId, ctx, db = pool) {
   const moved = await inTransaction(

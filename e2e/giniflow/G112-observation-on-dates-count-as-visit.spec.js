@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const { analyzeFollowUpDates } = await import("../../server/services/cron/healthraySync.js");
+const { analyzeFollowUpDates } = await import("../../server/services/healthray/notesParse.js");
 
 const cases = [
   {

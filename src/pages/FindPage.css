@@ -54,25 +54,6 @@
   min-width: 76px;
 }
 
-.find__healthray {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 0 20px 24px;
-  font-size: 13px;
-  text-align: center;
-  color: var(--ink3);
-}
-
-.find__healthray p {
-  margin: 0;
-}
-
-.find__healthray .find__healthray-error {
-  color: var(--red);
-}
-
 @media (max-width: 640px) {
   .gf.find .station-bar .sbox {
     width: 100%;

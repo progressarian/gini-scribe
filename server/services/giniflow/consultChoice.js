@@ -246,6 +246,25 @@ async function changeConsultChoiceIn(client, visitId, { choice, actorId, actorRo
   return { from, to: choice };
 }
 
+export async function seeBothIn(client, visitId, consultant, { actorId = null } = {}) {
+  const visit = await lockVisit(client, visitId);
+  if (visit.two_consults || visit.online || !visit.chief_step || visit.direct_consult) return false;
+  const { steps } = await getJourney(visitId, client);
+  if (!visit.visit_type_id || consultChoiceLock(steps, visit.current_status)) return false;
+  const changed = await changeConsultChoiceIn(client, visitId, {
+    choice: "both",
+    actorId,
+    actorRole: "system",
+  });
+  const { rowCount } = await client.query(
+    `UPDATE giniflow_visit_steps SET assigned_staff_id = $2, assigned_staff_name = $3
+      WHERE visit_id = $1 AND chain_status = 'with_doctor' AND status = 'pending'
+        AND assigned_staff_id IS DISTINCT FROM $2`,
+    [visitId, String(consultant.id), consultant.name],
+  );
+  return Boolean(changed) || rowCount > 0;
+}
+
 const CHIEF_WAITS = ["vitals_done", "sd_pending"];
 
 const choiceForConsultant = async (client, visitId, visit, from) => {

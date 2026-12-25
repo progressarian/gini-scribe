@@ -24,7 +24,6 @@ import { advanceStatus, IST_TODAY } from "./statusEngine.js";
 import { skipsChiefStop } from "./journey.js";
 import { recordHealthrayObservation, firstUnrecordedStation } from "./observation.js";
 import { LIVE_LAB_CASE_SQL, TESTS_HOLD_SQL, testsOpenInScribe } from "./testsHold.js";
-import { canReadBill, syncBillingForVisitId } from "./machineSync.js";
 import { directConsultSql } from "../../../shared/directConsult.js";
 import { reassignConsultant } from "./reassign.js";
 import { keepBothConsultStops } from "./consultChoice.js";
@@ -98,9 +97,6 @@ async function observeHealthrayVitals(client, day) {
 }
 
 const SYNCABLE = Object.keys(HEALTHRAY_STATUS_TO_CHAIN);
-const BILL_RECHECK_MS = 60 * 60 * 1000;
-const BILL_RECHECK_IN_FLIGHT = 2;
-const billRechecks = new Map();
 
 const revivesException = (currentStatus, target) =>
   isExceptionStatus(currentStatus) && target === "booked";
@@ -693,10 +689,6 @@ async function syncDay(day, db) {
       ? new Set()
       : await patientsAwaitingMedicines(client, day);
 
-    for (const [visitId, recheck] of billRechecks) {
-      if (recheck.done && recheck.day < day) billRechecks.delete(visitId);
-    }
-
     for (const appt of await perDoctorAppointments(client, appts)) {
       let target = onlineTarget(appt, healthrayTarget(appt.status, HEALTHRAY_STATUS_TO_CHAIN));
       if (!target) {
@@ -722,43 +714,6 @@ async function syncDay(day, db) {
       ) {
         result.unchanged++;
         continue;
-      }
-
-      if (
-        appt.visit_id &&
-        (target === "rx_pending" || (appt.online_journey && target === "exited")) &&
-        doctorsWaitForTests()
-      ) {
-        const scannedAt = appt.machine_scan_at ? new Date(appt.machine_scan_at).getTime() : 0;
-        const recheck = billRechecks.get(appt.visit_id);
-        if (
-          !recheck &&
-          Date.now() - scannedAt > BILL_RECHECK_MS &&
-          (await canReadBill(appt.visit_id, db))
-        ) {
-          const inFlight = [...billRechecks.values()].filter((r) => !r.done).length;
-          if (inFlight >= BILL_RECHECK_IN_FLIGHT) {
-            result.heldForTests++;
-            continue;
-          }
-          const entry = { done: false, day };
-          billRechecks.set(appt.visit_id, entry);
-          syncBillingForVisitId(appt.visit_id, db)
-            .catch((e) =>
-              console.error(
-                `giniflow appointment sync: bill recheck ${appt.visit_id}: ${e.message}`,
-              ),
-            )
-            .finally(() => {
-              entry.done = true;
-            });
-          result.heldForTests++;
-          continue;
-        }
-        if (recheck && !recheck.done) {
-          result.heldForTests++;
-          continue;
-        }
       }
 
       try {

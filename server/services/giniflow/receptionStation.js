@@ -914,6 +914,15 @@ export const ARRIVAL_SELECT = `
               AND ${sqlKey("oa.doctor_name")} <> ''
               AND ${sqlKey("oa.doctor_name")} NOT IN (
                     ${sqlKey("ap.doctor_name")}, ${sqlKey("adoc.name")}, ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
+           UNION
+           SELECT btrim(ld.name) FROM bill_lines ol
+             JOIN service_items oi ON oi.id = ol.service_item_id AND oi.kind = 'consultation'
+             JOIN bills ob ON ob.id = ol.bill_id AND ob.bill_type = 'invoice'
+              AND ob.status <> 'cancelled'
+             JOIN doctors ld ON ld.id = COALESCE(ol.doctor_id, oi.doctor_id)
+            WHERE ol.visit_id = v.id AND ol.is_live
+              AND ${sqlKey("ld.name")} NOT IN (
+                    ${sqlKey("ap.doctor_name")}, ${sqlKey("adoc.name")}, ${sqlKey(`'${LAB_ONLY_DOCTOR}'`)})
          ) AS other_doctors,
          ${labOnlyPredicate("v", `'${LAB_ONLY_DOCTOR}'`)} AS lab_only,
          ${canBecomeLabOnlySql("v", `'${LAB_ONLY_DOCTOR}'`)} AS can_become_lab_only,
@@ -972,7 +981,8 @@ export const ARRIVAL_SELECT = `
                     -- A booking HealthRay calls an investigation is a patient coming to
                     -- GIVE samples and go, booked against Dr. Hospital Admin. They should
                     -- not be offered an hour of consultation they are not here for.
-                    AND COALESCE(t.for_tests, FALSE) = (ap.visit_type ~* '(investigat|lab|test)')
+                    AND COALESCE(t.for_tests, FALSE)
+                        = COALESCE(ap.visit_type ~* '(investigat|lab|test)', FALSE)
              END
          -- A type an admin has switched off is not offered again; visits already
          -- on it keep running, since the id still resolves everywhere else.

@@ -1,0 +1,166 @@
+.gf.pv-page .bc-main {
+  flex: 1;
+}
+.gf.pv-page .bc-detail {
+  width: 100%;
+}
+.gf.pv-page .pv-form,
+.gf.pv-page .pv-paste,
+.gf.pv-page .pv-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gf.pv-page .bc-hint,
+.gf.pv-page .bc-err {
+  margin: 0;
+  font-size: 12px;
+}
+.gf.pv-page .bc-main .bc-field {
+  flex: none;
+}
+.gf.pv-page .bc-main .pv-primary {
+  align-self: flex-end;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+  color: #fff;
+  background: var(--gini);
+  border-color: var(--gini);
+}
+.gf.pv-page .bc-main .pv-primary:hover:not(:disabled) {
+  background: var(--gini-d);
+}
+.gf.pv-page .pv-save .pv-primary {
+  width: 100%;
+}
+.gf.pv-page .pv-save .bc-err {
+  margin-bottom: 8px;
+}
+.gf.pv-page .pv-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: start;
+  gap: 10px;
+  margin-top: 12px;
+}
+.gf.pv-page .pv-state--todo {
+  color: var(--amb);
+  background: var(--amb-l);
+}
+.gf.pv-page .pv-newer {
+  margin-top: 8px;
+}
+.gf.pv-page .pv-vitals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.gf.pv-page .pv-cardhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gf.pv-page .pv-cardhead .bc-card__heading {
+  margin: 0;
+}
+.gf.pv-page .pv-add {
+  margin-left: auto;
+}
+.gf.pv-page .bc-main .pv-rows .bc-field__in {
+  min-width: 84px;
+}
+.gf.pv-page .pv-rows .pv-rows__wide {
+  width: 24%;
+}
+.gf.pv-page .pv-rows .pv-rows__medium {
+  width: 18%;
+  min-width: 140px;
+}
+.gf.pv-page .bc-main .bc-field__in[aria-invalid="true"],
+.gf.pv-page [aria-invalid="true"].doc-dd__btn {
+  border-color: var(--red);
+}
+.gf.pv-page .pv-check {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  background: var(--amb-l);
+  border: 1px solid var(--amb-b);
+  border-radius: 8px;
+}
+.gf.pv-page .pv-check ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.gf.pv-page .pv-tests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.gf.pv-page .bc-chip__x {
+  display: inline-flex;
+}
+.gf.pv-page .pv-source summary {
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gf.pv-page .pv-source pre {
+  max-height: 400px;
+  margin: 12px 0 0;
+  overflow: auto;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.gf.pv-page .pv-saved {
+  display: flex;
+  gap: 12px;
+  font-size: 13px;
+}
+.gf.pv-page .pv-saved > svg {
+  flex-shrink: 0;
+  color: var(--grn);
+}
+.gf.pv-page .pv-saved__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.gf.pv-page button:focus-visible,
+.gf.pv-page a:focus-visible,
+.gf.pv-page summary:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 2px;
+}
+.gf.pv-page .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pv-review {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  text-align: left;
+}
+.pv-review dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pv-review .pv-differs {
+  color: #b91c1c;
+}

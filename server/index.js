@@ -95,6 +95,7 @@ import pharmacyPrescriptionRoutes from "./routes/pharmacyPrescriptions.js";
 import obtDashboardRoutes from "./routes/obt-dashboard.js";
 import patientAlertRoutes from "./routes/patient-alerts.js";
 import patientBlockRoutes from "./routes/patientBlocks.js";
+import pastedVisitRoutes from "./routes/pastedVisits.js";
 import patientAppUnlinkRoutes from "./routes/patientAppUnlinks.js";
 import diabetesChampionRoutes from "./routes/diabetes-champions.js";
 import appInstallRoutes from "./routes/app-installs.js";
@@ -121,13 +122,7 @@ import labBridgeRoutes from "./routes/labBridge.js";
 import labAnalyzerRoutes from "./routes/labAnalyzers.js";
 import labAnalyzerReviewRoutes from "./routes/labAnalyzerReview.js";
 import giniflowTriageRoutes from "./routes/giniflowTriage.js";
-import { startCronJobs } from "./services/cron/index.js";
-import { startSheetsCron } from "./services/cron/sheetsSync.js";
-import { startTodaysShowCron } from "./services/cron/todaysShowSync.js";
-import { startGenieSyncCron } from "./services/cron/genieSync.js";
-import { startReadOnlyGuardCron } from "./services/cron/readOnlyGuard.js";
-import { startJobWorkers } from "./services/jobs/workers.js";
-import { startHealthrayPatientsCron } from "./services/cron/healthrayPatientsSync.js";
+import { startBackgroundJobs, stopBackgroundJobs } from "./services/cron/background.js";
 
 const RUN_CRON_IN_API = process.env.RUN_CRON_IN_API === "1";
 
@@ -278,6 +273,7 @@ app.use("/api", pharmacyPrescriptionRoutes);
 app.use("/api", obtDashboardRoutes);
 app.use("/api", patientAlertRoutes);
 app.use("/api", patientBlockRoutes);
+app.use("/api", pastedVisitRoutes);
 app.use("/api", patientAppUnlinkRoutes);
 app.use("/api", diabetesChampionRoutes);
 app.use("/api", appInstallRoutes);
@@ -322,7 +318,9 @@ app.get("*", (req, res) => {
   res.sendFile(path.join(distPath, "index.html"));
 });
 
-process.once("SIGTERM", () => flushAccessLog().finally(() => process.exit(0)));
+process.once("SIGTERM", () =>
+  Promise.allSettled([stopBackgroundJobs(), flushAccessLog()]).finally(() => process.exit(0)),
+);
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
@@ -339,15 +337,9 @@ app.listen(PORT, () => {
     .catch((e) => console.warn("⚠️  Gini Flow live updates disabled:", e.message));
 
   if (RUN_CRON_IN_API) {
-    console.log("⚠️  RUN_CRON_IN_API=1 — running cron jobs inside API process");
-    startCronJobs();
-    startSheetsCron();
-    startTodaysShowCron();
-    startGenieSyncCron();
-    startReadOnlyGuardCron();
-    startHealthrayPatientsCron();
-    startJobWorkers();
+    console.log("✅ RUN_CRON_IN_API=1 — background jobs running in the API process");
+    startBackgroundJobs();
   } else {
-    console.log("ℹ️  cron jobs disabled in API process — run `npm run worker` separately");
+    console.log("ℹ️  background jobs are off — set RUN_CRON_IN_API=1 to run them");
   }
 });

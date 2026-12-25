@@ -1,7 +1,6 @@
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
 import { COUNTER_BILL_STATE as STATE } from "../../../shared/billingVocab.js";
-import { CHAIN, chainIndex } from "../../../shared/giniflowStatus.js";
 import {
   ARRIVAL_SELECT,
   EXPECTED_STATUSES,
@@ -22,18 +21,15 @@ import {
 } from "./labCaseLines.js";
 import { REMOVED_BY_DESK_SQL } from "./visitLines.js";
 import { LIVE_BILL_ITEM_SQL } from "../giniflow/testsHold.js";
+import { CONSULT_DONE_SQL } from "./consultDone.js";
 import { httpError } from "./transaction.js";
 import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL, SETTLED_AT_RECEPTION } from "./orderLinks.js";
 import { LINE_ORDERED_AT_SQL, ORDERED_AFTER_CONSULT_SQL } from "./afterConsult.js";
 
 const ONLINE_BOOKING = "(tele|online|video)";
 
-const SEEN_BY_DOCTOR = CHAIN.slice(chainIndex("doctor_done"), chainIndex("dispensed") + 1);
 const sqlList = (values) => values.map((value) => `'${value}'`).join(", ");
 const SETTLED_ORDER = sqlList(["paid", "claim_approved", "insurance_claim"]);
-const LEFT_WITHOUT_CONSULTATION = `(e.meta ->> 'source' IS NOT DISTINCT FROM 'counter_end_visit'
-  OR e.meta ->> 'reason' IS NOT DISTINCT FROM 'lab_only_reports_complete')`;
-
 export const COUNTER_GROUP = { TO_BILL: "toBill", BILLED: "billed", WAITING: "waiting" };
 
 const DAY_TESTS = `ARRAY(SELECT dt.test_name
@@ -108,11 +104,7 @@ const COUNTER_SELECT = `
          AND (b.status <> 'draft' OR b.saved_at IS NOT NULL)
     ) bs ON TRUE
     LEFT JOIN LATERAL (
-      SELECT (a.current_status = ANY(ARRAY[${sqlList(SEEN_BY_DOCTOR)}])
-              OR EXISTS (SELECT 1 FROM giniflow_visit_events e
-                          WHERE e.visit_id = a.id
-                            AND (e.status = ANY(ARRAY[${sqlList(SEEN_BY_DOCTOR)}])
-                                 OR (e.status = 'exited' AND NOT ${LEFT_WITHOUT_CONSULTATION}))))
+      SELECT ${CONSULT_DONE_SQL("a")}
                AS seen,
              EXISTS (SELECT 1 FROM bill_lines l
                        JOIN bills b ON b.id = l.bill_id

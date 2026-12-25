@@ -159,20 +159,6 @@ export function useCheckInWalkIn() {
   });
 }
 
-export function useReceptionHealthray({ enabled = true } = {}) {
-  return useQuery({
-    enabled,
-    queryKey: ["giniflow", "reception", "healthray"],
-    queryFn: async () => (await api.get("/api/giniflow/stations/reception/healthray")).data,
-    refetchInterval: (query) =>
-      query.state.data?.refresh?.running || query.state.data?.refresh?.queued ? 5000 : 60000,
-    refetchIntervalInBackground: false,
-    placeholderData: (prev) => prev,
-  });
-}
-
-const BILL_RECHECK_MS = { loading: 5_000, blocked: 60_000, no_bill: 60_000 };
-
 export function useHealthrayBill(patientId) {
   return useQuery({
     queryKey: ["giniflow", "reception", "healthray-bill", patientId],
@@ -185,7 +171,6 @@ export function useHealthrayBill(patientId) {
     enabled: !!patientId,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    refetchInterval: (query) => BILL_RECHECK_MS[query.state.data?.status] ?? false,
     retry: false,
   });
 }

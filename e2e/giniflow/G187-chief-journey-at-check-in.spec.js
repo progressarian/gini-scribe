@@ -219,7 +219,7 @@ test.describe("G187 a patient of the Chief always gets the Chief journey", () =>
       await prepare(visit);
       const draft = await bills.openDraft(visit, desk, db);
       const bill = await changeBillConsultant(draft.id, { consultant_id: CHIEF.id }, desk, db);
-      expect(bill.visit_moved_to_chief).toBe(true);
+      expect(bill.visit_moved).toBe(true);
       expect(await feeDoctors(visit)).toEqual([CHIEF.id]);
       if (n === "9") await checkIn(visit, CHIEF, { type: "NEW_APPT" });
       const now = await stateOf(visit);
@@ -236,7 +236,7 @@ test.describe("G187 a patient of the Chief always gets the Chief journey", () =>
     await query(`UPDATE giniflow_visits SET current_status = 'with_doctor' WHERE id = $1`, [visit]);
     const draft = await bills.openDraft(visit, desk, db);
     const bill = await changeBillConsultant(draft.id, { consultant_id: CHIEF.id }, desk, db);
-    expect(bill.visit_moved_to_chief).toBe(false);
+    expect(bill.visit_moved).toBe(false);
     expect(await stateOf(visit)).toEqual({
       choice: "consultant",
       status: "with_doctor",
@@ -244,12 +244,15 @@ test.describe("G187 a patient of the Chief always gets the Chief journey", () =>
     });
   });
 
-  test("13. another consultant on the bill leaves the visit where it is", async () => {
+  test("13. another consultant on the bill moves the visit to them", async () => {
     const { visit } = await expected("BillOther", { doctor: OTHER });
     await checkIn(visit, OTHER, { type: "NEW_APPT" });
     const draft = await bills.openDraft(visit, desk, db);
     await changeBillConsultant(draft.id, { consultant_id: CONSULTANTS.beant.id }, desk, db);
-    expect(await stateOf(visit)).toMatchObject({ choice: "consultant", doctor: OTHER.id });
+    expect(await stateOf(visit)).toMatchObject({
+      choice: "consultant",
+      doctor: CONSULTANTS.beant.id,
+    });
   });
 
   test("14. a floor reassign to the Chief changes the journey", async () => {
