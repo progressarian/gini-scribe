@@ -70,7 +70,7 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     const visit = await atChiefDesk("ChiefClose");
     await expect(closeWithoutDoctor(visit.visit, CHIEF.id, db)).rejects.toMatchObject({
       status: 409,
-      message: "Set the next visit before finalizing",
+      message: "Set the next visit before closing this patient",
     });
 
     const toSunday = (7 - new Date(`${ids.day}T00:00:00Z`).getUTCDay()) % 7 || 7;
@@ -110,7 +110,9 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     expect(services[0]).toMatchObject({ name: `G121 echo ${tag}`, agreed_rate: null });
   });
 
-  test("3. on screen: no prices on tests, and Finalize waits for the next visit", async ({ page }) => {
+  test("3. on screen: no prices on tests, and Finalize waits for the next visit", async ({
+    page,
+  }) => {
     const visit = await atChiefDesk("ChiefScreen");
     await loginAs(page, "rahul");
     const name = page.getByText(`P4 ChiefScreen ${tag}`).first();

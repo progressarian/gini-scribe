@@ -227,7 +227,6 @@ router.get(
     searchDeskItems({
       q: req.query.q,
       limit: req.query.limit,
-      visitId: req.query.visit_id,
       category: req.query.category,
     }),
   ),

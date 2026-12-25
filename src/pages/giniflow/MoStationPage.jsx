@@ -1724,7 +1724,7 @@ export default function MoStationPage() {
                         <ChiefSuggestions
                           visitId={activeId}
                           readOnly={patient.status !== "with_sd"}
-                          nextVisitRequired={!!acts.showClose}
+                          nextVisitRequired={!!chiefName}
                           onToast={showToast}
                         />
                       </div>
