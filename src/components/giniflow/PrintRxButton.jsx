@@ -5,6 +5,7 @@ import usePrintBlob from "../../hooks/usePrintBlob";
 import { fetchPrintableRx } from "../../queries/hooks/useGiniflowRx";
 import useAuthStore from "../../stores/authStore";
 import { hasCapability, CAPABILITIES } from "../../../shared/permissions";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export default function PrintRxButton({
   visitId,
@@ -46,7 +47,7 @@ export default function PrintRxButton({
             disabled={printing}
             onClick={() => print(d.side)}
           >
-            <Ico as={Printer} size={13} /> {d.doctorName}
+            <Ico as={Printer} size={13} /> {doctorLabel(d.doctorName)}
           </button>
         ))}
       </span>

@@ -1,0 +1,18 @@
+:where(.text-area) {
+  width: 100%;
+  min-height: 64px;
+  box-sizing: border-box;
+  border: 1px solid #d1d9e0;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.text-area:not(#text-area-priority) {
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.5;
+}

@@ -19,6 +19,7 @@ import {
   ROLES,
 } from "../../shared/permissions";
 import "./HomePage.css";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -339,7 +340,7 @@ export default function HomePage() {
                           <div className="home__appt-name">{a.patient_name || "\u2014"}</div>
                           <div className="home__appt-detail">
                             {a.visit_type || "OPD"}
-                            {a.doctor_name ? ` \u00b7 ${a.doctor_name}` : ""}
+                            {a.doctor_name ? ` \u00b7 ${doctorLabel(a.doctor_name)}` : ""}
                             {a.age ? ` \u00b7 ${a.age}Y/${(a.sex || "?").charAt(0)}` : ""}
                           </div>
                         </div>

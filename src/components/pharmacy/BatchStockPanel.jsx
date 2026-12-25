@@ -1,5 +1,17 @@
 import { Fragment, useEffect, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import {
+  CalendarX,
+  ChevronDown,
+  ChevronRight,
+  Hourglass,
+  IndianRupee,
+  Package,
+  PackageX,
+  Pill,
+  SearchX,
+  TrendingDown,
+  Wallet,
+} from "lucide-react";
 import Pagination from "../ui/Pagination";
 import AdjustStockDialog from "./AdjustStockDialog";
 import BatchHistoryDialog from "./BatchHistoryDialog";
@@ -13,6 +25,10 @@ import {
   useStockLocations,
 } from "../../queries/hooks/usePharmacyBatches";
 import { STOCK_LEVEL_LABEL } from "../../../shared/pharmacyVocab";
+import CardTitle from "./CardTitle";
+import SearchBox from "../ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import SummaryTiles from "./SummaryTiles";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -29,23 +45,43 @@ const LEVEL_BADGE = { out: "out", low: "review", over: "review", ok: "ok" };
 function Summary({ summary, withCost }) {
   if (!summary) return null;
   const tiles = [
-    { label: "Medicines in stock", value: summary.in_stock },
-    { label: "Out of stock", value: summary.out_of_stock },
-    { label: "Below minimum", value: summary.below_min },
-    { label: `Expiring within ${summary.expiry_alert_days} days`, value: summary.near_expiry },
-    { label: "Expired on shelf", value: summary.expired },
-    { label: "Stock value at MRP", value: inr(summary.mrp_value) },
-    ...(withCost ? [{ label: "Stock value at cost", value: inr(summary.cost_value) }] : []),
+    { icon: Package, label: "Medicines in stock", value: summary.in_stock },
+    {
+      icon: PackageX,
+      tone: summary.out_of_stock ? "bad" : null,
+      label: "Out of stock",
+      value: summary.out_of_stock,
+    },
+    {
+      icon: TrendingDown,
+      tone: summary.below_min ? "warn" : null,
+      label: "Below minimum",
+      value: summary.below_min,
+    },
+    {
+      icon: Hourglass,
+      tone: summary.near_expiry ? "warn" : null,
+      label: `Expiring within ${summary.expiry_alert_days} days`,
+      value: summary.near_expiry,
+    },
+    {
+      icon: CalendarX,
+      tone: summary.expired ? "bad" : null,
+      label: "Expired on shelf",
+      value: summary.expired,
+    },
+    { icon: IndianRupee, label: "Stock value at MRP", value: inr(summary.mrp_value) },
+    ...(withCost
+      ? [{ icon: Wallet, label: "Stock value at cost", value: inr(summary.cost_value) }]
+      : []),
   ];
   return (
-    <dl className="phs-tiles">
-      {tiles.map((t) => (
-        <div className="phs-tile" key={t.label}>
-          <dt>{t.label}</dt>
-          <dd>{typeof t.value === "number" ? t.value.toLocaleString("en-IN") : t.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <SummaryTiles
+      tiles={tiles.map((t) => ({
+        ...t,
+        value: typeof t.value === "number" ? t.value.toLocaleString("en-IN") : t.value,
+      }))}
+    />
   );
 }
 
@@ -197,22 +233,18 @@ export default function BatchStockPanel({ withCost, canAdjust }) {
 
       <section className="flow-card" aria-labelledby="bst-title">
         <div className="fset__cardhead">
-          <h2 id="bst-title" className="flow-sec-title">
+          <CardTitle icon={Pill} id="bst-title">
             Medicines at {location?.name ?? "the pharmacy"}
-          </h2>
+          </CardTitle>
           <span className="fset__count">{stock.data?.total ?? 0}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="bst-search">
-            Search stock
-          </label>
-          <input
-            id="bst-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search stock"
             placeholder="Search by medicine name, code or generic name"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter stock"
@@ -226,36 +258,20 @@ export default function BatchStockPanel({ withCost, canAdjust }) {
         </div>
 
         {stock.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load stock. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => stock.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={stock.refetch}>Unable to load stock. Please try again.</ListFailed>
         ) : stock.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading stock…
-          </p>
+          <ListLoading>Loading stock…</ListLoading>
         ) : !rows.length ? (
-          <div className="phs-empty">
-            {q || filter !== "all" ? (
-              <>
-                <p>No medicines match the current filters.</p>
-                <button type="button" className="flow-btn flow-btn-ghost" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <p>
-                No stock recorded here yet. Stock arrives through a goods receipt
-                {location?.kind === "department" ? " or a transfer from the main pharmacy" : ""}.
-              </p>
-            )}
-          </div>
+          q || filter !== "all" ? (
+            <ListEmpty icon={SearchX} action={{ label: "Clear filters", onClick: clearFilters }}>
+              No medicines match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty>
+              No stock recorded here yet. Stock arrives through a goods receipt
+              {location?.kind === "department" ? " or a transfer from the main pharmacy" : ""}.
+            </ListEmpty>
+          )
         ) : (
           <>
             <div className="fset__scroll">

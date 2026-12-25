@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cleanAmount } from "../../utils/amountInput.js";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
+import "./cancelledTests.css";
 import {
   NOTE_REQUIRED_CANCEL_REASON,
   REFUND_REASON,
@@ -8,6 +9,38 @@ import {
 } from "../../../shared/testCancelReasons.js";
 
 const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+function CancelAnySummary({ what, patient, stage, detail, refund }) {
+  const rows = [
+    ["Patient", patient],
+    ["Cancelling", what],
+    ["Tests", detail],
+    ["Stage now", stage.label],
+    ["Refund", refund > 0 ? `${rupees(refund)} — reception can pay it back at once` : null],
+  ].filter(([, value]) => value);
+  return (
+    <>
+      <dl className="cx-confirm">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        {refund === null ? "Anything already paid for it goes to reception to pay back. " : ""}
+        {stage.held ? "The cancellation request already waiting for admin will be closed. " : ""}
+        {stage.resultsOut
+          ? "The result will be hidden from the doctor and the patient, and the test cannot be restored — it must be ordered again. "
+          : ""}
+        {stage.sharedReport
+          ? "The uploaded report file also covers the other tests, so it stays. Use Replace beside the file to upload one without this test."
+          : ""}
+      </p>
+    </>
+  );
+}
 
 export default function CancelTestControl({
   what = "test",
@@ -22,6 +55,7 @@ export default function CancelTestControl({
   reasons = TEST_CANCEL_REASONS,
   sampleTaken = false,
   patient = null,
+  anyStage = null,
 }) {
   const [form, setForm] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -80,7 +114,7 @@ export default function CancelTestControl({
   const submit = (e) => {
     e.preventDefault();
     if (!ready || busy) return;
-    if (sampleTaken) setConfirming(true);
+    if (sampleTaken || anyStage) setConfirming(true);
     else send();
   };
 
@@ -148,25 +182,35 @@ export default function CancelTestControl({
       </button>
       <ConfirmModal
         open={confirming}
-        title="Sample already taken"
+        title={anyStage ? `Cancel ${what}?` : "Sample already taken"}
         message={
-          <>
-            The sample for <strong>{what}</strong>
-            {patient ? (
-              <>
-                {" "}
-                of <strong>{patient}</strong>
-              </>
-            ) : null}{" "}
-            has already been taken. Cancelling removes the test from this visit and the sample will
-            not be tested
-            {showAmount
-              ? refund > 0
-                ? `; ${rupees(refund)} will be refunded`
-                : `; ${rupees(amount)} comes off the bill`
-              : ""}
-            . Do you still want to cancel it?
-          </>
+          anyStage ? (
+            <CancelAnySummary
+              what={what}
+              patient={patient}
+              stage={anyStage}
+              detail={detail}
+              refund={priced ? refund : null}
+            />
+          ) : (
+            <>
+              The sample for <strong>{what}</strong>
+              {patient ? (
+                <>
+                  {" "}
+                  of <strong>{patient}</strong>
+                </>
+              ) : null}{" "}
+              has already been taken. Cancelling removes the test from this visit and the sample
+              will not be tested
+              {showAmount
+                ? refund > 0
+                  ? `; ${rupees(refund)} will be refunded`
+                  : `; ${rupees(amount)} comes off the bill`
+                : ""}
+              . Do you still want to cancel it?
+            </>
+          )
         }
         confirmLabel={`Yes, cancel ${what}`}
         cancelLabel="Keep test"

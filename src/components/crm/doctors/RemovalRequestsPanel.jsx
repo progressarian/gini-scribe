@@ -4,6 +4,7 @@ import api from "../../../services/api.js";
 import ConfirmModal from "../../ui/ConfirmModal.jsx";
 import ListPager from "../ListPager.jsx";
 import { errorText } from "../import/importText.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const FILTERS = [
   { key: "pending", label: "Waiting" },
@@ -269,7 +270,7 @@ export default function RemovalRequestsPanel({ onCountChange }) {
                 <span className="dfm__label">
                   Note{decide.approve ? " (optional)" : " for the team member"}
                 </span>
-                <textarea
+                <TextArea
                   className="rep__notes"
                   rows={2}
                   maxLength={500}

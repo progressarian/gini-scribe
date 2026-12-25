@@ -7,6 +7,7 @@ import { useCreatePrivacyRequest, usePatientMatches } from "../../queries/hooks/
 import { toast } from "../../stores/uiStore";
 import { REQUEST_KINDS } from "../../../shared/privacyRequests";
 import useDebounced from "../../hooks/useDebounced";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const describe = (p) => [p.name, p.file_no, p.phone].filter(Boolean).join(" · ");
 
@@ -92,7 +93,7 @@ export default function NewRequestDialog({ onClose }) {
             required
             hint="What they asked for and how you checked it was them. Don't write ID numbers here."
           >
-            <textarea
+            <TextArea
               className="priv__input"
               rows={4}
               maxLength={2000}

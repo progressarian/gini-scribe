@@ -4,6 +4,7 @@ import DoctorQueueRow from "../../components/giniflow/doctor/DoctorQueueRow";
 import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import "../../styles/giniflow-station.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const longDay = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
@@ -49,7 +50,7 @@ export default function EarlierPrescriptions({ search, activeId, onOpen }) {
                 onOpen={() => onOpen(p.visitId)}
                 patient={p}
                 when={longDay(p.visitDate)}
-                meta={[p.doctorName]}
+                meta={[doctorLabel(p.doctorName)]}
               />
             );
           })}

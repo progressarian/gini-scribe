@@ -70,7 +70,7 @@ async function backgroundWarning(png) {
 
 const TTL_MS = 60_000;
 
-function logoStore(key, builtIn) {
+export function logoStore(key, builtIn, name = "prescription_logo") {
   const fallback = { dataUri: builtIn, isDefault: true };
   let cache = null;
   let cachedAt = 0;
@@ -112,11 +112,11 @@ function logoStore(key, builtIn) {
     },
     async set(dataUri, doctorId = null) {
       const value = { ...(await normalizeLogo(dataUri)), updatedAt: new Date().toISOString() };
-      await write(value, doctorId, "update_prescription_logo");
+      await write(value, doctorId, `update_${name}`);
       return remember({ ...value, isDefault: false });
     },
     async reset(doctorId = null) {
-      await write({}, doctorId, "reset_prescription_logo");
+      await write({}, doctorId, `reset_${name}`);
       return remember(fallback);
     },
   };

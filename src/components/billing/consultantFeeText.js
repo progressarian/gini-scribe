@@ -1,7 +1,8 @@
 import { rupees } from "./format";
 import { followUpWindowLabel } from "../../../shared/billingVocab";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
-export const whoOf = (row) => (row.is_default ? "Hospital default" : row.doctor_name);
+export const whoOf = (row) => (row.is_default ? "Hospital default" : doctorLabel(row.doctor_name));
 
 export const visitLabel = (row) =>
   row.follow_up_within_days ? followUpWindowLabel(row.follow_up_within_days) : row.visit_type;

@@ -10,6 +10,7 @@ import { AS_PAID, DEPOSIT_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { PAYMENT_MODE_LABEL, refundLegsText } from "./lineText";
 import { CounterSelectField } from "./CounterSelect";
+import TextArea from "../../ui/TextArea.jsx";
 
 const REFUND_BY = [
   { value: DEPOSIT_MODE, label: "Keep as deposit for the patient" },
@@ -302,7 +303,7 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
             <span className="bc-field__lbl">
               {reason === NOTE_REQUIRED_REFUND_REASON ? "Reason in your words" : "Note (optional)"}
             </span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               maxLength={1000}

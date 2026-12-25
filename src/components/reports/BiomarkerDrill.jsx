@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Pagination from "../ui/Pagination.jsx";
 import Shimmer from "../Shimmer.jsx";
 import { useBiomarkerPatients } from "../../queries/hooks/useClinicalReport";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const PAGE_SIZE = 25;
 const SEARCH_DELAY_MS = 300;
@@ -147,7 +148,7 @@ export default function BiomarkerDrill({ bio, period, doctor, onOpenPatient }) {
               <span style={{ fontWeight: 700, fontSize: 11, color: statusColor(p.status) }}>
                 {p.display || "—"}
               </span>
-              <span style={{ fontSize: 8, color: "#64748b" }}>{p.con_name}</span>
+              <span style={{ fontSize: 8, color: "#64748b" }}>{doctorLabel(p.con_name)}</span>
             </button>
           ))}
         </div>

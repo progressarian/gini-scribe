@@ -1,5 +1,6 @@
 import { APPOINTMENT_STATUS_LABELS } from "../../../../shared/billingVocab";
 import { fmtDate } from "../../../utils/helpers";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 function Appointment({ appt }) {
   return (
@@ -8,7 +9,11 @@ function Appointment({ appt }) {
         {[fmtDate(appt.date), appt.time].filter(Boolean).join(", ")}
       </span>
       <div className="blist-sub">
-        {[appt.doctor, appt.visit_type, APPOINTMENT_STATUS_LABELS[appt.status] ?? appt.status]
+        {[
+          doctorLabel(appt.doctor),
+          appt.visit_type,
+          APPOINTMENT_STATUS_LABELS[appt.status] ?? appt.status,
+        ]
           .filter(Boolean)
           .join(" · ")}
       </div>

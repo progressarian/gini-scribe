@@ -61,14 +61,12 @@ function ReportPicker({ test }) {
     );
   return (
     <section className="tdet__option" aria-labelledby={`${id}-title`}>
-      <div className="info-tip-row">
-        <h3 id={`${id}-title`} className="tdet__optitle">
-          Link an existing report
-        </h3>
-        <InfoTip label="existing reports">
-          Use one the lab already reports, e.g. one imported from HealthRay.
-        </InfoTip>
-      </div>
+      <h3 id={`${id}-title`} className="tdet__optitle">
+        Link an existing report
+      </h3>
+      <p className="tdet__opthint">
+        Use one the lab already reports, e.g. one imported from HealthRay.
+      </p>
       <label htmlFor={`${id}-q`} className="tdet__label">
         Search reports by name
       </label>
@@ -134,12 +132,10 @@ function CreateReport({ test }) {
   };
   return (
     <form className="tdet__option" aria-labelledby={`${id}-title`} onSubmit={submit}>
-      <div className="info-tip-row">
-        <h3 id={`${id}-title`} className="tdet__optitle">
-          Create a new report
-        </h3>
-        <InfoTip label="new reports">Start empty and add the fields this test reports.</InfoTip>
-      </div>
+      <h3 id={`${id}-title`} className="tdet__optitle">
+        Create a new report
+      </h3>
+      <p className="tdet__opthint">Start empty and add the fields this test reports.</p>
       <label htmlFor={`${id}-name`} className="tdet__label">
         Report name
       </label>
@@ -159,7 +155,7 @@ function CreateReport({ test }) {
       ) : null}
       <button
         type="submit"
-        className="flow-btn flow-btn-primary flow-btn-mini"
+        className="flow-btn flow-btn-primary tdet__optaction"
         disabled={name.trim().length < 2 || create.isPending}
       >
         {create.isPending ? "Creating…" : "Create report"}
@@ -205,16 +201,14 @@ export function SetUpResults({ test, canEdit }) {
           <ReportPicker test={test} />
           <CreateReport test={test} />
           <section className="tdet__option">
-            <div className="info-tip-row">
-              <h3 className="tdet__optitle">Results come as a file</h3>
-              <InfoTip label="file-only results">
-                For ECG, X-ray, Echo and other reports that are only ever uploaded. The test stops
-                counting as not set up.
-              </InfoTip>
-            </div>
+            <h3 className="tdet__optitle">Results come as a file</h3>
+            <p className="tdet__opthint">
+              For ECG, X-ray, Echo and other reports that are only ever uploaded. The test stops
+              counting as not set up.
+            </p>
             <button
               type="button"
-              className="flow-btn flow-btn-ghost flow-btn-mini"
+              className="flow-btn flow-btn-ghost tdet__optaction"
               disabled={asFile.isPending}
               onClick={() => toggle(true)}
             >
@@ -242,9 +236,12 @@ export function ReportBar({ test, canEdit }) {
     );
   return (
     <div className="tdet__reportbar">
-      <span>
-        Result report: <strong>{test.report.name}</strong>
-      </span>
+      <div className="tdet__reporttext">
+        <span className="tdet__reportname">
+          Result report: <strong>{test.report.name}</strong>
+        </span>
+        <span className="tdet__note">Listed in the order the lab enters and the report prints</span>
+      </div>
       {canEdit ? (
         <button
           type="button"
@@ -292,14 +289,15 @@ export function RemoveFieldButton({ report, field }) {
     <>
       <button
         type="button"
-        className="flow-btn flow-btn-ghost flow-btn-mini"
+        className="flow-btn flow-btn-ghost flow-btn-mini tdet__icon tdet__remove"
         aria-label={`Remove ${field.name}`}
+        title="Remove field"
         onClick={() => {
           remove.reset();
           setConfirming(true);
         }}
       >
-        Remove
+        <Trash2 size={13} aria-hidden="true" />
       </button>
       <ConfirmModal
         open={confirming}
@@ -332,7 +330,7 @@ export function MoveButtons({ report, field, first, last }) {
       { onError: (e) => toast(requestErrorOf(e, "Could not move the field"), "error") },
     );
   return (
-    <>
+    <span className="tdet__move">
       <button
         type="button"
         className="flow-btn flow-btn-ghost flow-btn-mini tdet__icon"
@@ -351,7 +349,7 @@ export function MoveButtons({ report, field, first, last }) {
       >
         <ArrowDown size={13} aria-hidden="true" />
       </button>
-    </>
+    </span>
   );
 }
 
@@ -620,14 +618,10 @@ export function FieldEditor({ report, field, onDone }) {
         </p>
       ) : null}
       <div className="tdet__actions">
-        <button type="button" className="flow-btn flow-btn-ghost flow-btn-mini" onClick={onDone}>
+        <button type="button" className="flow-btn flow-btn-ghost" onClick={onDone}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="flow-btn flow-btn-primary flow-btn-mini"
-          disabled={update.isPending}
-        >
+        <button type="submit" className="flow-btn flow-btn-primary" disabled={update.isPending}>
           {update.isPending ? "Saving…" : "Save field"}
         </button>
       </div>
@@ -796,7 +790,7 @@ export function AddField({ report }) {
           touched={touched}
         />
       ) : (
-        <p className="tdet__muted">Set reference ranges with the Ranges button once it is added.</p>
+        <p className="tdet__note">Set reference ranges with the Ranges button once it is added.</p>
       )}
       {error ? (
         <p className="tdet__issue" role="alert">
@@ -804,11 +798,7 @@ export function AddField({ report }) {
         </p>
       ) : null}
       <div className="tdet__actions">
-        <button
-          type="submit"
-          className="flow-btn flow-btn-primary flow-btn-mini"
-          disabled={add.isPending}
-        >
+        <button type="submit" className="flow-btn flow-btn-primary" disabled={add.isPending}>
           {add.isPending ? "Adding…" : "Add field"}
         </button>
       </div>
@@ -1045,14 +1035,10 @@ export function RangesEditor({ field, onDone }) {
           + Add range
         </button>
         <span className="tdet__actions">
-          <button type="button" className="flow-btn flow-btn-ghost flow-btn-mini" onClick={onDone}>
+          <button type="button" className="flow-btn flow-btn-ghost" onClick={onDone}>
             Cancel
           </button>
-          <button
-            type="submit"
-            className="flow-btn flow-btn-primary flow-btn-mini"
-            disabled={save.isPending}
-          >
+          <button type="submit" className="flow-btn flow-btn-primary" disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save ranges"}
           </button>
         </span>

@@ -8,6 +8,7 @@ import {
   VISIT_SLOTS,
   VISIT_TYPES,
 } from "../../../../shared/crmVocab.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const ddmmyyyy = (day) => (day ? day.split("-").reverse().join("-") : "");
 
@@ -186,7 +187,7 @@ export default function VisitChangeDialog({ mode, visit, doctor, viewerId, onClo
           )}
           <label className="dfm__field">
             <span className="dfm__label">Notes</span>
-            <textarea
+            <TextArea
               className="rep__notes"
               rows={2}
               maxLength={4000}

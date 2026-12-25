@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import Ico from "../giniflow/Ico";
+import TextArea from "../ui/TextArea.jsx";
 
 const DECISIONS = {
   approved: {
@@ -36,7 +37,7 @@ export default function LabRequestDecision({ decision, onConfirm, onCancel }) {
       }}
     >
       <label htmlFor={id}>{text.label}</label>
-      <textarea
+      <TextArea
         id={id}
         rows={2}
         autoFocus

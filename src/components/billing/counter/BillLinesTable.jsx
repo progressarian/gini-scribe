@@ -21,6 +21,7 @@ import { ITEM_SEARCH_ID } from "./AddItems";
 import { discountNote } from "./ManualDiscountFields";
 import TeamNote from "../../giniflow/TeamNote";
 import CounterSelect, { CounterSelectField } from "./CounterSelect";
+import TextArea from "../../ui/TextArea.jsx";
 
 const LINE_DISCOUNT_KINDS = [
   { value: "percent", label: "%" },
@@ -727,7 +728,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
                     : "Why is this line being removed?"}{" "}
                 {reasonRequired ? "(required)" : "(optional)"}
               </span>
-              <textarea
+              <TextArea
                 className="bc-field__in"
                 rows={2}
                 value={reason}
@@ -763,7 +764,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
               </label>
               <label className="bc-field">
                 <span className="bc-field__lbl">Why is the price changing?</span>
-                <textarea
+                <TextArea
                   className="bc-field__in"
                   rows={2}
                   value={pricing.reason}

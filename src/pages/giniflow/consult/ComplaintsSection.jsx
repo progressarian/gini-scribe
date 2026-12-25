@@ -9,6 +9,7 @@ import {
   useSaveHistory,
   useVisitComplaints,
 } from "../../../queries/hooks/useGiniflowDoctor";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const TOP_SHOWN = 30;
 const NEW_SHOWN = 20;
@@ -139,7 +140,7 @@ export default function ComplaintsSection({
                 : " — not printed on the prescription"}
             </em>
           </label>
-          <textarea
+          <TextArea
             id={`cp-history-${visitId}`}
             className="cp-text"
             rows={3}

@@ -7,7 +7,11 @@ import "./ReportShareButtons.css";
 // Copy / WhatsApp the patient's private report link (/r/<token>). The team
 // sends the WhatsApp message themselves; the server only mints the link and a
 // ready-made message. The same link opens the My Gini app when installed.
-export default function ReportShareButtons({ documentId, className = "" }) {
+export default function ReportShareButtons({
+  documentId,
+  className = "",
+  label = "Share report with patient",
+}) {
   const [busy, setBusy] = useState(false);
 
   const fetchLink = async () => {
@@ -52,7 +56,7 @@ export default function ReportShareButtons({ documentId, className = "" }) {
 
   if (!documentId) return null;
   return (
-    <span className={`rsb ${className}`.trim()} role="group" aria-label="Share report with patient">
+    <span className={`rsb ${className}`.trim()} role="group" aria-label={label}>
       <button type="button" className="rsb__btn" onClick={copy} disabled={busy}>
         <Link2 size={14} aria-hidden="true" /> Copy link
       </button>

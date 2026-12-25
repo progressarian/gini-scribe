@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, History } from "lucide-react";
 import { useState } from "react";
 import FormField from "../../components/ui/FormField";
 import ConfirmModal from "../../components/ui/ConfirmModal";
@@ -9,15 +9,11 @@ import { requestErrorOf } from "../../components/billing/format";
 import { toast } from "../../stores/uiStore";
 import { useStockLocations } from "../../queries/hooks/usePharmacyBatches";
 import { useCreateTransfer, useTransfers } from "../../queries/hooks/usePharmacyDepartments";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import { SelectInput } from "../../components/pharmacy/Fields";
 import useUrlState, { asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const when = (value) =>
   new Date(value).toLocaleString("en-IN", {
@@ -83,9 +79,9 @@ function NewTransfer({ locations }) {
 
   return (
     <section className="flow-card" aria-labelledby="ptr-new-title">
-      <h2 id="ptr-new-title" className="flow-sec-title">
+      <CardTitle icon={ArrowLeftRight} id="ptr-new-title">
         Move stock
-      </h2>
+      </CardTitle>
       <div className="bill-form">
         <FormField label="From" required error={errors.from}>
           <SelectInput
@@ -182,9 +178,9 @@ function TransferList({ locations }) {
   return (
     <section className="flow-card" aria-labelledby="ptr-list-title">
       <div className="fset__cardhead">
-        <h2 id="ptr-list-title" className="flow-sec-title">
+        <CardTitle icon={History} id="ptr-list-title">
           Transfers
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
       </div>
       <div className="phs-filters">
@@ -206,18 +202,11 @@ function TransferList({ locations }) {
         />
       </div>
       {query.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load transfers. Please try again.</p>
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={query.refetch}>Unable to load transfers. Please try again.</ListFailed>
       ) : query.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading transfers…
-        </p>
+        <ListLoading>Loading transfers…</ListLoading>
       ) : !rows.length ? (
-        <p className="phs-empty">No stock has been moved yet.</p>
+        <ListEmpty>No stock has been moved yet.</ListEmpty>
       ) : (
         <>
           <div className="fset__scroll">
@@ -282,41 +271,25 @@ function TransferList({ locations }) {
 export default function PharmacyTransfersPage() {
   const locations = useStockLocations();
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Stock transfers</h1>
-          <p className="phs-sub">
-            Restock a department from the main pharmacy, or take unused stock back. Department stock
-            can only be used by that department.
-          </p>
-        </div>
-      </header>
+    <PharmacyShell
+      icon={ArrowLeftRight}
+      title="Stock transfers"
+      info="Restock a department, or take unused stock back"
+    >
       {locations.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load the locations. Please try again.</p>
-          <button
-            type="button"
-            className="flow-btn flow-btn-ghost"
-            onClick={() => locations.refetch()}
-          >
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={locations.refetch}>
+          Unable to load the locations. Please try again.
+        </ListFailed>
       ) : locations.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading…
-        </p>
+        <ListLoading>Loading…</ListLoading>
       ) : locations.data.length < 2 ? (
-        <p className="phs-empty">
-          Add a department on the Departments page before moving stock to it.
-        </p>
+        <ListEmpty>Add a department on the Departments page before moving stock to it.</ListEmpty>
       ) : (
         <>
           <NewTransfer locations={locations.data} />
           <TransferList locations={locations.data} />
         </>
       )}
-    </div>
+    </PharmacyShell>
   );
 }

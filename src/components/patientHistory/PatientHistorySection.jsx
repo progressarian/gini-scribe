@@ -7,6 +7,7 @@ import { draftFrom, isUnsavedHistory, rebaseDraft } from "../../lib/moHistoryDra
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { MO_HISTORY_MAX } from "../../../shared/moHistory.js";
 import "./PatientHistorySection.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const TITLE = "Patient history";
 
@@ -201,7 +202,7 @@ export default function PatientHistorySection({
           <label className="pat-history__label" htmlFor={inputId}>
             History — saving keeps the earlier version
           </label>
-          <textarea
+          <TextArea
             id={inputId}
             className={`${look.input} pat-history__input`}
             rows={6}

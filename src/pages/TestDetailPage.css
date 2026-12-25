@@ -20,13 +20,6 @@
 .fset.bill-ui .tdet__tabs {
   margin: 12px 0 16px;
 }
-.fset.bill-ui .tdet__caption {
-  margin: 0;
-  padding: 0 0 8px;
-  font-size: 12px;
-  color: var(--ui-muted);
-  text-align: left;
-}
 .fset.bill-ui .tdet__table td {
   vertical-align: top;
   font-size: 13px;
@@ -71,20 +64,6 @@
   background: #f1f5f9;
   border-radius: 6px;
 }
-.fset.bill-ui .tdet__facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 24px;
-  margin: 0;
-  font-size: 13.5px;
-}
-.fset.bill-ui .tdet__facts dt {
-  color: var(--ui-muted);
-}
-.fset.bill-ui .tdet__facts dd {
-  margin: 0;
-  color: var(--ui-ink);
-}
 .fset.bill-ui .tcat__name {
   color: var(--ui-ink);
   text-decoration: none;
@@ -93,19 +72,10 @@
   text-decoration: underline;
 }
 @media (max-width: 640px) {
-  .fset.bill-ui .tdet__facts {
+  .fset.bill-ui .tdet__fact {
     grid-template-columns: 1fr;
     gap: 2px;
   }
-  .fset.bill-ui .tdet__facts dd {
-    margin-bottom: 8px;
-  }
-}
-.fset.bill-ui .tdet__setup {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-  margin-top: 16px;
 }
 .fset.bill-ui .tdet__option,
 .fset.bill-ui .tdet__add,
@@ -150,27 +120,6 @@
   padding: 8px 0;
   border-top: 1px solid #eef2f6;
   font-size: 13px;
-}
-.fset.bill-ui .tdet__reportbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: var(--ui-ink2);
-}
-.fset.bill-ui .tdet__rowactions {
-  white-space: nowrap;
-}
-.fset.bill-ui .tdet__rowactions .flow-btn + .flow-btn {
-  margin-left: 4px;
-}
-.fset.bill-ui .tdet__icon {
-  padding-left: 6px;
-  padding-right: 6px;
-}
-.fset.bill-ui .tdet__editrow td {
-  background: #f8fafc;
 }
 .fset.bill-ui .tdet__grid {
   display: grid;
@@ -361,10 +310,10 @@
   cursor: pointer;
 }
 .fset.bill-ui .tdet__tabs .set__tab--on {
-  border-bottom-color: var(--ftl, #009e8c);
+  border-bottom-color: var(--gini);
 }
 .fset.bill-ui .tdet__tabs .set__tab:focus-visible {
-  outline: 2px solid var(--ui-ring, #009e8c);
+  outline: 2px solid var(--gini);
   outline-offset: -2px;
 }
 .fset.bill-ui .tdet__table td[data-label="Unit"] {
@@ -396,4 +345,199 @@
   grid-column: 2 / -1;
   font-size: 11.5px;
   color: var(--ui-muted);
+}
+.fset.bill-ui .tdet__head .flow-sec-title {
+  font-size: 20px;
+  line-height: 28px;
+}
+.fset.bill-ui .tdet__head {
+  flex-wrap: wrap;
+}
+.fset.bill-ui .tdet__tabs .set__tab--on {
+  color: var(--gini);
+}
+.fset.bill-ui .tdet__tabcount {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-muted);
+  background: #eef2f6;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.fset.bill-ui .set__tab--on .tdet__tabcount {
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.fset.bill-ui .tdet__scroll,
+.fset.bill-ui .tdet__editor .fset__scroll {
+  margin: 0;
+}
+.fset.bill-ui .tdet__reportbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.fset.bill-ui .tdet__reporttext {
+  display: grid;
+  min-width: 0;
+}
+.fset.bill-ui .tdet__reportname {
+  font-size: 14px;
+  color: var(--ui-ink2);
+}
+.fset.bill-ui .tdet__reportname strong {
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+.fset.bill-ui .tdet__name {
+  overflow-wrap: anywhere;
+}
+.fset.bill-ui .tdet__formularow {
+  margin-top: 4px;
+}
+.fset.bill-ui .tdet__formula {
+  display: inline-block;
+}
+.fset.bill-ui .tdet__table thead .tdet__acthead {
+  text-align: right;
+}
+.fset.bill-ui .tdet__rowactions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.fset.bill-ui .tdet__move {
+  display: inline-flex;
+  margin-right: 4px;
+}
+.fset.bill-ui .tdet__move .flow-btn:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.fset.bill-ui .tdet__move .flow-btn:last-child {
+  margin-left: -1px;
+  border-radius: 0 8px 8px 0;
+}
+.fset.bill-ui .tdet__icon {
+  min-width: 30px;
+  padding: 0 7px;
+}
+.fset.bill-ui .tdet__remove {
+  color: var(--ui-muted);
+}
+.fset.bill-ui .tdet__remove:hover:not(:disabled) {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.fset.bill-ui .tdet__table .tdet__openrow td,
+.fset.bill-ui .tdet__table .tdet__openrow:hover td,
+.fset.bill-ui .tdet__table .tdet__editrow > td,
+.fset.bill-ui .tdet__table .tdet__editrow:hover > td {
+  background: var(--gini-l);
+}
+.fset.bill-ui .tdet__table .tdet__openrow td {
+  border-bottom-color: transparent;
+}
+.fset.bill-ui .tdet__add {
+  gap: 12px;
+  background: var(--ui-soft);
+}
+.fset.bill-ui .tdet__history td[data-label="When"] {
+  white-space: nowrap;
+}
+.fset.bill-ui .tdet__facts {
+  margin: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+.fset.bill-ui .tdet__fact {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.fset.bill-ui .tdet__fact + .tdet__fact {
+  border-top: 1px solid var(--ui-line);
+}
+.fset.bill-ui .tdet__fact dt {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.fset.bill-ui .tdet__fact dd {
+  margin: 0;
+  color: var(--ui-ink);
+  overflow-wrap: anywhere;
+}
+.fset.bill-ui .tdet__setup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.fset.bill-ui .tdet__opthint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+.fset.bill-ui .tdet__option .tdet__input {
+  max-width: none;
+}
+.fset.bill-ui .tdet__optaction {
+  align-self: flex-start;
+  margin-top: auto;
+}
+@container (max-width: 700px) {
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr:not(.tdet__editrow) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td {
+    min-height: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td::before {
+    position: static;
+    display: block;
+    width: auto;
+    margin-bottom: 2px;
+  }
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td[data-label="#"],
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > .tdet__actcell::before {
+    display: none;
+  }
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td[data-label="Field"],
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td[data-label="Change"],
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > .tdet__actcell {
+    grid-column: 1 / -1;
+  }
+  .fset.bill-ui .bill-stack .tdet__table > tbody > tr > td[data-label="Field"]::before {
+    display: none;
+  }
+  .fset.bill-ui .bill-stack .tdet__table td[data-label="Reference ranges"] {
+    min-width: 0;
+  }
+  .fset.bill-ui .tdet__range > * {
+    white-space: normal;
+  }
+  .fset.bill-ui .tdet__rowactions {
+    justify-content: flex-start;
+  }
+  .fset.bill-ui .tdet__actions--split {
+    flex-wrap: wrap;
+  }
+  .fset.bill-ui .tdet__actions .flow-btn {
+    white-space: nowrap;
+  }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../../../services/api";
 import CustomCalendar from "../../ui/CustomCalendar";
+import TextArea from "../../ui/TextArea.jsx";
 
 function fmtDisplay(dateStr) {
   if (!dateStr) return "Select date";
@@ -122,7 +123,7 @@ function PasteBiomarkersModal({ patientId, onClose, onExtracted }) {
 
         <div className="mf">
           <label className="ml">Paste Clinical Text</label>
-          <textarea
+          <TextArea
             className="mi"
             style={{ minHeight: 220, resize: "vertical", fontFamily: "monospace", fontSize: 12 }}
             placeholder="Paste HealthRay clinical notes, diagnosis text, prescription, or lab values here…"

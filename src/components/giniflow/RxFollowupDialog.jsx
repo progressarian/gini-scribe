@@ -8,6 +8,8 @@ import "../../styles/flow.css";
 import "../../pages/billing/billing.css";
 import "../../pages/billing/billingUi.css";
 import "./cancelRequests.css";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const REMARK_MAX = 500;
 
@@ -73,7 +75,7 @@ export default function RxFollowupDialog({ patient, actions, onClose, onDone }) 
             <dt>Visit</dt>
             <dd>
               {patient.visitLabel}
-              {patient.doctorName ? ` · ${patient.doctorName}` : ""}
+              {patient.doctorName ? ` · ${doctorLabel(patient.doctorName)}` : ""}
             </dd>
             {patient.phone ? (
               <>
@@ -105,7 +107,7 @@ export default function RxFollowupDialog({ patient, actions, onClose, onDone }) 
 
           <div className="fset__field">
             <label htmlFor={remarkId}>Remark (required)</label>
-            <textarea
+            <TextArea
               id={remarkId}
               className="jb-assign"
               rows={3}

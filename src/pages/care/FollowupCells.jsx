@@ -8,6 +8,7 @@ import {
 } from "../../../shared/careFollowups.js";
 import Dropdown from "../../components/ui/Dropdown.jsx";
 import { callHref, dayText, phoneText } from "./followupText";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export function PhoneLink({ phone, title, tag }) {
   if (!phone)
@@ -54,7 +55,7 @@ export function StatusCell({ item }) {
       <StatusBadge status={item.status} />
       {item.booked ? (
         <div className="dreq__muted">
-          {item.booked.doctor} · {dayText(item.booked.day)}
+          {doctorLabel(item.booked.doctor)} · {dayText(item.booked.day)}
           {item.booked.slot ? ` ${item.booked.slot}` : ""}
         </div>
       ) : null}

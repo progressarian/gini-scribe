@@ -2,6 +2,7 @@ import { NotebookPen, Send } from "lucide-react";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { useRxText, useSaveRxText } from "../../../queries/hooks/useRxText";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const MAX_SHOWN = 8;
 
@@ -137,7 +138,7 @@ export default function RxTextSection({
           <label className="cp-lab" htmlFor={fieldId}>
             {label}
           </label>
-          <textarea
+          <TextArea
             id={fieldId}
             className="cp-text"
             rows={3}

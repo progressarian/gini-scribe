@@ -7,6 +7,7 @@ import BatchPickerDialog from "./BatchPickerDialog";
 import { packUnits, showDate } from "./format";
 import { requestErrorOf } from "../billing/format";
 import { batchKeys, useBatchStock } from "../../queries/hooks/usePharmacyBatches";
+import { ListEmpty } from "./ListStates";
 
 const describeStock = (m) =>
   [
@@ -171,7 +172,7 @@ export default function StockLinesEditor({ locationId, locationName, lines, onCh
           </table>
         </div>
       ) : (
-        <p className="phs-empty">No medicines yet. Search above to add the first one.</p>
+        <ListEmpty>No medicines yet. Search above to add the first one.</ListEmpty>
       )}
       {picking ? (
         <BatchPickerDialog

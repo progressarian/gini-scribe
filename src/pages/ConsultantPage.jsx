@@ -17,6 +17,7 @@ import AudioInput from "../components/AudioInput.jsx";
 import Err from "../components/Err.jsx";
 import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
 import { sa, ts } from "../config/constants.js";
+import TextArea from "../components/ui/TextArea.jsx";
 
 export default function ConsultantPage() {
   const navigate = useNavigate();
@@ -719,7 +720,7 @@ export default function ConsultantPage() {
           <div style={{ fontSize: 11, fontWeight: 700, color: "#6b21a8", marginBottom: 4 }}>
             📝 Paste prescription or notes — AI will structure it
           </div>
-          <textarea
+          <TextArea
             value={conPasteText}
             onChange={(e) => setConPasteText(e.target.value)}
             placeholder="Paste old prescription, handwritten notes, or type freely...&#10;&#10;Example:&#10;Tab Glycomet GP2 - morning before food&#10;Tab Telmisartan 40 - morning&#10;Tab Ecosprin 75 - after lunch&#10;Continue insulin Lantus 20U at night&#10;HbA1c target < 7%&#10;Follow up in 3 months with HbA1c, lipids"

@@ -3,6 +3,7 @@ import { AlertTriangle, Lock } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import Dropdown from "../ui/Dropdown.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export async function enrichAffected(affected, doctorId, doctor) {
   return Promise.all(
@@ -99,7 +100,7 @@ export default function ReassignModal({
         );
       } else if (stranded > 0) {
         toast(
-          `${moves.length} moved. ${stranded} patient(s) had no free doctor and are still booked with ${doctor?.name} — move them from Appointments.`,
+          `${moves.length} moved. ${stranded} patient(s) had no free doctor and are still booked with ${doctorLabel(doctor?.name)} — move them from Appointments.`,
           "warn",
         );
         onDone();
@@ -123,7 +124,9 @@ export default function ReassignModal({
         tabIndex={-1}
         ref={dialogRef}
       >
-        <h2 id="docmgmt-reassign-title">Reassign patients — {doctor?.name} unavailable</h2>
+        <h2 id="docmgmt-reassign-title">
+          Reassign patients — {doctorLabel(doctor?.name)} unavailable
+        </h2>
         <p className="docmgmt-hint">
           {movable.length} patient(s) need a new doctor. In-progress visits are locked.
         </p>
@@ -159,7 +162,7 @@ export default function ReassignModal({
                         { value: "", label: "— choose —" },
                         ...r.suggested_doctors.map((d) => ({
                           value: d.doctor_id,
-                          label: `${d.doctor_name}${d.free_capacity != null ? ` (${d.free_capacity} free)` : ""}`,
+                          label: `${doctorLabel(d.doctor_name)}${d.free_capacity != null ? ` (${d.free_capacity} free)` : ""}`,
                           badge: d.same_specialty ? "Same specialty" : undefined,
                         })),
                       ]}
@@ -190,7 +193,8 @@ export default function ReassignModal({
         {confirmClose ? (
           <div className="docmgmt-modal-actions" role="alert">
             <p className="docmgmt-warnline">
-              {unmoved} patient(s) will stay booked with {doctor?.name} while they are unavailable.
+              {unmoved} patient(s) will stay booked with {doctorLabel(doctor?.name)} while they are
+              unavailable.
               {saved} — move them later from Appointments.
             </p>
             <div className="spacer" />
@@ -223,7 +227,7 @@ export default function ReassignModal({
         {stranded > 0 && !confirmClose && (
           <p className="docmgmt-warnline">
             {stranded} patient(s) have no doctor free in their slot and will stay booked with{" "}
-            {doctor?.name}. Move them from Appointments after this.
+            {doctorLabel(doctor?.name)}. Move them from Appointments after this.
           </p>
         )}
         {!allPicked && pickable.length > 0 && !confirmClose && (

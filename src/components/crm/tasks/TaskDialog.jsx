@@ -5,6 +5,7 @@ import ConfirmModal from "../../ui/ConfirmModal.jsx";
 import { errorText } from "../import/importText.js";
 import { TASK_PRIORITIES } from "../../../../shared/crmVocab.js";
 import { istToday } from "../progress/progressText.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const EMPTY = { title: "", due_date: "", priority: "normal", note: "", owner_id: "" };
 
@@ -224,7 +225,7 @@ export default function TaskDialog({ open, canAssign, staff, onClose, onSaved })
             <label className="dfm__label" htmlFor="task-note">
               Note (optional)
             </label>
-            <textarea
+            <TextArea
               id="task-note"
               className="rep__notes"
               rows={2}

@@ -117,10 +117,17 @@ import {
   machineReportQuerySchema,
   giniflowOutsidePendingQuerySchema,
   giniflowOutsideRemoveSchema,
+  giniflowLabAttachmentRemoveSchema,
+  giniflowLabAttachmentReplaceSchema,
+  giniflowLabAttachmentSchema,
+  giniflowLabRouteSchema,
+  giniflowLabTargetSchema,
   giniflowMoQueueQuerySchema,
   giniflowPaymentSchemaChecked,
   giniflowCheckinSchema,
   giniflowLabResultsSchema,
+  labReportIssueSchema,
+  labReportQrStopSchema,
   giniflowJourneyStepSchema,
   giniflowStepStatusSchema,
   giniflowJourneyOrderSchema,
@@ -184,6 +191,13 @@ import {
 import { labelOutsourcedPayments } from "../services/giniflow/outsourcedLabels.js";
 import { countOutsidePending, listOutsidePending } from "../services/giniflow/outsidePending.js";
 import { removeOutsideEntry } from "../services/giniflow/outsideRemoval.js";
+import { markTestsSentOutside, switchLabRoute } from "../services/giniflow/labRoute.js";
+import {
+  addAttachment,
+  listAttachments,
+  removeAttachment,
+  replaceAttachment,
+} from "../services/giniflow/labAttachments.js";
 import {
   getPaymentQueue,
   clearPayment,
@@ -382,6 +396,7 @@ import {
 } from "../services/giniflow/homeCollectionLoad.js";
 import { machinesForStation } from "../../shared/machineStages.js";
 import { LAB_ROOMS } from "../../shared/labStages.js";
+import { LAB_SIDE } from "../../shared/labRoute.js";
 import { machineCaseListOnly } from "../../shared/manualFloor.js";
 import {
   suggestedRows,
@@ -401,6 +416,7 @@ import {
 import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
+import { issueLabReport, labReportState, stopLabReportQr } from "../services/lab/labReportIssue.js";
 import {
   GINIFLOW_LAUNCHER_CAPABILITY,
   hasCapability,
@@ -1816,6 +1832,8 @@ router.post(
   },
 );
 
+const mayCancelAny = (req) => hasCapability(req.doctor, CAP.GINIFLOW_TEST_CANCEL_ANY);
+
 const cancelRoute =
   (
     label,
@@ -1837,11 +1855,13 @@ const cancelRoute =
           stationLabel ??
           (source === "reception" ? "reception" : fromProcessingRoom ? "lab processing" : null),
         fromProcessingRoom,
+        cancelAny: mayCancelAny(req),
         actorId: req.doctor?.doctor_id ?? null,
         actorRole: req.doctor?.role || null,
       });
       for (const refund of result.refunds || []) {
         if (refund.status === "raised") announceRequest("created", refund.request_id);
+        if (refund.status === "approved") announceRequest("approved", refund.request_id);
       }
       res.json(result);
     } catch (e) {
@@ -2501,12 +2521,13 @@ const assertOwnsOrder = async (req, orderId) => {
 router.get("/giniflow/lab/:orderId/results", resultsGate, async (req, res) => {
   try {
     await assertOwnsOrder(req, req.params.orderId);
-    const [results, suggestions, patientValues] = await Promise.all([
+    const [results, suggestions, patientValues, report] = await Promise.all([
       getResults(req.params.orderId),
       suggestedRows(req.params.orderId),
       orderPatientValues(req.params.orderId),
+      labReportState({ orderId: req.params.orderId }),
     ]);
-    res.json({ results, suggestions, patientValues });
+    res.json({ results, suggestions, patientValues, report });
   } catch (e) {
     handleError(res, e, "Gini Flow lab results");
   }
@@ -2517,12 +2538,13 @@ router.get("/giniflow/lab/:orderId/results", resultsGate, async (req, res) => {
 // the `/giniflow/lab/:orderId/results` pattern above.
 router.get("/giniflow/lab/case/:caseNo/results", labGate, async (req, res) => {
   try {
-    const [results, suggestions, patientValues] = await Promise.all([
+    const [results, suggestions, patientValues, report] = await Promise.all([
       getCaseResults(req.params.caseNo),
       suggestedCaseRows(req.params.caseNo),
       casePatientValues(req.params.caseNo),
+      labReportState({ caseNo: req.params.caseNo }),
     ]);
-    res.json({ results, suggestions, patientValues });
+    res.json({ results, suggestions, patientValues, report });
   } catch (e) {
     handleError(res, e, "Gini Flow lab case results");
   }
@@ -2576,6 +2598,30 @@ router.get(
     return typedOrderReport(req.params.orderId);
   }),
 );
+
+const verifyGate = requireCapability(CAP.LAB_REPORT_VERIFY);
+
+for (const [path, targetOf] of [
+  ["/giniflow/lab/case/:caseNo/results", (req) => ({ caseNo: req.params.caseNo })],
+  ["/giniflow/lab/:orderId/results", (req) => ({ orderId: req.params.orderId })],
+]) {
+  router.post(`${path}/issue`, verifyGate, validate(labReportIssueSchema), async (req, res) => {
+    try {
+      const actorId = req.doctor?.doctor_id ?? null;
+      res.json(await issueLabReport(targetOf(req), { ...req.body, actorId }));
+    } catch (e) {
+      handleError(res, e, "Verify lab report");
+    }
+  });
+  router.post(`${path}/stop-qr`, verifyGate, validate(labReportQrStopSchema), async (req, res) => {
+    try {
+      const actorId = req.doctor?.doctor_id ?? null;
+      res.json(await stopLabReportQr(targetOf(req), { ...req.body, actorId }));
+    } catch (e) {
+      handleError(res, e, "Stop lab report QR");
+    }
+  });
+}
 
 router.get("/giniflow/lab/test-names", testNamesGate, async (req, res) => {
   try {
@@ -2669,6 +2715,127 @@ router.post(
       );
     } catch (e) {
       handleError(res, e, "Gini Flow outside report delete");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/lab/route",
+  requireCapability(CAP.GINIFLOW_LAB_ROUTE_SWITCH),
+  validate(giniflowLabRouteSchema),
+  async (req, res) => {
+    try {
+      res.json(await switchLabRoute({ ...req.body, actorId: req.doctor?.doctor_id ?? null }));
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab route switch");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/lab/:orderId/outside-sent",
+  labGate,
+  labBodyRoom,
+  async (req, res) => {
+    try {
+      if (!UUID_RE.test(req.params.orderId))
+        return res.status(400).json({ error: "Invalid order id" });
+      res.json(
+        await markTestsSentOutside(req.params.orderId, {
+          room: req.labRoom,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow tests sent outside");
+    }
+  },
+);
+
+const reportSidesAllowed = (doctor) => ({
+  [LAB_SIDE.OUTSIDE]: hasCapability(doctor, CAP.GINIFLOW_STATION_LAB),
+  [LAB_SIDE.INHOUSE]: hasCapability(doctor, CAP.GINIFLOW_STATION_LAB_PROCESS),
+});
+
+const attachmentTarget = (req, res, next) => {
+  const target = giniflowLabTargetSchema.safeParse(req.params);
+  if (!target.success) return res.status(400).json({ error: "Invalid lab order or case" });
+  req.labTarget = {
+    kind: target.data.kind,
+    ref: target.data.ref,
+    can: reportSidesAllowed(req.doctor),
+  };
+  next();
+};
+
+const ATTACHMENTS = "/giniflow/stations/lab/attachments/:kind/:ref";
+
+router.get(ATTACHMENTS, labGate, attachmentTarget, async (req, res) => {
+  try {
+    res.json(await listAttachments(req.labTarget));
+  } catch (e) {
+    handleError(res, e, "Gini Flow lab reports");
+  }
+});
+
+router.post(
+  ATTACHMENTS,
+  labGate,
+  attachmentTarget,
+  validate(giniflowLabAttachmentSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await addAttachment({
+          ...req.labTarget,
+          ...req.body,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab report add");
+    }
+  },
+);
+
+router.put(
+  `${ATTACHMENTS}/:docId`,
+  labGate,
+  attachmentTarget,
+  validate(giniflowLabAttachmentReplaceSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await replaceAttachment({
+          ...req.labTarget,
+          ...req.body,
+          docId: Number(req.params.docId),
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab report replace");
+    }
+  },
+);
+
+router.delete(
+  `${ATTACHMENTS}/:docId`,
+  labGate,
+  attachmentTarget,
+  validate(giniflowLabAttachmentRemoveSchema),
+  async (req, res) => {
+    try {
+      res.json(
+        await removeAttachment({
+          ...req.labTarget,
+          docId: Number(req.params.docId),
+          reason: req.body.reason,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Gini Flow lab report delete");
     }
   },
 );

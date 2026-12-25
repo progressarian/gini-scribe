@@ -1,4 +1,5 @@
 import { memo, useState, useRef } from "react";
+import TextArea from "../../ui/TextArea.jsx";
 
 const REPORT_TYPES = [
   { value: "lab_report", label: "🩸 Blood Test (HbA1c, Lipids, TFT, KFT)" },
@@ -89,7 +90,7 @@ const UploadReportModal = memo(function UploadReportModal({ onClose, onSubmit })
         </div>
         <div className="mf">
           <label className="ml">Notes (optional)</label>
-          <textarea
+          <TextArea
             className="mta"
             style={{ minHeight: 50 }}
             value={form.notes}

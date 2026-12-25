@@ -8,13 +8,14 @@ import TimePicker from "../ui/TimePicker";
 import Field from "./Field";
 import PatientField, { patientLine } from "./PatientField";
 import { VISIT_TYPES, isOtherPerson } from "./visitForm";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const PRESCRIBERS = ["consultant", "mo", "rx_mo"];
 
 const doctorOptions = (doctors, chosenId) =>
   doctors
     .filter((d) => PRESCRIBERS.includes(String(d.role).toLowerCase()) || d.id === chosenId)
-    .map((d) => ({ value: d.id, label: d.name }));
+    .map((d) => ({ value: d.id, label: doctorLabel(d.name) }));
 
 export default function VisitHeader({ form, set, result, context, problems, onClose }) {
   const doctors = useDoctorChoices();
@@ -94,8 +95,8 @@ export default function VisitHeader({ form, set, result, context, problems, onCl
       {existing ? (
         <p className="bc-err" role="alert">
           {form.patient.name} already has a visit on {fmtDate(form.visit_date)}
-          {existing.doctor_name ? ` with ${existing.doctor_name}` : ""}. A second visit can't be
-          added for the same day, so check the patient and date.
+          {existing.doctor_name ? ` with ${doctorLabel(existing.doctor_name)}` : ""}. A second visit
+          can't be added for the same day, so check the patient and date.
         </p>
       ) : null}
       {newerDate ? (

@@ -3,6 +3,7 @@ import { MED_GROUPS, DIABETES_CLASSES } from "../../../config/drugDatabase";
 import { WHEN_TO_TAKE_PILLS, toWhenToTakeArray } from "../../../config/medicationTimings";
 import DoseTimesField, { cleanTimes, fitTimes, timesOfItem } from "../../giniflow/DoseTimesField";
 import { slotsForPills } from "../../../../shared/giniflowMedTiming.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const TIMINGS = WHEN_TO_TAKE_PILLS;
 
@@ -578,7 +579,7 @@ const EditMedicationModal = memo(function EditMedicationModal({
 
         <div className="mf">
           <label className="ml">Reason for change</label>
-          <textarea
+          <TextArea
             className="mta"
             style={{ minHeight: 50 }}
             placeholder="Why is this being changed?"

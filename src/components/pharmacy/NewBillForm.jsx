@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { UserPlus, Search } from "lucide-react";
+import { Search, UserPlus, UserRound } from "lucide-react";
 import FormField from "../ui/FormField";
 import { digitsTyped, requestErrorOf } from "../billing/format";
 import { toast } from "../../stores/uiStore";
@@ -15,6 +15,8 @@ import {
   SALE_TYPE_LABEL,
   WALKIN_REGISTRATION_SOURCE,
 } from "../../../shared/pharmacyVocab";
+import CardTitle from "./CardTitle";
+import InfoTip from "../ui/InfoTip";
 
 const SALE_TYPE_HINT = {
   opd: "GST is added on top of the sale rate",
@@ -155,19 +157,26 @@ export default function NewBillForm({ onCreated, onCancel }) {
       onSubmit={submit}
       noValidate
     >
-      <h2 id={titleId} className="flow-sec-title">
-        Patient and sale type
-      </h2>
-      <p className="phs-meta phb-newbill__keys">
-        Type to search, ↓ to move into the results, ↑/↓ to choose, Enter to start the bill.
-      </p>
+      <div className="fset__cardhead">
+        <CardTitle
+          icon={UserRound}
+          id={titleId}
+          info="Type to search, ↓ to move into the results, ↑/↓ to choose, Enter to start the bill."
+        >
+          Patient and sale type
+        </CardTitle>
+      </div>
       {walkinMode ? (
         <fieldset className="phb-section">
-          <legend>Walk-in customer</legend>
-          <p className="phs-meta phb-section__intro">
-            Gets a file number automatically. When they book an appointment with the same mobile
-            number, the hospital record takes it over.
-          </p>
+          <legend>
+            <span className="info-tip-row">
+              Walk-in customer
+              <InfoTip label="walk-ins">
+                Gets a file number automatically. When they book an appointment with the same mobile
+                number, the hospital record takes it over.
+              </InfoTip>
+            </span>
+          </legend>
           <div className="bill-form">
             <FormField label="Name" required error={errors.name}>
               <input
@@ -226,7 +235,7 @@ export default function NewBillForm({ onCreated, onCancel }) {
           <legend>Patient</legend>
           <FormField
             label="Find patient"
-            hint="Search by name, file number or mobile number"
+            info="Search by name, file number or mobile number"
             error={errors.patient}
           >
             <input
@@ -319,7 +328,18 @@ export default function NewBillForm({ onCreated, onCancel }) {
       )}
 
       <fieldset className="phb-section">
-        <legend>Sale type</legend>
+        <legend>
+          <span className="info-tip-row">
+            Sale type
+            <InfoTip label="GST by sale type">
+              {COUNTER_SALE_TYPES.map((type) => (
+                <p key={type} className="phb-saletype-info">
+                  <strong>{SALE_TYPE_LABEL[type]}</strong>: {SALE_TYPE_HINT[type]}
+                </p>
+              ))}
+            </InfoTip>
+          </span>
+        </legend>
         <div className="phb-saletypes" role="radiogroup" aria-label="Sale type">
           {COUNTER_SALE_TYPES.map((type) => (
             <label key={type} className={`phb-saletype${saleType === type ? " is-on" : ""}`}>
@@ -333,7 +353,7 @@ export default function NewBillForm({ onCreated, onCancel }) {
               />
               <span>
                 <span className="phb-patient__name">{SALE_TYPE_LABEL[type]}</span>
-                <span className="phs-meta">{SALE_TYPE_HINT[type]}</span>
+                <span className="sr-only">{SALE_TYPE_HINT[type]}</span>
               </span>
             </label>
           ))}
@@ -351,7 +371,7 @@ export default function NewBillForm({ onCreated, onCancel }) {
           ) : null}
           <FormField
             label="Prescribed by"
-            hint="Needed when a Schedule H1 medicine is sold"
+            info="Needed when a Schedule H1 medicine is sold"
             className="phb-section__wide"
           >
             <input

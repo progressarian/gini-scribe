@@ -13,6 +13,7 @@ import {
   AUDIT_STATUSES,
   TIME_TEXT,
 } from "../../shared/billingAudit.js";
+import { SHEET_VISIT_TYPES } from "../../shared/patientSheet.js";
 import {
   CONSULTATION_ITEM_VISIT_TYPES,
   FOLLOW_UP_WINDOW_MAX_DAYS,
@@ -1858,7 +1859,26 @@ export const billingAuditItemsQuerySchema = z.strictObject({
   sort: choiceOf(AUDIT_ITEM_SORTS),
 });
 
+export const billingPatientSheetQuerySchema = billingAuditBillsQuerySchema
+  .pick({
+    q: true,
+    from: true,
+    to: true,
+    from_time: true,
+    to_time: true,
+    category: true,
+    sub_category: true,
+    consultant: true,
+    payment: true,
+    mode: true,
+    sort: true,
+    page: true,
+    page_size: true,
+  })
+  .extend({ visit_type: choiceOf(SHEET_VISIT_TYPES) });
+
 export const BILLING_AUDIT_LABELS = {
+  visit_type: "Visit type",
   q: "Search",
   item: "Item",
   from: "Start date",

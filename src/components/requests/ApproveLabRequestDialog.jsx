@@ -14,6 +14,7 @@ import { addressOf, longDate, refreshLabAppRequests } from "./labAppRequestShare
 import "../../pages/DoctorManagementPage.css";
 import "./DateChangeRequests.css";
 import "./ApproveLabRequestDialog.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const istToday = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -136,7 +137,7 @@ export default function ApproveLabRequestDialog({ request, onClose }) {
             <span className="alr__label">
               Note for the patient <span className="alr__hint">(optional)</span>
             </span>
-            <textarea
+            <TextArea
               rows={2}
               maxLength={300}
               value={form.note}

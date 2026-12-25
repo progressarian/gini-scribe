@@ -1,19 +1,16 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, ReceiptText, SearchX } from "lucide-react";
 import { inr, showDate } from "../../components/pharmacy/format";
 import Pagination from "../../components/ui/Pagination";
 import { BillStatus } from "./PharmacyBillEditorPage";
 import { useBillList } from "../../queries/hooks/usePharmacyBills";
 import { SALE_TYPE_LABEL } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import PillGroup from "../../components/pharmacy/Pills";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const STATUSES = [
   { key: "all", label: "All" },
@@ -38,45 +35,37 @@ export default function PharmacyBillsPage() {
   const total = list.data?.total ?? 0;
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Pharmacy bills</h1>
-          <p className="phs-sub">
-            Bill OPD, IPD and walk-in customers from the main pharmacy stock. Stock is taken when a
-            bill is finalised.
-          </p>
-        </div>
-        <div className="phs-head__acts">
+    <PharmacyShell
+      icon={ReceiptText}
+      title="Pharmacy bills"
+      info="OPD, IPD and walk-in sales from the main pharmacy stock"
+      actions={
+        <>
           <button
             type="button"
-            className="flow-btn flow-btn-primary phs-upload"
+            className="station-bar-btn station-bar-btn--primary"
             onClick={() => navigate("/pharmacy/billing/new")}
           >
             <Plus size={15} aria-hidden="true" />
             New bill
           </button>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <section className="flow-card" aria-labelledby="phb-list-title">
         <div className="fset__cardhead">
-          <h2 id="phb-list-title" className="flow-sec-title">
+          <CardTitle icon={ReceiptText} id="phb-list-title">
             Bills
-          </h2>
+          </CardTitle>
           <span className="fset__count">{total}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="phb-search">
-            Search pharmacy bills
-          </label>
-          <input
-            id="phb-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search pharmacy bills"
             placeholder="Search by bill number, patient, file number or IPD number"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter bills by status"
@@ -90,40 +79,28 @@ export default function PharmacyBillsPage() {
         </div>
 
         {list.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load pharmacy bills. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={list.refetch}>
+            Unable to load pharmacy bills. Please try again.
+          </ListFailed>
         ) : list.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading pharmacy bills…
-          </p>
+          <ListLoading>Loading pharmacy bills…</ListLoading>
         ) : !rows.length ? (
-          <div className="phs-empty">
-            {q || status !== "all" ? (
-              <>
-                <p>No bills match the current filters.</p>
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-ghost"
-                  onClick={() => {
-                    setSearch("");
-                    setStatus("all");
-                  }}
-                >
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <p>No pharmacy bills yet. Start one with New bill.</p>
-            )}
-          </div>
+          q || status !== "all" ? (
+            <ListEmpty
+              icon={SearchX}
+              action={{
+                label: "Clear filters",
+                onClick: () => {
+                  setSearch("");
+                  setStatus("all");
+                },
+              }}
+            >
+              No bills match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty>No pharmacy bills yet. Start one with New bill.</ListEmpty>
+          )
         ) : (
           <>
             <div className="fset__scroll">
@@ -189,6 +166,6 @@ export default function PharmacyBillsPage() {
           </>
         )}
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

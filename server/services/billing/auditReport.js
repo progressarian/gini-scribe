@@ -28,6 +28,7 @@ import { DUE_MONEY, DUE_OUTSTANDING } from "./dues.js";
 import { generateBillPdf } from "./billPdf.js";
 import { MONEY_COLUMN, MONEY_COLUMNS } from "./dashboard.js";
 import { httpError } from "./transaction.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE_MAX = 40;
@@ -134,7 +135,7 @@ export function cleanAuditItemFilters(input = {}) {
   };
 }
 
-function cleanPaging(input = {}) {
+export function cleanPaging(input = {}) {
   const page = (given(input.page) && wholeNumber(input.page, "Page", { min: 1 })) || 1;
   const size = given(input.page_size)
     ? wholeNumber(input.page_size, "Rows per page", { min: 1 })
@@ -352,7 +353,7 @@ const ROW_BILL_NO = (pick) => `COALESCE(
     (SELECT ${pick}(j->>'bill_no') FROM json_array_elements(bill_list) j WHERE j->>'document' = 'invoice'),
     (SELECT ${pick}(j->>'bill_no') FROM json_array_elements(bill_list) j))`;
 
-const BILL_SORT = {
+export const BILL_SORT = {
   newest: "sort_at DESC, row_key",
   oldest: "sort_first, row_key",
   payable: "primary_amount DESC NULLS LAST, sort_at DESC, row_key",
@@ -361,11 +362,11 @@ const BILL_SORT = {
   bill_no_desc: `${ROW_BILL_NO("MAX")} DESC NULLS LAST, sort_at DESC, row_key`,
 };
 
-function billQuery(f) {
+export function billQuery(f, { bills = [], days = () => [] } = {}) {
   const { params, bind } = binder();
-  const range = rangeSql(f, bind);
+  const range = [...rangeSql(f, bind), ...bills];
   const scribe = scribeFilterSql(f, bind);
-  const where = billFilterSql(f, bind);
+  const where = [billFilterSql(f, bind), ...days(bind)].join(" AND ");
   const scribeWhere = scribe.length ? scribe.join(" AND ") : "TRUE";
   return {
     base: `SELECT * FROM (${AUDIT_ROWS_SQL(range, scribeWhere)}) audit WHERE ${where}`,
@@ -420,7 +421,7 @@ export function shapeAuditBill(row) {
       phone: row.phone,
       address: row.address,
     },
-    consultant: row.doctor_name,
+    consultant: doctorLabel(row.doctor_name),
     referred_by: row.referred_by,
     created_by: row.created_by_name,
     finalised_by: row.finalised_by_name,
@@ -501,7 +502,7 @@ const shapeModes = (rows) =>
 
 const AUDIT_BILL_IDS = `SELECT (j->>'id')::uuid FROM audit CROSS JOIN LATERAL json_array_elements(audit.bill_list) j`;
 
-async function billPage(db, q, sort, { limit, offset = 0 }) {
+export async function billPage(db, q, sort, { limit, offset = 0 }) {
   const sql = `WITH audit AS MATERIALIZED (${q.base}),
     page AS (SELECT * FROM audit ORDER BY ${sort} LIMIT ${q.bind(limit)} OFFSET ${q.bind(offset)})
     SELECT (SELECT row_to_json(t) FROM (SELECT ${BILL_TOTALS_SQL} FROM audit) t) AS totals,
@@ -517,7 +518,7 @@ async function billPage(db, q, sort, { limit, offset = 0 }) {
 const OPTIONS_TTL_MS = 60 * 1000;
 let optionsCache = { at: 0, value: null };
 
-async function optionsOf(db) {
+export async function optionsOf(db) {
   if (db !== pool) return loadOptions(db);
   if (optionsCache.value && Date.now() - optionsCache.at < OPTIONS_TTL_MS) {
     return optionsCache.value;
@@ -558,7 +559,7 @@ async function loadOptions(db) {
       .map((r) => ({ value: r.code, label: r.label, parent: r.parent_code })),
     groups: groups.rows.map((r) => ({ value: r.code, label: r.name })),
     subgroups: subgroups.rows.map((r) => ({ value: r.code, label: r.name, parent: r.group_code })),
-    doctors: doctors.rows.map((r) => ({ value: String(r.id), label: r.name })),
+    doctors: doctors.rows.map((r) => ({ value: String(r.id), label: doctorLabel(r.name) })),
     staff: staff.rows.map((r) => ({ value: String(r.id), label: r.name })),
   };
 }
@@ -664,7 +665,7 @@ export function shapeAuditItem(row) {
     subgroup_name: row.subgroup_name,
     kind: row.kind,
     source: row.source,
-    doctor: row.doctor_name,
+    doctor: doctorLabel(row.doctor_name),
     quantity: Number(row.quantity),
     amounts: {
       rate: money(row.rate),
@@ -845,7 +846,7 @@ function percentText(discount, total) {
 
 const sheetMoney = (source, keys) => Object.fromEntries(keys.map((k) => [k, rupees(source[k])]));
 
-async function workbookOf(sheetName, columns, rows) {
+export async function workbookOf(sheetName, columns, rows) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Gini Scribe";
   const ws = workbook.addWorksheet(sheetName, { views: [{ state: "frozen", ySplit: 1 }] });
@@ -855,7 +856,7 @@ async function workbookOf(sheetName, columns, rows) {
   return { ws, workbook };
 }
 
-const tooMany = (count, noun) =>
+export const tooMany = (count, noun) =>
   httpError(
     409,
     `The report has ${count} ${noun}, more than the ${AUDIT_EXPORT_MAX} a file can hold — narrow the filters`,

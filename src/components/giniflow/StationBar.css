@@ -154,3 +154,7 @@
     white-space: normal;
   }
 }
+.gf .station-bar-text .info-tip {
+  align-self: center;
+  margin: -4px 0 -4px -6px;
+}

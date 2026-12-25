@@ -3,6 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api, { API_URL } from "../../services/api";
 import { pollInterval } from "./giniflowPolling";
 
+const base64Of = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("Could not read that file"));
+    reader.readAsDataURL(file);
+  });
+
 export function useLabQueue(date, q = "", group = "all", room = null) {
   const search = q.trim().length >= 2 ? q.trim() : "";
   return useQuery({
@@ -71,6 +79,98 @@ export function useRemoveOutsideEntry() {
   });
 }
 
+const refreshGiniflow = (queryClient) => queryClient.invalidateQueries({ queryKey: ["giniflow"] });
+
+export function useSwitchLabRoute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body) =>
+      (await api.post("/api/giniflow/stations/lab/route", body, { silentError: true })).data,
+    onSuccess: () => refreshGiniflow(queryClient),
+  });
+}
+
+export function useMarkOrderSentOutside() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ orderId }) =>
+      (await api.post(`/api/giniflow/stations/lab/${orderId}/outside-sent`, {})).data,
+    onSuccess: () => refreshGiniflow(queryClient),
+  });
+}
+
+const attachmentsPath = ({ kind, ref }) =>
+  `/api/giniflow/stations/lab/attachments/${kind}/${encodeURIComponent(ref)}`;
+
+export function useLabAttachments({ kind, ref }) {
+  return useQuery({
+    queryKey: ["giniflow", "lab", "attachments", kind, ref],
+    queryFn: async () =>
+      (await api.get(attachmentsPath({ kind, ref }), { silentError: true })).data,
+  });
+}
+
+export function useAddLabAttachments() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ kind, ref, side, files, onProgress }) => {
+      const failed = [];
+      for (const [index, file] of files.entries()) {
+        onProgress?.(index + 1);
+        try {
+          await api.post(
+            attachmentsPath({ kind, ref }),
+            {
+              side,
+              base64: await base64Of(file),
+              fileName: file.name,
+              mediaType: file.type || "application/pdf",
+            },
+            { silentError: true },
+          );
+        } catch (e) {
+          failed.push({ file, message: e?.response?.data?.error || "Upload failed" });
+        }
+      }
+      return { added: files.length - failed.length, failed };
+    },
+    onSettled: () => refreshGiniflow(queryClient),
+  });
+}
+
+export function useReplaceLabAttachment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ kind, ref, docId, file }) =>
+      (
+        await api.put(
+          `${attachmentsPath({ kind, ref })}/${docId}`,
+          {
+            base64: await base64Of(file),
+            fileName: file.name,
+            mediaType: file.type || "application/pdf",
+          },
+          { silentError: true },
+        )
+      ).data,
+    onSettled: () => refreshGiniflow(queryClient),
+  });
+}
+
+export function useRemoveLabAttachment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ kind, ref, docId, reason }) =>
+      (
+        await api.delete(`${attachmentsPath({ kind, ref })}/${docId}`, {
+          data: { reason },
+          silentError: true,
+        })
+      ).data,
+    onSettled: () => refreshGiniflow(queryClient),
+  });
+}
+
 // Uploading is one call: the file is stored and the order advanced together, so
 // a report can never sit in storage with the MO still waiting.
 export function useUploadReport() {
@@ -83,12 +183,7 @@ export function useUploadReport() {
       outside = false,
       replace = false,
     }) => {
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(new Error("Could not read that file"));
-        reader.readAsDataURL(file);
-      });
+      const base64 = await base64Of(file);
       return (
         await api.post(
           `/api/giniflow/stations/lab/${orderId}/${outside ? "outside-report" : "report"}`,
@@ -157,6 +252,20 @@ export function useSaveLabResults() {
     },
   });
 }
+
+function useLabReportAction(action) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ orderId, caseNo, ...body }) =>
+      (await api.post(`${resultsPath({ orderId, caseNo })}/${action}`, body, { silentError: true }))
+        .data,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] }),
+  });
+}
+
+export const useIssueLabReport = () => useLabReportAction("issue");
+
+export const useStopLabReportQr = () => useLabReportAction("stop-qr");
 
 export function useFinishWithoutRest() {
   const queryClient = useQueryClient();
@@ -280,12 +389,7 @@ export function useUploadLabCaseReport() {
       outside = false,
       replace = false,
     }) => {
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(new Error("Could not read that file"));
-        reader.readAsDataURL(file);
-      });
+      const base64 = await base64Of(file);
       return (
         await api.post(
           `/api/giniflow/stations/lab/case/${caseNo}/${outside ? "outside-report" : "report"}`,
@@ -305,34 +409,6 @@ export function useUploadLabCaseReport() {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "mo"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor"] });
-    },
-  });
-}
-
-export function useRemoveLabReport() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ orderId }) =>
-      (await api.delete(`/api/giniflow/stations/lab/${orderId}/report`)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "mo"] });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor"] });
-    },
-  });
-}
-
-// Taking a report back off a case, while the case is still open.
-export function useDeleteLabCaseReport() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ caseNo }) =>
-      (await api.delete(`/api/giniflow/stations/lab/case/${encodeURIComponent(caseNo)}/report`))
-        .data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
     },
   });
 }

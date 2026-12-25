@@ -31,6 +31,7 @@ import {
 import { ALLERGY_OPTIONS } from "../../../shared/giniflowAllergy";
 import { fmtDate } from "./helpers";
 import "./VisitNewPatientWorkup.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const SAVE_DELAY_MS = 700;
 
@@ -251,7 +252,7 @@ function HistoryFields({ history, onChange, allergy, onAllergyChange }) {
           <label className={ui.label} htmlFor={`${baseId}-${f.id}`}>
             {f.label}
           </label>
-          <textarea
+          <TextArea
             id={`${baseId}-${f.id}`}
             className={`${ui.text} npw-text`}
             rows={2}

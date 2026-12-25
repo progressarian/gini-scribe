@@ -9,6 +9,7 @@ import DiscountItemPicker from "./DiscountItemPicker";
 import Dropdown from "../ui/Dropdown";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
+import TextArea from "../ui/TextArea.jsx";
 
 export const PLAN_LABEL = {
   group: "Group",
@@ -245,7 +246,7 @@ export default function AppServiceOptionForm({ service, option, parentId, groups
       ) : null}
 
       <AppField id={`${id}-desc`} label="Details (optional)" wide>
-        <textarea
+        <TextArea
           id={`${id}-desc`}
           className="jb-assign"
           maxLength={300}

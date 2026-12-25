@@ -1,3 +1,5 @@
+import { doctorLabel } from "../../../../shared/labOnly.js";
+
 export const balanceOf = (bill) =>
   bill.credits ? bill.credits.balance : Math.max(0, bill.totals.payable - bill.totals.paid);
 
@@ -21,7 +23,7 @@ export function finaliseBlockers(bill, { schemes = [], needsCategory = false } =
   for (const line of bill.lines) {
     if (line.removed_doctor) {
       blockers.push(
-        `${line.removed_doctor.name} was removed; remove ${line.bill_name} from this bill first.`,
+        `${doctorLabel(line.removed_doctor.name)} was removed; remove ${line.bill_name} from this bill first.`,
       );
     }
   }

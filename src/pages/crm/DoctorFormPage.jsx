@@ -6,6 +6,7 @@ import { errorText } from "../../components/crm/import/importText.js";
 import { DOCTOR_PRIORITIES, specialtyFromList } from "../../../shared/crmVocab.js";
 import { isValidMobile, toEntryDigits } from "../../../shared/phone.js";
 import { DOCTOR_REQUIRED_MESSAGES, doctorFieldError } from "../../../shared/crmDoctorRules.js";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const OTHER = "__other";
 const REQUIRED_KEYS = ["full_name", "specialty", "mobile", "area"];
@@ -550,7 +551,7 @@ export default function DoctorFormPage() {
             )}
           <label className="dfm__field dfm__wide">
             <span className="dfm__label">Notes</span>
-            <textarea
+            <TextArea
               className="rep__notes"
               rows={3}
               maxLength={2000}

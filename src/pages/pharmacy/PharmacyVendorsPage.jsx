@@ -1,3 +1,4 @@
+import { Factory } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import MasterListPage from "../../components/pharmacy/MasterListPage";
@@ -71,6 +72,7 @@ export default function PharmacyVendorsPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   return (
     <MasterListPage
+      icon={Factory}
       title="Vendors"
       subtitle="Suppliers the pharmacy buys stock from."
       noun="vendor"

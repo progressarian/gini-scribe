@@ -27,6 +27,11 @@
   --tone: var(--grn);
   --tone-l: var(--grn-l);
 }
+.lab-room [data-tone="refused"],
+.lab-room [data-tone="cancelled"] {
+  --tone: var(--red);
+  --tone-l: var(--red-l);
+}
 .lab-sr {
   position: absolute;
   width: 1px;
@@ -449,6 +454,42 @@
 .gf .lab-pt__wait.late .pc-time {
   color: var(--amb);
 }
+.lab-pt__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.lab-pt__acts:empty {
+  display: none;
+}
+.lab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.lab-toolbar .sbox {
+  flex: 0 1 360px;
+  min-width: 220px;
+}
+.lab-toolbar .sbox__input {
+  width: 100%;
+}
+.lab-toolbar .sd-filter {
+  min-width: 230px;
+}
+.lab-toolbar__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink3);
+}
+.lab-pt__reason {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
 .lab-pt__go {
   align-self: center;
   color: var(--ink3);
@@ -710,12 +751,13 @@
 }
 .lab-sec-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
 }
 .gf .lab-sec-head .dp-sec-title {
-  margin: 0;
+  margin: 0 auto 0 0;
 }
 .lab-no {
   display: inline-flex;
@@ -890,6 +932,13 @@
   }
   .gf .lab-pt .pc-r .st-btn {
     min-height: 40px;
+  }
+  .lab-pt__acts {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .lab-toolbar .sbox {
+    flex: 1 1 100%;
   }
   .lab-stage__detail {
     display: none;

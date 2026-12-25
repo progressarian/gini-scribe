@@ -1,3 +1,4 @@
+import { Pill as MedicineIcon } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { MEDICINE_TYPES } from "../../../shared/medicineTypes";
@@ -126,6 +127,7 @@ export default function PharmacyMedicinesPage() {
 
   return (
     <MasterListPage
+      icon={MedicineIcon}
       title="Medicines"
       subtitle="The pharmacy's medicine list: pack, tax, price and stock levels."
       noun="medicine"

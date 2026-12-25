@@ -14,6 +14,7 @@ import MembershipCardEdit from "./MembershipCardEdit";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions";
 import { CounterSelectField } from "./CounterSelect";
+import TextArea from "../../ui/TextArea.jsx";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 const STATUS_BADGE = { active: "b-grn", exhausted: "b-amb", cancelled: "b-red" };
@@ -222,7 +223,7 @@ function UsesTable({ card }) {
                 ? `Why? The card goes from ${card.consult_left} to ${card.consult_left + 1} consultations left.`
                 : `Why? The card goes from ${card.dietitian_left} to ${card.dietitian_left + 1} dietitian visits left.`}
             </span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               value={reason}

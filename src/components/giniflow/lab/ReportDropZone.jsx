@@ -3,20 +3,33 @@ import { FileUp } from "lucide-react";
 import Ico from "../Ico";
 import { REPORT_FILES } from "../../../../shared/reportFiles";
 
-export default function ReportDropZone({ busy, onFile, children }) {
+export default function ReportDropZone({
+  busy,
+  onFile,
+  onFiles,
+  label = "Tap or drop the lab report here",
+  inputLabel = "Lab report file",
+  children,
+}) {
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
-  const take = (file) => file && onFile(file);
+  const take = (list) => {
+    const files = [...(list || [])];
+    if (!files.length) return;
+    if (onFiles) onFiles(files);
+    else onFile(files[0]);
+  };
   return (
     <>
       <input
         ref={input}
         type="file"
         accept={REPORT_FILES}
-        aria-label="Lab report file"
+        aria-label={inputLabel}
+        multiple={!!onFiles}
         hidden
         onChange={(e) => {
-          take(e.target.files?.[0]);
+          take(e.target.files);
           e.target.value = "";
         }}
       />
@@ -33,14 +46,14 @@ export default function ReportDropZone({ busy, onFile, children }) {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          if (!busy) take(e.dataTransfer.files?.[0]);
+          if (!busy) take(e.dataTransfer.files);
         }}
       >
         <span className="ua-ico">
           <Ico as={FileUp} size={22} />
         </span>
         <span className="lab-drop__text">
-          <span className="ua-t">{busy ? "Uploading…" : "Tap or drop the lab report here"}</span>
+          <span className="ua-t">{busy ? "Uploading…" : label}</span>
           <span className="ua-s">PDF · DOCX · JPG · PNG accepted · Max 5MB</span>
         </span>
       </button>

@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { FileText, PackagePlus, Pill } from "lucide-react";
 import { requestErrorOf } from "../../components/billing/format";
 import FormField from "../../components/ui/FormField";
 import ConfirmModal from "../../components/ui/ConfirmModal";
@@ -36,12 +36,10 @@ import {
   useSubmitPurchase,
 } from "../../queries/hooks/usePharmacyPurchases";
 import { purchaseTotals, receivedUnits, toRupees } from "../../../shared/pharmacyMoney";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 const num = (v) => (v === "" || v === null || v === undefined ? "" : String(Number(v)));
@@ -338,9 +336,9 @@ function DraftReceipt({ purchase: loaded }) {
       ) : null}
       {!opening ? (
         <section className="flow-card" aria-labelledby="pur-invoice-title">
-          <h2 id="pur-invoice-title" className="flow-sec-title">
+          <CardTitle icon={FileText} id="pur-invoice-title">
             Vendor invoice
-          </h2>
+          </CardTitle>
           <div className="bill-form">
             <FormField label="Vendor" required error={errors.vendor_id} className="phv-span2">
               <SelectInput
@@ -362,7 +360,7 @@ function DraftReceipt({ purchase: loaded }) {
             <FormField
               label="Vendor GST number"
               error={errors.vendor_gstin}
-              hint="As printed on the vendor's bill."
+              info="As printed on the vendor's bill."
             >
               <input
                 className="jb-assign"
@@ -392,24 +390,19 @@ function DraftReceipt({ purchase: loaded }) {
             </FormField>
           </div>
         </section>
-      ) : (
-        <p className="phm-review-note" role="note">
-          Opening stock records what is already on the shelf when the pharmacy starts using Scribe.
-          Enter each batch with its expiry, MRP, sale rate and rack.
-        </p>
-      )}
+      ) : null}
 
       <section className="flow-card" aria-labelledby="pur-lines-title">
         <div className="fset__cardhead">
-          <h2 id="pur-lines-title" className="flow-sec-title">
+          <CardTitle
+            icon={Pill}
+            id="pur-lines-title"
+            info="Quantities and rates are per pack. Free packs are added to stock at no cost. A medicine bought before is filled from its last receipt; use Past purchases to pick another batch."
+          >
             Medicines received
-          </h2>
+          </CardTitle>
           <span className="fset__count">{form.lines.length}</span>
         </div>
-        <p className="flow-muted pur-hint">
-          Quantities and rates are per pack. Free packs are added to stock at no cost. A medicine
-          bought before is filled from its last receipt; use Past purchases to pick another batch.
-        </p>
         <div className="pur-add-row">
           <div className="pur-add">
             <MedicinePicker label="Add a medicine" onSelect={addMedicine} />
@@ -459,7 +452,7 @@ function DraftReceipt({ purchase: loaded }) {
             onHistory={setHistoryKey}
           />
         ) : (
-          <p className="phs-empty">No medicines yet. Search above to add the first one.</p>
+          <ListEmpty>No medicines yet. Search above to add the first one.</ListEmpty>
         )}
         <PurchaseTotals
           discount={toRupees(totals.discount)}
@@ -469,7 +462,7 @@ function DraftReceipt({ purchase: loaded }) {
         />
         <div>
           <FormField label="Notes" className="pur-notes">
-            <textarea
+            <TextArea
               className="jb-assign"
               rows={2}
               maxLength={1000}
@@ -566,8 +559,8 @@ function DraftReceipt({ purchase: loaded }) {
             <p className="pur-confirm-text">
               The draft is kept for the record but nothing is added to stock.
             </p>
-            <FormField label="Reason" required hint="Up to 500 characters.">
-              <textarea
+            <FormField label="Reason" required info="Up to 500 characters.">
+              <TextArea
                 className="jb-assign pur-reason__input"
                 rows={3}
                 maxLength={500}
@@ -593,9 +586,9 @@ function FinishedReceipt({ purchase }) {
   return (
     <section className="flow-card" aria-labelledby="pur-lines-title">
       <div className="fset__cardhead">
-        <h2 id="pur-lines-title" className="flow-sec-title">
+        <CardTitle icon={Pill} id="pur-lines-title">
           Medicines received
-        </h2>
+        </CardTitle>
         <span className="fset__count">{purchase.lines.length}</span>
       </div>
       {purchase.status === "cancelled" ? (
@@ -629,46 +622,46 @@ export default function PharmacyPurchaseEditorPage() {
   const purchase = receipt.data;
 
   return (
-    <div className="flow-root fset bill-ui phs">
-      <Link to="/pharmacy/purchases" className="pur-back">
-        <ArrowLeft size={14} aria-hidden="true" /> All goods receipts
-      </Link>
+    <PharmacyShell
+      icon={PackagePlus}
+      title={
+        purchase ? (
+          <>
+            {purchase.receipt_no} <PurchaseStatus status={purchase.status} />{" "}
+            <ApprovalStatus purchase={purchase} />
+          </>
+        ) : (
+          "Goods receipt"
+        )
+      }
+      sub={
+        purchase ? (
+          <>
+            {purchase.kind === "opening" ? "Opening stock" : "Purchase"} into{" "}
+            {purchase.location_name}
+            {purchase.kind === "purchase" && purchase.status !== "draft"
+              ? ` · ${purchase.vendor_name}${purchase.vendor_gstin ? ` (GST ${purchase.vendor_gstin})` : ""}, invoice ${purchase.invoice_no} of ${showDate(purchase.invoice_date)}`
+              : ""}
+          </>
+        ) : null
+      }
+      info={
+        purchase?.kind === "opening"
+          ? "Opening stock records what is already on the shelf when the pharmacy starts using Scribe. Enter each batch with its expiry, MRP, sale rate and rack."
+          : null
+      }
+      back={{ to: "/pharmacy/purchases", label: "All goods receipts" }}
+    >
       {receipt.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>
-            {receipt.error?.response?.status === 404
-              ? "This goods receipt does not exist."
-              : "Unable to load this goods receipt."}
-          </p>
-          <button
-            type="button"
-            className="flow-btn flow-btn-ghost"
-            onClick={() => receipt.refetch()}
-          >
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={receipt.refetch}>
+          {receipt.error?.response?.status === 404
+            ? "This goods receipt does not exist."
+            : "Unable to load this goods receipt."}
+        </ListFailed>
       ) : receipt.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading goods receipt…
-        </p>
+        <ListLoading>Loading goods receipt…</ListLoading>
       ) : (
         <>
-          <header className="phs-head">
-            <div>
-              <h1 className="phs-title">
-                {purchase.receipt_no} <PurchaseStatus status={purchase.status} />{" "}
-                <ApprovalStatus purchase={purchase} />
-              </h1>
-              <p className="phs-sub">
-                {purchase.kind === "opening" ? "Opening stock" : "Purchase"} into{" "}
-                {purchase.location_name}
-                {purchase.kind === "purchase" && purchase.status !== "draft"
-                  ? ` · ${purchase.vendor_name}${purchase.vendor_gstin ? ` (GST ${purchase.vendor_gstin})` : ""}, invoice ${purchase.invoice_no} of ${showDate(purchase.invoice_date)}`
-                  : ""}
-              </p>
-            </div>
-          </header>
           {purchase.status === "draft" ? (
             <DraftReceipt key={purchase.id} purchase={purchase} />
           ) : (
@@ -676,6 +669,6 @@ export default function PharmacyPurchaseEditorPage() {
           )}
         </>
       )}
-    </div>
+    </PharmacyShell>
   );
 }

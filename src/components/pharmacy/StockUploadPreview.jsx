@@ -7,6 +7,8 @@ import {
   useDiscardStockUpload,
   useStockUpload,
 } from "../../queries/hooks/usePharmacyStock";
+import { FileSpreadsheet } from "lucide-react";
+import CardTitle from "./CardTitle";
 
 const qty = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en-IN"));
 
@@ -85,9 +87,9 @@ export default function StockUploadPreview({ id, onDone }) {
   if (upload.status !== "preview") {
     return (
       <section className="flow-card phs-prev" aria-labelledby="phs-prev-title">
-        <h2 id="phs-prev-title" className="flow-sec-title">
+        <CardTitle icon={FileSpreadsheet} id="phs-prev-title">
           {upload.status === "committed" ? "Stock updated" : "Upload discarded"}
-        </h2>
+        </CardTitle>
         <p className="fset__cardsub">
           {upload.fileName} ·{" "}
           {upload.status === "committed"
@@ -127,9 +129,9 @@ export default function StockUploadPreview({ id, onDone }) {
   return (
     <section className="flow-card phs-prev" aria-labelledby="phs-prev-title">
       <div className="fset__cardhead phs-prev__head">
-        <h2 id="phs-prev-title" className="flow-sec-title">
+        <CardTitle icon={FileSpreadsheet} id="phs-prev-title">
           Check before applying
-        </h2>
+        </CardTitle>
         <span className="bill-status phs-badge phs-badge--review">Not applied yet</span>
         <div className="phs-prev__acts">
           <button

@@ -28,6 +28,7 @@ import {
   weekdayOf,
 } from "../../../shared/slotTemplates";
 import { APP_TYPE, CAP_KEYS, CAP_TYPES, PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const SLOT_LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180, 240];
@@ -596,8 +597,8 @@ export default function ScheduleEditor({
     return (
       <div className="docmgmt-empty" role="alert">
         <p>
-          Could not load {doctor?.name || "this person"}'s schedule, so it can't be edited right
-          now. Try again; if it keeps failing, contact an administrator.
+          Could not load {doctorLabel(doctor?.name) || "this person"}'s schedule, so it can't be
+          edited right now. Try again; if it keeps failing, contact an administrator.
         </p>
         <button type="button" className="docmgmt-secondary" onClick={() => setReload((n) => n + 1)}>
           Try again
@@ -643,8 +644,8 @@ export default function ScheduleEditor({
       {manyResult.failed && (
         <p>
           Stopped
-          {manyResult.failed.doctor_name ? ` at ${manyResult.failed.doctor_name}` : ""}:{" "}
-          {manyResult.failed.error} Saving again continues with the doctors not done yet.
+          {manyResult.failed.doctor_name ? ` at ${doctorLabel(manyResult.failed.doctor_name)}` : ""}
+          : {manyResult.failed.error} Saving again continues with the doctors not done yet.
         </p>
       )}
       {toMove.length > 0 && (
@@ -653,7 +654,8 @@ export default function ScheduleEditor({
             const n = d.affected.filter((a) => !a.healthray).length;
             return (
               <li key={d.doctor_id}>
-                {d.doctor_name}: {n} Scribe booking{n === 1 ? "" : "s"} outside the new schedule{" "}
+                {doctorLabel(d.doctor_name)}: {n} Scribe booking{n === 1 ? "" : "s"} outside the new
+                schedule{" "}
                 <button
                   type="button"
                   className="docmgmt-secondary docmgmt-small"
@@ -803,7 +805,7 @@ export default function ScheduleEditor({
                     { value: "", label: "Empty (set hours yourself)" },
                     ...scheduled.map((d) => ({
                       value: String(d.id),
-                      label: `Copy from ${d.name}`,
+                      label: `Copy from ${doctorLabel(d.name)}`,
                     })),
                   ]}
                   onChange={(value) => {
@@ -1146,8 +1148,8 @@ export default function ScheduleEditor({
             {untilOn && !untilBad && (
               <p className="docmgmt-hint">
                 From {longDate(addDays(untilDate, 1))}{" "}
-                {target === "one" ? doctor?.name || "this doctor" : "each doctor"} goes back to the
-                schedule they had before.
+                {target === "one" ? doctorLabel(doctor?.name) || "this doctor" : "each doctor"} goes
+                back to the schedule they had before.
               </p>
             )}
             {replacing.length > 0 && !pastStart && (
@@ -1163,7 +1165,7 @@ export default function ScheduleEditor({
             <fieldset className="docmgmt-radios">
               <legend className="docmgmt-visually-hidden">Apply this schedule to</legend>
               {[
-                ["one", `${doctor?.name || "This doctor"} only`],
+                ["one", `${doctorLabel(doctor?.name) || "This doctor"} only`],
                 ["some", "Choose doctors"],
                 ["all", `All consultants and MOs (${scheduled.length})`],
               ]
@@ -1200,7 +1202,7 @@ export default function ScheduleEditor({
                           resetResults();
                         }}
                       />
-                      {d.name}
+                      {doctorLabel(d.name)}
                     </label>
                   );
                 })}
@@ -1312,7 +1314,7 @@ export default function ScheduleEditor({
             <SlotGrid
               template={draft}
               onChange={setSlotCaps}
-              doctorName={bulk ? null : doctor?.name}
+              doctorName={bulk ? null : doctorLabel(doctor?.name)}
             />
             <FieldErrors errors={fieldErrors("slotCaps")} />
           </section>
@@ -1458,7 +1460,10 @@ export default function ScheduleEditor({
                   Later changes already planned in this period are replaced:{" "}
                   {many
                     .filter((d) => !d.unchanged && d.replaces?.length)
-                    .map((d) => `${d.doctor_name} (${d.replaces.map(replacedLabel).join(", ")})`)
+                    .map(
+                      (d) =>
+                        `${doctorLabel(d.doctor_name)} (${d.replaces.map(replacedLabel).join(", ")})`,
+                    )
                     .join("; ")}
                   .
                 </p>
@@ -1467,13 +1472,13 @@ export default function ScheduleEditor({
                 <p className="docmgmt-fielderr">
                   {conflicts.length} doctor{conflicts.length === 1 ? " has" : "s have"} a problem —
                   untick them or fix it first:{" "}
-                  {conflicts.map((d) => `${d.doctor_name}: ${d.conflict}`).join(" ")}
+                  {conflicts.map((d) => `${doctorLabel(d.doctor_name)}: ${d.conflict}`).join(" ")}
                 </p>
               )}
               <p>
                 {many
                   .filter((d) => !d.unchanged)
-                  .map((d) => d.doctor_name)
+                  .map((d) => doctorLabel(d.doctor_name))
                   .join(", ")}
               </p>
               {many.some((d) => d.unchanged) && (
@@ -1531,7 +1536,7 @@ export default function ScheduleEditor({
           withdrawing && (
             <>
               <p>
-                {doctor?.name}: {versionSummary(withdrawing)}
+                {doctorLabel(doctor?.name)}: {versionSummary(withdrawing)}
               </p>
               <p>
                 Booking keeps using the schedule in use before it. The withdrawn version stays in
@@ -1549,7 +1554,7 @@ export default function ScheduleEditor({
 
       <ConfirmModal
         open={!!clearFrom}
-        title={`Clear ${doctor?.name || "this doctor"}'s schedule?`}
+        title={`Clear ${doctorLabel(doctor?.name) || "this doctor"}'s schedule?`}
         message={
           clearFrom && (
             <div className="docmgmt-confirmbody">
@@ -1563,9 +1568,9 @@ export default function ScheduleEditor({
                 />
               </label>
               <p>
-                From <strong>{longDate(clearFrom)}</strong>, {doctor?.name} has no slots. Booking
-                treats them as available all day with no per-slot patient limits, as before
-                schedules existed.
+                From <strong>{longDate(clearFrom)}</strong>, {doctorLabel(doctor?.name)} has no
+                slots. Booking treats them as available all day with no per-slot patient limits, as
+                before schedules existed.
               </p>
               {upcoming.some((v) => !v.clears && v.effectiveFrom >= clearFrom) && (
                 <p>
@@ -1684,7 +1689,7 @@ function ManyImpact({ doctors, effectiveFrom, until }) {
         <tbody>
           {doctors.map((d) => (
             <tr key={d.doctor_id}>
-              <td>{d.doctor_name}</td>
+              <td>{doctorLabel(d.doctor_name)}</td>
               <td>{d.affected.length}</td>
               <td>{d.affected.filter((a) => a.healthray).length}</td>
               <td className={d.conflict && !d.unchanged ? "docmgmt-fielderr" : undefined}>

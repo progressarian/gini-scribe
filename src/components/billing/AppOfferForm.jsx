@@ -6,6 +6,7 @@ import AppDialog, { AppField as Field } from "./AppDialog";
 import Dropdown from "../ui/Dropdown";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch";
+import TextArea from "../ui/TextArea.jsx";
 
 export const RULE_LABEL = {
   days_before_appointment: "Booked days before the visit",
@@ -153,7 +154,7 @@ export default function AppOfferForm({ offer, onClose }) {
             />
           </Field>
           <Field id={`${id}-desc`} wide label="Details (optional)">
-            <textarea
+            <TextArea
               id={`${id}-desc`}
               className="jb-assign"
               maxLength={500}

@@ -117,7 +117,7 @@ test.describe.serial("G75 HealthRay medicines wait for Prescription Explain", ()
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Save collection" })).toBeDisabled();
     await expect(page.getByRole("button", { name: /Mark all given/ })).toBeDisabled();
-    await expect(page.locator(".medcoll-status input[type=radio]").first()).toBeDisabled();
+    await expect(page.getByRole("radio").first()).toBeDisabled();
   });
 
   test("4. a medicine marked not given offers Change, not Dispense", async ({ page }) => {

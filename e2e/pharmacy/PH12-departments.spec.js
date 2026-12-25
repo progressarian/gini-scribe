@@ -178,13 +178,14 @@ test.describe("PH12 pharmacy departments and stock levels", () => {
       levelRow.getByRole("button", { name: `Save stock level for ${TAG} Pan 40` }),
     ).toBeDisabled();
 
-    const stored = await one(
-      `SELECT l.min_units, l.max_units FROM pharmacy_location_levels l
+    const stored = () =>
+      one(
+        `SELECT l.min_units, l.max_units FROM pharmacy_location_levels l
          JOIN pharmacy_locations d ON d.id = l.location_id
         WHERE d.name = $1`,
-      [`${TAG} Operation theatre`],
-    );
-    expect(stored).toEqual({ min_units: 60, max_units: 200 });
+        [`${TAG} Operation theatre`],
+      );
+    await expect.poll(stored).toEqual({ min_units: 60, max_units: 200 });
 
     await levels.getByRole("button", { name: "Close" }).click();
     await expect(row).toContainText("1 medicine");

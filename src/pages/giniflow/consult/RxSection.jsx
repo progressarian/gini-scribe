@@ -49,6 +49,7 @@ import useSortableRows from "../../../hooks/useSortableRows";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 // Prescription — gini-doctor-final.html `s-rx` (which is where
 // gini-prescription-v2.html's mechanics were merged).
@@ -759,7 +760,7 @@ function PastePanel({ visitId, onAdd, onCancel, adding, result, onRead, reading,
         <div className="rxp-head">
           <Ico as={ClipboardPaste} /> Paste a prescription
         </div>
-        <textarea
+        <TextArea
           className="rxp-text"
           rows={5}
           autoFocus

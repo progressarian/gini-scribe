@@ -87,7 +87,10 @@ export const isLabOnlyDoctor = (name) =>
 
 export const LAB_ONLY_LABEL = "Lab";
 
-export const doctorLabel = (name) => (isLabOnlyDoctor(name) ? LAB_ONLY_LABEL : name);
+const LAB_ONLY_NAME = /(?:\bdr\.?\s*)?\bhospital admin\b/gi;
+
+export const doctorLabel = (name) =>
+  typeof name === "string" ? name.replace(LAB_ONLY_NAME, LAB_ONLY_LABEL) : name;
 
 export const isInvestigationVisit = (row) =>
   String(row?.visit_type || "")

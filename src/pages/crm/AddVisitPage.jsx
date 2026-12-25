@@ -11,6 +11,7 @@ import {
   visitSlotAt,
 } from "../../../shared/crmVocab.js";
 import { istToday } from "../../components/crm/progress/progressText.js";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const ddmmyyyy = (day) => (day ? day.split("-").reverse().join("-") : "");
 
@@ -344,7 +345,7 @@ export default function AddVisitPage() {
         )}
 
         <Field label="Notes" optional>
-          <textarea
+          <TextArea
             className="rep__notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

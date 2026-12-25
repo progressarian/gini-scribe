@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, TrendingUp } from "lucide-react";
 import api from "../../services/api";
 import FormField from "../../components/ui/FormField";
 import PillGroup from "../../components/pharmacy/Pills";
@@ -13,14 +13,10 @@ import { useStockLocations } from "../../queries/hooks/usePharmacyBatches";
 import { useVendorList } from "../../queries/hooks/usePharmacyVendors";
 import { SALE_TYPE_LABEL } from "../../../shared/pharmacyVocab";
 import { MEDICINE_TYPES } from "../../../shared/medicineTypes";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const GROUPS = [
   { key: "item", label: "Merge suppliers" },
@@ -123,28 +119,24 @@ export default function PharmacyTopItemsPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Top selling items</h1>
-          <p className="phs-sub">
-            Quantities and amounts sold, less returns. Units are tablets, ml or pieces as each
-            medicine is stocked.
-          </p>
-        </div>
-        <div className="phs-head__acts">
+    <PharmacyShell
+      icon={TrendingUp}
+      title="Top selling items"
+      info="Quantities and amounts sold, less returns"
+      actions={
+        <>
           <button
             type="button"
-            className="flow-btn flow-btn-ghost phs-upload"
+            className="station-bar-btn"
             disabled={downloading || badRange || !rows.length}
             onClick={download}
           >
             <Download size={15} aria-hidden="true" />
             {downloading ? "Preparing…" : "Download Excel"}
           </button>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <section className="flow-card" aria-label="Filters">
         <div className="bill-form ptop-filters">
           <FormField label="From" error={badRange ? "From must be on or before To." : null}>
@@ -216,9 +208,9 @@ export default function PharmacyTopItemsPage() {
 
       <section className="flow-card" aria-labelledby="ptop-title">
         <div className="fset__cardhead">
-          <h2 id="ptop-title" className="flow-sec-title">
+          <CardTitle icon={TrendingUp} id="ptop-title">
             Items
-          </h2>
+          </CardTitle>
           <span className="fset__count">{query.data?.total ?? 0}</span>
           {query.data ? (
             <span className="phs-meta">
@@ -227,24 +219,13 @@ export default function PharmacyTopItemsPage() {
           ) : null}
         </div>
         {query.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>
-              {query.error?.response?.data?.error ?? "Unable to load the report. Please try again."}
-            </p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => query.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={query.refetch}>
+            {query.error?.response?.data?.error ?? "Unable to load the report. Please try again."}
+          </ListFailed>
         ) : query.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading…
-          </p>
+          <ListLoading>Loading…</ListLoading>
         ) : !rows.length ? (
-          <p className="phs-empty">Nothing was sold in this period with these filters.</p>
+          <ListEmpty>Nothing was sold in this period with these filters.</ListEmpty>
         ) : (
           <>
             <div className="fset__scroll">
@@ -326,6 +307,6 @@ export default function PharmacyTopItemsPage() {
           </>
         )}
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

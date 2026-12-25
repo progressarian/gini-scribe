@@ -3,6 +3,7 @@ import "./CIPage.css";
 import useReportsStore from "../stores/reportsStore";
 import Shimmer from "../components/Shimmer.jsx";
 import api from "../services/api.js";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function CIPage() {
   const ciData = useReportsStore((s) => s.ciData);
@@ -189,7 +190,7 @@ export default function CIPage() {
                     borderBottom: i < ciData.doctor_stats.length - 1 ? "1px solid #f8fafc" : "none",
                   }}
                 >
-                  <div className="ci__doctor-name">{d.doctor_name || "Unknown"}</div>
+                  <div className="ci__doctor-name">{doctorLabel(d.doctor_name) || "Unknown"}</div>
                   <div className="ci__doctor-stats">
                     <span className="ci__doctor-stat--reasoning">
                       🧠 {d.reasoning_count} reasoning
@@ -221,7 +222,7 @@ export default function CIPage() {
                   <div className="ci__feed-meta">
                     <span className="ci__feed-condition">{cr.primary_condition || "General"}</span>
                     <span className="ci__feed-patient">{cr.file_no || cr.patient_name}</span>
-                    <span className="ci__feed-doctor">by {cr.doctor_name}</span>
+                    <span className="ci__feed-doctor">by {doctorLabel(cr.doctor_name)}</span>
                   </div>
                   <div className="ci__feed-date-group">
                     {cr.audio_url && <span className="ci__feed-audio-icon">🎙️</span>}

@@ -13,6 +13,8 @@ import AppRequestPanel from "./AppRequestPanel";
 import { BOOKING_MONTH_KEY } from "../../queries/hooks/useBookingMonth";
 import { ServicePrice } from "./RequestPrice";
 import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const longDate = (iso) =>
   iso
@@ -105,7 +107,9 @@ const dayAhead = (n) =>
   new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 const offerText = (o) =>
-  [longDate(o.date), o.doctor_name, o.time_slot || "No slot yet"].filter(Boolean).join(" · ");
+  [longDate(o.date), doctorLabel(o.doctor_name), o.time_slot || "No slot yet"]
+    .filter(Boolean)
+    .join(" · ");
 
 const OFFER_ENDED = {
   slot_taken: "Slot filled before the patient accepted. Offer another.",
@@ -450,7 +454,7 @@ export default function ServiceRequests({ title, tip, team = "desk" }) {
                   </p>
                   <label className="docmgmt-reason">
                     Reason for the patient (required)
-                    <textarea
+                    <TextArea
                       rows={3}
                       maxLength={300}
                       value={note}
@@ -521,7 +525,7 @@ export default function ServiceRequests({ title, tip, team = "desk" }) {
                   {longDate(r.booked_date)}
                   <small>
                     {" "}
-                    · {r.doctor_name || "Doctor not set"}
+                    · {doctorLabel(r.doctor_name) || "Doctor not set"}
                     {r.time_slot ? ` · ${r.time_slot}` : " · No slot yet"}
                   </small>
                   {r.booking_status === "cancelled" && (

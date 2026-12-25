@@ -15,6 +15,7 @@ import CancelDecisionDialog from "./CancelDecisionDialog";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions.js";
 import "./cancelRequests.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const NOTE_MAX = 300;
 
@@ -179,7 +180,7 @@ export default function UrgentCancelControl({
       </div>
       <div className="fset__field">
         <label htmlFor={noteId}>{needsNote ? "Note (required)" : "Note (optional)"}</label>
-        <textarea
+        <TextArea
           id={noteId}
           className="ar-reason-input"
           rows={2}

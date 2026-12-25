@@ -3,6 +3,7 @@ import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import { useSaveAdvice, useVisitAdvice } from "../../../queries/hooks/useGiniflowDoctor";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const TOP_SHOWN = 15;
 
@@ -107,7 +108,7 @@ export default function AdviceSection({
           <label className="cp-lab" htmlFor={`cp-advice-${visitId}`}>
             General advice
           </label>
-          <textarea
+          <TextArea
             id={`cp-advice-${visitId}`}
             className="cp-text"
             rows={4}

@@ -1,18 +1,15 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Pagination from "../../components/ui/Pagination";
 import { inr } from "../../components/pharmacy/format";
 import { usePatientLedger } from "../../queries/hooks/usePharmacyAccounts";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import PillGroup from "../../components/pharmacy/Pills";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const COLUMNS = [
   { key: "name", label: "Patient name" },
@@ -60,22 +57,16 @@ export default function PharmacyLedgerPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Patient ledger</h1>
-          <p className="phs-sub">
-            Every patient's pharmacy account: what was billed, paid, discounted, returned, written
-            off, and held on deposit. Open a patient for the full statement.
-          </p>
-        </div>
-      </header>
-
+    <PharmacyShell
+      icon={BookOpen}
+      title="Patient ledger"
+      info="Billed, paid, discounted, returned and held on deposit, for every patient"
+    >
       <section className="flow-card" aria-labelledby="pld-title">
         <div className="fset__cardhead">
-          <h2 id="pld-title" className="flow-sec-title">
+          <CardTitle icon={Users} id="pld-title">
             Patients
-          </h2>
+          </CardTitle>
           <span className="fset__count">{query.data?.total ?? 0}</span>
           {query.data ? (
             <span className="phb-due-total phb-sum-total">
@@ -85,16 +76,12 @@ export default function PharmacyLedgerPage() {
           ) : null}
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="pld-search">
-            Search patients
-          </label>
-          <input
-            id="pld-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search patients"
             placeholder="Search by patient name, patient ID or mobile number"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter patients"
@@ -108,24 +95,15 @@ export default function PharmacyLedgerPage() {
         </div>
 
         {query.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load the ledger. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => query.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={query.refetch}>
+            Unable to load the ledger. Please try again.
+          </ListFailed>
         ) : query.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading the ledger…
-          </p>
+          <ListLoading>Loading the ledger…</ListLoading>
         ) : !rows.length ? (
-          <p className="phs-empty">
+          <ListEmpty>
             {q || only !== "all" ? "No patients match." : "No pharmacy activity yet."}
-          </p>
+          </ListEmpty>
         ) : (
           <>
             <div className="fset__scroll">
@@ -202,6 +180,6 @@ export default function PharmacyLedgerPage() {
           </>
         )}
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

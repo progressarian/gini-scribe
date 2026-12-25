@@ -32,7 +32,7 @@ const pillsFor = (names, { reported, finished, outside, running, progress, finis
 
 export const orderTestPills = (order) => {
   const finished = order.sampleStatus === "uploaded";
-  return pillsFor(
+  const pills = pillsFor(
     order.tests.map((test) => test.name),
     {
       reported: finished && !!order.reportUrl,
@@ -43,6 +43,12 @@ export const orderTestPills = (order) => {
       finishedStates: order.finishedStates,
     },
   );
+  if (order.outsourced) return pills;
+  return pills.map((pill, index) => {
+    const test = order.tests[index];
+    if (!test.outsourced) return pill;
+    return { ...pill, state: test.outsideUploadedAt ? TEST_PILL.in : TEST_PILL.outside };
+  });
 };
 
 export const caseTestPills = (row) => {

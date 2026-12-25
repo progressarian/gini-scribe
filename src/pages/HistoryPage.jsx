@@ -5,6 +5,8 @@ import useReportsStore from "../stores/reportsStore";
 import useHistoryStore from "../stores/historyStore";
 import AudioInput from "../components/AudioInput.jsx";
 import { cleanNote } from "../utils/cleanNote.js";
+import TextArea from "../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function HistoryPage() {
   const dgKey = useAuthStore((s) => s.dgKey);
@@ -104,7 +106,9 @@ export default function HistoryPage() {
                     })()}
                   </span>
                   <span style={{ color: "#64748b" }}>{c.visit_type || "OPD"}</span>
-                  <span style={{ color: "#374151" }}>{c.con_name || c.mo_name || ""}</span>
+                  <span style={{ color: "#374151" }}>
+                    {doctorLabel(c.con_name) || c.mo_name || ""}
+                  </span>
                   <span
                     style={{
                       marginLeft: "auto",
@@ -258,7 +262,7 @@ export default function HistoryPage() {
                   <option value="">Select Doctor</option>
                   {doctorsList.map((d) => (
                     <option key={d.id} value={d.short_name}>
-                      {d.name}
+                      {doctorLabel(d.name)}
                     </option>
                   ))}
                   <option value="_other">— Other/External —</option>
@@ -306,7 +310,7 @@ export default function HistoryPage() {
                 compact
                 onTranscript={(t) => setRxText(rxText ? rxText + "\n" + t : t)}
               />
-              <textarea
+              <TextArea
                 value={rxText}
                 onChange={(e) => setRxText(e.target.value)}
                 placeholder={
@@ -582,7 +586,7 @@ export default function HistoryPage() {
                 Paste the full EMR dump — all visits, all dates. AI will split into individual
                 visits and save each one separately.
               </div>
-              <textarea
+              <TextArea
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
                 placeholder={
@@ -718,7 +722,7 @@ export default function HistoryPage() {
                         }}
                       >
                         <span style={{ fontWeight: 800, color: "#1e40af" }}>📅 {v.visit_date}</span>
-                        <span style={{ color: "#64748b" }}>{v.doctor_name || ""}</span>
+                        <span style={{ color: "#64748b" }}>{doctorLabel(v.doctor_name) || ""}</span>
                       </div>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 9 }}>
                         {v.vitals?.weight && <span>⚖️ {v.vitals.weight}kg</span>}

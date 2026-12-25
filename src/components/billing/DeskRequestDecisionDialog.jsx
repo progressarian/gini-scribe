@@ -9,6 +9,7 @@ import { fromPaise, requestErrorOf } from "./format";
 import { refundLegsText, refundModeText } from "./counter/lineText";
 import Dropdown from "../ui/Dropdown";
 import RequestDialog, { RequestFacts } from "./RequestDialog";
+import TextArea from "../ui/TextArea.jsx";
 
 const DEPOSIT_PAY_MODES = ["cash", "card", "upi"];
 
@@ -159,7 +160,7 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
           {modeChanged ? (
             <div className="fset__field">
               <label htmlFor={modeReasonId}>Why another way than the desk asked</label>
-              <textarea
+              <TextArea
                 id={modeReasonId}
                 className="jb-assign"
                 rows={2}
@@ -173,7 +174,7 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
       ) : null}
       <div className="fset__field">
         <label htmlFor={noteId}>{rejecting ? "Note" : "Note for the desk"}</label>
-        <textarea
+        <TextArea
           id={noteId}
           className="jb-assign"
           rows={3}

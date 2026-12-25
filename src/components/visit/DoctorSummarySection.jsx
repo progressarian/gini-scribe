@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useDoctorSummary, useSaveDoctorSummary } from "../../queries/hooks/useDoctorSummary.js";
 import useAuthStore from "../../stores/authStore";
+import TextArea from "../ui/TextArea.jsx";
 
 const fmtDateTime = (iso) => {
   if (!iso) return "—";
@@ -306,7 +307,7 @@ export default function DoctorSummarySection({ patientId, appointmentId }) {
 
       {editing ? (
         <div>
-          <textarea
+          <TextArea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={8}

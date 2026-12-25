@@ -1,3 +1,4 @@
+import { Building2 } from "lucide-react";
 import { useState } from "react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasAnyCapability } from "../../../shared/permissions";
@@ -42,6 +43,7 @@ export default function PharmacyDepartmentsPage() {
   return (
     <>
       <MasterListPage
+        icon={Building2}
         title="Departments"
         subtitle="Department stores such as IPD and OT keep their own stock, set aside from the main pharmacy."
         noun="department"

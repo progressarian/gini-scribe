@@ -24,6 +24,7 @@ import { letterHref } from "../../queries/hooks/useGiniflowReferrals";
 import useAuthStore from "../../stores/authStore";
 import { AvailabilityBadge, PhoneLink, StatusBadge, StatusCell } from "./FollowupCells";
 import { CALL_LABEL, dayText, whenText } from "./followupText";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const ENTRY_TITLE = {
   call: "Call",
@@ -195,12 +196,12 @@ export default function FollowupDrawer({ id, onClose }) {
                     {pt.address ? <Fact label="Address">{pt.address}</Fact> : null}
                     <Fact label="Last visit">
                       {pt.lastVisit
-                        ? `${dayText(pt.lastVisit.day)} · ${pt.lastVisit.doctor || "—"}`
+                        ? `${dayText(pt.lastVisit.day)} · ${doctorLabel(pt.lastVisit.doctor) || "—"}`
                         : "None recorded"}
                     </Fact>
                     <Fact label="Next booked">
                       {pt.nextVisit
-                        ? `${dayText(pt.nextVisit.day)}${pt.nextVisit.slot ? ` ${pt.nextVisit.slot}` : ""} · ${pt.nextVisit.doctor || "—"}`
+                        ? `${dayText(pt.nextVisit.day)}${pt.nextVisit.slot ? ` ${pt.nextVisit.slot}` : ""} · ${doctorLabel(pt.nextVisit.doctor) || "—"}`
                         : "Nothing booked"}
                     </Fact>
                   </dl>

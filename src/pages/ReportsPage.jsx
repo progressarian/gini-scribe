@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Shimmer from "../components/Shimmer.jsx";
 import BiomarkerDrill from "../components/reports/BiomarkerDrill.jsx";
 import PatientScorecard from "../components/reports/PatientScorecard.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function ReportsPage() {
   const patient = usePatientStore((s) => s.patient);
@@ -754,7 +755,9 @@ export default function ReportsPage() {
                       background: i % 2 ? "#fafafa" : "white",
                     }}
                   >
-                    <td style={{ padding: "6px 10px", fontWeight: 700 }}>{d.doctor}</td>
+                    <td style={{ padding: "6px 10px", fontWeight: 700 }}>
+                      {doctorLabel(d.doctor)}
+                    </td>
                     <td
                       style={{
                         padding: "6px 6px",

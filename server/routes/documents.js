@@ -154,7 +154,7 @@ async function refreshOpdConsultations(client, patientId) {
     if (rx.follow_up_with) parts.push("FOLLOW UP WITH:\n" + rx.follow_up_with);
     if (rx.doctor_name)
       transcriptParts.push(
-        `Rx by ${rx.doctor_name}${rx.visit_date ? " on " + rx.visit_date : ""}:`,
+        `Rx by ${doctorLabel(rx.doctor_name)}${rx.visit_date ? " on " + rx.visit_date : ""}:`,
       );
     if (parts.length) transcriptParts.push(parts.join("\n\n"));
     transcriptParts.push("");
@@ -357,6 +357,7 @@ router.get("/documents/:id", privateDocument, async (req, res) => {
 // imports between routes/documents.js and other services that consume it.
 // Re-exported here so existing callers continue to work.
 import { sanitizeForStorageKey } from "../utils/storageKey.js";
+import { doctorLabel } from "../../shared/labOnly.js";
 export { sanitizeForStorageKey };
 
 // Upload file to Supabase Storage
@@ -798,7 +799,7 @@ router.get("/consultations/:id/prescription", privateConsultation, async (req, r
     const c = con.rows[0];
     res.json({
       doc_type: "prescription",
-      title: `Prescription — ${c.con_name} — ${new Date(c.visit_date || c.created_at).toLocaleDateString("en-IN")}`,
+      title: `Prescription — ${doctorLabel(c.con_name)} — ${new Date(c.visit_date || c.created_at).toLocaleDateString("en-IN")}`,
       extracted_data: {
         patient: {
           name: c.patient_name,

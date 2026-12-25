@@ -8,6 +8,7 @@ import { toast } from "../../stores/uiStore";
 import { useAdjustStock } from "../../queries/hooks/usePharmacyBatches";
 import { ADJUSTMENT_REASON_LABEL } from "../../../shared/pharmacyVocab";
 import { SelectInput, optionsOf } from "./Fields";
+import TextArea from "../ui/TextArea.jsx";
 
 const REDUCING = ["damaged", "expired", "lost"];
 
@@ -103,7 +104,8 @@ export default function AdjustStockDialog({ medicine, batch, location, onClose }
           label={`New stock (${medicine.unit_label})`}
           required
           error={errors.newUnits}
-          hint={target === null ? "What is on the shelf now" : packUnits(target, medicine)}
+          hint={target === null ? null : packUnits(target, medicine)}
+          info="What is on the shelf now"
         >
           <input
             className="jb-assign"
@@ -114,7 +116,7 @@ export default function AdjustStockDialog({ medicine, batch, location, onClose }
           />
         </FormField>
         <FormField label="What happened" required error={errors.note} className="phv-span-all">
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={2}
             maxLength={500}

@@ -8,6 +8,7 @@ import PdfViewerModal from "../visit/PdfViewerModal";
 import { fmtDate } from "../visit/helpers";
 import usePrintBlob from "../../hooks/usePrintBlob";
 import "./VisitNotesSection.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const TITLE = "Visit notes";
 const PAGE_SIZE = 5;
@@ -85,7 +86,9 @@ function NoteCard({ note, look, canPrint, busy, onOpen, initiallyOpen }) {
               {open ? "▾" : "▸"}
             </span>
             <span className="vnote-date">{day || "Date not recorded"}</span>
-            <span className="vnote-doctor">{note.doctor_name || "Doctor not recorded"}</span>
+            <span className="vnote-doctor">
+              {doctorLabel(note.doctor_name) || "Doctor not recorded"}
+            </span>
             {note.visit_type && <span className="vnote-type">{note.visit_type}</span>}
             {SOURCE_LABEL[note.source] && (
               <span className={`vnote-src vnote-src--${note.source}`}>

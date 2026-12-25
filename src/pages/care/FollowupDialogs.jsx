@@ -27,6 +27,8 @@ import {
   useSkipHold,
 } from "../../queries/hooks/useCareFollowups";
 import "./careFollowups.css";
+import TextArea from "../../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const asOptions = (reasons) => reasons.map((reason) => ({ value: reason, label: reason }));
 
@@ -68,7 +70,7 @@ function ReasonField({ value, onChange, touched, label = "Reason (required)" }) 
   return (
     <div className="fset__field">
       <label htmlFor={id}>{label}</label>
-      <textarea
+      <TextArea
         id={id}
         className="jb-assign"
         rows={3}
@@ -104,9 +106,10 @@ export function OutcomeDialog({
   const [error, setError] = useState("");
   const seenInHouse = outcome === "done";
   const missingDoctor = seenInHouse && !seenBy;
-  const lead = seenInHouse ? (seenBy ? `Seen by ${seenBy}` : "") : preset;
+  const lead = seenInHouse ? (seenBy ? `Seen by ${doctorLabel(seenBy)}` : "") : preset;
   const fullReason = [lead, reason.trim()].filter(Boolean).join(" — ");
-  const outcomeLabel = (o) => (o.value === "done" && seenBy ? `${o.label} — ${seenBy}` : o.label);
+  const outcomeLabel = (o) =>
+    o.value === "done" && seenBy ? `${o.label} — ${doctorLabel(seenBy)}` : o.label;
   const submit = async () => {
     setTouched(true);
     setError("");
@@ -154,7 +157,7 @@ export function OutcomeDialog({
             value={seenBy}
             options={[
               { value: "", label: "Choose the doctor" },
-              ...doctors.map((name) => ({ value: name, label: name })),
+              ...doctors.map((name) => ({ value: name, label: doctorLabel(name) })),
             ]}
             onChange={setSeenBy}
           />
@@ -272,7 +275,7 @@ function HoldNoteField({ value, onChange, required, invalid }) {
   return (
     <div className="fset__field">
       <label htmlFor={id}>{required ? "Note (required)" : "Note (optional)"}</label>
-      <textarea
+      <TextArea
         id={id}
         className="jb-assign"
         rows={3}

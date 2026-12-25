@@ -28,6 +28,7 @@ import "../billing/billingUi.css";
 import "../billing/billingReports.css";
 import "../billing/billingDashboard.css";
 import "./opdDashboard.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const SEARCH_WAIT_MS = 350;
 const WEEKDAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -239,7 +240,7 @@ export default function OpdVisitsPage() {
                           {[visit.healthId, visit.fileNo].filter(Boolean).join(" · ") || "No ID"}
                         </div>
                       </td>
-                      <td data-label="Consultant">{visit.doctor}</td>
+                      <td data-label="Consultant">{doctorLabel(visit.doctor)}</td>
                       <td data-label="Type">{visit.bucketLabel}</td>
                       <td data-label="Status">{statusOf(visit, today)}</td>
                       <td data-label="Waited" className="brep-num">

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Info, Ticket } from "lucide-react";
 import "./tokenQueue.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export default function CheckInTokenField({ value, onChange, error, doctorName, disabled }) {
   const inputId = useId();
@@ -24,7 +25,7 @@ export default function CheckInTokenField({ value, onChange, error, doctorName, 
         <Info size={15} aria-hidden="true" />
       </button>
       <span id={tipId} className="ci-token__tip" role="tooltip">
-        <strong>{doctorName}’s token queue</strong>
+        <strong>{doctorLabel(doctorName)}’s token queue</strong>
         <span>Enter 0 for an emergency — the patient goes to the top.</span>
         <span>The lowest token sees the Chief Endocrinologist first.</span>
         <span>The same token goes by arrival. Patients without a token follow.</span>

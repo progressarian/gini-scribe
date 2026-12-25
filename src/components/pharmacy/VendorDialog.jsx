@@ -10,6 +10,7 @@ import {
   isValidIfsc,
   isValidPan,
 } from "../../../shared/pharmacyVocab";
+import TextArea from "../ui/TextArea.jsx";
 
 const TEXT_FIELDS = [
   "name",
@@ -144,7 +145,7 @@ export default function VendorDialog({ record: vendor, onClose }) {
           "payment_terms_days",
           "Payment terms (days)",
           { inputMode: "numeric", maxLength: 3, placeholder: "0" },
-          { hint: "Days allowed to pay an invoice. 0 means on delivery.", clean: digits },
+          { info: "Days allowed to pay an invoice. 0 means on delivery.", clean: digits },
         )}
         {f.input("bank_name", "Bank name", { maxLength: 120 })}
         {f.input(
@@ -158,7 +159,7 @@ export default function VendorDialog({ record: vendor, onClose }) {
 
       <div className="bill-form">
         <FormField label="Notes" className="phv-span-all">
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={2}
             maxLength={1000}

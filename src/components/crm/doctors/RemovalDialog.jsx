@@ -3,6 +3,7 @@ import api from "../../../services/api.js";
 import ConfirmModal from "../../ui/ConfirmModal.jsx";
 import { errorText } from "../import/importText.js";
 import { DOCTOR_REMOVAL_REASONS } from "../../../../shared/crmVocab.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -76,7 +77,7 @@ export default function RemovalDialog({ open, doctor, isLead, onClose, onDone })
           </label>
           <label className="dfm__field">
             <span className="dfm__label">Note{reason === "other" ? "" : " (optional)"}</span>
-            <textarea
+            <TextArea
               className="rep__notes"
               rows={2}
               maxLength={500}

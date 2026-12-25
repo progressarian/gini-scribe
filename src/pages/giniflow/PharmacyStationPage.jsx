@@ -61,6 +61,7 @@ import SearchBox from "../../components/ui/SearchBox";
 import "../../components/giniflow/lab/labRoom.css";
 import "./RxStationPage.css";
 import "./PharmacyStationPage.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // The pharmacy station — gini-stations.html `#s-pharmacy` + `#pharmPane`.
 //
@@ -412,7 +413,7 @@ function QueueCard({ card, now, onOpen, done }) {
           {[
             ageSex(card),
             card.fileNo,
-            card.doctor,
+            doctorLabel(card.doctor),
             plural(card.counts.gini, "medicine"),
             card.counts.external > 0 && `${card.counts.external} external`,
             done ? `Dispensed ${clock(card.dispensedAt)}` : `Finalized ${clock(card.finalizedAt)}`,
@@ -590,7 +591,7 @@ function PharmacyPane({ visitId, onClose, onToast }) {
               </div>
               {data && (
                 <div className="dp-meta">
-                  {[ageSex(data), data.fileNo, data.doctor || "Gini Health"]
+                  {[ageSex(data), data.fileNo, doctorLabel(data.doctor) || "Gini Health"]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>
@@ -610,10 +611,10 @@ function PharmacyPane({ visitId, onClose, onToast }) {
                     key={side || "rx"}
                     className="st-btn"
                     href={printRxHref(data.visitId, side)}
-                    title={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}`}
-                    fileName={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorName})` : ""}.pdf`}
+                    title={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorLabel(doctorName)})` : ""}`}
+                    fileName={`Prescription — ${data.name || "patient"}${doctorName ? ` (${doctorLabel(doctorName)})` : ""}.pdf`}
                   >
-                    <Ico as={Printer} /> Print Rx{doctorName ? ` — ${doctorName}` : ""}
+                    <Ico as={Printer} /> Print Rx{doctorName ? ` — ${doctorLabel(doctorName)}` : ""}
                   </PdfButton>
                 ))}
               {canBill && (

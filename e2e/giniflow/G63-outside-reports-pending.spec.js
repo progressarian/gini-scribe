@@ -55,6 +55,11 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     await query(`UPDATE giniflow_visits SET visit_date = visit_date - 3 WHERE id = $1`, [
       visits.old,
     ]);
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       SELECT unnest($1::uuid[]), 'checked_in', 'reception'`,
+      [[visits.old, visits.today]],
+    );
     orders.oldSent = await order(visits.old, ids.hba1cName, {
       outsourced: true,
       status: "sent_outside",
@@ -121,7 +126,7 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     await page.getByRole("tab", { name: /Outside reports pending/ }).click();
     const panel = page.getByRole("region", { name: "Outside reports pending" });
     await panel.getByLabel("Search outside reports").fill(tag);
-    const todayRow = panel.getByRole("row").filter({ hasText: `TodayOutside ${tag}` });
+    const todayRow = panel.getByRole("listitem").filter({ hasText: `TodayOutside ${tag}` });
     await expect(todayRow).toContainText("Collected — not sent");
     await expect(todayRow.getByRole("button", { name: "Upload report" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
@@ -138,16 +143,16 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     await expect(page).toHaveURL(/view=outside/);
     const panel = page.getByRole("region", { name: "Outside reports pending" });
     await panel.getByLabel("Search outside reports").fill(tag);
-    const table = panel.getByRole("table", { name: "Outside reports pending" });
-    const oldRow = table.getByRole("row").filter({ hasText: `OldOutside ${tag}` });
-    const todayRow = table.getByRole("row").filter({ hasText: `TodayOutside ${tag}` });
+    const oldRow = panel.getByRole("listitem").filter({ hasText: `OldOutside ${tag}` });
+    const todayRow = panel.getByRole("listitem").filter({ hasText: `TodayOutside ${tag}` });
     await expect(oldRow).toContainText("Sent to outside lab");
     await expect(oldRow).toContainText("3 days");
     await expect(oldRow.getByRole("button", { name: "Upload report" })).toBeVisible();
     await expect(todayRow).toContainText("Collected — not sent");
-    await expect(table.getByRole("row").filter({ hasText: ids.looseName })).toHaveCount(0);
+    await expect(panel.getByRole("listitem").filter({ hasText: ids.looseName })).toHaveCount(0);
 
     await todayRow.getByRole("button", { name: "Mark sent" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Mark sent" }).click();
     await expect(todayRow).toContainText("Sent to outside lab");
     await expect(todayRow.getByRole("button", { name: "Mark sent" })).toHaveCount(0);
     expect(
@@ -158,8 +163,9 @@ test.describe.serial("G63 outside reports pending, across days", () => {
       ).sample_status,
     ).toBe("sent_outside");
 
-    await panel.getByLabel("Status").selectOption("collected");
-    await expect(table.getByRole("row").filter({ hasText: tag })).toHaveCount(0);
+    const statuses = panel.getByRole("group", { name: "Filter outside reports by status" });
+    await statuses.getByRole("button", { name: /^Collected/ }).click();
+    await expect(panel.getByRole("listitem").filter({ hasText: tag })).toHaveCount(0);
     await expect(panel.getByText("No outside reports match these filters.")).toBeVisible();
     await panel.getByRole("button", { name: "Clear filters" }).click();
     await expect(panel.getByLabel("Search outside reports")).toHaveValue("");
@@ -173,13 +179,17 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     const tabs = page.getByRole("tablist", { name: "Lab work" });
     await expect(tabs.getByRole("tab")).toHaveText([
       "Today's queue",
+      "Home collection",
       /Outside reports pending/,
       /Cancelled/,
+      /Report release/,
     ]);
     await tabs.getByRole("tab", { name: /Cancelled/ }).click();
     await expect(page).toHaveURL(/view=cancelled/);
     const cancelled = page.getByRole("region", { name: "Cancelled tests" });
-    await expect(cancelled.getByText(/cancelled at this station in the last 3 days/)).toBeVisible();
+    await expect(
+      cancelled.getByRole("group", { name: "Filter cancelled tests" }).getByRole("button"),
+    ).toHaveCount(3);
     await expect(cancelled.getByRole("button", { name: /Cancelled — last 3 days/ })).toHaveCount(0);
     await tabs.getByRole("tab", { name: "Today's queue" }).click();
     await expect(page).not.toHaveURL(/view=/);
@@ -221,25 +231,26 @@ test.describe.serial("G63 outside reports pending, across days", () => {
     ).toEqual([orders.oldSent]);
   });
 
-  test("6. the uploaded row offers View and Replace; replacing asks first", async ({ page }) => {
+  test("6. the uploaded row opens its reports; adding another asks first", async ({ page }) => {
     await loginAs(page, "lab");
     await page.goto("/giniflow/station/lab?view=outside");
     const panel = page.getByRole("region", { name: "Outside reports pending" });
     await panel.getByLabel("Search outside reports").fill(tag);
-    const row = panel.getByRole("row").filter({ hasText: `OldOutside ${tag}` });
+    const row = panel.getByRole("listitem").filter({ hasText: `OldOutside ${tag}` });
     await expect(row).toContainText("Report uploaded");
     await expect(row).toContainText("Done");
-    await expect(row.getByRole("button", { name: "View report" })).toBeVisible();
     await expect(row.getByRole("button", { name: "Upload report" })).toHaveCount(0);
-    await row.locator('input[type="file"]').setInputFiles({
+    await row.getByRole("button", { name: "Reports (1)" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Outside lab report files").setInputFiles({
       name: "new-report.pdf",
       mimeType: "application/pdf",
       buffer: Buffer.from("%PDF-1.4"),
     });
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`Replace the report for`);
+    await expect(dialog).toContainText("Upload 1 file to Outside lab?");
     await expect(dialog).toContainText("new-report.pdf");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByRole("button", { name: "Back" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toHaveCount(0);
   });
 

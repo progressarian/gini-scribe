@@ -9,6 +9,7 @@ import { useExportStatusChanges, useGhmStatusChanges } from "../../queries/hooks
 import { exportStatusChangesWorkbook } from "../../lib/ghmWatiExport";
 import { STATUS_CHANGE_KINDS, changeKindLabel } from "../../../shared/statusChanges.js";
 import { toast } from "../../stores/uiStore";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const MAX_DAYS = 90;
 const COLS = 9;
@@ -174,7 +175,7 @@ export default function StatusChangesView({ doctors = [], renderHistory }) {
           value={doctor}
           options={[
             { value: "", label: "All doctors" },
-            ...doctors.map((d) => ({ value: d, label: d })),
+            ...doctors.map((d) => ({ value: d, label: doctorLabel(d) })),
           ]}
           onChange={setDoctor}
           ariaLabel="Doctor"
@@ -344,7 +345,7 @@ export default function StatusChangesView({ doctors = [], renderHistory }) {
                         {r.plan_time && <small className="chg-tbl__note">{r.plan_time}</small>}
                       </td>
                       <td>{r.was_date ? prettyDate(r.was_date) : "—"}</td>
-                      <td>{r.plan_doctor || r.doctor_name || "—"}</td>
+                      <td>{doctorLabel(r.plan_doctor || r.doctor_name) || "—"}</td>
                       <td>{r.changed_by || "—"}</td>
                     </tr>
                     {isOpen && renderHistory?.(r, COLS)}

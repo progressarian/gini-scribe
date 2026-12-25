@@ -135,6 +135,18 @@ test.describe.serial("G178 the lab processing screen", () => {
     const pane = page.getByRole("dialog", { name: "Lab order" });
     await expect(pane).toContainText("Tests ordered");
     await shot(page, "pane-order");
+    const head = pane.locator(".lab-sec-head");
+    const buttons = () =>
+      head.getByRole("button").evaluateAll((all) => all.map((b) => b.getBoundingClientRect()));
+    const wide = await buttons();
+    for (let i = 1; i < wide.length; i += 1)
+      expect(wide[i].left - wide[i - 1].right).toBeLessThanOrEqual(9);
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 780 });
+    await head.scrollIntoViewIfNeeded();
+    for (const box of await buttons()) expect(box.right).toBeLessThanOrEqual(360);
+    await shot(page, "pane-order-phone");
+    await page.setViewportSize(size);
     expect(await pane.locator(".dp-head").innerText()).not.toMatch(PICTURES);
     await page.keyboard.press("Escape");
     await expect(pane).toHaveCount(0);

@@ -181,3 +181,11 @@ export const stationPill = (row) => {
 
 export const reportTitle = (label, { name, fileNo }) =>
   `${label} — ${name}${fileNo ? ` (${fileNo})` : ""}`;
+
+export const uploadedText = ({ uploadedAt, uploadedBy }) =>
+  `${new Date(uploadedAt).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  })}${uploadedBy ? ` by ${uploadedBy}` : ""}`;

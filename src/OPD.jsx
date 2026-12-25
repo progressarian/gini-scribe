@@ -40,6 +40,8 @@ import { visitStatus } from "./lib/visitStatus.js";
 import BlockedBadge from "./components/ui/BlockedBadge";
 import { usePatientBlockStatus } from "./queries/hooks/usePatientBlocks";
 import { notifyIfBlocked } from "./services/api";
+import TextArea from "./components/ui/TextArea.jsx";
+import { doctorLabel } from "../shared/labOnly.js";
 
 // ─── Inject fonts ────────────────────────────────────────────
 if (!document.getElementById("opd-fonts")) {
@@ -1198,7 +1200,7 @@ function OverviewTab({ appt, setTab, onCheckIn }) {
               {bio.appointmentNumber ? `· ${bio.appointmentNumber}` : ""}
             </div>
             <div style={{ fontSize: 11, color: INK3 }}>
-              {appt.doctor_name} {bio.rmo ? ` | RMO: ${bio.rmo}` : ""}
+              {doctorLabel(appt.doctor_name)} {bio.rmo ? ` | RMO: ${bio.rmo}` : ""}
             </div>
           </div>
           <span
@@ -1385,7 +1387,7 @@ function OverviewTab({ appt, setTab, onCheckIn }) {
       k: "assigned",
       ico: "👨‍⚕️",
       t: "Doctor Assignment",
-      d: appt.doctor_name || "Not assigned",
+      d: doctorLabel(appt.doctor_name) || "Not assigned",
       tab: "categorize",
     },
   ];
@@ -3665,7 +3667,8 @@ function ComplianceTab({ appt, onSave, onContinue, showToast }) {
                                 letterSpacing: ".08em",
                               }}
                             >
-                              AI Extracted{rx.doctor_name ? ` — ${rx.doctor_name}` : ""}
+                              AI Extracted
+                              {rx.doctor_name ? ` — ${doctorLabel(rx.doctor_name)}` : ""}
                               {rx.visit_date ? ` · ${rx.visit_date}` : ""}
                             </div>
                             <button
@@ -4108,7 +4111,7 @@ function ComplianceTab({ appt, onSave, onContinue, showToast }) {
           </div>
         )}
         <SLbl style={{ marginTop: 4 }}>Notes</SLbl>
-        <textarea
+        <TextArea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Any additional notes…"
@@ -4377,7 +4380,7 @@ function CategorizeTab({ appt, doctors, allAppts, onSave, onContinue }) {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 600, color: INK, marginBottom: 1 }}>
-                      {d.name}
+                      {doctorLabel(d.name)}
                     </div>
                     <div
                       style={{
@@ -4462,7 +4465,7 @@ function CheckInTab({ appt, onCheckIn, onMarkSeen }) {
     { t: "Biomarkers entered", done: ps.biomarkers },
     { t: "Compliance reviewed", done: ps.compliance },
     { t: `Category: ${appt.category ? catLabel(appt.category) : "Not set"}`, done: ps.categorized },
-    { t: `Doctor: ${appt.doctor_name || "Not assigned"}`, done: ps.assigned },
+    { t: `Doctor: ${doctorLabel(appt.doctor_name) || "Not assigned"}`, done: ps.assigned },
   ];
   const isCI = appt.status === "checkedin",
     isIV = appt.status === "in_visit",
@@ -5350,7 +5353,7 @@ function NewPatientForm({ onCreated, onBack, showToast }) {
           ])}
           <div style={{ gridColumn: "1/-1" }}>
             <Lbl>Address</Lbl>
-            <textarea
+            <TextArea
               value={p.address}
               onChange={(e) => set("address", e.target.value)}
               placeholder="House no., Street, City, State…"
@@ -5639,7 +5642,7 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
         if (slots) {
           const offTypes = ["day_off", "leave", "holiday", "emergency", "clinic_holiday"];
           const off = slots.length > 0 && slots.every((s) => offTypes.includes(s.blocked_by));
-          setDayWarn(off ? `${doctor_name} is off / on leave on this date.` : "");
+          setDayWarn(off ? `${doctorLabel(doctor_name)} is off / on leave on this date.` : "");
           // Clear a chosen slot that just became unavailable.
           setForm((f) => {
             const sel = slots.find((x) => x.slot_label === f.time_slot);
@@ -6253,7 +6256,7 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
                   <option value="">— Assign later</option>
                   {doctors.filter(isClinicalDoctor).map((d) => (
                     <option key={d.id} value={d.name}>
-                      {d.name}
+                      {doctorLabel(d.name)}
                     </option>
                   ))}
                 </select>
@@ -6314,7 +6317,7 @@ function NewApptView({ doctors, onSaved, onCancel, showToast }) {
             )}
             <div style={{ marginBottom: 10 }}>
               <Lbl>Reason / Notes</Lbl>
-              <textarea
+              <TextArea
                 value={form.notes}
                 onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
                 rows={2}
@@ -7605,7 +7608,9 @@ export default function OPD() {
                 {[
                   filterStatus !== "all" ? filterStatus : null,
                   filterDoc !== "all" && filterDoc !== "__noshow__"
-                    ? filterDoc.replace(/^Dr\.\s*/i, "").split(" ")[0]
+                    ? doctorLabel(filterDoc)
+                        .replace(/^Dr\.\s*/i, "")
+                        .split(" ")[0]
                     : null,
                   filterDoc === "__noshow__" ? "No-Show" : null,
                   filterCat !== "all" ? filterCat : null,
@@ -7764,8 +7769,13 @@ export default function OPD() {
                 </span>
                 {filterBtn("All", null, filterDoc === "all", () => setFilterDoc("all"))}
                 {apptDoctors.map((d) =>
-                  filterBtn(d.replace(/^Dr\.\s*/i, "").split(" ")[0], d, filterDoc === d, () =>
-                    setFilterDoc(d === filterDoc ? "all" : d),
+                  filterBtn(
+                    doctorLabel(d)
+                      .replace(/^Dr\.\s*/i, "")
+                      .split(" ")[0],
+                    d,
+                    filterDoc === d,
+                    () => setFilterDoc(d === filterDoc ? "all" : d),
                   ),
                 )}
                 {filterBtn(

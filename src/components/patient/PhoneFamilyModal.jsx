@@ -4,6 +4,7 @@ import {
   useRelinkFamilyMember,
   useUnlinkFamilyMember,
 } from "../../queries/hooks/usePatientAppUnlinks";
+import TextArea from "../ui/TextArea.jsx";
 
 const when = (iso) =>
   iso
@@ -137,7 +138,7 @@ export default function PhoneFamilyModal({ patient, onClose }) {
             <label style={label} htmlFor="unlink-reason">
               Reason
             </label>
-            <textarea
+            <TextArea
               id="unlink-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}

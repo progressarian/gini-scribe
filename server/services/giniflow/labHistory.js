@@ -20,6 +20,7 @@ const LAB_SUMMARY_SQL = `
       SELECT d.patient_id, d.doc_date FROM documents d
        WHERE d.patient_id = ANY($1::int[]) AND d.doc_type = 'lab_report'
          AND d.giniflow_lab_order_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM lab_reports lr WHERE lr.document_id = d.id)
          AND NOT EXISTS (SELECT 1 FROM lab_cases lc
                           WHERE lc.patient_id = d.patient_id
                             AND lc.pdf_storage_path = d.storage_path)
@@ -80,6 +81,7 @@ const DOCUMENTS_SQL = `
          COALESCE(d.doc_date, d.created_at::date)::text AS day
     FROM documents d
    WHERE d.patient_id = $1 AND d.doc_type = 'lab_report' AND d.giniflow_lab_order_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM lab_reports lr WHERE lr.document_id = d.id)
      AND (d.storage_path IS NOT NULL OR d.file_url IS NOT NULL)
      AND NOT EXISTS (SELECT 1 FROM lab_cases lc
                       WHERE lc.patient_id = d.patient_id AND lc.pdf_storage_path = d.storage_path)

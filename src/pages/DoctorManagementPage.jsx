@@ -17,6 +17,7 @@ import { VITALS_REST_MINUTES } from "../../shared/giniflowStatus";
 import { SCHEDULED_ROLES, staffRoleLabel } from "../../shared/staffRoles";
 import { CAPABILITIES as CAP, hasAnyCapability, hasCapability } from "../../shared/permissions";
 import "./DoctorManagementPage.css";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -233,7 +234,7 @@ function AssistsSetting({ doctor, consultants, onSaved }) {
       await onSaved();
       const who = consultants.find((c) => c.id === Number(id));
       toast(
-        `${doctor.short_name || doctor.name} now writes prescriptions for ${who?.name}`,
+        `${doctorLabel(doctor.short_name || doctor.name)} now writes prescriptions for ${doctorLabel(who?.name)}`,
         "success",
       );
     } catch (err) {
@@ -307,7 +308,7 @@ function PinResetSetting({ doctor }) {
       toast(
         self
           ? "Your login PIN was reset. Use the new PIN next time you log in."
-          : `${doctor.name}'s login PIN was reset. They were signed out and must log in with the new PIN.`,
+          : `${doctorLabel(doctor.name)}'s login PIN was reset. They were signed out and must log in with the new PIN.`,
         "success",
       );
     } catch (err) {
@@ -332,7 +333,8 @@ function PinResetSetting({ doctor }) {
         <div className="info-tip-row">
           <h4 className="docmgmt-setting-title">Reset login PIN</h4>
           <InfoTip label="resetting the PIN">
-            Sets a new 4-digit PIN for {doctor.name}. The old PIN stops working straight away.
+            Sets a new 4-digit PIN for {doctorLabel(doctor.name)}. The old PIN stops working
+            straight away.
           </InfoTip>
         </div>
         {error && (
@@ -394,7 +396,7 @@ function PinResetSetting({ doctor }) {
             <dl>
               <div>
                 <dt>Staff member</dt>
-                <dd>{doctor.name}</dd>
+                <dd>{doctorLabel(doctor.name)}</dd>
               </div>
               <div>
                 <dt>Role</dt>
@@ -426,7 +428,7 @@ function SettingsGroup({ title, hint, children }) {
 }
 
 function SettingsTab({ doctor, consultants, onSaved }) {
-  const name = doctor.short_name || doctor.name;
+  const name = doctorLabel(doctor.short_name || doctor.name);
   const consultant = doctor.role === "consultant";
   const routing = consultant || doctor.is_chief;
   const calls = doctor.role === "obt" || doctor.can_assign_calls === true;
@@ -640,7 +642,7 @@ function DoctorList({
     .filter(
       (d) =>
         !q ||
-        [d.name, d.short_name, d.specialty, staffRoleLabel(d.role)].some((v) =>
+        [doctorLabel(d.name), d.name, d.short_name, d.specialty, staffRoleLabel(d.role)].some((v) =>
           v?.toLowerCase().includes(q),
         ),
     );
@@ -712,7 +714,7 @@ function DoctorList({
                 onClick={() => onSelect(d.id)}
               >
                 <span className="docmgmt-docitem-name">
-                  {d.name}
+                  {doctorLabel(d.name)}
                   {d.is_chief && <span className="docmgmt-badge">Chief</span>}
                   {!slotsOnly && isSlotDoctor(d) && <span className="docmgmt-chip">Slots</span>}
                 </span>
@@ -748,7 +750,9 @@ function SlotDoctorButton({ doctor, onSaved }) {
       await api.patch(`/api/doctors/${doctor.id}`, { slot_booking: !on });
       await onSaved();
       toast(
-        on ? `${doctor.name} hidden from slot doctors` : `${doctor.name} added to slot doctors`,
+        on
+          ? `${doctorLabel(doctor.name)} hidden from slot doctors`
+          : `${doctorLabel(doctor.name)} added to slot doctors`,
         "success",
       );
     } catch (err) {
@@ -795,7 +799,7 @@ function MoreActions({ doctor, isSelf, onDelete }) {
         className="docmgmt-secondary docmgmt-small"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`More actions for ${doctor.name}`}
+        aria-label={`More actions for ${doctorLabel(doctor.name)}`}
         onClick={() => setOpen((o) => !o)}
       >
         <MoreHorizontal size={16} aria-hidden="true" />
@@ -1036,7 +1040,7 @@ export default function DoctorManagementPage() {
             <section className="docmgmt-panel" aria-labelledby="docmgmt-doctor-name">
               <div className="docmgmt-dochead">
                 <div>
-                  <h2 id="docmgmt-doctor-name">{doctor.name}</h2>
+                  <h2 id="docmgmt-doctor-name">{doctorLabel(doctor.name)}</h2>
                   <p className="docmgmt-docmeta">
                     {[staffRoleLabel(doctor.role), doctor.specialty, doctor.qualification]
                       .filter(Boolean)
@@ -1178,7 +1182,7 @@ function RemovedDoctors({ refresh, onRestored }) {
     try {
       await api.delete(`/api/doctors/${d.id}/removal`);
       toast(
-        `${d.name} restored — reactivate their consultation items on the Services page`,
+        `${doctorLabel(d.name)} restored — reactivate their consultation items on the Services page`,
         "success",
       );
       load();
@@ -1220,7 +1224,7 @@ function RemovedDoctors({ refresh, onRestored }) {
           )}
           {(list || []).map((d) => (
             <tr key={d.id}>
-              <td>{d.name}</td>
+              <td>{doctorLabel(d.name)}</td>
               <td>{d.removed_at ? new Date(d.removed_at).toLocaleDateString("en-IN") : "—"}</td>
               <td>{d.removed_by_name || "—"}</td>
               <td>{d.removed_reason || "—"}</td>
@@ -1349,7 +1353,10 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
     if (!isBreak && (!end || end < start))
       return toast("The To date must be on or after the From date", "warn");
     if (isBreak && fullDayLeave)
-      return toast(`${doctor?.name} is already on ${fullDayLeave.type} that day`, "warn");
+      return toast(
+        `${doctorLabel(doctor?.name)} is already on ${fullDayLeave.type} that day`,
+        "warn",
+      );
     if (isBreak && !pickedSlots.length) return toast("Pick the slot(s) for the break", "warn");
     setSaving(true);
     try {
@@ -1385,7 +1392,7 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
           });
         } else if (data.affected?.length) {
           toast(
-            `Emergency leave set. ${data.affected.length} patient(s) are already in their visit with ${doctor?.name} and stay with them.`,
+            `Emergency leave set. ${data.affected.length} patient(s) are already in their visit with ${doctorLabel(doctor?.name)} and stay with them.`,
             "success",
           );
         } else {
@@ -1533,7 +1540,7 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
             <div className="docmgmt-breakslots">
               {fullDayLeave ? (
                 <p className="docmgmt-leavebanner">
-                  {doctor?.name} is on full-day {fullDayLeave.type}
+                  {doctorLabel(doctor?.name)} is on full-day {fullDayLeave.type}
                   {fullDayLeave.reason ? ` (${fullDayLeave.reason})` : ""} that day — no break
                   needed.
                 </p>
@@ -1644,14 +1651,14 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
 
       <ConfirmModal
         open={!!cancelling}
-        title={`Cancel ${(TIME_OFF_TYPES[cancelling?.type] || "time off").toLowerCase()} for ${doctor?.name}?`}
+        title={`Cancel ${(TIME_OFF_TYPES[cancelling?.type] || "time off").toLowerCase()} for ${doctorLabel(doctor?.name)}?`}
         message={
           cancelling && (
             <>
               <p>{describe(cancelling)}</p>
               {cancelling.reason && <p>Reason: {cancelling.reason}</p>}
               <p>
-                {doctor?.name} becomes bookable again in this time.
+                {doctorLabel(doctor?.name)} becomes bookable again in this time.
                 {cancelling.type === "emergency" || cancelling.type === "leave"
                   ? " Patients already moved to another doctor stay with that doctor — this does not move them back."
                   : ""}

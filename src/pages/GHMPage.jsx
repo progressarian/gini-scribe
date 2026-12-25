@@ -129,7 +129,7 @@ import { useGhmLive } from "../queries/hooks/useGhmLive";
 import { toast } from "../stores/uiStore";
 import { visitStatus } from "../lib/visitStatus.js";
 import { isEarlierVisitDue, isNewVisitType, isOnlineRow } from "../../shared/patientLists.js";
-import { isInvestigationVisit, LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
+import { isInvestigationVisit, LAB_ONLY_DOCTOR, doctorLabel } from "../../shared/labOnly.js";
 import { ageFromDob } from "../../shared/patientIdentity.js";
 import { isSearchable, MIN_SEARCH_CHARS } from "../../shared/patientSearch.js";
 import RegistrationIdentityFields, {
@@ -137,6 +137,7 @@ import RegistrationIdentityFields, {
   identityPayload,
   registrationProblems,
 } from "../components/patient/RegistrationIdentityFields.jsx";
+import TextArea from "../components/ui/TextArea.jsx";
 
 const safeArr = (v) => (Array.isArray(v) ? v : []);
 
@@ -441,7 +442,7 @@ const showColor = (v) => SHOW_STATUSES.find((s) => s.value === v)?.color || "gra
 // ─── Custom dropdown — shows max 7 items then scrolls ────────────────────
 const doctorOptions = (doctors) => [
   { value: "All", label: "All Doctors" },
-  ...doctors.map((d) => ({ value: d, label: d })),
+  ...doctors.map((d) => ({ value: d, label: doctorLabel(d) })),
 ];
 
 const CELL_DATE_STYLE = {
@@ -553,7 +554,7 @@ function InlineEdit({
 
   if (multiline) {
     return (
-      <textarea
+      <TextArea
         ref={ref}
         value={draft}
         rows={3}
@@ -1358,7 +1359,9 @@ export function NewAppointmentModal({
           in_visit: "in their visit",
           "in-progress": "in their visit",
         }[data.detail?.status];
-        const doctor = data.detail?.doctor_name ? ` with ${data.detail.doctor_name}` : "";
+        const doctor = data.detail?.doctor_name
+          ? ` with ${doctorLabel(data.detail.doctor_name)}`
+          : "";
         return setErr(
           `This patient is already ${where || "seen"} today${doctor}. Book their next visit for a later date.`,
         );
@@ -1394,7 +1397,7 @@ export function NewAppointmentModal({
                 {booked.time_slot ? ` · ${booked.time_slot}` : ""}
               </div>
               <div className="booked__line">
-                With <strong>{booked.doctor_name}</strong>
+                With <strong>{doctorLabel(booked.doctor_name)}</strong>
               </div>
               {booked.reporting_time_slot && (
                 <div className="booked__line booked__line--muted">
@@ -1458,7 +1461,7 @@ export function NewAppointmentModal({
             {dup && (
               <div className="modal__err">
                 This patient already has an appointment on {form.appointment_date}
-                {dup.doctor_name ? ` with ${dup.doctor_name}` : ""}
+                {dup.doctor_name ? ` with ${doctorLabel(dup.doctor_name)}` : ""}
                 {dup.time_slot ? ` at ${dup.time_slot}` : ""}
                 {dup.booked_by_name ? `, booked by ${dup.booked_by_name}` : ""}.
                 <button type="button" className="btn btn--ghost" onClick={() => save(true)}>
@@ -1745,7 +1748,7 @@ function EditPatientModal({ row, doctors, onClose, canPickSlot = true }) {
       ];
 
   const doctorList = withCurrent(
-    doctors.map((d) => ({ value: d, label: d })),
+    doctors.map((d) => ({ value: d, label: doctorLabel(d) })),
     form.doctor_name,
   );
 
@@ -2197,18 +2200,20 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                         <span key={changeKey(ch)} className={grouped ? "chg-chip" : "chg-one"}>
                           <span className="chg-field">{ch.field_label}</span>
                           {ch.kind === "audit" ? (
-                            <span className="chg-new">{ch.new_value || ch.old_value || "—"}</span>
+                            <span className="chg-new">
+                              {doctorLabel(ch.new_value || ch.old_value) || "—"}
+                            </span>
                           ) : (
                             <>
                               {ch.kind !== "booking" && ch.old_value && (
                                 <>
-                                  <span className="chg-old">{ch.old_value}</span>
+                                  <span className="chg-old">{doctorLabel(ch.old_value)}</span>
                                   <span className="chg-arrow">
                                     <ArrowRight size={12} aria-hidden="true" />
                                   </span>
                                 </>
                               )}
-                              <span className="chg-new">{ch.new_value || "—"}</span>
+                              <span className="chg-new">{doctorLabel(ch.new_value) || "—"}</span>
                             </>
                           )}
                           {grouped && (
@@ -2355,9 +2360,9 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
                 <div className="cdlg__line">{fmtDateTime(confirmChg.changed_at)}</div>
                 <span className="chg-field">{confirmChg.field_label}</span>
                 <div className="cdlg__notes">
-                  {confirmChg.old_value || "—"}{" "}
+                  {doctorLabel(confirmChg.old_value) || "—"}{" "}
                   <ArrowRight size={12} aria-label="changed to" className="cdlg__arrow" />{" "}
-                  {confirmChg.new_value || "—"}
+                  {doctorLabel(confirmChg.new_value) || "—"}
                 </div>
               </div>
               <div className="cdlg__hint">This action cannot be undone.</div>
@@ -2456,7 +2461,7 @@ function LastVisitCell({ lv }) {
           </span>
           {lv.doctor || lv.mo ? (
             <>
-              {lv.doctor && <span className="lastmo-name">{lv.doctor}</span>}
+              {lv.doctor && <span className="lastmo-name">{doctorLabel(lv.doctor)}</span>}
               {lv.mo && <span className="lastmo-date">MO: {lv.mo}</span>}
             </>
           ) : (
@@ -2540,8 +2545,8 @@ function ReassignNeededView({ search }) {
         ok: true,
         text:
           c.plan === "preferred"
-            ? `${c.patient_name}'s preferred plan moved to ${target.doctor_name}`
-            : `${c.patient_name} moved to ${target.doctor_name}`,
+            ? `${c.patient_name}'s preferred plan moved to ${doctorLabel(target.doctor_name)}`
+            : `${c.patient_name} moved to ${doctorLabel(target.doctor_name)}`,
       });
     } catch (e) {
       const body = e?.response?.data;
@@ -2755,7 +2760,7 @@ function ReassignNeededView({ search }) {
                           { value: "", label: "— choose —" },
                           ...c.suggested_doctors.map((d) => ({
                             value: d.doctor_id,
-                            label: `${d.doctor_name}${d.same_specialty ? " (same specialty)" : ""}`,
+                            label: `${doctorLabel(d.doctor_name)}${d.same_specialty ? " (same specialty)" : ""}`,
                           })),
                         ]}
                         onChange={(v) => setPicks((p) => ({ ...p, [rowKey(c)]: Number(v) || "" }))}
@@ -4327,13 +4332,13 @@ export default function GHMPage() {
                                   {row.replaced_doctor && (
                                     <span
                                       className="pref-tag"
-                                      title={`Another booking today with ${row.replaced_doctor} was cancelled — this is the booking that stands`}
+                                      title={`Another booking today with ${doctorLabel(row.replaced_doctor)} was cancelled — this is the booking that stands`}
                                     >
                                       {row.doctor_name === LAB_ONLY_DOCTOR
-                                        ? `Consult with ${row.replaced_doctor} cancelled`
+                                        ? `Consult with ${doctorLabel(row.replaced_doctor)} cancelled`
                                         : row.replaced_doctor === row.doctor_name
                                           ? "Rebooked"
-                                          : `Doctor changed from ${row.replaced_doctor}`}
+                                          : `Doctor changed from ${doctorLabel(row.replaced_doctor)}`}
                                     </span>
                                   )}
                                   {row.app_confirmed_at && !row.moved_away && (
@@ -4519,7 +4524,7 @@ export default function GHMPage() {
                                     value={current}
                                     options={[
                                       { value: "", label: "— Assign Doctor" },
-                                      ...opts.map((d) => ({ value: d, label: d })),
+                                      ...opts.map((d) => ({ value: d, label: doctorLabel(d) })),
                                     ]}
                                     onChange={(v) => patch(row.id, "doctor_name", v)}
                                     disabled={rowLocked}
@@ -4741,7 +4746,7 @@ export default function GHMPage() {
                                   !doctors.includes(row.preferred_doctor)
                                     ? [row.preferred_doctor, ...doctors]
                                     : doctors
-                                  ).map((d) => ({ value: d, label: d })),
+                                  ).map((d) => ({ value: d, label: doctorLabel(d) })),
                                 ]}
                                 onChange={(v) => patch(row.id, "preferred_doctor", v)}
                                 disabled={rowLocked}

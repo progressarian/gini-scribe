@@ -13,6 +13,7 @@ import InfoTip from "../../components/ui/InfoTip";
 import { PatientCell } from "./FollowupCells";
 import { HoldDoneDialog, HoldSkipDialog } from "./FollowupDialogs";
 import { clockText } from "./followupText";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 function Referrals({ row }) {
   if (!row.referrals.length) return <span className="dreq__muted">Referral</span>;
@@ -91,7 +92,7 @@ export default function OnFloorHolds() {
                 {waiting.map((row) => (
                   <tr key={row.visitId}>
                     <td data-label="Patient">
-                      <PatientCell {...row} extra={row.doctorName} />
+                      <PatientCell {...row} extra={doctorLabel(row.doctorName)} />
                     </td>
                     <td data-label="Referred to">
                       <Referrals row={row} />

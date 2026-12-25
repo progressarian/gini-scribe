@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import { fmtDate } from "./helpers";
 import { formatWhenToTake } from "../../config/medicationTimings";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 function DiagnosisPills({ diagnoses }) {
   if (!diagnoses?.length) return null;
@@ -118,7 +119,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
         </div>
 
         <div className="vl-ttl">
-          {c.visit_type || "Visit"} — {c.con_name || c.mo_name || "Doctor"}
+          {c.visit_type || "Visit"} — {doctorLabel(c.con_name) || c.mo_name || "Doctor"}
         </div>
 
         {/* Status pills */}

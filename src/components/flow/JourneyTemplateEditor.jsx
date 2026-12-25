@@ -181,7 +181,7 @@ export default function JourneyTemplateEditor({ types }) {
         {activeType && <span className="fset__count">{activeType.label}</span>}
         <InfoTip label="the default journey">
           {labOnly
-            ? "The journey for samples-only patients (booked under Dr. Hospital Admin). Consultation steps can't be added: these patients never see a doctor."
+            ? "The journey for samples-only patients (booked under Lab). Consultation steps can't be added: these patients never see a doctor."
             : "What reception is offered at check-in for this visit type. They can still add or drop steps for an individual patient — this is only the starting point."}
         </InfoTip>
       </div>

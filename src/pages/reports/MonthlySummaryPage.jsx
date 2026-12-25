@@ -27,6 +27,7 @@ import "../billing/billingUi.css";
 import "../billing/billingReports.css";
 import "./MonthlySummaryPage.css";
 import HomeCollectionsSection from "./HomeCollectionsSection";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const IST_MONTH = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
@@ -384,7 +385,7 @@ function VisitList({ month, read, update }) {
                           .join(" · ") || "No UHID"}
                       </div>
                     </td>
-                    <td data-label="Doctor">{v.doctor}</td>
+                    <td data-label="Doctor">{doctorLabel(v.doctor)}</td>
                     <td data-label="Type">{v.bucketLabel}</td>
                     <td data-label="Status">
                       <span className={`ms-state-pill ms-state-pill--${v.state}`}>
@@ -526,11 +527,11 @@ export default function MonthlySummaryPage() {
             >
               <option value="">All doctors</option>
               {doctor && !doctors.some((d) => d.name === doctor) ? (
-                <option value={doctor}>{doctor}</option>
+                <option value={doctor}>{doctorLabel(doctor)}</option>
               ) : null}
               {doctors.map((d) => (
                 <option key={d.name} value={d.name}>
-                  {d.name}
+                  {doctorLabel(d.name)}
                 </option>
               ))}
             </select>
@@ -616,7 +617,7 @@ export default function MonthlySummaryPage() {
               firstColumn="Doctor"
               rows={s.byDoctor}
               rowKey="doctor"
-              rowLabel={(r) => r.doctor}
+              rowLabel={(r) => doctorLabel(r.doctor)}
               active={doctor}
               onPick={(name) => update({ doctor: name, page: "" })}
               emptyText="No doctor saw patients this month."

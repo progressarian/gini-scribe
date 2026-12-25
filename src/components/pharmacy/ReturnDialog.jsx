@@ -97,10 +97,10 @@ export default function ReturnDialog({ bill, returned, onDone, onClose, indentId
       title={`Return medicines · Bill ${bill.bill_no}`}
       intro={
         <p className="phs-meta">
-          {bill.patient_name} ({bill.patient_file_no}). Returned medicines go back into the same
-          batch. Expired medicines cannot be returned to stock.
+          {bill.patient_name} ({bill.patient_file_no})
         </p>
       }
+      info="Returned medicines go back into the same batch. Expired medicines cannot be returned to stock."
       dirty={Boolean(chosen.length || reason)}
       busy={create.isPending}
       error={error || errors.lines}

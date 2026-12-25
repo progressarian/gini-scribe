@@ -16,6 +16,8 @@ import { CONDITIONS } from "../config/conditions.js";
 import { COMPLAINT_CHIPS } from "../config/chips.js";
 import { toggleChip } from "../utils/helpers.js";
 import "./IntakePage.css";
+import TextArea from "../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function IntakePage() {
   const navigate = useNavigate();
@@ -316,7 +318,7 @@ export default function IntakePage() {
                           })
                         : "—"}
                       {daysSince ? ` • ${daysSince} days ago` : ""} •{" "}
-                      {lastCon.con_name || lastCon.mo_name || ""} • Visit #
+                      {doctorLabel(lastCon.con_name) || lastCon.mo_name || ""} • Visit #
                       {pfd.consultations.length + 1}
                     </div>
                   </div>
@@ -929,7 +931,9 @@ export default function IntakePage() {
                         <span style={{ flex: 1 }}>
                           {m.name} {m.dose}{" "}
                           {m.doctor ? (
-                            <span style={{ color: "#64748b", fontWeight: 400 }}>— {m.doctor}</span>
+                            <span style={{ color: "#64748b", fontWeight: 400 }}>
+                              — {doctorLabel(m.doctor)}
+                            </span>
                           ) : (
                             ""
                           )}
@@ -1170,7 +1174,7 @@ export default function IntakePage() {
                   <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 4 }}>
                     💬 Challenges / Notes
                   </div>
-                  <textarea
+                  <TextArea
                     value={fuChecks.challenges}
                     onChange={(e) => setFuChecks((p) => ({ ...p, challenges: e.target.value }))}
                     placeholder="Patient reports: difficulty with morning meds, sugar cravings at night, new numbness in feet..."

@@ -7,6 +7,9 @@ import { plural } from "../billing/importText";
 import { downloadFile } from "../../lib/downloadBlob";
 import PillGroup from "./Pills";
 import "./SheetImportDialog.css";
+import { ListEmpty, ListLoading } from "./ListStates";
+import DialogTitle from "./DialogTitle";
+import InfoTip from "../ui/InfoTip";
 
 const XLSX_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const PAGE = 50;
@@ -309,10 +312,9 @@ export default function SheetImportDialog({
           onClick={(e) => e.stopPropagation()}
         >
           <header className="sid-head">
-            <h2 id={titleId} className="bill-dialog__title">
+            <DialogTitle id={titleId} info={intro}>
               {title}
-            </h2>
-            {intro ? <p className="phs-meta sid-intro">{intro}</p> : null}
+            </DialogTitle>
           </header>
 
           {needsFile ? (
@@ -368,11 +370,7 @@ export default function SheetImportDialog({
             </div>
           ) : null}
 
-          {busy === "checking" ? (
-            <p className="phs-empty" role="status">
-              Checking every row…
-            </p>
-          ) : null}
+          {busy === "checking" ? <ListLoading>Checking every row…</ListLoading> : null}
 
           {preview ? (
             <>
@@ -414,9 +412,9 @@ export default function SheetImportDialog({
                 ) : null}
               </div>
               {!rows.length ? (
-                <p className="phs-empty">{emptyText}</p>
+                <ListEmpty>{emptyText}</ListEmpty>
               ) : !listed.length ? (
-                <p className="phs-empty">Nothing in this list.</p>
+                <ListEmpty>Nothing in this list.</ListEmpty>
               ) : (
                 <ul className="sid-list" aria-label="Sheet rows">
                   {visible.map((r) =>
@@ -447,10 +445,12 @@ export default function SheetImportDialog({
                 </button>
               ) : null}
               {preview.counts.error ? (
-                <p className="sid-hint">
-                  Rows that need fixing are not imported. Import the rest now, then fix those rows
-                  and upload them again to continue.
-                </p>
+                <div className="sid-hint info-tip-row">
+                  Rows that need fixing are not imported.
+                  <InfoTip label="rows that need fixing">
+                    Import the rest now, then fix those rows and upload them again to continue.
+                  </InfoTip>
+                </div>
               ) : null}
             </>
           ) : null}

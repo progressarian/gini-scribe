@@ -2,6 +2,7 @@ import { useId, useRef } from "react";
 import { Paperclip, Send, X } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { ATTACHMENT_TYPES, extensionOf, sizeText } from "./attachments";
+import TextArea from "../ui/TextArea.jsx";
 
 function FileRow({ item, upload, onRemove }) {
   const current = upload?.id === item.id;
@@ -72,7 +73,7 @@ export default function ReplyBox({ reply, patientName, senderLabel }) {
         <label className="sr-only" htmlFor={id}>
           Reply to {patientName}
         </label>
-        <textarea
+        <TextArea
           id={id}
           rows={1}
           value={reply.text}

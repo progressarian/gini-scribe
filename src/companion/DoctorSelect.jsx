@@ -1,5 +1,6 @@
 import "./DoctorSelect.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function DoctorSelect({ value, onChange, doctors = [] }) {
   const [open, setOpen] = useState(false);
@@ -10,7 +11,7 @@ export default function DoctorSelect({ value, onChange, doctors = [] }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return doctors;
-    return doctors.filter((d) => d.toLowerCase().includes(q));
+    return doctors.filter((d) => doctorLabel(d).toLowerCase().includes(q));
   }, [doctors, search]);
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function DoctorSelect({ value, onChange, doctors = [] }) {
     setOpen(false);
   };
 
-  const label = value === "all" ? "All doctors" : value;
+  const label = value === "all" ? "All doctors" : doctorLabel(value);
 
   return (
     <div ref={wrapRef} className="dsel">
@@ -88,7 +89,7 @@ export default function DoctorSelect({ value, onChange, doctors = [] }) {
                 aria-selected={value === d}
               >
                 <span className="dsel__opt-icon">🩺</span>
-                <span className="dsel__opt-text">{d}</span>
+                <span className="dsel__opt-text">{doctorLabel(d)}</span>
                 {value === d && <span className="dsel__check">✓</span>}
               </button>
             ))}

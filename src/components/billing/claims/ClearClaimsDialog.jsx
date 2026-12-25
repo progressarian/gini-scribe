@@ -5,6 +5,7 @@ import BillDialogLayer from "../BillDialogLayer";
 import { fromPaise, moneyTyped, requestErrorOf } from "../format";
 import useDialog from "../useDialog";
 import { billsText, indiaToday, paiseOf, rupeeText } from "./claimText";
+import TextArea from "../../ui/TextArea.jsx";
 
 export default function ClearClaimsDialog({ bills, onClose, onDone }) {
   const clear = useClearClaims();
@@ -129,7 +130,7 @@ export default function ClearClaimsDialog({ bills, onClose, onDone }) {
             </div>
             <div className="fset__field">
               <label htmlFor={`${id}-note`}>Note</label>
-              <textarea
+              <TextArea
                 id={`${id}-note`}
                 className="jb-assign"
                 rows={2}

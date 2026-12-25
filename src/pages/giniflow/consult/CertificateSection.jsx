@@ -10,6 +10,8 @@ import {
 } from "../../../queries/hooks/useMedicalCertificates";
 import { CERTIFICATE_BODY_MAX, certificateDay } from "../../../../shared/medicalCertificate";
 import "./certificateSection.css";
+import TextArea from "../../../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 export default function CertificateSection({ visitId, patientId, onToast, onUnsaved }) {
   const { data, isLoading, isError, error, refetch } = useMedicalCertificates(patientId, visitId);
@@ -97,7 +99,7 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
           <label className="cp-lab" htmlFor={`mc-body-${visitId}`}>
             Certificate text<em> — printed exactly as typed</em>
           </label>
-          <textarea
+          <TextArea
             id={`mc-body-${visitId}`}
             className="cp-text"
             rows={7}
@@ -127,7 +129,7 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
                   <div>
                     <strong>{c.number}</strong>
                     <span className="cs-sub">
-                      {certificateDay(c.issuedOn)} · {c.doctorName}
+                      {certificateDay(c.issuedOn)} · {doctorLabel(c.doctorName)}
                     </span>
                   </div>
                   <button

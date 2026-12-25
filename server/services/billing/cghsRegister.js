@@ -8,6 +8,7 @@ import { indiaToday } from "./categoryResolver.js";
 import { auditFields, cleanDate, cleanMoney, wholeNumber } from "./common.js";
 import { settleTestOrders } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export const REGISTER_TABS = ["pending", "cleared"];
 export const ROW_LIMIT = 2000;
@@ -126,7 +127,7 @@ function shapeRow(row) {
     category_label: row.scheme_label,
     payer_name: row.payer_name,
     doctor_id: row.doctor_id,
-    doctor_name: row.doctor_name,
+    doctor_name: doctorLabel(row.doctor_name),
     bill_codes: row.bill_codes ?? [],
     referral_no: maskTail(row.referral_no_enc),
     billed_claim: paise(row.billed_claim),
@@ -167,7 +168,7 @@ async function optionsFor(db, tab) {
   const of = (kind) =>
     rows
       .filter((row) => row.kind === kind)
-      .map((row) => ({ value: row.value, label: row.label ?? row.value }))
+      .map((row) => ({ value: row.value, label: doctorLabel(row.label ?? row.value) }))
       .sort((a, b) => a.label.localeCompare(b.label));
   return {
     categories: of("category"),

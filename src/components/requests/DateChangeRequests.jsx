@@ -14,6 +14,8 @@ import {
   useHomeCollectionDay,
 } from "../../queries/hooks/useHomeCollectionLoad";
 import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const longDate = (iso) =>
   iso
@@ -223,7 +225,7 @@ export default function DateChangeRequests({ title, tip, only = null }) {
                   </p>
                   <label className="docmgmt-reason">
                     Reason for the patient (required)
-                    <textarea
+                    <TextArea
                       rows={3}
                       maxLength={300}
                       value={note}
@@ -265,7 +267,7 @@ export default function DateChangeRequests({ title, tip, only = null }) {
               {whatOf(r)}
             </span>
             {r.kind === "visit" && r.doctor_name ? (
-              <small className="dcr-sub">{r.doctor_name}</small>
+              <small className="dcr-sub">{doctorLabel(r.doctor_name)}</small>
             ) : null}
           </td>
           <td data-label="Current date">{longDate(r.from_date)}</td>

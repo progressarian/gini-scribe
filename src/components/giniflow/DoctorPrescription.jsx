@@ -2,6 +2,7 @@ import { Printer, RefreshCw } from "lucide-react";
 import Ico from "./Ico";
 import RxVisitDates from "./RxVisitDates";
 import MedicineGroup from "./MedicineGroup";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const differenceText = (other) =>
   [other.dose, other.frequency, other.timing].filter(Boolean).join(" · ") || "no dose written";
@@ -12,10 +13,10 @@ function SharedMedicine({ other }) {
     <div className="pc-meta">
       <span className={`badge ${other.differs ? "b-amb" : "b-ink"}`}>
         {other.changeType === "paused"
-          ? `${other.doctorName} put this on hold`
+          ? `${doctorLabel(other.doctorName)} put this on hold`
           : other.differs
-            ? `Also by ${other.doctorName} — different: ${differenceText(other)}`
-            : `Prescribed by both — also ${other.doctorName}`}
+            ? `Also by ${doctorLabel(other.doctorName)} — different: ${differenceText(other)}`
+            : `Prescribed by both — also ${doctorLabel(other.doctorName)}`}
       </span>
     </div>
   );
@@ -89,11 +90,11 @@ export default function DoctorPrescription({
     <section className="rx-doctor" aria-labelledby={headingId}>
       <div className="dp-sec">
         <h3 className="rx-doctor__name" id={headingId}>
-          {doctorName}&apos;s prescription
+          {doctorLabel(doctorName)}&apos;s prescription
         </h3>
         {!done && (
           <p className="dp-hint" role="status">
-            {doctorName} has not finished with this patient yet.
+            {doctorLabel(doctorName)} has not finished with this patient yet.
           </p>
         )}
         <PrintActions

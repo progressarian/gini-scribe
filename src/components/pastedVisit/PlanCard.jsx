@@ -4,6 +4,7 @@ import { useReceptionTestCatalog } from "../../queries/hooks/useGiniflowReceptio
 import CounterDateInput from "../billing/counter/CounterDateInput";
 import SuggestInput from "../ui/SuggestInput";
 import Field from "./Field";
+import TextArea from "../ui/TextArea.jsx";
 
 export default function PlanCard({ form, set }) {
   const [adding, setAdding] = useState(0);
@@ -59,7 +60,7 @@ export default function PlanCard({ form, set }) {
         />
       </Field>
       <Field label="Follow-up instructions">
-        <textarea
+        <TextArea
           className="bc-field__in"
           rows={2}
           value={form.follow_up_with}
@@ -67,7 +68,7 @@ export default function PlanCard({ form, set }) {
         />
       </Field>
       <Field label="Advice">
-        <textarea
+        <TextArea
           className="bc-field__in"
           rows={6}
           value={form.advice}

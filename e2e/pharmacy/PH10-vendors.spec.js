@@ -235,6 +235,10 @@ test.describe("PH10 pharmacy vendors", () => {
     const dialog = page.getByRole("dialog", { name: "Add vendor" });
     await expect(dialog).toBeVisible();
 
+    const notes = dialog.getByLabel("Notes");
+    await expect(notes).toHaveCSS("padding", "10px 12px");
+    expect((await notes.boundingBox()).height).toBeGreaterThanOrEqual(60);
+
     await dialog.getByLabel("Vendor name").fill(vendorName("Screen Pharma"));
     await dialog.getByRole("textbox", { name: "Phone", exact: true }).fill("98765 43216");
     await dialog.getByLabel("GSTIN").fill("bad");

@@ -132,6 +132,7 @@ const DuesRegisterPage = lazyWithRetry(() => import("./pages/billing/DuesRegiste
 const MembershipRegisterPage = lazyWithRetry(
   () => import("./pages/billing/MembershipRegisterPage"),
 );
+const PatientSheetPage = lazyWithRetry(() => import("./pages/billing/PatientSheetPage"));
 const AuditReportPage = lazyWithRetry(() => import("./pages/billing/AuditReportPage"));
 const TestCatalogPage = lazyWithRetry(() => import("./pages/TestCatalogPage"));
 const LabSettingsPage = lazyWithRetry(() => import("./pages/labSettings/LabSettingsPage"));
@@ -408,6 +409,7 @@ const router = createBrowserRouter([
               { path: "/billing/cghs-register", element: lazyEl(CghsRegisterPage) },
               { path: "/billing/dues", element: lazyEl(DuesRegisterPage) },
               { path: "/billing/memberships", element: lazyEl(MembershipRegisterPage) },
+              { path: "/billing/patient-sheet", element: lazyEl(PatientSheetPage) },
               { path: "/billing/audit", element: lazyEl(AuditReportPage) },
               { path: "/crm/home", element: lazyEl(RepHomePage) },
               { path: "/crm/visit/:doctorId", element: lazyEl(AddVisitPage) },

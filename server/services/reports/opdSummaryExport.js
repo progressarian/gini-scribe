@@ -8,6 +8,7 @@ import {
   opdSummaryFileName,
   typeIncludes,
 } from "../../../shared/opdSummary.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const COUNT_COLUMNS = [
   { header: "Visits attended", key: "attended" },
@@ -58,7 +59,7 @@ export async function opdSummaryWorkbook(filters, db = pool) {
   overview.addRows([
     { label: "Month", value: summary.month },
     { label: "Dates", value: `${summary.from} to ${summary.to}` },
-    { label: "Doctor", value: summary.doctor || "All doctors" },
+    { label: "Doctor", value: doctorLabel(summary.doctor) || "All doctors" },
     { label: "Visit type", value: labelOf(OPD_TYPE_OPTIONS, type) },
     { label: "Visits sheet: status", value: labelOf(OPD_STATUS_OPTIONS, status) },
     { label: "Visits sheet: day", value: filters.day || "Whole month" },
@@ -93,7 +94,7 @@ export async function opdSummaryWorkbook(filters, db = pool) {
     workbook,
     "By doctor",
     [{ header: "Doctor", key: "doctor", width: 32 }, ...COUNT_COLUMNS],
-    summary.byDoctor,
+    summary.byDoctor.map((row) => ({ ...row, doctor: doctorLabel(row.doctor) })),
   );
   const list = sheet(
     workbook,
@@ -108,7 +109,11 @@ export async function opdSummaryWorkbook(filters, db = pool) {
       { header: "Type", key: "bucketLabel", width: 12 },
       { header: "Status", key: "stateLabel", width: 24 },
     ],
-    visits.map((v) => ({ ...v, stateLabel: OPD_STATES[v.state] ?? v.status })),
+    visits.map((v) => ({
+      ...v,
+      doctor: doctorLabel(v.doctor),
+      stateLabel: OPD_STATES[v.state] ?? v.status,
+    })),
   );
   if (visits.length >= VISIT_ROW_CAP) {
     list.addRow([]);

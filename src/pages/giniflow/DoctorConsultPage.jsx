@@ -94,6 +94,7 @@ import { fetchPrintableRx, printRxHref } from "../../queries/hooks/useGiniflowRx
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
 import "./DoctorConsultPage.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // The consult screen — gini-doctor-final.html.
 //
@@ -687,7 +688,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
                   <RecentConsultChip recent={consult.recentConsult} detail />
                 </div>
                 <div className="ch-line">
-                  {[consult.doctorName, consult.sdName && `${consult.sdName} (SD)`]
+                  {[doctorLabel(consult.doctorName), consult.sdName && `${consult.sdName} (SD)`]
                     .filter(Boolean)
                     .join(" · ")}
                 </div>

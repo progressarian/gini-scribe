@@ -21,6 +21,8 @@ import PlanBlock from "../components/PlanSection.jsx";
 import EditText from "../components/EditText.jsx";
 import RemoveBtn from "../components/RemoveBtn.jsx";
 import ScribeLabPlan from "../components/ScribeLabPlan.jsx";
+import TextArea from "../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function PlanPage() {
   const navigate = useNavigate();
@@ -535,7 +537,7 @@ export default function PlanPage() {
 
               {rxFbAgreement && (
                 <>
-                  <textarea
+                  <TextArea
                     value={rxFbText}
                     onChange={(e) => setRxFbText(e.target.value)}
                     rows={2}
@@ -558,7 +560,7 @@ export default function PlanPage() {
 
                   {rxFbAgreement !== "agree" && (
                     <>
-                      <textarea
+                      <TextArea
                         value={rxFbCorrect}
                         onChange={(e) => setRxFbCorrect(e.target.value)}
                         rows={2}
@@ -574,7 +576,7 @@ export default function PlanPage() {
                           boxSizing: "border-box",
                         }}
                       />
-                      <textarea
+                      <TextArea
                         value={rxFbReason}
                         onChange={(e) => setRxFbReason(e.target.value)}
                         rows={2}
@@ -814,7 +816,7 @@ export default function PlanPage() {
                 <div style={{ fontSize: 10, fontWeight: 700, color: "#1e40af", marginBottom: 4 }}>
                   📋 Dear {patient.name ? patient.name.split(" ")[0] : "Patient"}:
                 </div>
-                <textarea
+                <TextArea
                   className="no-print"
                   value={getPlan("summary", conData.assessment_summary)}
                   onChange={(e) => editPlan("summary", e.target.value)}
@@ -1563,7 +1565,7 @@ export default function PlanPage() {
                     >
                       <div>
                         <div style={{ fontSize: 12, fontWeight: 800, color: "#1e293b" }}>
-                          {group.doctor}
+                          {doctorLabel(group.doctor)}
                           {group.specialty && (
                             <span style={{ fontWeight: 600, color: "#475569" }}>
                               {" "}

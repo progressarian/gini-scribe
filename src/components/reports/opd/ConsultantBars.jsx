@@ -4,6 +4,7 @@ import { SERIES } from "../../crm/progress/progressText";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { count } from "../../billing/dashboard/dashboardText";
 import { visitsHref } from "./opdFilters";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const AXIS = { fontSize: 12, fill: "#475569" };
 const ROW_HEIGHT = 30;
@@ -38,7 +39,7 @@ export default function ConsultantBars({ data, filters, back }) {
   const nameMax = narrow ? 14 : 28;
   const { shown, others } = data.consultants;
   const rows = [
-    ...shown.map((c) => ({ ...c, label: c.doctor })),
+    ...shown.map((c) => ({ ...c, label: doctorLabel(c.doctor) })),
     ...(others ? [{ ...others, doctor: null, label: `Others (${others.count})` }] : []),
   ].map((c) => ({
     ...c,

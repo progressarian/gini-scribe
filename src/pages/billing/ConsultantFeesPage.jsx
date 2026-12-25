@@ -31,6 +31,7 @@ import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
 import "./consultantFees.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const RESERVED = "general";
 
@@ -109,7 +110,7 @@ function ActivateButton({ doctor }) {
     <button
       type="button"
       className="flow-btn flow-btn-ghost flow-btn-mini"
-      aria-label={`Activate item ${doctor.item_code} for ${doctor.doctor_name} (${doctor.visit_type})`}
+      aria-label={`Activate item ${doctor.item_code} for ${doctorLabel(doctor.doctor_name)} (${doctor.visit_type})`}
       disabled={activate.isPending}
       onClick={async () => {
         try {
@@ -173,7 +174,7 @@ function NotPriced({ list, doctors, search, paging, headingRef, buttonRefs, onCr
               {doctors.map((d, index) => (
                 <tr key={`${d.doctor_id}-${d.visit_type}`}>
                   <td data-label="Doctor">
-                    {d.doctor_id ? d.doctor_name : "Hospital default"}
+                    {d.doctor_id ? doctorLabel(d.doctor_name) : "Hospital default"}
                     {d.doctor_active === false ? (
                       <span className="flow-muted"> (inactive)</span>
                     ) : null}
@@ -187,7 +188,7 @@ function NotPriced({ list, doctors, search, paging, headingRef, buttonRefs, onCr
                     <button
                       type="button"
                       className="flow-btn flow-btn-primary flow-btn-mini"
-                      aria-label={`Create item for ${d.doctor_id ? d.doctor_name : "Hospital default"} (${d.visit_type})`}
+                      aria-label={`Create item for ${d.doctor_id ? doctorLabel(d.doctor_name) : "Hospital default"} (${d.visit_type})`}
                       ref={(node) => {
                         const key = `${d.doctor_id}-${d.visit_type}`;
                         if (node) buttonRefs.current.set(key, node);
@@ -201,7 +202,7 @@ function NotPriced({ list, doctors, search, paging, headingRef, buttonRefs, onCr
                       <button
                         type="button"
                         className="flow-btn flow-btn-ghost flow-btn-mini cf-grid__remove"
-                        aria-label={`Delete doctor ${d.doctor_name}`}
+                        aria-label={`Delete doctor ${doctorLabel(d.doctor_name)}`}
                         onClick={() => onRemove({ id: d.doctor_id, name: d.doctor_name })}
                       >
                         Delete doctor
@@ -345,7 +346,10 @@ export default function ConsultantFeesPage() {
             onChange={pickDoctor}
             options={[
               { value: "", label: "All doctors" },
-              ...(choices?.consultants ?? []).map((d) => ({ value: String(d.id), label: d.name })),
+              ...(choices?.consultants ?? []).map((d) => ({
+                value: String(d.id),
+                label: doctorLabel(d.name),
+              })),
             ]}
           />
           <Picker
@@ -513,7 +517,7 @@ export default function ConsultantFeesPage() {
                           <button
                             type="button"
                             className="flow-btn flow-btn-ghost flow-btn-mini cf-grid__remove"
-                            aria-label={`Delete doctor ${row.doctor_name}`}
+                            aria-label={`Delete doctor ${doctorLabel(row.doctor_name)}`}
                             onClick={() =>
                               setRemoving({ id: row.doctor_id, name: row.doctor_name })
                             }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useChangeToLabOnly } from "../../queries/hooks/useGiniflowJourney";
 import ConfirmModal from "../ui/ConfirmModal";
 import { requestErrorOf } from "../billing/format";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const refundNote = (bills) =>
   bills.length
@@ -47,7 +48,7 @@ export default function LabOnlyDialog({ arrival, onClose, onNote }) {
           <ul style={{ margin: 0, paddingLeft: 18 }}>
             <li>
               {arrival.assignedDoctorName
-                ? `They leave ${arrival.assignedDoctorName}'s queue and every consultation station.`
+                ? `They leave ${doctorLabel(arrival.assignedDoctorName)}'s queue and every consultation station.`
                 : "They leave every consultation station."}
             </li>
             <li>The lab stops are added, and tests already paid for go to the lab.</li>

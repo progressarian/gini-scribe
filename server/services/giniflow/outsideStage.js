@@ -52,7 +52,9 @@ const COMPUTED_CTE = `
              AND (sent.created_at IS NOT NULL OR taken.created_at IS NOT NULL
                   OR lc.raw_list_json->>'phlebotomy_status' = 'Completed'
                   OR COALESCE(lc.raw_detail_json, lc.raw_list_json)->>'collected_on' IS NOT NULL)
+             AND lc.lab_route IS DISTINCT FROM 'inhouse'
              AND (sent.created_at IS NOT NULL
+                  OR lc.lab_route = 'outside'
                   OR lc.case_source = 'outsource'
                   OR (cardinality(lc.test_names) > 0
                       AND NOT EXISTS (SELECT 1 FROM unnest(lc.test_names) n

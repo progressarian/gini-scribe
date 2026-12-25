@@ -3,6 +3,7 @@ import { fmtDate } from "./helpers";
 import BlockedBadge from "../ui/BlockedBadge";
 import { usePatientBlock } from "../../queries/hooks/usePatientBlocks";
 import { allergyLine } from "../../../shared/giniflowAllergy";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // In-clinic elapsed timer — updates every minute
 const InClinicTimer = memo(function InClinicTimer({ startIso }) {
@@ -220,7 +221,7 @@ const VisitTopbar = memo(function VisitTopbar({
           </span>
         </div>
         <div className="ptmeta">
-          <span>{doctor?.name || "Doctor"}</span>
+          <span>{doctorLabel(doctor?.name) || "Doctor"}</span>
           <span>·</span>
           <span>Visit #{summary.totalVisits}</span>
           <span>·</span>

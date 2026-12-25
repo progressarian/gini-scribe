@@ -126,6 +126,8 @@ import { INTENDED_BY_PRESCRIBER } from "../../../shared/giniflowInteractions.js"
 import "../../styles/giniflow-station.css";
 import "../../components/giniflow/lab/labRoom.css";
 import "./MoStationPage.css";
+import TextArea from "../../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const LIST_WIDTH = {
   min: 300,
@@ -1159,7 +1161,7 @@ export default function MoStationPage() {
                     slot={card.appointmentTime}
                   >
                     <div className="pc-meta">
-                      {card.fileNo} · for {card.doctorName || "another consultant"} ·{" "}
+                      {card.fileNo} · for {doctorLabel(card.doctorName) || "another consultant"} ·{" "}
                       {card.statusLabel}
                     </div>
                   </QueueCard>
@@ -1639,7 +1641,7 @@ export default function MoStationPage() {
                           {savePlan.isPending ? "Saving…" : plan ? "Saved" : ""}
                         </span>
                       </div>
-                      <textarea
+                      <TextArea
                         className="mo-plan"
                         rows={5}
                         placeholder="What did you find, and what should the doctor know?"

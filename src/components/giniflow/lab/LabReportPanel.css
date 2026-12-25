@@ -1,0 +1,61 @@
+.lrp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e9f0;
+}
+.lrp__status {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #92400e;
+}
+.lrp__status--verified {
+  color: #047857;
+}
+.lrp__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lrp__patient {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.lrp__values {
+  max-height: 260px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.lrp__values li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.lrp__values li:last-child {
+  border-bottom: 0;
+}
+.lrp__values .is-flagged {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.lrp__waiting {
+  font-weight: 600;
+  color: #92400e;
+}
+.lrp__reason {
+  display: block;
+  font-weight: 600;
+}
+.lrp__reason textarea {
+  width: 100%;
+  margin-top: 4px;
+}

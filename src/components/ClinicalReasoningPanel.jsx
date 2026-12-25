@@ -2,6 +2,7 @@ import useRxReviewStore from "../stores/rxReviewStore";
 import usePatientStore from "../stores/patientStore";
 import useAuthStore from "../stores/authStore";
 import { CONDITIONS_LIST } from "../config/conditions";
+import TextArea from "./ui/TextArea.jsx";
 
 const REASONING_TAGS = [
   "dose_adjustment",
@@ -112,7 +113,7 @@ export default function ClinicalReasoningPanel() {
           </div>
 
           {/* Reasoning text */}
-          <textarea
+          <TextArea
             value={crText}
             onChange={(e) => setCrText(e.target.value)}
             rows={4}

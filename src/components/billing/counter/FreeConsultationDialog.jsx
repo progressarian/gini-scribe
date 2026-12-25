@@ -6,6 +6,7 @@ import "../../../pages/billing/billing.css";
 import "../../../pages/billing/billingUi.css";
 import "../../giniflow/cancelRequests.css";
 import "./freeConsultation.css";
+import TextArea from "../../ui/TextArea.jsx";
 
 const OTHER = "other";
 
@@ -77,7 +78,7 @@ function FreeDialog({ name, busy, error, onConfirm, onCancel }) {
               <label htmlFor={otherId}>
                 Describe the reason<span aria-hidden="true"> *</span>
               </label>
-              <textarea
+              <TextArea
                 id={otherId}
                 className="jb-assign"
                 rows={2}

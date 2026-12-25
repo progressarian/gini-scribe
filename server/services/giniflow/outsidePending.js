@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
-import { SENT_OUTSIDE } from "../../../shared/labStages.js";
+import { LAB_SIDE } from "../../../shared/labRoute.js";
+import { SENT_OUTSIDE, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { NOT_OUTSIDE_REMOVED_SQL } from "./testsHold.js";
 import {
@@ -20,6 +21,22 @@ const pendingTtlMs = () => {
   return Number.isFinite(value) && value >= 0 ? value : 30_000;
 };
 
+const NOT_DRAWN_SQL = [...UNDRAWN_SAMPLE_STATUSES, "cancelled"].map((s) => `'${s}'`).join(", ");
+
+const ORDER_TESTS_SQL = `(
+  SELECT json_agg(json_build_object(
+                    'id', t.id, 'name', t.test_name,
+                    'side', COALESCE(t.lab_route,
+                                     CASE WHEN o.is_outsourced THEN 'outside' ELSE 'inhouse' END))
+                  ORDER BY t.test_name)
+    FROM giniflow_lab_order_tests t WHERE t.lab_order_id = o.id)`;
+
+const ORDER_REPORTS_SQL = `(
+  SELECT count(*)::int FROM documents d
+   WHERE (d.giniflow_lab_order_id = o.id OR d.giniflow_extra_report_of = o.id)
+     AND COALESCE(d.lab_side, CASE WHEN o.is_outsourced THEN 'outside' ELSE 'inhouse' END)
+         = 'outside')`;
+
 const PENDING_CTE = `
   WITH pending AS (
     SELECT 'order' AS kind, o.id::text AS ref, v.visit_date,
@@ -37,7 +54,10 @@ const PENDING_CTE = `
            CASE WHEN o.sample_status = 'uploaded' THEN o.uploaded_at END AS uploaded_at,
            COALESCE(uploader.short_name, uploader.name) AS uploaded_by,
            (SELECT d.id FROM documents d WHERE d.giniflow_lab_order_id = o.id) AS doc_id,
-           o.created_at AS created
+           o.created_at AS created,
+           FALSE AS partial,
+           ${ORDER_TESTS_SQL} AS test_list,
+           ${ORDER_REPORTS_SQL} AS reports
       FROM giniflow_lab_orders o
       JOIN giniflow_visits v ON v.id = o.visit_id
       JOIN patients p ON p.id = v.patient_id
@@ -59,6 +79,46 @@ const PENDING_CTE = `
        AND (o.sample_status IN ('sample_collected', '${SENT_OUTSIDE}')
             OR (o.sample_status = 'uploaded' AND ${istDay("o.uploaded_at")} = ${IST_TODAY}))
     UNION ALL
+    SELECT 'order', o.id::text, v.visit_date,
+           CASE WHEN part.uploaded_at IS NOT NULL THEN 'uploaded'
+                WHEN part.sent_at IS NOT NULL THEN 'sent'
+                ELSE 'collected' END,
+           p.id, p.name, p.file_no, p.age, p.sex, part.tests,
+           (SELECT max(e.occurred_at) FROM giniflow_lab_order_events e
+             WHERE e.lab_order_id = o.id AND e.track = 'sample'
+               AND e.status = 'sample_collected'),
+           part.sent_at, COALESCE(sender.short_name, sender.name), part.uploaded_at,
+           COALESCE(adder.short_name, adder.name),
+           added.document_id, o.created_at, TRUE, ${ORDER_TESTS_SQL}, ${ORDER_REPORTS_SQL}
+      FROM giniflow_lab_orders o
+      JOIN LATERAL (
+        SELECT array_agg(t.test_name ORDER BY t.test_name) AS tests,
+               CASE WHEN bool_and(t.outside_sent_at IS NOT NULL)
+                    THEN max(t.outside_sent_at) END AS sent_at,
+               max(t.outside_sent_by) AS sent_by,
+               CASE WHEN bool_and(t.outside_uploaded_at IS NOT NULL)
+                    THEN max(t.outside_uploaded_at) END AS uploaded_at
+          FROM giniflow_lab_order_tests t
+         WHERE t.lab_order_id = o.id AND t.lab_route = 'outside'
+        HAVING count(*) > 0
+      ) part ON TRUE
+      JOIN giniflow_visits v ON v.id = o.visit_id
+      JOIN patients p ON p.id = v.patient_id
+      LEFT JOIN doctors sender ON sender.id = part.sent_by
+      LEFT JOIN LATERAL (
+        SELECT l.document_id, l.actor_id FROM giniflow_lab_route_log l
+          JOIN documents d ON d.id = l.document_id
+         WHERE l.kind = 'order' AND l.ref = o.id::text AND l.action = 'report_added'
+           AND l.side = 'outside'
+         ORDER BY l.id DESC LIMIT 1
+      ) added ON TRUE
+      LEFT JOIN doctors adder ON adder.id = added.actor_id
+     WHERE o.id IN (SELECT ot.lab_order_id FROM giniflow_lab_order_tests ot
+                     WHERE ot.lab_route = 'outside')
+       AND NOT o.is_outsourced AND o.kind = 'lab'
+       AND o.sample_status <> ALL (ARRAY[${NOT_DRAWN_SQL}])
+       AND (part.uploaded_at IS NULL OR ${istDay("part.uploaded_at")} = ${IST_TODAY})
+    UNION ALL
     SELECT 'case', lc.case_no, lc.case_date, lc.outside_stage,
            pt.id, COALESCE(pt.name, lc.raw_list_json->'patient'->>'patient_name'),
            COALESCE(pt.file_no, lc.raw_list_json->'patient'->>'healthray_uid'),
@@ -71,7 +131,12 @@ const PENDING_CTE = `
            lc.outside_uploaded_at,
            NULL,
            doc.id,
-           lc.fetched_at
+           lc.fetched_at,
+           FALSE,
+           NULL::json,
+           (SELECT count(*)::int FROM documents d
+             WHERE d.patient_id = pt.id AND COALESCE(d.lab_side, 'outside') = 'outside'
+               AND (d.storage_path = lc.pdf_storage_path OR d.notes = 'lab_case:' || lc.case_no))
       FROM lab_cases lc
       ${CASE_PATIENT_JOIN}
       LEFT JOIN patients pt ON pt.id = COALESCE(lc.patient_id, uid.id)
@@ -95,7 +160,8 @@ const PENDING_SQL = `
   SELECT kind, ref, visit_date::text AS visit_date, status,
          (${IST_TODAY} - visit_date)::int AS days_waiting,
          patient_id, name, file_no, age, sex, tests,
-         collected_at, sent_at, sent_by, uploaded_at, uploaded_by, doc_id, created
+         collected_at, sent_at, sent_by, uploaded_at, uploaded_by, doc_id, created,
+         partial, test_list, reports
     FROM pending`;
 
 const istDate = (when = new Date()) =>
@@ -180,6 +246,10 @@ const shape = (row) => ({
   uploadedAt: row.uploaded_at,
   uploadedBy: row.uploaded_by,
   docId: row.doc_id,
+  partial: row.partial,
+  testList:
+    row.test_list || (row.tests || []).map((name) => ({ id: name, name, side: LAB_SIDE.OUTSIDE })),
+  reports: row.reports,
 });
 
 export async function listOutsidePending(

@@ -3,6 +3,7 @@ import { LockOpen, X } from "lucide-react";
 import RequestDialog, { RequestFacts } from "../billing/RequestDialog";
 import { requestErrorOf, fromPaise } from "../billing/format";
 import { RELEASE_REASON_MAX } from "../../../shared/reportRelease.js";
+import TextArea from "../ui/TextArea.jsx";
 
 export default function ReleaseNoteDialog({
   title,
@@ -68,7 +69,7 @@ export default function ReleaseNoteDialog({
           {label}
           {required ? <span aria-hidden="true"> *</span> : null}
         </label>
-        <textarea
+        <TextArea
           id={noteId}
           className="jb-assign"
           rows={3}

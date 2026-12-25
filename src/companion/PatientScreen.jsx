@@ -14,6 +14,7 @@ import DocStatusPill from "../components/ui/DocStatusPill.jsx";
 import ConfirmModal from "../components/ui/ConfirmModal.jsx";
 import { toast } from "../stores/uiStore.js";
 import api from "../services/api.js";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const tabs = [
   ["records", "📎 Docs"],
@@ -549,7 +550,7 @@ const MedicationsTab = memo(function MedicationsTab({ patientData }) {
               <div key={i} className="patient__med-row">
                 <div className="patient__med-header">
                   <span className="patient__med-name">{m.name}</span>
-                  <span className="patient__med-source">{con.con_name || ""}</span>
+                  <span className="patient__med-source">{doctorLabel(con.con_name) || ""}</span>
                 </div>
                 <div className="patient__med-details">
                   {m.dose} {m.frequency} {m.timing}
@@ -619,7 +620,9 @@ const VisitsTab = memo(function VisitsTab({ patientData }) {
           <div key={i} className="patient__visit-card" style={{ borderLeftColor: sc.border }}>
             <div className="patient__visit-row">
               <div>
-                <div className="patient__visit-name">{con.con_name || con.mo_name || "—"}</div>
+                <div className="patient__visit-name">
+                  {doctorLabel(con.con_name) || con.mo_name || "—"}
+                </div>
                 <div className="patient__visit-meta">
                   {fDate(con.visit_date)} • {con.visit_type || "OPD"}
                 </div>

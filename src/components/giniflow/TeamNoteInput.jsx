@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { TEAM_NOTE_HINT, TEAM_NOTE_MAX } from "../../../shared/testOrderNote.js";
+import TextArea from "../ui/TextArea.jsx";
 
 export default function TeamNoteInput({ value, onChange, label = "Staff note (optional)" }) {
   const id = useId();
@@ -8,7 +9,7 @@ export default function TeamNoteInput({ value, onChange, label = "Staff note (op
       <label className="cn-head" htmlFor={id}>
         {label}
       </label>
-      <textarea
+      <TextArea
         id={id}
         className="cp-inp"
         rows={2}

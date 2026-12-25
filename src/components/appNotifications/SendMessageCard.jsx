@@ -27,6 +27,7 @@ import {
   filtersOf,
 } from "./audience";
 import { patientCount, whenText } from "./text";
+import TextArea from "../ui/TextArea.jsx";
 
 const BLANK = { category: "general", title: "", message: "", timing: "now", date: "", time: "" };
 const TIMINGS = [
@@ -143,7 +144,7 @@ export default function SendMessageCard() {
             className="appn-wide"
             hint={`${form.message.length}/500. It can show on a locked phone, so leave out health details.`}
           >
-            <textarea
+            <TextArea
               className="jb-assign"
               rows={4}
               maxLength={500}

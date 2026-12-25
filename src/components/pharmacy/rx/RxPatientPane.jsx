@@ -10,6 +10,9 @@ import { inr, showDate } from "../format";
 import { toast } from "../../../stores/uiStore";
 import { useRxPatient } from "../../../queries/hooks/usePharmacyPrescriptions";
 import { useCreateBill } from "../../../queries/hooks/usePharmacyBills";
+import { ListEmpty, ListFailed, ListLoading } from "../ListStates";
+import InfoTip from "../../ui/InfoTip";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 function PatientSummary({ data, openBill, activeId }) {
   return (
@@ -20,7 +23,7 @@ function PatientSummary({ data, openBill, activeId }) {
           {[
             data.patient.file_no,
             [data.patient.age, data.patient.sex].filter(Boolean).join(" / "),
-            data.doctor_name,
+            doctorLabel(data.doctor_name),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -134,24 +137,15 @@ export default function RxPatientPane({ patientId, date }) {
 
   if (query.isError) {
     return (
-      <div className="phs-empty" role="alert">
-        <p>
-          {query.error?.response?.status === 404
-            ? "This patient was not found."
-            : "Unable to load the prescription. Please try again."}
-        </p>
-        <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-          Try again
-        </button>
-      </div>
+      <ListFailed onRetry={query.refetch}>
+        {query.error?.response?.status === 404
+          ? "This patient was not found."
+          : "Unable to load the prescription. Please try again."}
+      </ListFailed>
     );
   }
   if (!data) {
-    return (
-      <p className="phs-empty" role="status">
-        Loading the prescription…
-      </p>
-    );
+    return <ListLoading>Loading the prescription…</ListLoading>;
   }
 
   const panel = (ctx) => <RxPrescriptionPanel data={data} {...ctx} />;
@@ -164,10 +158,15 @@ export default function RxPatientPane({ patientId, date }) {
     <>
       <PatientSummary data={data} activeId={billId} openBill={setBillId} />
       {data.marking_blocked ? (
-        <p className="prx-note" role="note">
-          The patient has not reached the pharmacy yet. Prepare the medicines and the bill now;
-          medicine collection is marked when the bill is finalised at the counter.
-        </p>
+        <div className="prx-note" role="note">
+          <span className="info-tip-row">
+            The patient has not reached the pharmacy yet.
+            <InfoTip label="preparing early">
+              Prepare the medicines and the bill now; medicine collection is marked when the bill is
+              finalised at the counter.
+            </InfoTip>
+          </span>
+        </div>
       ) : null}
       {billId ? (
         <>
@@ -191,7 +190,7 @@ export default function RxPatientPane({ patientId, date }) {
           {data.items.length ? (
             panel({ bill: null, busy: true, openPicker: null })
           ) : (
-            <p className="phs-empty">This patient has no current prescription.</p>
+            <ListEmpty>This patient has no current prescription.</ListEmpty>
           )}
         </>
       )}

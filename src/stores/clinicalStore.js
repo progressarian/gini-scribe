@@ -16,6 +16,7 @@ import useVisitStore from "./visitStore.js";
 import useExamStore from "./examStore.js";
 import useLabStore from "./labStore.js";
 import { getDxStatusFromBiomarkers } from "../components/visit/helpers.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 // Helper: Merge qualifiers like "Young onset" into diagnosis labels (e.g., "Type 2 DM (Young onset)")
 function mergeQualifiersIntoDiagnoses(diagnoses) {
@@ -395,7 +396,7 @@ const useClinicalStore = create((set, get) => ({
       briefText += `\n\n`;
       briefText += `KNOWN CONDITIONS: ${uniqueDiags.map((d) => `${d.label} (${d.status})`).join(", ") || "None recorded"}\n\n`;
       briefText += `LAST VISIT: ${lastVisit.visit_date ? new Date(lastVisit.visit_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Unknown"} — ${daysSince} days ago`;
-      if (lastVisit.con_name) briefText += ` — seen by ${lastVisit.con_name}`;
+      if (lastVisit.con_name) briefText += ` — seen by ${doctorLabel(lastVisit.con_name)}`;
       briefText += `\n\n`;
       briefText += `CURRENT MEDICATIONS:\n${activeMeds.length ? activeMeds.map((m) => `  • ${m.name} ${m.dose || ""} ${m.timing || m.frequency || ""}`).join("\n") : "  None recorded"}\n\n`;
 
@@ -576,7 +577,7 @@ const useClinicalStore = create((set, get) => ({
         rxText += `- ${m.name} ${m.dose || ""} ${m.frequency || ""} ${m.timing || ""}\n`;
       });
     }
-    if (lastCon.con_name) rxText += `Last seen by: ${lastCon.con_name}\n`;
+    if (lastCon.con_name) rxText += `Last seen by: ${doctorLabel(lastCon.con_name)}\n`;
     set({ conTranscript: rxText, conData: null });
   },
 

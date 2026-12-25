@@ -8,6 +8,7 @@ import BridgesCard from "../../components/labAnalyzers/BridgesCard";
 import ModelsCard from "../../components/labAnalyzers/ModelsCard";
 import AnalyzerCodesCard from "../../components/labAnalyzers/AnalyzerCodesCard";
 import TestMachinesCard from "../../components/labAnalyzers/TestMachinesCard";
+import LabReportLayoutCard from "../../components/labReportLayout/LabReportLayoutCard";
 import CoverageCard from "../../components/labAnalyzers/CoverageCard";
 import AnalyzerSetupFrame from "../labAnalyzers/AnalyzerSetupFrame";
 import SectionedSettings from "../../components/settings/SectionedSettings";
@@ -61,6 +62,12 @@ export const LAB_SETTINGS_GROUPS = [
         label: "Tests → sample type",
         render: () => <TestSampleTypesCard />,
       },
+    ],
+  },
+  {
+    title: "Lab report",
+    sections: [
+      { key: "report-layout", label: "Report layout", render: () => <LabReportLayoutCard /> },
     ],
   },
   {

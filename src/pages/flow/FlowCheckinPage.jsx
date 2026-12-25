@@ -21,6 +21,7 @@ import {
   useFlowStopTimer,
 } from "../../queries/hooks/useFlow";
 import "../../styles/flow.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // The 4 patient-type buttons (prototype). Tests toggle splits FU+Appt into the
 // reports-ready (FU_APPT, 45m) vs needs-samples (FU_APPT_TESTS, 90m) benchmark.
@@ -1021,7 +1022,7 @@ export default function FlowCheckinPage() {
                   <b>Today's appointment</b>
                   {context.appt.time_slot ? ` · ${context.appt.time_slot}` : ""}
                   {context.appt.visit_type ? ` · ${context.appt.visit_type}` : ""}
-                  {context.appt.doctor_name ? ` · ${context.appt.doctor_name}` : ""}
+                  {context.appt.doctor_name ? ` · ${doctorLabel(context.appt.doctor_name)}` : ""}
                   {context.appt.status ? ` · ${context.appt.status}` : ""}
                   {context.appt.bill_paid ? (
                     <span
@@ -1106,7 +1107,7 @@ export default function FlowCheckinPage() {
                     .filter((d) => d.is_active !== false)
                     .map((d) => (
                       <option key={d.id} value={d.id} data-name={d.short_name || d.name}>
-                        {d.short_name || d.name}
+                        {doctorLabel(d.short_name || d.name)}
                       </option>
                     ))}
                 </select>
@@ -1128,7 +1129,7 @@ export default function FlowCheckinPage() {
                     .filter((d) => d.is_active !== false)
                     .map((d) => (
                       <option key={d.id} value={d.id} data-name={d.short_name || d.name}>
-                        {d.short_name || d.name}
+                        {doctorLabel(d.short_name || d.name)}
                       </option>
                     ))}
                 </select>
@@ -1401,7 +1402,7 @@ export default function FlowCheckinPage() {
                 <br />
                 Namaste {form.name ? form.name.split(" ")[0] : "—"} ji! File: {form.file_no || "—"}
                 <br />
-                Doctor: {sd.name || "—"}
+                Doctor: {doctorLabel(sd.name) || "—"}
                 {chief.name ? ` → ${chief.name}` : ""}
                 <br />
                 Est. visit: ~{total} min · Done by ~{doneBy}

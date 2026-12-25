@@ -898,7 +898,25 @@ async function waitingOn(client, bill, lineIds) {
   };
 }
 
-export async function refundCancelledTest({ lines, reasonCode, note }, ctx, client) {
+async function approveCancelRefund(client, requestId, note, ctx) {
+  const before = await lockRow(client, SPEC, requestId);
+  await approveRefund(client, before, {}, note, ctx);
+  const { rows } = await client.query(`${LIST_SQL} WHERE r.id = $1`, [requestId]);
+  await audit(client, { id: requestId, action: "approve", before, after: shape(rows[0]), ctx });
+}
+
+function approvedMessage(billNo, preview) {
+  const { due } = preview.refund;
+  return due > 0
+    ? `${rupeesText(due)} on bill ${billNo} is ready to pay back at reception`
+    : `${rupeesText(preview.totals.payable)} comes off what is still owed on bill ${billNo}`;
+}
+
+export async function refundCancelledTest(
+  { lines, reasonCode, note, approve = false },
+  ctx,
+  client,
+) {
   const byBill = new Map();
   for (const line of lines || []) {
     const bill = byBill.get(line.bill_id) ?? { bill_id: line.bill_id, bill_no: line.bill_no };
@@ -946,14 +964,15 @@ export async function refundCancelledTest({ lines, reasonCode, note }, ctx, clie
       { lines: request.refund.lines, mode: request.refund.requested_mode },
       client,
     );
+    if (approve) await approveCancelRefund(client, request.id, note, ctx);
     outcomes.push({
-      status: "raised",
+      status: approve ? "approved" : "raised",
       request_id: request.id,
       bill_id: request.bill_id,
       bill_no: request.bill_no,
       amount: preview.totals.payable,
       due: preview.refund.due,
-      message: raisedMessage(request.bill_no, preview),
+      message: (approve ? approvedMessage : raisedMessage)(request.bill_no, preview),
     });
   }
   return outcomes;

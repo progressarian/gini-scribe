@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DialogTitle from "./DialogTitle";
 import useDialog from "../billing/useDialog";
 import BillDialogLayer from "../billing/BillDialogLayer";
 import { requestErrorOf } from "../billing/format";
@@ -58,13 +59,13 @@ export default function StockLinkDialog({ itemKey, onClose }) {
           aria-labelledby="phs-link-title"
           onClick={(e) => e.stopPropagation()}
         >
-          <h2 id="phs-link-title" className="bill-dialog__title">
+          <DialogTitle
+            id="phs-link-title"
+            info="A prescription shows this item's stock when its medicine name matches one of these."
+          >
             Prescription names for this stock item
-          </h2>
+          </DialogTitle>
           <p className="phs-dialog__item">{data?.itemName ?? itemKey}</p>
-          <p className="flow-muted">
-            A prescription shows this item's stock when its medicine name matches one of these.
-          </p>
 
           {isError ? (
             <p className="bill-dialog__error" role="alert">

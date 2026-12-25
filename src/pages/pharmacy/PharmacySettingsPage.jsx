@@ -11,12 +11,11 @@ import {
   useSavePharmacySettings,
 } from "../../queries/hooks/usePharmacySettings";
 import { GSTIN_HINT, PHARMACY_SERIES, isValidGstin } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
+import { BadgePercent, Hourglass, IndianRupee, ReceiptText, Settings } from "lucide-react";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const SERIES_LABEL = {
   [PHARMACY_SERIES.bill]: "Pharmacy bills",
@@ -87,7 +86,7 @@ function SettingsForm({ settings }) {
   };
 
   const input = (name, label, props = {}, extra = {}) => (
-    <FormField label={label} hint={extra.hint} error={errors[name]} className={extra.className}>
+    <FormField label={label} info={extra.info} error={errors[name]} className={extra.className}>
       <input
         className="jb-assign"
         value={form[name]}
@@ -128,11 +127,14 @@ function SettingsForm({ settings }) {
 
   return (
     <form className="flow-card phset" onSubmit={submit} noValidate aria-label="Pharmacy settings">
-      <h2 className="flow-sec-title">Bill header</h2>
-      <p className="flow-muted">
-        The phone, drug licence and GST numbers are printed at the top of pharmacy bills, and the
-        terms at the end. Leave a field blank to use the hospital's billing details instead.
-      </p>
+      <div className="fset__cardhead">
+        <CardTitle
+          icon={ReceiptText}
+          info="The phone, drug licence and GST numbers are printed at the top of pharmacy bills, and the terms at the end. Leave a field blank to use the hospital's billing details instead."
+        >
+          Bill header
+        </CardTitle>
+      </div>
       <div className="bill-form">
         {input("legal_name", "Legal name", { maxLength: 200 }, { className: "phv-span2" })}
         {input("gstin", "GSTIN", { maxLength: 15 }, { clean: upper })}
@@ -146,10 +148,10 @@ function SettingsForm({ settings }) {
         {input("address", "Address", { maxLength: 500 }, { className: "phv-span-all" })}
         <FormField
           label="Terms and conditions on every bill"
-          hint="One note per line, without a number; the bill numbers them. Each is ticked on a new bill; the pharmacist can untick it. Finalised bills keep the notes they were issued with."
+          info="One note per line, without a number; the bill numbers them. Each is ticked on a new bill; the pharmacist can untick it. Finalised bills keep the notes they were issued with."
           className="phv-span-all"
         >
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={5}
             maxLength={2000}
@@ -160,7 +162,18 @@ function SettingsForm({ settings }) {
         </FormField>
       </div>
 
-      <h2 className="flow-sec-title phset__section">Pricing</h2>
+      <div className="fset__cardhead">
+        <CardTitle
+          icon={IndianRupee}
+          info={`${
+            form.sale_rate_includes_gst
+              ? "A sale rate of ₹105 at 5% GST is billed as ₹100 + ₹5 GST."
+              : "A sale rate of ₹100 at 5% GST is billed as ₹100 + ₹5 GST = ₹105."
+          } IPD and department bills always fold the GST into the rate and show 0% GST.`}
+        >
+          Pricing
+        </CardTitle>
+      </div>
       <label className="fset__check phset__check">
         <input
           type="checkbox"
@@ -169,14 +182,8 @@ function SettingsForm({ settings }) {
         />
         Sale rates already include GST
       </label>
-      <p className="flow-muted">
-        {form.sale_rate_includes_gst
-          ? "A sale rate of ₹105 at 5% GST is billed as ₹100 + ₹5 GST."
-          : "A sale rate of ₹100 at 5% GST is billed as ₹100 + ₹5 GST = ₹105."}{" "}
-        IPD and department bills always fold the GST into the rate and show 0% GST.
-      </p>
 
-      <h2 className="flow-sec-title phset__section">Expiry</h2>
+      <CardTitle icon={Hourglass}>Expiry</CardTitle>
       <div className="bill-form">
         {input(
           "near_expiry_warn_days",
@@ -184,7 +191,7 @@ function SettingsForm({ settings }) {
           { inputMode: "numeric", maxLength: 3 },
           {
             clean: digits,
-            hint: "Billing a batch that expires within this many days needs a confirmation",
+            info: "Billing a batch that expires within this many days needs a confirmation",
           },
         )}
         {input(
@@ -193,12 +200,12 @@ function SettingsForm({ settings }) {
           { inputMode: "numeric", maxLength: 3 },
           {
             clean: digits,
-            hint: "Batches expiring within this many days are listed for return to the vendor",
+            info: "Batches expiring within this many days are listed for return to the vendor",
           },
         )}
       </div>
 
-      <h2 className="flow-sec-title phset__section">Discounts and credit</h2>
+      <CardTitle icon={BadgePercent}>Discounts and credit</CardTitle>
       <div className="bill-form">
         {input(
           "max_discount_pct",
@@ -206,7 +213,7 @@ function SettingsForm({ settings }) {
           { inputMode: "decimal", maxLength: 6, placeholder: "No limit" },
           {
             clean: money,
-            hint: "The most a pharmacist can give on one item or on the whole bill. Leave blank for no limit",
+            info: "The most a pharmacist can give on one item or on the whole bill. Leave blank for no limit",
           },
         )}
         {input(
@@ -215,7 +222,7 @@ function SettingsForm({ settings }) {
           { inputMode: "decimal", maxLength: 11, placeholder: "No limit" },
           {
             clean: money,
-            hint: "The most one patient may owe the pharmacy at a time. Leave blank for no limit",
+            info: "The most one patient may owe the pharmacy at a time. Leave blank for no limit",
           },
         )}
       </div>
@@ -246,28 +253,15 @@ function SettingsForm({ settings }) {
 export default function PharmacySettingsPage() {
   const settings = usePharmacySettings();
   return (
-    <div className="flow-root fset bill-ui phs">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Pharmacy settings</h1>
-          <p className="phs-sub">Bill header, pricing and expiry rules for the pharmacy.</p>
-        </div>
-      </header>
+    <PharmacyShell
+      icon={Settings}
+      title="Pharmacy settings"
+      info="Bill header, pricing and expiry rules"
+    >
       {settings.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load the pharmacy settings.</p>
-          <button
-            type="button"
-            className="flow-btn flow-btn-ghost"
-            onClick={() => settings.refetch()}
-          >
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={settings.refetch}>Unable to load the pharmacy settings.</ListFailed>
       ) : settings.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading settings…
-        </p>
+        <ListLoading>Loading settings…</ListLoading>
       ) : (
         <SettingsForm key={settings.data.version} settings={settings.data} />
       )}
@@ -276,8 +270,8 @@ export default function PharmacySettingsPage() {
         labels={SERIES_LABEL}
         useSeries={usePharmacySeries}
         useSave={useSavePharmacySeries}
-        description="Pharmacy bill, receipt and credit note numbers are separate from the hospital's and start again each financial year (April–March). Set up bills and receipts before the counter starts billing, and credit notes before the first return."
+        info="Pharmacy bill, receipt and credit note numbers are separate from the hospital's and start again each financial year (April–March). Set up bills and receipts before the counter starts billing, and credit notes before the first return."
       />
-    </div>
+    </PharmacyShell>
   );
 }

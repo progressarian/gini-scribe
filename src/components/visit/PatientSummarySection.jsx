@@ -6,6 +6,7 @@ import {
 } from "../../queries/hooks/usePatientSummary.js";
 import useAuthStore from "../../stores/authStore";
 import { toast } from "../../stores/uiStore";
+import TextArea from "../ui/TextArea.jsx";
 
 const fmtDateTime = (iso) => {
   if (!iso) return "—";
@@ -258,7 +259,7 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
 
       {editing ? (
         <div>
-          <textarea
+          <TextArea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={6}

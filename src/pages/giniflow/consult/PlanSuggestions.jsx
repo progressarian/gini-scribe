@@ -2,6 +2,7 @@ import { Stethoscope } from "lucide-react";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useState } from "react";
 import { useDoctorSuggestions } from "../../../queries/hooks/useGiniflowDoctor";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const LABEL = {
   advice: "Advice",
@@ -126,7 +127,7 @@ function Pending({ suggestion, readOnly, deciding, onDecide }) {
           }}
         >
           {mode === "edit" ? (
-            <textarea
+            <TextArea
               className="cp-text"
               rows={suggestion.field === "next_visit" ? 1 : 3}
               aria-label={`Edit ${label}`}

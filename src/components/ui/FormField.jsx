@@ -1,9 +1,11 @@
 import { cloneElement, useId } from "react";
+import InfoTip from "./InfoTip";
 import "./FormField.css";
 
 export default function FormField({
   label,
   hint,
+  info,
   error,
   required = false,
   className = "",
@@ -12,18 +14,32 @@ export default function FormField({
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const infoId = info ? `${id}-info` : undefined;
+  const describedBy = [hintId, infoId, errorId].filter(Boolean).join(" ") || undefined;
+  const caption = (
+    <label htmlFor={id} id={`${id}-label`}>
+      {label}
+      {required ? (
+        <span className="form-field__required" aria-hidden="true">
+          {" "}
+          *
+        </span>
+      ) : null}
+    </label>
+  );
   return (
     <div className={`fset__field ${className}`.trim()}>
-      <label htmlFor={id} id={`${id}-label`}>
-        {label}
-        {required ? (
-          <span className="form-field__required" aria-hidden="true">
-            {" "}
-            *
+      {info ? (
+        <div className="form-field__caption">
+          {caption}
+          <InfoTip label="this field">{info}</InfoTip>
+          <span id={infoId} hidden>
+            {info}
           </span>
-        ) : null}
-      </label>
+        </div>
+      ) : (
+        caption
+      )}
       {cloneElement(children, {
         id,
         required,

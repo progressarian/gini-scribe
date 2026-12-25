@@ -26,6 +26,7 @@ import { CATEGORIES, TRIAGE_FILTERS } from "../../shared/giniflowStatus.js";
 import { MED_SLOT_KEYS } from "../../shared/giniflowMedTiming.js";
 import { SPECIALTY_VALUES, URGENCY_VALUES } from "../../shared/giniflowReferrals.js";
 import { CASE_ACTION_VERBS } from "../../shared/labStages.js";
+import { LAB_SIDES } from "../../shared/labRoute.js";
 import { CATEGORIES as TEST_CATEGORIES } from "../services/giniflow/testCatalog.js";
 import { MACHINE_SAMPLE_FLOW } from "../../shared/machineStages.js";
 import {
@@ -871,6 +872,51 @@ export const giniflowOutsideRemoveSchema = z.object({
     .string()
     .trim()
     .min(3, "Say why this entry is being deleted (at least 3 characters)")
+    .max(300, "Keep the reason under 300 characters"),
+});
+
+const labTarget = {
+  kind: z.enum(["order", "case"]),
+  ref: z.string().trim().min(1).max(64),
+};
+
+const wellFormedOrder = (value) =>
+  value.kind === "case" || z.string().uuid().safeParse(value.ref).success;
+
+const ORDER_REF_ERROR = { message: "Invalid order id", path: ["ref"] };
+
+export const giniflowLabTargetSchema = z
+  .object(labTarget)
+  .passthrough()
+  .refine(wellFormedOrder, ORDER_REF_ERROR);
+
+export const giniflowLabRouteSchema = z
+  .object({
+    ...labTarget,
+    side: z.enum(LAB_SIDES),
+    testIds: z.array(z.string().uuid()).max(100).optional(),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Say why the lab is being changed (at least 3 characters)")
+      .max(300, "Keep the reason under 300 characters"),
+  })
+  .refine(wellFormedOrder, ORDER_REF_ERROR);
+
+export const giniflowLabAttachmentSchema = z.object({
+  side: z.enum(LAB_SIDES),
+  base64: z.string().min(1, "Choose a file to upload"),
+  fileName: z.string().max(200).optional(),
+  mediaType: z.string().max(120).optional(),
+});
+
+export const giniflowLabAttachmentReplaceSchema = giniflowLabAttachmentSchema.omit({ side: true });
+
+export const giniflowLabAttachmentRemoveSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Say why this report is being deleted (at least 3 characters)")
     .max(300, "Keep the reason under 300 characters"),
 });
 
@@ -2184,6 +2230,7 @@ export const patientAppUnlinkSchema = z.object({
   requestedBy: z.string().trim().min(2).max(200),
 });
 
+export * from "./labReportLayout.js";
 export * from "./billing.js";
 export * from "./billingReports.js";
 export * from "./pharmacyStock.js";

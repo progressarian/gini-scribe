@@ -12,6 +12,7 @@ import { fmtDate } from "../../../components/visit/helpers";
 import usePrintBlob from "../../../hooks/usePrintBlob";
 import useAuthStore from "../../../stores/authStore";
 import { hasCapability, CAPABILITIES } from "../../../../shared/permissions";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const PREVIEW_ROWS = 5;
 
@@ -106,7 +107,7 @@ export default function PastPrescriptionsSection({ visitId, patientName, onToast
               {rows.map((rx) => (
                 <tr key={rx.id}>
                   <td>{fmtDate(rx.date)}</td>
-                  <td title={rx.title || undefined}>{rx.doctorName || "—"}</td>
+                  <td title={rx.title || undefined}>{doctorLabel(rx.doctorName) || "—"}</td>
                   <td className="lt-ref">{SOURCE_LABEL[rx.source] || rx.source}</td>
                   {canView && (
                     <td className="prx-acts">

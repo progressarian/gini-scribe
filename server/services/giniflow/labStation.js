@@ -14,6 +14,7 @@ import {
   TESTS_OPTIONAL_SQL,
   openTestVisitIds,
 } from "./testsHold.js";
+import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { withVisitLock, revertStart } from "./stationLock.js";
 import { publish } from "./eventHub.js";
 import { asViewableUpload } from "../officeToPdf.js";
@@ -385,6 +386,9 @@ export async function getLabQueue(
             -- new browser tab.
             (SELECT doc.id FROM documents doc WHERE doc.giniflow_lab_order_id = o.id)
               AS report_doc_id,
+            (SELECT COUNT(*)::int FROM documents doc
+              WHERE doc.giniflow_lab_order_id = o.id OR doc.giniflow_extra_report_of = o.id)
+              AS report_count,
             ${ORDER_CANCELLABLE_SQL("o", orderStatuses)} AS can_cancel,
             ${ORDER_OUTPUT_SQL("o")} AS has_output,
             ${HELD_ORDER_SQL("o")} AS cancel_held,
@@ -415,7 +419,9 @@ export async function getLabQueue(
        LEFT JOIN LATERAL (
          SELECT json_agg(
                   json_build_object('id', lt.id, 'name', lt.test_name, 'price', lt.price,
-                                    'status', lt.status)
+                                    'status', lt.status, 'side', lt.lab_route,
+                                    'outsideSentAt', lt.outside_sent_at,
+                                    'outsideUploadedAt', lt.outside_uploaded_at)
                   ORDER BY lt.test_name) AS tests
            FROM giniflow_lab_order_tests lt WHERE lt.lab_order_id = o.id
        ) t ON TRUE
@@ -464,12 +470,12 @@ export async function getLabQueue(
   ]);
   const outsourcedOf = (names) => (names || []).filter((name) => outsourced.has(name));
   for (const row of healthray) {
-    row.outsourcedTests = outsourcedOf(row.tests);
     for (const c of row.caseList || []) {
-      c.outsourcedTests = outsourcedOf(c.tests);
-      c.outsourced =
-        c.caseSource === "outsource" ||
-        (c.tests.length > 0 && c.tests.every((name) => outsourced.has(name)));
+      c.outsourced = c.labRoute
+        ? c.labRoute === LAB_SIDE.OUTSIDE
+        : c.caseSource === "outsource" ||
+          (c.tests.length > 0 && c.tests.every((name) => outsourced.has(name)));
+      c.outsourcedTests = c.labRoute ? (c.outsourced ? c.tests : []) : outsourcedOf(c.tests);
       c.sentOutside = (c.actions || []).some((a) => a.action === SENT_OUTSIDE);
       if (!c.outsourced) continue;
       const reportIn = c.reported || c.hasReport;
@@ -482,6 +488,7 @@ export async function getLabQueue(
       c.canUploadOutside = !reportIn && (c.sentOutside || c.collected);
       if (c.sentOutside) c.stage = { ...c.stage, label: "📮 Sent to outside lab" };
     }
+    row.outsourcedTests = [...new Set((row.caseList || []).flatMap((c) => c.outsourcedTests))];
   }
   const floorHealthray = healthray.flatMap((row) => {
     const held = (row.caseList || []).filter((c) => !c.sentOutside || c.reported || c.hasReport);
@@ -524,7 +531,10 @@ export async function getLabQueue(
       teamNote: r.team_note,
       urgency: r.urgency,
       outsourced: !!r.is_outsourced,
-      tests: (r.tests || []).map((t) => ({ ...t, outsourced: outsourced.has(t.name) })),
+      tests: (r.tests || []).map((t) => ({
+        ...t,
+        outsourced: t.side ? t.side === LAB_SIDE.OUTSIDE : outsourced.has(t.name),
+      })),
       amountTotal: Number(r.amount_total) || 0,
       amountPaid: Number(r.amount_paid) || 0,
       paymentStatus: r.payment_status,
@@ -568,6 +578,8 @@ export async function getLabQueue(
       resultsAt: r.results_at ? new Date(r.results_at).toISOString() : null,
       reportUrl: r.report_file_url || null,
       reportDocId: r.report_doc_id || null,
+      reportCount: r.report_count,
+      visitDate: r.visit_date,
       finished,
       station: FINISHED.includes(r.current_status)
         ? STATUS_LABEL[r.current_status] || r.current_status
@@ -813,6 +825,11 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
                 'caseNo', c.case_no,
                 'labNo', c.patient_case_no,
                 'caseSource', c.case_source,
+                'labRoute', c.lab_route,
+                'reportCount', (SELECT COUNT(*)::int FROM documents d
+                                 WHERE d.patient_id = c.pid
+                                   AND (d.storage_path = c.pdf_storage_path
+                                        OR d.notes = 'lab_case:' || c.case_no)),
                 'tests', COALESCE(c.test_names, ARRAY[]::text[]),
                 'canCancel', ${caseCancellableSql("c", room === LAB_ROOMS.PROCESSING)},
                 'cancelStage', ${CASE_CANCEL_STAGE_SQL("c")},
@@ -1387,7 +1404,7 @@ export async function storeReportObject({
   return { url, storagePath, safeName, mediaType: storedType, bytes: buffer.length };
 }
 
-function checkedReportType({ base64, fileName, mediaType }) {
+export function checkedReportType({ base64, fileName, mediaType }) {
   const type = reportTypeOf(Buffer.from(base64, "base64"), fileName, mediaType);
   if (!type) {
     throw Object.assign(
@@ -1398,23 +1415,7 @@ function checkedReportType({ base64, fileName, mediaType }) {
   return type;
 }
 
-export async function uploadReport(
-  orderId,
-  {
-    base64,
-    fileName,
-    mediaType = "application/pdf",
-    actorId = null,
-    confirmAdditional = false,
-    replace = false,
-  },
-  db = pool,
-) {
-  if (!base64) throw Object.assign(new Error("No file was sent"), { status: 400 });
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-    throw Object.assign(new Error("Storage is not configured"), { status: 503 });
-  }
-
+export async function assertReportUploadable(orderId, db = pool) {
   const { rows } = await db.query(
     `SELECT o.id, o.visit_id, o.payment_status, o.sample_status, o.report_file_url, o.uploaded_at,
             o.kind, v.patient_id, ${ORDER_HOME_COLLECTED_SQL("o")} AS home_collected,
@@ -1435,15 +1436,36 @@ export async function uploadReport(
     );
   }
   assertSampleDrawn(rows[0]);
-  if (rows[0].kind === "lab") mediaType = checkedReportType({ base64, fileName, mediaType });
-  if (rows[0].report_file_url && (replace || confirmAdditional)) {
-    return replaceOrderReport(rows[0], { base64, fileName, mediaType, actorId }, db);
+  return rows[0];
+}
+
+export async function uploadReport(
+  orderId,
+  {
+    base64,
+    fileName,
+    mediaType = "application/pdf",
+    actorId = null,
+    confirmAdditional = false,
+    replace = false,
+  },
+  db = pool,
+) {
+  if (!base64) throw Object.assign(new Error("No file was sent"), { status: 400 });
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+    throw Object.assign(new Error("Storage is not configured"), { status: 503 });
   }
-  if (rows[0].report_file_url && !confirmAdditional) {
+
+  const order = await assertReportUploadable(orderId, db);
+  if (order.kind === "lab") mediaType = checkedReportType({ base64, fileName, mediaType });
+  if (order.report_file_url && (replace || confirmAdditional)) {
+    return replaceOrderReport(order, { base64, fileName, mediaType, actorId }, db);
+  }
+  if (order.report_file_url && !confirmAdditional) {
     throw Object.assign(new Error("A report is already on this order"), {
       status: 409,
       needsConfirmation: "additional_report",
-      existingUploadedAt: rows[0].uploaded_at,
+      existingUploadedAt: order.uploaded_at,
     });
   }
 
@@ -1451,11 +1473,11 @@ export async function uploadReport(
     base64,
     fileName,
     mediaType,
-    kind: rows[0].kind,
-    patientId: rows[0].patient_id,
+    kind: order.kind,
+    patientId: order.patient_id,
   });
 
-  if (rows[0].kind === "machine") {
+  if (order.kind === "machine") {
     await advanceMachineTest(orderId, { to: "reported", actorId, reportUrl: url }, db);
   } else {
     await advanceSample(orderId, { to: "uploaded", actorId, reportUrl: url }, db);
@@ -2110,7 +2132,7 @@ export async function markCaseResultsReady(db, { patientId, caseDate, caseNo, uh
 }
 
 const OUTSIDE_CASE_SQL = `
-  SELECT lc.case_no, lc.case_source, COALESCE(lc.test_names, ARRAY[]::text[]) AS test_names,
+  SELECT lc.case_no, lc.case_source, lc.lab_route, COALESCE(lc.test_names, ARRAY[]::text[]) AS test_names,
          lc.pdf_storage_path IS NOT NULL AS "hasReport",
          ${LIVE_LAB_CASE_SQL("lc")} AS live,
          lc.raw_list_json->>'phlebotomy_status' AS phlebotomy,
@@ -2124,6 +2146,7 @@ const OUTSIDE_CASE_SQL = `
     FROM lab_cases lc WHERE lc.case_no = $1`;
 
 export async function caseIsOutsourced(db, c) {
+  if (c.lab_route) return c.lab_route === LAB_SIDE.OUTSIDE;
   if (c.case_source === "outsource") return true;
   const names = [...new Set(c.test_names || [])];
   if (!names.length) return false;
@@ -2133,7 +2156,7 @@ export async function caseIsOutsourced(db, c) {
 
 const hasCaseAction = (c, action) => (c.actions || []).some((a) => a.action === action);
 
-async function outsideCase(db, caseNo) {
+export async function outsideCaseRow(db, caseNo) {
   const { rows } = await db.query(OUTSIDE_CASE_SQL, [caseNo]);
   if (!rows.length) throw Object.assign(new Error(`No such lab case: ${caseNo}`), { status: 404 });
   const c = rows[0];
@@ -2142,6 +2165,11 @@ async function outsideCase(db, caseNo) {
       status: 409,
     });
   }
+  return c;
+}
+
+async function outsideCase(db, caseNo) {
+  const c = await outsideCaseRow(db, caseNo);
   if (!hasCaseAction(c, SENT_OUTSIDE) && !(await caseIsOutsourced(db, c))) {
     throw Object.assign(new Error("Only an outsourced test is sent to an outside lab"), {
       status: 409,

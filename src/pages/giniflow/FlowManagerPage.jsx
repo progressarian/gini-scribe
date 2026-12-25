@@ -122,6 +122,7 @@ import { ColumnIcon, HintIcon, Ico, PriorityIcon } from "../../components/ginifl
 import "../../components/giniflow/lab/labRoom.css";
 import "../../styles/giniflow.css";
 import { homeSampleText } from "../../../shared/homeCollection.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // How many categories carry an override for one station — the count on the
 // drawer's toggle, so a folded row still says it holds something.
@@ -352,14 +353,14 @@ function ConsultantMenu({ card, staff, anchorRef, onAssign, onClose }) {
               ? "Checking the consultation fee…"
               : fee.isError
                 ? "The fee could not be checked — the counter will settle any difference."
-                : fee.data && consultFeeText(fee.data, picked.name)}
+                : fee.data && consultFeeText(fee.data, doctorLabel(picked.name))}
           </div>
           <button
             type="button"
             className="pcm-apply"
             onClick={() => onAssign(card.id, picked.id, picked.name)}
           >
-            Change to {picked.name}
+            Change to {doctorLabel(picked.name)}
           </button>
         </div>
       )}
@@ -929,7 +930,7 @@ function PatientCard({
           <span className={`pc-consult-tag${card.assignedDoctorName ? "" : " none"}`}>
             {card.assignedDoctorName ? (
               <>
-                <Ico icon={Stethoscope} size={12} /> {card.assignedDoctorName}
+                <Ico icon={Stethoscope} size={12} /> {doctorLabel(card.assignedDoctorName)}
               </>
             ) : (
               <>
@@ -1388,7 +1389,7 @@ function TestsDueDrawer({ open, boardDate, today, onClose }) {
                       <a href={`tel:${patient.phone}`}>{patient.phone}</a>
                     </>
                   ) : null}
-                  {patient.doctor ? ` · ${patient.doctor}` : null}
+                  {patient.doctor ? ` · ${doctorLabel(patient.doctor)}` : null}
                 </div>
                 <ul className="td-tests">
                   {patient.due.map((test) => (
@@ -2303,10 +2304,10 @@ export default function FlowManagerPage() {
         onSuccess: (data) =>
           showToast(
             data?.assignment?.billing?.change_id
-              ? `${doctorName} assigned — the Billing Counter will settle the fee difference`
+              ? `${doctorLabel(doctorName)} assigned — the Billing Counter will settle the fee difference`
               : data?.assignment?.billing?.draft
-                ? `${doctorName} assigned — the draft bill now carries the new fee`
-                : `${doctorName} assigned`,
+                ? `${doctorLabel(doctorName)} assigned — the draft bill now carries the new fee`
+                : `${doctorLabel(doctorName)} assigned`,
             CircleCheck,
           ),
         onError: (e) =>

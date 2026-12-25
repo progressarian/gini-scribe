@@ -27,6 +27,7 @@ export default function PinnableTable({
   storageKey,
   defaultPinned = [],
   className = "",
+  footer = null,
 }) {
   const known = useMemo(() => new Set(columns.map((c) => c.key)), [columns]);
   const [pins, setPins] = useState(() =>
@@ -103,7 +104,10 @@ export default function PinnableTable({
                 scope="col"
               >
                 <span className="ptable__head">
-                  <span>{column.header}</span>
+                  <span>
+                    {column.group ? <span className="ptable__group">{column.group}</span> : null}
+                    {column.header}
+                  </span>
                   {column.pinnable === false ? null : (
                     <button
                       type="button"
@@ -145,6 +149,25 @@ export default function PinnableTable({
           </tr>
         ))}
       </tbody>
+      {footer ? (
+        <tfoot>
+          <tr>
+            {ordered.map((column) => {
+              const props = cellProps(column);
+              return (
+                <td
+                  key={column.key}
+                  data-label={column.label ?? column.header}
+                  className={props.className}
+                  style={props.style}
+                >
+                  {footer(column)}
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      ) : null}
     </table>
   );
 }

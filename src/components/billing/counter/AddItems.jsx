@@ -13,6 +13,7 @@ import {
 import { errorOf, moneyTyped, rupees } from "../format";
 import { requestKindText, requestStatusText } from "./lineText";
 import FreeConsultationDialog from "./FreeConsultationDialog";
+import TextArea from "../../ui/TextArea.jsx";
 
 const BLANK_PROPOSAL = { name: "", group: "", reason: "" };
 
@@ -34,6 +35,7 @@ export default function AddItems({ bill, onBill, form }) {
   const [blocked, setBlocked] = useState({});
   const [prices, setPrices] = useState({});
   const [freeItem, setFreeItem] = useState(null);
+  const [adding, setAdding] = useState(() => new Set());
   const inputRef = useRef(null);
   const focusing = useRef(false);
   const open = Boolean(form.value.addOpen || search || again || wantsNew);
@@ -60,7 +62,7 @@ export default function AddItems({ bill, onBill, form }) {
     form.set("addOpen", true);
   };
   const { data: requests } = useMyRequests(bill.visit_id);
-  const addLine = useAddBillLine();
+  const addLine = useAddBillLine(bill.id);
   const repeat = useRepeatRequest();
   const newItem = useNewItemRequest();
 
@@ -82,7 +84,7 @@ export default function AddItems({ bill, onBill, form }) {
     : browsing
       ? (data?.items || []).filter((item) => item.uses > 0)
       : [];
-  const settling = search.trim() !== debounced || isFetching;
+  const settling = search.trim() !== debounced;
   const noMatch = searching && !!data && !isFetching && !items.length;
   const { data: popularData } = useItemSearch("", bill.category, {
     enabled: open && noMatch,
@@ -96,21 +98,24 @@ export default function AddItems({ bill, onBill, form }) {
   );
 
   const add = async (itemId, repeatRequestId, agreedRate, freeReason) => {
+    if (adding.has(itemId)) return;
     setError(null);
     setNote(null);
+    setAdding((was) => new Set(was).add(itemId));
     try {
-      onBill(
-        await addLine.mutateAsync({
-          billId: bill.id,
-          visitId: bill.visit_id,
-          item_id: itemId,
-          ...(repeatRequestId ? { repeat_request_id: repeatRequestId } : {}),
-          ...(agreedRate ? { agreed_rate: agreedRate } : {}),
-          ...(freeReason ? { free_reason: freeReason } : {}),
-        }),
+      const saved = await addLine.mutateAsync({
+        billId: bill.id,
+        visitId: bill.visit_id,
+        item_id: itemId,
+        ...(repeatRequestId ? { repeat_request_id: repeatRequestId } : {}),
+        ...(agreedRate ? { agreed_rate: agreedRate } : {}),
+        ...(freeReason ? { free_reason: freeReason } : {}),
+      });
+      onBill((current) =>
+        current?.id === saved.id && saved.version >= current.version ? saved : current,
       );
       setPrices((was) => ({ ...was, [itemId]: "" }));
-      setFreeItem(null);
+      if (freeReason) setFreeItem(null);
     } catch (e) {
       const detail = e?.response?.data || {};
       if (detail.service_item_id) {
@@ -120,6 +125,12 @@ export default function AddItems({ bill, onBill, form }) {
         }));
       }
       setError(errorOf(e, "That item could not be added"));
+    } finally {
+      setAdding((was) => {
+        const left = new Set(was);
+        left.delete(itemId);
+        return left;
+      });
     }
   };
 
@@ -301,16 +312,16 @@ export default function AddItems({ bill, onBill, form }) {
                         <button
                           type="button"
                           className="st-btn st-btn-grn"
-                          disabled={addLine.isPending || settling}
+                          disabled={adding.has(item.id) || settling}
                           onClick={() => add(item.id, undefined, prices[item.id]?.trim())}
                         >
-                          Add
+                          {adding.has(item.id) ? "Adding…" : "Add"}
                         </button>
                         {item.kind === "consultation" && (
                           <button
                             type="button"
                             className="st-btn st-btn-g"
-                            disabled={addLine.isPending || settling}
+                            disabled={adding.has(item.id) || settling}
                             onClick={() => {
                               setError(null);
                               setNote(null);
@@ -406,7 +417,7 @@ export default function AddItems({ bill, onBill, form }) {
                       <button
                         type="button"
                         className="st-btn st-btn-grn"
-                        disabled={addLine.isPending}
+                        disabled={adding.has(item?.id)}
                         onClick={() =>
                           add(item.id, request.kind === "repeat_item" ? request.id : null)
                         }
@@ -433,7 +444,7 @@ export default function AddItems({ bill, onBill, form }) {
         message={
           <label className="bc-field">
             <span className="bc-field__lbl">Why must it be billed again?</span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               value={reason}
@@ -447,7 +458,7 @@ export default function AddItems({ bill, onBill, form }) {
 
       <FreeConsultationDialog
         name={freeItem?.name ?? null}
-        busy={addLine.isPending}
+        busy={adding.has(freeItem?.id)}
         error={freeItem ? error : null}
         onConfirm={(reason) => add(freeItem.id, undefined, prices[freeItem.id]?.trim(), reason)}
         onCancel={() => {

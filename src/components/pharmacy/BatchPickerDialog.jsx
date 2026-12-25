@@ -103,10 +103,11 @@ export default function BatchPickerDialog({
           {prescribed ? <p className="phb-prescribed">Prescribed: {prescribed}</p> : null}
           <p className="phs-meta phb-batch-intro">
             {medicine.pack_label} of {medicine.pack_size} {medicine.unit_label} ·{" "}
-            {packUnits(inStock, medicine)} in stock. Soonest expiry is at the top.
+            {packUnits(inStock, medicine)} in stock
           </p>
         </>
       }
+      info="Soonest expiry is at the top."
       dirty={total > 0}
       busy={false}
       error={errors.total}
@@ -117,7 +118,8 @@ export default function BatchPickerDialog({
       <div className="phb-fill">
         <FormField
           label={`Quantity needed (${countLabel})`}
-          hint={needed ? packUnits(Number(needed) * step, medicine) : "Then auto-fill the batches"}
+          hint={needed ? packUnits(Number(needed) * step, medicine) : null}
+          info="Type the quantity, then auto-fill the batches"
         >
           <input
             className="jb-assign"

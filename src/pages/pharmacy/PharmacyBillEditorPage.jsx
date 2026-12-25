@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, HandCoins, Pencil, Pill, Plus, Printer, Trash2, Undo2 } from "lucide-react";
+import {
+  ClipboardList,
+  HandCoins,
+  Pencil,
+  Pill,
+  Plus,
+  Printer,
+  ReceiptText,
+  Trash2,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import ReturnDialog from "../../components/pharmacy/ReturnDialog";
 import { AskCreditDialog, CollectDueDialog } from "../../components/pharmacy/CreditDialogs";
 import useAuthStore from "../../stores/authStore";
@@ -50,13 +61,11 @@ import {
   WALKIN_REGISTRATION_SOURCE,
 } from "../../../shared/pharmacyVocab";
 import { UPI_APP_LABEL } from "../../../shared/billingVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import TextArea from "../../components/ui/TextArea.jsx";
+import InfoTip from "../../components/ui/InfoTip";
 
 const BADGE = { draft: "review", final: "ok", due: "out", cancelled: "out" };
 
@@ -242,11 +251,13 @@ function LinesTable({
               <td colSpan={showGst ? 8 : 7} className="phb-nolines-cell">
                 <div className="phb-nolines">
                   <Pill size={20} className="phb-nolines__icon" aria-hidden="true" />
-                  <p className="phb-nolines__title">No medicines on this bill yet</p>
-                  <p className="phs-meta">
-                    Type the medicine below, press Enter, pick the batch with the arrow keys, then
-                    type the quantity and discount. Enter moves to the next field.
-                  </p>
+                  <div className="info-tip-row">
+                    <p className="phb-nolines__title">No medicines on this bill yet</p>
+                    <InfoTip label="adding medicines">
+                      Type the medicine below, press Enter, pick the batch with the arrow keys, then
+                      type the quantity and discount. Enter moves to the next field.
+                    </InfoTip>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -429,9 +440,9 @@ function BillNote({ value, standard, leftOut, saved, busy, locked, onChange, onL
       ) : null}
       <FormField
         label="Note on the bill"
-        hint="Optional. Printed at the end of this bill, before the terms and conditions."
+        info="Optional. Printed at the end of this bill, before the terms and conditions."
       >
-        <textarea
+        <TextArea
           className="jb-assign"
           rows={2}
           maxLength={500}
@@ -524,36 +535,38 @@ function PaymentsReceived({ payments, refunded = false }) {
   const title = refunded ? "Refund paid" : "Payments received";
   return (
     <section className="flow-card" aria-labelledby="phb-paid-title">
-      <h2 id="phb-paid-title" className="flow-sec-title">
+      <CardTitle icon={Wallet} id="phb-paid-title">
         {title}
-      </h2>
-      <table className="flow-table phs-table" aria-label={title}>
-        <thead>
-          <tr>
-            <th>Receipt</th>
-            <th>Mode</th>
-            <th>Reference</th>
-            <th className="phs-num">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map((p) => (
-            <tr key={p.id}>
-              <td data-label="Receipt" className="phv-mono">
-                {p.receipt_no ?? "—"}
-              </td>
-              <td data-label="Mode">
-                {(refunded ? REFUND_MODE_LABEL : PAYMENT_MODE_TEXT)[p.mode]}
-                {p.upi_app ? ` · ${UPI_APP_LABEL[p.upi_app] ?? p.upi_app}` : ""}
-              </td>
-              <td data-label="Reference">{p.reference ?? "—"}</td>
-              <td data-label="Amount" className="phs-num">
-                {inr(p.amount)}
-              </td>
+      </CardTitle>
+      <div className="fset__scroll">
+        <table className="flow-table phs-table" aria-label={title}>
+          <thead>
+            <tr>
+              <th>Receipt</th>
+              <th>Mode</th>
+              <th>Reference</th>
+              <th className="phs-num">Amount</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {payments.map((p) => (
+              <tr key={p.id}>
+                <td data-label="Receipt" className="phv-mono">
+                  {p.receipt_no ?? "—"}
+                </td>
+                <td data-label="Mode">
+                  {(refunded ? REFUND_MODE_LABEL : PAYMENT_MODE_TEXT)[p.mode]}
+                  {p.upi_app ? ` · ${UPI_APP_LABEL[p.upi_app] ?? p.upi_app}` : ""}
+                </td>
+                <td data-label="Reference">{p.reference ?? "—"}</td>
+                <td data-label="Amount" className="phs-num">
+                  {inr(p.amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -585,9 +598,9 @@ function PrescriptionPanel({ billId, busy, onAdd }) {
   return (
     <section className="flow-card" aria-labelledby="phb-rx-title">
       <div className="fset__cardhead">
-        <h2 id="phb-rx-title" className="flow-sec-title">
+        <CardTitle icon={ClipboardList} id="phb-rx-title">
           Today's prescription
-        </h2>
+        </CardTitle>
         <span className="fset__count">{items.length}</span>
       </div>
       <ul className="phb-rx">
@@ -919,9 +932,9 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
 
       <section className="flow-card" aria-labelledby="phb-lines-title">
         <div className="fset__cardhead">
-          <h2 id="phb-lines-title" className="flow-sec-title">
+          <CardTitle icon={Pill} id="phb-lines-title">
             Medicines
-          </h2>
+          </CardTitle>
           <span className="fset__count">{bill.lines.length}</span>
         </div>
         <LinesTable
@@ -1102,39 +1115,41 @@ function ReturnsSection({ bill }) {
   if (!notes.length) return null;
   return (
     <section className="flow-card" aria-labelledby="phb-returns-title">
-      <h2 id="phb-returns-title" className="flow-sec-title">
+      <CardTitle icon={Undo2} id="phb-returns-title">
         Returns
-      </h2>
-      <table className="flow-table phs-table" aria-label="Credit notes for this bill">
-        <thead>
-          <tr>
-            <th>Credit note</th>
-            <th>Reason</th>
-            <th>Refund by</th>
-            <th className="phs-num">Refunded</th>
-          </tr>
-        </thead>
-        <tbody>
-          {notes.map((n) => (
-            <tr key={n.id}>
-              <td data-label="Credit note">
-                <Link className="phs-item" to={`/pharmacy/billing/${n.id}`}>
-                  {n.bill_no}
-                </Link>
-                <span className="phs-meta">
-                  {showDate(n.bill_date)}
-                  {n.created_by_name ? ` by ${n.created_by_name}` : ""}
-                </span>
-              </td>
-              <td data-label="Reason">{n.reason}</td>
-              <td data-label="Refund by">{REFUND_MODE_LABEL[n.refund_mode] ?? "—"}</td>
-              <td data-label="Refunded" className="phs-num">
-                {inr(n.net_amount)}
-              </td>
+      </CardTitle>
+      <div className="fset__scroll">
+        <table className="flow-table phs-table" aria-label="Credit notes for this bill">
+          <thead>
+            <tr>
+              <th>Credit note</th>
+              <th>Reason</th>
+              <th>Refund by</th>
+              <th className="phs-num">Refunded</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {notes.map((n) => (
+              <tr key={n.id}>
+                <td data-label="Credit note">
+                  <Link className="phs-item" to={`/pharmacy/billing/${n.id}`}>
+                    {n.bill_no}
+                  </Link>
+                  <span className="phs-meta">
+                    {showDate(n.bill_date)}
+                    {n.created_by_name ? ` by ${n.created_by_name}` : ""}
+                  </span>
+                </td>
+                <td data-label="Reason">{n.reason}</td>
+                <td data-label="Refund by">{REFUND_MODE_LABEL[n.refund_mode] ?? "—"}</td>
+                <td data-label="Refunded" className="phs-num">
+                  {inr(n.net_amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -1165,9 +1180,9 @@ function FinalBill({ bill, renderPrescription }) {
       ) : null}
       <section className="flow-card" aria-labelledby="phb-final-lines">
         <div className="fset__cardhead">
-          <h2 id="phb-final-lines" className="flow-sec-title">
+          <CardTitle icon={Pill} id="phb-final-lines">
             {credit ? "Medicines returned" : "Medicines"}
-          </h2>
+          </CardTitle>
           {!credit && canCollect && Number(bill.due_amount) > 0 ? (
             <button
               type="button"
@@ -1223,8 +1238,38 @@ function FinalBill({ bill, renderPrescription }) {
   );
 }
 
+function BillPage({ title = "Pharmacy bill", ...frame }) {
+  return (
+    <PharmacyShell
+      icon={ReceiptText}
+      title={title}
+      back={{ to: "/pharmacy/billing", label: "Pharmacy bills" }}
+      {...frame}
+    />
+  );
+}
+
+function BillFrame({ title, sub, info, actions, children }) {
+  return (
+    <>
+      {title ? (
+        <header className="phs-head">
+          <div>
+            <div className="info-tip-row">
+              <h2 className="phs-title phs-title--compact">{title}</h2>
+              {info ? <InfoTip label="this bill">{info}</InfoTip> : null}
+            </div>
+            <p className="phs-sub">{sub}</p>
+          </div>
+          {actions}
+        </header>
+      ) : null}
+      {children}
+    </>
+  );
+}
+
 export function BillWorkspace({ billId, renderPrescription, onDiscarded, compact = false }) {
-  const Title = compact ? "h2" : "h1";
   const [creditPending, setCreditPending] = useState(false);
   const [draft, setDraft] = useState(true);
   const wasDraft = useRef(null);
@@ -1245,51 +1290,50 @@ export function BillWorkspace({ billId, renderPrescription, onDiscarded, compact
     setCreditPending(bill.status === "draft" && bill.credit?.status === "pending");
   }, [bill]);
 
+  const Frame = compact ? BillFrame : BillPage;
   if (query.isError) {
     return (
-      <div className="phs-empty" role="alert">
-        <p>
+      <Frame>
+        <ListFailed onRetry={query.refetch}>
           {query.error?.response?.status === 404
             ? "This bill no longer exists. A discarded draft is deleted."
             : "Unable to load the bill. Please try again."}
-        </p>
-        <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-          Try again
-        </button>
-      </div>
+        </ListFailed>
+      </Frame>
     );
   }
   if (!bill) {
     return (
-      <p className="phs-empty" role="status">
-        Loading the bill…
-      </p>
+      <Frame>
+        <ListLoading>Loading the bill…</ListLoading>
+      </Frame>
     );
   }
   return (
-    <>
-      <header className="phs-head">
-        <div>
-          <Title className={`phs-title${compact ? " phs-title--compact" : ""}`}>
-            {bill.bill_type === "credit_note"
-              ? `Credit note ${bill.bill_no}`
-              : bill.bill_no
-                ? `Bill ${bill.bill_no}`
-                : "New pharmacy bill"}{" "}
-            {bill.bill_type === "credit_note" ? (
-              <span className="bill-status phs-badge phs-badge--review">Refunded</span>
-            ) : (
-              <BillStatus status={bill.status} due={bill.due_amount} />
-            )}
-          </Title>
-          <p className="phs-sub">
-            {bill.status === "final"
-              ? `Finalised ${showDate(bill.bill_date)}${bill.finalised_by_name ? ` by ${bill.finalised_by_name}` : ""} · ${bill.location_name}`
-              : `Draft · ${bill.location_name}. Stock is only taken when the bill is finalised.`}
-          </p>
-        </div>
-        {bill.status === "final" ? (
-          <div className="phs-head__acts" ref={actsRef}>
+    <Frame
+      title={
+        <>
+          {bill.bill_type === "credit_note"
+            ? `Credit note ${bill.bill_no}`
+            : bill.bill_no
+              ? `Bill ${bill.bill_no}`
+              : "New pharmacy bill"}{" "}
+          {bill.bill_type === "credit_note" ? (
+            <span className="bill-status phs-badge phs-badge--review">Refunded</span>
+          ) : (
+            <BillStatus status={bill.status} due={bill.due_amount} />
+          )}
+        </>
+      }
+      sub={
+        bill.status === "final"
+          ? `Finalised ${showDate(bill.bill_date)}${bill.finalised_by_name ? ` by ${bill.finalised_by_name}` : ""} · ${bill.location_name}`
+          : `Draft · ${bill.location_name}`
+      }
+      info={bill.status === "final" ? null : "Stock is only taken when the bill is finalised."}
+      actions={
+        bill.status === "final" ? (
+          <div className={compact ? "phs-head__acts" : "phx-acts"} ref={actsRef}>
             <PdfButton
               className="flow-btn flow-btn-primary phs-upload"
               href={pharmacyBillPdfUrl(bill.id)}
@@ -1306,8 +1350,9 @@ export function BillWorkspace({ billId, renderPrescription, onDiscarded, compact
               </Link>
             )}
           </div>
-        ) : null}
-      </header>
+        ) : null
+      }
+    >
       <PatientStrip bill={bill} />
       {bill.status === "draft" ? (
         <DraftBill
@@ -1319,19 +1364,11 @@ export function BillWorkspace({ billId, renderPrescription, onDiscarded, compact
       ) : (
         <FinalBill key={bill.id} bill={bill} renderPrescription={renderPrescription} />
       )}
-    </>
+    </Frame>
   );
 }
 
 export default function PharmacyBillEditorPage() {
   const { id } = useParams();
-  return (
-    <div className="flow-root fset bill-ui phs phb">
-      <Link className="phb-back" to="/pharmacy/billing">
-        <ArrowLeft size={14} aria-hidden="true" />
-        Pharmacy bills
-      </Link>
-      <BillWorkspace billId={id} />
-    </div>
-  );
+  return <BillWorkspace billId={id} />;
 }

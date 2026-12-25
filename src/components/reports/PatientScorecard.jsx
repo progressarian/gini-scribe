@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Pagination from "../ui/Pagination.jsx";
 import Shimmer from "../Shimmer.jsx";
 import { useReportScorecard } from "../../queries/hooks/useClinicalReport";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const PAGE_SIZES = [25, 50, 100];
 const SEARCH_DELAY_MS = 300;
@@ -66,7 +67,7 @@ function ScoreRow({ p, open, onToggle, onOpenPatient }) {
             {p.targets_total > 0
               ? `${p.targets_met}/${p.targets_total} targets met`
               : "No lab data"}
-            {p.con_name && ` • ${p.con_name}`}
+            {p.con_name && ` • ${doctorLabel(p.con_name)}`}
           </span>
         </span>
         <span

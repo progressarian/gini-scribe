@@ -9,6 +9,7 @@ import {
   targetStatus,
   CHIP_COLOURS,
 } from "../../utils/biomarkerClassify.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // ─── Theme tokens (mirror LiveDashboard for visual consistency) ──────────────
 const T = "#009e8c";
@@ -397,7 +398,7 @@ export default function OpdRangeReport({ initialStart, initialEnd, onClose }) {
           "Visit Date": v.appointment_date || "",
           "Time Slot": v.time_slot || "",
           "In Period": v.in_period ? "Yes" : "No",
-          Doctor: v.doctor_name || "",
+          Doctor: doctorLabel(v.doctor_name) || "",
           Specialty: v.specialty || "",
           Status: v.status || "",
         };
@@ -680,7 +681,7 @@ export default function OpdRangeReport({ initialStart, initialEnd, onClose }) {
               cursor: "pointer",
             }}
           >
-            👨‍⚕️ {filterDoctor} ✕
+            👨‍⚕️ {doctorLabel(filterDoctor)} ✕
           </button>
         )}
         {filterSpecialty !== "all" && (
@@ -928,7 +929,7 @@ export default function OpdRangeReport({ initialStart, initialEnd, onClose }) {
                   <option value="all">All doctors</option>
                   {doctorOptions.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {doctorLabel(d)}
                     </option>
                   ))}
                 </select>

@@ -168,12 +168,12 @@ function RangeList({ ranges }) {
   );
 }
 
-function FormulaCell({ formula }) {
-  if (!formula) return <span className="tdet__muted">—</span>;
+function FieldFormula({ formula }) {
+  if (!formula) return null;
   const outside = formula.inputs.filter((i) => i.name && !i.inReport);
   return (
-    <div>
-      <code className="tdet__formula">{formula.text}</code>
+    <div className="tdet__formularow">
+      <code className="tdet__formula">= {formula.text}</code>
       {outside.length ? (
         <div className="tdet__note">
           Uses {outside.map((i) => i.name).join(", ")} from another report — stays blank unless
@@ -188,26 +188,24 @@ function FieldsTable({ report, canEdit }) {
   const [editing, setEditing] = useState(null);
   const toggle = (key) => setEditing((now) => (now === key ? null : key));
   const top = report.fields.filter((f) => f.depth === 0).map((f) => f.id);
-  const columns = canEdit ? 9 : 8;
-  const captionId = useId();
+  const columns = canEdit ? 7 : 6;
   return (
     <>
-      <p className="tdet__caption" id={captionId}>
-        Fields of {report.name}, in the order the lab enters and the report prints them
-      </p>
-      <div className="fset__scroll">
-        <table className="flow-table tdet__table" aria-labelledby={captionId}>
+      <div className="fset__scroll tdet__scroll">
+        <table className="flow-table tdet__table" aria-label={`Fields of ${report.name}`}>
           <thead>
             <tr>
               <th scope="col">#</th>
               <th scope="col">Field</th>
               <th scope="col">Unit</th>
               <th scope="col">Type</th>
-              <th scope="col">Decimals</th>
               <th scope="col">Reference ranges</th>
-              <th scope="col">Formula</th>
               <th scope="col">Required</th>
-              {canEdit ? <th scope="col">Actions</th> : null}
+              {canEdit ? (
+                <th scope="col" className="tdet__acthead">
+                  Actions
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -215,7 +213,11 @@ function FieldsTable({ report, canEdit }) {
               const issues = fieldIssues(f);
               return (
                 <Fragment key={f.id}>
-                  <tr className={f.active ? "" : "tcat__retired"}>
+                  <tr
+                    className={`${f.active ? "" : "tcat__retired"}${
+                      editing?.endsWith(`:${f.id}`) ? " tdet__openrow" : ""
+                    }`.trim()}
+                  >
                     <td data-label="#" className="tdet__num">
                       {i + 1}
                     </td>
@@ -224,6 +226,7 @@ function FieldsTable({ report, canEdit }) {
                         <strong>{f.name}</strong>
                         {f.active ? null : <span className="bill-tree__badge">Off</span>}
                       </div>
+                      <FieldFormula formula={f.formula} />
                       {f.alsoIn.length ? (
                         <div className="tdet__note">Also in: {f.alsoIn.join(", ")}</div>
                       ) : null}
@@ -246,12 +249,14 @@ function FieldsTable({ report, canEdit }) {
                     </td>
                     <td data-label="Type">
                       {TYPE_LABEL[f.type] || f.type}
+                      {["numeric", "calculated"].includes(f.type) && f.decimals != null ? (
+                        <div className="tdet__note">
+                          {f.decimals} decimal{f.decimals === 1 ? "" : "s"}
+                        </div>
+                      ) : null}
                       {f.type === "select" && f.options.length ? (
                         <div className="tdet__muted">{f.options.join(" / ")}</div>
                       ) : null}
-                    </td>
-                    <td data-label="Decimals" className="tdet__num">
-                      {["numeric", "calculated"].includes(f.type) ? f.decimals : "—"}
                     </td>
                     <td data-label="Reference ranges">
                       {f.type === "group" ? (
@@ -260,43 +265,42 @@ function FieldsTable({ report, canEdit }) {
                         <RangeList ranges={f.ranges} />
                       )}
                     </td>
-                    <td data-label="Formula">
-                      <FormulaCell formula={f.formula} />
-                    </td>
                     <td data-label="Required">
                       {f.required === null ? "—" : f.required ? "Yes" : "No"}
                     </td>
                     {canEdit ? (
-                      <td data-label="Actions" className="tdet__rowactions">
-                        {f.depth === 0 ? (
-                          <MoveButtons
-                            report={report}
-                            field={f}
-                            first={top[0] === f.id}
-                            last={top[top.length - 1] === f.id}
-                          />
-                        ) : null}
-                        <button
-                          type="button"
-                          className="flow-btn flow-btn-ghost flow-btn-mini"
-                          aria-expanded={editing === `field:${f.id}`}
-                          aria-label={`Edit ${f.name}`}
-                          onClick={() => toggle(`field:${f.id}`)}
-                        >
-                          Edit
-                        </button>
-                        {f.type === "group" || f.type === "select" ? null : (
+                      <td data-label="Actions" className="tdet__actcell">
+                        <div className="tdet__rowactions">
+                          {f.depth === 0 ? (
+                            <MoveButtons
+                              report={report}
+                              field={f}
+                              first={top[0] === f.id}
+                              last={top[top.length - 1] === f.id}
+                            />
+                          ) : null}
                           <button
                             type="button"
                             className="flow-btn flow-btn-ghost flow-btn-mini"
-                            aria-expanded={editing === `ranges:${f.id}`}
-                            aria-label={`Edit ranges of ${f.name}`}
-                            onClick={() => toggle(`ranges:${f.id}`)}
+                            aria-expanded={editing === `field:${f.id}`}
+                            aria-label={`Edit ${f.name}`}
+                            onClick={() => toggle(`field:${f.id}`)}
                           >
-                            Ranges
+                            Edit
                           </button>
-                        )}
-                        <RemoveFieldButton report={report} field={f} />
+                          {f.type === "group" || f.type === "select" ? null : (
+                            <button
+                              type="button"
+                              className="flow-btn flow-btn-ghost flow-btn-mini"
+                              aria-expanded={editing === `ranges:${f.id}`}
+                              aria-label={`Edit ranges of ${f.name}`}
+                              onClick={() => toggle(`ranges:${f.id}`)}
+                            >
+                              Ranges
+                            </button>
+                          )}
+                          <RemoveFieldButton report={report} field={f} />
+                        </div>
                       </td>
                     ) : null}
                   </tr>
@@ -356,6 +360,14 @@ function FieldsTab({ test, canEdit }) {
   );
 }
 
+function StatusPill({ active }) {
+  return (
+    <span className={`tcat__res tcat__res--${active ? "ok" : "file"}`}>
+      {active ? "Active" : "Retired"}
+    </span>
+  );
+}
+
 function DetailsTab({ test, canSeeBilling }) {
   const results = test.resultsAsFile
     ? "Result is a file"
@@ -364,40 +376,56 @@ function DetailsTab({ test, canSeeBilling }) {
       : "Not set up";
   return (
     <dl className="tdet__facts">
-      <dt>Name</dt>
-      <dd>{test.name}</dd>
-      <dt>Station</dt>
-      <dd>{STATION_LABEL[test.station] || test.station}</dd>
-      <dt>Status</dt>
-      <dd>{test.active ? "Active" : "Retired"}</dd>
-      <dt>What it is for</dt>
-      <dd>{test.gloss || <span className="tdet__muted">Not written</span>}</dd>
-      <dt>Billing item</dt>
-      <dd>
-        {test.serviceItemCode ? (
-          canSeeBilling ? (
-            <Link to={`/settings/services?q=${encodeURIComponent(test.serviceItemCode)}`}>
-              {test.serviceItemCode}
-            </Link>
+      <div className="tdet__fact">
+        <dt>Name</dt>
+        <dd>{test.name}</dd>
+      </div>
+      <div className="tdet__fact">
+        <dt>Station</dt>
+        <dd>{STATION_LABEL[test.station] || test.station}</dd>
+      </div>
+      <div className="tdet__fact">
+        <dt>Status</dt>
+        <dd>
+          <StatusPill active={test.active} />
+        </dd>
+      </div>
+      <div className="tdet__fact">
+        <dt>What it is for</dt>
+        <dd>{test.gloss || <span className="tdet__muted">Not written</span>}</dd>
+      </div>
+      <div className="tdet__fact">
+        <dt>Billing item</dt>
+        <dd>
+          {test.serviceItemCode ? (
+            canSeeBilling ? (
+              <Link to={`/settings/services?q=${encodeURIComponent(test.serviceItemCode)}`}>
+                {test.serviceItemCode}
+              </Link>
+            ) : (
+              test.serviceItemCode
+            )
           ) : (
-            test.serviceItemCode
-          )
-        ) : (
-          <span className="tdet__muted">None</span>
-        )}
-      </dd>
-      <dt>Results</dt>
-      <dd>{results}</dd>
+            <span className="tdet__muted">None</span>
+          )}
+        </dd>
+      </div>
+      <div className="tdet__fact">
+        <dt>Results</dt>
+        <dd>{results}</dd>
+      </div>
       {test.report ? (
         <>
-          <dt>Result report</dt>
-          <dd>
-            {test.report.name}
-            {test.report.active ? null : <span className="bill-tree__badge">Off</span>}
-            {test.report.aliases.length ? (
-              <div className="tdet__muted">Also known as: {test.report.aliases.join(", ")}</div>
-            ) : null}
-          </dd>
+          <div className="tdet__fact">
+            <dt>Result report</dt>
+            <dd>
+              {test.report.name}
+              {test.report.active ? null : <span className="bill-tree__badge">Off</span>}
+              {test.report.aliases.length ? (
+                <div className="tdet__muted">Also known as: {test.report.aliases.join(", ")}</div>
+              ) : null}
+            </dd>
+          </div>
         </>
       ) : null}
     </dl>
@@ -421,8 +449,8 @@ function HistoryTab({ catalogId }) {
     return <div className="tcat__empty">No changes have been recorded for this test yet.</div>;
   }
   return (
-    <div className="fset__scroll">
-      <table className="flow-table tdet__table">
+    <div className="fset__scroll tdet__scroll">
+      <table className="flow-table tdet__table tdet__history" aria-label="Changes to this test">
         <thead>
           <tr>
             <th scope="col">When</th>
@@ -502,14 +530,14 @@ export default function TestDetailPage() {
     <div className="flow-root fset bill-ui tcat">
       <div className="flow-card bill-stack">
         {back}
-        <div className="fset__cardhead">
+        <div className="fset__cardhead tdet__head">
           <h2 className="flow-sec-title">{test.name}</h2>
           <InfoTip label="this test">
             What this test reports: its fields, units, reference ranges and formulas. Changes reach
             the lab's Enter results form the next time it opens; saved results never change.
           </InfoTip>
           <span className="fset__count">{STATION_LABEL[test.station] || test.station}</span>
-          {test.active ? null : <span className="bill-tree__badge">Retired</span>}
+          <StatusPill active={test.active} />
         </div>
         <div className="set__tabs tdet__tabs" role="tablist" aria-label="Test sections">
           {TABS.map((t) => (
@@ -524,6 +552,9 @@ export default function TestDetailPage() {
               onClick={() => setParams({ tab: t.key }, { replace: true })}
             >
               {t.label}
+              {t.key === "fields" && test.report && !test.resultsAsFile ? (
+                <span className="tdet__tabcount">{test.report.fields.length}</span>
+              ) : null}
             </button>
           ))}
         </div>

@@ -35,6 +35,27 @@ export function Tile({ ready, loading, icon, tone, value, label, sub, pressed, o
   );
 }
 
+export function FilterTiles({ label, ready, loading, tiles, value, onChange }) {
+  return (
+    <div className="stats lab-tiles" role="group" aria-label={label}>
+      {tiles.map((tile) => (
+        <Tile
+          key={tile.key}
+          ready={ready}
+          loading={loading}
+          icon={tile.icon}
+          tone={tile.tone}
+          value={tile.count}
+          label={tile.label}
+          sub={tile.sub}
+          pressed={value === tile.key}
+          onPress={() => onChange(value === tile.key ? "all" : tile.key)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function LabStageTiles({
   ready,
   loading,

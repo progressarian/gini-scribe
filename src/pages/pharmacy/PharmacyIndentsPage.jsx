@@ -16,13 +16,10 @@ import {
   useIndentPatientSearch,
   useIndents,
 } from "../../queries/hooks/usePharmacyDepartments";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
+import { ClipboardList, Plus, Stethoscope } from "lucide-react";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const when = (value) =>
   new Date(value).toLocaleString("en-IN", {
@@ -46,7 +43,7 @@ function PatientChooser({ patient, onChoose, error }) {
       <legend>Patient</legend>
       <FormField
         label="Find patient"
-        hint="Search by name, file number or mobile number"
+        info="Search by name, file number or mobile number"
         error={error}
       >
         <input
@@ -152,9 +149,9 @@ function NewIndent({ departments }) {
 
   return (
     <section className="flow-card" aria-labelledby="pin-new-title">
-      <h2 id="pin-new-title" className="flow-sec-title">
+      <CardTitle icon={Plus} id="pin-new-title">
         New indent
-      </h2>
+      </CardTitle>
       {issued ? (
         <p className="phb-credit phb-credit--approved" role="status">
           <span className="phb-credit__note">
@@ -294,9 +291,9 @@ function IndentList({ departments }) {
   return (
     <section className="flow-card" aria-labelledby="pin-list-title">
       <div className="fset__cardhead">
-        <h2 id="pin-list-title" className="flow-sec-title">
+        <CardTitle icon={ClipboardList} id="pin-list-title">
           Indents
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
       </div>
       <div className="phs-filters">
@@ -318,18 +315,11 @@ function IndentList({ departments }) {
         />
       </div>
       {query.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load indents. Please try again.</p>
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={query.refetch}>Unable to load indents. Please try again.</ListFailed>
       ) : query.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading indents…
-        </p>
+        <ListLoading>Loading indents…</ListLoading>
       ) : !rows.length ? (
-        <p className="phs-empty">No indents yet.</p>
+        <ListEmpty>No indents yet.</ListEmpty>
       ) : (
         <>
           <div className="fset__scroll">
@@ -414,39 +404,25 @@ export default function PharmacyIndentsPage() {
   const locations = useStockLocations();
   const departments = (locations.data ?? []).filter((l) => l.kind === "department");
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Department indents</h1>
-          <p className="phs-sub">
-            Give medicines to a patient from the department&apos;s own stock. The bill goes to
-            reception for payment.
-          </p>
-        </div>
-      </header>
+    <PharmacyShell
+      icon={Stethoscope}
+      title="Department indents"
+      info="Give medicines from the department's own stock · the bill goes to reception"
+    >
       {locations.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load the departments. Please try again.</p>
-          <button
-            type="button"
-            className="flow-btn flow-btn-ghost"
-            onClick={() => locations.refetch()}
-          >
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={locations.refetch}>
+          Unable to load the departments. Please try again.
+        </ListFailed>
       ) : locations.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading…
-        </p>
+        <ListLoading>Loading…</ListLoading>
       ) : !departments.length ? (
-        <p className="phs-empty">No departments are set up yet. The pharmacy admin adds them.</p>
+        <ListEmpty>No departments are set up yet. The pharmacy admin adds them.</ListEmpty>
       ) : (
         <>
           <NewIndent departments={departments} />
           <IndentList departments={departments} />
         </>
       )}
-    </div>
+    </PharmacyShell>
   );
 }

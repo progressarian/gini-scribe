@@ -5,6 +5,7 @@ import {
   useSaveSuggestion,
 } from "../../queries/hooks/useGiniflowMo";
 import NextVisitPicker from "./NextVisitPicker";
+import TextArea from "../ui/TextArea.jsx";
 
 const SAVE_DELAY_MS = 800;
 const COMMON_SHOWN = 12;
@@ -151,7 +152,7 @@ export default function ChiefSuggestions({
       <label className="cp-lab" htmlFor={`sug-advice-${visitId}`}>
         Advice {stateBadge("advice")}
       </label>
-      <textarea
+      <TextArea
         id={`sug-advice-${visitId}`}
         className="cp-text"
         rows={3}
@@ -190,7 +191,7 @@ export default function ChiefSuggestions({
           <label className="cp-lab" htmlFor={`sug-${field}-${visitId}`}>
             {label} {stateBadge(field)}
           </label>
-          <textarea
+          <TextArea
             id={`sug-${field}-${visitId}`}
             className="cp-text"
             rows={2}
