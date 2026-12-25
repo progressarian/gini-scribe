@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BLOCK_REASONS, NOTE_REQUIRED_REASON } from "../../../shared/patientBlockReasons.js";
 import { useBlockPatient } from "../../queries/hooks/usePatientBlocks";
+import TextArea from "../ui/TextArea.jsx";
 
 // Admin-only. Blocking is a consequential, hard-to-notice action, so the modal
 // states in plain words exactly what it will do before the button is live.
@@ -58,7 +59,7 @@ export default function BlockPatientModal({ patient, onClose, onBlocked }) {
         <label style={label} htmlFor="block-note">
           Note {noteRequired ? "(required)" : "(optional)"}
         </label>
-        <textarea
+        <TextArea
           id="block-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}

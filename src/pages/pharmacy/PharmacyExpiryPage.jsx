@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PackageX } from "lucide-react";
+import { Hourglass, Layers, PackageX, Undo2 } from "lucide-react";
 import FormField from "../../components/ui/FormField";
 import MasterFormDialog from "../../components/pharmacy/MasterFormDialog";
 import { digitsTyped, requestErrorOf } from "../../components/billing/format";
@@ -18,13 +18,10 @@ import {
   useVendorReturns,
 } from "../../queries/hooks/usePharmacyDepartments";
 import { VENDOR_RETURN_REASON_LABEL } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const BUCKETS = [
   { key: "all", label: "All" },
@@ -96,12 +93,7 @@ function ReturnDialog({ rows, onClose, onDone }) {
   return (
     <MasterFormDialog
       title="Return to vendor"
-      intro={
-        <p className="phs-meta phb-dialog-intro">
-          The stock leaves the main pharmacy now. Record the vendor&apos;s credit note number when
-          you have it.
-        </p>
-      }
+      intro={<p className="phs-meta phb-dialog-intro">The stock leaves the main pharmacy now.</p>}
       dirty={Boolean(vendorRef || notes)}
       busy={create.isPending}
       error={error}
@@ -127,7 +119,10 @@ function ReturnDialog({ rows, onClose, onDone }) {
             options={optionsOf(VENDOR_RETURN_REASON_LABEL)}
           />
         </FormField>
-        <FormField label="Vendor credit note / reference">
+        <FormField
+          label="Vendor credit note / reference"
+          info="Record the vendor's credit note number when you have it."
+        >
           <input
             className="jb-assign"
             maxLength={60}
@@ -201,39 +196,41 @@ function RecentReturns() {
   if (!rows.length) return null;
   return (
     <section className="flow-card" aria-labelledby="pex-returns-title">
-      <h2 id="pex-returns-title" className="flow-sec-title">
+      <CardTitle icon={Undo2} id="pex-returns-title">
         Recent vendor returns
-      </h2>
-      <table className="flow-table phs-table" aria-label="Recent vendor returns">
-        <thead>
-          <tr>
-            <th>Return</th>
-            <th>Vendor</th>
-            <th>Reason</th>
-            <th>Vendor reference</th>
-            <th className="phs-num">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td data-label="Return">
-                <span className="phv-mono">{r.return_no}</span>
-                <span className="phs-meta">
-                  {showDate(String(r.created_at).slice(0, 10))}
-                  {r.created_by_name ? ` by ${r.created_by_name}` : ""}
-                </span>
-              </td>
-              <td data-label="Vendor">{r.vendor_name}</td>
-              <td data-label="Reason">{VENDOR_RETURN_REASON_LABEL[r.reason]}</td>
-              <td data-label="Vendor reference">{r.vendor_ref ?? "—"}</td>
-              <td data-label="Value" className="phs-num">
-                {inr(r.total_value)}
-              </td>
+      </CardTitle>
+      <div className="fset__scroll">
+        <table className="flow-table phs-table" aria-label="Recent vendor returns">
+          <thead>
+            <tr>
+              <th>Return</th>
+              <th>Vendor</th>
+              <th>Reason</th>
+              <th>Vendor reference</th>
+              <th className="phs-num">Value</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td data-label="Return">
+                  <span className="phv-mono">{r.return_no}</span>
+                  <span className="phs-meta">
+                    {showDate(String(r.created_at).slice(0, 10))}
+                    {r.created_by_name ? ` by ${r.created_by_name}` : ""}
+                  </span>
+                </td>
+                <td data-label="Vendor">{r.vendor_name}</td>
+                <td data-label="Reason">{VENDOR_RETURN_REASON_LABEL[r.reason]}</td>
+                <td data-label="Vendor reference">{r.vendor_ref ?? "—"}</td>
+                <td data-label="Value" className="phs-num">
+                  {inr(r.total_value)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -268,35 +265,31 @@ export default function PharmacyExpiryPage() {
     });
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Expiry</h1>
-          <p className="phs-sub">
-            Stock that has expired or expires within {query.data?.expiry_alert_days ?? 90} days,
-            soonest first, with the vendor to call for a return.
-          </p>
-        </div>
-        {canReturn ? (
-          <div className="phs-head__acts">
+    <PharmacyShell
+      icon={Hourglass}
+      title="Expiry"
+      info={`Expired, or expiring within ${query.data?.expiry_alert_days ?? 90} days · soonest first`}
+      actions={
+        canReturn ? (
+          <>
             <button
               type="button"
-              className="flow-btn flow-btn-primary phs-upload"
+              className="station-bar-btn station-bar-btn--primary"
               disabled={!chosen.length}
               onClick={() => setReturning(true)}
             >
               <PackageX size={15} aria-hidden="true" />
               Return to vendor{chosen.length ? ` (${chosen.length})` : ""}
             </button>
-          </div>
-        ) : null}
-      </header>
-
+          </>
+        ) : null
+      }
+    >
       <section className="flow-card" aria-labelledby="pex-list-title">
         <div className="fset__cardhead">
-          <h2 id="pex-list-title" className="flow-sec-title">
+          <CardTitle icon={Layers} id="pex-list-title">
             Batches
-          </h2>
+          </CardTitle>
           <span className="fset__count">{query.data?.total ?? 0}</span>
           {canReturn ? (
             <span className="phb-due-total phb-sum-total">
@@ -318,16 +311,12 @@ export default function PharmacyExpiryPage() {
               ...(locations.data ?? []).map((l) => ({ value: String(l.id), label: l.name })),
             ]}
           />
-          <label className="sr-only" htmlFor="pex-search">
-            Search batches
-          </label>
-          <input
-            id="pex-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search batches"
             placeholder="Search by medicine, batch or vendor"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter by expiry"
@@ -337,22 +326,13 @@ export default function PharmacyExpiryPage() {
           />
         </div>
         {query.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load the expiry list. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => query.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={query.refetch}>
+            Unable to load the expiry list. Please try again.
+          </ListFailed>
         ) : query.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading…
-          </p>
+          <ListLoading>Loading…</ListLoading>
         ) : !rows.length ? (
-          <p className="phs-empty">Nothing expired or expiring in this view.</p>
+          <ListEmpty>Nothing expired or expiring in this view.</ListEmpty>
         ) : (
           <div className="fset__scroll">
             <table className="flow-table phs-table" aria-label="Expiring batches">
@@ -436,6 +416,6 @@ export default function PharmacyExpiryPage() {
           }}
         />
       ) : null}
-    </div>
+    </PharmacyShell>
   );
 }

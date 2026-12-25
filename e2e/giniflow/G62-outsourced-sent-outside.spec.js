@@ -58,6 +58,11 @@ test.describe.serial("G62 an outsourced test is sent out and never holds the pat
     ids = await setUp(tag);
     await items.updateItem(ids.hba1c, { is_outsourced: true }, admin, db);
     ({ visit } = await extraVisit(ids, "Outside"));
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [visit],
+    );
   });
 
   test.afterAll(async () => {

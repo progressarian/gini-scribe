@@ -63,6 +63,7 @@ export default function useMasterForm({
     <FormField
       label={label}
       hint={extra.hint}
+      info={extra.info}
       required={extra.required}
       error={fieldErrors[name]}
       className={extra.className}
@@ -91,6 +92,7 @@ export default function useMasterForm({
     <FormField
       label={label}
       hint={extra.hint}
+      info={extra.info}
       required={extra.required}
       error={fieldErrors[name]}
       className={extra.className}

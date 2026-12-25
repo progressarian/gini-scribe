@@ -110,12 +110,7 @@ export default function AddStockDialog({ onClose }) {
   return (
     <MasterFormDialog
       title="Add stock"
-      intro={
-        <p className="phs-meta">
-          Adds one batch to the main store as opening stock. It is posted at once and shows in the
-          batch history.
-        </p>
-      }
+      info="Adds one batch to the main store as opening stock. It is posted at once and shows in the batch history."
       dirty={Boolean(medicine || form.batch_no || form.qty_packs)}
       busy={addStock.isPending}
       error={error}
@@ -151,7 +146,7 @@ export default function AddStockDialog({ onClose }) {
             </small>
           ) : null}
         </div>
-        <FormField label="Vendor" hint="Leave empty for stock already on the shelf">
+        <FormField label="Vendor" info="Leave empty for stock already on the shelf">
           <SelectInput
             value={form.vendor_id}
             onChange={set("vendor_id")}

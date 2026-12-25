@@ -12,6 +12,8 @@ import {
 } from "../../lib/slotAvailability.js";
 import { bookingMonthQuery } from "../../queries/hooks/useBookingMonth.js";
 import "./BookRequestForm.css";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const NOTE_MAX = 300;
 
@@ -47,7 +49,7 @@ export default function BookRequestForm({
           ? "Choose a doctor"
           : `No doctor — book as "${request.service_name}"`,
     },
-    ...doctors.map((d) => ({ value: d, label: d })),
+    ...doctors.map((d) => ({ value: d, label: doctorLabel(d) })),
   ];
   const slotChoices = slotOptions(slots, catalog.length ? catalog : ARRIVAL_TIME_RANGES);
   const slotList = [
@@ -138,7 +140,7 @@ export default function BookRequestForm({
                   minDate={today}
                   maxDate={lastDate}
                   caption="Booked / total places per day"
-                  heading={booking.doctor_name || "Clinic follow-ups booked"}
+                  heading={doctorLabel(booking.doctor_name) || "Clinic follow-ups booked"}
                   loadQuery={loadQuery}
                   onChange={(date) => set({ date, time_slot: "" })}
                 />
@@ -192,7 +194,7 @@ export default function BookRequestForm({
           {lab ? "Note for the patient" : "Note for /ghm"}{" "}
           <span className="brf-optional">optional</span>
         </label>
-        <textarea
+        <TextArea
           id={noteId}
           className="brf-note"
           rows={2}

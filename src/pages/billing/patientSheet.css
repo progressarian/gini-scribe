@@ -1,0 +1,27 @@
+.gf .fset.bill-ui.audit-page .psheet-note {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+.gf .fset.bill-ui.audit-page .psheet-text {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gf .fset.bill-ui.audit-page .psheet-table thead th {
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+@container (max-width: 700px) {
+  .gf .fset.bill-ui.audit-page .psheet-text {
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -20,6 +20,7 @@ import {
   UNSLOTTED,
   WHEN_TO_TAKE_SLOT,
 } from "../../../shared/giniflowMedTiming.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const esc = (v) =>
   String(v ?? "").replace(
@@ -219,7 +220,12 @@ export function buildMedicineCardHtml({
     .filter((v) => v && v !== "<b></b>")
     .join(" · ");
   const closing = `${promoHtml(footer, logo || undefined)}${addressFooterHtml(footer)}`;
-  const head = letterheadHtml(esc(doctorName || "Gini Advanced Care Hospital"), "", logo, footer);
+  const head = letterheadHtml(
+    esc(doctorLabel(doctorName) || "Gini Advanced Care Hospital"),
+    "",
+    logo,
+    footer,
+  );
 
   return `<!doctype html><html><head><meta charset="utf-8">${FONTS_LINK}<style>${LETTERHEAD_CSS}${CSS}</style></head><body>
     <table class="rx-sheet">

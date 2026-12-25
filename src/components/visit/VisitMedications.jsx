@@ -12,6 +12,7 @@ import ChangesPopover from "./ChangesPopover";
 import { timesOfItem } from "../giniflow/DoseTimesField";
 import { timeText } from "../ui/TimePicker";
 import { displayMedName, displayFormBadge } from "../../lib/medName";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // Auto-detect med group from a medicine name. Delegates to the shared
 // detection logic in src/server-utils/medicationCategories.js so the medcard
@@ -980,7 +981,7 @@ const VisitMedications = memo(function VisitMedications({
                         {m.prescribed_date && (
                           <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 3 }}>
                             Since {fmtDate(m.prescribed_date)}
-                            {m.prescriber ? ` · ${m.prescriber}` : ""}
+                            {m.prescriber ? ` · ${doctorLabel(m.prescriber)}` : ""}
                             {m.external_doctor && (
                               <span style={{ color: "var(--red)" }}>
                                 {" "}

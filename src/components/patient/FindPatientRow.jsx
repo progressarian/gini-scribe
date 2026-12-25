@@ -1,6 +1,7 @@
 import BlockedBadge from "../ui/BlockedBadge";
 import { PatientRow } from "../giniflow/lab/LabCards";
 import { countOf } from "../giniflow/lab/labDisplay";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const showDate = (date) =>
   date.toLocaleDateString("en-IN", {
@@ -38,7 +39,7 @@ export default function FindPatientRow({ patient, block, canBlock, onOpen, onBlo
               {[
                 "Last",
                 visitDay(patient.last_visit),
-                patient.last_doctor && `· ${patient.last_doctor}`,
+                patient.last_doctor && `· ${doctorLabel(patient.last_doctor)}`,
               ]
                 .filter(Boolean)
                 .join(" ")}

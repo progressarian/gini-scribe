@@ -7,6 +7,7 @@ import LabStepTrack from "../lab/LabStepTrack";
 import { plainLabel, shortDate, waitText } from "../lab/labDisplay";
 import DoctorQueueRow from "./DoctorQueueRow";
 import { CATEGORY_BADGE, PRIORITY_CHIP, RESULT_ICONS, trackSteps } from "./doctorDisplay";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const stateText = (card, group) => {
   if (group === "withMe") return "In room";
@@ -63,7 +64,7 @@ export default function DoctorVisitRow({ card, group, now, active, onOpen, showC
       meta={[
         !earlier && `Visit ${card.visitNumber ?? "—"}`,
         card.sdName && `SD ${card.sdName}`,
-        showConsultant && card.doctorName,
+        showConsultant && doctorLabel(card.doctorName),
       ]}
       side={
         <>

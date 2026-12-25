@@ -10,6 +10,7 @@ import {
   classifyComposite,
   targetStatus,
 } from "../../utils/biomarkerClassify.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const T = "#009e8c";
 const TL = "#e6f6f4";
@@ -1597,7 +1598,7 @@ export default function LiveDashboard({
               options={doctorList}
               selected={selectedDoctors}
               onChange={setSelectedDoctors}
-              displayName={firstName}
+              displayName={(name) => doctorLabel(firstName(name))}
               icon={
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>
                   <circle cx="8" cy="5.2" r="2.6" stroke="currentColor" strokeWidth="1.4" />

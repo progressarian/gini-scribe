@@ -37,12 +37,7 @@ import {
 } from "./payments.js";
 import { allocate, priceBill } from "./priceBill.js";
 import { priceChangeText, priceChanges, takenAboveText } from "./priceDrift.js";
-import {
-  followUpWindowItem,
-  takesPatientPrice,
-  visitConsultationType,
-  windowCovers,
-} from "./serviceItems.js";
+import { followUpWindowItem, takesPatientPrice, visitConsultationType } from "./serviceItems.js";
 import { refuseRemoved, removedDoctor } from "./removedDoctors.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { cleanPaidMode } from "./paymentMode.js";
@@ -75,6 +70,7 @@ import {
   receptionRefusal,
 } from "./receptionOrders.js";
 import { BILL_DISCOUNT_NAME, cleanManualDiscount, manualOf } from "./manualDiscounts.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export const BILL_COLUMNS = `id, bill_no, series, fy, bill_type, original_bill_id, patient_id, visit_id,
   appointment_id,
@@ -1133,32 +1129,9 @@ async function approvalFor(
 
 const VISIT_LABELS = { New: "New Patient", "Follow Up": "Follow Up" };
 
-async function refuseOtherConsultation(client, bill, item, doctorId) {
-  if (item.kind !== "consultation" || !item.visit_type) return;
-  if (item.follow_up_within_days != null) {
-    const { rows } = await client.query(
-      `SELECT patient_id, visit_date::text AS visit_date, assigned_doctor_id
-         FROM giniflow_visits WHERE id = $1`,
-      [bill.visit_id],
-    );
-    const visit = rows[0];
-    const consultant =
-      item.doctor_id ?? doctorId ?? bill.consultant_id ?? visit?.assigned_doctor_id ?? null;
-    if (
-      visit &&
-      (await windowCovers(
-        item,
-        { patientId: visit.patient_id, visitDate: visit.visit_date, doctorId: consultant },
-        client,
-      ))
-    ) {
-      return;
-    }
-    throw httpError(
-      409,
-      `${item.name} is only for a patient whose last full-fee visit with this consultant was within ${item.follow_up_within_days} days`,
-    );
-  }
+async function refuseOtherConsultation(client, bill, item) {
+  if (item.kind !== "consultation" || !item.visit_type || item.follow_up_within_days != null)
+    return;
   const wanted = await visitConsultationType(bill.visit_id, client);
   if (!wanted || wanted === item.visit_type) return;
   throw httpError(409, `This is a ${VISIT_LABELS[wanted]} visit — add the ${wanted} consultation`);
@@ -1250,7 +1223,7 @@ async function insertLineIn(client, bill, input, ctx, { locked = false, lineNo =
       `${item.name} has a fixed price; it can't be given a price for this patient`,
     );
   }
-  await refuseOtherConsultation(client, bill, item, doctorId);
+  await refuseOtherConsultation(client, bill, item);
   const held = await receptionHolder(client, bill, item, labOrderId, { locked });
   const customName = source === "ordered" ? cleanCustomLineName(input?.bill_name) : null;
   if (customName) {
@@ -2346,7 +2319,7 @@ export async function setCategory(billId, input, ctx, db = pool) {
   }, db);
 }
 
-const TESTS_ONLY_REASON = "Tests only — Hospital Admin";
+const TESTS_ONLY_REASON = "Tests only — Lab";
 
 async function consultationLinesOn(client, billId) {
   const { rows } = await client.query(
@@ -2400,7 +2373,9 @@ async function swapConsultationIn(client, bill, to, ctx) {
       `${to.name} has no ${visitType} consultation fee yet — add it in Settings → Services first`,
     );
   }
-  const reason = to.tests_only ? TESTS_ONLY_REASON : `Consultant changed to ${to.name}`;
+  const reason = to.tests_only
+    ? TESTS_ONLY_REASON
+    : `Consultant changed to ${doctorLabel(to.name)}`;
   for (const { id } of going) {
     const line = await lineOf(client, bill, id);
     refuseOrderedLineRemoval(line, reason, ctx);

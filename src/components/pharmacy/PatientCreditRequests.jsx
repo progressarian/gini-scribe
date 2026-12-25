@@ -4,6 +4,9 @@ import { DecideCreditDialog } from "./CreditDialogs";
 import { inr } from "./format";
 import { useCreditRequests } from "../../queries/hooks/usePharmacyCredit";
 import { CREDIT_STATUS_LABEL } from "../../../shared/pharmacyVocab";
+import { CreditCard } from "lucide-react";
+import CardTitle from "./CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const BADGE = { pending: "review", approved: "ok", used: "ok", rejected: "out", withdrawn: "out" };
 
@@ -60,27 +63,20 @@ export default function PatientCreditRequests({ patientId }) {
   return (
     <section className="flow-card" aria-labelledby="pac-credit-title">
       <div className="fset__cardhead">
-        <h2 id="pac-credit-title" className="flow-sec-title">
+        <CardTitle icon={CreditCard} id="pac-credit-title">
           Credit requests
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
         {waiting ? (
           <span className="bill-status phs-badge phs-badge--review">{waiting} waiting</span>
         ) : null}
       </div>
       {query.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load the credit requests.</p>
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={query.refetch}>Unable to load the credit requests.</ListFailed>
       ) : query.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading…
-        </p>
+        <ListLoading>Loading…</ListLoading>
       ) : !rows.length ? (
-        <p className="phs-empty">This patient has never asked for credit.</p>
+        <ListEmpty>This patient has never asked for credit.</ListEmpty>
       ) : (
         <div className="fset__scroll">
           <table className="flow-table phs-table" aria-label="Credit requests for this patient">

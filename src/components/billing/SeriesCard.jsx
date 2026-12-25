@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { toast } from "../../stores/uiStore";
 import Dropdown from "../ui/Dropdown.jsx";
+import InfoTip from "../ui/InfoTip";
 import { codeTyped, digitsTyped, errorOf } from "./format";
 import {
   financialYearCode,
@@ -122,7 +123,8 @@ export default function SeriesCard({
   labels,
   useSeries,
   useSave,
-  description,
+  description = null,
+  info = null,
   pickYear = true,
 }) {
   const { data: rows = [], isLoading, isError } = useSeries();
@@ -135,8 +137,9 @@ export default function SeriesCard({
     <section className="flow-card bill-stack" aria-label="Number series">
       <div className="fset__cardhead">
         <h2 className="flow-sec-title">Number series</h2>
+        {info ? <InfoTip label="number series">{info}</InfoTip> : null}
       </div>
-      <div className="fset__cardsub">{description}</div>
+      {description ? <div className="fset__cardsub">{description}</div> : null}
       {pickYear ? (
         <div className="bill-form bill-set__fy">
           <div className="fset__field fset__field--narrow bill-rates__asof">

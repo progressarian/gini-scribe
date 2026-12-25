@@ -3,6 +3,8 @@ import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import { targetStatus, BIO_TIER, triageTier } from "../../utils/biomarkerClassify.js";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // ── Design tokens ──
 const T = "#009e8c";
@@ -1297,9 +1299,9 @@ function PatientCard({ appt, bucket, onAssign, onOpen, onUpload }) {
             color: assigned ? MG : AM,
             border: `1px solid ${assigned ? MG : AM}22`,
           }}
-          title={assigned ? appt.doctor_name : "Unassigned"}
+          title={assigned ? doctorLabel(appt.doctor_name) : "Unassigned"}
         >
-          {assigned ? `→ ${appt.doctor_name}` : "⏳ Unassigned"}
+          {assigned ? `→ ${doctorLabel(appt.doctor_name)}` : "⏳ Unassigned"}
         </span>
         <div style={{ display: "flex", gap: 5, marginLeft: "auto" }}>
           <button
@@ -1575,7 +1577,9 @@ function AssignModal({ appt, doctors, onClose, onConfirm }) {
     doctors && doctors.length > 0 ? doctors : ["Dr. Bhansali", "Dr. Beant Sidhu", "Dr. Simranpreet"]
   ).slice();
   const needle = q.trim().toLowerCase();
-  const list = needle ? baseList.filter((d) => String(d).toLowerCase().includes(needle)) : baseList;
+  const list = needle
+    ? baseList.filter((d) => doctorLabel(String(d)).toLowerCase().includes(needle))
+    : baseList;
   return (
     <div
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -1655,7 +1659,7 @@ function AssignModal({ appt, doctors, onClose, onConfirm }) {
                   color: INK,
                 }}
               >
-                {d}
+                {doctorLabel(d)}
               </button>
             ))
           )}
@@ -1861,7 +1865,7 @@ function UploadModal({ patient, onClose, onSubmit }) {
 
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>Notes (optional)</label>
-          <textarea
+          <TextArea
             style={{ ...fieldStyle, minHeight: 56, resize: "vertical", fontFamily: FB }}
             value={form.notes}
             onChange={(e) => set("notes", e.target.value)}
@@ -2489,7 +2493,7 @@ export default function TriageViewV3({
                 {doctorFilter.size === 0
                   ? "All doctors"
                   : doctorFilter.size === 1
-                    ? Array.from(doctorFilter)[0]
+                    ? doctorLabel(Array.from(doctorFilter)[0])
                     : `${doctorFilter.size} doctors`}
                 <span style={{ fontSize: 9, opacity: 0.7 }}>▾</span>
               </button>
@@ -2580,7 +2584,7 @@ export default function TriageViewV3({
                             }}
                             style={{ accentColor: T, cursor: "pointer" }}
                           />
-                          <span style={{ flex: 1 }}>{name}</span>
+                          <span style={{ flex: 1 }}>{doctorLabel(name)}</span>
                           <span
                             style={{
                               fontFamily: FM,

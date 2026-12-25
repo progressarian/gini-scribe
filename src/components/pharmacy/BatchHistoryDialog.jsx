@@ -6,6 +6,7 @@ import Pagination from "../ui/Pagination";
 import { showDate } from "./format";
 import { useBatchMovements } from "../../queries/hooks/usePharmacyBatches";
 import { MOVEMENT_KIND_LABEL } from "../../../shared/pharmacyVocab";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const PAGE_SIZE = 20;
 
@@ -39,22 +40,11 @@ export default function BatchHistoryDialog({ batch, location, onClose }) {
             {location.name}. Every change to this batch's stock, newest first.
           </p>
           {history.isError ? (
-            <div className="phs-empty" role="alert">
-              <p>Unable to load the batch history.</p>
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost"
-                onClick={() => history.refetch()}
-              >
-                Try again
-              </button>
-            </div>
+            <ListFailed onRetry={history.refetch}>Unable to load the batch history.</ListFailed>
           ) : history.isLoading ? (
-            <p className="phs-empty" role="status">
-              Loading history…
-            </p>
+            <ListLoading>Loading history…</ListLoading>
           ) : !rows.length ? (
-            <p className="phs-empty">No stock movements recorded for this batch here.</p>
+            <ListEmpty>No stock movements recorded for this batch here.</ListEmpty>
           ) : (
             <>
               <div className="fset__scroll">

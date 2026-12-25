@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Pill, Stethoscope, TriangleAlert, X } from "lucide-react";
 import Ico from "../../../components/giniflow/Ico";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 // The medicine card with dispense controls — gini-stations.html #pharmPane.
 //
@@ -48,7 +49,7 @@ function TwoDoctorNote({ medicine }) {
       {medicine.prescribedBy
         .map(
           (p) =>
-            `${p.doctorName}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
+            `${doctorLabel(p.doctorName)}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
         )
         .join(" | ")}
     </div>

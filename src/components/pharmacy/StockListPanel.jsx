@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Package } from "lucide-react";
 import Pagination from "../ui/Pagination";
 import { downloadFile } from "../../lib/downloadBlob";
 import { inr, packUnits, showDate } from "./format";
@@ -8,6 +8,9 @@ import { useStockList, useStockLocations } from "../../queries/hooks/usePharmacy
 import { useVendorList } from "../../queries/hooks/usePharmacyVendors";
 import { SelectInput } from "./Fields";
 import useUrlState, { useUrlSearch, asNumber, asFlag } from "../../hooks/useUrlState";
+import CardTitle from "./CardTitle";
+import SearchBox from "../ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const EXPIRY = [
   { key: "all", label: "Any expiry" },
@@ -153,9 +156,17 @@ export default function StockListPanel({ withCost }) {
   return (
     <section className="flow-card" aria-labelledby="psl-title">
       <div className="fset__cardhead">
-        <h2 id="psl-title" className="flow-sec-title">
+        <CardTitle
+          icon={Package}
+          id="psl-title"
+          info={
+            withCost
+              ? "PTR is the invoice rate per pack. LP is PTR after the invoice discount, plus GST, spread over free packs. Margin % = (MRP − LP) ÷ MRP."
+              : null
+          }
+        >
           Stock list
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
         <button
           type="button"
@@ -167,23 +178,13 @@ export default function StockListPanel({ withCost }) {
           {downloading ? "Preparing…" : "Download Excel"}
         </button>
       </div>
-      {withCost ? (
-        <p className="phs-meta">
-          PTR is the invoice rate per pack. LP is PTR after the invoice discount, plus GST, spread
-          over free packs. Margin % = (MRP − LP) ÷ MRP.
-        </p>
-      ) : null}
       <div className="phs-filters">
-        <label className="sr-only" htmlFor="psl-search">
-          Search stock list
-        </label>
-        <input
-          id="psl-search"
-          type="search"
-          className="jb-assign phs-search"
+        <SearchBox
+          label="Search stock list"
           placeholder="Search by item, code, batch, supplier or company"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
+          alwaysOpen
         />
         <label className="sr-only" htmlFor="psl-location" id="psl-location-label">
           Location
@@ -233,18 +234,13 @@ export default function StockListPanel({ withCost }) {
       </div>
 
       {query.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load the stock list. Please try again.</p>
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={query.refetch}>
+          Unable to load the stock list. Please try again.
+        </ListFailed>
       ) : query.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading the stock list…
-        </p>
+        <ListLoading>Loading the stock list…</ListLoading>
       ) : !rows.length ? (
-        <p className="phs-empty">No batches match these filters.</p>
+        <ListEmpty>No batches match these filters.</ListEmpty>
       ) : (
         <>
           <div className="fset__scroll">

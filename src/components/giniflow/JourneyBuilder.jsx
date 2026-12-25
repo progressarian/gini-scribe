@@ -8,6 +8,7 @@ import useAuthStore from "../../stores/authStore";
 import { CONDITIONS } from "../../../shared/giniflowConditions.js";
 import PaneSection from "./reception/PaneSection";
 import "./journeyBuilder.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // The journey reception confirms before an arrival completes: what this patient
 // is here for, in the order they will do it.
@@ -30,7 +31,7 @@ function AssignSelect({ step, onChange }) {
   const options = isDoctor
     ? doctorsList
         .filter((d) => !isConsultStep || d.role === "consultant")
-        .map((d) => ({ id: d.id, name: d.short_name || d.name }))
+        .map((d) => ({ id: d.id, name: doctorLabel(d.short_name || d.name) }))
     : staff.map((s) => ({ id: s.id, name: s.name }));
   const missing = isConsultStep && !step.staffId;
 

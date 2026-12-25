@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { ClipboardList, History } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { ClipboardList, History, Users } from "lucide-react";
 import FormField from "../../components/ui/FormField";
 import Pagination from "../../components/ui/Pagination";
 import PillGroup from "../../components/pharmacy/Pills";
@@ -10,14 +10,11 @@ import { inr, localDate, showDate } from "../../components/pharmacy/format";
 import { useRxQueue } from "../../queries/hooks/usePharmacyPrescriptions";
 import { usePharmacyLive } from "../../queries/hooks/usePharmacyLive";
 import useUrlState, { asNumber, useUrlSearch } from "../../hooks/useUrlState";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
-import "./pharmacyRx.css";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const CATEGORIES = [
   { key: "ready", label: "Ready at counter" },
@@ -33,6 +30,7 @@ const EMPTY = {
   all: "No prescriptions for this day.",
 };
 const PAGE_SIZE = 25;
+const LIST_WIDTH = { key: "pharmacy-rx-list-width", min: 300, max: 560, initial: 360 };
 
 function Progress({ row }) {
   const given = row.given + row.partial;
@@ -78,23 +76,7 @@ export default function PharmacyPrescriptionsPage() {
   const { search, setSearch, q } = useUrlSearch("q", () => setPage(1));
   usePharmacyLive();
   const detailRef = useRef(null);
-  const layoutRef = useRef(null);
-
-  useLayoutEffect(() => {
-    const fit = () => {
-      const layout = layoutRef.current;
-      if (!layout) return;
-      if (window.matchMedia("(max-width: 960px)").matches) {
-        layout.style.height = "";
-        return;
-      }
-      const top = layout.getBoundingClientRect().top + window.scrollY;
-      layout.style.height = `${Math.max(window.innerHeight - top - 16, 420)}px`;
-    };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
+  const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
 
   useEffect(() => {
     if (!patientId || !window.matchMedia?.("(max-width: 960px)").matches) return;
@@ -111,23 +93,19 @@ export default function PharmacyPrescriptionsPage() {
   const rows = query.data?.rows ?? [];
 
   return (
-    <div className="flow-root fset bill-ui phs phb prx">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Prescriptions</h1>
-          <p className="phs-sub">
-            Patients our doctors prescribed for. Add their medicines to the bill and collect payment
-            here.
-          </p>
-        </div>
-      </header>
-
-      <div ref={layoutRef} className="prx-layout">
+    <PharmacyShell
+      icon={ClipboardList}
+      title="Prescriptions"
+      info="Bill prescribed medicines and collect payment"
+      fill
+      className="prx"
+    >
+      <div className="prx-layout" style={{ "--prx-list": `${listWidth}px` }}>
         <section className="flow-card prx-list" aria-labelledby="prx-list-title">
           <div className="fset__cardhead">
-            <h2 id="prx-list-title" className="flow-sec-title">
+            <CardTitle icon={Users} id="prx-list-title">
               Patients
-            </h2>
+            </CardTitle>
             <span className="fset__count">{query.data?.total ?? 0}</span>
           </div>
           <div className="prx-filters">
@@ -166,24 +144,15 @@ export default function PharmacyPrescriptionsPage() {
           </div>
 
           {query.isError ? (
-            <div className="phs-empty" role="alert">
-              <p>Unable to load prescriptions. Please try again.</p>
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost"
-                onClick={() => query.refetch()}
-              >
-                Try again
-              </button>
-            </div>
+            <ListFailed onRetry={query.refetch}>
+              Unable to load prescriptions. Please try again.
+            </ListFailed>
           ) : query.isLoading ? (
-            <p className="phs-empty" role="status">
-              Loading…
-            </p>
+            <ListLoading>Loading…</ListLoading>
           ) : !rows.length ? (
-            <p className="phs-empty">
+            <ListEmpty>
               {q ? "No patient matches your search." : (EMPTY[category] ?? EMPTY.all)}
-            </p>
+            </ListEmpty>
           ) : (
             <>
               <ul className="prx-patients">
@@ -202,7 +171,7 @@ export default function PharmacyPrescriptionsPage() {
                           <BillBadge row={row} />
                         </span>
                         <span className="prx-row__meta">
-                          {[row.file_no, row.doctor_name].filter(Boolean).join(" · ")}
+                          {[row.file_no, doctorLabel(row.doctor_name)].filter(Boolean).join(" · ")}
                         </span>
                         <FlowStatus status={row.current_status} label={row.status_label} />
                         <Progress row={row} />
@@ -228,6 +197,7 @@ export default function PharmacyPrescriptionsPage() {
             </>
           )}
         </section>
+        <ListResizer width={listWidth} limits={LIST_WIDTH} onChange={setListWidth} />
 
         <section ref={detailRef} className="prx-detail" aria-label="Prescription and bill">
           {patientId ? (
@@ -241,6 +211,6 @@ export default function PharmacyPrescriptionsPage() {
           )}
         </section>
       </div>
-    </div>
+    </PharmacyShell>
   );
 }

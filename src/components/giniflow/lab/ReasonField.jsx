@@ -1,3 +1,5 @@
+import TextArea from "../../ui/TextArea.jsx";
+
 export default function ReasonField({
   label,
   value,
@@ -9,7 +11,7 @@ export default function ReasonField({
   return (
     <label className="arv-reason">
       {label}
-      <textarea
+      <TextArea
         value={value}
         maxLength={maxLength}
         rows={2}

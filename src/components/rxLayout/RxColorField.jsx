@@ -6,7 +6,14 @@ import {
 } from "../../../shared/rxLetterhead.js";
 import TubeHexInput from "../labLabels/TubeHexInput.jsx";
 
-export default function RxColorField({ label, value, onChange }) {
+export default function RxColorField({
+  label,
+  value,
+  onChange,
+  defaultColor = DEFAULT_RX_BAND_COLOR,
+  resetLabel = "Reset to navy",
+  darkTextNote = "This colour prints with dark text. The built-in logo has white lettering, so check it in the preview or upload a darker logo.",
+}) {
   const id = useId();
   const [typing, setTyping] = useState(null);
 
@@ -29,16 +36,16 @@ export default function RxColorField({ label, value, onChange }) {
           onBlur={() => setTyping(null)}
           pickerLabel={`Pick the ${label.toLowerCase()}`}
           codeClass="rxf__input"
-          placeholder={DEFAULT_RX_BAND_COLOR}
+          placeholder={defaultColor}
           aria-describedby={`${id}-hint`}
         />
         <button
           type="button"
           className="rxf__reset"
-          disabled={value === DEFAULT_RX_BAND_COLOR && typing === null}
-          onClick={() => change(DEFAULT_RX_BAND_COLOR)}
+          disabled={value === defaultColor && typing === null}
+          onClick={() => change(defaultColor)}
         >
-          Reset to navy
+          {resetLabel}
         </button>
       </div>
       <p className="rxf__hint" id={`${id}-hint`}>
@@ -46,12 +53,7 @@ export default function RxColorField({ label, value, onChange }) {
           ? "Click the colour box to open the picker, or type a code. Text turns light or dark to stay readable."
           : "Finish the code, for example #0E2240. An incomplete code is not used."}
       </p>
-      {rxBandColors(value).darkText && (
-        <p className="rxf__warn">
-          This colour prints with dark text. The built-in logo has white lettering, so check it in
-          the preview or upload a darker logo.
-        </p>
-      )}
+      {darkTextNote && rxBandColors(value).darkText && <p className="rxf__warn">{darkTextNote}</p>}
     </div>
   );
 }

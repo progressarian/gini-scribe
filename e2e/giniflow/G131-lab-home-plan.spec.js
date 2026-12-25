@@ -137,14 +137,16 @@ test.describe.serial("G131 the collection room plans home collections a day ahea
     await gotoReady(
       page,
       "/giniflow/station/lab/collection?view=home",
-      () => page.getByRole("table", { name: "Home collections" }),
+      () => page.getByRole("region", { name: "Home collections" }),
       { timeout: 30000 },
     );
-    await page.getByRole("searchbox", { name: "Search home collections" }).fill(`LabHome ${tag}`);
-    const row = page.getByRole("row").filter({ hasText: name() });
+    await page.getByLabel(/Search home collections/).fill(`LabHome ${tag}`);
+    const row = page.getByRole("listitem").filter({ hasText: name() });
     await expect(row).toContainText("Ring the bell twice, fasting sample");
     await expect(row).toContainText("Next day");
-    await expect(page.getByRole("row").filter({ hasText: `P4 LabHomeB ${tag}` })).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: `P4 LabHomeB ${tag}` })).toHaveCount(
+      0,
+    );
 
     await row.getByRole("button", { name: "Collect", exact: true }).click();
     await page.getByRole("button", { name: "Collected at home" }).click();

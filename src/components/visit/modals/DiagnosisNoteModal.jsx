@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import TextArea from "../../ui/TextArea.jsx";
 
 const FLAGS = [
   { value: "", label: "— No flag —" },
@@ -43,7 +44,7 @@ const DiagnosisNoteModal = memo(function DiagnosisNoteModal({ diagnosis, onClose
         <div className="mttl">📝 Note — {diagnosis.label || diagnosis.diagnosis_id}</div>
         <div className="mf">
           <label className="ml">Clinical note / observation</label>
-          <textarea
+          <TextArea
             className="mta"
             style={{ minHeight: 90 }}
             placeholder="Add your note..."

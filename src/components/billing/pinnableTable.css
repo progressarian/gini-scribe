@@ -8,6 +8,27 @@
   gap: 6px;
 }
 
+.ptable__group {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-ink3, #64748b);
+}
+
+.ptable tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  font-weight: 700;
+  background: var(--ui-soft, #f8fafc);
+  box-shadow: inset 0 1px 0 var(--ui-line, #e5e9f0);
+}
+
+.ptable tfoot .ptable__pinned {
+  z-index: 3;
+  background: var(--ui-soft, #f8fafc);
+}
+
 .ptable__pin {
   display: inline-flex;
   align-items: center;
@@ -83,7 +104,8 @@
     overflow: hidden;
   }
 
-  .ptable thead th {
+  .ptable thead th,
+  .ptable tfoot td {
     position: static;
   }
 

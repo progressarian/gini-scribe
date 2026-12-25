@@ -1,6 +1,7 @@
 import FormField from "../ui/FormField";
 import Dropdown from "../ui/Dropdown";
 import { APPOINTMENT_STATES, BOOKING_STATUSES, LAB_STATES, PLATFORMS } from "./audience";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const choices = (map, none) => [
   ...(none ? [{ value: "", label: none }] : []),
@@ -48,7 +49,10 @@ function Checks({ legend, options, value, onChange }) {
 export default function AudienceFilters({ value: a, options, onChange }) {
   const set = (key) => (next) => onChange({ [key]: next });
   const type = (key) => (e) => onChange({ [key]: e.target.value });
-  const doctors = (options?.doctors ?? []).map((d) => ({ value: d.id, label: d.name }));
+  const doctors = (options?.doctors ?? []).map((d) => ({
+    value: d.id,
+    label: doctorLabel(d.name),
+  }));
 
   return (
     <div className="appn-filters">

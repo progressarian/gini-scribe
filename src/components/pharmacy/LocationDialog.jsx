@@ -2,6 +2,7 @@ import FormField from "../ui/FormField";
 import MasterFormDialog from "./MasterFormDialog";
 import useMasterForm from "./useMasterForm";
 import { useCreateLocation, useUpdateLocation } from "../../queries/hooks/usePharmacyLocations";
+import TextArea from "../ui/TextArea.jsx";
 
 const text = (v) => (v === null || v === undefined ? "" : String(v));
 
@@ -38,13 +39,10 @@ export default function LocationDialog({ record: location, onClose }) {
   return (
     <MasterFormDialog
       title={f.editing ? `Edit ${location.name}` : "Add department"}
-      intro={
-        f.editing ? null : (
-          <p className="flow-muted">
-            A department keeps its own stock, set aside from the main pharmacy. Stock reaches it by
-            transfer from the main pharmacy.
-          </p>
-        )
+      info={
+        f.editing
+          ? null
+          : "A department keeps its own stock, set aside from the main pharmacy. Stock reaches it by transfer from the main pharmacy."
       }
       dirty={f.dirty}
       busy={f.busy}
@@ -62,7 +60,7 @@ export default function LocationDialog({ record: location, onClose }) {
           {
             required: true,
             clean: code,
-            hint: main ? "The main pharmacy's code cannot change" : "Short code used on transfers",
+            info: main ? "The main pharmacy's code cannot change" : "Short code used on transfers",
           },
         )}
         {f.input(
@@ -72,7 +70,7 @@ export default function LocationDialog({ record: location, onClose }) {
           { required: true, className: "phv-span2" },
         )}
         <FormField label="Notes" className="phv-span-all">
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={2}
             maxLength={500}

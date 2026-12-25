@@ -8,6 +8,7 @@ import "../../styles/flow.css";
 import "../../pages/billing/billing.css";
 import "../../pages/billing/billingUi.css";
 import "./cancelRequests.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const REMARK_MAX = 500;
 
@@ -103,7 +104,7 @@ export default function RxFollowupAllDialog({ rows, labelOf, onClose, onDone }) 
 
           <div className="fset__field">
             <label htmlFor={remarkId}>Remark (required)</label>
-            <textarea
+            <TextArea
               id={remarkId}
               className="jb-assign"
               rows={3}

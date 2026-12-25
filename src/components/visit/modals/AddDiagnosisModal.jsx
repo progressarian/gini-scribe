@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import { DX_STATUS_OPTS, DX_CATEGORIES, COMPLICATION_TYPES, DX_LIST } from "../helpers";
+import TextArea from "../../ui/TextArea.jsx";
 
 const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit }) {
   const [form, setForm] = useState({
@@ -170,7 +171,7 @@ const AddDiagnosisModal = memo(function AddDiagnosisModal({ onClose, onSubmit })
         {/* Notes */}
         <div className="mf">
           <label className="ml">Notes</label>
-          <textarea
+          <TextArea
             className="mta"
             placeholder="Clinical notes..."
             value={form.notes}

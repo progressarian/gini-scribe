@@ -5,6 +5,7 @@ import { useVoidDeposit } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import { when } from "../importText";
 import { takenModeText } from "./lineText";
+import TextArea from "../../ui/TextArea.jsx";
 
 const REASON_MIN = 5;
 
@@ -80,7 +81,7 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
           </p>
           <label className="bc-field">
             <span className="bc-field__lbl">Reason *</span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               maxLength={300}

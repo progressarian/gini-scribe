@@ -436,14 +436,6 @@ async function holidaysFrom(anchor, db) {
   return new Set(rows.map((r) => r.day));
 }
 
-export async function windowCovers(item, { patientId, visitDate, doctorId }, db = pool) {
-  if (item?.follow_up_within_days == null) return false;
-  const anchor = await followUpAnchor({ patientId, visitDate }, doctorId, db);
-  if (!anchor) return false;
-  const holidays = await holidaysFrom(anchor, db);
-  return windowDeadline(anchor, item.follow_up_within_days, holidays) >= String(visitDate);
-}
-
 export async function followUpWindowItem({ patientId, visitDate, doctorId }, db = pool) {
   if (!patientId || !visitDate || !doctorId) return null;
   const { rows: windows } = await db.query(

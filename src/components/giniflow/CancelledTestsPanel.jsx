@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
+import { Ban, Layers, TriangleAlert, Undo2 } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal";
 import LoadingRows from "./LoadingRows";
+import LabSection, { LabEmpty } from "./lab/LabSection";
+import { FilterTiles } from "./lab/LabStageTiles";
+import { PatientRow } from "./lab/LabCards";
+import { countOf, shortDate } from "./lab/labDisplay";
 import { useCancelledTests, useRestoreTest } from "../../queries/hooks/useGiniflowCancelled";
 import "./cancelledTests.css";
 
@@ -20,8 +25,6 @@ const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/
 
 const paidText = (row) =>
   row.amountPaid > 0 ? `${rupees(row.amountPaid)} paid` : `${rupees(row.price)} · Not paid`;
-
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const patientMeta = ({ patient, visitDate }) =>
   [
@@ -157,9 +160,25 @@ function CancelledTest({ row, ...action }) {
   );
 }
 
+const reasonText = ({ reasonLabel, note }) => [reasonLabel, note].filter(Boolean).join(" — ");
+
+const cancelledText = (row) => {
+  const by = cancelledBy(row);
+  return `${when(row.cancelledAt)}${by ? ` by ${by}` : ""}`;
+};
+
+function GroupTests({ rows, ...action }) {
+  return (
+    <ul className="cx-tests" aria-label={`Cancelled tests of ${rows[0].patient.name}`}>
+      {rows.map((row) => (
+        <CancelledTest key={row.orderId} row={row} {...action} />
+      ))}
+    </ul>
+  );
+}
+
 function CancelGroup({ rows, ...action }) {
   const [first] = rows;
-  const by = cancelledBy(first);
   return (
     <li className="cx-group">
       <div className="cx-group__head">
@@ -169,22 +188,111 @@ function CancelGroup({ rows, ...action }) {
           <span className="cx-group__meta">{patientMeta(first)}</span>
         </div>
         <div className="cx-group__why">
-          <span className="cx-group__reason">
-            {first.reasonLabel}
-            {first.note ? ` — ${first.note}` : ""}
-          </span>
-          <span className="cx-group__meta">
-            {when(first.cancelledAt)}
-            {by ? ` by ${by}` : ""}
-          </span>
+          <span className="cx-group__reason">{reasonText(first)}</span>
+          <span className="cx-group__meta">{cancelledText(first)}</span>
         </div>
       </div>
-      <ul className="cx-tests" aria-label={`Cancelled tests of ${first.patient.name}`}>
-        {rows.map((row) => (
-          <CancelledTest key={row.orderId} row={row} {...action} />
-        ))}
-      </ul>
+      <GroupTests rows={rows} {...action} />
     </li>
+  );
+}
+
+function CancelRow({ rows, ...action }) {
+  const [first] = rows;
+  const restored = rows.every((row) => row.restoredAt);
+  return (
+    <PatientRow
+      row={{ ...first.patient, patientId: first.patient.id }}
+      meta={[
+        first.visitDate === todayIso() ? "Visit today" : `Visit ${shortDate(first.visitDate)}`,
+        `Cancelled ${cancelledText(first)}`,
+      ]}
+      side={
+        <span className={`sp ${restored ? "sp-done" : "sp-pay"}`}>
+          {restored ? "Restored" : "Cancelled"}
+        </span>
+      }
+    >
+      <div className="lab-pt__reason">{reasonText(first)}</div>
+      <GroupTests rows={rows} {...action} />
+    </PatientRow>
+  );
+}
+
+const VIEWS = {
+  all: { title: "Cancelled in the last 3 days", icon: Ban, tone: "cancelled", holds: () => true },
+  cancelled: {
+    title: "Cancelled — not restored",
+    icon: Ban,
+    tone: "cancelled",
+    holds: (row) => !row.restoredAt,
+  },
+  restored: {
+    title: "Restored",
+    icon: Undo2,
+    tone: "reported",
+    holds: (row) => Boolean(row.restoredAt),
+  },
+};
+
+const TILES = [
+  { key: "all", label: "All tests", sub: "last 3 days", icon: Layers, tone: "all" },
+  { key: "cancelled", label: "Cancelled", sub: "not restored", icon: Ban, tone: "cancelled" },
+  { key: "restored", label: "Restored", sub: "after cancelling", icon: Undo2, tone: "reported" },
+];
+
+function CancelledTab({ rows, ready, loading, failed, onRetry, ...action }) {
+  const [view, setView] = useState("all");
+  const shown = rows.filter(VIEWS[view].holds);
+  const patients = new Set(shown.map((row) => row.patient.id)).size;
+  return (
+    <>
+      <FilterTiles
+        label="Filter cancelled tests"
+        ready={ready}
+        loading={loading}
+        tiles={TILES.map((tile) => ({ ...tile, count: rows.filter(VIEWS[tile.key].holds).length }))}
+        value={view}
+        onChange={setView}
+      />
+      {loading ? (
+        <div className="lab-stage">
+          <LoadingRows label="Loading cancelled tests" rows={6} />
+        </div>
+      ) : failed ? (
+        <LabEmpty
+          icon={TriangleAlert}
+          title="Unable to load cancelled tests"
+          action={{ label: "Try again", onClick: onRetry }}
+        >
+          Please try again. If the problem continues, contact an administrator.
+        </LabEmpty>
+      ) : !shown.length ? (
+        <LabEmpty
+          icon={VIEWS[view].icon}
+          title={
+            rows.length
+              ? "No tests with this status"
+              : "No tests were cancelled here in the last 3 days."
+          }
+          action={rows.length ? { label: "Show all", onClick: () => setView("all") } : null}
+        />
+      ) : (
+        <LabSection
+          icon={VIEWS[view].icon}
+          tone={VIEWS[view].tone}
+          title={VIEWS[view].title}
+          count={shown.length}
+          detail={countOf(patients, "patient")}
+        >
+          <ul className="pt-list">
+            {groupCancels(shown).map(([key, group]) => (
+              <CancelRow key={key} rows={group} {...action} />
+            ))}
+          </ul>
+        </LabSection>
+      )}
+    </>
   );
 }
 
@@ -196,7 +304,8 @@ export default function CancelledTestsPanel({
   uploading,
   inTab = false,
 }) {
-  const { data: rows = [], isLoading, isError, refetch } = useCancelledTests(station);
+  const { data, isLoading, isError, refetch } = useCancelledTests(station);
+  const rows = data ?? [];
   const restore = useRestoreTest(station);
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(null);
@@ -204,6 +313,16 @@ export default function CancelledTestsPanel({
   const waiting = rows.filter((r) => !r.restoredAt);
   const patients = new Set(waiting.map((r) => r.patient.id)).size;
   const panelId = `${station}-cancelled`;
+
+  const action = {
+    canRestore,
+    busy: restore.isPending || uploading,
+    onAsk: (row) => {
+      setError(null);
+      setAsking(row);
+    },
+    onUpload,
+  };
 
   const confirm = () =>
     restore.mutate(
@@ -220,58 +339,59 @@ export default function CancelledTestsPanel({
     );
 
   return (
-    <section className="cx-panel" aria-label="Cancelled tests">
-      {inTab ? null : (
-        <div className="grp-lbl grp-lbl-sp">
-          <button
-            type="button"
-            className="sq-toggle"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen((v) => !v)}
-          >
-            <span className={`sq-chev${open ? " open" : ""}`} aria-hidden="true">
-              ▸
-            </span>
-            Cancelled — last 3 days
-          </button>
-          {waiting.length > 0 && (
-            <span className="cx-count">
-              {plural(patients, "patient")} · {plural(waiting.length, "test")}
-            </span>
-          )}
-        </div>
-      )}
-      <div id={panelId} hidden={!inTab && !open}>
-        {isLoading ? (
-          <LoadingRows label="Loading cancelled tests" />
-        ) : isError ? (
-          <div className="empty-note">
-            Could not load cancelled tests.{" "}
-            <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
-              Try again
+    <section className={inTab ? "lab-queue" : "cx-panel"} aria-label="Cancelled tests">
+      {inTab ? (
+        <CancelledTab
+          rows={rows}
+          ready={Boolean(data)}
+          loading={isLoading}
+          failed={isError && !data}
+          onRetry={refetch}
+          {...action}
+        />
+      ) : (
+        <>
+          <div className="grp-lbl grp-lbl-sp">
+            <button
+              type="button"
+              className="sq-toggle"
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen((v) => !v)}
+            >
+              <span className={`sq-chev${open ? " open" : ""}`} aria-hidden="true">
+                ▸
+              </span>
+              Cancelled — last 3 days
             </button>
+            {waiting.length > 0 && (
+              <span className="cx-count">
+                {countOf(patients, "patient")} · {countOf(waiting.length, "test")}
+              </span>
+            )}
           </div>
-        ) : !rows.length ? (
-          <div className="empty-note">No tests were cancelled here in the last 3 days.</div>
-        ) : (
-          <ul className="cx-list">
-            {groupCancels(rows).map(([key, group]) => (
-              <CancelGroup
-                key={key}
-                rows={group}
-                canRestore={canRestore}
-                busy={restore.isPending || uploading}
-                onAsk={(row) => {
-                  setError(null);
-                  setAsking(row);
-                }}
-                onUpload={onUpload}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+          <div id={panelId} hidden={!open}>
+            {isLoading ? (
+              <LoadingRows label="Loading cancelled tests" />
+            ) : isError ? (
+              <div className="empty-note">
+                Could not load cancelled tests.{" "}
+                <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
+                  Try again
+                </button>
+              </div>
+            ) : !rows.length ? (
+              <div className="empty-note">No tests were cancelled here in the last 3 days.</div>
+            ) : (
+              <ul className="cx-list">
+                {groupCancels(rows).map(([key, group]) => (
+                  <CancelGroup key={key} rows={group} {...action} />
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
       <ConfirmModal
         open={!!asking}
         title={asking ? `Restore ${asking.tests} for ${asking.patient.name}?` : ""}

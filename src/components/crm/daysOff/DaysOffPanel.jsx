@@ -13,6 +13,7 @@ import WhoIsOffCalendar from "./WhoIsOffCalendar.jsx";
 import { dayCount, datesText } from "./dayOffText.js";
 import { shortDateTime } from "../progress/progressText.js";
 import { FilterSelect } from "../home/ListToolbar.jsx";
+import TextArea from "../../ui/TextArea.jsx";
 
 const FILTERS = [{ value: "all", label: "All" }, ...DAY_OFF_STATUSES];
 const ADMIN_FILTERS = [...FILTERS, DAY_OFF_EMERGENCY, DAY_OFF_ACTIVITY];
@@ -375,7 +376,7 @@ export default function DaysOffPanel({ onPendingChange, onChanged }) {
               {confirm.action === "reject" && (
                 <label className="dfm__field">
                   <span className="dfm__label">Note for {confirm.row.full_name}</span>
-                  <textarea
+                  <TextArea
                     className="rep__notes"
                     rows={2}
                     maxLength={200}

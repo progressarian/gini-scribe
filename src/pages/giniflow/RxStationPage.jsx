@@ -70,6 +70,7 @@ import InfoTip from "../../components/ui/InfoTip";
 import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
 import "../../components/giniflow/lab/labRoom.css";
 import "./RxStationPage.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const QUEUE_WIDTH = { min: 320, max: 720, initial: 440, key: "giniflow.rx.queueWidth" };
 const DONE_WIDTH = { min: 320, max: 720, initial: 420, key: "giniflow.rx.doneWidth" };
@@ -217,7 +218,7 @@ function QueueRow({ row, active, onPick }) {
             `${row.age ?? ""}${(row.sex || "")[0] || ""}`,
             row.fileNo || "—",
             `${row.medicineCount} medicine${row.medicineCount === 1 ? "" : "s"}`,
-            row.doctorName,
+            doctorLabel(row.doctorName),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -261,8 +262,8 @@ function RowDocuments({ row, printing, onPrint, onDownload }) {
       ? [{ side: undefined, doctorName: "" }]
       : [];
   return copies.map(({ side, doctorName }) => {
-    const of = doctorName ? ` — ${doctorName}` : "";
-    const name = doctorName ? `${row.name} (${doctorName})` : row.name;
+    const of = doctorName ? ` — ${doctorLabel(doctorName)}` : "";
+    const name = doctorName ? `${row.name} (${doctorLabel(doctorName)})` : row.name;
     return (
       <Fragment key={side || "rx"}>
         <button
@@ -351,7 +352,7 @@ function Pane({
                   {[
                     `${data.age ?? ""}${(data.sex || "")[0] || ""}`,
                     data.fileNo || "—",
-                    data.doctorName,
+                    doctorLabel(data.doctorName),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -520,10 +521,16 @@ function Pane({
                 }
                 reissuing={reissuing}
                 onView={(p, kind) =>
-                  onView(visitId, `${data.name} (${p.doctorName})`, p.rxFromHealthray, kind, p.side)
+                  onView(
+                    visitId,
+                    `${data.name} (${doctorLabel(p.doctorName)})`,
+                    p.rxFromHealthray,
+                    kind,
+                    p.side,
+                  )
                 }
                 onPrint={(p, kind) =>
-                  onPrint(visitId, `${data.name} (${p.doctorName})`, kind, p.side)
+                  onPrint(visitId, `${data.name} (${doctorLabel(p.doctorName)})`, kind, p.side)
                 }
                 onReissue={(p) => onReissue(visitId, p.side)}
                 onToast={onToast}
@@ -735,7 +742,7 @@ export default function RxStationPage() {
       {
         onSuccess: () => {
           setToast(
-            `Echo report handed over — ${row.name} goes to vitals, then ${row.doctorName || "their doctor"}`,
+            `Echo report handed over — ${row.name} goes to vitals, then ${doctorLabel(row.doctorName) || "their doctor"}`,
           );
           setTimeout(() => setToast(""), 3500);
         },
@@ -954,7 +961,7 @@ export default function RxStationPage() {
                           <div className="si-name">{r.name}</div>
                           <div className="si-meta">
                             {r.fileNo || "—"} · {r.echoTests.join(", ") || "Echo"} · then{" "}
-                            {r.doctorName || "their doctor"}
+                            {doctorLabel(r.doctorName) || "their doctor"}
                           </div>
                         </div>
                         <div className="rxq-row__acts">
@@ -1057,7 +1064,7 @@ export default function RxStationPage() {
                         <div className="si-name">{r.name}</div>
                         <div className="si-meta">
                           {r.fileNo || "—"} · {visitLabel(r.visitDate, today)}
-                          {r.doctorName ? ` · ${r.doctorName}` : ""}
+                          {r.doctorName ? ` · ${doctorLabel(r.doctorName)}` : ""}
                           {r.phone ? ` · ${r.phone}` : " · no phone"}
                         </div>
                         <div className="rxq-row__tags">

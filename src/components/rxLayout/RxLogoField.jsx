@@ -15,9 +15,17 @@ const readAsDataUri = (file) =>
     r.readAsDataURL(file);
   });
 
-export default function RxLogoField({ title, hint, name, background }) {
+const PREVIEW_KEY = ["admin", "prescription-preview"];
+
+export default function RxLogoField({
+  title,
+  hint,
+  name,
+  background,
+  path = `/api/admin/${name}`,
+  previewKey = PREVIEW_KEY,
+}) {
   const queryClient = useQueryClient();
-  const path = `/api/admin/${name}`;
   const { data: logo } = useQuery({
     queryKey: ["admin", name],
     queryFn: async () => (await api.get(path)).data,
@@ -26,7 +34,7 @@ export default function RxLogoField({ title, hint, name, background }) {
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["admin", name] });
-    queryClient.invalidateQueries({ queryKey: ["admin", "prescription-preview"] });
+    queryClient.invalidateQueries({ queryKey: previewKey });
   };
 
   const upload = async (file) => {
@@ -51,7 +59,7 @@ export default function RxLogoField({ title, hint, name, background }) {
     try {
       await api.delete(path);
       refresh();
-      toast(`${title} reverted to the built-in image`, "success");
+      toast(`${title} reset`, "success");
     } catch (e) {
       toast(e?.response?.data?.error || "Could not reset the logo", "error");
     } finally {
@@ -76,12 +84,12 @@ export default function RxLogoField({ title, hint, name, background }) {
               className="rxf__logoImg"
             />
           ) : (
-            <span className="rxf__logoNone">No logo</span>
+            <span className="rxf__logoNone">No image</span>
           )}
         </div>
         <div className="rxf__logoMeta">
           <div className="rxf__logoState">
-            {logo?.isDefault ? "Built-in logo" : "Custom logo"}
+            {!logo?.dataUri ? "Not added" : logo.isDefault ? "Built-in image" : "Custom image"}
             {logo?.width ? ` · ${logo.width}×${logo.height}` : ""}
             {logo?.bytes ? ` · ${Math.round(logo.bytes / 1024)} KB` : ""}
           </div>
@@ -98,9 +106,9 @@ export default function RxLogoField({ title, hint, name, background }) {
                 }}
               />
             </label>
-            {!logo?.isDefault && (
+            {logo && !logo.isDefault && (
               <button type="button" className="rxf__reset" disabled={busy} onClick={reset}>
-                Reset to built-in
+                Remove custom image
               </button>
             )}
           </div>

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { BellPlus, History, Plus, Replace, Undo2 } from "lucide-react";
+import { BellPlus, ClipboardList, History, Plus, Replace, Undo2 } from "lucide-react";
 import MedicinePicker from "../MedicinePicker";
 import { SelectInput, optionsOf } from "../Fields";
 import { describeStock, useStockOptions } from "../stockOptions";
@@ -11,6 +11,8 @@ import {
   useSaveRxOutcomes,
 } from "../../../queries/hooks/usePharmacyPrescriptions";
 import { RX_NOT_GIVEN_REASON_LABEL } from "../../../../shared/pharmacyVocab";
+import CardTitle from "../CardTitle";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const REASONS = [{ value: "", label: "Not given…" }, ...optionsOf(RX_NOT_GIVEN_REASON_LABEL)];
 
@@ -87,11 +89,11 @@ function ReasonNote({ item, saved, required, disabled, onSave, onCancel }) {
 
 const prescribersText = (prescribers) =>
   prescribers.length === 1
-    ? prescribers[0].doctorName
+    ? doctorLabel(prescribers[0].doctorName)
     : `Both doctors — ${prescribers
         .map(
           (p) =>
-            `${p.doctorName}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
+            `${doctorLabel(p.doctorName)}: ${[p.dose, p.frequency, p.timing].filter(Boolean).join(" · ") || "no dose"}`,
         )
         .join(" | ")}`;
 
@@ -164,9 +166,19 @@ export default function RxPrescriptionPanel({ data, bill, busy, openPicker }) {
   return (
     <section className="flow-card prx-rx" aria-labelledby="prx-rx-title">
       <div className="fset__cardhead">
-        <h2 id="prx-rx-title" className="flow-sec-title">
+        <CardTitle
+          icon={ClipboardList}
+          id="prx-rx-title"
+          info={
+            editable
+              ? null
+              : bill
+                ? "This bill is finalised. Start another bill to give more."
+                : "Start the bill to add these medicines."
+          }
+        >
           Prescription medicines
-        </h2>
+        </CardTitle>
         <span className="fset__count">{data.items.length}</span>
         <span className="phs-meta">
           {[
@@ -178,13 +190,6 @@ export default function RxPrescriptionPanel({ data, bill, busy, openPicker }) {
             .join(" · ")}
         </span>
       </div>
-      {!editable ? (
-        <p className="phs-meta prx-rx__hint">
-          {bill
-            ? "This bill is finalised. Start another bill to give more."
-            : "Start the bill to add these medicines."}
-        </p>
-      ) : null}
       <div className="fset__scroll">
         <table className="flow-table phs-table prx-rx__table" aria-label="Prescription medicines">
           <thead>

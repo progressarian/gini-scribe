@@ -1,7 +1,9 @@
 import useDialog from "../billing/useDialog";
+import DialogTitle from "./DialogTitle";
 import BillDialogLayer from "../billing/BillDialogLayer";
 import { inr, localDate, showDate } from "./format";
 import { useMedicinePurchaseHistory } from "../../queries/hooks/usePharmacyPurchases";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const asText = (v) => (v === null || v === undefined ? "" : String(v));
 const asNumber = (v) => (v === null || v === undefined || v === "" ? "" : String(Number(v)));
@@ -45,32 +47,20 @@ export default function PurchaseHistoryDialog({ line, onUse, onClose }) {
           aria-labelledby="ph-title"
           onClick={(e) => e.stopPropagation()}
         >
-          <h2 id="ph-title" className="bill-dialog__title">
+          <DialogTitle
+            id="ph-title"
+            info="Batches received on earlier posted receipts, newest first. Choose one to copy its batch, expiry, rates and rack into this line. Enter the quantity from the invoice."
+          >
             Past purchases · {line.medicine.name}
-          </h2>
-          <p className="flow-muted">
-            Batches received on earlier posted receipts, newest first. Choose one to copy its batch,
-            expiry, rates and rack into this line. Enter the quantity from the invoice.
-          </p>
+          </DialogTitle>
           {history.isError ? (
-            <div className="phs-empty" role="alert">
-              <p>Unable to load past purchases.</p>
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost"
-                onClick={() => history.refetch()}
-              >
-                Try again
-              </button>
-            </div>
+            <ListFailed onRetry={history.refetch}>Unable to load past purchases.</ListFailed>
           ) : history.isLoading ? (
-            <p className="phs-empty" role="status">
-              Loading past purchases…
-            </p>
+            <ListLoading>Loading past purchases…</ListLoading>
           ) : !rows.length ? (
-            <p className="phs-empty">
+            <ListEmpty>
               No earlier receipt has this medicine yet. Fill the line from the invoice.
-            </p>
+            </ListEmpty>
           ) : (
             <div className="fset__scroll">
               <table

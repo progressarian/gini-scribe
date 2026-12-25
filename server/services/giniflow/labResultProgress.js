@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { LAB_RUNGS } from "../../../shared/labStages.js";
 import { machineRouter } from "../labBridge/machines.js";
 import { catalogRowsFor } from "./labCatalog.js";
@@ -158,6 +159,11 @@ function progressOf(tests) {
   };
 }
 
+const inHouseTests = (order) =>
+  order.tests
+    .filter((test) => order.outsourced || test.side !== LAB_SIDE.OUTSIDE)
+    .map((test) => test.name);
+
 const caseIsOpen = (item) =>
   !item.reported &&
   !item.hasReport &&
@@ -171,7 +177,7 @@ const finishedWithoutReport = (queue) => [
       target: order,
       owner: order.orderId,
       labNo: order.labNo,
-      tests: order.tests.map((test) => test.name),
+      tests: inHouseTests(order),
       finished: true,
     })),
   ...(queue.healthray || [])
@@ -193,7 +199,7 @@ const jobsIn = (queue) => [
       target: order,
       owner: order.orderId,
       labNo: order.labNo,
-      tests: order.tests.map((test) => test.name),
+      tests: inHouseTests(order),
       running: ["processing", "results_ready"].includes(order.sampleStatus),
     })),
   ...(queue.healthray || [])

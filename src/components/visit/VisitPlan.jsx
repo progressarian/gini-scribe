@@ -6,6 +6,8 @@ import { formatWhenToTake } from "../../config/medicationTimings";
 import { LAB_ORDER_CHIPS } from "../../config/chips";
 import VisitGoals from "./VisitGoals";
 import { pickNextVisit } from "../../lib/followUp.js";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 function buildRxHTML(
   patient,
@@ -115,7 +117,7 @@ function buildRxHTML(
       <div style="font-size:10px;color:#6b7d90">Prescription</div>
     </div>
     <div style="text-align:right">
-      <div style="font-size:13px;font-weight:600">${doctor?.name || "Doctor"}</div>
+      <div style="font-size:13px;font-weight:600">${doctorLabel(doctor?.name) || "Doctor"}</div>
       ${doctor?.qualification ? `<div style="font-size:10px;color:#6b7d90">${doctor.qualification}</div>` : ""}
       ${doctor?.reg_no ? `<div style="font-size:10px;color:#6b7d90">Reg. No: ${doctor.reg_no}</div>` : ""}
     </div>
@@ -140,7 +142,7 @@ function buildRxHTML(
   ${doctorNote ? `<div style="margin-top:14px"><div style="font-size:12px;font-weight:700;color:#1a2332;margin-bottom:4px">Doctor's Note</div><div style="font-size:12px;color:#3d4f63;white-space:pre-wrap">${doctorNote}</div></div>` : ""}
   <div style="margin-top:40px;text-align:right">
     <div style="border-top:1px solid #1a2332;display:inline-block;padding-top:6px;min-width:200px">
-      <div style="font-size:12px;font-weight:600">${doctor?.name || "Doctor"}</div>
+      <div style="font-size:12px;font-weight:600">${doctorLabel(doctor?.name) || "Doctor"}</div>
       ${doctor?.qualification ? `<div style="font-size:10px;color:#6b7d90">${doctor.qualification}</div>` : ""}
     </div>
   </div>
@@ -255,7 +257,7 @@ const VisitPlan = memo(function VisitPlan({
   const handleSendWhatsApp = useCallback(() => {
     const lines = [`*Visit Summary — ${fmtDate(today)}*`];
     lines.push(`Patient: ${patient.name}, ${patient.age || ""}${patient.sex?.[0] || ""}`);
-    lines.push(`Doctor: ${doctor?.name || "Doctor"} · Visit #${summary.totalVisits}`);
+    lines.push(`Doctor: ${doctorLabel(doctor?.name) || "Doctor"} · Visit #${summary.totalVisits}`);
     if (activeDx.length > 0) {
       const names = activeDx.map((d) => (d.label || d.diagnosis_id).replace(/\s+/g, " "));
       lines.push(`\nDiagnoses: ${names.join(", ")}`);
@@ -298,7 +300,7 @@ const VisitPlan = memo(function VisitPlan({
     if (followUp?.notes) {
       lines.push(`\nNote: ${followUp.notes}`);
     }
-    lines.push(`\nDoctor: ${doctor?.name || "Doctor"}`);
+    lines.push(`\nDoctor: ${doctorLabel(doctor?.name) || "Doctor"}`);
     lines.push(`\n— Gini Health\nContact: +91 8146320100`);
     const text = encodeURIComponent(lines.join("\n"));
     const phone = (patient.phone || patient.mobile || "").replace(/\D/g, "");
@@ -698,7 +700,7 @@ const VisitPlan = memo(function VisitPlan({
             </button>
           </div>
           <div className="subsec">Doctor's Note</div>
-          <textarea
+          <TextArea
             className="nf"
             value={doctorNote}
             onChange={(e) => onDoctorNoteChange(e.target.value)}
@@ -730,7 +732,7 @@ const VisitPlan = memo(function VisitPlan({
           </div>
           {fuwEditing ? (
             <div style={{ marginBottom: 12 }}>
-              <textarea
+              <TextArea
                 className="nf"
                 value={fuwDraft}
                 onChange={(e) => setFuwDraft(e.target.value)}
@@ -1087,7 +1089,7 @@ const VisitPlan = memo(function VisitPlan({
               <span className="sum-v">
                 {patient.name}, {patient.age}
                 {patient.sex?.[0]} · ID: {patient.file_no || patient.id} ·{" "}
-                {doctor?.name || "Doctor"}
+                {doctorLabel(doctor?.name) || "Doctor"}
               </span>
             </div>
             <div className="sum-row">

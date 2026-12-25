@@ -289,6 +289,7 @@ function TestPane({
   onRemoveExtra,
   onCancelTest,
   canCancelTest,
+  canCancelAny,
   siblings = [],
   onSwitch,
   busy,
@@ -412,26 +413,38 @@ function TestPane({
                   <Ico as={Undo2} /> Cancel start — free the patient for other stations
                 </button>
               )}
-              {canCancelTest && order.canCancel && (
+              {canCancelTest && (order.canCancel || canCancelAny) && (
                 <CancelTestControl
                   what={order.tests.join(", ") || "test"}
                   full
                   busy={busy}
                   amount={order.amountTotal}
                   refund={order.amountPaid}
+                  patient={order.name}
+                  anyStage={
+                    canCancelAny
+                      ? {
+                          label: order.stageLabel || order.sampleStatus,
+                          held: order.cancelHeld,
+                          resultsOut: order.hasReport || order.hasValues,
+                        }
+                      : null
+                  }
                   onCancel={(body, done) => onCancelTest(order, body, done)}
                 />
               )}
-              {canCancelTest && (order.cancelHeld || order.cancelStage === "request") && (
-                <UrgentCancelControl
-                  full
-                  stage={order.cancelStage}
-                  held={order.cancelHeld}
-                  target={{ orderId: order.orderId }}
-                  what={order.tests.join(", ") || "test"}
-                  patient={{ name: order.name, fileNo: order.fileNo }}
-                />
-              )}
+              {canCancelTest &&
+                !canCancelAny &&
+                (order.cancelHeld || order.cancelStage === "request") && (
+                  <UrgentCancelControl
+                    full
+                    stage={order.cancelStage}
+                    held={order.cancelHeld}
+                    target={{ orderId: order.orderId }}
+                    what={order.tests.join(", ") || "test"}
+                    patient={{ name: order.name, fileNo: order.fileNo }}
+                  />
+                )}
             </div>
 
             {canEnterValues && (
@@ -752,6 +765,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   const cancelStart = useCancelMachineStart(station);
   const cancelTest = useCancelMachineTest(station);
   const canCancelTest = hasCapability(role, C.GINIFLOW_TEST_CANCEL);
+  const canCancelAny = hasCapability(role, C.GINIFLOW_TEST_CANCEL_ANY);
   const busy =
     advance.isPending ||
     upload.isPending ||
@@ -1271,6 +1285,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           }
           onCancelTest={onCancelTest}
           canCancelTest={canCancelTest}
+          canCancelAny={canCancelAny}
           siblings={openOrder ? allRows.filter((o) => o.patientId === openOrder.patientId) : []}
           onSwitch={setOpenId}
           onView={(o) =>

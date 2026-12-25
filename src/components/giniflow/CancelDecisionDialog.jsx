@@ -8,6 +8,7 @@ import {
   useCancelNow,
   useRejectCancelRequest,
 } from "../../queries/hooks/useTestCancelRequests";
+import TextArea from "../ui/TextArea.jsx";
 
 const NOTE_MAX = 500;
 
@@ -205,7 +206,7 @@ export default function CancelDecisionDialog({
           ) : null}
           <div className="fset__field">
             <label htmlFor={noteId}>Note for the record (required)</label>
-            <textarea
+            <TextArea
               id={noteId}
               className="jb-assign"
               rows={3}

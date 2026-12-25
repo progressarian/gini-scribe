@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PrintLabelsDialog from "../../labLabels/PrintLabelsDialog";
 import usePrintBlob from "../../../hooks/usePrintBlob";
 import { useSearchParams } from "react-router-dom";
-import ReportShareButtons from "../../reports/ReportShareButtons";
 import {
   useLabQueue,
   useAdvanceSample,
@@ -14,26 +13,24 @@ import {
   useMarkCaseSentOutside,
   useMarkLabCaseAction,
   useUploadLabCaseReport,
-  useDeleteLabCaseReport,
-  useRemoveLabReport,
   reportHref,
   useOutsidePendingCount,
 } from "../../../queries/hooks/useGiniflowLab";
 import { useGiniflowLive } from "../../../queries/hooks/useGiniflowLive";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Building2,
   Check,
   CircleCheck,
   CirclePause,
   FileText,
+  Files,
   FlaskConical,
   House,
   Printer,
   Receipt,
-  RefreshCw,
   SearchX,
-  Trash2,
   TriangleAlert,
   Undo2,
   UserX,
@@ -61,7 +58,10 @@ import HomeCollectDialog, { HomeCollectionTag } from "./HomeCollectDialog";
 import LabViewTabs from "./LabViewTabs";
 import LabStageTiles from "./LabStageTiles";
 import LabSection, { LabEmpty, LabGroup, TestStatusToggle } from "./LabSection";
+import LabAttachmentsDialog from "./LabAttachmentsDialog";
+import LabReportFiles from "./LabReportFiles";
 import LabNumber from "./LabNumber";
+import LabRouteDialog from "./LabRouteDialog";
 import LabStepTrack from "./LabStepTrack";
 import ReportDropZone from "./ReportDropZone";
 import { ResultProgressPanel, dueText, resultsStillDue } from "./ResultProgress";
@@ -87,7 +87,6 @@ import {
   plainLabel,
   shortDate,
   stationPill,
-  reportTitle,
 } from "./labDisplay";
 import LoadingRows from "../LoadingRows";
 import LabHistorySearch from "./LabHistorySearch";
@@ -96,7 +95,7 @@ import LabSiteControl from "../LabSiteControl";
 import useDismiss from "./useDismiss";
 import LabResultsForm from "../LabResultsForm";
 import useUnsavedResults from "./useUnsavedResults";
-import { REPORT_FILES, reportFileProblem } from "../../../../shared/reportFiles";
+import { reportFileProblem } from "../../../../shared/reportFiles";
 import PdfViewerModal from "../../visit/PdfViewerModal";
 import ConfirmModal from "../../ui/ConfirmModal";
 import InfoTip from "../../ui/InfoTip";
@@ -109,6 +108,7 @@ import UrgentCancelControl, { CancelHeldBadge } from "../UrgentCancelControl";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions.js";
 import { refundOnTestCancel } from "../../../../shared/labPayment.js";
 import { CANCEL_STAGE } from "../../../../shared/testCancelStages.js";
+import { LAB_SIDE } from "../../../../shared/labRoute.js";
 import ReleaseRequestPanel from "./ReleaseRequestPanel";
 import AnalyzerReviewPanel from "./AnalyzerReviewPanel";
 import { useAnalyzerMessages, useAnalyzerReview } from "../../../queries/hooks/useLabAnalyzers";
@@ -300,6 +300,47 @@ const TEST_STATUS_LABEL = {
 // only covers a server that has not shipped it yet.
 const caseRowKey = (r) => r.rowKey ?? r.patientId ?? `hr:${r.fileNo || "?"}`;
 
+const orderLabTarget = (order) => ({
+  kind: "order",
+  ref: order.orderId,
+  patient: { name: order.name, fileNo: order.fileNo },
+  visitDate: order.visitDate,
+  tests: order.tests.map((test) => ({
+    id: test.id,
+    name: test.name,
+    side: test.outsourced ? LAB_SIDE.OUTSIDE : LAB_SIDE.INHOUSE,
+  })),
+});
+
+const caseLabTarget = (c, row, date) => ({
+  kind: "case",
+  ref: c.caseNo,
+  patient: { name: row.name, fileNo: row.fileNo },
+  visitDate: date,
+  tests: c.tests.map((name) => ({
+    id: name,
+    name,
+    side: (c.outsourcedTests || []).includes(name) ? LAB_SIDE.OUTSIDE : LAB_SIDE.INHOUSE,
+  })),
+});
+
+function LabFileActions({ target, count, canAttach, onReports, onSwitch }) {
+  return (
+    <>
+      {canAttach && (
+        <button type="button" className="st-btn st-btn-g" onClick={() => onReports(target)}>
+          <Ico as={Files} /> Reports ({count || 0})
+        </button>
+      )}
+      {onSwitch && (
+        <button type="button" className="st-btn st-btn-g" onClick={() => onSwitch(target)}>
+          <Ico as={ArrowLeftRight} /> Change lab
+        </button>
+      )}
+    </>
+  );
+}
+
 function CaseSection({ id, title, children }) {
   return (
     <section className="hr-sub" aria-labelledby={id}>
@@ -324,6 +365,21 @@ function PatientIdentity({ name, age, sex, fileNo, healthId, recentConsult }) {
   );
 }
 
+const orderStageNow = (order, single) => ({
+  label: TEST_STATUS_LABEL[order.sampleStatus] || order.sampleStatus,
+  held: order.cancelHeld,
+  resultsOut: order.cancelStage === CANCEL_STAGE.locked || Boolean(order.resultProgress?.started),
+  sharedReport: single && order.tests.length > 1 && Boolean(order.reportUrl),
+});
+
+const caseStageNow = (c, single) => ({
+  label: c.stage.label,
+  held: c.cancelHeld,
+  resultsOut:
+    c.cancelStage === CANCEL_STAGE.locked || c.hasReport || Boolean(c.resultProgress?.started),
+  sharedReport: single && c.tests.length > 1 && Boolean(c.hasReport),
+});
+
 const offersUrgentCancel = (room, held, stage) =>
   held || (room !== LAB_ROOMS.PROCESSING && stage === CANCEL_STAGE.request);
 
@@ -344,21 +400,19 @@ function LabDetailPane({
   onCancelTest,
   onCancelAll,
   canCancelTest,
+  canCancelAny,
   onHomeCollect,
   onBill,
   canManageReport,
-  onReplaceReport,
-  onRemoveReport,
-  removingReport,
   onPrintLabels,
+  onReports,
+  onSwitchLab,
   onToast,
   busy,
 }) {
   // Same rule as the hospital-case pane: results belong to the analyzer bench.
   const atTheBench = room !== "collection";
   const paneRef = useRef(null);
-  const replaceRef = useRef(null);
-  const [askRemove, setAskRemove] = useState(false);
   const unsaved = useUnsavedResults(onClose, order);
   useDismiss(!!order, unsaved.requestClose, paneRef, { holdFocus: true });
   if (!order) return null;
@@ -371,8 +425,6 @@ function LabDetailPane({
     (atTheBench && atLeast(order.sampleStatus, "results") && cleared) ||
     (order.outsourced && cleared && OUTSIDE_UPLOADABLE.includes(order.sampleStatus));
   const canEnterResults = atTheBench && atLeast(order.sampleStatus, "processing") && cleared;
-
-  const takeReplacement = (file) => file && onReplaceReport(order, file);
 
   return (
     <div className="detail-overlay">
@@ -418,71 +470,26 @@ function LabDetailPane({
 
         <div className="dp-scroll">
           <div className="dp-inner">
-            {order.reportUrl && (
+            {(order.reportUrl || order.reportCount > 0) && (
               <div className="dp-sec">
-                <div className="dp-sec-title">Report</div>
-                <div className="dp-report-acts">
-                  {/* The same viewer every other screen opens a document in. The
-                    raw file link is kept only for the moment before the chart
-                    row exists — promotion into `documents` runs fire-and-forget
-                    after the upload, so a report opened straight away may not
-                    have one yet. */}
-                  {order.reportDocId ? (
-                    <button
-                      type="button"
-                      className="st-btn st-btn-g"
-                      onClick={() =>
-                        onViewReport({
-                          id: order.reportDocId,
-                          title: reportTitle("Lab report", order),
-                          doc_type: "lab_report",
-                        })
-                      }
-                    >
-                      <Ico as={FileText} /> View uploaded report
-                    </button>
-                  ) : (
-                    <a
-                      className="st-btn st-btn-g"
-                      href={reportHref(order.orderId)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Ico as={FileText} /> View uploaded report
-                    </a>
-                  )}
-                  {order.reportDocId ? <ReportShareButtons documentId={order.reportDocId} /> : null}
-                  {canManageReport && (
-                    <>
-                      <input
-                        ref={replaceRef}
-                        type="file"
-                        accept={REPORT_FILES}
-                        hidden
-                        onChange={(e) => {
-                          takeReplacement(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="st-btn st-btn-g"
-                        disabled={busy || removingReport}
-                        onClick={() => replaceRef.current?.click()}
-                      >
-                        <Ico as={RefreshCw} /> Replace report
-                      </button>
-                      <button
-                        type="button"
-                        className="st-btn st-btn-red"
-                        disabled={busy || removingReport}
-                        onClick={() => setAskRemove(true)}
-                      >
-                        <Ico as={Trash2} /> Remove report
-                      </button>
-                    </>
-                  )}
-                </div>
+                <div className="dp-sec-title">Reports</div>
+                {order.reportCount > 0 ? (
+                  <LabReportFiles
+                    target={orderLabTarget(order)}
+                    busy={busy}
+                    onView={onViewReport}
+                    onToast={onToast}
+                  />
+                ) : (
+                  <a
+                    className="st-btn st-btn-g"
+                    href={reportHref(order.orderId)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Ico as={FileText} /> View uploaded report
+                  </a>
+                )}
               </div>
             )}
 
@@ -545,6 +552,13 @@ function LabDetailPane({
                 >
                   <Ico as={Printer} /> Print labels
                 </button>
+                <LabFileActions
+                  target={orderLabTarget(order)}
+                  count={order.reportCount}
+                  canAttach={atLeast(order.sampleStatus, "collected")}
+                  onReports={onReports}
+                  onSwitch={onSwitchLab}
+                />
               </div>
               <TeamNote note={order.teamNote} />
               {order.tests.map((t) => (
@@ -558,7 +572,7 @@ function LabDetailPane({
                       {TEST_STATUS_LABEL[t.status] || t.status || "Ordered"}
                     </span>
                   </div>
-                  {canCancelTest && order.canCancel && t.id && (
+                  {canCancelTest && (order.canCancel || canCancelAny) && t.id && (
                     <CancelTestControl
                       what={t.name}
                       busy={busy}
@@ -567,10 +581,12 @@ function LabDetailPane({
                       refund={refundOnTestCancel(order, t.price)}
                       sampleTaken={order.cancelStage === CANCEL_STAGE.request}
                       patient={order.name}
+                      anyStage={canCancelAny ? orderStageNow(order, true) : null}
                       onCancel={(body, done) => onCancelTest(order, t, body, done)}
                     />
                   )}
                   {canCancelTest &&
+                    !canCancelAny &&
                     t.id &&
                     offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
                       <UrgentCancelControl
@@ -590,9 +606,10 @@ function LabDetailPane({
               {canCancelTest &&
                 order.tests.length > 1 &&
                 (order.canCancel ||
+                  canCancelAny ||
                   offersUrgentCancel(room, order.cancelHeld, order.cancelStage)) && (
                   <div className="lab-cancel-all">
-                    {order.canCancel && (
+                    {(order.canCancel || canCancelAny) && (
                       <CancelTestControl
                         full
                         what={`all ${order.tests.length} tests`}
@@ -603,20 +620,22 @@ function LabDetailPane({
                         refund={refundOnTestCancel(order, order.amountTotal)}
                         sampleTaken={order.cancelStage === CANCEL_STAGE.request}
                         patient={order.name}
+                        anyStage={canCancelAny ? orderStageNow(order, false) : null}
                         onCancel={(body, done) => onCancelAll(order, body, done)}
                       />
                     )}
-                    {offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
-                      <UrgentCancelControl
-                        full
-                        label={`Request to cancel all ${order.tests.length} tests`}
-                        stage={order.cancelStage}
-                        held={order.cancelHeld}
-                        target={{ orderId: order.orderId }}
-                        what={`all tests (${order.tests.map((t) => t.name).join(", ")})`}
-                        patient={{ name: order.name, fileNo: order.fileNo }}
-                      />
-                    )}
+                    {!canCancelAny &&
+                      offersUrgentCancel(room, order.cancelHeld, order.cancelStage) && (
+                        <UrgentCancelControl
+                          full
+                          label={`Request to cancel all ${order.tests.length} tests`}
+                          stage={order.cancelStage}
+                          held={order.cancelHeld}
+                          target={{ orderId: order.orderId }}
+                          what={`all tests (${order.tests.map((t) => t.name).join(", ")})`}
+                          patient={{ name: order.name, fileNo: order.fileNo }}
+                        />
+                      )}
                   </div>
                 )}
             </div>
@@ -714,25 +733,6 @@ function LabDetailPane({
             )}
 
             {unsaved.leaveDialog}
-            <ConfirmModal
-              open={askRemove}
-              title={`Remove the report for ${order.name}?`}
-              message={
-                <>
-                  <strong>{order.name}</strong>
-                  {order.fileNo ? ` (${order.fileNo})` : ""} — {orderTestNames(order).join(", ")}
-                  <br />
-                  <br />
-                  The uploaded file is deleted from the patient's chart and the MO and doctor stop
-                  seeing it. If no results were typed in for this order, it goes back to “Results
-                  ready” so the correct report can be uploaded. This cannot be undone.
-                </>
-              }
-              confirmLabel={removingReport ? "Removing…" : "Remove report"}
-              busy={removingReport}
-              onCancel={() => setAskRemove(false)}
-              onConfirm={() => onRemoveReport(order, () => setAskRemove(false))}
-            />
           </div>
         </div>
       </div>
@@ -749,16 +749,18 @@ function HealthrayCasePane({
   onReviewValues,
   finishing,
   onViewReport,
-  onDeleteReport,
   onResultsSaved,
   onResultsFailed,
   canFileReport,
   onCancelCase,
   onCancelCaseTest,
   canCancelTest,
+  canCancelAny,
   onHomeCollect,
   onBill,
   onPrintLabels,
+  onReports,
+  onSwitchLab,
   onToast,
   busy,
   room,
@@ -774,9 +776,6 @@ function HealthrayCasePane({
   // (35-LAB-TWO-ROOM-SPLIT-PLAN.md §5.2.)
   const atTheBench = room !== "collection";
   const paneRef = useRef(null);
-  const caseFileRef = useRef(null);
-  const [uploadFor, setUploadFor] = useState(null);
-  const [removingFrom, setRemovingFrom] = useState(null);
   const [undoing, setUndoing] = useState(null);
   const unsaved = useUnsavedResults(onClose, row);
   useDismiss(!!row, unsaved.requestClose, paneRef, { holdFocus: true });
@@ -812,18 +811,6 @@ function HealthrayCasePane({
           </div>
         </div>
 
-        <input
-          ref={caseFileRef}
-          type="file"
-          accept={REPORT_FILES}
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file && uploadFor) onUploadCase(uploadFor, file);
-            e.target.value = "";
-            setUploadFor(null);
-          }}
-        />
         <div className="dp-scroll">
           <div className="dp-inner">
             <div className="dp-sec">
@@ -871,49 +858,16 @@ function HealthrayCasePane({
                       the obvious. */}
                   {(c.hasReport || (atTheBench && c.canHaveReport)) && (
                     <CaseSection id={`case-${c.caseNo}-report`} title="Report file">
-                      <div className="dp-hint">
-                        {c.hasReport ? "Report file stored" : "No report file yet"}
-                      </div>
-                      {/* The file is openable from the moment it is stored, in the
-                      viewer the rest of the app uses. Replacing or removing it
-                      stops the moment the case is marked done: at that point the
-                      report is what the MO and the consultant were told about,
-                      and pulling it out from under them is not this screen's
-                      to do. Undo "Done" first. */}
-                      {c.hasReport && (
-                        <div className="hr-acts">
-                          <button
-                            type="button"
-                            className="st-btn"
-                            onClick={() => onViewReport(c, row)}
-                            disabled={!c.reportDocId}
-                          >
-                            <Ico as={FileText} /> View report
-                          </button>
-                          {!caseIsDone(c) && (
-                            <>
-                              <button
-                                type="button"
-                                className="st-btn"
-                                disabled={busy}
-                                onClick={() => {
-                                  setUploadFor(c.caseNo);
-                                  caseFileRef.current?.click();
-                                }}
-                              >
-                                <Ico as={RefreshCw} /> Replace
-                              </button>
-                              <button
-                                type="button"
-                                className="st-btn"
-                                disabled={busy}
-                                onClick={() => setRemovingFrom(c)}
-                              >
-                                <Ico as={Trash2} /> Remove
-                              </button>
-                            </>
-                          )}
-                        </div>
+                      {c.hasReport ? (
+                        <LabReportFiles
+                          target={caseLabTarget(c, row, date)}
+                          locked={caseIsDone(c)}
+                          busy={busy}
+                          onView={onViewReport}
+                          onToast={onToast}
+                        />
+                      ) : (
+                        <div className="dp-hint">No report file yet</div>
                       )}
                     </CaseSection>
                   )}
@@ -943,16 +897,21 @@ function HealthrayCasePane({
                         <div className="tr-status">
                           <span className="badge b-ink">{c.stage.label}</span>
                         </div>
-                        {canCancelTest && c.tests.length > 1 && row.patientId && c.canCancel && (
-                          <CancelTestControl
-                            what={t}
-                            busy={busy}
-                            sampleTaken={c.cancelStage === CANCEL_STAGE.request}
-                            patient={row.name}
-                            onCancel={(body, done) => onCancelCaseTest(row, c, t, body, done)}
-                          />
-                        )}
                         {canCancelTest &&
+                          c.tests.length > 1 &&
+                          row.patientId &&
+                          (c.canCancel || canCancelAny) && (
+                            <CancelTestControl
+                              what={t}
+                              busy={busy}
+                              sampleTaken={c.cancelStage === CANCEL_STAGE.request}
+                              patient={row.name}
+                              anyStage={canCancelAny ? caseStageNow(c, true) : null}
+                              onCancel={(body, done) => onCancelCaseTest(row, c, t, body, done)}
+                            />
+                          )}
+                        {canCancelTest &&
+                          !canCancelAny &&
                           c.tests.length > 1 &&
                           row.patientId &&
                           date &&
@@ -993,17 +952,20 @@ function HealthrayCasePane({
                       </div>
                     ))}
                     {c.tests.length === 0 && <div className="dp-hint">No tests listed.</div>}
-                    {canCancelTest && c.canCancel && row.patientId && (
+                    {canCancelTest && (c.canCancel || canCancelAny) && row.patientId && (
                       <CancelTestControl
                         what={`case ${c.caseNo}`}
                         full
                         busy={busy}
                         sampleTaken={c.cancelStage === CANCEL_STAGE.request}
                         patient={row.name}
+                        detail={canCancelAny ? c.tests.join(", ") : null}
+                        anyStage={canCancelAny ? caseStageNow(c, false) : null}
                         onCancel={(body, done) => onCancelCase(row, c, body, done)}
                       />
                     )}
                     {canCancelTest &&
+                      !canCancelAny &&
                       row.patientId &&
                       date &&
                       offersUrgentCancel(room, c.cancelHeld, c.cancelStage) && (
@@ -1101,6 +1063,17 @@ function HealthrayCasePane({
                     >
                       <Ico as={Printer} /> Print labels
                     </button>
+                  </CaseSection>
+                  <CaseSection id={`case-${c.caseNo}-lab`} title="Lab and reports">
+                    <div className="hr-acts">
+                      <LabFileActions
+                        target={caseLabTarget(c, row, date)}
+                        count={c.reportCount}
+                        canAttach={c.collected && !!row.patientId}
+                        onReports={onReports}
+                        onSwitch={onSwitchLab}
+                      />
+                    </div>
                   </CaseSection>
                   {(() => {
                     // What has been recorded, plus the ONE step that comes next —
@@ -1256,29 +1229,6 @@ function HealthrayCasePane({
               <LabStepTrack steps={row.steps} full />
             </div>
             <ConfirmModal
-              open={!!removingFrom}
-              title={`Remove the report for ${row.name}?`}
-              message={
-                <>
-                  <strong>{row.name}</strong>
-                  {row.fileNo ? ` (${row.fileNo})` : ""} — case {removingFrom?.caseNo},{" "}
-                  {removingFrom?.tests.join(", ")}
-                  <br />
-                  <br />
-                  The uploaded file is deleted from the patient's chart and the MO and doctor stop
-                  seeing it. If typed results do not cover every test, the case waits for a report
-                  again. This cannot be undone.
-                </>
-              }
-              confirmLabel="Remove report"
-              busy={busy}
-              onCancel={() => setRemovingFrom(null)}
-              onConfirm={() => {
-                onDeleteReport(removingFrom.caseNo);
-                setRemovingFrom(null);
-              }}
-            />
-            <ConfirmModal
               open={!!undoing}
               title={`Undo “${undoing?.labels[0]}” for ${row.name}?`}
               message={
@@ -1432,10 +1382,14 @@ export default function LabRoom({ room = null }) {
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.GINIFLOW_TEST_CANCEL,
   );
+  const canCancelAny = hasCapability(role, CAP.GINIFLOW_TEST_CANCEL_ANY);
   const canRemoveOutside = hasCapability(
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.GINIFLOW_OUTSIDE_REMOVE,
   );
+  const canSwitchLab = hasCapability(role, CAP.GINIFLOW_LAB_ROUTE_SWITCH);
+  const [filesFor, setFilesFor] = useState(null);
+  const [switchFor, setSwitchFor] = useState(null);
   const upload = useUploadReport();
   const finishWithoutRest = useFinishWithoutRest();
   const [confirmDue, setConfirmDue] = useState(null);
@@ -1445,8 +1399,6 @@ export default function LabRoom({ room = null }) {
   const [homeError, setHomeError] = useState(null);
   const [homeOnly, setHomeOnly] = useState(false);
   const [viewingDoc, setViewingDoc] = useState(null);
-  const deleteCaseReport = useDeleteLabCaseReport();
-  const removeReport = useRemoveLabReport();
 
   const healthray = data?.healthray || [];
   const caseCount = healthray.reduce((n, r) => n + r.cases, 0);
@@ -1741,38 +1693,6 @@ export default function LabRoom({ room = null }) {
     useAuthStore((st) => st.currentDoctor?.role),
     CAP.GINIFLOW_STATION_LAB_PROCESS,
   );
-  const onReplaceReport = (order, file) => {
-    const problem = reportFileProblem(file);
-    if (problem) return showToast(`${problem} — nothing was replaced`);
-    return upload.mutate(
-      { orderId: order.orderId, file, replace: true, outside: order.outsourced },
-      {
-        onSuccess: () => showToast(`${order.name}'s report replaced with ${file.name}`),
-        onError: (e) =>
-          showToast(e?.response?.data?.error || "Could not replace the report — nothing changed"),
-      },
-    );
-  };
-
-  const onRemoveReport = (order, done) =>
-    removeReport.mutate(
-      { orderId: order.orderId },
-      {
-        onSuccess: (r) => {
-          done();
-          showToast(
-            r?.sampleStatus === "uploaded"
-              ? `${order.name}'s report removed — the typed results stay on the order`
-              : `${order.name}'s report removed — upload the correct one when ready`,
-          );
-        },
-        onError: (e) => {
-          done();
-          showToast(e?.response?.data?.error || "Could not remove the report — nothing changed");
-        },
-      },
-    );
-
   const uploadCaseNow = (caseNo, file, confirmAdditional = false) => {
     const problem = reportFileProblem(file);
     if (problem) return showToast(`${problem} — nothing was uploaded`);
@@ -1815,16 +1735,6 @@ export default function LabRoom({ room = null }) {
     const { progress, name } = caseOf(caseNo);
     askIfDue(progress, { kind: "upload", name, file }, () => uploadCaseNow(caseNo, file));
   };
-  // The viewer the rest of the app uses, fed the chart row the file landed on.
-
-  const onDeleteReport = (caseNo) =>
-    deleteCaseReport.mutate(
-      { caseNo },
-      {
-        onSuccess: () => showToast("Report removed — the case is open again"),
-        onError: (e) => showToast(e?.response?.data?.error || "Could not remove that report"),
-      },
-    );
 
   const homeOrders = allOrders.map(({ o }) => o).filter(offersHomeCollection);
   const homeRows = healthray.filter((r) => r.homeCollectable);
@@ -2100,13 +2010,8 @@ export default function LabRoom({ room = null }) {
                 onToast={showToast}
                 canSend={room !== "processing"}
                 canRemove={canRemoveOutside}
-                onViewReport={(row) =>
-                  setViewingDoc({
-                    id: row.docId,
-                    title: reportTitle("Outside lab report", row.patient),
-                    doc_type: "lab_report",
-                  })
-                }
+                onReports={setFilesFor}
+                onSwitchLab={canSwitchLab ? setSwitchFor : null}
               />
             ) : view === "analyzer" ? (
               <AnalyzerReviewPanel onToast={showToast} canIgnore={canIgnoreAnalyzerCodes} />
@@ -2369,14 +2274,7 @@ export default function LabRoom({ room = null }) {
 
       <HealthrayCasePane
         room={inRoom}
-        onViewReport={(c, patient) =>
-          setViewingDoc({
-            id: c.reportDocId,
-            title: reportTitle(`Lab report, case ${c.caseNo}`, patient),
-            doc_type: "lab_report",
-          })
-        }
-        onDeleteReport={onDeleteReport}
+        onViewReport={setViewingDoc}
         onResultsSaved={onResultsSaved}
         onResultsFailed={onResultsFailed}
         row={openCaseRow}
@@ -2390,9 +2288,12 @@ export default function LabRoom({ room = null }) {
         onCancelCase={onCancelCase}
         onCancelCaseTest={onCancelCaseTest}
         canCancelTest={canCancelTest}
+        canCancelAny={canCancelAny}
         onHomeCollect={openHomeForCase}
         onBill={canBill ? homeBill.open : null}
         onPrintLabels={(caseNo) => setLabelsFor({ kind: "case", caseNo })}
+        onReports={setFilesFor}
+        onSwitchLab={canSwitchLab ? setSwitchFor : null}
         onToast={showToast}
         date={data?.date}
         busy={caseAction.isPending || caseUpload.isPending || cancelLabCase.isPending}
@@ -2418,15 +2319,27 @@ export default function LabRoom({ room = null }) {
         onCancelTest={onCancelTest}
         onCancelAll={onCancelAll}
         canCancelTest={canCancelTest}
+        canCancelAny={canCancelAny}
         onHomeCollect={openHomeForOrder}
         onBill={canBill ? homeBill.open : null}
         canManageReport={canFileReport}
-        onReplaceReport={onReplaceReport}
-        onRemoveReport={onRemoveReport}
-        removingReport={removeReport.isPending}
         onPrintLabels={(order) => setLabelsFor({ kind: "order", orderId: order.orderId })}
+        onReports={setFilesFor}
+        onSwitchLab={canSwitchLab ? setSwitchFor : null}
         onToast={showToast}
       />
+
+      {filesFor && (
+        <LabAttachmentsDialog
+          target={filesFor}
+          onClose={() => setFilesFor(null)}
+          onToast={showToast}
+        />
+      )}
+
+      {switchFor && (
+        <LabRouteDialog target={switchFor} onClose={() => setSwitchFor(null)} onDone={showToast} />
+      )}
 
       {labelsFor && (
         <PrintLabelsDialog

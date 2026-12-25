@@ -119,7 +119,12 @@ import {
   keepsForChoice,
   onlineConsultChoice,
 } from "../../../shared/directConsult.js";
-import { labOnlyJourney, labOnlyKeepsStep, withProcedure } from "../../../shared/labOnly.js";
+import {
+  labOnlyJourney,
+  labOnlyKeepsStep,
+  withProcedure,
+  doctorLabel,
+} from "../../../shared/labOnly.js";
 import { homeStillNeeded } from "../../../shared/homeCollectors.js";
 import VisitTypeChange from "../../components/giniflow/reception/VisitTypeChange";
 import LabSiteControl from "../../components/giniflow/LabSiteControl";
@@ -754,9 +759,11 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
             </PaneSection>
             {arrival.twoConsults && !visitType?.for_online && !samplesOnly && (
               <PaneNote icon={Stethoscope} role="status">
-                Booked with two doctors today: {arrival.assignedDoctorName}
-                {arrival.otherDoctors?.length ? ` and ${arrival.otherDoctors.join(", ")}` : ""}.
-                Both consultations are on this journey.
+                Booked with two doctors today: {doctorLabel(arrival.assignedDoctorName)}
+                {arrival.otherDoctors?.length
+                  ? ` and ${doctorLabel(arrival.otherDoctors.join(", "))}`
+                  : ""}
+                . Both consultations are on this journey.
               </PaneNote>
             )}
             {showConsultChoice && (
@@ -780,7 +787,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 onChange={setPickedChiefChoice}
                 patient={arrival}
                 chiefName={pickedDoctor.name}
-                hint={`Set because ${pickedDoctor.name} is the consultant. Change it only if this patient's plan is different.`}
+                hint={`Set because ${doctorLabel(pickedDoctor.name)} is the consultant. Change it only if this patient's plan is different.`}
                 unavailable={arrival.otherDoctors?.length ? ["chief"] : []}
               />
             )}
@@ -790,7 +797,7 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
                 {pickedDoctor.name} sees patients at the Chief Endocrinologist station. This journey
                 will go to the Chief queue when you check in
                 {arrival.assignedDoctorName
-                  ? `, and the booking moves from ${arrival.assignedDoctorName}`
+                  ? `, and the booking moves from ${doctorLabel(arrival.assignedDoctorName)}`
                   : ""}
                 .
               </PaneNote>
@@ -1085,7 +1092,7 @@ function JourneyPanel({ arrival, onClose, onNote }) {
           category={visitCategory(arrival)}
           facts={[
             { icon: Clock, text: arrival.slot },
-            { icon: Stethoscope, text: doctorName },
+            { icon: Stethoscope, text: doctorLabel(doctorName) },
           ]}
           onClose={onClose}
         />

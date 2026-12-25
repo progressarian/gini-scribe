@@ -289,6 +289,10 @@ export function useItemSearch(q, category, { enabled = true, doctorId } = {}) {
       }),
     enabled: enabled && (q.length === 0 || q.length >= ITEM_SEARCH_MIN),
     staleTime: 60 * 1000,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === q && previousQuery.queryKey[3] === (category ?? null)
+        ? previous
+        : undefined,
   });
 }
 
@@ -393,10 +397,11 @@ export function useAddLabCaseTests() {
   );
 }
 
-export function useAddBillLine() {
+export function useAddBillLine(billId) {
   return useVisitMutation(
     async ({ billId, visitId, ...body }) =>
       (await api.post(`${DESK}/bills/${billId}/lines`, body)).data,
+    billId ? { scope: { id: `add-bill-line:${billId}` } } : {},
   );
 }
 

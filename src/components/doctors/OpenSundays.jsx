@@ -9,6 +9,7 @@ import ConfirmModal from "../ui/ConfirmModal";
 import InfoTip from "../ui/InfoTip.jsx";
 import CustomCalendar from "../ui/CustomCalendar";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const dayLabel = (day) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
@@ -47,7 +48,7 @@ export default function OpenSundays({ doctorId, doctor, onEditSchedule }) {
   const sundays = data?.sundays ?? [];
   const canOpen = !!data?.hasSundayHours;
   const firstSunday = sundays[0]?.date;
-  const doctorName = doctor?.name || "this doctor";
+  const doctorName = doctorLabel(doctor?.name) || "this doctor";
 
   const settle = (result) => {
     queryClient.setQueryData(key, result);

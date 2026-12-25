@@ -19,6 +19,7 @@ import appOfferRoutes from "./routes/appOffers.js";
 import appNotificationRoutes from "./routes/appNotifications.js";
 import appServiceOptionRoutes from "./routes/appServiceOptions.js";
 import appLinkRoutes from "./routes/appLinks.js";
+import reportPage from "./routes/reportPage.js";
 import appPatientsRoutes from "./routes/appPatients.js";
 import patientRoutes from "./routes/patients.js";
 import crmRoutes from "./routes/crm.js";
@@ -77,6 +78,7 @@ import pharmacyAccountRoutes from "./routes/pharmacyAccounts.js";
 import billingClaimsRoutes from "./routes/billingClaims.js";
 import billingDuesRoutes from "./routes/billingDues.js";
 import billingAuditRoutes from "./routes/billingAudit.js";
+import billingPatientSheetRoutes from "./routes/billingPatientSheet.js";
 import billingReportsRoutes from "./routes/billingReports.js";
 import billingDashboardRoutes from "./routes/billingDashboard.js";
 import billingRoutes from "./routes/billing.js";
@@ -118,6 +120,7 @@ import reportReleaseRoutes from "./routes/reportReleases.js";
 import careFollowupRoutes from "./routes/careFollowups.js";
 import labCatalogRoutes from "./routes/labCatalog.js";
 import labLabelRoutes from "./routes/labLabels.js";
+import labReportLayoutRoutes from "./routes/labReportLayout.js";
 import labBridgeRoutes from "./routes/labBridge.js";
 import labAnalyzerRoutes from "./routes/labAnalyzers.js";
 import labAnalyzerReviewRoutes from "./routes/labAnalyzerReview.js";
@@ -255,6 +258,7 @@ app.use("/api", pharmacyAccountRoutes);
 app.use("/api", billingClaimsRoutes);
 app.use("/api", billingDuesRoutes);
 app.use("/api", billingAuditRoutes);
+app.use("/api", billingPatientSheetRoutes);
 app.use("/api", billingReportsRoutes);
 app.use("/api", billingDashboardRoutes);
 app.use("/api", billingRoutes);
@@ -285,6 +289,7 @@ app.use("/api", settingsRoutes);
 app.use("/api", giniflowRoutes);
 app.use("/api", labLabelRoutes);
 app.use("/api", labBridgeRoutes);
+app.use("/api", labReportLayoutRoutes);
 app.use("/api", labAnalyzerRoutes);
 app.use("/api", labAnalyzerReviewRoutes);
 app.use("/api", giniflowStationRoutes);
@@ -312,6 +317,7 @@ app.use(
     maxAge: "1y",
   }),
 );
+app.use(reportPage(path.join(distPath, "index.html")));
 app.use(express.static(distPath));
 app.get("*", (req, res) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({ error: "Not found" });

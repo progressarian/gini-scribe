@@ -16,6 +16,9 @@ import {
   STOCK_IMPORT_TEMPLATE_URL,
 } from "../../queries/hooks/usePharmacyPurchases";
 import "./SheetImportDialog.css";
+import { ListEmpty, ListLoading } from "./ListStates";
+import DialogTitle from "./DialogTitle";
+import InfoTip from "../ui/InfoTip";
 
 const XLSX_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const PAGE = 50;
@@ -280,14 +283,12 @@ export default function StockImportDialog({ onClose }) {
           onClick={(e) => e.stopPropagation()}
         >
           <header className="sid-head">
-            <h2 id={titleId} className="bill-dialog__title">
+            <DialogTitle
+              id={titleId}
+              info="Upload the Batch Wise Stock Report or the Scribe template. Missing vendors and medicines are created, and every batch is loaded as opening stock. Nothing is saved until you confirm."
+            >
               Import stock from Excel
-            </h2>
-            <p className="phs-meta sid-intro">
-              Upload the Batch Wise Stock Report or the Scribe template. Missing vendors and
-              medicines are created, and every batch is loaded as opening stock. Nothing is saved
-              until you confirm.
-            </p>
+            </DialogTitle>
           </header>
 
           <div className="sid-file">
@@ -330,11 +331,7 @@ export default function StockImportDialog({ onClose }) {
             ) : null}
           </div>
 
-          {busy === "checking" ? (
-            <p className="phs-empty" role="status">
-              Checking every row…
-            </p>
-          ) : null}
+          {busy === "checking" ? <ListLoading>Checking every row…</ListLoading> : null}
 
           {preview ? (
             <>
@@ -373,17 +370,20 @@ export default function StockImportDialog({ onClose }) {
                 ) : null}
               </div>
               {view === "warnings" && listed.length ? (
-                <p className="sid-hint">
-                  Scribe works out the landing rate as purchase rate plus GST. These rows are still
-                  imported; check the purchase rate or GST if the difference matters.
-                </p>
+                <div className="sid-hint info-tip-row">
+                  These rows are still imported.
+                  <InfoTip label="rows with warnings">
+                    Scribe works out the landing rate as purchase rate plus GST. Check the purchase
+                    rate or GST if the difference matters.
+                  </InfoTip>
+                </div>
               ) : null}
               {listed.length ? (
                 <ul className="sid-list" aria-label="Sheet rows">
                   <List rows={visible} />
                 </ul>
               ) : (
-                <p className="phs-empty">Nothing in this list.</p>
+                <ListEmpty>Nothing in this list.</ListEmpty>
               )}
               {listed.length > shownCount ? (
                 <button

@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { formatWhenToTake } from "../../config/medicationTimings";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const DocPreviewModal = memo(function DocPreviewModal({ preview, onClose }) {
   if (!preview) return null;
@@ -112,7 +113,7 @@ function ExtractedDataView({ data }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {data.doctor_name && (
         <div style={{ fontSize: 13, color: "var(--t2)" }}>
-          <strong>Doctor:</strong> {data.doctor_name}
+          <strong>Doctor:</strong> {doctorLabel(data.doctor_name)}
           {data.visit_date ? ` — ${data.visit_date}` : ""}
         </div>
       )}

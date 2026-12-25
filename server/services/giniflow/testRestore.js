@@ -41,6 +41,7 @@ const WHY_NOT_SQL = `CASE
   WHEN c.source = 'healthray' THEN 'healthray'
   WHEN c.snapshot IS NULL OR c.order_id IS NULL THEN 'no_snapshot'
   WHEN EXISTS (SELECT 1 FROM giniflow_lab_orders lo WHERE lo.id = c.order_id) THEN 'partial'
+  WHEN c.snapshot->>'outputsHidden' = 'true' THEN 'results_out'
   WHEN c.visit_date < (now() AT TIME ZONE 'Asia/Kolkata')::date - ${RESTORE_WINDOW_DAYS - 1}
     THEN 'too_old'
   WHEN ${ON_FINAL_BILL_SQL("c.order_id")} THEN 'final_bill'
@@ -51,6 +52,7 @@ export const RESTORE_REFUSALS = {
   no_snapshot: "This cancel kept no copy of the test — order the test again",
   partial: "Only this test was taken off a larger lab order — order the test again",
   too_old: `Only the last ${RESTORE_WINDOW_DAYS} days' cancels can be restored — order the test again`,
+  results_out: "Results were out when this was cancelled — order the test again",
   final_bill: "The test was on a final bill, so its money went to a refund — order the test again",
 };
 

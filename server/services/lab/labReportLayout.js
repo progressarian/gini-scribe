@@ -1,40 +1,31 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import bwipjs from "bwip-js";
 import PDFDocument from "pdfkit";
+import {
+  DEFAULT_LAB_BAND_COLOR,
+  DEFAULT_LAB_REPORT_LAYOUT,
+  labPatientField,
+} from "../../../shared/labReportLayout.js";
+import { rxBandColors } from "../../../shared/rxLetterhead.js";
 
 const PAGE = { width: 595.28, height: 841.89 };
 const M_LEFT = 36;
 const M_RIGHT = PAGE.width - 36;
 const WIDTH = M_RIGHT - M_LEFT;
-const CONTENT_BOTTOM = 770;
-const COLUMNS = {
-  test: { x: M_LEFT + 6, width: 200 },
-  result: { x: 250, width: 110 },
-  unit: { x: 370, width: 90 },
-  range: { x: 465, width: M_RIGHT - 465 },
-};
-const ACCENT = "#d4a017";
+const POINTS_PER_MM = 72 / 25.4;
 const INK = "#1a1a1a";
 const MUTED = "#555555";
+const LOGO_HEIGHT = 46;
+const LOGO_MAX_WIDTH = 110;
+const HEADER_TOP = 30;
+const FOOTER_BOTTOM = 24;
+const SIGNATURE_HEIGHT = 40;
+const SIGNATURE_WIDTH = 150;
+const QR_QUIET = 6;
+const QR_CAPTION_WIDTH = 150;
+const DATE_FIELDS = ["registered", "collected", "received", "reported"];
 
-export const HOSPITAL = {
-  name: "GINI ADVANCED CARE HOSPITAL",
-  address:
-    "Gini Health India Private Limited ,2nd Floor, Shivalik Hospital, Sector 69, S.A.S, Nagar;",
-  phone: "0172-4120100, +91 91155-16172 (Whatsapp)",
-  city: "Mohali, Panjab, India, 160062",
-};
-
-const LOGO = (() => {
-  try {
-    return readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../../templates/assets/bill-logo.png"),
-    );
-  } catch {
-    return null;
-  }
-})();
+const REPLACED = { "≥": ">=", "≤": "<=", μ: "µ", "−": "-", "\u00a0": " ", "\u202f": " " };
+const printable = (text) => String(text ?? "").replace(/[≥≤μ−\u00a0\u202f]/g, (c) => REPLACED[c]);
 
 const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
@@ -54,94 +45,222 @@ export function istDateTime(raw) {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
 }
 
-function drawLetterhead(doc, hospital) {
-  let textX = M_LEFT;
-  if (LOGO) {
-    doc.image(LOGO, M_LEFT, 30, { height: 46 });
-    textX = M_LEFT + 74;
-  }
-  doc.font("Helvetica-Bold").fontSize(16).fillColor(INK);
-  doc.text(hospital.name, textX, 32, { width: M_RIGHT - textX });
-  doc.font("Helvetica").fontSize(8.5).fillColor("#333333");
-  doc.text(hospital.address, textX, 52, { width: M_RIGHT - textX });
-  doc.text(hospital.phone, textX, doc.y, { width: M_RIGHT - textX });
-  if (hospital.city) doc.text(hospital.city, textX, doc.y, { width: M_RIGHT - textX });
-  const y = Math.max(doc.y, 80) + 8;
-  doc.strokeColor(ACCENT).lineWidth(1.5).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
-  return y + 12;
+const imageBuffer = (dataUri) => {
+  const [, base64] = String(dataUri || "").split(";base64,");
+  return base64 ? Buffer.from(base64, "base64") : null;
+};
+
+const qrPng = (text) =>
+  bwipjs.toBuffer({ bcid: "qrcode", text, eclevel: "M", scale: 6, paddingwidth: 0 });
+
+function write(doc, text, x, y, { font = "Helvetica", size = 9, color = INK, ...options } = {}) {
+  doc.font(font).fontSize(size).fillColor(color).text(printable(text), x, y, options);
+  return doc.y;
 }
 
-function drawPatientBlock(doc, patient, dates, top) {
-  const left = [
-    ["Name:", patient.name, true],
-    ["Age/Sex:", patient.ageSex],
-    ["Referrer:", patient.referrer, true],
-    ["UHID:", patient.uhid],
-  ];
-  const right = [
-    ["Registered On:", dates.registered],
-    ["Collected On:", dates.collected],
-    ["Received On:", dates.received],
-    ["Reported On:", dates.reported],
+function heightOf(doc, text, { font = "Helvetica", size = 9, ...options }) {
+  if (!text) return 0;
+  return doc.font(font).fontSize(size).heightOfString(printable(text), options);
+}
+
+function rule(doc, y, color, width) {
+  doc.strokeColor(color).lineWidth(width).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
+}
+
+function headerLines(header, band) {
+  const contact = [header.phone, header.email, header.website].filter(Boolean).join("  |  ");
+  return [
+    header.showName && {
+      text: header.name,
+      font: "Helvetica-Bold",
+      size: 16,
+      color: band.ink,
+    },
+    header.tagline && { text: header.tagline, size: 9.5, color: band.ink },
+    ...header.address.split("\n").map((text) => ({ text, size: 8.5, color: band.soft })),
+    { text: contact, size: 8.5, color: band.soft },
+    header.registration && { text: header.registration, size: 8, color: band.soft },
+  ].filter((line) => line && line.text.trim());
+}
+
+const solid = (color, background) => {
+  const alpha = /rgba\((\d+),(\d+),(\d+),([\d.]+)\)/.exec(color);
+  if (!alpha) return color;
+  const base = [1, 3, 5].map((at) => parseInt(background.slice(at, at + 2), 16));
+  const mixed = base.map((b, i) =>
+    Math.round(Number(alpha[i + 1]) * alpha[4] + b * (1 - alpha[4])),
+  );
+  return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+};
+
+function bandInk(color) {
+  const band = rxBandColors(color);
+  return { ink: solid(band.ink, color), soft: solid(band.soft, color) };
+}
+
+function drawQr(doc, qr, x, y) {
+  doc.rect(x, y, qr.box, qr.box).fill("#FFFFFF");
+  doc.image(qr.png, x + QR_QUIET, y + QR_QUIET, { width: qr.size, height: qr.size });
+}
+
+function drawLetterhead(doc, ctx) {
+  const { header, results } = ctx.layout;
+  const lines = headerLines(header, bandInk(header.color));
+  const logo = header.showLogo ? ctx.logo : null;
+  const accreditation = header.showAccreditation ? ctx.accreditation : null;
+  const qr = ctx.layout.qr.position === "header" ? ctx.qr : null;
+
+  let left = M_LEFT;
+  if (logo) left += Math.min(LOGO_MAX_WIDTH, (logo.width / logo.height) * LOGO_HEIGHT) + 10;
+  let right = M_RIGHT;
+  const qrX = right - (qr?.box ?? 0);
+  if (qr) right = qrX - 10;
+  const accreditationWidth = accreditation
+    ? Math.min(LOGO_MAX_WIDTH, (accreditation.width / accreditation.height) * LOGO_HEIGHT)
+    : 0;
+  const accreditationX = right - accreditationWidth;
+  if (accreditation) right = accreditationX - 10;
+
+  const width = right - left;
+  const textHeight = lines.reduce(
+    (sum, line) => sum + heightOf(doc, line.text, { ...line, width }),
+    0,
+  );
+  const bodyHeight = Math.max(textHeight, logo || accreditation ? LOGO_HEIGHT : 0, qr?.box ?? 0);
+  const bottom = HEADER_TOP + bodyHeight + 8;
+
+  if (header.color !== DEFAULT_LAB_BAND_COLOR) {
+    doc.rect(0, 0, PAGE.width, bottom).fill(header.color);
+  }
+  if (logo) doc.image(logo, M_LEFT, HEADER_TOP, { fit: [LOGO_MAX_WIDTH, LOGO_HEIGHT] });
+  if (accreditation) {
+    doc.image(accreditation, accreditationX, HEADER_TOP, {
+      fit: [accreditationWidth, LOGO_HEIGHT],
+    });
+  }
+  if (qr) drawQr(doc, qr, qrX, HEADER_TOP);
+  let y = HEADER_TOP;
+  for (const { text, ...style } of lines) y = write(doc, text, left, y, { ...style, width });
+  rule(doc, bottom, results.accentColor, 1.5);
+  return bottom + 12;
+}
+
+function drawPatientBlock(doc, ctx, top) {
+  const cells = ctx.layout.patientFields
+    .filter((field) => field.show)
+    .map(({ key }) => ({
+      label: labPatientField(key).print,
+      value: DATE_FIELDS.includes(key) ? istDateTime(ctx.dates[key]) : ctx.patient[key],
+      font: key === "name" || key === "referrer" ? "Helvetica-Bold" : "Helvetica",
+    }));
+  const half = Math.ceil(cells.length / 2);
+  const columns = [
+    { x: M_LEFT, labelWidth: 72, width: 240 },
+    { x: 362, labelWidth: 78, width: M_RIGHT - 362 - 78 },
   ];
   let y = top;
-  for (let i = 0; i < 4; i++) {
-    const [label, value, strong] = left[i];
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(INK).text(label, M_LEFT, y);
-    doc
-      .font(strong ? "Helvetica-Bold" : "Helvetica")
-      .text(value || "—", M_LEFT + 54, y, { width: 270, height: 11, ellipsis: true });
-    doc.font("Helvetica-Bold").text(right[i][0], 382, y);
-    doc.font("Helvetica").text(istDateTime(right[i][1]) || "—", 452, y, { width: 108 });
-    y += 13;
+  for (let row = 0; row < half; row++) {
+    let height = 13;
+    [cells[row], cells[half + row]].forEach((cell, index) => {
+      if (!cell) return;
+      const { x, labelWidth, width } = columns[index];
+      const value = cell.value || "—";
+      write(doc, cell.label, x, y, { font: "Helvetica-Bold", size: 8.5, lineBreak: false });
+      write(doc, value, x + labelWidth, y, { font: cell.font, size: 8.5, width });
+      height = Math.max(height, heightOf(doc, value, { font: cell.font, size: 8.5, width }) + 3);
+    });
+    y += height;
   }
   return y + 6;
 }
 
-function drawTableHead(doc, category, top) {
-  let y = top;
-  doc.font("Helvetica-Bold").fontSize(12).fillColor(INK);
-  doc.text(category, M_LEFT, y, { width: WIDTH, align: "center" });
-  y += 20;
-  doc.strokeColor("#333333").lineWidth(1).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
+function columnsFor({ showUnit, showRange }) {
+  const shown = [
+    { key: "test", share: 205 },
+    { key: "result", share: 110 },
+    showUnit && { key: "unit", share: 88 },
+    showRange && { key: "range", share: 120 },
+  ].filter(Boolean);
+  const total = shown.reduce((sum, column) => sum + column.share, 0);
+  let x = M_LEFT + 6;
+  return Object.fromEntries(
+    shown.map(({ key, share }) => {
+      const span = ((WIDTH - 6) * share) / total;
+      const column = { x, width: span - 10 };
+      x += span;
+      return [key, column];
+    }),
+  );
+}
+
+function drawTableHead(doc, ctx, top) {
+  const { results } = ctx.layout;
+  const title = ctx.amended ? `${results.title} (Amended)` : results.title;
+  let y = write(doc, title, M_LEFT, top, {
+    font: "Helvetica-Bold",
+    size: 12,
+    width: WIDTH,
+    align: "center",
+  });
+  y += 6;
+  rule(doc, y, "#333333", 1);
   y += 5;
-  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(INK);
-  doc.text("TEST", COLUMNS.test.x, y, { width: COLUMNS.test.width });
-  doc.text("RESULT", COLUMNS.result.x, y, { width: COLUMNS.result.width });
-  doc.text("UNIT", COLUMNS.unit.x, y, { width: COLUMNS.unit.width });
-  doc.text("REFERENCE RANGE", COLUMNS.range.x, y, { width: COLUMNS.range.width });
-  y += 13;
-  doc.strokeColor("#333333").lineWidth(0.5).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
-  return y + 7;
-}
-
-function drawGroupName(doc, name, top) {
-  doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK);
-  doc.text(name, M_LEFT, top, { width: WIDTH, align: "center" });
-  return top + 16;
-}
-
-function rowHeight(doc, row) {
-  doc.font("Helvetica").fontSize(9);
-  const name = doc.heightOfString(row.name || "", { width: COLUMNS.test.width });
-  const result = doc.heightOfString(row.result || "", { width: COLUMNS.result.width - 14 });
-  doc.fontSize(8.5);
-  const range = doc.heightOfString(row.refRange || "", { width: COLUMNS.range.width });
-  return Math.max(name, result, range) + 6;
-}
-
-function drawRow(doc, row, y) {
-  const flagged = row.flag === "H" || row.flag === "L";
-  doc.font("Helvetica").fontSize(9).fillColor(INK);
-  doc.text(row.name || "", COLUMNS.test.x, y, { width: COLUMNS.test.width });
-  if (flagged) {
-    doc.font("Helvetica-Bold").text(row.flag, COLUMNS.result.x - 12, y, { width: 10 });
+  const labels = {
+    test: results.testLabel,
+    result: results.resultLabel,
+    unit: results.unitLabel,
+    range: results.rangeLabel,
+  };
+  let bottom = y + 10;
+  for (const [key, column] of Object.entries(ctx.columns)) {
+    if (!labels[key]) continue;
+    const end = write(doc, labels[key], column.x, y, {
+      font: "Helvetica-Bold",
+      size: 8.5,
+      width: column.width,
+    });
+    bottom = Math.max(bottom, end);
   }
-  doc
-    .font(flagged ? "Helvetica-Bold" : "Helvetica")
-    .text(row.result || "", COLUMNS.result.x, y, { width: COLUMNS.result.width - 14 });
-  doc.font("Helvetica").text(row.unit || "", COLUMNS.unit.x, y, { width: COLUMNS.unit.width });
-  doc.fontSize(8.5).text(row.refRange || "", COLUMNS.range.x, y, { width: COLUMNS.range.width });
+  rule(doc, bottom + 3, "#333333", 0.5);
+  return bottom + 10;
+}
+
+const groupStyle = (ctx) => ({
+  font: "Helvetica-Bold",
+  size: ctx.layout.results.fontSize + 0.5,
+  width: WIDTH,
+  align: "center",
+});
+
+const rowCells = (row, ctx) => {
+  const size = ctx.layout.results.fontSize;
+  const flagged = ctx.layout.results.highlightAbnormal && (row.flag === "H" || row.flag === "L");
+  return [
+    { key: "test", text: row.name, size },
+    { key: "result", text: row.result, size, font: flagged ? "Helvetica-Bold" : "Helvetica" },
+    { key: "unit", text: row.unit, size },
+    { key: "range", text: row.refRange, size: size - 0.5 },
+  ].filter((cell) => ctx.columns[cell.key] && cell.text);
+};
+
+function rowHeight(doc, row, ctx) {
+  const heights = rowCells(row, ctx).map(({ key, text, ...style }) =>
+    heightOf(doc, text, { ...style, width: ctx.columns[key].width }),
+  );
+  return Math.max(ctx.layout.results.fontSize + 7, Math.max(0, ...heights) + 6);
+}
+
+function drawRow(doc, row, ctx, y) {
+  for (const { key, text, ...style } of rowCells(row, ctx)) {
+    write(doc, text, ctx.columns[key].x, y, { ...style, width: ctx.columns[key].width });
+  }
+  if (ctx.layout.results.highlightAbnormal && row.flag) {
+    write(doc, row.flag, ctx.columns.result.x - ctx.layout.results.fontSize - 3, y, {
+      font: "Helvetica-Bold",
+      size: ctx.layout.results.fontSize,
+      lineBreak: false,
+    });
+  }
 }
 
 function drawWatermark(doc, text) {
@@ -153,29 +272,149 @@ function drawWatermark(doc, text) {
   doc.fillOpacity(1);
 }
 
-function drawFooters(doc, footerNote) {
+function footerPlan(doc, ctx) {
+  const { footer } = ctx.layout;
+  const width = WIDTH - 90;
+  const lines = [
+    footer.note,
+    [footer.appLine, footer.storeLine].filter(Boolean).join("  |  "),
+    ctx.footerNote,
+  ]
+    .filter(Boolean)
+    .map((text) => ({ text, size: 7.5, width }));
+  const height = Math.max(
+    12,
+    lines.reduce((sum, { text, ...style }) => sum + heightOf(doc, text, style) + 2, 0),
+  );
+  return { lines, top: PAGE.height - FOOTER_BOTTOM - height - 6 };
+}
+
+function drawFooters(doc, ctx) {
+  const { footer, results } = ctx.layout;
+  const banded = footer.color !== DEFAULT_LAB_BAND_COLOR;
+  const color = banded ? bandInk(footer.color).ink : MUTED;
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    const y = PAGE.height - 56;
-    doc.strokeColor(ACCENT).lineWidth(1).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
-    doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
-    if (footerNote) {
-      doc.text(footerNote, M_LEFT, y + 6, { width: WIDTH - 80, lineBreak: false, ellipsis: true });
+    const { top, lines } = ctx.footerPlan;
+    if (banded) doc.rect(0, top, PAGE.width, PAGE.height - top).fill(footer.color);
+    rule(doc, top, results.accentColor, 1);
+    let y = top + 6;
+    for (const { text, ...style } of lines) {
+      y = write(doc, text, M_LEFT, y, { ...style, color }) + 2;
     }
-    doc.text(`Page ${i - range.start + 1} of ${range.count}`, M_RIGHT - 80, y + 6, {
-      width: 80,
-      align: "right",
-      lineBreak: false,
-    });
+    if (footer.showPageNumbers) {
+      write(doc, `Page ${i - range.start + 1} of ${range.count}`, M_RIGHT - 80, top + 6, {
+        size: 7.5,
+        color,
+        width: 80,
+        align: "right",
+        lineBreak: false,
+      });
+    }
   }
 }
 
-export function renderLabReportPdf({
+function signatureBlocks(ctx) {
+  if (!ctx.signed || !ctx.layout.showSignatures) return [];
+  return ctx.layout.signatories
+    .map((person, index) => ({
+      image: ctx.signatures[index],
+      lines: [
+        { text: person.name, font: "Helvetica-Bold", size: 9 },
+        { text: person.qualification, size: 8 },
+        { text: person.registration && `Reg. No. ${person.registration}`, size: 8 },
+      ].filter((line) => line.text),
+    }))
+    .filter((block) => block.lines.length);
+}
+
+function closingPlan(doc, ctx) {
+  const blocks = signatureBlocks(ctx);
+  const qr = ctx.layout.qr.position === "end" ? ctx.qr : null;
+  const caption = { size: 8, width: QR_CAPTION_WIDTH };
+  const signatureHeight = Math.max(
+    0,
+    ...blocks.map(({ lines }) =>
+      lines.reduce(
+        (sum, { text, ...style }) =>
+          sum + heightOf(doc, text, { ...style, width: SIGNATURE_WIDTH }),
+        SIGNATURE_HEIGHT + 4,
+      ),
+    ),
+  );
+  const besideHeight = Math.max(signatureHeight, qr?.box ?? 0);
+  const endHeight = ctx.layout.footer.endText ? 28 : 0;
+  return {
+    blocks,
+    qr,
+    caption,
+    height: endHeight + (besideHeight ? besideHeight + 14 : 0),
+    endHeight,
+  };
+}
+
+function drawClosing(doc, ctx, plan, top) {
+  let y = top;
+  if (plan.endHeight) {
+    write(doc, ctx.layout.footer.endText, M_LEFT, y + 10, {
+      font: "Helvetica-Bold",
+      size: 9.5,
+      width: WIDTH,
+      align: "center",
+    });
+    y += plan.endHeight;
+  }
+  y += 10;
+  if (plan.qr) {
+    drawQr(doc, plan.qr, M_LEFT, y);
+    const captionWidth = plan.blocks.length > 1 ? 70 : QR_CAPTION_WIDTH;
+    write(doc, ctx.layout.qr.caption, M_LEFT + plan.qr.box + 6, y + QR_QUIET, {
+      size: 8,
+      color: MUTED,
+      width: captionWidth,
+    });
+  }
+  plan.blocks.forEach((block, index) => {
+    const x = M_RIGHT - SIGNATURE_WIDTH * (plan.blocks.length - index);
+    if (block.image) {
+      doc.image(block.image, x, y, {
+        fit: [SIGNATURE_WIDTH - 10, SIGNATURE_HEIGHT],
+        align: "center",
+        valign: "bottom",
+      });
+    }
+    let lineY = y + SIGNATURE_HEIGHT + 4;
+    for (const { text, ...style } of block.lines) {
+      lineY = write(doc, text, x, lineY, {
+        ...style,
+        width: SIGNATURE_WIDTH - 10,
+        align: "center",
+      });
+    }
+  });
+}
+
+const opened = (doc, dataUri) => {
+  const buffer = imageBuffer(dataUri);
+  return buffer ? doc.openImage(buffer) : null;
+};
+
+async function qrFor(layout, url) {
+  if (!url || !layout.qr.show) return null;
+  const size = layout.qr.sizeMm * POINTS_PER_MM;
+  return { png: await qrPng(url), size, box: size + QR_QUIET * 2 };
+}
+
+export async function renderLabReportPdf({
   patient,
   dates = {},
   sections,
-  hospital = HOSPITAL,
+  layout = DEFAULT_LAB_REPORT_LAYOUT,
+  images = {},
+  qrUrl = null,
+  signed = false,
+  amended = false,
   watermark = null,
   footerNote = null,
 }) {
@@ -183,7 +422,7 @@ export function renderLabReportPdf({
     size: "A4",
     margins: { top: 0, bottom: 0, left: M_LEFT, right: PAGE.width - M_RIGHT },
     bufferPages: true,
-    info: { Title: `${patient.name || "Patient"} - Lab report`, Author: hospital.name },
+    info: { Title: `${patient.name || "Patient"} - Lab report`, Author: layout.header.name },
   });
   const chunks = [];
   doc.on("data", (c) => chunks.push(c));
@@ -192,38 +431,58 @@ export function renderLabReportPdf({
     doc.on("error", reject);
   });
 
-  const startPage = (category, groupName, continued) => {
-    if (watermark) drawWatermark(doc, watermark);
-    let y = drawLetterhead(doc, hospital);
-    y = drawPatientBlock(doc, patient, dates, y);
-    y = drawTableHead(doc, category, y);
-    if (groupName) y = drawGroupName(doc, continued ? `${groupName} (contd.)` : groupName, y);
-    return y;
+  const ctx = {
+    patient,
+    dates,
+    layout,
+    signed,
+    amended,
+    footerNote,
+    columns: columnsFor(layout.results),
+    qr: await qrFor(layout, qrUrl),
+    logo: opened(doc, images.logo),
+    accreditation: opened(doc, images.accreditation),
+    signatures: (images.signatures || []).map((signature) => opened(doc, signature)),
   };
+  ctx.footerPlan = footerPlan(doc, ctx);
+  const contentBottom = ctx.footerPlan.top - 8;
 
-  sections.forEach((section, si) => {
-    if (si > 0) doc.addPage();
-    let y = startPage(section.category, section.groupName, false);
-    for (const row of section.rows) {
-      const h = rowHeight(doc, row);
-      if (y + h > CONTENT_BOTTOM) {
-        doc.addPage();
-        y = startPage(section.category, section.groupName, true);
-      }
-      drawRow(doc, row, y);
-      y += Math.max(16, h);
+  const startPage = () => {
+    if (watermark) drawWatermark(doc, watermark);
+    return drawTableHead(doc, ctx, drawPatientBlock(doc, ctx, drawLetterhead(doc, ctx)));
+  };
+  const drawGroup = (name, y) => (name ? write(doc, name, M_LEFT, y, groupStyle(ctx)) + 5 : y);
+  const groupHeight = (name) => (name ? heightOf(doc, name, groupStyle(ctx)) + 5 : 0);
+
+  let y = startPage();
+  sections.forEach(({ groupName, rows }, index) => {
+    const opening = groupHeight(groupName) + (rows[0] ? rowHeight(doc, rows[0], ctx) : 0);
+    if (index > 0 && (layout.results.newPagePerPanel || y + 8 + opening > contentBottom)) {
+      doc.addPage();
+      y = startPage();
+    } else if (index > 0) {
+      y += 8;
     }
-    if (si === sections.length - 1) {
-      if (y + 30 > CONTENT_BOTTOM) {
+    y = drawGroup(groupName, y);
+    for (const row of rows) {
+      const height = rowHeight(doc, row, ctx);
+      if (y + height > contentBottom) {
         doc.addPage();
-        y = startPage(section.category, null, true);
+        y = drawGroup(groupName && `${groupName} (contd.)`, startPage());
       }
-      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK);
-      doc.text("~ End Of Report ~", M_LEFT, y + 14, { width: WIDTH, align: "center" });
+      drawRow(doc, row, ctx, y);
+      y += height;
     }
   });
 
-  drawFooters(doc, footerNote);
+  const closing = closingPlan(doc, ctx);
+  if (y + closing.height > contentBottom) {
+    doc.addPage();
+    y = startPage();
+  }
+  drawClosing(doc, ctx, closing, y);
+
+  drawFooters(doc, ctx);
   doc.end();
   return done;
 }

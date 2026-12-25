@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PackagePlus, Plus } from "lucide-react";
+import { PackagePlus, Plus, SearchX } from "lucide-react";
 import { requestErrorOf } from "../../components/billing/format";
 import { inr, showDate } from "../../components/pharmacy/format";
 import Pagination from "../../components/ui/Pagination";
@@ -8,14 +8,12 @@ import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import useAuthStore from "../../stores/authStore";
 import { awaitsApproval, PURCHASE_STATUS_LABEL } from "../../../shared/pharmacyVocab";
 import { useCreatePurchase, usePurchaseList } from "../../queries/hooks/usePharmacyPurchases";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
 import PillGroup from "../../components/pharmacy/Pills";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const STATUSES = [
   { key: "all", label: "All" },
@@ -73,21 +71,20 @@ export default function PharmacyPurchasesPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui phs">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">{isAdmin ? "Goods receipts" : "Goods receive"}</h1>
-          <p className="phs-sub">
-            {isAdmin
-              ? "Record stock received from vendors, with batch, expiry and rack. Posting a receipt adds it to the main pharmacy stock."
-              : "Record goods as they reach the pharmacy, with the vendor's bill number. Send the receipt to the pharmacy admin; the medicines can be sold once the admin approves it."}
-          </p>
-        </div>
-        <div className="phs-head__acts">
+    <PharmacyShell
+      icon={PackagePlus}
+      title={isAdmin ? "Goods receipts" : "Goods receive"}
+      info={
+        isAdmin
+          ? "Stock received from vendors · posting adds it to the main pharmacy"
+          : "Record goods as they arrive · they can be sold once the pharmacy admin approves"
+      }
+      actions={
+        <>
           {isAdmin ? (
             <button
               type="button"
-              className="flow-btn flow-btn-ghost phs-upload"
+              className="station-bar-btn"
               disabled={create.isPending}
               onClick={() => start("opening")}
             >
@@ -97,16 +94,16 @@ export default function PharmacyPurchasesPage() {
           ) : null}
           <button
             type="button"
-            className="flow-btn flow-btn-primary phs-upload"
+            className="station-bar-btn station-bar-btn--primary"
             disabled={create.isPending}
             onClick={() => start("purchase")}
           >
             <Plus size={15} aria-hidden="true" />
             {isAdmin ? "New purchase" : "Receive goods"}
           </button>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       {error ? (
         <p className="bill-dialog__error phs-error" role="alert">
           {error}
@@ -115,22 +112,18 @@ export default function PharmacyPurchasesPage() {
 
       <section className="flow-card" aria-labelledby="pur-list-title">
         <div className="fset__cardhead">
-          <h2 id="pur-list-title" className="flow-sec-title">
+          <CardTitle icon={PackagePlus} id="pur-list-title">
             Receipts
-          </h2>
+          </CardTitle>
           <span className="fset__count">{total}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="pur-search">
-            Search goods receipts
-          </label>
-          <input
-            id="pur-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search goods receipts"
             placeholder="Search by receipt number, bill / invoice number or vendor"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter receipts by status"
@@ -144,44 +137,32 @@ export default function PharmacyPurchasesPage() {
         </div>
 
         {list.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load goods receipts. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={list.refetch}>
+            Unable to load goods receipts. Please try again.
+          </ListFailed>
         ) : list.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading goods receipts…
-          </p>
+          <ListLoading>Loading goods receipts…</ListLoading>
         ) : !rows.length ? (
-          <div className="phs-empty">
-            {q || status !== "all" ? (
-              <>
-                <p>No goods receipts match the current filters.</p>
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-ghost"
-                  onClick={() => {
-                    setSearch("");
-                    setStatus("all");
-                  }}
-                >
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <p>
-                {isAdmin
-                  ? "No goods receipts yet. Start with opening stock or a new purchase."
-                  : "No goods received at the pharmacy desk yet. Use Receive goods to start."}
-              </p>
-            )}
-          </div>
+          q || status !== "all" ? (
+            <ListEmpty
+              icon={SearchX}
+              action={{
+                label: "Clear filters",
+                onClick: () => {
+                  setSearch("");
+                  setStatus("all");
+                },
+              }}
+            >
+              No goods receipts match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty>
+              {isAdmin
+                ? "No goods receipts yet. Start with opening stock or a new purchase."
+                : "No goods received at the pharmacy desk yet. Use Receive goods to start."}
+            </ListEmpty>
+          )
         ) : (
           <>
             <div className="fset__scroll">
@@ -250,6 +231,6 @@ export default function PharmacyPurchasesPage() {
           </>
         )}
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

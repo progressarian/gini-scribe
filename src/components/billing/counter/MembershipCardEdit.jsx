@@ -9,6 +9,7 @@ import { fmtDate } from "../../../utils/helpers";
 import { CounterSelectField } from "./CounterSelect";
 import CardConfirm from "./CardConfirm";
 import CounterDateInput from "./CounterDateInput";
+import TextArea from "../../ui/TextArea.jsx";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
 
@@ -332,7 +333,7 @@ export default function MembershipCardEdit({ card, onDone, onCancel }) {
         <span className="bc-field__lbl">
           Reason for the change <span aria-hidden="true">*</span>
         </span>
-        <textarea
+        <TextArea
           id={`${id}-reason`}
           className="bc-field__in"
           rows={2}

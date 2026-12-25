@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Pencil, Trash2, X } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { countOf } from "../giniflow/lab/labDisplay";
 import { splitKeywords } from "./orderDraft";
+import TextArea from "../ui/TextArea.jsx";
 
 export default function OrderRow({
   row,
@@ -70,7 +71,7 @@ export default function OrderRow({
             {children}
             <label className="mord__field mord__field--wide">
               <span className="rxf__label">Keywords (comma separated)</span>
-              <textarea
+              <TextArea
                 className="rxf__input mord__keywords"
                 value={row.keywords}
                 rows={3}

@@ -6,7 +6,7 @@ import {
 } from "../../shared/patientLists.js";
 import { callLabel } from "../../shared/callStatuses.js";
 import { visitStatus } from "./visitStatus.js";
-import { isInvestigationVisit } from "../../shared/labOnly.js";
+import { isInvestigationVisit, doctorLabel } from "../../shared/labOnly.js";
 import { STATUS_CHANGE_KINDS, changeKindLabel } from "../../shared/statusChanges.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -76,7 +76,7 @@ export const splitSlot = (slot) => {
 export const isNewVisit = isNewVisitType;
 
 const lastSeenLabel = (visit) =>
-  [visit?.doctor, visit?.mo && `MO: ${visit.mo}`].filter(Boolean).join(" · ");
+  [doctorLabel(visit?.doctor), visit?.mo && `MO: ${visit.mo}`].filter(Boolean).join(" · ");
 
 const BOOKING_COLS_AT = HEADERS.indexOf("Doctor") + 1;
 
@@ -131,7 +131,7 @@ const toSheetRow = (row, fallbackDate, lastSeen = {}, owners = {}, bookings = fa
       row.disp_age ?? row.age ?? "",
       row.disp_sex || row.sex || "",
       owners[row.patient_id]?.assigned_to || "",
-      row.doctor_name || row.preferred_doctor || "",
+      doctorLabel(row.doctor_name || row.preferred_doctor || ""),
       fmtSheetDate(lastSeen[row.patient_id]?.date),
       isInvestigationVisit(row) ? "" : fmtSheetDate(row.follow_up_date),
       fmtSheetDate(row.preferred_date),
@@ -373,7 +373,7 @@ const statusChangeRow = (r) => {
     start,
     end,
     r.file_no || "",
-    r.plan_doctor || r.doctor_name || "",
+    doctorLabel(r.plan_doctor || r.doctor_name || ""),
     changeKindLabel(r.kind),
     fmtSheetDate(r.was_date),
     r.changed_by || "",

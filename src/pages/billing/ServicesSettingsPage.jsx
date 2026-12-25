@@ -29,6 +29,7 @@ import { followUpWindowLabel } from "../../../shared/billingVocab";
 import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const STATUS_FILTER = { active: "true", inactive: "false", all: undefined };
 const LAB_FILTER = { outsourced: "true", inhouse: "false", all: undefined };
@@ -48,7 +49,7 @@ const linkOf = (item) => {
     const visit = item.follow_up_within_days
       ? followUpWindowLabel(item.follow_up_within_days)
       : item.visit_type;
-    return `${item.doctor_name ?? "Hospital default"} · ${visit}`;
+    return `${doctorLabel(item.doctor_name) ?? "Hospital default"} · ${visit}`;
   }
   if (item.kind === "test") return item.test_name ?? "—";
   return "—";

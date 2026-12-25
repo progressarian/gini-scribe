@@ -87,7 +87,7 @@ export function HomeCollectButton({ busy, onClick, full = false }) {
   );
 }
 
-function Tests({ tests, outsourced }) {
+export function Tests({ tests, outsourced }) {
   return (
     <div className="pc-tests">
       <Ico as={Microscope} />
@@ -133,15 +133,19 @@ function Blocked({ icon = CirclePause, children }) {
   );
 }
 
-function Wait({ minutes, label, late = false }) {
-  if (minutes === null) return null;
+export function WaitLine({ value, label, late = false }) {
   return (
     <div className={`lab-pt__wait${late ? " late" : ""}`}>
       <Ico as={late ? TriangleAlert : Clock} size={13} />
-      <span className="pc-time">{waitText(minutes)}</span>
+      <span className="pc-time">{value}</span>
       <span className="pc-tlbl">{label}</span>
     </div>
   );
+}
+
+function Wait({ minutes, label, late = false }) {
+  if (minutes === null) return null;
+  return <WaitLine value={waitText(minutes)} label={label} late={late} />;
 }
 
 export function PatientRow({

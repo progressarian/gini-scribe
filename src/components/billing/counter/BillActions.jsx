@@ -17,6 +17,7 @@ import useEditFinalBill from "./useEditFinalBill";
 import { useMakeFinal } from "./useMakeFinal";
 import RefundDialog from "./RefundDialog";
 import PdfViewer, { PdfButton } from "./PdfViewer";
+import TextArea from "../../ui/TextArea.jsx";
 
 export default function BillActions({
   bill,
@@ -321,7 +322,7 @@ export default function BillActions({
         message={
           <label className="bc-field">
             <span className="bc-field__lbl">Why is this bill being cancelled?</span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               value={reason}
@@ -343,7 +344,7 @@ export default function BillActions({
         message={
           <label className="bc-field">
             <span className="bc-field__lbl">Why is this draft being deleted? (optional)</span>
-            <textarea
+            <TextArea
               className="bc-field__in"
               rows={2}
               value={deleting ?? ""}

@@ -17,6 +17,7 @@ import { toast } from "../../stores/uiStore.js";
 import api from "../../services/api.js";
 import "./PatientListFilters.css";
 import "./QuickBookForm.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const VISIT_TYPES = ["OPD", "Follow-up", "Lab"];
 const NO_PATIENT = { name: "", file_no: "", phone: "" };
@@ -146,7 +147,7 @@ export default function QuickBookForm({ onClose }) {
               </option>
               {doctorsList.filter(isClinicalDoctor).map((d) => (
                 <option key={d.id} value={d.short_name || d.name}>
-                  {d.name}
+                  {doctorLabel(d.name)}
                 </option>
               ))}
             </select>

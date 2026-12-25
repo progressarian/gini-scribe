@@ -13,6 +13,7 @@ import {
 } from "../../queries/hooks/usePharmacyCredit";
 import { toPaise, toRupees } from "../../../shared/pharmacyMoney";
 import { CREDIT_STATUS_LABEL } from "../../../shared/pharmacyVocab";
+import TextArea from "../ui/TextArea.jsx";
 
 const moneyTyped = (v) => {
   const clean = v.replace(/[^\d.]/g, "");
@@ -73,66 +74,72 @@ function CreditHistory({ history, currentId }) {
           : "No credit given to this patient before."}
       </p>
       {history.open_bills.length ? (
-        <table className="flow-table phs-table" aria-label="Bills still due">
-          <thead>
-            <tr>
-              <th>Bill still due</th>
-              <th className="phs-num">Days</th>
-              <th className="phs-num">Due</th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.open_bills.map((b) => (
-              <tr key={b.id}>
-                <td data-label="Bill">
-                  <span className="phv-mono">{b.bill_no}</span>
-                  <span className="phs-meta">{showDate(b.bill_date)}</span>
-                </td>
-                <td data-label="Days" className="phs-num">
-                  {b.age_days}
-                </td>
-                <td data-label="Due" className="phs-num phb-due">
-                  {inr(b.due_amount)}
-                </td>
+        <div className="fset__scroll">
+          <table className="flow-table phs-table" aria-label="Bills still due">
+            <thead>
+              <tr>
+                <th>Bill still due</th>
+                <th className="phs-num">Days</th>
+                <th className="phs-num">Due</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {history.open_bills.map((b) => (
+                <tr key={b.id}>
+                  <td data-label="Bill">
+                    <span className="phv-mono">{b.bill_no}</span>
+                    <span className="phs-meta">{showDate(b.bill_date)}</span>
+                  </td>
+                  <td data-label="Days" className="phs-num">
+                    {b.age_days}
+                  </td>
+                  <td data-label="Due" className="phs-num phb-due">
+                    {inr(b.due_amount)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
       {past.length ? (
-        <table className="flow-table phs-table" aria-label="Earlier credit requests">
-          <thead>
-            <tr>
-              <th>Earlier request</th>
-              <th className="phs-num">Asked</th>
-              <th className="phs-num">Approved</th>
-              <th>Outcome</th>
-            </tr>
-          </thead>
-          <tbody>
-            {past.map((r) => (
-              <tr key={r.id}>
-                <td data-label="Request">
-                  {showDate(String(r.requested_at).slice(0, 10))}
-                  <span className="phs-meta">
-                    {r.bill_no ?? "Draft bill"} · {r.reason}
-                  </span>
-                </td>
-                <td data-label="Asked" className="phs-num">
-                  {inr(r.amount)}
-                </td>
-                <td data-label="Approved" className="phs-num">
-                  {r.approved_amount ? inr(r.approved_amount) : "—"}
-                </td>
-                <td data-label="Outcome">
-                  {CREDIT_STATUS_LABEL[r.status]}
-                  {r.decided_by_name ? <span className="phs-meta">{r.decided_by_name}</span> : null}
-                  {r.decision_note ? <span className="phs-meta">{r.decision_note}</span> : null}
-                </td>
+        <div className="fset__scroll">
+          <table className="flow-table phs-table" aria-label="Earlier credit requests">
+            <thead>
+              <tr>
+                <th>Earlier request</th>
+                <th className="phs-num">Asked</th>
+                <th className="phs-num">Approved</th>
+                <th>Outcome</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {past.map((r) => (
+                <tr key={r.id}>
+                  <td data-label="Request">
+                    {showDate(String(r.requested_at).slice(0, 10))}
+                    <span className="phs-meta">
+                      {r.bill_no ?? "Draft bill"} · {r.reason}
+                    </span>
+                  </td>
+                  <td data-label="Asked" className="phs-num">
+                    {inr(r.amount)}
+                  </td>
+                  <td data-label="Approved" className="phs-num">
+                    {r.approved_amount ? inr(r.approved_amount) : "—"}
+                  </td>
+                  <td data-label="Outcome">
+                    {CREDIT_STATUS_LABEL[r.status]}
+                    {r.decided_by_name ? (
+                      <span className="phs-meta">{r.decided_by_name}</span>
+                    ) : null}
+                    {r.decision_note ? <span className="phs-meta">{r.decision_note}</span> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );
@@ -192,6 +199,7 @@ export function AskCreditDialog({ bill, onClose }) {
           <LimitLine history={history} />
         </>
       }
+      info="The bill stays as a draft and cannot be changed until the pharmacy admin approves or refuses the credit."
       dirty={Boolean(amount || reason)}
       busy={ask.isPending}
       error={error}
@@ -217,7 +225,7 @@ export function AskCreditDialog({ bill, onClose }) {
           />
         </FormField>
         <FormField label="Reason" required error={errors.reason} className="phv-span-all">
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={2}
             maxLength={300}
@@ -226,10 +234,7 @@ export function AskCreditDialog({ bill, onClose }) {
           />
         </FormField>
       </div>
-      <p className="phs-meta">
-        The bill stays as a draft and cannot be changed until the pharmacy admin approves or refuses
-        the credit.
-      </p>
+      <p className="phs-meta">The bill is locked until the pharmacy admin decides.</p>
     </MasterFormDialog>
   );
 }
@@ -343,7 +348,7 @@ export function DecideCreditDialog({ request, decision, onClose }) {
           error={errors.note}
           className="phv-span-all"
         >
-          <textarea
+          <TextArea
             className="jb-assign"
             rows={2}
             maxLength={300}

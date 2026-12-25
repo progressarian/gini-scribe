@@ -21,6 +21,7 @@ import {
   payloadOf,
   problemsOf,
 } from "./visitForm";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export default function ReviewForm({ result, onSaved, onBack }) {
   const [form, setForm] = useState(() => formOf(result));
@@ -150,7 +151,7 @@ export default function ReviewForm({ result, onSaved, onBack }) {
               </>
             ) : null}
             <dt>Doctor</dt>
-            <dd>{doctorName}</dd>
+            <dd>{doctorLabel(doctorName)}</dd>
             <dt>Visit date</dt>
             <dd>{form.visit_date ? fmtDate(form.visit_date) : ""}</dd>
             <dt>Adds</dt>

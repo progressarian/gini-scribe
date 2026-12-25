@@ -1,5 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import {
+  Boxes,
+  History as HistoryIcon,
+  IndianRupee,
+  Package,
+  PackageX,
+  SearchX,
+  Unlink,
+  Upload,
+  Wallet,
+} from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { rupees, requestErrorOf } from "../../components/billing/format";
@@ -20,6 +30,11 @@ import "../../pages/flow/FlowSettings.css";
 import "../../pages/billing/billing.css";
 import "../../pages/billing/billingUi.css";
 import "../../pages/pharmacy/pharmacyStock.css";
+import CardTitle from "./CardTitle";
+import SearchBox from "../ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
+import SummaryTiles from "./SummaryTiles";
+import InfoTip from "../ui/InfoTip";
 
 const XLSX_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const FILTERS = [
@@ -36,27 +51,18 @@ const qty = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleSt
 function Summary({ summary, withRates }) {
   if (!summary) return null;
   const tiles = [
-    { label: "Items in stock", value: qty(summary.inStock) },
-    { label: "Out of stock", value: qty(summary.outOfStock) },
-    { label: "Total units", value: qty(summary.totalUnits) },
-    { label: "Sale value", value: rupees(summary.saleValue) },
+    { icon: Package, label: "Items in stock", value: qty(summary.inStock) },
+    { icon: PackageX, label: "Out of stock", value: qty(summary.outOfStock) },
+    { icon: Boxes, label: "Total units", value: qty(summary.totalUnits) },
+    { icon: IndianRupee, label: "Sale value", value: rupees(summary.saleValue) },
     ...(withRates
       ? [
-          { label: "Purchase value", value: rupees(summary.purchaseValue) },
-          { label: "Not linked to prescriptions", value: qty(summary.notLinked) },
+          { icon: Wallet, label: "Purchase value", value: rupees(summary.purchaseValue) },
+          { icon: Unlink, label: "Not linked to prescriptions", value: qty(summary.notLinked) },
         ]
       : []),
   ];
-  return (
-    <dl className="phs-tiles">
-      {tiles.map((t) => (
-        <div className="phs-tile" key={t.label}>
-          <dt>{t.label}</dt>
-          <dd>{t.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <SummaryTiles tiles={tiles} />;
 }
 
 function History({ data, isLoading, isError, isFetching, onReview, paging }) {
@@ -64,9 +70,9 @@ function History({ data, isLoading, isError, isFetching, onReview, paging }) {
   return (
     <section className="flow-card" aria-labelledby="phs-history-title">
       <div className="fset__cardhead">
-        <h2 id="phs-history-title" className="flow-sec-title">
+        <CardTitle icon={HistoryIcon} id="phs-history-title">
           Upload history
-        </h2>
+        </CardTitle>
         {data ? <span className="fset__count">{data.total}</span> : null}
       </div>
       {isError ? (
@@ -144,6 +150,7 @@ export default function StockReportPanel() {
   const canUpload = hasCapability(role, CAPABILITIES.PHARMACY_STOCK_UPLOAD);
   const pickerId = useId();
   const picker = useRef(null);
+  const panel = useRef(null);
   const { search, setSearch, q, clear: clearSearch } = useUrlSearch("d_q", () => setPage(1));
   const [filter, setFilter] = useUrlState("d_filter", "all");
   const [page, setPage] = useUrlState("d_page", 1, asNumber);
@@ -167,7 +174,7 @@ export default function StockReportPanel() {
   const review = (id) => {
     setDismissedId(null);
     setUploadId(id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const { data: summary } = useStockSummary();
@@ -202,10 +209,18 @@ export default function StockReportPanel() {
   };
 
   return (
-    <div className="phs-panel">
+    <div ref={panel} className="phs-panel">
       <header className="phs-head">
         <div>
-          <h2 className="phs-title phs-title--sub">Stock report</h2>
+          <div className="info-tip-row">
+            <h2 className="phs-title phs-title--sub">Stock report</h2>
+            {canUpload ? (
+              <InfoTip label="the stock report">
+                Export <strong>Item Wise Stock Report</strong> as .xlsx and upload it here. You will
+                see what changes before anything is applied.
+              </InfoTip>
+            ) : null}
+          </div>
           <p className="phs-sub">
             {last
               ? `Updated ${when(last.committedAt)} from ${last.fileName}${last.committedBy ? ` by ${last.committedBy}` : ""}${last.reportGeneratedAt ? ` · report generated ${when(last.reportGeneratedAt)}` : ""}`
@@ -238,13 +253,6 @@ export default function StockReportPanel() {
         ) : null}
       </header>
 
-      {canUpload ? (
-        <p className="phs-hint">
-          Export <strong>Item Wise Stock Report</strong> as .xlsx and upload it here. You will see
-          what changes before anything is applied.
-        </p>
-      ) : null}
-
       {uploadError ? (
         <p className="bill-dialog__error phs-error" role="alert">
           {uploadError}
@@ -266,22 +274,18 @@ export default function StockReportPanel() {
 
       <section className="flow-card" aria-labelledby="phs-list-title">
         <div className="fset__cardhead">
-          <h2 id="phs-list-title" className="flow-sec-title">
+          <CardTitle icon={Package} id="phs-list-title">
             Stock items
-          </h2>
+          </CardTitle>
           <span className="fset__count">{total}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="phs-search">
-            Search stock
-          </label>
-          <input
-            id="phs-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search stock"
             placeholder="Search by item, company or generic name"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Filter stock"
@@ -295,38 +299,22 @@ export default function StockReportPanel() {
         </div>
 
         {list.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load stock.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={list.refetch}>Unable to load stock.</ListFailed>
         ) : list.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading stock…
-          </p>
+          <ListLoading>Loading stock…</ListLoading>
         ) : !items.length ? (
-          <div className="phs-empty">
-            {q || filter !== "all" ? (
-              <>
-                <p>No stock items match the current filters.</p>
-                <button type="button" className="flow-btn flow-btn-ghost" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <p>
-                No stock uploaded yet.
-                {canUpload
-                  ? " Upload the Item Wise Stock Report to start."
-                  : " Ask the pharmacy admin to upload the stock report."}
-              </p>
-            )}
-          </div>
+          q || filter !== "all" ? (
+            <ListEmpty icon={SearchX} action={{ label: "Clear filters", onClick: clearFilters }}>
+              No stock items match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty>
+              No stock uploaded yet.
+              {canUpload
+                ? " Upload the Item Wise Stock Report to start."
+                : " Ask the pharmacy admin to upload the stock report."}
+            </ListEmpty>
+          )
         ) : (
           <>
             <div className="fset__scroll">

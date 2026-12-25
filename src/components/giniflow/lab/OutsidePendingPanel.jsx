@@ -1,25 +1,69 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   useAdvanceSample,
   useMarkCaseSentOutside,
+  useMarkOrderSentOutside,
   useOutsidePending,
   useRemoveOutsideEntry,
-  useUploadLabCaseReport,
-  useUploadReport,
 } from "../../../queries/hooks/useGiniflowLab";
-import { Mail, RefreshCw, Upload } from "lucide-react";
-import { REPORT_FILES, reportFileProblem } from "../../../../shared/reportFiles";
+import {
+  ArrowLeftRight,
+  FileText,
+  Files,
+  Layers,
+  Mail,
+  SearchX,
+  Send,
+  TestTube,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
 import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
 import ConfirmModal from "../../ui/ConfirmModal";
-import Dropdown from "../../ui/Dropdown";
+import Pagination from "../../ui/Pagination";
+import SearchBox from "../../ui/SearchBox";
 import DatePicker from "../../DatePicker";
-import { OutsourcedTag } from "../OutsourcedTests.jsx";
+import DialogPatient from "./DialogPatient";
+import "./labDialogs.css";
+import LabSection, { LabEmpty } from "./LabSection";
+import { FilterTiles } from "./LabStageTiles";
+import { PatientRow, Tests, WaitLine } from "./LabCards";
+import { countOf } from "./labDisplay";
+import { TEST_PILL } from "./testStates";
+import TextArea from "../../ui/TextArea.jsx";
 
 const STATUS_TEXT = {
   collected: "Collected — not sent",
   sent: "Sent to outside lab",
   uploaded: "Report uploaded",
+};
+
+const TEST_STATE = {
+  collected: TEST_PILL.idle,
+  sent: TEST_PILL.outside,
+  uploaded: TEST_PILL.in,
+};
+
+const STATUS_TILES = [
+  { key: "all", label: "All", sub: "every status", icon: Layers, tone: "all" },
+  {
+    key: "collected",
+    label: "Collected",
+    sub: "not sent yet",
+    icon: TestTube,
+    tone: "collected",
+  },
+  { key: "sent", label: "Sent", sub: "waiting for report", icon: Send, tone: "results" },
+  { key: "uploaded", label: "Uploaded", sub: "today", icon: FileText, tone: "reported" },
+];
+
+const SECTIONS = {
+  all: { title: "Outside lab samples", icon: Mail, tone: "all" },
+  collected: { title: "Collected — send to the outside lab", icon: TestTube, tone: "collected" },
+  sent: { title: "Sent — waiting for the report", icon: Send, tone: "results" },
+  uploaded: { title: "Reports uploaded today", icon: FileText, tone: "reported" },
 };
 
 const STATUS_PILL = { collected: "sp-sample", sent: "sp-process", uploaded: "sp-ready" };
@@ -41,7 +85,7 @@ const day = (iso) =>
     year: "numeric",
   });
 
-const waitingText = (days) => (days <= 0 ? "Today" : days === 1 ? "1 day" : `${days} days`);
+const waitingText = (days) => (days <= 0 ? "Today" : countOf(days, "day"));
 
 const NO_FILTERS = { q: "", status: "all", from: "", to: "" };
 
@@ -54,117 +98,63 @@ const DATE_STYLE = {
   color: "var(--ink)",
 };
 
-function UploadButton({
-  row,
-  busy,
-  onUpload,
-  label = "Upload report",
-  icon = Upload,
-  tone = "st-btn-tl",
-}) {
-  const input = useRef(null);
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        accept={REPORT_FILES}
-        hidden
-        aria-label={`Report file for ${row.patient.name}`}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) onUpload(row, file);
-        }}
-      />
-      <button
-        type="button"
-        className={`st-btn ${tone}`}
-        disabled={busy}
-        onClick={() => input.current?.click()}
-      >
-        <Ico as={icon} /> {label}
-      </button>
-    </>
-  );
-}
+const labTarget = (row) => ({
+  kind: row.kind,
+  ref: row.kind === "case" ? row.caseNo : row.orderId,
+  patient: row.patient,
+  visitDate: row.visitDate,
+  tests: row.testList,
+});
+
+const doneAt = (verb, at, by) => `${verb} ${when(at)}${by ? ` by ${by}` : ""}`;
 
 const statusNote = (row) =>
   row.status === "uploaded"
-    ? `${when(row.uploadedAt)}${row.uploadedBy ? ` · ${row.uploadedBy}` : ""}`
+    ? doneAt("Uploaded", row.uploadedAt, row.uploadedBy)
     : row.status === "sent"
-      ? `${when(row.sentAt)}${row.sentBy ? ` · ${row.sentBy}` : ""}`
-      : `Collected ${when(row.collectedAt)}`;
+      ? doneAt("Sent", row.sentAt, row.sentBy)
+      : doneAt("Collected", row.collectedAt);
 
-function PendingRow({
-  row,
-  busy,
-  canSend,
-  canRemove,
-  onUpload,
-  onSend,
-  onView,
-  onReplace,
-  onRemove,
-}) {
+const waitLabel = (row) => {
+  if (row.status === "uploaded") return "report on the chart";
+  return row.daysWaiting <= 0 ? "visit" : "since the visit";
+};
+
+function PendingRow({ row, busy, canSend, canRemove, onReports, onSwitchLab, onSend, onRemove }) {
   const uploaded = row.status === "uploaded";
   return (
-    <tr role="row">
-      <td role="cell" data-label="Patient">
-        <div className="op-name">{row.patient.name}</div>
-        <div className="op-sub">
-          {[
-            row.patient.fileNo,
-            [row.patient.age, (row.patient.sex || "")[0]].filter(Boolean).join(""),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-      </td>
-      <td role="cell" data-label="Visit">
-        {day(row.visitDate)}
-      </td>
-      <td role="cell" data-label="Tests">
-        {row.tests.map((name) => (
-          <div key={name}>
-            {name}
-            <OutsourcedTag />
-          </div>
-        ))}
-      </td>
-      <td role="cell" data-label="Status">
-        <div>
+    <PatientRow
+      row={{ ...row.patient, patientId: row.patient.id }}
+      meta={[`Visit ${day(row.visitDate)}`, statusNote(row)]}
+      side={
+        <>
           <span className={`sp ${STATUS_PILL[row.status]}`}>{STATUS_TEXT[row.status]}</span>
-          <div className="op-sub">{statusNote(row)}</div>
-        </div>
-      </td>
-      <td role="cell" data-label="Waiting">
-        {uploaded ? "Done" : waitingText(row.daysWaiting)}
-      </td>
-      <td role="cell" className="op-actions">
-        {uploaded ? (
-          <>
-            {row.docId && (
+          <WaitLine
+            value={uploaded ? "Done" : waitingText(row.daysWaiting)}
+            label={waitLabel(row)}
+          />
+          <div className="lab-pt__acts">
+            {canRemove && !row.partial && (
               <button
                 type="button"
                 className="st-btn st-btn-g"
                 disabled={busy}
-                onClick={() => onView(row)}
+                aria-label={`Delete outside entry for ${row.patient.name}`}
+                onClick={() => onRemove(row)}
               >
-                View report
+                <Ico as={Trash2} /> Delete
               </button>
             )}
-            <UploadButton
-              row={row}
-              busy={busy}
-              onUpload={onReplace}
-              label="Replace report"
-              icon={RefreshCw}
-              tone="st-btn-g"
-            />
-          </>
-        ) : (
-          <>
+            {onSwitchLab && (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                disabled={busy}
+                onClick={() => onSwitchLab(labTarget(row))}
+              >
+                <Ico as={ArrowLeftRight} /> Change lab
+              </button>
+            )}
             {canSend && row.status === "collected" && (
               <button
                 type="button"
@@ -172,54 +162,56 @@ function PendingRow({
                 disabled={busy}
                 onClick={() => onSend(row)}
               >
-                <Ico as={Mail} /> Mark sent
+                <Ico as={Send} /> Mark sent
               </button>
             )}
-            <UploadButton row={row} busy={busy} onUpload={onUpload} />
-          </>
-        )}
-        {canRemove && (
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            disabled={busy}
-            aria-label={`Delete outside entry for ${row.patient.name}`}
-            onClick={() => onRemove(row)}
-          >
-            Delete
-          </button>
-        )}
-      </td>
-    </tr>
+            <button
+              type="button"
+              className={`st-btn ${row.reports ? "st-btn-g" : "st-btn-tl"}`}
+              disabled={busy}
+              onClick={() => onReports(labTarget(row))}
+            >
+              {row.reports ? (
+                <>
+                  <Ico as={Files} /> Reports ({row.reports})
+                </>
+              ) : (
+                <>
+                  <Ico as={Upload} /> Upload report
+                </>
+              )}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <Tests tests={row.tests.map((name) => ({ name, state: TEST_STATE[row.status] }))} />
+    </PatientRow>
   );
 }
 
 export default function OutsidePendingPanel({
   onToast,
-  onViewReport,
+  onReports,
+  onSwitchLab = null,
   canSend = true,
   canRemove = false,
 }) {
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [replacing, setReplacing] = useState(null);
+  const [sending, setSending] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [removeReason, setRemoveReason] = useState("");
   const [page, setPage] = useState(1);
-  const { data, isLoading, isPlaceholderData, isError, isFetching, refetch } = useOutsidePending({
+  const { data, isLoading, isPlaceholderData, isError, refetch } = useOutsidePending({
     ...filters,
     page,
   });
-  const upload = useUploadReport();
-  const uploadCase = useUploadLabCaseReport();
   const advance = useAdvanceSample();
   const sendCase = useMarkCaseSentOutside();
+  const sendTests = useMarkOrderSentOutside();
   const remove = useRemoveOutsideEntry();
-  const busy =
-    upload.isPending ||
-    uploadCase.isPending ||
-    advance.isPending ||
-    sendCase.isPending ||
-    remove.isPending;
+  const sendBusy = advance.isPending || sendCase.isPending || sendTests.isPending;
+  const busy = sendBusy || remove.isPending;
   const filtered =
     filters.q.trim().length >= 2 || filters.status !== "all" || filters.from || filters.to;
   const rows = data?.rows ?? [];
@@ -227,41 +219,12 @@ export default function OutsidePendingPanel({
     setFilters((was) => ({ ...was, [key]: value }));
     setPage(1);
   };
-  const setFilter = (key) => (e) => pickFilter(key)(e.target.value);
-
-  const send = (row, file, replace, done) =>
-    row.kind === "case"
-      ? uploadCase.mutate({ caseNo: row.caseNo, file, outside: true, replace }, done)
-      : upload.mutate({ orderId: row.orderId, file, outside: true, replace }, done);
-
-  const onUpload = (row, file) => {
-    const problem = reportFileProblem(file);
-    if (problem) return onToast(`${problem} — nothing was uploaded`);
-    return send(row, file, false, {
-      onSuccess: () =>
-        onToast(`${row.patient.name}'s outside report uploaded — it stays here as done for today`),
-      onError: (e) =>
-        onToast(e?.response?.data?.error || "Upload failed — the report was not saved"),
-    });
+  const clearFilters = () => {
+    setFilters(NO_FILTERS);
+    setPage(1);
   };
-
-  const onReplace = (row, file) => {
-    const problem = reportFileProblem(file);
-    if (problem) return onToast(`${problem} — nothing was uploaded`);
-    return setReplacing({ row, file });
-  };
-
-  const confirmReplace = () =>
-    send(replacing.row, replacing.file, true, {
-      onSuccess: () => {
-        onToast(`${replacing.row.patient.name}'s report replaced`);
-        setReplacing(null);
-      },
-      onError: (e) => {
-        onToast(e?.response?.data?.error || "Replace failed — the earlier report is unchanged");
-        setReplacing(null);
-      },
-    });
+  const waiting = isLoading || isPlaceholderData;
+  const section = SECTIONS[filters.status];
 
   const onRemove = (row) => {
     remove.reset();
@@ -289,189 +252,151 @@ export default function OutsidePendingPanel({
       },
     );
 
-  const onSend = (row) => {
+  const confirmSend = () => {
+    const row = sending;
     const done = {
-      onSuccess: () => onToast(`${row.patient.name}'s sample marked sent to the outside lab`),
-      onError: (e) => onToast(e?.response?.data?.error || "Could not mark the sample sent"),
+      onSuccess: () => {
+        onToast(`${row.patient.name}'s sample marked sent to the outside lab`);
+        setSending(null);
+      },
+      onError: (e) => {
+        onToast(e?.response?.data?.error || "Could not mark the sample sent");
+        setSending(null);
+      },
     };
-    return row.kind === "case"
-      ? sendCase.mutate({ caseNo: row.caseNo }, done)
-      : advance.mutate({ orderId: row.orderId, to: "sent_outside" }, done);
+    if (row.kind === "case") return sendCase.mutate({ caseNo: row.caseNo }, done);
+    if (row.partial) return sendTests.mutate({ orderId: row.orderId }, done);
+    return advance.mutate({ orderId: row.orderId, to: "sent_outside" }, done);
   };
 
   return (
-    <section className="cx-panel" aria-label="Outside reports pending">
-      <div>
-        <div className="op-filters">
-          <input
-            className="op-input"
-            type="search"
-            aria-label="Search outside reports"
-            placeholder="Search by patient name, UHID or test"
-            value={filters.q}
-            onChange={setFilter("q")}
-          />
-          <Dropdown
-            className="op-status"
-            ariaLabel="Status"
-            value={filters.status}
-            onChange={pickFilter("status")}
-            options={[
-              { value: "all", label: `All (${data?.counts?.all ?? 0})` },
-              {
-                value: "collected",
-                label: `Collected — not sent (${data?.counts?.collected ?? 0})`,
-              },
-              { value: "sent", label: `Sent to outside lab (${data?.counts?.sent ?? 0})` },
-              { value: "uploaded", label: `Uploaded today (${data?.counts?.uploaded ?? 0})` },
-            ]}
-          />
-          <div className="op-dates">
-            <div className="op-date">
-              <span aria-hidden="true">From</span>
-              <DatePicker
-                ariaLabel="From"
-                value={filters.from}
-                maxDate={filters.to || undefined}
-                onChange={pickFilter("from")}
-                style={DATE_STYLE}
-              />
-            </div>
-            <div className="op-date">
-              <span aria-hidden="true">To</span>
-              <DatePicker
-                ariaLabel="To"
-                value={filters.to}
-                minDate={filters.from || undefined}
-                onChange={pickFilter("to")}
-                style={DATE_STYLE}
-              />
-            </div>
-          </div>
-          {filtered && (
-            <button
-              type="button"
-              className="sq-clearfilter"
-              onClick={() => {
-                setFilters(NO_FILTERS);
-                setPage(1);
-              }}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
+    <section className="lab-queue" aria-label="Outside reports pending">
+      <FilterTiles
+        label="Filter outside reports by status"
+        ready={Boolean(data)}
+        loading={isLoading}
+        tiles={STATUS_TILES.map((tile) => ({ ...tile, count: data?.counts?.[tile.key] ?? 0 }))}
+        value={filters.status}
+        onChange={pickFilter("status")}
+      />
 
-        {isLoading || isPlaceholderData ? (
-          <LoadingRows label="Loading outside reports" />
-        ) : isError ? (
-          <div className="empty-note">
-            Could not load the outside reports.{" "}
-            <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
-              Try again
-            </button>
-          </div>
-        ) : !rows.length ? (
-          <div className="empty-note">
-            {filtered
-              ? "No outside reports match these filters."
-              : "No outside reports pending. A test appears here once its sample is collected and stays until its report is uploaded."}
-          </div>
-        ) : (
-          <>
-            <div className="ltablewrap">
-              <table
-                role="table"
-                className="op-table op-cards"
-                aria-label="Outside reports pending"
-              >
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader" scope="col">
-                      Patient
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Visit
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Tests
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Status
-                    </th>
-                    <th role="columnheader" scope="col">
-                      Waiting
-                    </th>
-                    <th role="columnheader" scope="col" aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {rows.map((row) => (
-                    <PendingRow
-                      key={row.key}
-                      canSend={canSend}
-                      canRemove={canRemove}
-                      onRemove={onRemove}
-                      onView={onViewReport}
-                      onReplace={onReplace}
-                      row={row}
-                      busy={busy}
-                      onUpload={onUpload}
-                      onSend={onSend}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="op-pager">
-              <span>
-                {data.total} pending{isFetching ? " · updating…" : ""}
-              </span>
-              {data.pages > 1 && (
-                <>
-                  <button
-                    type="button"
-                    className="st-btn st-btn-g"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    ‹ Previous
-                  </button>
-                  <span>
-                    Page {data.page} of {data.pages}
-                  </span>
-                  <button
-                    type="button"
-                    className="st-btn st-btn-g"
-                    disabled={page >= data.pages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next ›
-                  </button>
-                </>
-              )}
-            </div>
-          </>
+      <div className="lab-toolbar">
+        <SearchBox
+          value={filters.q}
+          onChange={pickFilter("q")}
+          label="Search outside reports"
+          placeholder="Search by patient name, UHID or test"
+          alwaysOpen
+        />
+        <div className="op-date">
+          <span aria-hidden="true">From</span>
+          <DatePicker
+            ariaLabel="From"
+            value={filters.from}
+            maxDate={filters.to || undefined}
+            onChange={pickFilter("from")}
+            style={DATE_STYLE}
+          />
+        </div>
+        <div className="op-date">
+          <span aria-hidden="true">To</span>
+          <DatePicker
+            ariaLabel="To"
+            value={filters.to}
+            minDate={filters.from || undefined}
+            onChange={pickFilter("to")}
+            style={DATE_STYLE}
+          />
+        </div>
+        {filtered && (
+          <button type="button" className="sq-clearfilter" onClick={clearFilters}>
+            Clear filters
+          </button>
         )}
       </div>
+
+      {waiting ? (
+        <div className="lab-stage">
+          <LoadingRows label="Loading outside reports" rows={6} />
+        </div>
+      ) : isError && !data ? (
+        <LabEmpty
+          icon={TriangleAlert}
+          title="Unable to load the outside reports"
+          action={{ label: "Try again", onClick: () => refetch() }}
+        >
+          Please try again. If the problem continues, contact an administrator.
+        </LabEmpty>
+      ) : !rows.length ? (
+        filtered ? (
+          <LabEmpty icon={SearchX} title="No outside reports match these filters." />
+        ) : (
+          <LabEmpty icon={Mail} title="No outside reports pending">
+            A test appears here once its sample is collected and stays until its report is uploaded.
+          </LabEmpty>
+        )
+      ) : (
+        <>
+          <LabSection
+            icon={section.icon}
+            tone={section.tone}
+            title={section.title}
+            count={data.total}
+          >
+            <ul className="pt-list">
+              {rows.map((row) => (
+                <PendingRow
+                  key={row.key}
+                  canSend={canSend}
+                  canRemove={canRemove}
+                  onRemove={onRemove}
+                  onReports={onReports}
+                  onSwitchLab={onSwitchLab}
+                  row={row}
+                  busy={busy}
+                  onSend={setSending}
+                />
+              ))}
+            </ul>
+          </LabSection>
+          {data.pages > 1 && (
+            <Pagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              onChange={setPage}
+              unit="reports"
+            />
+          )}
+        </>
+      )}
       <ConfirmModal
-        open={!!replacing}
-        title={replacing ? `Replace the report for ${replacing.row.patient.name}?` : ""}
+        open={!!sending}
+        icon={Send}
+        title="Mark this sample as sent?"
         message={
-          replacing ? (
-            <>
-              <strong>{replacing.file.name}</strong> replaces the report already on{" "}
-              {replacing.row.patient.name}&apos;s chart for {replacing.row.tests.join(", ")} (
-              {day(replacing.row.visitDate)}). The earlier file is removed from the chart.
-            </>
+          sending ? (
+            <div className="gf gf-layer lab-dlg">
+              <DialogPatient patient={sending.patient} visitDate={sending.visitDate} />
+              <p className="lab-dlg__line">
+                <strong>Tests:</strong> {sending.tests.join(", ") || "—"}
+              </p>
+              <div className="lab-dlg__warn" role="note">
+                <Ico as={TriangleAlert} />
+                <ul>
+                  <li>Confirm only after the sample has left for the outside lab.</li>
+                  <li>Your name and the time are recorded.</li>
+                </ul>
+              </div>
+            </div>
           ) : null
         }
-        confirmLabel={busy ? "Replacing…" : "Replace report"}
+        confirmLabel={sendBusy ? "Saving…" : "Mark sent"}
         variant="brand"
-        busy={busy}
-        onConfirm={confirmReplace}
+        busy={sendBusy}
+        onConfirm={confirmSend}
         onCancel={() => {
-          if (!busy) setReplacing(null);
+          if (!sendBusy) setSending(null);
         }}
       />
       <ConfirmModal
@@ -494,7 +419,7 @@ export default function OutsidePendingPanel({
               <label className="op-date" htmlFor="outside-remove-reason">
                 Reason (required)
               </label>
-              <textarea
+              <TextArea
                 id="outside-remove-reason"
                 className="op-input"
                 rows={3}

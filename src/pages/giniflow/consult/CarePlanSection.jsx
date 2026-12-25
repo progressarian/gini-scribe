@@ -5,6 +5,7 @@ import { VoiceButton } from "../../../components/giniflow/VoiceInput";
 import ReferralChips from "./ReferralChips";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
 import NextVisitPicker from "../../../components/giniflow/NextVisitPicker";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 // Care plan — gini-doctor-final.html care-plan block.
 //
@@ -205,7 +206,7 @@ export default function CarePlanSection({
       <label className="cp-lab" htmlFor="cp-treat">
         Treatment plan this visit
       </label>
-      <textarea
+      <TextArea
         id="cp-treat"
         className="cp-text"
         rows={3}
@@ -218,7 +219,7 @@ export default function CarePlanSection({
       <label className="cp-lab" htmlFor="cp-life">
         Diet &amp; lifestyle
       </label>
-      <textarea
+      <TextArea
         id="cp-life"
         className="cp-text"
         rows={3}
@@ -288,7 +289,7 @@ export default function CarePlanSection({
         Doctor's internal note
         <em> — not shown to the patient</em>
       </label>
-      <textarea
+      <TextArea
         id="cp-note"
         className="cp-text"
         rows={2}

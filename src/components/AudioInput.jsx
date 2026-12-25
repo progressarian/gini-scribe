@@ -6,6 +6,7 @@ import {
   getDeepgramKey,
 } from "../services/transcription.js";
 import "./AudioInput.css";
+import TextArea from "./ui/TextArea.jsx";
 
 export default function AudioInput({ onTranscript, dgKey, whisperKey, label, color, compact }) {
   const [mode, setMode] = useState(null); // null, recording, cleaning, recorded, transcribing, done
@@ -372,7 +373,7 @@ export default function AudioInput({ onTranscript, dgKey, whisperKey, label, col
               className="audio-input__file-input"
             />
           </div>
-          <textarea
+          <TextArea
             placeholder="Or paste transcript here and click outside..."
             onBlur={(e) => {
               if (e.target.value.trim()) {
@@ -441,7 +442,7 @@ export default function AudioInput({ onTranscript, dgKey, whisperKey, label, col
               Redo
             </button>
           </div>
-          <textarea
+          <TextArea
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
             ref={(el) => {

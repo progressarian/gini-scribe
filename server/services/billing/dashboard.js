@@ -5,7 +5,7 @@ import {
   DEPOSIT_MODE,
   HEALTHRAY_MODE,
   PREPAID_MODE,
-  UPI_MONEY_COLUMNS,
+  MONEY_COLUMNS,
 } from "../../../shared/billingVocab.js";
 import { indiaToday } from "./categoryResolver.js";
 import { unsettledOf } from "../../../shared/billingDashboardText.js";
@@ -33,15 +33,7 @@ import {
 } from "./dashboardSql.js";
 import { discountsFor } from "./dashboardDiscounts.js";
 
-export const MONEY_COLUMNS = [
-  { key: "cash", label: "Cash" },
-  { key: "card", label: "Swipe" },
-  ...UPI_MONEY_COLUMNS,
-  { key: "upi_unknown", label: "UPI (app not recorded)" },
-  { key: "neft", label: "NEFT / CHEQUE" },
-  { key: HEALTHRAY_MODE, label: "Paid in HealthRay (mode not recorded)" },
-  { key: PREPAID_MODE, label: "Paid earlier / online" },
-];
+export { MONEY_COLUMNS };
 
 export const TOP_GROUPS = 8;
 export const TOP_CONSULTANTS = 10;
@@ -472,8 +464,7 @@ async function totalsFor(filters, charges, db) {
   });
 }
 
-async function pharmacySales(filters, db) {
-  if (narrowed(filters)) return null;
+export async function pharmacyBilledInScribe(db) {
   const source = await db
     .query(`SELECT stock_source FROM pharmacy_settings WHERE id`)
     .then((r) => r.rows)
@@ -481,7 +472,11 @@ async function pharmacySales(filters, db) {
       if (e.code === "42P01" || e.code === "42703") return [];
       throw e;
     });
-  if (source[0]?.stock_source !== "scribe") return null;
+  return source[0]?.stock_source === "scribe";
+}
+
+async function pharmacySales(filters, db) {
+  if (narrowed(filters) || !(await pharmacyBilledInScribe(db))) return null;
   const { rows } = await db.query(
     `SELECT ${bucketOf(filters.period, "b.bill_date")}::text AS bucket,
             COALESCE(SUM(CASE WHEN b.bill_type = 'credit_note' THEN -b.net_amount

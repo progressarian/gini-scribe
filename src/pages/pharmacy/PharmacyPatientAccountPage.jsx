@@ -1,19 +1,12 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { BookOpen, HandCoins, UserRound, Wallet } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasAnyCapability, hasCapability } from "../../../shared/permissions";
 import { DepositDialog, WriteOffDialog } from "../../components/pharmacy/AccountDialogs";
 import { inr, showDate } from "../../components/pharmacy/format";
 import { usePatientAccount } from "../../queries/hooks/usePharmacyAccounts";
 import { ACCOUNT_ENTRY_LABEL } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 
 const OUT = ["bill", "deposit_refund", "voucher_debit", "refund_paid"];
 
@@ -28,6 +21,10 @@ const when = (value) =>
 
 import PatientCreditRequests from "../../components/pharmacy/PatientCreditRequests";
 import { usePharmacyLive } from "../../queries/hooks/usePharmacyLive";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import SummaryTiles from "../../components/pharmacy/SummaryTiles";
 
 export default function PharmacyPatientAccountPage() {
   const { patientId } = useParams();
@@ -47,128 +44,126 @@ export default function PharmacyPatientAccountPage() {
   const account = query.data;
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      {canSeeLedger ? (
-        <Link className="phb-back" to="/pharmacy/ledger">
-          <ArrowLeft size={14} aria-hidden="true" />
-          Patient ledger
-        </Link>
-      ) : null}
+    <PharmacyShell
+      icon={UserRound}
+      title={account?.name ?? "Pharmacy account"}
+      sub={
+        account
+          ? `${[account.file_no, account.phone].filter(Boolean).join(" · ")} · pharmacy account`
+          : null
+      }
+      back={canSeeLedger ? { to: "/pharmacy/ledger", label: "Patient ledger" } : null}
+      actions={
+        account ? (
+          <>
+            {canMoney && Number(account.balance) > 0 ? (
+              <button
+                type="button"
+                className="station-bar-btn"
+                onClick={() => setDialog({ kind: "refund" })}
+              >
+                Refund deposit
+              </button>
+            ) : null}
+            {canMoney ? (
+              <button
+                type="button"
+                className="station-bar-btn station-bar-btn--primary"
+                onClick={() => setDialog({ kind: "deposit" })}
+              >
+                Receive deposit
+              </button>
+            ) : null}
+          </>
+        ) : null
+      }
+    >
       {query.isError ? (
-        <div className="phs-empty" role="alert">
-          <p>Unable to load this account. Please try again.</p>
-          <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-            Try again
-          </button>
-        </div>
+        <ListFailed onRetry={query.refetch}>
+          Unable to load this account. Please try again.
+        </ListFailed>
       ) : !account ? (
-        <p className="phs-empty" role="status">
-          Loading…
-        </p>
+        <ListLoading>Loading…</ListLoading>
       ) : (
         <>
-          <header className="phs-head">
-            <div>
-              <h1 className="phs-title">{account.name}</h1>
-              <p className="phs-sub">
-                {[account.file_no, account.phone].filter(Boolean).join(" · ")} · pharmacy account
-              </p>
-            </div>
-            <div className="phs-head__acts">
-              {canMoney && Number(account.balance) > 0 ? (
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-ghost"
-                  onClick={() => setDialog({ kind: "refund" })}
-                >
-                  Refund deposit
-                </button>
-              ) : null}
-              {canMoney ? (
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-primary"
-                  onClick={() => setDialog({ kind: "deposit" })}
-                >
-                  Receive deposit
-                </button>
-              ) : null}
-            </div>
-          </header>
-
-          <section className="flow-card" aria-label="Account summary">
-            <dl className="phs-tiles">
-              <div className="phs-tile">
-                <dt>Deposit balance</dt>
-                <dd>{inr(account.balance)}</dd>
-                <dd className="phd-note">Can be used to pay pharmacy bills</dd>
-              </div>
-              <div className={`phs-tile${account.open_bills.length ? " phd-tile--warn" : ""}`}>
-                <dt>Money due</dt>
-                <dd>{inr(account.open_bills.reduce((sum, b) => sum + Number(b.due_amount), 0))}</dd>
-                <dd className="phd-note">
-                  {account.open_bills.length} bill{account.open_bills.length === 1 ? "" : "s"}
-                </dd>
-              </div>
-            </dl>
+          <section aria-label="Account summary">
+            <SummaryTiles
+              tiles={[
+                {
+                  icon: Wallet,
+                  label: "Deposit balance",
+                  value: inr(account.balance),
+                  note: "Can be used to pay pharmacy bills",
+                },
+                {
+                  icon: HandCoins,
+                  label: "Money due",
+                  value: inr(account.open_bills.reduce((sum, b) => sum + Number(b.due_amount), 0)),
+                  note: `${account.open_bills.length} bill${account.open_bills.length === 1 ? "" : "s"}`,
+                  tone: account.open_bills.length ? "warn" : null,
+                },
+              ]}
+            />
           </section>
 
           {canAdjust ? <PatientCreditRequests patientId={Number(patientId)} /> : null}
 
           {account.open_bills.length ? (
             <section className="flow-card" aria-labelledby="pac-open-title">
-              <h2 id="pac-open-title" className="flow-sec-title">
+              <CardTitle icon={HandCoins} id="pac-open-title">
                 Bills with money due
-              </h2>
-              <table className="flow-table phs-table" aria-label="Bills with money due">
-                <thead>
-                  <tr>
-                    <th>Bill</th>
-                    <th className="phs-num">Bill total</th>
-                    <th className="phs-num">Due</th>
-                    <th aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {account.open_bills.map((b) => (
-                    <tr key={b.id}>
-                      <td data-label="Bill">
-                        <Link className="phs-item" to={`/pharmacy/billing/${b.id}`}>
-                          {b.bill_no}
-                        </Link>
-                        <span className="phs-meta">{showDate(b.bill_date)}</span>
-                      </td>
-                      <td data-label="Bill total" className="phs-num">
-                        {inr(b.net_amount)}
-                      </td>
-                      <td data-label="Due" className="phs-num phb-due">
-                        {inr(b.due_amount)}
-                      </td>
-                      <td className="phb-line-acts">
-                        {canAdjust ? (
-                          <button
-                            type="button"
-                            className="flow-btn flow-btn-ghost"
-                            aria-label={`Write off due on bill ${b.bill_no}`}
-                            onClick={() => setDialog({ kind: "writeoff", bill: b })}
-                          >
-                            Write off
-                          </button>
-                        ) : null}
-                      </td>
+              </CardTitle>
+              <div className="fset__scroll">
+                <table className="flow-table phs-table" aria-label="Bills with money due">
+                  <thead>
+                    <tr>
+                      <th>Bill</th>
+                      <th className="phs-num">Bill total</th>
+                      <th className="phs-num">Due</th>
+                      <th aria-label="Actions" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {account.open_bills.map((b) => (
+                      <tr key={b.id}>
+                        <td data-label="Bill">
+                          <Link className="phs-item" to={`/pharmacy/billing/${b.id}`}>
+                            {b.bill_no}
+                          </Link>
+                          <span className="phs-meta">{showDate(b.bill_date)}</span>
+                        </td>
+                        <td data-label="Bill total" className="phs-num">
+                          {inr(b.net_amount)}
+                        </td>
+                        <td data-label="Due" className="phs-num phb-due">
+                          {inr(b.due_amount)}
+                        </td>
+                        <td className="phb-line-acts">
+                          {canAdjust ? (
+                            <button
+                              type="button"
+                              className="flow-btn flow-btn-ghost"
+                              aria-label={`Write off due on bill ${b.bill_no}`}
+                              onClick={() => setDialog({ kind: "writeoff", bill: b })}
+                            >
+                              Write off
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           ) : null}
 
           <section className="flow-card" aria-labelledby="pac-statement-title">
-            <h2 id="pac-statement-title" className="flow-sec-title">
+            <CardTitle icon={BookOpen} id="pac-statement-title">
               Statement
-            </h2>
+            </CardTitle>
             {!account.statement.length ? (
-              <p className="phs-empty">Nothing on this account yet.</p>
+              <ListEmpty>Nothing on this account yet.</ListEmpty>
             ) : (
               <div className="fset__scroll">
                 <table className="flow-table phs-table psl-table" aria-label="Account statement">
@@ -219,6 +214,6 @@ export default function PharmacyPatientAccountPage() {
           ) : null}
         </>
       )}
-    </div>
+    </PharmacyShell>
   );
 }

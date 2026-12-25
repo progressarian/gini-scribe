@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, SearchX } from "lucide-react";
 import { toast } from "../../stores/uiStore";
 import { requestErrorOf } from "../billing/format";
 import Pagination from "../ui/Pagination";
 import ConfirmModal from "../ui/ConfirmModal";
-import "../../styles/flow.css";
-import "../../pages/flow/FlowSettings.css";
-import "../../pages/billing/billing.css";
-import "../../pages/billing/billingUi.css";
-import "../../pages/pharmacy/pharmacyStock.css";
-import "../../pages/pharmacy/pharmacyVendors.css";
+import SearchBox from "../ui/SearchBox";
 import PillGroup from "./Pills";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
+import PharmacyShell from "./PharmacyShell";
+import CardTitle from "./CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const STATUSES = [
   { key: "active", label: "Active" },
@@ -20,6 +18,7 @@ const STATUSES = [
 ];
 
 export default function MasterListPage({
+  icon,
   title,
   subtitle,
   noun,
@@ -90,45 +89,40 @@ export default function MasterListPage({
   const listId = `${noun.replace(/\s/g, "-")}-list-title`;
 
   return (
-    <div className="flow-root fset bill-ui phs">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">{title}</h1>
-          {subtitle ? <p className="phs-sub">{subtitle}</p> : null}
-        </div>
-        {canManage ? (
-          <div className="phs-head__acts">
+    <PharmacyShell
+      icon={icon}
+      title={title}
+      info={subtitle}
+      actions={
+        canManage ? (
+          <>
             {headerActions}
             <button
               type="button"
-              className="flow-btn flow-btn-primary phs-upload"
+              className="station-bar-btn station-bar-btn--primary"
               onClick={() => setEditing({})}
             >
               <Plus size={15} aria-hidden="true" />
               Add {noun}
             </button>
-          </div>
-        ) : null}
-      </header>
-
+          </>
+        ) : null
+      }
+    >
       <section className="flow-card" aria-labelledby={listId}>
         <div className="fset__cardhead">
-          <h2 id={listId} className="flow-sec-title">
+          <CardTitle icon={icon} id={listId}>
             {title} list
-          </h2>
+          </CardTitle>
           <span className="fset__count">{total}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor={`${listId}-search`}>
-            Search {plural}
-          </label>
-          <input
-            id={`${listId}-search`}
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label={`Search ${plural}`}
             placeholder={searchPlaceholder}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           {filterControls}
           <PillGroup
@@ -143,44 +137,26 @@ export default function MasterListPage({
         </div>
 
         {list.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load {plural}. Please try again.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={list.refetch}>Unable to load {plural}. Please try again.</ListFailed>
         ) : list.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading {plural}…
-          </p>
+          <ListLoading>Loading {plural}…</ListLoading>
         ) : !rows.length ? (
-          <div className="phs-empty">
-            {filtered ? (
-              <>
-                <p>No {plural} match the current filters.</p>
-                <button type="button" className="flow-btn flow-btn-ghost" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <>
-                <p>No {plural} added yet.</p>
-                {canManage ? (
-                  <button
-                    type="button"
-                    className="flow-btn flow-btn-primary"
-                    onClick={() => setEditing({})}
-                  >
-                    Add {noun}
-                  </button>
-                ) : null}
-              </>
-            )}
-          </div>
+          filtered ? (
+            <ListEmpty icon={SearchX} action={{ label: "Clear filters", onClick: clearFilters }}>
+              No {plural} match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty
+              icon={icon}
+              action={
+                canManage
+                  ? { label: `Add ${noun}`, onClick: () => setEditing({}), primary: true }
+                  : null
+              }
+            >
+              No {plural} added yet.
+            </ListEmpty>
+          )
         ) : (
           <>
             <div className="fset__scroll">
@@ -279,6 +255,6 @@ export default function MasterListPage({
         onConfirm={confirmToggle}
         onCancel={() => setToggling(null)}
       />
-    </div>
+    </PharmacyShell>
   );
 }

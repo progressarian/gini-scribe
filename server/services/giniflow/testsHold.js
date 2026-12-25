@@ -148,6 +148,7 @@ const CASE_STARTED_ACTIONS = [
 export const ORDER_OUTPUT_SQL = (o) => `(
   ${o}.report_file_url IS NOT NULL
   OR EXISTS (SELECT 1 FROM documents d WHERE d.giniflow_lab_order_id = ${o}.id)
+  OR EXISTS (SELECT 1 FROM documents d WHERE d.giniflow_extra_report_of = ${o}.id)
   OR EXISTS (SELECT 1 FROM lab_results r WHERE r.lab_order_id = ${o}.id))`;
 
 export const CASE_STARTED_SQL = (lc) => `COALESCE((

@@ -9,6 +9,7 @@ import NewReportsBanner from "../components/NewReportsBanner.jsx";
 import AudioInput from "../components/AudioInput.jsx";
 import Err from "../components/Err.jsx";
 import { DC, sa } from "../config/constants.js";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function MOPage() {
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ export default function MOPage() {
                   </div>
                   <div style={{ fontSize: 10, opacity: 0.8 }}>
                     {moBrief.isFollowUp
-                      ? `${moBrief.totalVisits} visits • Last: ${moBrief.daysSince}d ago${moBrief.lastVisit?.con_name ? ` • ${moBrief.lastVisit.con_name}` : ""}`
+                      ? `${moBrief.totalVisits} visits • Last: ${moBrief.daysSince}d ago${moBrief.lastVisit?.con_name ? ` • ${doctorLabel(moBrief.lastVisit.con_name)}` : ""}`
                       : "First visit"}
                   </div>
                 </div>

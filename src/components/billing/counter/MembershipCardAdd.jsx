@@ -9,6 +9,7 @@ import { CountField, todayText } from "./MembershipCardEdit";
 import { CounterSelectField } from "./CounterSelect";
 import CardConfirm from "./CardConfirm";
 import CounterDateInput from "./CounterDateInput";
+import TextArea from "../../ui/TextArea.jsx";
 
 const KINDS = [
   { used: "consult_used", count: "consult_count", title: "Consultations", noun: "consultations" },
@@ -239,7 +240,7 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
         <span className="bc-field__lbl">
           Reason <span aria-hidden="true">*</span>
         </span>
-        <textarea
+        <TextArea
           id={`${id}-reason`}
           className="bc-field__in"
           rows={2}

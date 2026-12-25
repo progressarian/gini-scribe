@@ -4,6 +4,8 @@ import useVisitStore from "../stores/visitStore.js";
 import useUiStore from "../stores/uiStore.js";
 import { COMPLAINT_CHIPS } from "../config/chips.js";
 import "./FUSymptomsPage.css";
+import TextArea from "../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function FUSymptomsPage() {
   const navigate = useNavigate();
@@ -151,7 +153,7 @@ export default function FUSymptomsPage() {
 
         {/* Challenges */}
         <div className="fu-symptoms__challenges-title">💬 Challenges / Notes</div>
-        <textarea
+        <TextArea
           value={fuChecks.challenges || ""}
           onChange={(e) => setFuChecks((p) => ({ ...p, challenges: e.target.value }))}
           placeholder="Patient reports: difficulty with timing of meds, sugar cravings..."
@@ -170,7 +172,7 @@ export default function FUSymptomsPage() {
                 <span className="fu-symptoms__ext-med-name">
                   {m.name} {m.dose}{" "}
                   {m.doctor ? (
-                    <span className="fu-symptoms__ext-med-doctor">— {m.doctor}</span>
+                    <span className="fu-symptoms__ext-med-doctor">— {doctorLabel(m.doctor)}</span>
                   ) : (
                     ""
                   )}

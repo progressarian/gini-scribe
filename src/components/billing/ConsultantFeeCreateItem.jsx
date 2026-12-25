@@ -6,6 +6,7 @@ import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
 import InfoTip from "../ui/InfoTip.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 function Field({ label, className = "", hint, children }) {
   const id = useId();
@@ -29,7 +30,7 @@ const VISIT_CODES = { New: "NEW", "Follow Up": "FU" };
 const suggestedCode = (doctor, days) =>
   `CONS-${doctor.doctor_id ?? "DEFAULT"}-${doctor.window ? `FU${days}` : (VISIT_CODES[doctor.visit_type] ?? "FU")}`;
 
-const whoOf = (doctor) => doctor.doctor_name ?? "Hospital default";
+const whoOf = (doctor) => doctorLabel(doctor.doctor_name) ?? "Hospital default";
 
 const suggestedName = (doctor, days) =>
   doctor.window
@@ -94,7 +95,7 @@ export default function ConsultantFeeCreateItem({ doctor, onClose, onCreated }) 
   const title = doctor.window
     ? `Follow-up window fee for ${whoOf(doctor)}`
     : doctor.doctor_id
-      ? `${doctor.visit_type} consultation item for ${doctor.doctor_name}`
+      ? `${doctor.visit_type} consultation item for ${doctorLabel(doctor.doctor_name)}`
       : `Hospital default ${doctor.visit_type} consultation item`;
   const intro = doctor.window
     ? doctor.doctor_id

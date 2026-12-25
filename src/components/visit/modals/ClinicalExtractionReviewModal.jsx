@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from "react";
 import { normalizeTestName } from "../../../config/labNormalization";
 import { fmtDateShort } from "../helpers";
 import { formatWhenToTake, toWhenToTakeArray } from "../../../config/medicationTimings";
+import TextArea from "../../ui/TextArea.jsx";
 
 const canonize = (s) =>
   String(s || "")
@@ -1106,7 +1107,7 @@ const ClinicalExtractionReviewModal = memo(function ClinicalExtractionReviewModa
                   </span>
                 </div>
                 <div style={{ padding: "8px 10px" }}>
-                  <textarea
+                  <TextArea
                     value={followUpWithText}
                     onChange={(e) => setFollowUpWithText(e.target.value)}
                     disabled={!followUpWithChecked}

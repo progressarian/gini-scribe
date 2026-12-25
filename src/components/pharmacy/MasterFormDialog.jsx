@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import useDialog from "../billing/useDialog";
 import BillDialogLayer from "../billing/BillDialogLayer";
+import DialogTitle from "./DialogTitle";
 import "../../pages/pharmacy/pharmacyVendors.css";
 
 export default function MasterFormDialog({
   title,
   intro = null,
+  info = null,
   dirty,
   busy,
   error,
@@ -33,9 +35,9 @@ export default function MasterFormDialog({
           onSubmit={onSubmit}
           noValidate
         >
-          <h2 id={titleId} className="bill-dialog__title">
+          <DialogTitle id={titleId} info={info}>
             {title}
-          </h2>
+          </DialogTitle>
           {intro}
           {children}
 

@@ -9,6 +9,7 @@ import Sparkline from "../components/Sparkline.jsx";
 import { fmtDate } from "../utils/helpers.js";
 import { fmtLabVal } from "../components/visit/helpers";
 import { DRUG_BIOMARKER_MAP, getMedsForBiomarker } from "../config/constants.js";
+import { doctorLabel, LAB_ONLY_LABEL } from "../../shared/labOnly.js";
 
 const fmtCompliance = (c) => {
   if (!c) return "";
@@ -313,7 +314,7 @@ export default function OutcomesPage() {
                       ].some((x) => String(s).toLowerCase().includes(x)),
                   ),
                   summary: v.summary || "",
-                  doctor: v.con_name || v.mo_name || "",
+                  doctor: doctorLabel(v.con_name) || v.mo_name || "",
                   meds_confirmed: v.medications_confirmed || [],
                 };
               });
@@ -521,7 +522,8 @@ export default function OutcomesPage() {
                                             {ctx.doctor && (
                                               <span style={{ fontSize: 10, color: "#64748b" }}>
                                                 👨‍⚕️{" "}
-                                                {ctx.doctor.startsWith("Dr")
+                                                {ctx.doctor.startsWith("Dr") ||
+                                                ctx.doctor === LAB_ONLY_LABEL
                                                   ? ctx.doctor
                                                   : "Dr. " + ctx.doctor}
                                               </span>
@@ -908,7 +910,7 @@ export default function OutcomesPage() {
                       seenDates.add(dateKey);
                       symptomsByVisit.push({
                         date: dateKey,
-                        doctor: v.con_name || v.mo_name || "",
+                        doctor: doctorLabel(v.con_name) || v.mo_name || "",
                         symptoms: [...new Set(syms)],
                       });
                     });
@@ -1227,7 +1229,7 @@ export default function OutcomesPage() {
 
               const allDoctors = new Set();
               (outcomesData.visits || []).forEach((v) => {
-                if (v.con_name) allDoctors.add(v.con_name);
+                if (v.con_name) allDoctors.add(doctorLabel(v.con_name));
                 if (v.mo_name) allDoctors.add(v.mo_name);
                 if (!v.visit_date) return;
                 const dateKey = v.visit_date.split("T")[0];
@@ -1255,7 +1257,7 @@ export default function OutcomesPage() {
                   type: "visit",
                   icon: "📋",
                   label: `${v.status === "historical" ? "Historical " : ""}${v.visit_type || "OPD"} Visit`,
-                  doctor: v.con_name || v.mo_name || "",
+                  doctor: doctorLabel(v.con_name) || v.mo_name || "",
                   summary: v.summary || "",
                   diagChanges: allDiagChanges,
                   newMeds: visitMedNames.slice(0, 8),
@@ -1630,7 +1632,10 @@ export default function OutcomesPage() {
                             </div>
                             {ev.doctor && (
                               <div style={{ fontSize: 10, color: "#64748b", marginTop: 1 }}>
-                                👨‍⚕️ {ev.doctor.startsWith("Dr") ? ev.doctor : "Dr. " + ev.doctor}
+                                👨‍⚕️{" "}
+                                {ev.doctor.startsWith("Dr") || ev.doctor === LAB_ONLY_LABEL
+                                  ? ev.doctor
+                                  : "Dr. " + ev.doctor}
                               </div>
                             )}
 
@@ -1894,7 +1899,7 @@ export default function OutcomesPage() {
                   grouped[d.diagnosis_id].history.push({
                     status: d.status,
                     date: d.visit_date,
-                    doctor: d.con_name || d.mo_name,
+                    doctor: doctorLabel(d.con_name) || d.mo_name,
                   });
                 }
                 grouped[d.diagnosis_id].label = d.label;

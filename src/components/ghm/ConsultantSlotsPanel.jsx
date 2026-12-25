@@ -9,6 +9,7 @@ import DatePicker from "../DatePicker.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
 import FormField from "../ui/FormField.jsx";
 import "./ConsultantSlotsPanel.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const longDate = (iso) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", {
@@ -66,7 +67,7 @@ const saveWidth = (w) => {
 const searchWords = (value) => value.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
 const matching = (doctors, words) =>
-  doctors.filter((d) => words.every((t) => d.toLowerCase().includes(t)));
+  doctors.filter((d) => words.every((t) => doctorLabel(d).toLowerCase().includes(t)));
 
 const shiftDay = (iso, days) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -273,7 +274,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                         ? "— No match, clear the search"
                         : "— Choose a consultant",
                   },
-                  ...choices.map((name) => ({ value: name, label: name })),
+                  ...choices.map((name) => ({ value: name, label: doctorLabel(name) })),
                 ]}
               />
             </FormField>
@@ -313,10 +314,10 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
               </button>
             </p>
           ) : !day.data?.resolved ? (
-            <p className="cslots__empty">No consultant called {doctor} was found.</p>
+            <p className="cslots__empty">No consultant called {doctorLabel(doctor)} was found.</p>
           ) : dayOff ? (
             <p className="cslots__empty">
-              {longDate(date)} is a day off for {doctor}.
+              {longDate(date)} is a day off for {doctorLabel(doctor)}.
             </p>
           ) : !slots.length ? (
             <p className="cslots__empty">No slots on {longDate(date)}.</p>
@@ -334,7 +335,10 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
                 ) : null}
               </p>
               <div className="cslots__table-wrap">
-                <table className="cslots__table" aria-label={`${doctor} slots on ${date}`}>
+                <table
+                  className="cslots__table"
+                  aria-label={`${doctorLabel(doctor)} slots on ${date}`}
+                >
                   <thead>
                     <tr>
                       <th scope="col">Slot</th>

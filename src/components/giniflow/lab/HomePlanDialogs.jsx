@@ -8,6 +8,8 @@ import "../../../pages/billing/billing.css";
 import "../../../pages/billing/billingUi.css";
 import "../cancelRequests.css";
 import "./HomePlanPanel.css";
+import TextArea from "../../ui/TextArea.jsx";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const when = (iso) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -102,7 +104,7 @@ export function RefuseDialog({ row, busy, error, onConfirm, onClose }) {
       <label className="hp-dialog__field" htmlFor={reasonId}>
         Reason <span className="hp-dialog__optional">(optional)</span>
       </label>
-      <textarea
+      <TextArea
         id={reasonId}
         className="hp-dialog__input"
         rows={3}
@@ -151,9 +153,9 @@ export function HistoryDialog({ row, onClose }) {
             <li key={entry.id} className="hp-history__item">
               <div className="hp-history__what">{entry.field_label || entry.field}</div>
               <div className="hp-history__change">
-                <span className="hp-history__old">{entry.old_value || "—"}</span>
+                <span className="hp-history__old">{doctorLabel(entry.old_value) || "—"}</span>
                 <span className="hp-history__arrow"> → </span>
-                <span>{entry.new_value || "—"}</span>
+                <span>{doctorLabel(entry.new_value) || "—"}</span>
               </div>
               <div className="hp-history__meta">
                 {entry.changed_by || "System"} · {when(entry.changed_at)}

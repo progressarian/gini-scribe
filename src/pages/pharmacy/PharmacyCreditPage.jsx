@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
@@ -7,20 +7,19 @@ import { CollectDueDialog, DecideCreditDialog } from "../../components/pharmacy/
 import { inr, showDate } from "../../components/pharmacy/format";
 import { useCreditRequests, useDues } from "../../queries/hooks/usePharmacyCredit";
 import { CREDIT_STATUS_LABEL, SALE_TYPE_LABEL } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import PillGroup from "../../components/pharmacy/Pills";
 import useUrlState, { useUrlSearch, asNumber } from "../../hooks/useUrlState";
 import { usePharmacyLive } from "../../queries/hooks/usePharmacyLive";
+import { CreditCard, HandCoins } from "lucide-react";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import PharmacyTabs from "../../components/pharmacy/PharmacyTabs";
 
 const TABS = [
-  { key: "requests", label: "Credit requests" },
-  { key: "dues", label: "Dues" },
+  { key: "requests", icon: CreditCard, label: "Credit requests" },
+  { key: "dues", icon: HandCoins, label: "Dues" },
 ];
 
 const STATUS_FILTERS = [
@@ -52,22 +51,13 @@ const moment = (value) =>
 function TableState({ query, empty, children }) {
   if (query.isError) {
     return (
-      <div className="phs-empty" role="alert">
-        <p>Unable to load this list. Please try again.</p>
-        <button type="button" className="flow-btn flow-btn-ghost" onClick={() => query.refetch()}>
-          Try again
-        </button>
-      </div>
+      <ListFailed onRetry={query.refetch}>Unable to load this list. Please try again.</ListFailed>
     );
   }
   if (query.isLoading) {
-    return (
-      <p className="phs-empty" role="status">
-        Loading…
-      </p>
-    );
+    return <ListLoading>Loading…</ListLoading>;
   }
-  if (!(query.data?.rows ?? []).length) return <p className="phs-empty">{empty}</p>;
+  if (!(query.data?.rows ?? []).length) return <ListEmpty>{empty}</ListEmpty>;
   return children;
 }
 
@@ -85,9 +75,9 @@ function RequestsPanel({ canApprove, refetchInterval }) {
   return (
     <section className="flow-card" aria-labelledby="pcr-title">
       <div className="fset__cardhead">
-        <h2 id="pcr-title" className="flow-sec-title">
+        <CardTitle icon={CreditCard} id="pcr-title">
           Credit requests
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
       </div>
       <div className="phs-filters">
@@ -232,23 +222,19 @@ function DuesPanel({ refetchInterval }) {
   return (
     <section className="flow-card" aria-labelledby="pdu-title">
       <div className="fset__cardhead">
-        <h2 id="pdu-title" className="flow-sec-title">
+        <CardTitle icon={HandCoins} id="pdu-title">
           Dues
-        </h2>
+        </CardTitle>
         <span className="fset__count">{query.data?.total ?? 0}</span>
         <span className="phb-due-total">Outstanding {inr(query.data?.total_due ?? 0)}</span>
       </div>
       <div className="phs-filters">
-        <label className="sr-only" htmlFor="pdu-search">
-          Search dues
-        </label>
-        <input
-          id="pdu-search"
-          type="search"
-          className="jb-assign phs-search"
+        <SearchBox
+          label="Search dues"
           placeholder="Search by patient, file number, mobile or bill number"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={setSearch}
+          alwaysOpen
         />
       </div>
       <TableState
@@ -335,60 +321,24 @@ export default function PharmacyCreditPage() {
   const canApprove = hasCapability(me?.role, CAPABILITIES.PHARMACY_CREDIT_APPROVE);
   const [tabParam, setTab] = useUrlState("tab", "requests");
   const tab = TABS.some((t) => t.key === tabParam) ? tabParam : "requests";
-  const tabRefs = useRef({});
-
-  const select = (key) => {
-    setTab(key);
-    tabRefs.current[key]?.focus();
-  };
-
-  const onKeyDown = (e) => {
-    const i = TABS.findIndex((t) => t.key === tab);
-    if (e.key === "ArrowRight") select(TABS[(i + 1) % TABS.length].key);
-    if (e.key === "ArrowLeft") select(TABS[(i - 1 + TABS.length) % TABS.length].key);
-  };
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Pharmacy credit</h1>
-          <p className="phs-sub">
-            {canApprove
-              ? "Approve or refuse credit asked for at the counter, and collect money still due on pharmacy bills."
-              : "Track the credit you asked for, and collect money still due on pharmacy bills."}
-          </p>
-        </div>
-      </header>
-
-      <div className="bst-tabs" role="tablist" aria-label="Credit views" onKeyDown={onKeyDown}>
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            ref={(el) => {
-              tabRefs.current[t.key] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`pcr-tab-${t.key}`}
-            aria-selected={tab === t.key}
-            aria-controls={`pcr-panel-${t.key}`}
-            tabIndex={tab === t.key ? 0 : -1}
-            className={`bst-tab${tab === t.key ? " on" : ""}`}
-            onClick={() => select(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div role="tabpanel" id={`pcr-panel-${tab}`} aria-labelledby={`pcr-tab-${tab}`}>
+    <PharmacyShell
+      icon={CreditCard}
+      title="Pharmacy credit"
+      info={
+        canApprove
+          ? "Approve credit and collect money due"
+          : "Track credit requests and collect money due"
+      }
+    >
+      <PharmacyTabs tabs={TABS} value={tab} onChange={setTab} label="Credit views" idPrefix="pcr">
         {tab === "requests" ? (
           <RequestsPanel canApprove={canApprove} refetchInterval={refetchInterval} />
         ) : (
           <DuesPanel refetchInterval={refetchInterval} />
         )}
-      </div>
-    </div>
+      </PharmacyTabs>
+    </PharmacyShell>
   );
 }

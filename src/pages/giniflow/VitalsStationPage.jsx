@@ -73,6 +73,7 @@ import VitalsForm, {
 } from "../../components/giniflow/vitals/VitalsForm";
 import { initials } from "../../components/giniflow/lab/labDisplay";
 import { longDay } from "../../components/billing/counter/CounterDate";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const LIST_WIDTH = { min: 240, max: 560, initial: 320, key: "giniflow.vitals.listWidth" };
 
@@ -1016,7 +1017,7 @@ export default function VitalsStationPage() {
                       {patient.skipsChief ? "consultant's" : "Chief Endocrinologist"} queue with
                       this remark.
                     </div>
-                    <textarea
+                    <TextArea
                       id="vna-reason"
                       className="vf-inp"
                       maxLength={300}

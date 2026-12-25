@@ -1,4 +1,5 @@
 import { fromPaise } from "../format";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 export function BillCell({ row }) {
   return (
@@ -27,7 +28,7 @@ export function CategoryCell({ row }) {
     <>
       {row.category_label ?? "—"}
       <div className="blist-sub">
-        {[row.doctor_name, row.bill_codes.length ? row.bill_codes.join(", ") : null]
+        {[doctorLabel(row.doctor_name), row.bill_codes.length ? row.bill_codes.join(", ") : null]
           .filter(Boolean)
           .join(" · ")}
       </div>

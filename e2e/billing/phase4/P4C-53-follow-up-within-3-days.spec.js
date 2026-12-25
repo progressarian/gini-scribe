@@ -168,13 +168,28 @@ test.describe.serial("P4C-53 follow-up within 3 days is a ₹0 consultation", ()
     expect(bill.lines.map((l) => l.service_item_id)).toContain(freeItem);
   });
 
-  test("7b. the ₹0 follow-up can't be added by hand for a patient not seen in the last 3 days", async () => {
+  test("7b. the ₹0 follow-up can be added by hand for a patient not seen in the last 3 days", async () => {
     const made = await extraVisit(ids, "FuHand", { visitType: "Follow Up", healthray: false });
     await seenBefore(made.patient, await firstGapOutside(ids.day, 3));
     const draft = await bills.openDraft(made.visit, desk, db);
-    await expect(
-      bills.addLine(draft.id, { item_id: freeItem, doctor_id: CONSULTANTS.banshali.id }, desk, db),
-    ).rejects.toMatchObject({ status: 409 });
+    const bill = await bills.addLine(
+      draft.id,
+      { item_id: freeItem, doctor_id: CONSULTANTS.banshali.id },
+      desk,
+      db,
+    );
+    const line = bill.lines.find((l) => l.service_item_id === freeItem);
+    expect(Number(line.patient_payable)).toBe(0);
+  });
+
+  test("7c. a New visit can take the ₹0 follow-up by hand too", async () => {
+    const made = await extraVisit(ids, "FuHandNew", {
+      visitType: "New Patient",
+      healthray: false,
+    });
+    const draft = await bills.openDraft(made.visit, desk, db);
+    const bill = await bills.addLine(draft.id, { item_id: freeItem }, desk, db);
+    expect(bill.lines.map((l) => l.service_item_id)).toContain(freeItem);
   });
 
   test("8. the old 3-day visit type is saved as a 3-day Follow Up window", async () => {

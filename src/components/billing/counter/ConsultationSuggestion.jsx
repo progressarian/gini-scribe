@@ -4,13 +4,14 @@ import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
 import FreeConsultationDialog from "./FreeConsultationDialog";
 import { CounterSelectField } from "./CounterSelect";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const priceOf = (choice, needsCategory) =>
   needsCategory || choice.price === null ? null : fromPaise(choice.price);
 
 function choiceText(choice, needsCategory) {
   const price = priceOf(choice, needsCategory);
-  return `${choice.doctor_name || choice.name}${price ? ` — ${price}` : ""}`;
+  return `${doctorLabel(choice.doctor_name || choice.name)}${price ? ` — ${price}` : ""}`;
 }
 
 export default function ConsultationSuggestion({ bill, onBill, needsCategory }) {
@@ -30,7 +31,7 @@ export default function ConsultationSuggestion({ bill, onBill, needsCategory }) 
   const { choices, suggested, visit_type: visitType } = data;
   if (!suggested && !choices.length) return null;
   const chosen = choices.find((choice) => String(choice.item_id) === picked) ?? suggested;
-  const doctor = chosen?.doctor_name ? ` — ${chosen.doctor_name}` : "";
+  const doctor = chosen?.doctor_name ? ` — ${doctorLabel(chosen.doctor_name)}` : "";
   const price = chosen && priceOf(chosen, needsCategory);
   const label = `Add ${visitType} consultation${doctor}${price ? ` ${price}` : ""}`;
 

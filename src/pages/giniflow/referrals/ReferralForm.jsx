@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SPECIALTIES, URGENCIES } from "../../../../shared/giniflowReferrals";
 import { useReferralPatientSearch } from "../../../queries/hooks/useGiniflowReferrals";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 // The create panel — gini-stations.html `.ref-form` #refForm:608.
 //
@@ -352,7 +353,7 @@ export default function ReferralForm({ open, date, busy, onCreate, onCancel }) {
             — and nothing to notice when the wrong text was pasted into it. */}
         <div className="rff rf-wide">
           <label htmlFor="rf-complaint">Presenting complaint</label>
-          <textarea
+          <TextArea
             id="rf-complaint"
             rows={2}
             placeholder="What is happening now — e.g. Black tarry stools for 3 days, epigastric pain, one episode of coffee-ground vomiting"
@@ -365,7 +366,7 @@ export default function ReferralForm({ open, date, busy, onCreate, onCancel }) {
           <label htmlFor="rf-reason">
             Reason for referral <span className="rff-req">required</span>
           </label>
-          <textarea
+          <TextArea
             id="rf-reason"
             rows={3}
             placeholder="Why this specialist, and the relevant history…"
@@ -381,7 +382,7 @@ export default function ReferralForm({ open, date, busy, onCreate, onCancel }) {
             consultant scanning the letter would miss it. */}
         <div className="rff rf-wide">
           <label htmlFor="rf-action">What I am asking you to do</label>
-          <textarea
+          <TextArea
             id="rf-action"
             rows={2}
             placeholder="e.g. Assess for peptic ulcer bleed · Advise whether urgent OGD is indicated · Advise on gastroprotection"

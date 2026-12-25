@@ -15,6 +15,7 @@ import {
   labelIn,
 } from "../../../shared/privacyRequests";
 import { dayText, whenText } from "./PrivacyTable";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 function RecordCopy({ id }) {
   const download = useRecordCopy(id);
@@ -104,7 +105,7 @@ export default function RequestDialog({ id, onClose }) {
                   required
                   hint="Completed and rejected requests can't be reopened."
                 >
-                  <textarea
+                  <TextArea
                     className="priv__input"
                     rows={3}
                     maxLength={2000}

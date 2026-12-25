@@ -5,6 +5,7 @@ import DatePicker from "../DatePicker.jsx";
 import { followUpDueDate } from "../../../shared/followUp.js";
 import { useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
 import "./OnlineConsultField.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const QUICK = ["1 week", "2 weeks", "1 month"];
 const NOTE_MAX = 300;
@@ -102,7 +103,7 @@ export default function OnlineConsultField({ value, onChange, fromDate, visitId,
           <label className="cp-lab" htmlFor={`${id}-note`}>
             Instructions for the patient <em>— printed on the prescription</em>
           </label>
-          <textarea
+          <TextArea
             id={`${id}-note`}
             className="cp-text"
             rows={2}

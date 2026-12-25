@@ -9,6 +9,7 @@
 import StabilityChip from "../../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../../components/giniflow/RecentConsultChip";
 import { RxMoChips } from "./AssignMenu";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const REPORT_ICON = { ok: "📊", partial: "⚠", missing: "📭" };
 
@@ -173,7 +174,7 @@ export default function TriageCard({
       <div className="pc-actions">
         {assignment.assigned ? (
           <span className="assign-tag at-ok">
-            → {assignment.doctorName || assignment.sdName}
+            → {doctorLabel(assignment.doctorName) || assignment.sdName}
             {assignment.doctorName && assignment.sdName ? ` · SD ${assignment.sdName}` : ""}
           </span>
         ) : (

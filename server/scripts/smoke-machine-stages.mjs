@@ -124,12 +124,12 @@ check(
   PAGE_CAPABILITIES[PAGE] === C.GINIFLOW_STATION_MACHINE,
 );
 check(
-  "machine_tech and admin hold it",
-  ["machine_tech", "admin"].every((r) => hasCapability(r, C.GINIFLOW_STATION_MACHINE)),
+  "machine_tech, lab_admin and admin hold it",
+  ["machine_tech", "lab_admin", "admin"].every((r) => hasCapability(r, C.GINIFLOW_STATION_MACHINE)),
 );
 check(
-  "no lab role holds it",
-  ["lab", "lab_admin", "tech", "coordinator", "nurse", "reception"].every(
+  "no other lab role holds it",
+  ["lab", "tech", "coordinator", "nurse", "reception"].every(
     (r) => !hasCapability(r, C.GINIFLOW_STATION_MACHINE),
   ),
 );

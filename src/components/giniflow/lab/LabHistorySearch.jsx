@@ -65,7 +65,7 @@ function ReportButtons({ record, patient, onViewReport }) {
           title={title}
           fileName="lab-report.pdf"
         >
-          <Ico as={Printer} /> Print values
+          <Ico as={Printer} /> Print report
         </PdfButton>
       )}
       {!record.hasReport && !record.hasValues && (

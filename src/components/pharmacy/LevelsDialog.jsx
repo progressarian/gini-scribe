@@ -11,6 +11,8 @@ import {
   useSaveLevel,
 } from "../../queries/hooks/usePharmacyLocations";
 import { splitUnits } from "../../../shared/pharmacyVocab";
+import SearchBox from "../ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "./ListStates";
 
 const WHOLE = /^\d{1,9}$/;
 const digits = (v) => v.replace(/\D/g, "");
@@ -283,40 +285,25 @@ export default function LevelsDialog({ location, onClose }) {
           <AddLevel locationId={location.id} existingIds={rows.map((r) => r.medicine_id)} />
 
           <div className="phs-filters lvl-search">
-            <label className="sr-only" htmlFor="lvl-search">
-              Search stock levels
-            </label>
-            <input
-              id="lvl-search"
-              type="search"
-              className="jb-assign phs-search"
+            <SearchBox
+              label="Search stock levels"
               placeholder="Search this department's medicines by name or code"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
+              alwaysOpen
             />
           </div>
 
           {levels.isError ? (
-            <div className="phs-empty" role="alert">
-              <p>Unable to load the stock levels.</p>
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost"
-                onClick={() => levels.refetch()}
-              >
-                Try again
-              </button>
-            </div>
+            <ListFailed onRetry={levels.refetch}>Unable to load the stock levels.</ListFailed>
           ) : levels.isLoading ? (
-            <p className="phs-empty" role="status">
-              Loading stock levels…
-            </p>
+            <ListLoading>Loading stock levels…</ListLoading>
           ) : !rows.length ? (
-            <p className="phs-empty">
+            <ListEmpty>
               {q
                 ? "No medicines in this department match your search."
                 : "No stock levels set yet. Add the medicines this department keeps."}
-            </p>
+            </ListEmpty>
           ) : (
             <>
               <div className="fset__scroll">

@@ -2,6 +2,7 @@ import { Check, Mic, Pencil, Square, TriangleAlert } from "lucide-react";
 import Ico from "./Ico";
 import { useEffect, useRef, useState } from "react";
 import { useDictation } from "../../hooks/useDictation";
+import TextArea from "../ui/TextArea.jsx";
 
 // The microphone the consult screen puts in six places
 // (docs/gini-flow/14-CONSULTANT-PRESCRIPTION-PLAN.md §4b).
@@ -70,7 +71,7 @@ export function VoiceButton({ label = "", small = false, onText, title, review =
             <Ico as={Pencil} size={13} /> Heard this — edit anything it got wrong, then add it
             <em>Ctrl+Enter to add · Esc to discard</em>
           </div>
-          <textarea
+          <TextArea
             ref={boxRef}
             className="vrev__text"
             rows={2}

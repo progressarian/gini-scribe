@@ -8,3 +8,11 @@
 .fset .fset__field [aria-invalid="true"] {
   border-color: var(--fre);
 }
+.form-field__caption {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.form-field__caption .info-tip {
+  margin: -4px 0;
+}

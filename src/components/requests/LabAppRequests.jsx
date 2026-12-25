@@ -13,6 +13,8 @@ import { LabPrice } from "./RequestPrice";
 import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const stamp = (ts) =>
   ts
@@ -145,7 +147,7 @@ export default function LabAppRequests({ title, tip, homeOnly = false }) {
                   <p>The patient will see your reason in the app.</p>
                   <label className="docmgmt-reason">
                     Reason for the patient (required)
-                    <textarea
+                    <TextArea
                       rows={3}
                       maxLength={300}
                       value={reason}
@@ -203,7 +205,7 @@ export default function LabAppRequests({ title, tip, homeOnly = false }) {
             {r.visit_day && (
               <small className="docmgmt-reasonline">
                 For the /ghm visit on {longDate(r.visit_day)}
-                {r.visit_doctor ? ` with ${r.visit_doctor}` : ""}
+                {r.visit_doctor ? ` with ${doctorLabel(r.visit_doctor)}` : ""}
               </small>
             )}
           </td>

@@ -3,6 +3,7 @@ import { CalendarCheck, Phone, X } from "lucide-react";
 import Dropdown from "../../components/ui/Dropdown.jsx";
 import RequestIcon from "./RequestIcon.jsx";
 import { OWNERS, STATUSES } from "./sampleRequests.js";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const TABS = [
   ["details", "Request details"],
@@ -148,7 +149,7 @@ export default function RequestDetail({ request, onUpdate, onClose }) {
           <>
             <form className="preq-form" onSubmit={saveNote}>
               <label htmlFor="preq-note">Add a note</label>
-              <textarea
+              <TextArea
                 id="preq-note"
                 rows={3}
                 value={note}

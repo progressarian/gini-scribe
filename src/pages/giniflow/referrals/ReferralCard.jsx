@@ -4,6 +4,7 @@ import { MED_SLOTS } from "../../../../shared/giniflowMedTiming";
 import { ATTEMPT_OUTCOMES } from "../../../../shared/callStatuses.js";
 import { CAPABILITIES, hasCapability } from "../../../../shared/permissions.js";
 import useAuthStore from "../../../stores/authStore";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const CALL_LABEL = Object.fromEntries(ATTEMPT_OUTCOMES.map((o) => [o.value, o.label]));
 
@@ -195,7 +196,7 @@ export default function ReferralCard({ referral: r, past = false, busy, onAction
         <form className="rc-reply-form" onSubmit={sendReply}>
           <label className="rc-rf-note">
             <span>What did the specialist say?</span>
-            <textarea
+            <TextArea
               rows={3}
               value={replyNote}
               autoFocus

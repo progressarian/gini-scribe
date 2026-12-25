@@ -1,292 +1,145 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import api from "../services/api.js";
-import useAuthStore from "../stores/authStore.js";
-import Shimmer from "../components/Shimmer.jsx";
+import { useMemo, useState } from "react";
+import { Scale, SearchX } from "lucide-react";
+import { requestErrorOf } from "../components/billing/format";
+import LoadFailed from "../components/billing/reportView/LoadFailed";
 import DoseChangeRequestCard from "../components/doseChange/DoseChangeRequestCard.jsx";
+import LoadingRows from "../components/giniflow/LoadingRows";
+import LabSection, { LabEmpty } from "../components/giniflow/lab/LabSection";
+import ListEnd from "../components/medicineRequests/ListEnd";
+import RequestsShell from "../components/medicineRequests/RequestsShell";
+import StateTiles from "../components/medicineRequests/StateTiles";
+import { DOSE_STATES, stateIn } from "../components/medicineRequests/requestStates";
+import { patientName } from "../components/medicineRequests/requestText";
+import SearchBox from "../components/ui/SearchBox";
+import useDebounced from "../hooks/useDebounced";
+import {
+  useDoseCounts,
+  useDoseDecision,
+  useDoseRequests,
+} from "../queries/hooks/useMedicineRequests";
+import useAuthStore from "../stores/authStore.js";
+import { toast } from "../stores/uiStore";
 
-const STATUS_OPTIONS = [
-  { value: "all", label: "All", color: "#475569", bg: "#f1f5f9" },
-  { value: "pending", label: "Pending", color: "#92400e", bg: "#fef3c7" },
-  { value: "approved", label: "Approved", color: "#047857", bg: "#d1fae5" },
-  { value: "rejected", label: "Rejected", color: "#b91c1c", bg: "#fee2e2" },
-  { value: "cancelled", label: "Cancelled", color: "#475569", bg: "#f1f5f9" },
+const askedAt = (request) => new Date(request.requested_at || 0).getTime();
+const isPending = (request) => (request.status || "pending") === "pending";
+
+const pendingFirst = (rows) => [
+  ...rows.filter(isPending).sort((a, b) => askedAt(a) - askedAt(b)),
+  ...rows.filter((row) => !isPending(row)).sort((a, b) => askedAt(b) - askedAt(a)),
 ];
 
-const PAGE_SIZE = 30;
-
-function buildQs({ status, patient, page, includeStatus }) {
-  const p = new URLSearchParams();
-  if (includeStatus) p.set("status", status || "all");
-  if (patient) p.set("patient", patient);
-  if (page) p.set("page", String(page));
-  p.set("limit", String(PAGE_SIZE));
-  return p.toString();
-}
-
 export default function DoseChangeRequestsPage() {
-  const queryClient = useQueryClient();
-  const currentDoctor = useAuthStore((s) => s.currentDoctor);
-  const doctorId = currentDoctor?.id || currentDoctor?.email || "";
-
+  const doctor = useAuthStore((s) => s.currentDoctor);
   const [status, setStatus] = useState("pending");
   const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const patient = useDebounced(search.trim(), 300);
 
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
+  const counts = useDoseCounts({ patient });
+  const list = useDoseRequests({ patient, status });
+  const decision = useDoseDecision();
+  const requests = useMemo(
+    () => pendingFirst((list.data?.pages || []).flatMap((page) => page?.rows || [])),
+    [list.data],
+  );
+  const state = stateIn(DOSE_STATES, status);
+  const total = list.data?.pages?.[0]?.total ?? 0;
 
-  const filterKey = { status, patient: debounced };
-
-  const statsQuery = useQuery({
-    queryKey: ["doseChange", "stats", debounced],
-    queryFn: async () => {
-      const qs = buildQs({ status, patient: debounced, includeStatus: false });
-      const { data } = await api.get(`/api/dose-change-requests/stats?${qs}`);
-      return data || { pending: 0, approved: 0, rejected: 0, cancelled: 0, total: 0 };
-    },
-    staleTime: 30_000,
-  });
-
-  const listQuery = useInfiniteQuery({
-    queryKey: ["doseChange", "list", filterKey],
-    initialPageParam: 1,
-    queryFn: async ({ pageParam = 1 }) => {
-      const qs = buildQs({
-        status,
-        patient: debounced,
-        page: pageParam,
-        includeStatus: true,
-      });
-      const { data } = await api.get(`/api/dose-change-requests?${qs}`);
-      return data;
-    },
-    getNextPageParam: (lp) => (lp && lp.page < lp.totalPages ? lp.page + 1 : undefined),
-  });
-
-  const rows = useMemo(() => {
-    const raw = (listQuery.data?.pages || []).flatMap((p) => p?.rows || []);
-    const ts = (r) => new Date(r.requested_at || 0).getTime();
-    if (status === "pending") {
-      return [...raw].sort((a, b) => ts(a) - ts(b));
-    }
-    if (status === "all") {
-      const pending = raw
-        .filter((r) => (r.status || "pending") === "pending")
-        .sort((a, b) => ts(a) - ts(b));
-      const others = raw
-        .filter((r) => (r.status || "pending") !== "pending")
-        .sort((a, b) => ts(b) - ts(a));
-      return [...pending, ...others];
-    }
-    return [...raw].sort((a, b) => ts(b) - ts(a));
-  }, [listQuery.data, status]);
-  const total = listQuery.data?.pages?.[0]?.total ?? 0;
-  const stats = statsQuery.data || { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
-
-  // Infinite scroll: fetch the next page once a sentinel near the bottom of
-  // the list scrolls into view.
-  const sentinelRef = useRef(null);
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const e = entries[0];
-        if (e?.isIntersecting && listQuery.hasNextPage && !listQuery.isFetchingNextPage) {
-          listQuery.fetchNextPage();
-        }
-      },
-      { rootMargin: "200px 0px" },
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [listQuery.hasNextPage, listQuery.isFetchingNextPage, listQuery.fetchNextPage]);
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["doseChange"] });
-
-  const decide = async (id, payload) => {
+  const decide = async (request, payload) => {
     try {
-      await api.patch(`/api/dose-change-requests/${id}`, { ...payload, doctor_id: doctorId });
-      refresh();
-    } catch {
-      /* swallow — UI will be reconciled on refresh */
+      await decision.mutateAsync({
+        id: request.id,
+        ...payload,
+        doctor_id: doctor?.id || doctor?.email || "",
+      });
+      toast(`${patientName(request)}: dose change ${payload.status}`, "success");
+    } catch (e) {
+      toast(requestErrorOf(e, "Could not save the decision"), "error");
     }
   };
 
+  const refresh = () => {
+    counts.refetch();
+    list.refetch();
+  };
+
   return (
-    <div style={{ margin: "0 auto" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 14,
-        }}
-      >
-        <div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: "#0f172a" }}>
-            ⚕️ Dose Change Requests
-          </div>
-          <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-            Patient-initiated dose adjustments awaiting your review
-          </div>
-        </div>
-        <button
-          onClick={refresh}
-          style={{
-            background: "#1e293b",
-            color: "#fff",
-            border: "none",
-            padding: "8px 14px",
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: "pointer",
-          }}
-        >
-          ↻ Refresh
-        </button>
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 10,
-          marginBottom: 14,
-        }}
-      >
-        {[
-          { key: "pending", label: "Pending", color: "#92400e", bg: "#fef3c7", border: "#fde68a" },
-          {
-            key: "approved",
-            label: "Approved",
-            color: "#047857",
-            bg: "#d1fae5",
-            border: "#a7f3d0",
-          },
-          {
-            key: "rejected",
-            label: "Rejected",
-            color: "#b91c1c",
-            bg: "#fee2e2",
-            border: "#fecaca",
-          },
-          {
-            key: "cancelled",
-            label: "Cancelled",
-            color: "#475569",
-            bg: "#f1f5f9",
-            border: "#e2e8f0",
-          },
-        ].map((s) => (
-          <div
-            key={s.key}
-            style={{
-              background: s.bg,
-              border: `1.5px solid ${s.border}`,
-              borderRadius: 10,
-              padding: "10px 12px",
-            }}
-          >
-            <div style={{ fontSize: 22, fontWeight: 800, color: s.color, minHeight: 28 }}>
-              {statsQuery.isLoading ? "…" : (stats[s.key] ?? 0)}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: s.color, opacity: 0.8 }}>
-              {s.label.toUpperCase()}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: "flex", gap: 10, marginBottom: 14, alignItems: "center" }}>
-        <input
-          type="text"
+    <RequestsShell
+      icon={Scale}
+      title="Dose change requests"
+      info="Dose changes patients asked for in the app"
+      failed={list.isError}
+      onRefresh={refresh}
+      refreshing={list.isRefetching && !list.isFetchingNextPage}
+      tools={
+        <SearchBox
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by patient name, ID or file no"
-          style={{
-            flex: 1,
-            padding: "9px 12px",
-            border: "1px solid #e2e8f0",
-            borderRadius: 10,
-            fontSize: 13,
-            outline: "none",
-          }}
+          onChange={setSearch}
+          label="Search dose changes by patient"
+          placeholder="Patient name, file no, phone…"
+          alwaysOpen
         />
-      </div>
-
-      <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
-        {STATUS_OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            onClick={() => setStatus(o.value)}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 999,
-              border: status === o.value ? `2px solid ${o.color}` : "1px solid #e2e8f0",
-              background: status === o.value ? o.bg : "#fff",
-              color: status === o.value ? o.color : "#475569",
-              fontWeight: 700,
-              fontSize: 12,
-              cursor: "pointer",
-            }}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-
-      {listQuery.isLoading ? (
-        <div
-          style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: 16 }}
-        >
-          <Shimmer type="list" count={5} />
-        </div>
-      ) : rows.length === 0 ? (
-        <div
-          style={{
-            background: "#fff",
-            border: "1px solid #e2e8f0",
-            borderRadius: 12,
-            padding: 40,
-            textAlign: "center",
-            color: "#64748b",
-          }}
-        >
-          <div style={{ fontSize: 36, marginBottom: 8 }}>✅</div>
-          <div style={{ fontWeight: 700, color: "#334155" }}>
-            No dose-change requests in this view
+      }
+    >
+      <div
+        className={`lab-queue${list.isPlaceholderData ? " is-stale" : ""}`}
+        aria-busy={list.isFetching}
+      >
+        <StateTiles
+          states={DOSE_STATES}
+          counts={counts.data}
+          loading={counts.isLoading}
+          value={status}
+          onChange={setStatus}
+          label="Filter dose changes by status"
+        />
+        {list.isLoading ? (
+          <div className="lab-stage">
+            <LoadingRows label="Loading dose change requests" rows={6} />
           </div>
-        </div>
-      ) : (
-        rows.map((r) => (
-          <DoseChangeRequestCard
-            key={r.id}
-            request={r}
-            onDecide={(payload) => decide(r.id, payload)}
+        ) : !list.data ? (
+          <LoadFailed
+            title="Unable to load dose change requests"
+            error={list.error}
+            onRetry={list.refetch}
           />
-        ))
-      )}
-
-      <div ref={sentinelRef} style={{ height: 1 }} />
-      {listQuery.isFetchingNextPage && (
-        <div style={{ textAlign: "center", padding: 14, color: "#64748b", fontSize: 12 }}>
-          Loading more…
-        </div>
-      )}
-      {!listQuery.hasNextPage && rows.length > 0 && (
-        <div style={{ textAlign: "center", padding: 10, color: "#cbd5e1", fontSize: 11 }}>
-          — End of list —
-        </div>
-      )}
-
-      <div style={{ fontSize: 11, color: "#64748b", marginTop: 6, textAlign: "right" }}>
-        {rows.length} of {total} request{total === 1 ? "" : "s"}
+        ) : (
+          <LabSection
+            icon={state.icon}
+            tone={state.tone}
+            title={status === "all" ? "All requests" : `${state.label} requests`}
+            count={list.isPlaceholderData ? undefined : total}
+          >
+            {requests.length ? (
+              <div className="mreq-grid">
+                {requests.map((request) => (
+                  <DoseChangeRequestCard
+                    key={request.id}
+                    request={request}
+                    onDecide={(payload) => decide(request, payload)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <LabEmpty
+                icon={patient ? SearchX : Scale}
+                title={
+                  patient
+                    ? `No requests match “${patient}”`
+                    : status === "all"
+                      ? "No dose change requests yet"
+                      : `No ${status} requests`
+                }
+                action={patient ? { label: "Clear search", onClick: () => setSearch("") } : null}
+              >
+                Dose changes that patients ask for in the app appear here.
+              </LabEmpty>
+            )}
+          </LabSection>
+        )}
+        {requests.length ? (
+          <ListEnd query={list} shown={requests.length} total={total} noun="request" />
+        ) : null}
       </div>
-    </div>
+    </RequestsShell>
   );
 }

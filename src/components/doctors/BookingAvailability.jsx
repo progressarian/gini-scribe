@@ -7,6 +7,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import ReassignModal, { enrichAffected } from "./ReassignModal";
 import { CAP_KEYS, CAP_TYPES, capacityNote } from "../../../shared/slotCapacity";
 import SlotLimitsPanel from "./SlotLimitsPanel";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -322,7 +323,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
         <SlotLimitsPanel
           key={`${date}|${limiting.slot_label}`}
           title={limiting.slot_label}
-          context={doctor?.name}
+          context={doctorLabel(doctor?.name)}
           note={`${longDay(date)} only · the weekly schedule is not changed`}
           caps={limiting.caps}
           needsReason
@@ -391,7 +392,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
           unblocking && (
             <div className="docmgmt-confirmbody">
               <p>
-                {doctor?.name} · {date} · {unblocking.reason || "Break"}
+                {doctorLabel(doctor?.name)} · {date} · {unblocking.reason || "Break"}
               </p>
               <p>Slots: {unblocking.labels.join(", ")}</p>
               <p>

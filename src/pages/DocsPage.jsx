@@ -12,6 +12,7 @@ import { cleanNote } from "../utils/cleanNote.js";
 import ConfirmModal from "../components/ui/ConfirmModal.jsx";
 import { toast } from "../stores/uiStore.js";
 import api from "../services/api.js";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 export default function DocsPage() {
   const patient = usePatientStore((s) => s.patient);
@@ -237,7 +238,9 @@ export default function DocsPage() {
                         : ""}
                     </span>
                     <span className="docs__visit-type">{c.visit_type || "OPD"}</span>
-                    <span className="docs__visit-doctor">{c.con_name || c.mo_name || ""}</span>
+                    <span className="docs__visit-doctor">
+                      {doctorLabel(c.con_name) || c.mo_name || ""}
+                    </span>
                     <span
                       className="docs__visit-status"
                       style={{ color: c.status === "completed" ? "#059669" : "#f59e0b" }}
@@ -578,7 +581,9 @@ export default function DocsPage() {
                             {(ed.doctor || ed.mo) && (
                               <div className="docs__plan-doctor">
                                 Doctor:{" "}
-                                {typeof ed.doctor === "string" ? ed.doctor : ed.doctor?.name || ""}
+                                {doctorLabel(
+                                  typeof ed.doctor === "string" ? ed.doctor : ed.doctor?.name,
+                                ) || ""}
                                 {ed.mo
                                   ? ` | MO: ${typeof ed.mo === "string" ? ed.mo : ed.mo?.name || ""}`
                                   : ""}

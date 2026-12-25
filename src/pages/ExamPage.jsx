@@ -3,6 +3,7 @@ import { makeNavClick } from "../lib/navClick";
 import useExamStore from "../stores/examStore.js";
 import { EXAM_SECTIONS } from "../config/exam.js";
 import "./ExamPage.css";
+import TextArea from "../components/ui/TextArea.jsx";
 
 export default function ExamPage() {
   const navigate = useNavigate();
@@ -103,7 +104,7 @@ export default function ExamPage() {
       })}
 
       <div className="exam__notes">
-        <textarea
+        <TextArea
           value={examNotes}
           onChange={(e) => setExamNotes(e.target.value)}
           placeholder="Additional exam notes..."

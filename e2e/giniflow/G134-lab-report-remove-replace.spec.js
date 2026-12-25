@@ -38,6 +38,11 @@ test.describe.serial("G134 a wrongly uploaded lab report can be removed", () => 
   test.beforeAll(async () => {
     ids = await setUp(tag);
     ({ visit } = await extraVisit(ids, "Report"));
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [visit],
+    );
     await mo.orderTests(
       visit,
       { urgency: "today", tests: [ids.looseName], actorId: USERS.admin.id },
@@ -163,22 +168,23 @@ test.describe.serial("G134 a wrongly uploaded lab report can be removed", () => 
     await page.goto("/giniflow/station/lab/processing");
     await page.getByText(name).first().click();
     const pane = page.getByRole("dialog", { name: "Lab order" });
-    await expect(pane.getByRole("button", { name: /Replace report/ })).toBeVisible();
+    const files = pane.getByRole("list", { name: "Uploaded reports" });
+    await expect(files.getByRole("listitem")).toHaveCount(1);
+    await expect(files.getByRole("button", { name: /^Replace / })).toBeVisible();
     await expect(pane.getByLabel("Lab report file")).toHaveCount(0);
-    await pane.getByRole("button", { name: /Remove report/ }).click();
+    await files.getByRole("button", { name: /^Delete / }).click();
 
-    const confirm = page.getByRole("dialog", { name: "" }).filter({
-      hasText: `Remove the report for ${name}?`,
-    });
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole("button", { name: "Cancel" }).click();
+    const confirm = page.getByRole("dialog").filter({ hasText: "Delete this report?" });
+    await expect(confirm).toContainText(name);
+    await confirm.getByRole("button", { name: "Back" }).click();
     await expect(pane).toBeVisible();
     expect((await orderRow()).report_file_url).toBe(REPORT_URL);
 
-    await pane.getByRole("button", { name: /Remove report/ }).click();
-    await confirm.getByRole("button", { name: "Remove report" }).click();
-    await expect(page.getByText(`${name}'s report removed`)).toBeVisible();
+    await files.getByRole("button", { name: /^Delete / }).click();
+    await confirm.getByLabel("Reason (required)").fill("Wrong report");
+    await confirm.getByRole("button", { name: "Delete report" }).click();
+    await expect(page.getByText(`deleted for ${name}`)).toBeVisible();
     await expect.poll(async () => (await orderRow()).sample_status).toBe("results_ready");
-    await expect(pane.getByRole("button", { name: /Remove report/ })).toHaveCount(0);
+    await expect(files).toHaveCount(0);
   });
 });

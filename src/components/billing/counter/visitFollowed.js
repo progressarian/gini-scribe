@@ -1,5 +1,7 @@
+import { doctorLabel } from "../../../../shared/labOnly.js";
+
 export function visitFollowedText(bill) {
-  const doctor = bill?.consultant?.name;
+  const doctor = doctorLabel(bill?.consultant?.name);
   if (bill?.visit_lab_only) return "Today's visit is now lab only.";
   if (bill?.visit_both)
     return `Today's visit is now Both: ${doctor || "the Chief"} first, then the second consultant.`;

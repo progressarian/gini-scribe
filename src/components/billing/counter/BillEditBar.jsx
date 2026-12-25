@@ -8,6 +8,7 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { doctorLabel } from "../../../../shared/labOnly.js";
 import { errorOf, fromPaise } from "../format";
+import TextArea from "../../ui/TextArea.jsx";
 
 function ChangeList({ title, lines }) {
   if (!lines.length) return null;
@@ -146,7 +147,7 @@ export default function BillEditBar({
         <span className="bc-field__lbl">
           Why is this bill being changed? <span aria-hidden="true">*</span>
         </span>
-        <textarea
+        <TextArea
           className="bc-field__in"
           rows={2}
           required

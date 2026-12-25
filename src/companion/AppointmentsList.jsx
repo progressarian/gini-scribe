@@ -1,4 +1,5 @@
 import "./AppointmentsList.css";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const STATUS_LABELS = {
   scheduled: "Scheduled",
@@ -48,7 +49,7 @@ function AppointmentCard({ appointment, onUpload, onView }) {
             {fileNo ? ` · ${fileNo}` : ""}
           </div>
           <div className="appt-card__doctor">
-            {a.doctor_name ? `🩺 ${a.doctor_name}` : "No doctor assigned"}
+            {a.doctor_name ? `🩺 ${doctorLabel(a.doctor_name)}` : "No doctor assigned"}
             {a.visit_type ? ` · ${a.visit_type}` : ""}
           </div>
         </div>

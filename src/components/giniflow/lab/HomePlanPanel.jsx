@@ -1,14 +1,28 @@
 import { useEffect, useId, useState } from "react";
-import { House, Plus, Pencil, Search } from "lucide-react";
+import {
+  Ban,
+  CircleCheck,
+  House,
+  Layers,
+  Pencil,
+  Plus,
+  Receipt,
+  SearchX,
+  TriangleAlert,
+} from "lucide-react";
 import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
 import StationDateFilter from "../StationDateFilter";
 import HomeCollectionDatePicker from "../HomeCollectionDatePicker.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
 import InfoTip from "../../ui/InfoTip";
+import SearchBox from "../../ui/SearchBox";
 import ToggleSwitch from "../../ui/ToggleSwitch";
 import { longDay } from "../../billing/counter/CounterDate";
 import HomeCollectDialog from "./HomeCollectDialog";
+import LabSection, { LabEmpty } from "./LabSection";
+import { FilterTiles } from "./LabStageTiles";
+import { PatientRow } from "./LabCards";
 import { HistoryDialog, RefuseDialog } from "./HomePlanDialogs";
 import {
   useHomePlan,
@@ -25,6 +39,8 @@ import { plainLabel } from "./labDisplay";
 import AppDateFlag from "../../requests/AppDateFlag";
 import { useAppDateRequests } from "../../../queries/hooks/useDateRequests";
 import "./HomePlanPanel.css";
+import TextArea from "../../ui/TextArea.jsx";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const errorText = (e, fallback) => e?.response?.data?.error || fallback;
 
@@ -44,6 +60,35 @@ const SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
 });
 
 const shortDay = (iso) => SHORT_DAY.format(new Date(`${iso}T00:00:00Z`));
+
+const STATES = [
+  {
+    key: "pending",
+    label: "Pending",
+    sub: "not collected yet",
+    title: "To collect at home",
+    icon: House,
+    tone: "pending",
+  },
+  {
+    key: "collected",
+    label: "Collected",
+    sub: "sample taken",
+    title: "Collected",
+    icon: CircleCheck,
+    tone: "reported",
+  },
+  {
+    key: "refused",
+    label: "Refused",
+    sub: "by the patient",
+    title: "Refused",
+    icon: Ban,
+    tone: "refused",
+  },
+];
+
+const ALL_TILE = { key: "all", label: "All", sub: "on this list", icon: Layers, tone: "all" };
 
 const stateOf = (row) =>
   row.home_collection_refused_at ? "refused" : row.sample?.site ? "collected" : "pending";
@@ -142,7 +187,7 @@ function EditableText({ label, who, value, emptyText, addText, onSave }) {
         save();
       }}
     >
-      <textarea
+      <TextArea
         className="op-input hp-text__input"
         rows={2}
         maxLength={500}
@@ -180,13 +225,13 @@ function Status({ row }) {
     return (
       <>
         <span className="sp sp-refused">Refused</span>
-        <div className="op-sub">
+        <span className="hp-note">
           {[row.home_collection_refused_by, stamp(row.home_collection_refused_at)]
             .filter(Boolean)
             .join(" · ")}
-        </div>
+        </span>
         {row.home_collection_refusal_reason ? (
-          <div className="op-sub hp-reason">{row.home_collection_refusal_reason}</div>
+          <span className="hp-note hp-reason">{row.home_collection_refusal_reason}</span>
         ) : null}
       </>
     );
@@ -194,12 +239,21 @@ function Status({ row }) {
   if (row.sample?.site) {
     return (
       <>
-        <span className="sp sp-ready">Collected</span>
-        <div className="op-sub">{plainLabel(homeSampleText(row.sample))}</div>
+        <span className="sp sp-done">Collected</span>
+        <span className="hp-note">{plainLabel(homeSampleText(row.sample))}</span>
       </>
     );
   }
-  return <span className="sp sp-sample">Pending</span>;
+  return <span className="sp sp-ready">Pending</span>;
+}
+
+function Field({ label, children }) {
+  return (
+    <div className="hp-field">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
 function Appointment({ row, date }) {
@@ -215,7 +269,7 @@ function Appointment({ row, date }) {
         {relation ? <span className="hp-appt__tag">{relation}</span> : null}
       </div>
       <div className="op-sub">
-        {[row.time_slot, row.doctor].filter(Boolean).join(" · ") || "No slot booked"}
+        {[row.time_slot, doctorLabel(row.doctor)].filter(Boolean).join(" · ") || "No slot booked"}
       </div>
       {collectOn ? (
         <div className="hp-collect-on">
@@ -232,33 +286,94 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
   const isToday = date === today && (!searching || day(row.collection_date) <= today);
   const billable = date <= today;
   return (
-    <tr role="row" className={`hp-row is-${stateOf(row)}`}>
-      <td role="cell" data-label="Patient">
-        <div className="op-name">{row.name}</div>
-        <div className="hp-ids">
-          {row.file_no ? <span className="hp-id">{row.file_no}</span> : null}
-          {row.phone ? (
-            <a className="hp-phone" href={`tel:${row.phone}`}>
-              {row.phone}
-            </a>
-          ) : null}
-        </div>
-      </td>
-      <td role="cell" data-label="Address" className="hp-col-text">
-        <EditableText
-          label="Address"
-          who={row.name}
-          value={row.address}
-          emptyText="No address on file"
-          addText="Add address"
-          onSave={(address) => actions.save(row, { address })}
-        />
-      </td>
-      <td role="cell" data-label="Appointment">
-        <Appointment row={row} date={date} />
-      </td>
-      <td role="cell" data-label="Patient prefers" className="hp-col-date">
-        <div>
+    <PatientRow
+      row={{ patientId: row.patient_id, name: row.name, fileNo: row.file_no }}
+      tags={
+        row.phone ? (
+          <a className="hp-phone" href={`tel:${row.phone}`}>
+            {row.phone}
+          </a>
+        ) : null
+      }
+      meta={[]}
+      side={
+        <>
+          <Status row={row} />
+          <div className="lab-pt__acts">
+            {collected ? (
+              row.home_collected_at ? (
+                <button
+                  type="button"
+                  className="st-btn st-btn-g"
+                  disabled={busy}
+                  onClick={() => actions.undoCollect(row)}
+                >
+                  Undo collection
+                </button>
+              ) : null
+            ) : (
+              <button
+                type="button"
+                className="st-btn st-btn-grn"
+                disabled={busy || refused || !isToday}
+                title={
+                  refused
+                    ? "The patient refused home collection"
+                    : !isToday
+                      ? "Samples are marked collected on the day they are taken"
+                      : undefined
+                }
+                onClick={() => actions.collect(row)}
+              >
+                <Ico as={House} /> Collect
+              </button>
+            )}
+            {canBill ? (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                disabled={busy || !billable}
+                title={billable ? undefined : "A bill can be made on the collection day"}
+                onClick={() => actions.bill(row)}
+              >
+                <Ico as={Receipt} /> Create bill
+              </button>
+            ) : null}
+          </div>
+          <div className="hp-more">
+            {collected ? null : refused ? (
+              <button
+                type="button"
+                className="hp-link"
+                disabled={busy}
+                onClick={() => actions.withdrawRefusal(row)}
+              >
+                Withdraw refusal
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="hp-link hp-link--danger"
+                disabled={busy}
+                onClick={() => actions.refuse(row)}
+              >
+                Refused
+              </button>
+            )}
+            {canAudit ? (
+              <button type="button" className="hp-link" onClick={() => actions.history(row)}>
+                History
+              </button>
+            ) : null}
+          </div>
+        </>
+      }
+    >
+      <dl className="hp-fields">
+        <Field label="Appointment">
+          <Appointment row={row} date={date} />
+        </Field>
+        <Field label="Patient prefers">
           <HomeCollectionDatePicker
             value={day(row.home_collection_date)}
             patientId={row.patient_id}
@@ -279,93 +394,29 @@ function HomePlanRow({ row, date, today, searching, canBill, canAudit, busy, act
                 day(row.home_collection_date)
             }
           />
-        </div>
-      </td>
-      <td role="cell" data-label="Remark" className="hp-col-text">
-        <EditableText
-          label="Remark"
-          who={row.name}
-          value={row.home_collection_note}
-          emptyText="No instructions"
-          addText="Add remark"
-          onSave={(home_collection_note) => actions.save(row, { home_collection_note })}
-        />
-      </td>
-      <td role="cell" data-label="Status">
-        <div>
-          <Status row={row} />
-        </div>
-      </td>
-      <td role="cell" className="op-actions hp-actions">
-        <div className="hp-actions__main">
-          {collected ? (
-            row.home_collected_at ? (
-              <button
-                type="button"
-                className="st-btn st-btn-g"
-                disabled={busy}
-                onClick={() => actions.undoCollect(row)}
-              >
-                Undo collection
-              </button>
-            ) : null
-          ) : (
-            <button
-              type="button"
-              className="st-btn st-btn-grn"
-              disabled={busy || refused || !isToday}
-              title={
-                refused
-                  ? "The patient refused home collection"
-                  : !isToday
-                    ? "Samples are marked collected on the day they are taken"
-                    : undefined
-              }
-              onClick={() => actions.collect(row)}
-            >
-              <Ico as={House} /> Collect
-            </button>
-          )}
-          {canBill ? (
-            <button
-              type="button"
-              className="st-btn st-btn-g"
-              disabled={busy || !billable}
-              title={billable ? undefined : "A bill can be made on the collection day"}
-              onClick={() => actions.bill(row)}
-            >
-              Create bill
-            </button>
-          ) : null}
-        </div>
-        <div className="hp-actions__more">
-          {collected ? null : refused ? (
-            <button
-              type="button"
-              className="hp-link"
-              disabled={busy}
-              onClick={() => actions.withdrawRefusal(row)}
-            >
-              Withdraw refusal
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="hp-link hp-link--danger"
-              disabled={busy}
-              onClick={() => actions.refuse(row)}
-            >
-              Refused
-            </button>
-          )}
-          {canAudit ? (
-            <button type="button" className="hp-link" onClick={() => actions.history(row)}>
-              History
-            </button>
-          ) : null}
-        </div>
-      </td>
-    </tr>
+        </Field>
+        <Field label="Address">
+          <EditableText
+            label="Address"
+            who={row.name}
+            value={row.address}
+            emptyText="No address on file"
+            addText="Add address"
+            onSave={(address) => actions.save(row, { address })}
+          />
+        </Field>
+        <Field label="Remark">
+          <EditableText
+            label="Remark"
+            who={row.name}
+            value={row.home_collection_note}
+            emptyText="No instructions"
+            addText="Add remark"
+            onSave={(home_collection_note) => actions.save(row, { home_collection_note })}
+          />
+        </Field>
+      </dl>
+    </PatientRow>
   );
 }
 
@@ -379,6 +430,7 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [sameDay, setSameDay] = useState(false);
+  const [state, setState] = useState("all");
   const [collecting, setCollecting] = useState(null);
   const [collectError, setCollectError] = useState(null);
   const [refusing, setRefusing] = useState(null);
@@ -477,15 +529,30 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
   const rows = (!waiting && data?.rows) || [];
   const filtered = Boolean(debounced.trim());
   const searching = !waiting && Boolean(data?.searching);
-  const counts = rows.reduce((acc, row) => ({ ...acc, [stateOf(row)]: acc[stateOf(row)] + 1 }), {
-    pending: 0,
-    collected: 0,
-    refused: 0,
-  });
+  const grouped = STATES.map((item) => ({
+    ...item,
+    rows: rows.filter((row) => stateOf(row) === item.key),
+  }));
+  const counts = Object.fromEntries(grouped.map((item) => [item.key, item.rows.length]));
+  const sections = grouped.filter(
+    (item) => item.rows.length && (state === "all" || state === item.key),
+  );
 
   return (
-    <section className="cx-panel hp-panel" aria-label="Home collections">
-      <div className="hp-toolbar">
+    <section className="lab-queue" aria-label="Home collections">
+      <FilterTiles
+        label="Filter home collections by status"
+        ready={!waiting && Boolean(data)}
+        loading={waiting}
+        tiles={[
+          { ...ALL_TILE, count: rows.length },
+          ...STATES.map((item) => ({ ...item, count: counts[item.key] })),
+        ]}
+        value={state}
+        onChange={setState}
+      />
+
+      <div className="lab-toolbar">
         <StationDateFilter
           inline
           date={date === today ? "" : date}
@@ -499,17 +566,13 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
             Back to today
           </button>
         ) : null}
-        <div className="hp-search">
-          <Search size={14} aria-hidden="true" className="hp-search__icon" />
-          <input
-            className="op-input"
-            type="search"
-            value={search}
-            placeholder="Search by name, UHID or phone — all dates"
-            aria-label="Search home collections by name, UHID or phone across all upcoming dates"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          label="Search home collections by name, UHID or phone across all upcoming dates"
+          placeholder="Search by name, UHID or phone — all dates"
+          alwaysOpen
+        />
         <ToggleSwitch
           checked={sameDay}
           onChange={setSameDay}
@@ -524,87 +587,51 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
         </InfoTip>
       </div>
 
-      {searching || rows.length ? (
-        <div className="hp-context">
-          {searching ? (
-            <p className="hp-context__text">
-              Search results across all upcoming home collections — check each patient&apos;s
-              collection date.
-            </p>
-          ) : null}
-          {rows.length ? (
-            <ul className="hp-summary" aria-label="Home collection summary">
-              <li className="hp-summary__item is-pending">
-                <strong>{counts.pending}</strong> Pending
-              </li>
-              <li className="hp-summary__item is-collected">
-                <strong>{counts.collected}</strong> Collected
-              </li>
-              <li className="hp-summary__item is-refused">
-                <strong>{counts.refused}</strong> Refused
-              </li>
-            </ul>
-          ) : null}
-        </div>
+      {searching ? (
+        <p className="lab-toolbar__note">
+          Search results across all upcoming home collections — check each patient&apos;s collection
+          date.
+        </p>
       ) : null}
 
       {waiting ? (
-        <LoadingRows label="Loading home collections" />
-      ) : isError ? (
-        <div className="empty-note">
-          Unable to load home collections. Please try again.{" "}
-          <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
-            Try again
-          </button>
+        <div className="lab-stage">
+          <LoadingRows label="Loading home collections" rows={6} />
         </div>
+      ) : isError && !data ? (
+        <LabEmpty
+          icon={TriangleAlert}
+          title="Unable to load home collections"
+          action={{ label: "Try again", onClick: () => refetch() }}
+        >
+          Please try again. If the problem continues, contact an administrator.
+        </LabEmpty>
       ) : !rows.length ? (
-        <div className="empty-note hp-empty">
-          <strong className="hp-empty__title">
-            {filtered ? "No matching home collections" : "No home collections"}
-          </strong>
+        <LabEmpty
+          icon={filtered ? SearchX : House}
+          title={filtered ? "No matching home collections" : "No home collections"}
+        >
           {filtered
             ? "No upcoming home collections match this name, UHID or phone."
             : `Nothing to collect on ${longDay(date)}.`}
-        </div>
+        </LabEmpty>
+      ) : !sections.length ? (
+        <LabEmpty
+          icon={SearchX}
+          title="No home collections with this status"
+          action={{ label: "Show all", onClick: () => setState("all") }}
+        />
       ) : (
-        <div className="ltablewrap">
-          <table role="table" className="op-table op-cards hp-table" aria-label="Home collections">
-            <colgroup>
-              <col className="hp-w-patient" />
-              <col className="hp-w-address" />
-              <col className="hp-w-appt" />
-              <col className="hp-w-date" />
-              <col className="hp-w-remark" />
-              <col className="hp-w-sample" />
-              <col className="hp-w-action" />
-            </colgroup>
-            <thead role="rowgroup">
-              <tr role="row">
-                <th role="columnheader" scope="col">
-                  Patient
-                </th>
-                <th role="columnheader" scope="col">
-                  Address
-                </th>
-                <th role="columnheader" scope="col">
-                  Appointment
-                </th>
-                <th role="columnheader" scope="col">
-                  Patient prefers
-                </th>
-                <th role="columnheader" scope="col">
-                  Remark
-                </th>
-                <th role="columnheader" scope="col">
-                  Status
-                </th>
-                <th role="columnheader" scope="col">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {rows.map((row) => (
+        sections.map((section) => (
+          <LabSection
+            key={section.key}
+            icon={section.icon}
+            tone={section.tone}
+            title={section.title}
+            count={section.rows.length}
+          >
+            <ul className="pt-list">
+              {section.rows.map((row) => (
                 <HomePlanRow
                   key={row.id}
                   row={row}
@@ -618,13 +645,15 @@ export default function HomePlanPanel({ today, canBill, onBill, onToast, initial
                   appDates={appDates}
                 />
               ))}
-            </tbody>
-          </table>
-          {data?.truncated ? (
-            <p className="op-sub">Showing the first {rows.length}. Search to narrow the list.</p>
-          ) : null}
-        </div>
+            </ul>
+          </LabSection>
+        ))
       )}
+      {!waiting && data?.truncated ? (
+        <p className="lab-toolbar__note">
+          Showing the first {rows.length}. Search to narrow the list.
+        </p>
+      ) : null}
 
       {collecting ? (
         <HomeCollectDialog

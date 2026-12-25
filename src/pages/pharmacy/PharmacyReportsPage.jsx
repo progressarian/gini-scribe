@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Download } from "lucide-react";
+import { Download, FileBarChart } from "lucide-react";
 import FormField from "../../components/ui/FormField";
 import { DateInput, SelectInput } from "../../components/pharmacy/Fields";
 import { downloadFile } from "../../lib/downloadBlob";
@@ -8,14 +8,10 @@ import { inr, localDate, showDate } from "../../components/pharmacy/format";
 import { toast } from "../../stores/uiStore";
 import { reportExportUrl, useReport, useReportList } from "../../queries/hooks/usePharmacyReports";
 import { SALE_TYPE_LABEL, PAYMENT_MODE_LABEL } from "../../../shared/pharmacyVocab";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
 import useUrlState from "../../hooks/useUrlState";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
 
 const WORDS = { sale_type: SALE_TYPE_LABEL, mode: PAYMENT_MODE_LABEL };
 
@@ -31,7 +27,7 @@ const numeric = (column) => column.type === "money" || column.type === "int";
 
 function ReportTable({ result }) {
   if (!result.rows.length) {
-    return <p className="phs-empty">Nothing to show for this period.</p>;
+    return <ListEmpty>Nothing to show for this period.</ListEmpty>;
   }
   const hasTotals = Object.keys(result.totals).length > 0;
   return (
@@ -98,31 +94,30 @@ export default function PharmacyReportsPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui phs phb">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Pharmacy reports</h1>
-          <p className="phs-sub">Sales, GST, collections, purchases, registers and stock.</p>
-        </div>
-        <div className="phs-head__acts">
-          <Link className="flow-btn flow-btn-ghost phs-upload" to="/pharmacy/reports/top-items">
+    <PharmacyShell
+      icon={FileBarChart}
+      title="Pharmacy reports"
+      info="Sales, GST, collections, purchases, registers and stock"
+      actions={
+        <>
+          <Link className="station-bar-btn" to="/pharmacy/reports/top-items">
             Top selling items
           </Link>
           <button
             type="button"
-            className="flow-btn flow-btn-ghost phs-upload"
+            className="station-bar-btn"
             disabled={!result.data || downloading || badRange}
             onClick={download}
           >
             <Download size={15} aria-hidden="true" />
             {downloading ? "Preparing…" : "Download Excel"}
           </button>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <section className="flow-card" aria-label="Choose report">
         <div className="bill-form phr-pick">
-          <FormField label="Report">
+          <FormField label="Report" info={chosen?.description}>
             <SelectInput
               value={key ?? ""}
               onChange={setReport}
@@ -141,14 +136,13 @@ export default function PharmacyReportsPage() {
             </>
           ) : null}
         </div>
-        {chosen ? <p className="phs-meta">{chosen.description}</p> : null}
       </section>
 
       <section className="flow-card" aria-labelledby="phr-result-title">
         <div className="fset__cardhead">
-          <h2 id="phr-result-title" className="flow-sec-title">
+          <CardTitle icon={FileBarChart} id="phr-result-title">
             {chosen?.label ?? "Report"}
-          </h2>
+          </CardTitle>
           {result.data ? <span className="fset__count">{result.data.rows.length}</span> : null}
           {result.data?.dated ? (
             <span className="phs-meta">
@@ -157,27 +151,15 @@ export default function PharmacyReportsPage() {
           ) : null}
         </div>
         {list.isError || result.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>
-              {result.error?.response?.data?.error ??
-                "Unable to load the report. Please try again."}
-            </p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => (list.isError ? list.refetch() : result.refetch())}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={() => (list.isError ? list.refetch() : result.refetch())}>
+            {result.error?.response?.data?.error ?? "Unable to load the report. Please try again."}
+          </ListFailed>
         ) : !result.data ? (
-          <p className="phs-empty" role="status">
-            Loading the report…
-          </p>
+          <ListLoading>Loading the report…</ListLoading>
         ) : (
           <ReportTable result={result.data} />
         )}
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, MessageCircleQuestion, PackageX, Pill, SearchX, Users } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { NEEDED_REASON_LABEL } from "../../../shared/pharmacyVocab";
@@ -20,14 +20,11 @@ import {
   useNeededStock,
 } from "../../queries/hooks/usePharmacyStock";
 import { fileSheetSource } from "../../queries/hooks/usePharmacySheets";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "../billing/billing.css";
-import "../billing/billingUi.css";
-import "./pharmacyStock.css";
-import "./pharmacyVendors.css";
-import "./pharmacyBills.css";
-import "./pharmacyNeeded.css";
+import PharmacyShell from "../../components/pharmacy/PharmacyShell";
+import CardTitle from "../../components/pharmacy/CardTitle";
+import SearchBox from "../../components/ui/SearchBox";
+import { ListEmpty, ListFailed, ListLoading } from "../../components/pharmacy/ListStates";
+import SummaryTiles from "../../components/pharmacy/SummaryTiles";
 
 const PERIODS = [
   { key: "7", label: "7 days" },
@@ -47,24 +44,16 @@ const sheetSource = fileSheetSource(NEEDED_URL);
 function Summary({ summary }) {
   const top = Object.entries(summary.byReason).sort((a, b) => b[1] - a[1])[0];
   const tiles = [
-    { label: "Medicines", value: summary.medicines },
-    { label: "Times not given", value: summary.times },
-    { label: "Patients", value: summary.patients },
+    { icon: Pill, label: "Medicines", value: summary.medicines },
+    { icon: PackageX, label: "Times not given", value: summary.times },
+    { icon: Users, label: "Patients", value: summary.patients },
     {
+      icon: MessageCircleQuestion,
       label: "Most common reason",
       value: top ? `${NEEDED_REASON_LABEL[top[0]] ?? top[0]} (${top[1]})` : "—",
     },
   ];
-  return (
-    <dl className="phs-tiles pnd-tiles">
-      {tiles.map((t) => (
-        <div className="phs-tile" key={t.label}>
-          <dt>{t.label}</dt>
-          <dd>{t.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <SummaryTiles tiles={tiles} className="pnd-tiles" />;
 }
 
 function Reasons({ reasons }) {
@@ -163,17 +152,13 @@ export default function PharmacyNeededPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui phs pnd">
-      <header className="phs-head">
-        <div>
-          <h1 className="phs-title">Needed in stock</h1>
-          <p className="phs-sub">
-            Medicines doctors prescribed that patients did not take from our pharmacy, and why. Use
-            it to decide what to stock.
-          </p>
-        </div>
-        <div className="phs-head__acts">
-          <button type="button" className="flow-btn flow-btn-ghost phs-upload" onClick={exportFile}>
+    <PharmacyShell
+      icon={PackageX}
+      title="Needed in stock"
+      info="Prescribed medicines patients did not take from us, and why"
+      actions={
+        <>
+          <button type="button" className="station-bar-btn" onClick={exportFile}>
             <Download size={15} aria-hidden="true" />
             Download list
           </button>
@@ -189,29 +174,26 @@ export default function PharmacyNeededPage() {
               invalidate={[stockKeys.needed]}
             />
           ) : null}
-        </div>
-      </header>
-
+        </>
+      }
+      className="pnd"
+    >
       {data ? <Summary summary={data.summary} /> : null}
 
       <section className="flow-card" aria-labelledby="pnd-title">
         <div className="fset__cardhead">
-          <h2 id="pnd-title" className="flow-sec-title">
+          <CardTitle icon={Pill} id="pnd-title">
             Medicines
-          </h2>
+          </CardTitle>
           <span className="fset__count">{items.length}</span>
         </div>
         <div className="phs-filters">
-          <label className="sr-only" htmlFor="pnd-search">
-            Search medicines
-          </label>
-          <input
-            id="pnd-search"
-            type="search"
-            className="jb-assign phs-search"
+          <SearchBox
+            label="Search medicines"
             placeholder="Search by medicine name"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            alwaysOpen
           />
           <PillGroup
             label="Period"
@@ -240,33 +222,17 @@ export default function PharmacyNeededPage() {
           </p>
         ) : null}
         {query.isError ? (
-          <div className="phs-empty" role="alert">
-            <p>Unable to load the list.</p>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => query.refetch()}
-            >
-              Try again
-            </button>
-          </div>
+          <ListFailed onRetry={query.refetch}>Unable to load the list.</ListFailed>
         ) : query.isLoading ? (
-          <p className="phs-empty" role="status">
-            Loading…
-          </p>
+          <ListLoading>Loading…</ListLoading>
         ) : !items.length ? (
-          <div className="phs-empty">
-            {q || reason ? (
-              <>
-                <p>No medicines match the current filters.</p>
-                <button type="button" className="flow-btn flow-btn-ghost" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </>
-            ) : (
-              <p>Every prescribed medicine was given in the last {period} days.</p>
-            )}
-          </div>
+          q || reason ? (
+            <ListEmpty icon={SearchX} action={{ label: "Clear filters", onClick: clearFilters }}>
+              No medicines match the current filters.
+            </ListEmpty>
+          ) : (
+            <ListEmpty>Every prescribed medicine was given in the last {period} days.</ListEmpty>
+          )
         ) : (
           <div className="fset__scroll">
             <table className="flow-table phs-table" aria-label="Medicines needed in stock">
@@ -378,6 +344,6 @@ export default function PharmacyNeededPage() {
           unit="medicines"
         />
       </section>
-    </div>
+    </PharmacyShell>
   );
 }

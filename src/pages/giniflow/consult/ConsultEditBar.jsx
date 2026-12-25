@@ -6,6 +6,7 @@ import {
   useOpenConsultEdit,
   useSaveConsultEdit,
 } from "../../../queries/hooks/useGiniflowPrescription";
+import TextArea from "../../../components/ui/TextArea.jsx";
 
 const hhmm = (iso) =>
   iso
@@ -168,7 +169,7 @@ export default function ConsultEditBar({
               <label className="cp-lab" htmlFor="edit-reason">
                 Reason <em>— optional</em>
               </label>
-              <textarea
+              <TextArea
                 id="edit-reason"
                 className="cp-text"
                 rows={2}

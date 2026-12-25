@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import TextArea from "../../ui/TextArea.jsx";
 
 const SPECIALTIES = [
   "Cardiology",
@@ -48,7 +49,7 @@ const AddReferralModal = memo(function AddReferralModal({ onClose, onSubmit }) {
         </div>
         <div className="mf">
           <label className="ml">Reason for referral</label>
-          <textarea
+          <TextArea
             className="mta"
             style={{ minHeight: 55 }}
             placeholder="Reason for referral..."

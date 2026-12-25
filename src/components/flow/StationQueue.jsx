@@ -20,6 +20,7 @@ import DoctorReportsPanel, { stageRows } from "./DoctorReportsPanel";
 import PdfViewerModal from "../visit/PdfViewerModal";
 import { CAPABILITIES as CAP, hasCapability, ownsStationRole } from "../../../shared/permissions";
 import "../../styles/flow.css";
+import TextArea from "../ui/TextArea.jsx";
 
 // Friendly URL slug → the assigned_role stored on flow_visit_steps, plus the
 // station's display title and which data-entry form to render. Shared by the
@@ -1560,7 +1561,7 @@ function StationForm({ form, value, onChange, labAction }) {
   if (form === "lab") {
     return (
       <Field label={labAction?.label || "Result notes"}>
-        <textarea
+        <TextArea
           rows={3}
           value={value.result_notes || ""}
           onChange={(e) => set("result_notes", e.target.value)}
@@ -1572,7 +1573,7 @@ function StationForm({ form, value, onChange, labAction }) {
   if (form === "pharmacy") {
     return (
       <Field label="Dispense notes">
-        <textarea
+        <TextArea
           rows={2}
           value={value.dispense_notes || ""}
           onChange={(e) => set("dispense_notes", e.target.value)}
@@ -1584,7 +1585,7 @@ function StationForm({ form, value, onChange, labAction }) {
   if (form === "rx") {
     return (
       <Field label="Explanation notes">
-        <textarea
+        <TextArea
           rows={2}
           value={value.notes || ""}
           onChange={(e) => set("notes", e.target.value)}
@@ -1595,7 +1596,7 @@ function StationForm({ form, value, onChange, labAction }) {
   }
   return (
     <Field label="Notes">
-      <textarea
+      <TextArea
         rows={3}
         value={value.notes || ""}
         onChange={(e) => set("notes", e.target.value)}

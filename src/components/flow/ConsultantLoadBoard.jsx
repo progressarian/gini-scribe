@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import useAuthStore from "../../stores/authStore";
 import { toast } from "../../stores/uiStore";
 import { useFlowOfferVisit, useFlowDeclineOffer } from "../../queries/hooks/useFlow";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const OFFER_STALE_MIN = 5;
 const UNASSIGNED = "__unassigned";
@@ -149,7 +150,7 @@ export default function ConsultantLoadBoard({ visits }) {
             >
               <span className="clb-caret">{open ? "▾" : "▸"}</span>
               <span className="clb-name">
-                {doctor.name}
+                {doctorLabel(doctor.name)}
                 {doctor.specialty ? <em className="clb-spec"> · {doctor.specialty}</em> : null}
               </span>
               <span className="clb-bar" aria-hidden="true">
@@ -242,7 +243,7 @@ export default function ConsultantLoadBoard({ visits }) {
                                 .sort((a, b) => a.patients.length - b.patients.length)
                                 .map((l) => (
                                   <option key={l.doctor.id} value={l.doctor.id}>
-                                    {l.doctor.name} · {l.patients.length}
+                                    {doctorLabel(l.doctor.name)} · {l.patients.length}
                                     {l.doctor.specialty ? ` · ${l.doctor.specialty}` : ""}
                                   </option>
                                 ))}
@@ -283,7 +284,7 @@ export default function ConsultantLoadBoard({ visits }) {
               <ul className="clb-free-grid">
                 {free.map((l) => (
                   <li key={l.doctor.id} className="clb-free-item">
-                    <span className="clb-free-name">{l.doctor.name}</span>
+                    <span className="clb-free-name">{doctorLabel(l.doctor.name)}</span>
                     {l.doctor.specialty && (
                       <span className="clb-free-spec">{l.doctor.specialty}</span>
                     )}

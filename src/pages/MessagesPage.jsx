@@ -8,6 +8,7 @@ import { useThreadMessages, flattenThread } from "../queries/hooks/useThreadMess
 import { useSendReply } from "../queries/hooks/useSendReply";
 import { qk } from "../queries/keys";
 import "./MessagesPage.css";
+import TextArea from "../components/ui/TextArea.jsx";
 
 // Doctor inbox. Lists only conversations where the current logged-in doctor
 // is the participant. Each row is a distinct (patient, this-doctor) thread
@@ -344,7 +345,7 @@ export default function MessagesPage() {
           </div>
 
           <div className="messages__reply-box">
-            <textarea
+            <TextArea
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               onKeyDown={(e) => {

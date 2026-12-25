@@ -1,0 +1,18 @@
+.lrl__frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 140px);
+  min-height: 420px;
+  max-height: 720px;
+  background: #fff;
+  border: 1px solid #dde3ea;
+  border-radius: 4px;
+}
+.lrl__range {
+  width: 100%;
+  height: 36px;
+  accent-color: var(--ftl, #009e8c);
+}
+.lrl .rxf__group .sortl {
+  margin-top: 12px;
+}

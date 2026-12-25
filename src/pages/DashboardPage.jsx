@@ -24,6 +24,7 @@ import { PAGE_CAPABILITIES } from "../config/routes";
 import BlockedBadge from "../components/ui/BlockedBadge";
 import PatientConsentPanel from "../components/patient/PatientConsentPanel.jsx";
 import { usePatientBlock } from "../queries/hooks/usePatientBlocks";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const today = () => new Date().toISOString().split("T")[0];
 
@@ -954,7 +955,7 @@ export default function DashboardPage() {
                 </option>
                 {doctorsList.filter(isClinicalDoctor).map((d) => (
                   <option key={d.id} value={d.short_name || d.name}>
-                    {d.name}
+                    {doctorLabel(d.name)}
                     {d.specialty ? ` — ${d.specialty}` : ""}
                   </option>
                 ))}
@@ -1596,7 +1597,7 @@ export default function DashboardPage() {
                     )}
                   </div>
                   <div style={{ flex: 1, fontSize: 11, color: "#64748b" }}>
-                    {c.con_name || c.mo_name || "—"}
+                    {doctorLabel(c.con_name) || c.mo_name || "—"}
                   </div>
                   {isOPD && (
                     <span

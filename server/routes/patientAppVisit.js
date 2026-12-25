@@ -484,6 +484,7 @@ router.get("/public/report/:token", async (req, res) => {
       title: link.document.title,
       doc_date: link.document.doc_date,
       values: link.values,
+      amended: link.amended,
       expires_at: link.expiresAt,
       file_url: `/api/public/report/${req.params.token}/file`,
     });

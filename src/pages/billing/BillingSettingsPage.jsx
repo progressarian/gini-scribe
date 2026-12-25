@@ -29,6 +29,7 @@ import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
+import TextArea from "../../components/ui/TextArea.jsx";
 
 const STACKING_LABEL = {
   best_only: "Only the best discount",
@@ -237,7 +238,7 @@ function GeneralCard({ settings }) {
       </div>
       <Field label="Bill footer">
         {(id) => (
-          <textarea
+          <TextArea
             id={id}
             className="jb-assign bill-settings__footer"
             rows={3}

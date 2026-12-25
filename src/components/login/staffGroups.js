@@ -1,4 +1,5 @@
 import { staffRoleLabel } from "../../../shared/staffRoles.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const ROLE_GROUPS = [
   { roles: ["admin"], label: "Admin", showSpecialty: true },
@@ -34,10 +35,17 @@ const normalize = (text) =>
 
 const toPerson = (staff, { label, showSpecialty }) => ({
   id: String(staff.id),
-  name: staff.name,
+  name: doctorLabel(staff.name),
   detail: showSpecialty ? staff.specialty : "",
   searchText: ` ${normalize(
-    [staff.name, staff.short_name, staff.specialty, label, staffRoleLabel(staff.role)]
+    [
+      doctorLabel(staff.name),
+      staff.name,
+      staff.short_name,
+      staff.specialty,
+      label,
+      staffRoleLabel(staff.role),
+    ]
       .filter(Boolean)
       .join(" "),
   )}`,

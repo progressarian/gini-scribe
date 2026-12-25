@@ -19,6 +19,7 @@ import { fmtDate } from "../../utils/helpers";
 import "../../styles/giniflow-station.css";
 import "../giniflow/lab/labRoom.css";
 import "./BlockedPatientsView.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const SEARCH_DELAY_MS = 300;
 const TOAST_MS = 4000;
@@ -296,7 +297,7 @@ function UnblockModal({ patient, onClose, onDone }) {
           <label htmlFor={noteId} className="blocked__label">
             Why is this block being lifted? (required)
           </label>
-          <textarea
+          <TextArea
             id={noteId}
             value={note}
             onChange={(e) => setNote(e.target.value)}

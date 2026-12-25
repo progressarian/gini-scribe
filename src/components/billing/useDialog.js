@@ -13,7 +13,8 @@ export default function useDialog(open, onDismiss) {
     const opener = document.activeElement;
     const box = ref.current;
     const focusables = () => [...(box?.querySelectorAll(FOCUSABLE) ?? [])];
-    focusables()[0]?.focus();
+    const items = focusables();
+    (items.find((el) => !el.matches(".info-tip")) ?? items[0])?.focus();
     const onKey = (e) => {
       if (e.key === "Escape") {
         if (document.querySelector("[data-popover-layer]")) return;

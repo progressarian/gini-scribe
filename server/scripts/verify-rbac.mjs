@@ -23,6 +23,10 @@ const can = (role, required) => {
 
 // [path, role, expected]
 const ROUTE_CASES = [
+  ["/api/lab-report-layout", "admin", true],
+  ["/api/lab-report-layout", "lab_admin", true],
+  ["/api/lab-report-layout", "lab", false],
+  ["/api/lab-report-layout", "reception", false],
   ["/api/lab-labels/settings", "admin", true],
   ["/api/lab-labels/settings", "lab_admin", true],
   ["/api/lab-labels/sample-types", "lab", false],
@@ -121,6 +125,10 @@ const ROUTE_CASES = [
   ["/api/privacy/requests", "admin", true],
   ["/api/privacy/access-log", "reception", false],
   ["/api/privacy/access-log", "consultant", false],
+  ["/api/billing/patient-sheet", "admin", true],
+  ["/api/billing/patient-sheet/export", "reception_admin", true],
+  ["/api/billing/patient-sheet", "reception", false],
+  ["/api/billing/patient-sheet/export", "auditor", false],
   ["/api/billing/audit/bills", "auditor", true],
   ["/api/billing/audit/items/export", "auditor", true],
   ["/api/billing/audit/bills/00000000-0000-0000-0000-000000000000/bill.pdf", "auditor", true],

@@ -71,6 +71,11 @@ export const fullDayLabel = (day) => {
   return `${date} ${month} ${year}`;
 };
 
+export const monthLabel = (day) => {
+  const { month, year } = partsOf(day);
+  return `${month} ${year}`;
+};
+
 export const rangeLabel = (from, to) => {
   if (from === to) return fullDayLabel(from);
   const a = partsOf(from);
@@ -91,8 +96,7 @@ export function bucketLabel(row, period) {
         : `${a.date} ${a.month}–${b.date} ${b.month}`;
     return `Wk ${row.week} · ${days}`;
   }
-  const { month, year } = partsOf(row.bucket);
-  return `${month} ${year}`;
+  return monthLabel(row.bucket);
 }
 
 export const PERIOD_LABELS = { day: "Day", week: "Week", month: "Month" };

@@ -4,6 +4,7 @@ import BillDialogLayer from "../BillDialogLayer";
 import { fromPaise, requestErrorOf } from "../format";
 import useDialog from "../useDialog";
 import { billsText } from "./claimText";
+import TextArea from "../../ui/TextArea.jsx";
 
 export default function UndoClearDialog({ row, onClose, onDone }) {
   const undo = useUndoClear();
@@ -48,7 +49,7 @@ export default function UndoClearDialog({ row, onClose, onDone }) {
           </p>
           <div className="fset__field">
             <label htmlFor={reasonId}>Reason</label>
-            <textarea
+            <TextArea
               id={reasonId}
               className="jb-assign"
               rows={3}

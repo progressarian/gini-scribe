@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import TextArea from "../../ui/TextArea.jsx";
 
 const REASONS = [
   "Side effect",
@@ -73,7 +74,7 @@ const StopMedicationModal = memo(function StopMedicationModal({
         </div>
         <div className="mf">
           <label className="ml">Notes (optional)</label>
-          <textarea
+          <TextArea
             className="mta"
             placeholder="Additional notes..."
             value={notes}

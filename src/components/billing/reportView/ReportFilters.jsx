@@ -2,6 +2,7 @@ import Dropdown from "../../ui/Dropdown";
 import FilterPopover from "../FilterPopover";
 import { Choice, DateField } from "../ReportFields";
 import { RANGES } from "../reportRanges";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 const PERIOD_LABELS = { none: "Whole range", day: "Day", week: "Week", month: "Month" };
 
@@ -105,7 +106,10 @@ export default function ReportFilters({
             value={filters.consultant}
             onChange={(v) => setFilter("consultant", v)}
             anyLabel="All consultants"
-            options={options.consultants.map((d) => ({ value: String(d.id), label: d.name }))}
+            options={options.consultants.map((d) => ({
+              value: String(d.id),
+              label: doctorLabel(d.name),
+            }))}
           />
         ) : null}
         {allowed.has("user") ? (

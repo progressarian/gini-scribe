@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, FileText, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import Ico from "./Ico";
 import LoadingRows from "./LoadingRows";
 import {
-  labReportHref,
   useLabResults,
   useTestNameSearch,
   useSaveLabResults,
 } from "../../queries/hooks/useGiniflowLab";
-import { PdfButton } from "../billing/counter/PdfViewer";
+import LabReportPanel from "./lab/LabReportPanel";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
 import "./LabResultsForm.css";
@@ -391,6 +390,12 @@ export default function LabResultsForm({
   }, [onUnsaved, formKey, unsavedKey]);
   useEffect(() => () => onUnsaved?.(formKey, []), [onUnsaved, formKey]);
 
+  const waitingFor = (data?.suggestions || [])
+    .filter(
+      (g) =>
+        !g.asFile && g.params.length && !g.params.some((p) => savedByName.has(nameKey(p.testName))),
+    )
+    .map((g) => g.test);
   const fileTests = (data?.suggestions || []).filter((g) => g.asFile).map((g) => g.test);
   const onlyFiles =
     fileTests.length > 0 &&
@@ -734,25 +739,16 @@ export default function LabResultsForm({
           Empty rows are skipped. The MO is notified once every test has a result, or when the
           report is uploaded.
         </span>
-        {savedResults.length > 0 && (
-          <div className="lr-report">
-            <PdfButton
-              className="st-btn st-btn-g btn-full"
-              href={labReportHref({ orderId, caseNo })}
-              title="Lab report"
-              fileName="lab-report.pdf"
-              disabled={unsavedChanges}
-            >
-              <Ico as={FileText} />{" "}
-              {unsavedChanges
-                ? "Save the new values first to include them in the report"
-                : "Generate report"}
-            </PdfButton>
-            <span className="lr-foot__note">
-              The report lists only the {savedResults.length} saved value
-              {savedResults.length === 1 ? "" : "s"}. It is marked provisional until verified.
-            </span>
-          </div>
+        {savedResults.length > 0 && data?.report && (
+          <LabReportPanel
+            orderId={orderId}
+            caseNo={caseNo}
+            patient={owner}
+            report={data.report}
+            results={savedResults}
+            waitingFor={waitingFor}
+            unsaved={unsavedChanges}
+          />
         )}
       </div>
 

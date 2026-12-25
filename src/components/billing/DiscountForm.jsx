@@ -21,6 +21,7 @@ import { codeTyped, digitsTyped, moneyTyped, requestErrorOf } from "./format";
 import useDialog from "./useDialog";
 import BillDialogLayer from "./BillDialogLayer";
 import Dropdown from "../ui/Dropdown.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const METHOD_CHOICE = {
   code: "Code — the desk enters it",
@@ -283,7 +284,7 @@ export default function DiscountForm({ rule, onClose }) {
   const chosenDoctors = chosenOf(rule?.doctors);
   const chosenItems = chosenOf(rule?.items);
   const doctorOptions = [
-    ...consultants.map((d) => ({ value: d.id, label: d.name })),
+    ...consultants.map((d) => ({ value: d.id, label: doctorLabel(d.name) })),
     ...form.doctor_ids
       .filter((id) => !consultants.some((d) => d.id === id) && chosenDoctors.has(id))
       .map((id) => ({

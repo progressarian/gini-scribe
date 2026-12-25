@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import "../../pages/DoctorManagementPage.css";
+import TextArea from "../ui/TextArea.jsx";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export default function DeleteDoctorModal({ doctor, onClose, onDone }) {
   const [counts, setCounts] = useState(null);
@@ -21,7 +23,7 @@ export default function DeleteDoctorModal({ doctor, onClose, onDone }) {
     setBusy(true);
     try {
       await api.post(`/api/doctors/${doctor.id}/removal`, { reason: reason.trim() });
-      toast(`${doctor.name} was deleted and signed out`, "success");
+      toast(`${doctorLabel(doctor.name)} was deleted and signed out`, "success");
       await onDone();
     } catch (e) {
       toast(e.response?.data?.error || e.response?.data?.details?.[0] || "Delete failed", "error");
@@ -39,7 +41,7 @@ export default function DeleteDoctorModal({ doctor, onClose, onDone }) {
         aria-labelledby="docmgmt-delete-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="docmgmt-delete-title">Delete {doctor.name}?</h2>
+        <h2 id="docmgmt-delete-title">Delete {doctorLabel(doctor.name)}?</h2>
         <p className="docmgmt-hint">
           They are signed out at once and can't log in. Their consultation items are switched off,
           so nothing more can be billed under them. Past visits, bills and reports keep their name.
@@ -61,7 +63,7 @@ export default function DeleteDoctorModal({ doctor, onClose, onDone }) {
         )}
         <label className="docmgmt-reason">
           Reason (required)
-          <textarea
+          <TextArea
             value={reason}
             maxLength={500}
             rows={3}

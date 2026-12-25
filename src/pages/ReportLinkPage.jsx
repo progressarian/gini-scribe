@@ -1,15 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { API_URL } from "../services/api";
+import ReportAppBanner from "../components/reports/ReportAppBanner";
 import "./ReportLinkPage.css";
-
-// Public lab report page behind the WhatsApp link (/r/:token). The token is the
-// only credential, so the server sends a minimal payload (first name, title,
-// values, file link). On a phone with the app installed Android/iOS open the
-// app instead (App Links / universal links on this same URL); this page is the
-// fallback. Bare fetch — the authenticated axios instance would bounce a
-// logged-out visitor to /login.
-const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.gini.myhealthgenie";
 
 async function fetchReport(token) {
   const res = await fetch(`${API_URL}/api/public/report/${encodeURIComponent(token)}`);
@@ -53,13 +46,11 @@ export default function ReportLinkPage() {
           <h1 className="rl-title">Link not available</h1>
           <p className="rl-muted">
             {error.message === "not_found"
-              ? "This report link has expired or is not valid. Open the My Gini app to see all your reports, or ask the hospital for a new link."
+              ? "This report link is not valid any more. Open the My Gini app to see all your reports, or ask the hospital for a new link."
               : "We could not load the report right now. Please try again in a moment."}
           </p>
-          <a className="rl-btn rl-btn--primary" href={PLAY_STORE_URL}>
-            Get the My Gini app
-          </a>
         </section>
+        <ReportAppBanner />
       </main>
     );
   }
@@ -69,6 +60,7 @@ export default function ReportLinkPage() {
 
   return (
     <main className="rl-page">
+      <ReportAppBanner token={token} />
       <section className="rl-card" aria-labelledby="rl-heading">
         <p className="rl-eyebrow">Gini Advanced Care Hospital</p>
         <h1 id="rl-heading" className="rl-title">
@@ -78,6 +70,9 @@ export default function ReportLinkPage() {
           {data.title || "Lab report"}
           {data.doc_date ? ` · ${formatDate(data.doc_date)}` : ""}
         </p>
+        {data.amended ? (
+          <p className="rl-note">Corrected report. It replaces the one printed earlier.</p>
+        ) : null}
         <div className="rl-actions">
           <a
             className="rl-btn rl-btn--primary"
@@ -86,9 +81,6 @@ export default function ReportLinkPage() {
             rel="noopener noreferrer"
           >
             View full report
-          </a>
-          <a className="rl-btn" href={PLAY_STORE_URL}>
-            Open in the My Gini app
           </a>
         </div>
         {flagged.length ? (
@@ -133,7 +125,8 @@ export default function ReportLinkPage() {
       ) : null}
 
       <p className="rl-footer rl-muted">
-        This link is private to you and expires on {formatDate(String(data.expires_at))}. Please
+        This link is private to you
+        {data.expires_at ? ` and expires on ${formatDate(String(data.expires_at))}` : ""}. Please
         don&apos;t forward it.
       </p>
     </main>

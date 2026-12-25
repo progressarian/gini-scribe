@@ -16,6 +16,7 @@ import { CONDITIONS } from "../config/conditions.js";
 import { CONDITION_CHIPS, LAB_ORDER_CHIPS } from "../config/chips.js";
 import { LAB_PACKAGES } from "../config/labOrder.js";
 import { toggleChip } from "../utils/helpers.js";
+import TextArea from "../components/ui/TextArea.jsx";
 
 export default function AssessPage() {
   const navigate = useNavigate();
@@ -289,7 +290,7 @@ export default function AssessPage() {
           compact
           onTranscript={(t) => setAssessNotes(assessNotes ? assessNotes + "\n" + t : t)}
         />
-        <textarea
+        <TextArea
           value={assessNotes}
           onChange={(e) => setAssessNotes(e.target.value)}
           placeholder="Clinical notes, impressions..."

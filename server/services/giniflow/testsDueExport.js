@@ -3,6 +3,7 @@ import pool from "../../config/db.js";
 import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import { TESTS_DUE } from "../../../shared/testsDue.js";
 import { getDayTestsDue } from "./testsDue.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const asDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
 const DATE_STYLE = { numFmt: "dd-mmm-yyyy", alignment: { horizontal: "left" } };
@@ -34,7 +35,7 @@ export async function exportDayTestsDue(day, db = pool) {
       name: patient.name,
       fileNo: patient.fileNo,
       phone: patient.phone,
-      doctor: patient.doctor,
+      doctor: doctorLabel(patient.doctor),
       status: STATUS_LABEL[patient.status] || patient.status,
       tests: patient.due.map((test) => test.label).join(", "),
       ...Object.fromEntries(patient.due.map((test) => [test.key, asDate(test.lastDone)])),

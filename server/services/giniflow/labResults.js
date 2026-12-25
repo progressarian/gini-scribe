@@ -54,7 +54,9 @@ const orderContext = async (orderId, db) => {
             v.id AS visit_id, ${ORDER_RESULT_DATE_SQL("o", "v")} AS visit_date,
             v.patient_id, v.appointment_id,
             COALESCE(json_agg(t.test_name ORDER BY t.test_name)
-                     FILTER (WHERE t.test_name IS NOT NULL), '[]'::json) AS tests
+                     FILTER (WHERE t.test_name IS NOT NULL
+                               AND (o.is_outsourced OR t.lab_route IS DISTINCT FROM 'outside')),
+                     '[]'::json) AS tests
        FROM giniflow_lab_orders o
        JOIN giniflow_visits v ON v.id = o.visit_id
        LEFT JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
@@ -599,6 +601,16 @@ function assertResultsAllowed(order) {
     );
   }
   assertSampleDrawn(order);
+}
+
+export async function assertOrderReportable(orderId, db = pool) {
+  await assertNotHeld(db, { orderId });
+  assertResultsAllowed(await orderContext(orderId, db));
+}
+
+export async function assertCaseReportable(caseNo, db = pool) {
+  await assertNotHeld(db, { caseNo });
+  await caseContext(caseNo, db);
 }
 
 const missingFrom = (groups, results) => {

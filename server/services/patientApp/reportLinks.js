@@ -27,6 +27,31 @@ export const publicSiteUrl = () =>
 
 export const reportLinkUrl = (token) => `${publicSiteUrl()}/r/${token}`;
 
+export const newShareToken = () => crypto.randomBytes(32).toString("base64url");
+
+export async function liveQrToken(documentId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT token FROM report_share_links
+      WHERE document_id = $1 AND purpose = 'print_qr' AND revoked_at IS NULL`,
+    [documentId],
+  );
+  return rows[0]?.token ?? null;
+}
+
+export const saveQrToken = ({ token, patientId, documentId, createdBy }, db = pool) =>
+  db.query(
+    `INSERT INTO report_share_links (token, patient_id, document_id, expires_at, created_by, purpose)
+     VALUES ($1, $2, $3, NULL, $4, 'print_qr')`,
+    [token, patientId, documentId, createdBy],
+  );
+
+export const revokeQr = (documentId, db = pool) =>
+  db.query(
+    `UPDATE report_share_links SET revoked_at = NOW()
+      WHERE document_id = $1 AND purpose = 'print_qr' AND revoked_at IS NULL`,
+    [documentId],
+  );
+
 async function documentFor({ documentId, labOrderId }, db) {
   const { rows } = await db.query(
     `SELECT d.id, d.patient_id, d.title, d.doc_date::text AS doc_date, d.giniflow_lab_order_id
@@ -48,14 +73,15 @@ export async function createShareLink(
   if (!doc) throw Object.assign(new Error("Report not found"), { status: 404 });
   const { rows: live } = await db.query(
     `SELECT token, expires_at FROM report_share_links
-      WHERE document_id = $1 AND expires_at > NOW() + INTERVAL '7 days'
+      WHERE document_id = $1 AND purpose = 'share' AND revoked_at IS NULL
+        AND expires_at > NOW() + INTERVAL '7 days'
       ORDER BY created_at DESC LIMIT 1`,
     [doc.id],
   );
   if (live.length) {
     return { token: live[0].token, url: reportLinkUrl(live[0].token), document: doc };
   }
-  const token = crypto.randomBytes(32).toString("base64url");
+  const token = newShareToken();
   await db.query(
     `INSERT INTO report_share_links
        (token, patient_id, document_id, lab_order_id, expires_at, created_by)
@@ -115,32 +141,51 @@ export async function notifySyncedReport({ documentId, caseNo }, db = pool) {
   }
 }
 
+const snapshotValues = ({ sections }, testDate) =>
+  sections.flatMap(({ rows }) =>
+    rows.map((row) => ({
+      test_name: row.name,
+      value: row.result,
+      unit: row.unit,
+      flag: row.flag || null,
+      ref_range: row.refRange || null,
+      test_date: testDate,
+    })),
+  );
+
 export async function resolveShareLink(token, db = pool) {
   if (!TOKEN_RE.test(String(token || ""))) return null;
   const { rows } = await db.query(
     `UPDATE report_share_links
         SET opened_count = opened_count + 1, last_opened_at = NOW()
-      WHERE token = $1 AND expires_at > NOW()
+      WHERE token = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())
       RETURNING patient_id, document_id, expires_at`,
     [token],
   );
   if (!rows.length) return null;
   const link = rows[0];
-  const [{ rows: docs }, { rows: patients }, { rows: values }] = await Promise.all([
-    db.query(
-      `SELECT id, title, doc_type, doc_date::text AS doc_date, file_name
+  const [{ rows: docs }, { rows: patients }, { rows: values }, { rows: issued }] =
+    await Promise.all([
+      db.query(
+        `SELECT id, title, doc_type, doc_date::text AS doc_date, file_name
          FROM documents WHERE id = $1 AND patient_id = $2`,
-      [link.document_id, link.patient_id],
-    ),
-    db.query(`SELECT name FROM patients WHERE id = $1`, [link.patient_id]),
-    db.query(
-      `SELECT test_name, result, result_text, unit, flag, ref_range, test_date::text AS test_date
+        [link.document_id, link.patient_id],
+      ),
+      db.query(`SELECT name FROM patients WHERE id = $1`, [link.patient_id]),
+      db.query(
+        `SELECT test_name, result, result_text, unit, flag, ref_range, test_date::text AS test_date
          FROM lab_results WHERE document_id = $1 AND patient_id = $2
         ORDER BY panel_name NULLS LAST, test_name`,
-      [link.document_id, link.patient_id],
-    ),
-  ]);
+        [link.document_id, link.patient_id],
+      ),
+      db.query(
+        `SELECT snapshot FROM lab_reports WHERE document_id = $1 AND patient_id = $2
+        ORDER BY version DESC LIMIT 1`,
+        [link.document_id, link.patient_id],
+      ),
+    ]);
   if (!docs.length) return null;
+  const snapshot = issued[0]?.snapshot ?? null;
   return {
     patientId: link.patient_id,
     document: docs[0],
@@ -148,14 +193,17 @@ export async function resolveShareLink(token, db = pool) {
       String(patients[0]?.name || "")
         .trim()
         .split(/\s+/)[0] || null,
-    values: values.map((v) => ({
-      test_name: v.test_name,
-      value: v.result ?? v.result_text,
-      unit: v.unit,
-      flag: v.flag,
-      ref_range: v.ref_range,
-      test_date: v.test_date,
-    })),
+    amended: snapshot?.amended === true,
+    values: snapshot
+      ? snapshotValues(snapshot, docs[0].doc_date)
+      : values.map((v) => ({
+          test_name: v.test_name,
+          value: v.result ?? v.result_text,
+          unit: v.unit,
+          flag: v.flag,
+          ref_range: v.ref_range,
+          test_date: v.test_date,
+        })),
     expiresAt: link.expires_at,
   };
 }

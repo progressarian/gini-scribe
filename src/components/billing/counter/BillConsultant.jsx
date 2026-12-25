@@ -86,7 +86,11 @@ export default function BillConsultant({ bill, onBill, form, editFinal }) {
     ...(options?.hospital_admin ? [options.hospital_admin] : []),
   ];
   const value = picked ?? current;
-  const inGroup = (group) => (doctor) => ({ value: doctor.id, label: doctor.name, group });
+  const inGroup = (group) => (doctor) => ({
+    value: doctor.id,
+    label: doctorLabel(doctor.name),
+    group,
+  });
   const consultantOptions = [
     ...(current && !listed.some((d) => String(d.id) === current)
       ? [{ value: current, label: doctorLabel(bill.consultant.name) }]

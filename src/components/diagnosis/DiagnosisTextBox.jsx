@@ -3,6 +3,7 @@ import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { DIAGNOSIS_TEXT_MAX } from "../../../shared/diagnosisText.js";
 import "./DiagnosisTextBox.css";
+import TextArea from "../ui/TextArea.jsx";
 
 const savedAt = (iso) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -45,7 +46,7 @@ export default function DiagnosisTextBox({ editor, editable = false, onToast }) 
 
   return (
     <div className="dx-text">
-      <textarea
+      <TextArea
         className="cp-text dx-text__input"
         aria-label="Diagnoses"
         aria-describedby={hintId}

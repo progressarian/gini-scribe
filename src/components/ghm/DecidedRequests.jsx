@@ -5,6 +5,7 @@ import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { PATIENT_TYPE_LABELS } from "../../../shared/slotCapacity";
 import "./DecidedRequests.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const storageKey = (doctorId) => `ghm-dismissed-approvals:${doctorId}`;
 
@@ -86,8 +87,8 @@ export default function DecidedRequests({ doctorId, onShow }) {
                   {a.phone ? ` · ${a.phone}` : ""}
                 </small>
                 <div>
-                  {a.doctor_name} · {shortDate(a.appointment_date)} · {a.slot_label} · over the{" "}
-                  {type} limit of {a.limit}
+                  {doctorLabel(a.doctor_name)} · {shortDate(a.appointment_date)} · {a.slot_label} ·
+                  over the {type} limit of {a.limit}
                 </div>
                 <div className="decided__next">
                   {approved

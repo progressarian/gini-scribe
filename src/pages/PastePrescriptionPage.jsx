@@ -14,6 +14,8 @@ import "../components/giniflow/reception/reception.css";
 import "./billing/billing.css";
 import "./billing/billingCounter.css";
 import "./PastePrescriptionPage.css";
+import TextArea from "../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const MIN_LENGTH = 40;
 
@@ -31,7 +33,7 @@ function PasteCard({ text, onChange, onRead, reading, error }) {
         hint="Paste the whole prescription, including the patient line at the top."
         error={error}
       >
-        <textarea
+        <TextArea
           className="bc-field__in"
           rows={18}
           value={text}
@@ -58,7 +60,7 @@ function SavedCard({ saved, onAnother }) {
         <h2 className="bc-card__heading">Appointment created</h2>
         <p>
           <strong>{saved.patient.name}</strong> ({saved.patient.file_no || "no patient ID"}),{" "}
-          {fmtDate(saved.visit_date)} with {saved.doctorName}
+          {fmtDate(saved.visit_date)} with {doctorLabel(saved.doctorName)}
         </p>
         <p className="bc-hint">
           {saved.labs_saved} test results added

@@ -10,6 +10,7 @@ import DoctorSelect from "./DoctorSelect";
 import CompanionBell from "./CompanionBell";
 import BlockedBadge from "../components/ui/BlockedBadge";
 import { usePatientBlockStatus } from "../queries/hooks/usePatientBlocks";
+import { doctorLabel } from "../../shared/labOnly.js";
 
 const STATUS_ORDER = {
   in_visit: 0,
@@ -112,7 +113,14 @@ export default function HomeScreen() {
     const filtered = appointments.filter((a) => {
       if (doctorFilter !== "all" && a.doctor_name !== doctorFilter) return false;
       if (q) {
-        const hay = [a.patient_name, a.doctor_name, a.file_no, a._resolved_file_no, a.phone]
+        const hay = [
+          a.patient_name,
+          a.doctor_name,
+          doctorLabel(a.doctor_name),
+          a.file_no,
+          a._resolved_file_no,
+          a.phone,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();

@@ -150,10 +150,14 @@ export default function MedicineDialog({ record: medicine, onClose }) {
       intro={
         medicine?.needs_review ? (
           <p className="phm-review-note" role="note">
-            Imported from the stock report. Check the pack size, GST rate, HSN code and prices, then
-            save to mark it reviewed.
+            Imported from the stock report and not reviewed yet.
           </p>
         ) : null
+      }
+      info={
+        medicine?.needs_review
+          ? "Check the pack size, GST rate, HSN code and prices, then save to mark it reviewed."
+          : null
       }
       dirty={f.dirty}
       busy={f.busy}
@@ -197,7 +201,7 @@ export default function MedicineDialog({ record: medicine, onClose }) {
           {
             required: true,
             clean: digits,
-            hint: `How many ${form.unit_label} in one ${form.pack_label}`,
+            info: `How many ${form.unit_label} in one ${form.pack_label}`,
           },
         )}
         {f.select("unit_label", "Unit", plain(UNIT_LABELS), { required: true })}
@@ -245,9 +249,8 @@ export default function MedicineDialog({ record: medicine, onClose }) {
           { inputMode: "decimal", maxLength: 11 },
           {
             clean: decimal,
-            hint:
-              perUnit(form.default_sale_rate, form) ??
-              "Before GST. Each purchase batch can set its own rate.",
+            hint: perUnit(form.default_sale_rate, form),
+            info: "Before GST. Each purchase batch can set its own rate.",
           },
         )}
       </div>
@@ -258,13 +261,13 @@ export default function MedicineDialog({ record: medicine, onClose }) {
           "min_stock_units",
           `Minimum stock (${form.unit_label})`,
           { inputMode: "numeric", maxLength: 9 },
-          { clean: digits, hint: packHint(form.min_stock_units, form) ?? "Alert below this" },
+          { clean: digits, hint: packHint(form.min_stock_units, form), info: "Alert below this" },
         )}
         {f.input(
           "max_stock_units",
           `Maximum stock (${form.unit_label})`,
           { inputMode: "numeric", maxLength: 9 },
-          { clean: digits, hint: packHint(form.max_stock_units, form) ?? "Alert above this" },
+          { clean: digits, hint: packHint(form.max_stock_units, form), info: "Alert above this" },
         )}
         {f.input(
           "reorder_qty_units",
@@ -276,7 +279,7 @@ export default function MedicineDialog({ record: medicine, onClose }) {
           "default_rack",
           "Rack",
           { maxLength: 40, placeholder: "e.g. A-3" },
-          { hint: "Where this medicine is usually kept" },
+          { info: "Where this medicine is usually kept" },
         )}
       </div>
     </MasterFormDialog>

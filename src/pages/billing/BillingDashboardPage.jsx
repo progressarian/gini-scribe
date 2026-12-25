@@ -44,6 +44,7 @@ import "./billingReports.css";
 import "./billingDashboard.css";
 import "../../components/billing/reportView/reports.css";
 import "../../components/billing/dashboard/dashboardLayout.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const DAY_BUCKETS_MAX = 92;
 const RANGE_DAYS_MAX = 366;
@@ -182,7 +183,10 @@ function Filters({ catalog, filters, update, onClear, cleared }) {
           value={filters.consultant}
           onChange={(consultant) => update({ consultant })}
           anyLabel="All consultants"
-          options={options.consultants.map((d) => ({ value: String(d.id), label: d.name }))}
+          options={options.consultants.map((d) => ({
+            value: String(d.id),
+            label: doctorLabel(d.name),
+          }))}
         />
       </FilterPopover>
     </div>

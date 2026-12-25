@@ -11,6 +11,7 @@ import VisitDetailModal from "../../components/flow/VisitDetailModal";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
 import "../../styles/flow.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // OPD/GHM-aligned stage labels — same vocabulary as the OPD pages.
 const STAGE_LABEL = {
@@ -604,7 +605,7 @@ export default function FlowCoordinatorPage() {
                           marginBottom: 3,
                         }}
                       >
-                        <span style={{ fontWeight: 700 }}>{d.name}</span>
+                        <span style={{ fontWeight: 700 }}>{doctorLabel(d.name)}</span>
                         <span style={{ color: colour }}>
                           {d.assigned} patients today · {note}
                         </span>

@@ -23,6 +23,7 @@ import { readCreditNote } from "./creditNotes.js";
 import { httpError } from "./transaction.js";
 
 import { BILL_CONSULTANT_SQL } from "./billConsultant.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 const RUPEES = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -591,7 +592,8 @@ function infoHtml(view) {
     field("Age/Gender", ageSexText(bill, patient)),
     field("UHID", uhidOf(patient)),
   ];
-  if (hasValue(view.consultant)) left.push(field("Consult Name", view.consultant, true));
+  if (hasValue(view.consultant))
+    left.push(field("Consult Name", doctorLabel(view.consultant), true));
   if (hasValue(patient?.address)) left.push(field("Address", patient.address));
   const right = [
     field(credit ? "Credit Note No" : "Bill No", bill.bill_no || "Not issued yet", true),

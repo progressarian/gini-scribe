@@ -12,6 +12,7 @@ import {
   FOLLOW_UP_WITHIN_DAYS,
   RECENT_FOLLOW_UP,
 } from "../../../shared/billingVocab";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 function Option({ label, hint, checked, onChange }) {
   return (
@@ -205,9 +206,12 @@ export default function ItemDialog({
     () => ({ id: item.tax_code_id, label: `${item.tax_code ?? "Tax code"} (inactive)` }),
   );
   const consultants = withCurrent(
-    (choices?.consultants ?? []).map((d) => ({ id: d.id, label: d.name })),
+    (choices?.consultants ?? []).map((d) => ({ id: d.id, label: doctorLabel(d.name) })),
     item?.doctor_id,
-    () => ({ id: item.doctor_id, label: `${item.doctor_name ?? "Doctor"} (inactive)` }),
+    () => ({
+      id: item.doctor_id,
+      label: `${doctorLabel(item.doctor_name) ?? "Doctor"} (inactive)`,
+    }),
   );
 
   const choice = ({ id, label }) => ({ value: String(id), label });

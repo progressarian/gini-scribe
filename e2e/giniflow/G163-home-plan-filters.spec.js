@@ -118,7 +118,7 @@ test.describe
     await gotoReady(
       page,
       "/giniflow/station/lab/collection?view=home",
-      () => page.getByRole("table", { name: "Home collections" }),
+      () => page.getByRole("region", { name: "Home collections" }),
       { timeout: 30000 },
     );
     const sameDay = page.getByRole("switch", { name: "Include same-day pending" });
@@ -129,7 +129,7 @@ test.describe
     await expect(page.getByText(`P4 HomeSame ${tag}`)).toBeVisible();
 
     await page.getByLabel(/Search home collections/).fill(`HomeLater ${tag}`);
-    const row = page.locator("tr", { hasText: `P4 HomeLater ${tag}` });
+    const row = page.getByRole("listitem").filter({ hasText: `P4 HomeLater ${tag}` });
     await expect(row).toBeVisible();
     await expect(row.locator(".hp-collect-on")).toContainText(/^Collect \w{3}, \d{1,2} \w{3}/);
     await expect(sameDay).toBeDisabled();

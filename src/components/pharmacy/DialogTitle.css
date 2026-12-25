@@ -1,0 +1,9 @@
+.dlg-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.dlg-title .bill-dialog__title {
+  margin: 0;
+}

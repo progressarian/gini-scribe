@@ -2,7 +2,8 @@
    The prototype is the design spec; every Gini Flow screen reads these and
    defines no colours of its own. Scoped to .gf so nothing here can reach
    Scribe's own styles. */
-.gf {
+.gf,
+.gf-tokens {
   --bg: #f4f6f9;
   --white: #fff;
   --ink: #0f172a;

@@ -456,6 +456,13 @@ const NAV_ITEMS = [
     show: () => true,
   },
   {
+    path: "/billing/patient-sheet",
+    group: "billing",
+    label: "📋 OPD master sheet",
+    cap: C["/billing/patient-sheet"],
+    show: () => true,
+  },
+  {
     path: "/billing/cghs-register",
     group: "billing",
     label: "🧾 CGHS register",

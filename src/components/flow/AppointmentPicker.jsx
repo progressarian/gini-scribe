@@ -12,6 +12,7 @@ import { useFlowAppointments } from "../../queries/hooks/useFlow";
 import { classifyAppointment } from "../../lib/flowAppointmentType";
 import BlockedBadge from "../ui/BlockedBadge";
 import { usePatientBlockStatus } from "../../queries/hooks/usePatientBlocks";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 // Appointment statuses that mean the visit is over. `no_show` is deliberately
 // absent: the Sheets sync defaults rows to no_show until the patient is marked
@@ -169,7 +170,9 @@ export default function AppointmentPicker({ date, selectedAppointmentId, onPick,
                   <BlockedBadge block={blocks[a.patient_id]} size="sm" />
                 </div>
                 <div className="ap-meta">
-                  {[a.file_no, ageSexOf(a), a.doctor_name].filter(Boolean).join(" · ") || "—"}
+                  {[a.file_no, ageSexOf(a), doctorLabel(a.doctor_name)]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                 </div>
               </div>
               <div className="ap-right">

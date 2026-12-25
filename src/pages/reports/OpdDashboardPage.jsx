@@ -37,6 +37,7 @@ import "../billing/billingUi.css";
 import "../billing/billingReports.css";
 import "../billing/billingDashboard.css";
 import "./opdDashboard.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const GROUPS = [
   { value: "", label: "Auto" },
@@ -194,10 +195,10 @@ export default function OpdDashboardPage() {
                 <button
                   type="button"
                   className="opd-chip"
-                  aria-label={`Remove ${name}`}
+                  aria-label={`Remove ${doctorLabel(name)}`}
                   onClick={() => update({ doctor: filters.doctors.filter((d) => d !== name) })}
                 >
-                  {name} <X size={12} aria-hidden="true" />
+                  {doctorLabel(name)} <X size={12} aria-hidden="true" />
                 </button>
               </li>
             ))}

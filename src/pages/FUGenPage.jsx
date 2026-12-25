@@ -9,6 +9,7 @@ import useReportsStore from "../stores/reportsStore";
 import useUiStore from "../stores/uiStore";
 import AudioInput from "../components/AudioInput.jsx";
 import { fixConMedicines } from "../medmatch.js";
+import TextArea from "../components/ui/TextArea.jsx";
 
 export default function FUGenPage() {
   const navigate = useNavigate();
@@ -1356,7 +1357,7 @@ export default function FUGenPage() {
                 setConTranscript((cur ? cur + "\n" : "") + t);
               }}
             />
-            <textarea
+            <TextArea
               value={conTranscript || ""}
               onChange={(e) => setConTranscript(e.target.value)}
               placeholder={

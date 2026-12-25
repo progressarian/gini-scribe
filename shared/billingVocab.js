@@ -56,6 +56,15 @@ export const UPI_MONEY_COLUMNS = UPI_APPS.map((app) => ({
 }));
 export const UPI_MONEY_KEYS = UPI_MONEY_COLUMNS.map((column) => column.key);
 export const UPI_APP_UNKNOWN = "UPI (app not recorded)";
+export const MONEY_COLUMNS = [
+  { key: "cash", label: "Cash" },
+  { key: "card", label: "Swipe" },
+  ...UPI_MONEY_COLUMNS,
+  { key: "upi_unknown", label: UPI_APP_UNKNOWN },
+  { key: "neft", label: "NEFT / CHEQUE" },
+  { key: HEALTHRAY_MODE, label: "Paid in HealthRay (mode not recorded)" },
+  { key: PREPAID_MODE, label: PREPAID_LABEL },
+];
 
 export function upiAppText(app) {
   return UPI_APP_LABEL[app] ?? null;

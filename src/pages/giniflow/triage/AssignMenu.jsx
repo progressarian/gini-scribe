@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CATEGORY_META, consultStarted } from "../../../../shared/giniflowStatus";
 import { useConsultFee } from "../../../queries/hooks/useGiniflowTriage";
 import { consultFeeText } from "../../../lib/consultFeeText";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 // The coordinator's one dialog: which column this patient belongs in, and who
 // is going to work them. Both in one place because they are one decision — the
@@ -269,8 +270,8 @@ export default function AssignMenu({ card, staff, saving, onClose, onSave, onRes
 
           {consultLocked && (
             <p className="dlg-note">
-              {card.assignment.doctorName || "The consultant"} has started the consult, so the
-              consultant can't be changed now.
+              {doctorLabel(card.assignment.doctorName) || "The consultant"} has started the consult,
+              so the consultant can't be changed now.
             </p>
           )}
           {changingDoctor && (

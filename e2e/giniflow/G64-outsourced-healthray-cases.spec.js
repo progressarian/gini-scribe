@@ -66,6 +66,16 @@ test.describe.serial("G64 outsourced HealthRay cases are sent out and listed", (
     await items.updateItem(ids.hba1c, { is_outsourced: true }, admin, db);
     visits.today = await extraVisit(ids, "CaseOut");
     visits.old = await extraVisit(ids, "CaseOld");
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [visits.today.visit],
+    );
+    await query(
+      `INSERT INTO giniflow_visit_events (visit_id, status, actor_role)
+       VALUES ($1, 'checked_in', 'reception')`,
+      [visits.old.visit],
+    );
     cases.outside = await labCase(visits.today, [ids.hba1cName]);
     cases.inHouse = await labCase(visits.today, [ids.looseName]);
     cases.hrOutsource = await labCase(visits.old, [`External panel ${tag}`], {
@@ -207,11 +217,10 @@ test.describe.serial("G64 outsourced HealthRay cases are sent out and listed", (
     await expect(page).toHaveURL(/view=outside/);
     const panel = page.getByRole("region", { name: "Outside reports pending" });
     await panel.getByLabel("Search outside reports").fill(tag);
-    const table = panel.getByRole("table", { name: "Outside reports pending" });
-    await expect(table.getByRole("row").filter({ hasText: `CaseOld ${tag}` })).toContainText(
+    await expect(panel.getByRole("listitem").filter({ hasText: `CaseOld ${tag}` })).toContainText(
       "2 days",
     );
-    await expect(table.getByRole("row").filter({ hasText: `CaseOut ${tag}` })).toContainText(
+    await expect(panel.getByRole("listitem").filter({ hasText: `CaseOut ${tag}` })).toContainText(
       "Sent to outside lab",
     );
 

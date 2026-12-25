@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import LabPlanField from "../../giniflow/LabPlanField.jsx";
 import { labPlanProblem } from "../../../../shared/followUp.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const PRESETS = [
   { label: "Tomorrow", days: 1 },
@@ -116,7 +117,7 @@ const ChangeFollowUpModal = memo(function ChangeFollowUpModal({
         </div>
         <div className="mf">
           <label className="ml">Notes (optional)</label>
-          <textarea
+          <TextArea
             className="mta"
             style={{ minHeight: 55 }}
             placeholder="e.g. Repeat labs before visit..."

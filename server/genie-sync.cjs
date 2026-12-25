@@ -1,4 +1,4 @@
-const { createClient } = require('@supabase/supabase-js');
+const { createClient } = require("@supabase/supabase-js");
 
 let genieDb = null;
 let giniDb = null;
@@ -24,9 +24,9 @@ function getGiniDb() {
 function getChatDbs() {
   const dbs = [];
   const genie = getGenieDb();
-  if (genie) dbs.push({ name: 'genie', db: genie });
+  if (genie) dbs.push({ name: "genie", db: genie });
   const gini = getGiniDb();
-  if (gini) dbs.push({ name: 'gini', db: gini });
+  if (gini) dbs.push({ name: "gini", db: gini });
   return dbs;
 }
 
@@ -41,13 +41,22 @@ function dbForConversation(conv) {
 }
 
 const TRANSIENT_PG_CODES = new Set([
-  '08000', '08003', '08006', '08001', '08004', // connection errors
-  '57P01', '57P02', '57P03', // admin shutdown / crash
-  '53300', '53400', // too many connections
-  '40001', '40P01', // serialization / deadlock
+  "08000",
+  "08003",
+  "08006",
+  "08001",
+  "08004", // connection errors
+  "57P01",
+  "57P02",
+  "57P03", // admin shutdown / crash
+  "53300",
+  "53400", // too many connections
+  "40001",
+  "40P01", // serialization / deadlock
 ]);
 const TRANSIENT_HTTP_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
-const TRANSIENT_MSG_RE = /(fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network|timeout)/i;
+const TRANSIENT_MSG_RE =
+  /(fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network|timeout)/i;
 
 function isTransientError(err) {
   if (!err) return false;
@@ -61,16 +70,18 @@ function isTransientError(err) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function withRetry(fn, { label = 'op', attempts = 3, baseMs = 400 } = {}) {
+async function withRetry(fn, { label = "op", attempts = 3, baseMs = 400 } = {}) {
   let lastErr = null;
   for (let i = 0; i < attempts; i++) {
     try {
       const result = await fn();
       // Supabase style: { data, error } — treat transient error field as retryable
-      if (result && typeof result === 'object' && 'error' in result && result.error) {
+      if (result && typeof result === "object" && "error" in result && result.error) {
         if (i < attempts - 1 && isTransientError(result.error)) {
           const delay = baseMs * Math.pow(3, i);
-          console.warn(`[Genie Sync][retry] ${label} attempt ${i + 1} failed (${result.error.message || result.error.code || 'transient'}), retrying in ${delay}ms`);
+          console.warn(
+            `[Genie Sync][retry] ${label} attempt ${i + 1} failed (${result.error.message || result.error.code || "transient"}), retrying in ${delay}ms`,
+          );
           await sleep(delay);
           lastErr = result.error;
           continue;
@@ -81,7 +92,9 @@ async function withRetry(fn, { label = 'op', attempts = 3, baseMs = 400 } = {}) 
       lastErr = err;
       if (i < attempts - 1 && isTransientError(err)) {
         const delay = baseMs * Math.pow(3, i);
-        console.warn(`[Genie Sync][retry] ${label} attempt ${i + 1} threw (${err.message}), retrying in ${delay}ms`);
+        console.warn(
+          `[Genie Sync][retry] ${label} attempt ${i + 1} threw (${err.message}), retrying in ${delay}ms`,
+        );
         await sleep(delay);
         continue;
       }
@@ -104,35 +117,41 @@ function deriveScheduledTime(timing, frequency) {
     const isPm = /^p/.test(ampm[3]);
     if (h === 12) h = isPm ? 12 : 0;
     else if (isPm) h += 12;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
   const hhmm = t.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  if (hhmm) return `${String(parseInt(hhmm[1], 10)).padStart(2, '0')}:${hhmm[2]}`;
+  if (hhmm) return `${String(parseInt(hhmm[1], 10)).padStart(2, "0")}:${hhmm[2]}`;
 
   const before = /\bbefore\b/.test(t);
-  const after  = /\bafter\b/.test(t);
+  const after = /\bafter\b/.test(t);
   const adjust = (h, m) => {
     if (before) m -= 30;
     else if (after) m += 30;
-    if (m < 0) { h -= 1; m += 60; }
-    if (m >= 60) { h += 1; m -= 60; }
+    if (m < 0) {
+      h -= 1;
+      m += 60;
+    }
+    if (m >= 60) {
+      h += 1;
+      m -= 60;
+    }
     h = (h + 24) % 24;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   };
-  if (/breakfast/.test(t))                       return adjust(8, 0);
-  if (/lunch/.test(t))                           return adjust(13, 0);
-  if (/dinner|supper/.test(t))                   return adjust(20, 0);
-  if (/bedtime|at bed|before bed|h\.?s\.?\b/.test(t)) return '22:00';
-  if (/morning|am\b/.test(t))                    return '08:00';
-  if (/noon|afternoon/.test(t))                  return '13:00';
-  if (/evening/.test(t))                         return '18:00';
-  if (/night/.test(t))                           return '21:00';
-  if (/empty\s*stomach|fasting/.test(t))         return '07:00';
+  if (/breakfast/.test(t)) return adjust(8, 0);
+  if (/lunch/.test(t)) return adjust(13, 0);
+  if (/dinner|supper/.test(t)) return adjust(20, 0);
+  if (/bedtime|at bed|before bed|h\.?s\.?\b/.test(t)) return "22:00";
+  if (/morning|am\b/.test(t)) return "08:00";
+  if (/noon|afternoon/.test(t)) return "13:00";
+  if (/evening/.test(t)) return "18:00";
+  if (/night/.test(t)) return "21:00";
+  if (/empty\s*stomach|fasting/.test(t)) return "07:00";
 
   if (!t && frequency) {
     const f = String(frequency).toLowerCase();
-    if (/\bod\b|once\s*daily|once a day/.test(f)) return '08:00';
-    if (/\bhs\b|at night|bedtime/.test(f))         return '22:00';
+    if (/\bod\b|once\s*daily|once a day/.test(f)) return "08:00";
+    if (/\bhs\b|at night|bedtime/.test(f)) return "22:00";
   }
   return null;
 }
@@ -140,14 +159,14 @@ function deriveScheduledTime(timing, frequency) {
 /**
  * Sync a full visit from GiniScribe to MyHealth Genie
  * Call this after every prescription save in Scribe
- * 
+ *
  * @param {object} visit - The full visit/prescription data from Scribe
  * @param {object} patient - The patient record from Scribe
  * @param {object} doctor - The doctor who wrote the prescription
  */
 async function syncVisitToGenie(visit, patient, doctor) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
 
   const giniPatientId = String(patient.id || patient.patient_id);
   const errors = [];
@@ -158,7 +177,11 @@ async function syncVisitToGenie(visit, patient, doctor) {
     try {
       const result = await withRetry(() => db.rpc(name, params), { label: name });
       if (result?.error) {
-        errors.push({ step: meta.step || name, ...meta.extra, error: result.error.message || String(result.error) });
+        errors.push({
+          step: meta.step || name,
+          ...meta.extra,
+          error: result.error.message || String(result.error),
+        });
         return { data: null, error: result.error };
       }
       return result;
@@ -170,30 +193,67 @@ async function syncVisitToGenie(visit, patient, doctor) {
 
   try {
     // 1. Link/update patient profile
-    const { data: mhgId } = await callRpc('gini_link_patient', {
-      p_gini_id: giniPatientId,
-      p_name: patient.name || patient.patient_name,
-      p_phone: patient.phone ?? patient.mobile ?? null,
-      p_dob: patient.dob || patient.date_of_birth || null,
-      p_sex: patient.sex || patient.gender || null,
-      p_blood_group: patient.blood_group || null,
-      p_uhid: patient.uhid || patient.file_no || null,
-    }, { step: 'link_patient' });
+    const { data: mhgId } = await callRpc(
+      "gini_link_patient",
+      {
+        p_gini_id: giniPatientId,
+        p_name: patient.name || patient.patient_name,
+        p_phone: patient.phone ?? patient.mobile ?? null,
+        p_dob: patient.dob || patient.date_of_birth || null,
+        p_sex: patient.sex || patient.gender || null,
+        p_blood_group: patient.blood_group || null,
+        p_uhid: patient.uhid || patient.file_no || null,
+      },
+      { step: "link_patient" },
+    );
 
     // 2. Sync care team (hospital + doctor + MO)
     const careTeam = [
-      { role: 'hospital', name: 'Gini Advanced Care Hospital', phone: process.env.HOSPITAL_PHONE || null, speciality: null, org: 'Gini Advanced Care Hospital', primary: true, sourceId: 'gini-hospital' },
-      { role: 'doctor', name: doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name, phone: doctor?.phone || null, speciality: doctor?.speciality || visit.speciality || null, org: 'Gini Advanced Care Hospital', primary: true, sourceId: `gini-doc-${doctor?.id || 'primary'}` },
+      {
+        role: "hospital",
+        name: "Gini Advanced Care Hospital",
+        phone: process.env.HOSPITAL_PHONE || null,
+        speciality: null,
+        org: "Gini Advanced Care Hospital",
+        primary: true,
+        sourceId: "gini-hospital",
+      },
+      {
+        role: "doctor",
+        name: doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name,
+        phone: doctor?.phone || null,
+        speciality: doctor?.speciality || visit.speciality || null,
+        org: "Gini Advanced Care Hospital",
+        primary: true,
+        sourceId: `gini-doc-${doctor?.id || "primary"}`,
+      },
     ];
     if (visit.mo_name || patient.coordinator) {
-      careTeam.push({ role: 'coordinator', name: visit.mo_name || patient.coordinator, phone: visit.mo_phone || null, speciality: 'Medical Officer', org: 'Gini Advanced Care Hospital', primary: false, sourceId: `gini-mo-${visit.mo_id || 'primary'}` });
+      careTeam.push({
+        role: "coordinator",
+        name: visit.mo_name || patient.coordinator,
+        phone: visit.mo_phone || null,
+        speciality: "Medical Officer",
+        org: "Gini Advanced Care Hospital",
+        primary: false,
+        sourceId: `gini-mo-${visit.mo_id || "primary"}`,
+      });
     }
     for (const ct of careTeam) {
-      await callRpc('gini_sync_care_team', {
-        p_gini_patient_id: giniPatientId, p_source_id: ct.sourceId, p_role: ct.role,
-        p_name: ct.name, p_phone: ct.phone, p_speciality: ct.speciality,
-        p_organization: ct.org, p_is_primary: ct.primary,
-      }, { step: 'care_team', extra: { name: ct.name } });
+      await callRpc(
+        "gini_sync_care_team",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: ct.sourceId,
+          p_role: ct.role,
+          p_name: ct.name,
+          p_phone: ct.phone,
+          p_speciality: ct.speciality,
+          p_organization: ct.org,
+          p_is_primary: ct.primary,
+        },
+        { step: "care_team", extra: { name: ct.name } },
+      );
     }
 
     // 3. Sync medications — flow the rich Scribe fields the v9 patient app
@@ -201,28 +261,34 @@ async function syncVisitToGenie(visit, patient, doctor) {
     const meds = visit.medications || visit.medicines || visit.prescription || [];
     for (let i = 0; i < meds.length; i++) {
       const med = meds[i];
-      await callRpc('gini_sync_medication', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `${visit.id || visit.visit_id || visit.consultation_id}-med-${i}`,
-        p_name: med.name || med.medicine_name || med.drug_name,
-        p_dose: med.dose || med.dosage || null,
-        p_frequency: med.frequency || null,
-        p_timing: med.timing || med.schedule || null,
-        p_duration: med.duration || null,
-        p_instructions: med.instructions || med.notes || null,
-        p_is_active: med.is_active !== false,
-        p_type: med.drug_class || med.med_group || med.route || null,
-        p_brand: med.pharmacy_match || med.brand || null,
-        p_scheduled_time: med.scheduled_time || deriveScheduledTime(med.timing || med.schedule, med.frequency),
-        p_start_date: med.started_date || med.start_date || visit.visit_date || null,
-        p_expiry_date: med.expiry_date || null,
-        p_for_conditions: med.for_diagnosis || med.for_conditions || null,
-        // Meds attached to a fresh visit payload are by definition the latest
-        // prescription — bucket them as 'current' unless scribe already
-        // stamped a value (e.g. older rows being replayed).
-        p_visit_status: med.visit_status || 'current',
-        p_days_of_week: Array.isArray(med.days_of_week) && med.days_of_week.length ? med.days_of_week : null,
-      }, { step: 'medication', extra: { name: med.name } });
+      await callRpc(
+        "gini_sync_medication",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `${visit.id || visit.visit_id || visit.consultation_id}-med-${i}`,
+          p_name: med.name || med.medicine_name || med.drug_name,
+          p_dose: med.dose || med.dosage || null,
+          p_frequency: med.frequency || null,
+          p_timing: med.timing || med.schedule || null,
+          p_duration: med.duration || null,
+          p_instructions: med.instructions || med.notes || null,
+          p_is_active: med.is_active !== false,
+          p_type: med.drug_class || med.med_group || med.route || null,
+          p_brand: med.pharmacy_match || med.brand || null,
+          p_scheduled_time:
+            med.scheduled_time || deriveScheduledTime(med.timing || med.schedule, med.frequency),
+          p_start_date: med.started_date || med.start_date || visit.visit_date || null,
+          p_expiry_date: med.expiry_date || null,
+          p_for_conditions: med.for_diagnosis || med.for_conditions || null,
+          // Meds attached to a fresh visit payload are by definition the latest
+          // prescription — bucket them as 'current' unless scribe already
+          // stamped a value (e.g. older rows being replayed).
+          p_visit_status: med.visit_status || "current",
+          p_days_of_week:
+            Array.isArray(med.days_of_week) && med.days_of_week.length ? med.days_of_week : null,
+        },
+        { step: "medication", extra: { name: med.name } },
+      );
     }
 
     // 4. Sync lab results — include lab_name (panel/provider) so the v9
@@ -230,116 +296,144 @@ async function syncVisitToGenie(visit, patient, doctor) {
     const labs = visit.lab_results || visit.labs || visit.investigations || [];
     for (let i = 0; i < labs.length; i++) {
       const lab = labs[i];
-      await callRpc('gini_sync_lab', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `${visit.id || visit.visit_id || visit.consultation_id}-lab-${i}`,
-        p_test_name: lab.test_name || lab.name || lab.test,
-        p_value: parseFloat(lab.value) || 0,
-        p_unit: lab.unit || null,
-        p_reference_range: lab.reference_range || lab.normal_range || lab.ref_range || lab.ref || null,
-        p_status: lab.status || lab.flag || (lab.is_abnormal ? 'abnormal' : 'normal'),
-        p_test_date: lab.test_date || visit.visit_date || new Date().toISOString().split('T')[0],
-        p_lab_name: lab.lab_name || lab.panel_name || lab.lab || null,
-      }, { step: 'lab', extra: { name: lab.test_name } });
+      await callRpc(
+        "gini_sync_lab",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `${visit.id || visit.visit_id || visit.consultation_id}-lab-${i}`,
+          p_test_name: lab.test_name || lab.name || lab.test,
+          p_value: parseFloat(lab.value) || 0,
+          p_unit: lab.unit || null,
+          p_reference_range:
+            lab.reference_range || lab.normal_range || lab.ref_range || lab.ref || null,
+          p_status: lab.status || lab.flag || (lab.is_abnormal ? "abnormal" : "normal"),
+          p_test_date: lab.test_date || visit.visit_date || new Date().toISOString().split("T")[0],
+          p_lab_name: lab.lab_name || lab.panel_name || lab.lab || null,
+        },
+        { step: "lab", extra: { name: lab.test_name } },
+      );
     }
 
     // 5. Sync diagnoses/conditions
-    const diagnoses = visit.diagnoses || visit.conditions || visit.diagnosis_list || visit.mo_data?.diagnoses || [];
+    const diagnoses =
+      visit.diagnoses || visit.conditions || visit.diagnosis_list || visit.mo_data?.diagnoses || [];
     for (let i = 0; i < diagnoses.length; i++) {
       const dx = diagnoses[i];
-      const dxName = typeof dx === 'string' ? dx : (dx.name || dx.diagnosis || dx.label);
-      await callRpc('gini_sync_condition', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `gini-dx-${dxName?.toLowerCase().replace(/\s+/g,'-')}`,
-        p_name: dxName,
-        p_status: dx.status || 'active',
-        p_diagnosed_date: dx.diagnosed_date || null,
-        p_notes: dx.notes || null,
-      }, { step: 'condition', extra: { name: dxName } });
+      const dxName = typeof dx === "string" ? dx : dx.name || dx.diagnosis || dx.label;
+      await callRpc(
+        "gini_sync_condition",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `gini-dx-${dxName?.toLowerCase().replace(/\s+/g, "-")}`,
+          p_name: dxName,
+          p_status: dx.status || "active",
+          p_diagnosed_date: dx.diagnosed_date || null,
+          p_notes: dx.notes || null,
+        },
+        { step: "condition", extra: { name: dxName } },
+      );
     }
 
     // 6. Sync goals if present
     const goals = visit.goals || visit.targets || [];
     for (let i = 0; i < goals.length; i++) {
       const g = goals[i];
-      await callRpc('gini_sync_goal', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `gini-goal-${(g.biomarker || g.marker)?.toLowerCase().replace(/\s+/g,'-') || i}`,
-        p_biomarker: g.biomarker || g.test_name || g.marker,
-        p_current_value: String(g.current_value || g.current),
-        p_target_value: String(g.target_value || g.target),
-        p_target_date: g.target_date || null,
-        p_status: 'active',
-      }, { step: 'goal', extra: { name: g.biomarker || g.marker } });
+      await callRpc(
+        "gini_sync_goal",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `gini-goal-${(g.biomarker || g.marker)?.toLowerCase().replace(/\s+/g, "-") || i}`,
+          p_biomarker: g.biomarker || g.test_name || g.marker,
+          p_current_value: String(g.current_value || g.current),
+          p_target_value: String(g.target_value || g.target),
+          p_target_date: g.target_date || null,
+          p_status: "active",
+        },
+        { step: "goal", extra: { name: g.biomarker || g.marker } },
+      );
     }
 
     if (visit.follow_up_date || visit.next_appointment) {
-      await callRpc('gini_sync_appointment', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `gini-appt-${visit.id || visit.visit_id || visit.consultation_id}`,
-        p_appointment_date: visit.follow_up_date || visit.next_appointment,
-        p_doctor_name: doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name || null,
-        p_notes: visit.follow_up_instructions || null,
-        p_status: 'scheduled',
-        p_appointment_time: visit.follow_up_time || visit.next_appointment_time || visit.time_slot || null,
-        p_purpose: visit.follow_up_purpose || visit.visit_type || visit.purpose || null,
-      }, { step: 'appointment' });
-
+      await callRpc(
+        "gini_sync_appointment",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `gini-appt-${visit.id || visit.visit_id || visit.consultation_id}`,
+          p_appointment_date: visit.follow_up_date || visit.next_appointment,
+          p_doctor_name:
+            doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name || null,
+          p_notes: visit.follow_up_instructions || null,
+          p_status: "scheduled",
+          p_appointment_time:
+            visit.follow_up_time || visit.next_appointment_time || visit.time_slot || null,
+          p_purpose: visit.follow_up_purpose || visit.visit_type || visit.purpose || null,
+        },
+        { step: "appointment" },
+      );
     }
 
     // 8. Add timeline event
-    await callRpc('gini_sync_timeline', {
-      p_gini_patient_id: giniPatientId,
-      p_source_id: `gini-visit-${visit.id || visit.visit_id || visit.consultation_id}`,
-      p_title: `Visit: ${doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name || 'Gini Hospital'} — ${meds.length} medications`,
-      p_event_date: visit.visit_date || new Date().toISOString().split('T')[0],
-      p_icon: '\u{1F3E5}',
-    }, { step: 'timeline' });
+    await callRpc(
+      "gini_sync_timeline",
+      {
+        p_gini_patient_id: giniPatientId,
+        p_source_id: `gini-visit-${visit.id || visit.visit_id || visit.consultation_id}`,
+        p_title: `Visit: ${doctor?.name || doctor?.con_name || visit.doctor_name || visit.con_name || "Gini Hospital"} — ${meds.length} medications`,
+        p_event_date: visit.visit_date || new Date().toISOString().split("T")[0],
+        p_icon: "\u{1F3E5}",
+      },
+      { step: "timeline" },
+    );
 
     // 9. Sync doctor-recorded vitals
     if (visit.vitals) {
       const v = visit.vitals;
-      await callRpc('gini_sync_vitals', {
-        p_gini_patient_id: giniPatientId,
-        p_source_id: `gini-vitals-${visit.id || visit.visit_id || visit.consultation_id}`,
-        p_recorded_at: visit.visit_date || new Date().toISOString(),
-        p_bp_sys: parseFloat(v.bp_sys) || null,
-        p_bp_dia: parseFloat(v.bp_dia) || null,
-        p_pulse: parseFloat(v.pulse) || null,
-        p_spo2: parseFloat(v.spo2) || null,
-        p_weight: parseFloat(v.weight) || null,
-        p_height: parseFloat(v.height) || null,
-        p_temp: parseFloat(v.temp) || null,
-        p_rbs: parseFloat(v.rbs) || null,
-        p_meal_type: v.meal_type || null,
-        p_source: 'doctor',
-      }, { step: 'vitals' });
+      await callRpc(
+        "gini_sync_vitals",
+        {
+          p_gini_patient_id: giniPatientId,
+          p_source_id: `gini-vitals-${visit.id || visit.visit_id || visit.consultation_id}`,
+          p_recorded_at: visit.visit_date || new Date().toISOString(),
+          p_bp_sys: parseFloat(v.bp_sys) || null,
+          p_bp_dia: parseFloat(v.bp_dia) || null,
+          p_pulse: parseFloat(v.pulse) || null,
+          p_spo2: parseFloat(v.spo2) || null,
+          p_weight: parseFloat(v.weight) || null,
+          p_height: parseFloat(v.height) || null,
+          p_temp: parseFloat(v.temp) || null,
+          p_rbs: parseFloat(v.rbs) || null,
+          p_meal_type: v.meal_type || null,
+          p_source: "doctor",
+        },
+        { step: "vitals" },
+      );
     }
 
-    console.log(`[Genie Sync] Patient ${giniPatientId}: ${meds.length} meds, ${labs.length} labs, ${diagnoses.length} conditions. Errors: ${errors.length}`);
+    console.log(
+      `[Genie Sync] Patient ${giniPatientId}: ${meds.length} meds, ${labs.length} labs, ${diagnoses.length} conditions. Errors: ${errors.length}`,
+    );
 
     return { synced: true, errors, mhgPatientId: mhgId };
-
   } catch (e) {
-    console.error('[Genie Sync] Fatal:', e.message);
+    console.error("[Genie Sync] Fatal:", e.message);
     return { synced: false, reason: e.message, errors };
   }
 }
 
 async function syncPatientToGenie(patient) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
   if (!patient || patient.id == null) {
-    return { synced: false, reason: 'Missing patient.id' };
+    return { synced: false, reason: "Missing patient.id" };
   }
 
   const giniId = String(patient.id);
   try {
     const result = await withRetry(
       () =>
-        db.rpc('gini_link_patient', {
+        db.rpc("gini_link_patient", {
           p_gini_id: giniId,
-          p_name: patient.name || patient.patient_name || 'Patient',
+          p_name: patient.name || patient.patient_name || "Patient",
           p_phone: patient.phone ?? patient.mobile ?? null,
           p_dob: patient.dob || patient.date_of_birth || null,
           p_sex: patient.sex || patient.gender || null,
@@ -349,20 +443,20 @@ async function syncPatientToGenie(patient) {
       { label: `syncPatient(${giniId})` },
     );
     if (result?.error) {
-      console.error('[Genie Sync Patient] Error:', result.error.message || result.error);
+      console.error("[Genie Sync Patient] Error:", result.error.message || result.error);
       return { synced: false, reason: result.error.message || String(result.error) };
     }
     return { synced: true, mhgPatientId: result?.data || null };
   } catch (err) {
-    console.error('[Genie Sync Patient] Exception:', err.message || err);
+    console.error("[Genie Sync Patient] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err) };
   }
 }
 
 async function syncDiagnosesToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -391,11 +485,11 @@ async function syncDiagnosesToGenie(scribePatientId, localDb) {
       try {
         const result = await withRetry(
           () =>
-            db.rpc('gini_sync_condition', {
+            db.rpc("gini_sync_condition", {
               p_gini_patient_id: giniPatientId,
-              p_source_id: `gini-dx-${String(dxName).toLowerCase().replace(/\s+/g, '-')}`,
+              p_source_id: `gini-dx-${String(dxName).toLowerCase().replace(/\s+/g, "-")}`,
               p_name: dxName,
-              p_status: dx.status || 'active',
+              p_status: dx.status || "active",
               p_diagnosed_date: diagDate,
               p_notes: dx.notes || null,
             }),
@@ -413,15 +507,15 @@ async function syncDiagnosesToGenie(scribePatientId, localDb) {
 
     return { synced: true, pushed, total: rows.length, errors };
   } catch (err) {
-    console.error('[Genie Sync Diagnoses] Exception:', err.message || err);
+    console.error("[Genie Sync Diagnoses] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
 
 async function syncMedicationsToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -444,7 +538,7 @@ async function syncMedicationsToGenie(scribePatientId, localDb) {
       try {
         const result = await withRetry(
           () =>
-            db.rpc('gini_sync_medication', {
+            db.rpc("gini_sync_medication", {
               p_gini_patient_id: giniPatientId,
               p_source_id: `gini-med-${med.id}`,
               p_name: med.name,
@@ -480,13 +574,13 @@ async function syncMedicationsToGenie(scribePatientId, localDb) {
 
     return { synced: true, pushed, total: rows.length, errors };
   } catch (err) {
-    console.error('[Genie Sync Medications] Exception:', err.message || err);
+    console.error("[Genie Sync Medications] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
 
 async function deleteGenieMedication(scribePatientId, genieMedId, localDb) {
-  if (!genieMedId) return { deleted: false, reason: 'Missing genie medication id' };
+  if (!genieMedId) return { deleted: false, reason: "Missing genie medication id" };
   const db = getGenieDb();
 
   let mirrorDeleted = 0;
@@ -500,40 +594,36 @@ async function deleteGenieMedication(scribePatientId, genieMedId, localDb) {
       );
       mirrorDeleted = r.rows.length;
     } catch (err) {
-      console.warn('[Genie Delete Med] Mirror delete failed:', err.message || err);
+      console.warn("[Genie Delete Med] Mirror delete failed:", err.message || err);
     }
   }
 
   if (!db) {
-    return { deleted: mirrorDeleted > 0, mirrorDeleted, reason: 'No Genie credentials' };
+    return { deleted: mirrorDeleted > 0, mirrorDeleted, reason: "No Genie credentials" };
   }
 
   try {
-    const { data, error } = await db
-      .from('medications')
-      .delete()
-      .eq('id', genieMedId)
-      .select('id');
+    const { data, error } = await db.from("medications").delete().eq("id", genieMedId).select("id");
     if (error) {
-      console.error('[Genie Delete Med] Error:', error.message);
+      console.error("[Genie Delete Med] Error:", error.message);
       return { deleted: mirrorDeleted > 0, mirrorDeleted, reason: error.message };
     }
     return { deleted: true, mirrorDeleted, genieDeleted: data?.length || 0 };
   } catch (err) {
-    console.error('[Genie Delete Med] Exception:', err.message || err);
+    console.error("[Genie Delete Med] Exception:", err.message || err);
     return { deleted: mirrorDeleted > 0, mirrorDeleted, reason: err.message || String(err) };
   }
 }
 
 async function updateGenieMedication(scribePatientId, genieMedId, fields, localDb) {
-  if (!genieMedId) return { updated: false, reason: 'Missing genie medication id' };
-  const allowed = ['dose', 'frequency', 'timing', 'instructions', 'is_active'];
+  if (!genieMedId) return { updated: false, reason: "Missing genie medication id" };
+  const allowed = ["dose", "frequency", "timing", "instructions", "is_active"];
   const payload = {};
   for (const k of allowed) {
     if (fields && fields[k] !== undefined) payload[k] = fields[k];
   }
   if (Object.keys(payload).length === 0) {
-    return { updated: false, reason: 'No updatable fields' };
+    return { updated: false, reason: "No updatable fields" };
   }
 
   let mirrorUpdated = 0;
@@ -549,43 +639,43 @@ async function updateGenieMedication(scribePatientId, genieMedId, fields, localD
       vals.push(scribePatientId, String(genieMedId));
       const r = await localDb.query(
         `UPDATE patient_medications_genie
-            SET ${sets.join(', ')}, synced_at = NOW()
+            SET ${sets.join(", ")}, synced_at = NOW()
           WHERE patient_id = $${i++} AND (genie_id = $${i} OR id::text = $${i})
           RETURNING id`,
         vals,
       );
       mirrorUpdated = r.rows.length;
     } catch (err) {
-      console.warn('[Genie Update Med] Mirror update failed:', err.message || err);
+      console.warn("[Genie Update Med] Mirror update failed:", err.message || err);
     }
   }
 
   const db = getGenieDb();
   if (!db) {
-    return { updated: mirrorUpdated > 0, mirrorUpdated, reason: 'No Genie credentials' };
+    return { updated: mirrorUpdated > 0, mirrorUpdated, reason: "No Genie credentials" };
   }
 
   try {
     const { data, error } = await db
-      .from('medications')
+      .from("medications")
       .update(payload)
-      .eq('id', genieMedId)
-      .select('id');
+      .eq("id", genieMedId)
+      .select("id");
     if (error) {
-      console.error('[Genie Update Med] Error:', error.message);
+      console.error("[Genie Update Med] Error:", error.message);
       return { updated: mirrorUpdated > 0, mirrorUpdated, reason: error.message };
     }
     return { updated: true, mirrorUpdated, genieUpdated: data?.length || 0 };
   } catch (err) {
-    console.error('[Genie Update Med] Exception:', err.message || err);
+    console.error("[Genie Update Med] Exception:", err.message || err);
     return { updated: mirrorUpdated > 0, mirrorUpdated, reason: err.message || String(err) };
   }
 }
 
 async function syncLabsToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -610,15 +700,15 @@ async function syncLabsToGenie(scribePatientId, localDb) {
       try {
         const result = await withRetry(
           () =>
-            db.rpc('gini_sync_lab', {
+            db.rpc("gini_sync_lab", {
               p_gini_patient_id: giniPatientId,
               p_source_id: `gini-lab-${lab.id}`,
               p_test_name: lab.test_name,
               p_value: value,
               p_unit: lab.unit || null,
               p_reference_range: lab.ref_range || null,
-              p_status: lab.flag || 'normal',
-              p_test_date: lab.test_date || new Date().toISOString().split('T')[0],
+              p_status: lab.flag || "normal",
+              p_test_date: lab.test_date || new Date().toISOString().split("T")[0],
               p_lab_name: lab.panel_name || null,
             }),
           { label: `gini_sync_lab(${lab.test_name})` },
@@ -635,7 +725,7 @@ async function syncLabsToGenie(scribePatientId, localDb) {
 
     return { synced: true, pushed, total: rows.length, errors };
   } catch (err) {
-    console.error('[Genie Sync Labs] Exception:', err.message || err);
+    console.error("[Genie Sync Labs] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
@@ -643,22 +733,19 @@ async function syncLabsToGenie(scribePatientId, localDb) {
 async function signStorageUrl(storagePath, expiresIn = 60 * 60 * 24 * 30) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
-  const bucket = 'patient-files';
+  const bucket = "patient-files";
   if (!url || !key || !storagePath) return null;
   try {
-    const resp = await fetch(
-      `${url}/storage/v1/object/sign/${bucket}/${storagePath}`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expiresIn }),
-      },
-    );
+    const resp = await fetch(`${url}/storage/v1/object/sign/${bucket}/${storagePath}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ expiresIn }),
+    });
     if (!resp.ok) return null;
     const data = await resp.json();
     const signed = data.signedURL || data.signedUrl || null;
     if (!signed) return null;
-    return signed.startsWith('http') ? signed : `${url}/storage/v1${signed}`;
+    return signed.startsWith("http") ? signed : `${url}/storage/v1${signed}`;
   } catch {
     return null;
   }
@@ -666,8 +753,8 @@ async function signStorageUrl(storagePath, expiresIn = 60 * 60 * 24 * 30) {
 
 async function syncDocumentsToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -690,15 +777,14 @@ async function syncDocumentsToGenie(scribePatientId, localDb) {
       const fileUrl = signed || doc.file_url || null;
       let extractedPayload = doc.extracted_data || null;
       if (doc.extracted_text) {
-        const base = extractedPayload && typeof extractedPayload === 'object'
-          ? extractedPayload
-          : {};
+        const base =
+          extractedPayload && typeof extractedPayload === "object" ? extractedPayload : {};
         extractedPayload = { ...base, raw_text: String(doc.extracted_text) };
       }
       try {
         const result = await withRetry(
           () =>
-            db.rpc('gini_sync_document', {
+            db.rpc("gini_sync_document", {
               p_gini_patient_id: giniPatientId,
               p_source_id: `gini-doc-${doc.id}`,
               p_doc_type: doc.doc_type,
@@ -722,15 +808,15 @@ async function syncDocumentsToGenie(scribePatientId, localDb) {
 
     return { synced: true, pushed, total: rows.length, errors };
   } catch (err) {
-    console.error('[Genie Sync Documents] Exception:', err.message || err);
+    console.error("[Genie Sync Documents] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
 
 async function syncAppointmentToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -758,13 +844,13 @@ async function syncAppointmentToGenie(scribePatientId, localDb) {
     try {
       const result = await withRetry(
         () =>
-          db.rpc('gini_sync_appointment', {
+          db.rpc("gini_sync_appointment", {
             p_gini_patient_id: giniPatientId,
             p_source_id: `gini-appt-${appt.id}`,
             p_appointment_date: appt.appointment_date,
             p_doctor_name: appt.doctor_name || null,
             p_notes: appt.notes || null,
-            p_status: appt.status || 'scheduled',
+            p_status: appt.status || "scheduled",
             p_appointment_time: appt.time_slot || null,
             p_purpose: appt.visit_type || null,
             // Mirror pre-visit symptoms so the Genie home form shows
@@ -792,15 +878,15 @@ async function syncAppointmentToGenie(scribePatientId, localDb) {
     }
     return { synced: true, pushed, total: rows.length, errors };
   } catch (err) {
-    console.error('[Genie Sync Appointment] Exception:', err.message || err);
+    console.error("[Genie Sync Appointment] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
 
 async function syncCareTeamToGenie(scribePatientId, localDb) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!scribePatientId) return { synced: false, reason: 'Missing patient id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!scribePatientId) return { synced: false, reason: "Missing patient id" };
 
   const giniPatientId = String(scribePatientId);
   const errors = [];
@@ -821,14 +907,14 @@ async function syncCareTeamToGenie(scribePatientId, localDb) {
     try {
       const result = await withRetry(
         () =>
-          db.rpc('gini_sync_care_team', {
+          db.rpc("gini_sync_care_team", {
             p_gini_patient_id: giniPatientId,
-            p_source_id: 'gini-doc-primary',
-            p_role: 'doctor',
+            p_source_id: "gini-doc-primary",
+            p_role: "doctor",
             p_name: doctorName,
             p_phone: null,
             p_speciality: null,
-            p_organization: 'Gini Advanced Care Hospital',
+            p_organization: "Gini Advanced Care Hospital",
             p_is_primary: true,
           }),
         { label: `gini_sync_care_team(${doctorName})` },
@@ -843,21 +929,21 @@ async function syncCareTeamToGenie(scribePatientId, localDb) {
     }
     return { synced: true, pushed, total: 1, errors };
   } catch (err) {
-    console.error('[Genie Sync CareTeam] Exception:', err.message || err);
+    console.error("[Genie Sync CareTeam] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err), errors };
   }
 }
 
 async function syncVitalsRowToGenie(scribePatientId, vitalsRow) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
   if (!scribePatientId || !vitalsRow || vitalsRow.id == null) {
-    return { synced: false, reason: 'Missing patient id or vitals row' };
+    return { synced: false, reason: "Missing patient id or vitals row" };
   }
   try {
     const result = await withRetry(
       () =>
-        db.rpc('gini_sync_vitals', {
+        db.rpc("gini_sync_vitals", {
           p_gini_patient_id: String(scribePatientId),
           p_source_id: `gini-vitals-${vitalsRow.id}`,
           p_recorded_at: vitalsRow.recorded_at || new Date().toISOString(),
@@ -870,7 +956,7 @@ async function syncVitalsRowToGenie(scribePatientId, vitalsRow) {
           p_temp: vitalsRow.temp != null ? parseFloat(vitalsRow.temp) : null,
           p_rbs: vitalsRow.rbs != null ? parseFloat(vitalsRow.rbs) : null,
           p_meal_type: vitalsRow.meal_type || null,
-          p_source: 'doctor',
+          p_source: "doctor",
         }),
       { label: `gini_sync_vitals(${vitalsRow.id})` },
     );
@@ -879,23 +965,23 @@ async function syncVitalsRowToGenie(scribePatientId, vitalsRow) {
     }
     return { synced: true };
   } catch (err) {
-    console.error('[Genie Sync Vitals Row] Exception:', err.message || err);
+    console.error("[Genie Sync Vitals Row] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err) };
   }
 }
 
 async function updateGenieVitalsByGenieId(genieVitalsId, fields) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!genieVitalsId) return { synced: false, reason: 'Missing genie_id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!genieVitalsId) return { synced: false, reason: "Missing genie_id" };
   const payload = {};
   for (const [k, v] of Object.entries(fields || {})) {
-    if (v !== undefined && v !== null && v !== '') payload[k] = v;
+    if (v !== undefined && v !== null && v !== "") payload[k] = v;
   }
-  if (Object.keys(payload).length === 0) return { synced: false, reason: 'No fields to update' };
+  if (Object.keys(payload).length === 0) return { synced: false, reason: "No fields to update" };
   try {
     const result = await withRetry(
-      () => db.from('vitals').update(payload).eq('id', genieVitalsId),
+      () => db.from("vitals").update(payload).eq("id", genieVitalsId),
       { label: `genie_vitals_update(${genieVitalsId})` },
     );
     if (result?.error) {
@@ -903,23 +989,23 @@ async function updateGenieVitalsByGenieId(genieVitalsId, fields) {
     }
     return { synced: true };
   } catch (err) {
-    console.error('[Genie Sync Vitals Update] Exception:', err.message || err);
+    console.error("[Genie Sync Vitals Update] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err) };
   }
 }
 
 async function updateGenieLabByGenieId(genieLabId, fields) {
   const db = getGenieDb();
-  if (!db) return { synced: false, reason: 'No Genie credentials' };
-  if (!genieLabId) return { synced: false, reason: 'Missing genie_id' };
+  if (!db) return { synced: false, reason: "No Genie credentials" };
+  if (!genieLabId) return { synced: false, reason: "Missing genie_id" };
   const payload = {};
   for (const [k, v] of Object.entries(fields || {})) {
-    if (v !== undefined && v !== null && v !== '') payload[k] = v;
+    if (v !== undefined && v !== null && v !== "") payload[k] = v;
   }
-  if (Object.keys(payload).length === 0) return { synced: false, reason: 'No fields to update' };
+  if (Object.keys(payload).length === 0) return { synced: false, reason: "No fields to update" };
   try {
     const result = await withRetry(
-      () => db.from('lab_results').update(payload).eq('id', genieLabId),
+      () => db.from("lab_results").update(payload).eq("id", genieLabId),
       { label: `genie_lab_update(${genieLabId})` },
     );
     if (result?.error) {
@@ -927,30 +1013,49 @@ async function updateGenieLabByGenieId(genieLabId, fields) {
     }
     return { synced: true };
   } catch (err) {
-    console.error('[Genie Sync Lab Update] Exception:', err.message || err);
+    console.error("[Genie Sync Lab Update] Exception:", err.message || err);
     return { synced: false, reason: err.message || String(err) };
   }
 }
 
+async function deleteGenieOutputs({ resultIds = [], documentIds = [] } = {}) {
+  const db = getGenieDb();
+  if (!db) return { deleted: 0, reason: "No Genie credentials" };
+  const targets = [
+    ["lab_results", resultIds.map((id) => `gini-lab-${id}`)],
+    ["documents", documentIds.map((id) => `gini-doc-${id}`)],
+  ].filter(([, sourceIds]) => sourceIds.length);
+  let deleted = 0;
+  for (const [table, sourceIds] of targets) {
+    const result = await withRetry(
+      () => db.from(table).delete().in("source_id", sourceIds).select("id"),
+      { label: `genie_cancelled_${table}` },
+    );
+    if (result?.error) throw new Error(result.error.message || String(result.error));
+    deleted += result?.data?.length || 0;
+  }
+  return { deleted };
+}
+
 async function deletePatientFromGenie(giniPatientId) {
   const db = getGenieDb();
-  if (!db) return { deleted: false, reason: 'No Genie credentials' };
-  if (giniPatientId == null) return { deleted: false, reason: 'Missing gini_patient_id' };
+  if (!db) return { deleted: false, reason: "No Genie credentials" };
+  if (giniPatientId == null) return { deleted: false, reason: "Missing gini_patient_id" };
 
   const giniId = String(giniPatientId);
   try {
     const { data, error } = await db
-      .from('patients')
+      .from("patients")
       .delete()
-      .eq('gini_patient_id', giniId)
-      .select('id');
+      .eq("gini_patient_id", giniId)
+      .select("id");
     if (error) {
-      console.error('[Genie Delete Patient] Error:', error.message);
+      console.error("[Genie Delete Patient] Error:", error.message);
       return { deleted: false, reason: error.message };
     }
     return { deleted: (data?.length || 0) > 0, count: data?.length || 0 };
   } catch (err) {
-    console.error('[Genie Delete Patient] Exception:', err.message || err);
+    console.error("[Genie Delete Patient] Exception:", err.message || err);
     return { deleted: false, reason: err.message || String(err) };
   }
 }
@@ -958,28 +1063,31 @@ async function deletePatientFromGenie(giniPatientId) {
 async function sendAlertToGenie(giniPatientId, alertType, title, message, data = null) {
   const db = getGenieDb();
   if (!db) return null;
-  const { data: alertId, error } = await db.rpc('gini_send_alert', {
+  const { data: alertId, error } = await db.rpc("gini_send_alert", {
     p_gini_patient_id: String(giniPatientId),
-    p_direction: 'scribe_to_genie',
+    p_direction: "scribe_to_genie",
     p_alert_type: alertType,
     p_title: title,
     p_message: message,
     p_data: data,
-    p_created_by: 'doctor',
+    p_created_by: "doctor",
   });
-  if (error) console.error('[Genie Alert] Error:', error.message);
+  if (error) console.error("[Genie Alert] Error:", error.message);
   return alertId;
 }
 
 async function getAlertsFromGenie(giniPatientId = null) {
   const db = getGenieDb();
   if (!db) return [];
-  const { data, error } = await db.rpc('gini_get_alerts', {
+  const { data, error } = await db.rpc("gini_get_alerts", {
     p_gini_patient_id: giniPatientId,
-    p_direction: 'genie_to_scribe',
-    p_status: 'pending',
+    p_direction: "genie_to_scribe",
+    p_status: "pending",
   });
-  if (error) { console.error('[Genie Alerts] Error:', error.message); return []; }
+  if (error) {
+    console.error("[Genie Alerts] Error:", error.message);
+    return [];
+  }
   return data || [];
 }
 
@@ -991,26 +1099,29 @@ async function getMessagesFromGenie(giniPatientId = null, senderRole = null) {
   if (!db) return [];
 
   let query = db
-    .from('patient_messages')
-    .select('*')
-    .eq('direction', 'outbound')
-    .order('created_at', { ascending: false })
+    .from("patient_messages")
+    .select("*")
+    .eq("direction", "outbound")
+    .order("created_at", { ascending: false })
     .limit(200);
 
   if (giniPatientId) {
     const uuid = await resolveAnyToGenieUuid(giniPatientId);
     if (!uuid) return [];
-    query = query.eq('patient_id', uuid);
+    query = query.eq("patient_id", uuid);
   }
-  if (senderRole === 'doctor') {
-    query = query.or('sender_role.eq.doctor,sender_role.is.null');
+  if (senderRole === "doctor") {
+    query = query.or("sender_role.eq.doctor,sender_role.is.null");
   } else if (senderRole) {
     // Lab / reception: strict match on sender_role.
-    query = query.eq('sender_role', senderRole);
+    query = query.eq("sender_role", senderRole);
   }
 
   const { data, error } = await query;
-  if (error) { console.error('[Genie Messages] Error:', error.message); return []; }
+  if (error) {
+    console.error("[Genie Messages] Error:", error.message);
+    return [];
+  }
   return data || [];
 }
 
@@ -1020,28 +1131,26 @@ async function sendReplyToGenie(patientId, message, senderName, senderRole) {
 
   const uuid = await resolveAnyToGenieUuid(patientId);
   if (!uuid) {
-    console.error('[Genie Reply] No genie patient for id:', patientId);
+    console.error("[Genie Reply] No genie patient for id:", patientId);
     return null;
   }
   const payload = {
     patient_id: uuid,
-    direction: 'inbound',
+    direction: "inbound",
     message,
-    sender_name: senderName || 'Dr. Bhansali',
+    sender_name: senderName || "Dr. Bhansali",
     is_read: false,
   };
   if (senderRole) payload.sender_role = senderRole;
 
-  const { data, error } = await db
-    .from('patient_messages')
-    .insert(payload)
-    .select()
-    .single();
+  const { data, error } = await db.from("patient_messages").insert(payload).select().single();
 
-  if (error) { console.error('[Genie Reply] Error:', error.message); return null; }
+  if (error) {
+    console.error("[Genie Reply] Error:", error.message);
+    return null;
+  }
   return data;
 }
-
 
 async function getThreadFromGenie(
   patientId,
@@ -1057,18 +1166,20 @@ async function getThreadFromGenie(
   patientId = uuid;
 
   const applyRoleFilters = (q) => {
-    if (role === 'doctor') {
-      q = q.or('sender_role.eq.doctor,sender_role.is.null');
+    if (role === "doctor") {
+      q = q.or("sender_role.eq.doctor,sender_role.is.null");
       if (doctor) {
-        const safeDoctor = String(doctor).replace(/[%_,()]/g, '').trim();
+        const safeDoctor = String(doctor)
+          .replace(/[%_,()]/g, "")
+          .trim();
         if (safeDoctor) {
           q = q.or(
             `direction.eq.outbound,and(direction.eq.inbound,sender_name.ilike.%${safeDoctor}%)`,
           );
         }
       }
-    } else if (role === 'lab' || role === 'reception') {
-      q = q.eq('sender_role', role);
+    } else if (role === "lab" || role === "reception") {
+      q = q.eq("sender_role", role);
     }
     return q;
   };
@@ -1076,31 +1187,34 @@ async function getThreadFromGenie(
   // Without a limit we keep the legacy behaviour: full thread ascending.
   if (!limit) {
     let q = db
-      .from('patient_messages')
-      .select('*')
-      .eq('patient_id', String(patientId))
-      .order('created_at', { ascending: true });
+      .from("patient_messages")
+      .select("*")
+      .eq("patient_id", String(patientId))
+      .order("created_at", { ascending: true });
     q = applyRoleFilters(q);
 
     const { data, error } = await q;
-    if (error) { console.error('[Genie Thread] Error:', error.message); return []; }
+    if (error) {
+      console.error("[Genie Thread] Error:", error.message);
+      return [];
+    }
     return data || [];
   }
 
   // Paginated: fetch newest-first, cap at limit+1 to detect hasMore, cursor on created_at.
   let q = db
-    .from('patient_messages')
-    .select('*')
-    .eq('patient_id', String(patientId))
-    .order('created_at', { ascending: false })
+    .from("patient_messages")
+    .select("*")
+    .eq("patient_id", String(patientId))
+    .order("created_at", { ascending: false })
     .limit(limit + 1);
   q = applyRoleFilters(q);
 
-  if (before) q = q.lt('created_at', before);
+  if (before) q = q.lt("created_at", before);
 
   const { data, error } = await q;
   if (error) {
-    console.error('[Genie Thread Paginated] Error:', error.message);
+    console.error("[Genie Thread Paginated] Error:", error.message);
     return { data: [], nextCursor: null, hasMore: false };
   }
 
@@ -1124,11 +1238,14 @@ async function markMessageReadInGenie(messageId) {
   if (!db) return false;
 
   const { error } = await db
-    .from('patient_messages')
+    .from("patient_messages")
     .update({ is_read: true, read_at: new Date().toISOString() })
-    .eq('id', messageId);
+    .eq("id", messageId);
 
-  if (error) { console.error('[Genie MarkRead] Error:', error.message); return false; }
+  if (error) {
+    console.error("[Genie MarkRead] Error:", error.message);
+    return false;
+  }
   return true;
 }
 /**
@@ -1141,11 +1258,7 @@ async function resolveGeniePatientId(giniPatientId) {
   try {
     const { data, error } = await withRetry(
       () =>
-        db
-          .from("patients")
-          .select("id")
-          .eq("gini_patient_id", String(giniPatientId))
-          .maybeSingle(),
+        db.from("patients").select("id").eq("gini_patient_id", String(giniPatientId)).maybeSingle(),
       { label: `resolvePatient(${giniPatientId})` },
     );
 
@@ -1155,7 +1268,6 @@ async function resolveGeniePatientId(giniPatientId) {
     }
 
     return data?.id || null;
-
   } catch (err) {
     console.error("[Genie Resolve Patient] Exception:", err.message || err);
     return null;
@@ -1188,13 +1300,12 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
   };
 
   try {
-
     const genieUUID = await resolveGeniePatientId(scribePatientId);
 
     if (!genieUUID) {
       return {
         synced: false,
-        reason: "Genie patient not found"
+        reason: "Genie patient not found",
       };
     }
 
@@ -1212,66 +1323,75 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
       }
     };
 
-    const [vitals, activities, symptoms, meds, meals, medsMaster, conditions, labs] = await Promise.all([
-      safeFetch('vitals', () =>
-        db.from("vitals")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .or("source.is.null,source.not.in.(doctor,scribe)")
-          .order("recorded_date", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('activity_logs', () =>
-        db.from("activity_logs")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .order("log_date", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('symptom_logs', () =>
-        db.from("symptom_logs")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .order("log_date", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('medication_logs', () =>
-        db.from("medication_logs")
-          .select(`*, medications ( name, dose )`)
-          .eq("patient_id", genieUUID)
-          .order("log_date", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('meal_logs', () =>
-        db.from("meal_logs")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .order("log_date", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('medications', () =>
-        db.from("medications")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .order("created_at", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('conditions', () =>
-        db.from("conditions")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .order("created_at", { ascending: false })
-          .limit(2000),
-      ),
-      safeFetch('lab_results', () =>
-        db.from("lab_results")
-          .select("*")
-          .eq("patient_id", genieUUID)
-          .eq("source", "patient")
-          .order("test_date", { ascending: false })
-          .limit(2000),
-      ),
-    ]);
+    const [vitals, activities, symptoms, meds, meals, medsMaster, conditions, labs] =
+      await Promise.all([
+        safeFetch("vitals", () =>
+          db
+            .from("vitals")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .or("source.is.null,source.not.in.(doctor,scribe)")
+            .order("recorded_date", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("activity_logs", () =>
+          db
+            .from("activity_logs")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .order("log_date", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("symptom_logs", () =>
+          db
+            .from("symptom_logs")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .order("log_date", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("medication_logs", () =>
+          db
+            .from("medication_logs")
+            .select(`*, medications ( name, dose )`)
+            .eq("patient_id", genieUUID)
+            .order("log_date", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("meal_logs", () =>
+          db
+            .from("meal_logs")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .order("log_date", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("medications", () =>
+          db
+            .from("medications")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .order("created_at", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("conditions", () =>
+          db
+            .from("conditions")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .order("created_at", { ascending: false })
+            .limit(2000),
+        ),
+        safeFetch("lab_results", () =>
+          db
+            .from("lab_results")
+            .select("*")
+            .eq("patient_id", genieUUID)
+            .eq("source", "patient")
+            .order("test_date", { ascending: false })
+            .limit(2000),
+        ),
+      ]);
 
     const safeUpsert = async (bucket, sql, params) => {
       try {
@@ -1286,13 +1406,14 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
 
     let labsChangedRows = 0;
 
-
     // -------------------------
     // Vitals UPSERT
     // -------------------------
 
     for (const v of vitals) {
-      await safeUpsert('vitals', `
+      await safeUpsert(
+        "vitals",
+        `
         INSERT INTO patient_vitals_log (
           patient_id, genie_id, recorded_date, reading_time,
           bp_systolic, bp_diastolic, rbs, meal_type,
@@ -1316,23 +1437,37 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           muscle_mass   = EXCLUDED.muscle_mass,
           bmi           = EXCLUDED.bmi,
           waist         = EXCLUDED.waist
-      `, [
-        scribePatientId, v.id, v.recorded_date, v.reading_time,
-        v.bp_systolic, v.bp_diastolic, v.rbs, v.meal_type,
-        v.weight_kg, v.pulse, v.spo2, v.body_fat,
-        v.muscle_mass, v.bmi, v.waist, v.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          v.id,
+          v.recorded_date,
+          v.reading_time,
+          v.bp_systolic,
+          v.bp_diastolic,
+          v.rbs,
+          v.meal_type,
+          v.weight_kg,
+          v.pulse,
+          v.spo2,
+          v.body_fat,
+          v.muscle_mass,
+          v.bmi,
+          v.waist,
+          v.created_at,
+        ],
+      );
     }
 
     for (const lab of labs) {
       const value = lab.value != null ? parseFloat(lab.value) : null;
       if (!Number.isFinite(value)) continue;
       if (!lab.test_name) continue;
-      const flag =
-        lab.status === 'high' ? 'HIGH' :
-        lab.status === 'low' ? 'LOW' : null;
+      const flag = lab.status === "high" ? "HIGH" : lab.status === "low" ? "LOW" : null;
       const canonical = getCanonical(lab.test_name) || lab.test_name;
-      const labRes = await safeUpsert('labs', `
+      const labRes = await safeUpsert(
+        "labs",
+        `
         INSERT INTO lab_results (
           patient_id, genie_id, test_date, test_name, canonical_name,
           result, unit, ref_range, flag, panel_name,
@@ -1355,20 +1490,22 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
            OR lab_results.unit      IS DISTINCT FROM EXCLUDED.unit
            OR lab_results.flag      IS DISTINCT FROM EXCLUDED.flag
            OR lab_results.test_name IS DISTINCT FROM EXCLUDED.test_name
-      `, [
-        scribePatientId,
-        lab.id,
-        lab.test_date || null,
-        lab.test_name,
-        canonical,
-        value,
-        lab.unit || null,
-        lab.reference_range || null,
-        flag,
-        lab.lab_name || null,
-        'patient_app',
-        lab.created_at || new Date().toISOString(),
-      ]);
+      `,
+        [
+          scribePatientId,
+          lab.id,
+          lab.test_date || null,
+          lab.test_name,
+          canonical,
+          value,
+          lab.unit || null,
+          lab.reference_range || null,
+          flag,
+          lab.lab_name || null,
+          "patient_app",
+          lab.created_at || new Date().toISOString(),
+        ],
+      );
       labsChangedRows += labRes?.rowCount || 0;
     }
 
@@ -1390,17 +1527,18 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           [scribePatientId],
         );
       } catch (err) {
-        console.error('[Genie Sync][labs] summary invalidate failed:', err?.message || err);
+        console.error("[Genie Sync][labs] summary invalidate failed:", err?.message || err);
       }
     }
-
 
     // -------------------------
     // Activity UPSERT
     // -------------------------
 
     for (const a of activities) {
-      await safeUpsert('activities', `
+      await safeUpsert(
+        "activities",
+        `
         INSERT INTO patient_activity_log (
           patient_id, genie_id, activity_type,
           value, value2, context,
@@ -1419,11 +1557,21 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           mood_score       = EXCLUDED.mood_score,
           log_date         = EXCLUDED.log_date,
           log_time         = EXCLUDED.log_time
-      `, [
-        scribePatientId, a.id, a.activity_type, a.value, a.value2,
-        a.context, a.duration_minutes, a.mood_score,
-        a.log_date, a.log_time, a.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          a.id,
+          a.activity_type,
+          a.value,
+          a.value2,
+          a.context,
+          a.duration_minutes,
+          a.mood_score,
+          a.log_date,
+          a.log_time,
+          a.created_at,
+        ],
+      );
     }
 
     const bodyVitalsTimestamps = vitals
@@ -1432,11 +1580,14 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
       .filter((t) => !isNaN(t));
 
     for (const a of activities) {
-      if (a.activity_type !== 'Body' || !a.context) continue;
+      if (a.activity_type !== "Body" || !a.context) continue;
       let ctx;
-      try { ctx = typeof a.context === 'string' ? JSON.parse(a.context) : a.context; }
-      catch { continue; }
-      if (!ctx || typeof ctx !== 'object') continue;
+      try {
+        ctx = typeof a.context === "string" ? JSON.parse(a.context) : a.context;
+      } catch {
+        continue;
+      }
+      if (!ctx || typeof ctx !== "object") continue;
       const wt = ctx.weight_kg != null ? Number(ctx.weight_kg) : null;
       const bf = ctx.body_fat != null ? Number(ctx.body_fat) : null;
       const mm = ctx.muscle_mass != null ? Number(ctx.muscle_mass) : null;
@@ -1447,7 +1598,9 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
       // (new app bundles do the double-write; the direct row is richer).
       const aTs = new Date(a.created_at).getTime();
       if (!isNaN(aTs) && bodyVitalsTimestamps.some((t) => Math.abs(t - aTs) <= 60_000)) continue;
-      await safeUpsert('vitals', `
+      await safeUpsert(
+        "vitals",
+        `
         INSERT INTO patient_vitals_log (
           patient_id, genie_id, recorded_date, reading_time,
           weight_kg, body_fat, muscle_mass, bmi, waist, created_at
@@ -1461,19 +1614,26 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           muscle_mass = EXCLUDED.muscle_mass,
           bmi = EXCLUDED.bmi,
           waist = EXCLUDED.waist
-      `, [
-        scribePatientId,
-        `body-${a.id}`,
-        a.log_date,
-        a.log_time || null,
-        wt, bf, mm, bmi, waist,
-        a.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          `body-${a.id}`,
+          a.log_date,
+          a.log_time || null,
+          wt,
+          bf,
+          mm,
+          bmi,
+          waist,
+          a.created_at,
+        ],
+      );
     }
 
-
     for (const s of symptoms) {
-      await safeUpsert('symptoms', `
+      await safeUpsert(
+        "symptoms",
+        `
         INSERT INTO patient_symptom_log (
           patient_id, genie_id, symptom, severity,
           body_area, context, notes,
@@ -1492,16 +1652,27 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           follow_up_needed = EXCLUDED.follow_up_needed,
           log_date         = EXCLUDED.log_date,
           log_time         = EXCLUDED.log_time
-      `, [
-        scribePatientId, s.id, s.symptom, s.severity, s.body_area,
-        s.context, s.notes, s.follow_up_needed,
-        s.log_date, s.log_time, s.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          s.id,
+          s.symptom,
+          s.severity,
+          s.body_area,
+          s.context,
+          s.notes,
+          s.follow_up_needed,
+          s.log_date,
+          s.log_time,
+          s.created_at,
+        ],
+      );
     }
 
-
     for (const m of meds) {
-      await safeUpsert('medications', `
+      await safeUpsert(
+        "medications",
+        `
         INSERT INTO patient_med_log (
           patient_id, genie_id,
           medication_name,
@@ -1521,17 +1692,25 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           log_date        = EXCLUDED.log_date,
           dose_time       = EXCLUDED.dose_time,
           status          = EXCLUDED.status
-      `, [
-        scribePatientId, m.id,
-        m.medications?.name || null,
-        m.medications?.dose || null,
-        m.genie_medication_id,
-        m.log_date, m.dose_time, m.status, m.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          m.id,
+          m.medications?.name || null,
+          m.medications?.dose || null,
+          m.genie_medication_id,
+          m.log_date,
+          m.dose_time,
+          m.status,
+          m.created_at,
+        ],
+      );
     }
 
     for (const m of meals) {
-      await safeUpsert('meals', `
+      await safeUpsert(
+        "meals",
+        `
         INSERT INTO patient_meal_log (
           patient_id, genie_id,
           meal_type, description,
@@ -1550,18 +1729,31 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           carbs_g     = EXCLUDED.carbs_g,
           fat_g       = EXCLUDED.fat_g,
           log_date    = EXCLUDED.log_date
-      `, [
-        scribePatientId, m.id, m.meal_type, m.description,
-        m.calories, m.protein_g, m.carbs_g, m.fat_g,
-        m.log_date, m.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          m.id,
+          m.meal_type,
+          m.description,
+          m.calories,
+          m.protein_g,
+          m.carbs_g,
+          m.fat_g,
+          m.log_date,
+          m.created_at,
+        ],
+      );
     }
 
     for (const mm of medsMaster) {
       const forConds = Array.isArray(mm.for_conditions)
         ? mm.for_conditions
-        : (mm.for_conditions ? [String(mm.for_conditions)] : null);
-      await safeUpsert('medications_master', `
+        : mm.for_conditions
+          ? [String(mm.for_conditions)]
+          : null;
+      await safeUpsert(
+        "medications_master",
+        `
         INSERT INTO patient_medications_genie (
           patient_id, genie_id, name, dose, frequency,
           timing, instructions, is_active, for_conditions,
@@ -1580,18 +1772,22 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           for_conditions = EXCLUDED.for_conditions,
           source = EXCLUDED.source,
           synced_at = NOW()
-      `, [
-        scribePatientId, mm.id, mm.name, mm.dose,
-        mm.timing || mm.scheduled_time || null,
-        mm.timing || null,
-        mm.notes || null,
-        mm.is_active === undefined ? true : !!mm.is_active,
-        forConds,
-        mm.source || 'genie',
-        mm.created_at,
-      ]);
+      `,
+        [
+          scribePatientId,
+          mm.id,
+          mm.name,
+          mm.dose,
+          mm.timing || mm.scheduled_time || null,
+          mm.timing || null,
+          mm.notes || null,
+          mm.is_active === undefined ? true : !!mm.is_active,
+          forConds,
+          mm.source || "genie",
+          mm.created_at,
+        ],
+      );
     }
-
 
     for (const c of conditions) {
       let diagDate = null;
@@ -1599,7 +1795,9 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
         const yr = String(c.diagnosed_year);
         diagDate = /^\d{4}$/.test(yr) ? `${yr}-01-01` : yr;
       }
-      await safeUpsert('conditions', `
+      await safeUpsert(
+        "conditions",
+        `
         INSERT INTO patient_conditions_genie (
           patient_id, genie_id, name, status,
           diagnosed_date, notes, synced_at, created_at
@@ -1613,10 +1811,9 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
           diagnosed_date = EXCLUDED.diagnosed_date,
           notes = EXCLUDED.notes,
           synced_at = NOW()
-      `, [
-        scribePatientId, c.id, c.name, c.status,
-        diagDate, c.notes || null, c.created_at,
-      ]);
+      `,
+        [scribePatientId, c.id, c.name, c.status, diagDate, c.notes || null, c.created_at],
+      );
     }
 
     const counts = {
@@ -1631,7 +1828,9 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
     const totalFailures = Object.values(upsertFailures).reduce((a, b) => a + b, 0);
 
     if (fetchErrors.length > 0 || totalFailures > 0) {
-      console.warn(`[Genie Log Sync] Partial success for patient ${scribePatientId}: ${totalFailures} upsert failures, ${fetchErrors.length} fetch errors`);
+      console.warn(
+        `[Genie Log Sync] Partial success for patient ${scribePatientId}: ${totalFailures} upsert failures, ${fetchErrors.length} fetch errors`,
+      );
     }
 
     return {
@@ -1641,7 +1840,6 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
       fetchErrors,
       upsertFailures,
     };
-
   } catch (err) {
     console.error("[Genie Log Sync] Fatal:", err.message || err);
     return {
@@ -1654,14 +1852,14 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
 }
 
 async function ensureConversation({ patientId, kind, doctorId = null, doctorName = null } = {}) {
-  if (!patientId || !['doctor', 'lab', 'reception'].includes(kind)) {
-    throw new Error('ensureConversation: patientId + valid kind required');
+  if (!patientId || !["doctor", "lab", "reception"].includes(kind)) {
+    throw new Error("ensureConversation: patientId + valid kind required");
   }
   const sId = String(patientId).trim();
   const isUuid = UUID_RX.test(sId);
   const db = isUuid ? getGenieDb() : getGiniDb();
   if (!db) {
-    console.error('[conv ensure] no DB for patient', sId);
+    console.error("[conv ensure] no DB for patient", sId);
     return null;
   }
   let pid = sId;
@@ -1674,21 +1872,17 @@ async function ensureConversation({ patientId, kind, doctorId = null, doctorName
   const did = doctorId != null ? String(doctorId) : null;
 
   // 1. Try to read existing.
-  let q = db
-    .from('conversations')
-    .select('*')
-    .eq('patient_id', pid)
-    .eq('kind', kind);
-  q = did === null ? q.is('doctor_id', null) : q.eq('doctor_id', did);
+  let q = db.from("conversations").select("*").eq("patient_id", pid).eq("kind", kind);
+  q = did === null ? q.is("doctor_id", null) : q.eq("doctor_id", did);
 
   const { data: existing, error: readErr } = await q.maybeSingle();
-  if (readErr && readErr.code !== 'PGRST116') {
-    console.error('[conv ensure read]', readErr.message);
+  if (readErr && readErr.code !== "PGRST116") {
+    console.error("[conv ensure read]", readErr.message);
   }
   if (existing) {
     // Refresh doctor_name if we now have one and it changed.
     if (doctorName && existing.doctor_name !== doctorName) {
-      await db.from('conversations').update({ doctor_name: doctorName }).eq('id', existing.id);
+      await db.from("conversations").update({ doctor_name: doctorName }).eq("id", existing.id);
       existing.doctor_name = doctorName;
     }
     return existing;
@@ -1696,7 +1890,7 @@ async function ensureConversation({ patientId, kind, doctorId = null, doctorName
 
   // 2. Insert; rely on the unique constraints to handle races.
   const { data: inserted, error: insErr } = await db
-    .from('conversations')
+    .from("conversations")
     .insert({ patient_id: pid, kind, doctor_id: did, doctor_name: doctorName })
     .select()
     .single();
@@ -1704,12 +1898,12 @@ async function ensureConversation({ patientId, kind, doctorId = null, doctorName
   if (!insErr && inserted) return inserted;
 
   // Race: someone else inserted first. Read again.
-  let q2 = db.from('conversations').select('*').eq('patient_id', pid).eq('kind', kind);
-  q2 = did === null ? q2.is('doctor_id', null) : q2.eq('doctor_id', did);
+  let q2 = db.from("conversations").select("*").eq("patient_id", pid).eq("kind", kind);
+  q2 = did === null ? q2.is("doctor_id", null) : q2.eq("doctor_id", did);
   const { data: after } = await q2.maybeSingle();
   if (after) return after;
 
-  console.error('[conv ensure insert]', insErr?.message);
+  console.error("[conv ensure insert]", insErr?.message);
   return null;
 }
 async function attachPatientDetails(db, rows) {
@@ -1717,10 +1911,13 @@ async function attachPatientDetails(db, rows) {
   const ids = [...new Set(rows.map((r) => r.patient_id).filter(Boolean))];
   if (ids.length === 0) return rows;
   const { data, error } = await db
-    .from('patients')
-    .select('id,name,phone,gini_patient_id')
-    .in('id', ids);
-  if (error) { console.error('[conv attachPatients]', error.message); return rows; }
+    .from("patients")
+    .select("id,name,phone,gini_patient_id")
+    .in("id", ids);
+  if (error) {
+    console.error("[conv attachPatients]", error.message);
+    return rows;
+  }
   const map = new Map((data || []).map((p) => [String(p.id), p]));
   return rows.map((r) => ({ ...r, patient: map.get(String(r.patient_id)) || null }));
 }
@@ -1729,18 +1926,21 @@ async function listConversationsForDoctor(doctorId) {
   const db = getGenieDb();
   if (!db || !doctorId) return [];
   const { data, error } = await db
-    .from('conversations')
-    .select('*')
-    .eq('kind', 'doctor')
-    .eq('doctor_id', String(doctorId))
-    .order('last_message_at', { ascending: false, nullsFirst: false })
+    .from("conversations")
+    .select("*")
+    .eq("kind", "doctor")
+    .eq("doctor_id", String(doctorId))
+    .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(500);
-  if (error) { console.error('[conv listForDoctor]', error.message); return []; }
+  if (error) {
+    console.error("[conv listForDoctor]", error.message);
+    return [];
+  }
   return attachPatientDetails(db, data || []);
 }
 
 async function listConversationsForTeam(kind) {
-  if (!['lab', 'reception'].includes(kind)) return [];
+  if (!["lab", "reception"].includes(kind)) return [];
   const dbs = getChatDbs();
   if (!dbs.length) return [];
 
@@ -1748,10 +1948,10 @@ async function listConversationsForTeam(kind) {
     dbs.map(async ({ name, db }) => {
       try {
         const { data, error } = await db
-          .from('conversations')
-          .select('*')
-          .eq('kind', kind)
-          .order('last_message_at', { ascending: false, nullsFirst: false })
+          .from("conversations")
+          .select("*")
+          .eq("kind", kind)
+          .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(500);
         if (error) {
           console.error(`[conv listForTeam:${name}]`, error.message);
@@ -1767,7 +1967,7 @@ async function listConversationsForTeam(kind) {
   );
 
   const merged = [].concat(...results);
-  const dedupeKey = (c) => `${c.patient_id || ''}::${c.kind || ''}::${c.doctor_id || ''}`;
+  const dedupeKey = (c) => `${c.patient_id || ""}::${c.kind || ""}::${c.doctor_id || ""}`;
   const winners = new Map();
   for (const c of merged) {
     const k = dedupeKey(c);
@@ -1782,12 +1982,12 @@ async function listConversationsForTeam(kind) {
       winners.set(k, c);
     } else if (candidateHasActivity && existingHasActivity) {
       // Both active: keep the more-recent one.
-      if ((c.last_message_at || '') > (existing.last_message_at || '')) {
+      if ((c.last_message_at || "") > (existing.last_message_at || "")) {
         winners.set(k, c);
       }
     } else if (!candidateHasActivity && !existingHasActivity) {
       // Neither active: keep the newer created_at.
-      if ((c.created_at || '') > (existing.created_at || '')) {
+      if ((c.created_at || "") > (existing.created_at || "")) {
         winners.set(k, c);
       }
     }
@@ -1795,8 +1995,8 @@ async function listConversationsForTeam(kind) {
   }
   const deduped = [...winners.values()];
   deduped.sort((a, b) => {
-    const at = a.last_message_at || '';
-    const bt = b.last_message_at || '';
+    const at = a.last_message_at || "";
+    const bt = b.last_message_at || "";
     if (!at && !bt) return 0;
     if (!at) return 1;
     if (!bt) return -1;
@@ -1808,19 +2008,26 @@ async function listConversationsForTeam(kind) {
 async function searchGeniePatients(query, { limit = 20 } = {}) {
   const db = getGenieDb();
   if (!db) return [];
-  const q = String(query || '').trim();
-  let builder = db.from('patients').select('id,name,phone,gini_patient_id').order('name').limit(limit);
+  const q = String(query || "").trim();
+  let builder = db
+    .from("patients")
+    .select("id,name,phone,gini_patient_id")
+    .order("name")
+    .limit(limit);
   if (q) {
-    const safe = q.replace(/[%,()]/g, ' ');
+    const safe = q.replace(/[%,()]/g, " ");
     builder = builder.or(`name.ilike.%${safe}%,phone.ilike.%${safe}%`);
   }
   const { data, error } = await builder;
-  if (error) { console.error('[patients search]', error.message); return []; }
+  if (error) {
+    console.error("[patients search]", error.message);
+    return [];
+  }
   return data || [];
 }
 
 async function listConversationsForPatient(patientId) {
-  if (patientId == null || patientId === '') return [];
+  if (patientId == null || patientId === "") return [];
   const dbs = getChatDbs();
   if (!dbs.length) return [];
 
@@ -1837,10 +2044,10 @@ async function listConversationsForPatient(patientId) {
     dbs.map(async ({ name, db }) => {
       try {
         const { data, error } = await db
-          .from('conversations')
-          .select('*')
-          .in('patient_id', ids)
-          .order('kind', { ascending: true });
+          .from("conversations")
+          .select("*")
+          .in("patient_id", ids)
+          .order("kind", { ascending: true });
         if (error) {
           console.error(`[conv listForPatient:${name}]`, error.message);
           return [];
@@ -1854,17 +2061,21 @@ async function listConversationsForPatient(patientId) {
   );
 
   const merged = [].concat(...results);
-  const key = (c) => `${c.patient_id || ''}::${c.kind || ''}::${c.doctor_id || ''}`;
+  const key = (c) => `${c.patient_id || ""}::${c.kind || ""}::${c.doctor_id || ""}`;
   const winners = new Map();
   for (const c of merged) {
     const k = key(c);
     const ex = winners.get(k);
-    if (!ex) { winners.set(k, c); continue; }
+    if (!ex) {
+      winners.set(k, c);
+      continue;
+    }
     const exAct = !!ex.last_message_at;
     const cAct = !!c.last_message_at;
     if (cAct && !exAct) winners.set(k, c);
-    else if (cAct && exAct && (c.last_message_at || '') > (ex.last_message_at || '')) winners.set(k, c);
-    else if (!cAct && !exAct && (c.created_at || '') > (ex.created_at || '')) winners.set(k, c);
+    else if (cAct && exAct && (c.last_message_at || "") > (ex.last_message_at || ""))
+      winners.set(k, c);
+    else if (!cAct && !exAct && (c.created_at || "") > (ex.created_at || "")) winners.set(k, c);
   }
   return [...winners.values()];
 }
@@ -1876,9 +2087,9 @@ async function getConversationById(conversationId) {
   for (const { name, db } of dbs) {
     try {
       const { data, error } = await db
-        .from('conversations')
-        .select('*')
-        .eq('id', conversationId)
+        .from("conversations")
+        .select("*")
+        .eq("id", conversationId)
         .maybeSingle();
       if (error) {
         console.error(`[conv getById:${name}]`, error.message);
@@ -1899,17 +2110,17 @@ async function getConversationMessages(conversationId, { limit = 30, before = nu
   if (!db) return { data: [], nextCursor: null, hasMore: false };
 
   let q = db
-    .from('patient_messages')
-    .select('*')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: false })
+    .from("patient_messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
     .limit(limit + 1);
 
-  if (before) q = q.lt('created_at', before);
+  if (before) q = q.lt("created_at", before);
 
   const { data, error } = await q;
   if (error) {
-    console.error('[conv getMessages]', error.message);
+    console.error("[conv getMessages]", error.message);
     return { data: [], nextCursor: null, hasMore: false };
   }
 
@@ -1928,7 +2139,7 @@ async function sendMessageToConversation({
   conversationId,
   message,
   senderName,
-  direction = 'inbound',
+  direction = "inbound",
   senderRole = null,
   attachmentPath = null,
   attachmentMime = null,
@@ -1938,25 +2149,25 @@ async function sendMessageToConversation({
   teamOnly = false,
 } = {}) {
   if (!conversationId) {
-    console.error('[conv sendMessage] missing conversationId');
+    console.error("[conv sendMessage] missing conversationId");
     return null;
   }
   // Either text body or attachment must be present.
-  const hasText = typeof message === 'string' && message.trim().length > 0;
+  const hasText = typeof message === "string" && message.trim().length > 0;
   if (!hasText && !attachmentPath) {
-    console.error('[conv sendMessage] no text and no attachment');
+    console.error("[conv sendMessage] no text and no attachment");
     return null;
   }
 
   const conv = await getConversationById(conversationId);
   if (!conv) {
-    console.error('[conv sendMessage] conversation not found in any DB:', conversationId);
+    console.error("[conv sendMessage] conversation not found in any DB:", conversationId);
     return null;
   }
   // Insert into the same DB the conversation lives in so the FK resolves.
   const db = dbForConversation(conv);
   if (!db) {
-    console.error('[conv sendMessage] no DB resolved for conv source:', conv._source);
+    console.error("[conv sendMessage] no DB resolved for conv source:", conv._source);
     return null;
   }
 
@@ -1965,30 +2176,26 @@ async function sendMessageToConversation({
     conversation_id: conversationId,
     direction,
     message: hasText ? message : null,
-    sender_name: senderName || (direction === 'inbound' ? 'Team' : 'Patient'),
+    sender_name: senderName || (direction === "inbound" ? "Team" : "Patient"),
     sender_role: senderRole || conv.kind,
     is_read: false,
     attachment_path: attachmentPath || null,
     attachment_mime: attachmentMime || null,
     attachment_name: attachmentName || null,
-    message_type: messageType || 'chat',
+    message_type: messageType || "chat",
     side_effect_id: sideEffectId || null,
     team_only: !!teamOnly,
   };
 
   for (let i = 0; i < 10; i++) {
-    const { data, error } = await db
-      .from('patient_messages')
-      .insert(payload)
-      .select()
-      .single();
+    const { data, error } = await db.from("patient_messages").insert(payload).select().single();
     if (!error && data) return data;
-    const msg = error?.message || '';
-    const code = error?.code || '';
-    const details = error?.details || '';
-    const hint = error?.hint || '';
+    const msg = error?.message || "";
+    const code = error?.code || "";
+    const details = error?.details || "";
+    const hint = error?.hint || "";
     // PGRST204 — schema cache: missing column.
-    if (code === 'PGRST204') {
+    if (code === "PGRST204") {
       const m = msg.match(/'([^']+)' column/i) || msg.match(/column "([^"]+)"/i);
       const missing = m ? m[1] : null;
       if (missing && missing in payload) {
@@ -1998,20 +2205,19 @@ async function sendMessageToConversation({
         continue;
       }
     }
-    if (code === '23502') {
-      const m = msg.match(/column "([^"]+)" of relation/i)
-        || details.match(/column "([^"]+)"/i);
+    if (code === "23502") {
+      const m = msg.match(/column "([^"]+)" of relation/i) || details.match(/column "([^"]+)"/i);
       const col = m ? m[1] : null;
-      if (col && (col in payload) && payload[col] == null) {
-        payload = { ...payload, [col]: '' };
+      if (col && col in payload && payload[col] == null) {
+        payload = { ...payload, [col]: "" };
         console.warn(`[conv sendMessage] NOT NULL on "${col}" — defaulting to '' and retrying`);
         continue;
       }
     }
-    console.error('[conv sendMessage]', code, msg, '|', details, '|', hint);
+    console.error("[conv sendMessage]", code, msg, "|", details, "|", hint);
     return null;
   }
-  console.error('[conv sendMessage] retry budget exhausted');
+  console.error("[conv sendMessage] retry budget exhausted");
   return null;
 }
 
@@ -2024,17 +2230,17 @@ async function uploadChatAttachment({
 } = {}) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
-  const bucket = 'patient-files';
-  if (!url || !key) return { error: 'Storage not configured' };
+  const bucket = "patient-files";
+  if (!url || !key) return { error: "Storage not configured" };
   if (!patientId || !conversationId || !base64 || !fileName) {
-    return { error: 'Missing required fields' };
+    return { error: "Missing required fields" };
   }
 
-  const buffer = Buffer.from(base64, 'base64');
+  const buffer = Buffer.from(base64, "base64");
   // 10 MB cap. Mirrors UploadReportModal.jsx and the documents.js path.
   const MAX_BYTES = 10 * 1024 * 1024;
   if (buffer.length > MAX_BYTES) {
-    return { error: 'File exceeds 10 MB limit' };
+    return { error: "File exceeds 10 MB limit" };
   }
 
   // Lazy-import the same sanitizer used by documents.js to keep paths ASCII-safe.
@@ -2043,39 +2249,39 @@ async function uploadChatAttachment({
   const path = `patients/${patientId}/chat/${conversationId}/${ts}_${safeName}`;
 
   const resp = await fetch(`${url}/storage/v1/object/${bucket}/${path}`, {
-    method: 'POST',
+    method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
       apikey: key,
-      'Content-Type': mediaType || 'application/octet-stream',
-      'x-upsert': 'true',
+      "Content-Type": mediaType || "application/octet-stream",
+      "x-upsert": "true",
     },
     body: buffer,
   });
   if (!resp.ok) {
     const body = await resp.text();
-    console.error('[chat upload]', resp.status, body);
+    console.error("[chat upload]", resp.status, body);
     return { error: `Upload failed (${resp.status}): ${body.slice(0, 200)}` };
   }
   try {
     const ack = await resp.json();
     if (ack?.Key && !ack.Key.endsWith(path)) {
-      console.warn('[chat upload] path mismatch — generated', path, 'stored', ack.Key);
+      console.warn("[chat upload] path mismatch — generated", path, "stored", ack.Key);
     }
   } catch {
     /* non-JSON body is fine */
   }
   try {
     const head = await fetch(`${url}/storage/v1/object/${bucket}/${path}`, {
-      method: 'HEAD',
+      method: "HEAD",
       headers: { Authorization: `Bearer ${key}`, apikey: key },
     });
     if (!head.ok) {
-      console.error('[chat upload verify]', head.status, 'path missing after upload', path);
+      console.error("[chat upload verify]", head.status, "path missing after upload", path);
       return { error: `Upload reported success but file not found (${head.status})` };
     }
   } catch (e) {
-    console.warn('[chat upload verify]', e.message);
+    console.warn("[chat upload verify]", e.message);
     /* non-fatal — verify failure shouldn't block the upload entirely */
   }
   return { path, mime: mediaType, name: fileName };
@@ -2083,20 +2289,20 @@ async function uploadChatAttachment({
 
 function sanitizeFilename(name) {
   if (!name) return `file_${Date.now()}`;
-  const lastDot = name.lastIndexOf('.');
+  const lastDot = name.lastIndexOf(".");
   const base = lastDot > 0 ? name.slice(0, lastDot) : name;
-  const ext = lastDot > 0 ? name.slice(lastDot + 1).toLowerCase() : '';
+  const ext = lastDot > 0 ? name.slice(lastDot + 1).toLowerCase() : "";
   const cleanBase = base
-    .normalize('NFKD')
-    .replace(/[–—]/g, '-')
-    .replace(/[‘’“”]/g, '')
-    .replace(/[^\x20-\x7E]/g, '')
-    .replace(/\s+/g, '_')
-    .replace(/[^\w.\-]/g, '_')
-    .replace(/_{2,}/g, '_')
-    .replace(/^[_.-]+|[_.-]+$/g, '')
+    .normalize("NFKD")
+    .replace(/[–—]/g, "-")
+    .replace(/[‘’“”]/g, "")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/\s+/g, "_")
+    .replace(/[^\w.\-]/g, "_")
+    .replace(/_{2,}/g, "_")
+    .replace(/^[_.-]+|[_.-]+$/g, "")
     .slice(0, 120);
-  const cleanExt = ext.replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const cleanExt = ext.replace(/[^a-z0-9]/g, "").slice(0, 8);
   const safeBase = cleanBase || `file_${Date.now()}`;
   return cleanExt ? `${safeBase}.${cleanExt}` : safeBase;
 }
@@ -2107,35 +2313,36 @@ async function signChatAttachmentUrl(storagePath, expiresIn = 300) {
 }
 
 async function markConversationRead({ conversationId, side } = {}) {
-  if (!conversationId || !['team', 'patient'].includes(side)) return false;
+  if (!conversationId || !["team", "patient"].includes(side)) return false;
   const conv = await getConversationById(conversationId);
   const db = dbForConversation(conv) || getGenieDb();
   if (!db) return false;
 
-  const targetDirection = side === 'team' ? 'outbound' : 'inbound';
-  const updateCols = side === 'team'
-    ? { team_unread_count: 0 }
-    : { patient_unread_count: 0 };
+  const targetDirection = side === "team" ? "outbound" : "inbound";
+  const updateCols = side === "team" ? { team_unread_count: 0 } : { patient_unread_count: 0 };
 
   // Flip is_read on all matching messages (server-side, single round-trip).
   const { error: msgErr } = await db
-    .from('patient_messages')
+    .from("patient_messages")
     .update({ is_read: true, read_at: new Date().toISOString() })
-    .eq('conversation_id', conversationId)
-    .eq('direction', targetDirection)
-    .eq('is_read', false);
-  if (msgErr) console.error('[conv markRead msgs]', msgErr.message);
+    .eq("conversation_id", conversationId)
+    .eq("direction", targetDirection)
+    .eq("is_read", false);
+  if (msgErr) console.error("[conv markRead msgs]", msgErr.message);
 
   const { error: convErr } = await db
-    .from('conversations')
+    .from("conversations")
     .update(updateCols)
-    .eq('id', conversationId);
-  if (convErr) { console.error('[conv markRead conv]', convErr.message); return false; }
+    .eq("id", conversationId);
+  if (convErr) {
+    console.error("[conv markRead conv]", convErr.message);
+    return false;
+  }
   return true;
 }
 
-const _lastSyncAt = new Map();    // scribePatientId → epoch ms of last success
-const _inFlight = new Map();      // scribePatientId → Promise of current sync
+const _lastSyncAt = new Map(); // scribePatientId → epoch ms of last success
+const _inFlight = new Map(); // scribePatientId → Promise of current sync
 const MIN_SYNC_INTERVAL_MS = 5_000;
 
 async function syncPatientLogsFromGenieThrottled(scribePatientId, localDb) {
@@ -2144,7 +2351,7 @@ async function syncPatientLogsFromGenieThrottled(scribePatientId, localDb) {
   const now = Date.now();
   const last = _lastSyncAt.get(key) || 0;
   if (now - last < MIN_SYNC_INTERVAL_MS) {
-    return { synced: true, skipped: 'throttled', ageMs: now - last };
+    return { synced: true, skipped: "throttled", ageMs: now - last };
   }
   const p = (async () => {
     try {
@@ -2160,9 +2367,16 @@ async function syncPatientLogsFromGenieThrottled(scribePatientId, localDb) {
 }
 
 module.exports = {
-  syncPatientToGenie, deletePatientFromGenie,
-  syncVisitToGenie, sendAlertToGenie, getAlertsFromGenie,
-  getMessagesFromGenie, sendReplyToGenie, getThreadFromGenie, markMessageReadInGenie, resolveGeniePatientId,
+  syncPatientToGenie,
+  deletePatientFromGenie,
+  syncVisitToGenie,
+  sendAlertToGenie,
+  getAlertsFromGenie,
+  getMessagesFromGenie,
+  sendReplyToGenie,
+  getThreadFromGenie,
+  markMessageReadInGenie,
+  resolveGeniePatientId,
   syncPatientLogsFromGenie,
   syncPatientLogsFromGenieThrottled,
   syncDiagnosesToGenie,
@@ -2170,6 +2384,7 @@ module.exports = {
   deleteGenieMedication,
   updateGenieMedication,
   updateGenieLabByGenieId,
+  deleteGenieOutputs,
   syncLabsToGenie,
   syncDocumentsToGenie,
   syncAppointmentToGenie,

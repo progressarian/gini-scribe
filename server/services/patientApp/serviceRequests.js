@@ -6,6 +6,7 @@
 import pool from "../../config/db.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { optionForRequest } from "./serviceOptions.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 export const STATUSES = ["pending", "accepted", "declined", "cancelled"];
 export const TEAMS = ["desk", "lab"];
@@ -133,18 +134,20 @@ const PATIENT_SQL = `
     ${LATEST_OFFER}
    WHERE r.patient_id = $1`;
 
+const shownToPatient = (row) => ({ ...row, doctor_name: doctorLabel(row.doctor_name) });
+
 export async function listForPatient(patientId, db = pool) {
   const { rows } = await db.query(
     `${PATIENT_SQL} ORDER BY r.created_at DESC, r.id DESC LIMIT ${PATIENT_LIMIT}`,
     [patientId],
   );
-  return { items: rows };
+  return { items: rows.map(shownToPatient) };
 }
 
 export async function patientRequest(patientId, id, db) {
   const { rows } = await db.query(`${PATIENT_SQL} AND r.id = $2`, [patientId, id]);
   if (!rows.length) throw fail(404, "Request not found.");
-  return rows[0];
+  return shownToPatient(rows[0]);
 }
 
 // A package runs from the asked-for day to an end day inside the same window;

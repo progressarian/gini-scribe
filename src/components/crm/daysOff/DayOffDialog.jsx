@@ -6,6 +6,7 @@ import DatePicker from "../../DatePicker.jsx";
 import { errorText } from "../import/importText.js";
 import { dayText } from "../progress/progressText.js";
 import { countDays } from "./dayOffText.js";
+import TextArea from "../../ui/TextArea.jsx";
 
 const EMPTY = { user_id: "", from: "", to: "", half_day: false, note: "", kind: "leave" };
 
@@ -286,7 +287,7 @@ export default function DayOffDialog({
               {activity ? "What is the activity" : "Reason (optional)"}
               {activity && <span aria-hidden="true"> *</span>}
             </label>
-            <textarea
+            <TextArea
               id="off-note"
               className="rep__notes"
               rows={2}

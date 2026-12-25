@@ -5,6 +5,7 @@ import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
 import "./PatientRecordModal.css";
 import BlockedBadge from "../ui/BlockedBadge.jsx";
 import { usePatientBlock } from "../../queries/hooks/usePatientBlocks.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const TABS = [
   { id: "documents", label: "Documents", Icon: Paperclip },
@@ -199,7 +200,7 @@ export default function PatientRecordModal({ patientId, patientName, onClose }) 
                       <tr key={v.id}>
                         <td className="prm-nowrap">{fmtDate(v.appointment_date)}</td>
                         <td className="prm-muted">{v.time_slot || "—"}</td>
-                        <td>{v.doctor_name || "—"}</td>
+                        <td>{doctorLabel(v.doctor_name) || "—"}</td>
                         <td className="prm-muted">{v.assigned_mo || "—"}</td>
                         <td className="prm-muted">{v.visit_type || "—"}</td>
                       </tr>

@@ -13,6 +13,7 @@ import { parseToken } from "../../../shared/giniflowTokens.js";
 import RecentConsultChip from "./RecentConsultChip.jsx";
 import InfoTip from "../ui/InfoTip";
 import "./tokenQueue.css";
+import { doctorLabel } from "../../../shared/labOnly.js";
 
 const EMPTY_FILTERS = { from: "", to: "", q: "" };
 
@@ -132,8 +133,8 @@ function TokenRow({ row, compact }) {
         </span>
       </th>
       <td>
-        <span className="tq-doctor" title={row.doctorName}>
-          {row.doctorName}
+        <span className="tq-doctor" title={doctorLabel(row.doctorName)}>
+          {doctorLabel(row.doctorName)}
         </span>
       </td>
       <td className="tq-num">{row.appointmentTime || "—"}</td>

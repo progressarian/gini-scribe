@@ -1,4 +1,5 @@
 import LabPanel from "./LabPanel";
+import TextArea from "../ui/TextArea.jsx";
 
 const mins = (from) =>
   from ? Math.max(0, Math.round((Date.now() - new Date(from).getTime()) / 60000)) : 0;
@@ -72,7 +73,7 @@ export default function ConsultationBox({
 
         <div className="flow-field" style={{ marginTop: 10 }}>
           <label htmlFor="consult-notes">Consultation notes</label>
-          <textarea
+          <TextArea
             id="consult-notes"
             rows={3}
             value={notes}

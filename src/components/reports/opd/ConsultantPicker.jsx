@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import FilterPopover from "../../ui/FilterPopover";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 
 export const pickedLabel = (doctors) =>
   !doctors.length
     ? "All consultants"
     : doctors.length === 1
-      ? doctors[0]
+      ? doctorLabel(doctors[0])
       : `${doctors.length} selected`;
 
 export default function ConsultantPicker({ options, selected, onChange }) {
@@ -14,7 +15,7 @@ export default function ConsultantPicker({ options, selected, onChange }) {
   const chosen = draft ?? selected;
   const shown = useMemo(() => {
     const q = term.trim().toLowerCase();
-    return q ? options.filter((o) => o.name.toLowerCase().includes(q)) : options;
+    return q ? options.filter((o) => doctorLabel(o.name).toLowerCase().includes(q)) : options;
   }, [options, term]);
   const discard = useCallback(() => {
     setDraft(null);
@@ -54,7 +55,7 @@ export default function ConsultantPicker({ options, selected, onChange }) {
                     checked={chosen.includes(option.name)}
                     onChange={() => toggle(option.name)}
                   />
-                  {option.name} <span className="bdash-muted">({option.visits})</span>
+                  {doctorLabel(option.name)} <span className="bdash-muted">({option.visits})</span>
                 </label>
               </li>
             ))}
