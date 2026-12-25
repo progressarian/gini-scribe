@@ -171,10 +171,15 @@ export function ConfirmDelete({ target, section, file, onBack, onDone }) {
   const [reason, setReason] = useState("");
   const last = section.files.length === 1 && section.tests.length > 0;
   const submit = () =>
-    remove.mutate(
-      { kind: target.kind, ref: target.ref, docId: file.docId, reason: reason.trim() },
-      { onSuccess: () => onDone(`${file.fileName} deleted for ${target.patient.name}`) },
-    );
+    remove
+      .mutateAsync({
+        kind: target.kind,
+        ref: target.ref,
+        docId: file.docId,
+        reason: reason.trim(),
+      })
+      .then(() => onDone(`${file.fileName} deleted for ${target.patient.name}`))
+      .catch(() => {});
   return (
     <ConfirmModal
       open

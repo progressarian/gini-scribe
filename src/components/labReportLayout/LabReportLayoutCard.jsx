@@ -13,11 +13,7 @@ import { toast } from "../../stores/uiStore.js";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
 import LabReportBodyForm from "./LabReportBodyForm.jsx";
-import {
-  LabReportFooterForm,
-  LabReportQrForm,
-  LabReportSignatureForm,
-} from "./LabReportFooterForm.jsx";
+import { LabReportEndForm, LabReportFooterForm } from "./LabReportFooterForm.jsx";
 import LabReportHeaderForm from "./LabReportHeaderForm.jsx";
 import LabReportPreview from "./LabReportPreview.jsx";
 import "../../pages/PrescriptionFooterPage.css";
@@ -114,11 +110,12 @@ function LayoutEditor({ saved }) {
           />
         </Part>
         <Part id="lrl-end" title="End of the report">
-          <LabReportQrForm qr={form.qr} onChange={changePart("qr")} />
-          <LabReportSignatureForm
-            show={form.showSignatures}
+          <LabReportEndForm
+            qr={form.qr}
+            onQr={changePart("qr")}
+            showSignatures={form.showSignatures}
             signatories={form.signatories}
-            onShow={(showSignatures) => change({ showSignatures })}
+            onShowSignatures={(showSignatures) => change({ showSignatures })}
             onSignatories={(signatories) => change({ signatories })}
           />
         </Part>

@@ -5,9 +5,20 @@ import RxField from "../rxLayout/RxField.jsx";
 import RxLogoField from "../rxLayout/RxLogoField.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch.jsx";
+import LabReportSelect from "./LabReportSelect.jsx";
 import LabReportToggles from "./LabReportToggles.jsx";
 
 const { signatory: PERSON, qr: QR, footer: FOOTER, QR_SIZE_MM } = LAB_REPORT_LIMITS;
+
+const QR_POSITIONS = [
+  { value: "end", label: "End of the report" },
+  { value: "header", label: "Header, on every page" },
+];
+
+const QR_SIZES = Array.from({ length: QR_SIZE_MM.max - QR_SIZE_MM.min + 1 }, (_, i) => {
+  const value = QR_SIZE_MM.min + i;
+  return { value, label: `${value} mm` };
+});
 
 function SignatoryFields({ person, index, onChange }) {
   const number = index + 1;
@@ -42,34 +53,7 @@ function SignatoryFields({ person, index, onChange }) {
   );
 }
 
-export function LabReportSignatureForm({ show, signatories, onShow, onSignatories }) {
-  return (
-    <>
-      <fieldset className="rxf__group">
-        <legend className="rxf__legend">Signature area</legend>
-        <InfoTip label="the signature area">
-          Prints at the end of verified reports. Provisional prints never carry a signature.
-        </InfoTip>
-        <div className="rxf__field">
-          <ToggleSwitch label="Print signatures" checked={show} onChange={onShow} />
-        </div>
-      </fieldset>
-      {show &&
-        signatories.map((person, index) => (
-          <SignatoryFields
-            key={index}
-            person={person}
-            index={index}
-            onChange={(patch) =>
-              onSignatories(signatories.map((p, i) => (i === index ? { ...p, ...patch } : p)))
-            }
-          />
-        ))}
-    </>
-  );
-}
-
-export function LabReportQrForm({ qr, onChange }) {
+function QrFields({ qr, onChange }) {
   return (
     <fieldset className="rxf__group">
       <legend className="rxf__legend">Report QR</legend>
@@ -87,32 +71,22 @@ export function LabReportQrForm({ qr, onChange }) {
       {qr.show && (
         <>
           <div className="rxf__pair">
-            <label className="rxf__field">
-              <span className="rxf__label">Position</span>
-              <select
-                className="rxf__input"
-                value={qr.position}
-                onChange={(e) => onChange({ position: e.target.value })}
-              >
-                <option value="end">End of the report</option>
-                <option value="header">Header, on every page</option>
-              </select>
-            </label>
-            <label className="rxf__field">
-              <span className="rxf__label">Size: {qr.sizeMm} mm</span>
-              <input
-                type="range"
-                className="lrl__range"
-                min={QR_SIZE_MM.min}
-                max={QR_SIZE_MM.max}
-                value={qr.sizeMm}
-                onChange={(e) => onChange({ sizeMm: Number(e.target.value) })}
-              />
-            </label>
+            <LabReportSelect
+              label="Position"
+              value={qr.position}
+              options={QR_POSITIONS}
+              onChange={(position) => onChange({ position })}
+            />
+            <LabReportSelect
+              label="Size"
+              value={qr.sizeMm}
+              options={QR_SIZES}
+              onChange={(sizeMm) => onChange({ sizeMm })}
+            />
           </div>
           {qr.position === "end" && (
             <RxField
-              label="Text beside the QR"
+              label="Text below the QR"
               value={qr.caption}
               maxLength={QR.caption}
               onChange={(caption) => onChange({ caption })}
@@ -121,6 +95,47 @@ export function LabReportQrForm({ qr, onChange }) {
         </>
       )}
     </fieldset>
+  );
+}
+
+export function LabReportEndForm({
+  qr,
+  onQr,
+  showSignatures,
+  onShowSignatures,
+  signatories,
+  onSignatories,
+}) {
+  const signature = (index) =>
+    showSignatures && (
+      <SignatoryFields
+        person={signatories[index]}
+        index={index}
+        onChange={(patch) =>
+          onSignatories(signatories.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+        }
+      />
+    );
+  return (
+    <>
+      <fieldset className="rxf__group">
+        <legend className="rxf__legend">Signature area</legend>
+        <InfoTip label="the signature area">
+          Prints at the end of verified reports: signature 1 on the left, the QR in the middle and
+          signature 2 on the right. Provisional prints never carry a signature.
+        </InfoTip>
+        <div className="rxf__field">
+          <ToggleSwitch
+            label="Print signatures"
+            checked={showSignatures}
+            onChange={onShowSignatures}
+          />
+        </div>
+      </fieldset>
+      {signature(0)}
+      <QrFields qr={qr} onChange={onQr} />
+      {signature(1)}
+    </>
   );
 }
 

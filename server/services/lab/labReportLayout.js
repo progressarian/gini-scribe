@@ -19,7 +19,8 @@ const LOGO_MAX_WIDTH = 110;
 const HEADER_TOP = 30;
 const FOOTER_BOTTOM = 24;
 const SIGNATURE_HEIGHT = 40;
-const SIGNATURE_WIDTH = 150;
+const SIGNATURE_WIDTH = 140;
+const SIGNATURE_X = [M_LEFT, M_RIGHT - SIGNATURE_WIDTH];
 const QR_QUIET = 6;
 const QR_CAPTION_WIDTH = 150;
 const DATE_FIELDS = ["registered", "collected", "received", "reported"];
@@ -319,6 +320,7 @@ function signatureBlocks(ctx) {
   if (!ctx.signed || !ctx.layout.showSignatures) return [];
   return ctx.layout.signatories
     .map((person, index) => ({
+      x: SIGNATURE_X[index],
       image: ctx.signatures[index],
       lines: [
         { text: person.name, font: "Helvetica-Bold", size: 9 },
@@ -332,7 +334,14 @@ function signatureBlocks(ctx) {
 function closingPlan(doc, ctx) {
   const blocks = signatureBlocks(ctx);
   const qr = ctx.layout.qr.position === "end" ? ctx.qr : null;
-  const caption = { size: 8, width: QR_CAPTION_WIDTH };
+  const caption = {
+    text: ctx.layout.qr.caption,
+    size: 8,
+    color: MUTED,
+    width: QR_CAPTION_WIDTH,
+    align: "center",
+  };
+  const qrHeight = qr ? qr.box + heightOf(doc, caption.text, caption) : 0;
   const signatureHeight = Math.max(
     0,
     ...blocks.map(({ lines }) =>
@@ -343,7 +352,7 @@ function closingPlan(doc, ctx) {
       ),
     ),
   );
-  const besideHeight = Math.max(signatureHeight, qr?.box ?? 0);
+  const besideHeight = Math.max(signatureHeight, qrHeight);
   const endHeight = ctx.layout.footer.endText ? 28 : 0;
   return {
     blocks,
@@ -367,19 +376,15 @@ function drawClosing(doc, ctx, plan, top) {
   }
   y += 10;
   if (plan.qr) {
-    drawQr(doc, plan.qr, M_LEFT, y);
-    const captionWidth = plan.blocks.length > 1 ? 70 : QR_CAPTION_WIDTH;
-    write(doc, ctx.layout.qr.caption, M_LEFT + plan.qr.box + 6, y + QR_QUIET, {
-      size: 8,
-      color: MUTED,
-      width: captionWidth,
-    });
+    const { text, ...style } = plan.caption;
+    drawQr(doc, plan.qr, (PAGE.width - plan.qr.box) / 2, y);
+    write(doc, text, (PAGE.width - QR_CAPTION_WIDTH) / 2, y + plan.qr.box, style);
   }
-  plan.blocks.forEach((block, index) => {
-    const x = M_RIGHT - SIGNATURE_WIDTH * (plan.blocks.length - index);
+  plan.blocks.forEach((block) => {
+    const { x } = block;
     if (block.image) {
       doc.image(block.image, x, y, {
-        fit: [SIGNATURE_WIDTH - 10, SIGNATURE_HEIGHT],
+        fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT],
         align: "center",
         valign: "bottom",
       });
@@ -388,7 +393,7 @@ function drawClosing(doc, ctx, plan, top) {
     for (const { text, ...style } of block.lines) {
       lineY = write(doc, text, x, lineY, {
         ...style,
-        width: SIGNATURE_WIDTH - 10,
+        width: SIGNATURE_WIDTH,
         align: "center",
       });
     }

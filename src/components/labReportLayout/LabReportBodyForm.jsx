@@ -9,11 +9,15 @@ import RxField from "../rxLayout/RxField.jsx";
 import SortableList from "../rxLayout/SortableList.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
 import ToggleSwitch from "../ui/ToggleSwitch.jsx";
+import LabReportSelect from "./LabReportSelect.jsx";
 import LabReportToggles from "./LabReportToggles.jsx";
 
 const LIMITS = LAB_REPORT_LIMITS.results;
 const { min: MIN_SIZE, max: MAX_SIZE } = LAB_REPORT_LIMITS.FONT_SIZE;
-const SIZES = Array.from({ length: (MAX_SIZE - MIN_SIZE) * 2 + 1 }, (_, i) => MIN_SIZE + i / 2);
+const SIZES = Array.from({ length: (MAX_SIZE - MIN_SIZE) * 2 + 1 }, (_, i) => {
+  const value = MIN_SIZE + i / 2;
+  return { value, label: `${value} pt` };
+});
 
 const COLUMN_LABELS = [
   { key: "testLabel", label: "Test column heading" },
@@ -72,20 +76,12 @@ export default function LabReportBodyForm({ patientFields, results, onPatientFie
             />
           ))}
         </div>
-        <label className="rxf__field">
-          <span className="rxf__label">Text size</span>
-          <select
-            className="rxf__input"
-            value={results.fontSize}
-            onChange={(e) => onResults({ fontSize: Number(e.target.value) })}
-          >
-            {SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size} pt
-              </option>
-            ))}
-          </select>
-        </label>
+        <LabReportSelect
+          label="Text size"
+          value={results.fontSize}
+          options={SIZES}
+          onChange={(fontSize) => onResults({ fontSize })}
+        />
         <LabReportToggles
           values={results}
           onChange={onResults}
