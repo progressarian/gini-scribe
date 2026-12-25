@@ -54,6 +54,7 @@ import { markMedicationVisitStatus } from "../services/medication/visitStatus.js
 import { backfillCommonSideEffectsForMed } from "../services/medication/commonSideEffectsAI.js";
 import { enrichMedWithDays } from "../services/medication/daysOfWeek.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 import { datedFollowUp } from "../../shared/followUp.js";
 import { cleanClockTimes } from "../../shared/giniflowMedTiming.js";
 import { DAY_FIRST_RULE, withDayFirstDates } from "../../shared/reportDate.js";
@@ -83,6 +84,7 @@ const router = Router();
 
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
+router.param("patientId", recordIdGuard);
 router.param("patientId", blockWriteGuard);
 
 // Invalidate cached pre/post-visit summaries on any successful mutation under

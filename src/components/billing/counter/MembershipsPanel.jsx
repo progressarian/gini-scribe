@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Undo2 } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
   useMembershipCard,
@@ -206,6 +207,8 @@ function UsesTable({ card }) {
       </div>
       <ConfirmModal
         open={Boolean(undoing)}
+        variant="brand"
+        icon={Undo2}
         title={`Give back a ${KIND_TEXT[undoing?.kind ?? "dietitian"].toLowerCase()} to card ${card.card_no}?`}
         confirmLabel={reverse.isPending ? "Saving…" : "Give it back"}
         cancelLabel="Keep it used"
@@ -319,9 +322,9 @@ function ChangesTable({ card }) {
   );
 }
 
-function Fact({ label, children }) {
+function Fact({ label, lead = false, children }) {
   return (
-    <div className="bc-member__fact">
+    <div className={`bc-member__fact${lead ? " bc-member__fact--lead" : ""}`}>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -360,7 +363,7 @@ export function CardDetail({ cardId, onBack, startEditing = false }) {
         {canEdit && !editing && (
           <button
             type="button"
-            className="st-btn"
+            className="st-btn st-btn-tl"
             aria-label={`Edit card ${card.card_no} of ${card.holder.name}`}
             onClick={() => {
               setSaved(false);
@@ -376,59 +379,69 @@ export function CardDetail({ cardId, onBack, startEditing = false }) {
           Card updated.
         </div>
       )}
-      <h3 className="bc-card__heading bc-member__title">
-        <span>
-          {card.card_no} · {card.plan.name}
-        </span>
-        <StatusBadge status={card.status} />
-      </h3>
-      <dl className="bc-member__facts">
-        <Fact label="Holder">
-          {card.holder.name}
-          {card.holder.file_no ? ` (${card.holder.file_no})` : ""}
-        </Fact>
-        <Fact label="Phone">{card.holder.phone || "—"}</Fact>
-        {card.source === "import" ? (
-          <Fact label="Membership since">
-            {card.started_on ? fmtDate(card.started_on) : "Not recorded"}
-            <span className="bc-head__meta">Bought before Scribe billing</span>
+      <div className="bc-member__block bc-member__block--summary">
+        <h3 className="bc-card__heading bc-member__title">
+          <span>
+            {card.card_no} · {card.plan.name}
+          </span>
+          <StatusBadge status={card.status} />
+        </h3>
+        <dl className="bc-member__facts">
+          <Fact label="Holder">
+            {card.holder.name}
+            {card.holder.file_no ? ` (${card.holder.file_no})` : ""}
           </Fact>
-        ) : (
-          <>
-            <Fact label="Price paid">{fromPaise(card.price)}</Fact>
-            <Fact label="Sold on bill">{card.sold_bill_no || "—"}</Fact>
-          </>
-        )}
-        <Fact label="Left">{cardBalanceText(card)}</Fact>
-        <Fact label="Lab discount">
-          {card.lab_discount_pct
-            ? `${card.lab_discount_pct}% — ${card.lab_discount_today ? "applies today" : "not now (no consultations left)"}`
-            : "None"}
-        </Fact>
-        {card.status === "cancelled" && (
-          <Fact label="Cancelled">
-            {when(card.cancelled_at)}
-            {card.cancel_reason ? (
-              <span className="bc-head__meta">{card.cancel_reason}</span>
-            ) : null}
+          <Fact label="Phone">{card.holder.phone || "—"}</Fact>
+          {card.source === "import" ? (
+            <Fact label="Membership since">
+              {card.started_on ? fmtDate(card.started_on) : "Not recorded"}
+              <span className="bc-head__meta">Bought before Scribe billing</span>
+            </Fact>
+          ) : (
+            <>
+              <Fact label="Price paid">{fromPaise(card.price)}</Fact>
+              <Fact label="Sold on bill">{card.sold_bill_no || "—"}</Fact>
+            </>
+          )}
+          <Fact label="Left" lead>
+            {cardBalanceText(card)}
           </Fact>
+          <Fact label="Lab discount">
+            {card.lab_discount_pct
+              ? `${card.lab_discount_pct}% — ${card.lab_discount_today ? "applies today" : "not now (no consultations left)"}`
+              : "None"}
+          </Fact>
+          {card.status === "cancelled" && (
+            <Fact label="Cancelled">
+              {when(card.cancelled_at)}
+              {card.cancel_reason ? (
+                <span className="bc-head__meta">{card.cancel_reason}</span>
+              ) : null}
+            </Fact>
+          )}
+        </dl>
+      </div>
+      <div className="bc-member__main">
+        {editing && (
+          <MembershipCardEdit
+            card={card}
+            onDone={() => {
+              setEditing(false);
+              setSaved(true);
+            }}
+            onCancel={() => setEditing(false)}
+          />
         )}
-      </dl>
-      {editing && (
-        <MembershipCardEdit
-          card={card}
-          onDone={() => {
-            setEditing(false);
-            setSaved(true);
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      )}
-      <DietitianForm key={card.id} card={card} />
-      <h4 className="bc-card__heading">Usage history</h4>
-      <UsesTable card={card} />
-      <h4 className="bc-card__heading">Edit history</h4>
-      <ChangesTable card={card} />
+        <DietitianForm key={card.id} card={card} />
+        <div className="bc-member__block">
+          <h4 className="bc-card__heading">Usage history</h4>
+          <UsesTable card={card} />
+        </div>
+        <div className="bc-member__block">
+          <h4 className="bc-card__heading">Edit history</h4>
+          <ChangesTable card={card} />
+        </div>
+      </div>
     </section>
   );
 }

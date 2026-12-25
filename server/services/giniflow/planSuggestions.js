@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { consultKey, consultKeyToWrite, keyForConsult } from "./consultScope.js";
 import { chiefDeskOwner } from "../assistedDoctor.js";
+import { chiefMayWork, consultsOf } from "./visitConsults.js";
 import { withFollowUpRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
@@ -10,7 +11,6 @@ const TEXT_FIELDS = ["advice", "treatment", "lifestyle"];
 const DECISIONS = ["accepted", "edited", "dismissed"];
 const TEXT_MAX = 4000;
 const NOTE_MAX = 300;
-const CHIEF_DESK = "with_sd";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -149,8 +149,8 @@ export async function saveSuggestion(
       [visitId],
     );
     if (!visits.length) throw fail(404, "Visit not found");
-    if (visits[0].current_status !== CHIEF_DESK) {
-      throw fail(409, "The patient is no longer at the Chief Endocrinologist's desk");
+    if (!chiefMayWork(visits[0].current_status, await consultsOf(client, visitId))) {
+      throw fail(409, "The patient is no longer with the Chief Endocrinologist");
     }
     if (
       !anyChief &&

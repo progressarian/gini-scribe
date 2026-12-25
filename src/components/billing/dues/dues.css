@@ -1,0 +1,23 @@
+.dues-table .dues-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dues-age {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink2);
+  background: #eef2f6;
+}
+.dues-age[data-age="31-90"] {
+  color: var(--amb);
+  background: var(--amb-l);
+}
+.dues-age[data-age="90+"] {
+  color: var(--red);
+  background: var(--red-l);
+}

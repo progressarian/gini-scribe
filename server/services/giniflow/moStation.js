@@ -29,6 +29,7 @@ import {
 } from "../pricing.js";
 import {
   BACK_FOR_TESTS,
+  CHIEF_WORK_STATUSES,
   isTerminalStatus,
   slaKeyForStatus,
   WAIT_SINCE_SQL,
@@ -53,6 +54,7 @@ import {
 import { visitsOn } from "./leftAt.js";
 import {
   assertSideMayStart,
+  chiefMayWork,
   consultsForVisits,
   consultsOf,
   otherDoctorNote,
@@ -208,6 +210,9 @@ const waitBudgetFor = (row, budgetFor) =>
 const groupOf = (row, sdId) => {
   const mine = !row.assigned_sd_id || row.assigned_sd_id === sdId;
   if (row.current_status === "with_sd") return mine ? "withMe" : "withOtherSd";
+  if (row.current_status === "ready_for_doctor" && row.may_work) {
+    return mine ? "waitingForDoctor" : "withOtherSd";
+  }
   if (
     ["ready_for_doctor", "doctor_done", "rx_pending", "with_rx", ...LEFT_THE_DOCTOR].includes(
       row.current_status,
@@ -255,9 +260,11 @@ export async function getMoQueue(
     .filter((r) => r.current_status !== "with_doctor" || pairs.has(r.id))
     .map((r) => {
       const pair = pairs.get(r.id);
-      if (!pair) return r;
+      const may_work = chiefMayWork(r.current_status, pair);
+      if (!pair) return { ...r, may_work };
       return {
         ...r,
+        may_work,
         other_doctor: otherDoctorNote(r.current_status, pair, "chief"),
         current_status: statusForSide(r.current_status, pair, "chief"),
         assigned_doctor_id: pair.chief.doctor_id,
@@ -270,6 +277,7 @@ export async function getMoQueue(
     awaitingResults: [],
     missingReports: [],
     inPipeline: [],
+    waitingForDoctor: [],
     done: [],
     withOtherSd: [],
   };
@@ -278,6 +286,7 @@ export async function getMoQueue(
   const chiefPatient = (r) => !chiefId || !r.assigned_doctor_id || r.assigned_doctor_id === chiefId;
   const shown = rxMoId ? rows.filter((r) => r.rx_mo_id === rxMoId && chiefPatient(r)) : rows;
   for (const r of shown) {
+    const heldByOther = !!r.assigned_sd_id && r.assigned_sd_id !== sdId;
     const compliancePct = r.pre_visit_compliance?.pct ?? null;
     const { since: waitSince } = chiefWaitClock(r);
     const card = {
@@ -296,6 +305,8 @@ export async function getMoQueue(
       resultsStatus: r.results_status,
       sdName: r.sd_name,
       assignedSdId: r.assigned_sd_id,
+      heldByOther,
+      canWork: r.may_work,
       appointmentTime: (r.appointment_time || "").slice(0, 5) || null,
       token: r.queue_token ?? null,
       slot: null,
@@ -385,6 +396,10 @@ export async function getMoPatient(visitId, db = pool) {
   if (!rows.length) return null;
   const v = rows[0];
   const pair = await consultsOf(db, v.id);
+  const canWork = chiefMayWork(v.current_status, pair);
+  const canCallIn =
+    ["vitals_done", "sd_pending"].includes(v.current_status) ||
+    (!!pair && canWork && v.current_status === "ready_for_doctor");
   v.current_status = statusForSide(v.current_status, pair, "chief");
   if (pair) await useOwnAppointment(db, v, pair.chief.appointment_id);
   const hidden = await hiddenFromDoctor(db, v.patient_id, pair?.chief.doctor_id);
@@ -480,6 +495,8 @@ export async function getMoPatient(visitId, db = pool) {
     stability: v.stability ? { state: v.stability, reasons: v.stability_reasons || [] } : null,
     recentConsult: v.recent_consult ?? null,
     status: v.current_status,
+    canWork,
+    canCallIn,
     resultsStatus: v.results_status,
     assignedSdId: v.assigned_sd_id,
     checkedInAt: v.checked_in_at ? new Date(v.checked_in_at).toISOString() : null,
@@ -663,6 +680,43 @@ export async function startWorkup(visitId, actorId = null, db = pool) {
   } finally {
     client.release();
   }
+}
+
+export async function prepareWorkup(visitId, actorId = null, db = pool) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+      [visitId],
+    );
+    if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
+    const pair = await consultsOf(client, visitId);
+    if (!chiefMayWork(rows[0].current_status, pair)) {
+      throw Object.assign(new Error("This patient has already moved on from this station"), {
+        status: 409,
+      });
+    }
+    refuseConsultantAtChiefDesk(pair, actorId ? await chiefDeskOwner(actorId, client) : null);
+    await assertOwner(client, visitId, actorId);
+    const { seeded } = await seedDraftOn(client, visitId);
+    await client.query("COMMIT");
+    return { prepared: true, seeded };
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function holdForFirstWriter(visitId, actorId, db = pool) {
+  if (!actorId) return;
+  await db.query(
+    `UPDATE giniflow_visits SET assigned_sd_id = $2, updated_at = NOW()
+      WHERE id = $1 AND assigned_sd_id IS NULL AND current_status = ANY($3::text[])`,
+    [visitId, await chiefDeskOwner(actorId, db), CHIEF_WORK_STATUSES],
+  );
 }
 
 export async function savePlan(visitId, { plan, source = "typed", actorId = null }, db = pool) {

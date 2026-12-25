@@ -10,6 +10,7 @@ import {
 } from "../services/slots/capacityGuard.js";
 import { handleError } from "../utils/errorHandler.js";
 import { validate } from "../middleware/validate.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 import {
   actorOf,
   logBookingCreated,
@@ -47,6 +48,7 @@ const syncAppointmentToGenie = noop;
 const syncCareTeamToGenie = noop;
 
 const router = Router();
+router.param("id", recordIdGuard);
 
 // List appointments (paginated)
 router.get("/appointments", async (req, res) => {

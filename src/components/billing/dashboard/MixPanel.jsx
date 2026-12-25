@@ -9,13 +9,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, Wallet } from "lucide-react";
 import { SERIES } from "../../crm/progress/progressText";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
+import CardIcon from "./CardIcon";
 import { compactMoney, money, shareOf } from "./dashboardText";
+import { AXIS_TICK, GRID_COLOR, HOVER_BAND, REVENUE_COLOR } from "./chartTheme";
 import ReportLink from "./ReportLink";
 
-const AXIS = { fontSize: 12, fill: "#475569" };
 const ROW_HEIGHT = 30;
 
 const SPLITS = [
@@ -75,11 +77,11 @@ function HorizontalBars({ rows, title, valueLabel }) {
             layout="vertical"
             margin={{ top: 4, right: narrow ? 92 : 120, bottom: 4, left: narrow ? 0 : 8 }}
           >
-            <CartesianGrid stroke="#cbd5e1" horizontal={false} />
+            <CartesianGrid stroke={GRID_COLOR} horizontal={false} />
             <XAxis
               hide={narrow}
               type="number"
-              tick={AXIS}
+              tick={AXIS_TICK}
               tickLine={false}
               axisLine={false}
               tickFormatter={compactMoney}
@@ -87,20 +89,20 @@ function HorizontalBars({ rows, title, valueLabel }) {
             <YAxis
               type="category"
               dataKey="label"
-              tick={AXIS}
+              tick={AXIS_TICK}
               tickLine={false}
-              axisLine={{ stroke: "#64748b" }}
+              axisLine={{ stroke: "#cbd5e1" }}
               width={narrow ? 104 : 190}
               interval={0}
               tickFormatter={(name) =>
                 name.length > nameMax ? `${name.slice(0, nameMax - 1)}…` : name
               }
             />
-            <Tooltip content={<NetTip />} cursor={{ fill: "rgba(148, 163, 184, 0.15)" }} />
+            <Tooltip content={<NetTip />} cursor={HOVER_BAND} />
             <Bar
               dataKey="net"
               name={valueLabel}
-              fill={SERIES[0]}
+              fill={REVENUE_COLOR}
               radius={[0, 4, 4, 0]}
               maxBarSize={18}
               isAnimationActive={false}
@@ -149,6 +151,7 @@ export function RevenueMix({ data }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-mix">
       <div className="fset__cardhead">
+        <CardIcon icon={ChartBar} tone="collected" />
         <h2 id="bdash-mix" className="flow-sec-title">
           Revenue by {chosen.label.toLowerCase()}
         </h2>
@@ -196,6 +199,7 @@ export function PaymentModes({ data }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-modes">
       <div className="fset__cardhead">
+        <CardIcon icon={Wallet} tone="reported" />
         <h2 id="bdash-modes" className="flow-sec-title">
           Collected by payment mode
         </h2>

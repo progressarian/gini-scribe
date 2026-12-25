@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 import { paise } from "../../../shared/labPayment.js";
 import {
   DEPOSIT_MODE,
@@ -424,7 +425,7 @@ function shapeMix(rows) {
         .filter((row) => row.d_rolled === 0)
         .map((row) => ({
           key: row.consultant,
-          label: row.consultant_name ?? "No consultant",
+          label: doctorLabel(row.consultant_name) ?? "No consultant",
           net: net(row),
         })),
       TOP_CONSULTANTS,

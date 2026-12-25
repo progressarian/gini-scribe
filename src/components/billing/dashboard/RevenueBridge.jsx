@@ -1,4 +1,7 @@
+import { ChartNoAxesGantt } from "lucide-react";
 import { SERIES } from "../../crm/progress/progressText";
+import CardIcon from "./CardIcon";
+import { REVENUE_COLOR } from "./chartTheme";
 import { money, shareOf } from "./dashboardText";
 
 function stepsOf(total) {
@@ -24,6 +27,7 @@ export default function RevenueBridge({ data }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-bridge">
       <div className="fset__cardhead">
+        <CardIcon icon={ChartNoAxesGantt} tone="received" />
         <h2 id="bdash-bridge" className="flow-sec-title">
           From charges to net revenue
         </h2>
@@ -39,7 +43,10 @@ export default function RevenueBridge({ data }) {
           >
             <span
               className="bdash-meter__fill"
-              style={{ width: `${Math.min(100, Math.max(0, kept * 100))}%`, background: SERIES[0] }}
+              style={{
+                width: `${Math.min(100, Math.max(0, kept * 100))}%`,
+                background: REVENUE_COLOR,
+              }}
             />
           </div>
           <table className="bdash-bridge" aria-label="From charges to net revenue">

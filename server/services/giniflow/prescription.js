@@ -185,15 +185,21 @@ export const SEEDED_SLOTS = `COALESCE(
   CASE WHEN m.timing_category IS NOT NULL THEN ARRAY[m.timing_category] END
 )`;
 
-export async function seedDraftOn(client, visitId) {
-  const key = await consultKeyToWrite(client, visitId);
-  const { rows: existing } = await client.query(
-    `SELECT count(*)::int AS n FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`,
-    [visitId],
-  );
-  if (existing[0].n > 0) return { seeded: 0, reason: "draft already started" };
+const SEEDED_FIELDS = {
+  composition: "m.composition",
+  dose: "m.dose",
+  frequency: "m.frequency",
+  timing: "m.timing",
+  timing_category: "m.timing_category",
+  timing_categories: SEEDED_SLOTS,
+  time_of_day: "m.time_of_day",
+  times_of_day: "m.times_of_day",
+  route: "m.route",
+  form: "m.form",
+};
 
-  const { rows } = await client.query(
+const insertFromChart = (client, visitId, key, { after = null } = {}) =>
+  client.query(
     `INSERT INTO giniflow_rx_items
          (visit_id${key.column}, source_medication_id, medicine_name, pharmacy_match, composition, dose,
           frequency, timing, timing_category, timing_categories, time_of_day, times_of_day,
@@ -202,13 +208,63 @@ export async function seedDraftOn(client, visitId) {
               m.name, m.pharmacy_match, m.composition, m.dose, m.frequency, m.timing, m.timing_category, ${SEEDED_SLOTS},
               m.time_of_day, m.times_of_day, m.route, m.form,
               m.drug_class, m.clinical_note, 'continued',
-              row_number() OVER (ORDER BY ${CHART_ORDER_SQL})
+              (SELECT COALESCE(MAX(i.sort_order), 0) FROM giniflow_rx_items i
+                WHERE i.visit_id = $1${key.only("i")})
+                + row_number() OVER (ORDER BY ${CHART_ORDER_SQL})
          FROM ${key.chart} m
          JOIN giniflow_visits v ON v.id = $1
         WHERE m.patient_id = v.patient_id AND m.is_active = true AND m.external_doctor IS NULL
+          AND ($2::timestamptz IS NULL
+               OR (m.created_at > $2 AND NOT EXISTS (
+                     SELECT 1 FROM giniflow_rx_items i
+                      WHERE i.visit_id = $1${key.only("i")} AND i.source_medication_id = m.id)))
        RETURNING id`,
+    [visitId, after],
+  );
+
+async function refreshUntouchedDraft(client, visitId, key) {
+  if (key.chart !== "medications") return 0;
+  const { rows } = await client.query(
+    `SELECT MIN(created_at)::text AS seeded_at,
+            BOOL_AND(change_type = 'continued' AND updated_at = created_at
+                     AND source_medication_id IS NOT NULL) AS untouched
+       FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`,
     [visitId],
   );
+  if (!rows[0].untouched) return 0;
+  const fields = Object.entries(SEEDED_FIELDS);
+  const dropped = await client.query(
+    `DELETE FROM giniflow_rx_items i
+      WHERE i.visit_id = $1${key.only("i")}
+        AND NOT EXISTS (SELECT 1 FROM medications m
+                         WHERE m.id = i.source_medication_id AND m.is_active)`,
+    [visitId],
+  );
+  const changed = await client.query(
+    `UPDATE giniflow_rx_items i SET ${fields.map(([field, value]) => `${field} = ${value}`).join(", ")}
+       FROM medications m
+      WHERE i.visit_id = $1${key.only("i")} AND m.id = i.source_medication_id
+        AND (${fields.map(([field]) => `i.${field}`).join(", ")})
+            IS DISTINCT FROM (${fields.map(([, value]) => value).join(", ")})`,
+    [visitId],
+  );
+  const added = await insertFromChart(client, visitId, key, { after: rows[0].seeded_at });
+  if (added.rowCount) await applyStandardOrder(client, visitId);
+  return dropped.rowCount + changed.rowCount + added.rowCount;
+}
+
+export async function seedDraftOn(client, visitId) {
+  const key = await consultKeyToWrite(client, visitId);
+  const { rows: existing } = await client.query(
+    `SELECT count(*)::int AS n FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`,
+    [visitId],
+  );
+  if (existing[0].n > 0) {
+    const refreshed = await refreshUntouchedDraft(client, visitId, key);
+    return { seeded: 0, refreshed, reason: "draft already started" };
+  }
+
+  const { rows } = await insertFromChart(client, visitId, key);
   if (rows.length) await adoptChartOrder(client, visitId);
   return { seeded: rows.length };
 }
@@ -218,6 +274,7 @@ export async function seedDraftFromRegimen(visitId, db = pool) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
     const result = await seedDraftOn(client, visitId);
     await client.query("COMMIT");
     return result;

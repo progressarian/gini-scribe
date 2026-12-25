@@ -15,7 +15,7 @@ import OrderedTests from "../../../components/giniflow/OrderedTests";
 import TestOrderDialog from "../../../components/giniflow/TestOrderDialog";
 import TeamNoteInput from "../../../components/giniflow/TeamNoteInput";
 import RepeatOrderWarning, { TodayTag } from "../../../components/giniflow/RepeatOrderWarning";
-import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
+import { clearDraftField, CONSULT_AUTOSAVE_MS, writeDraftField } from "../../../lib/consultDraft";
 import {
   buildTestIndex,
   isSearching,
@@ -179,6 +179,7 @@ export default function TestsSection({ visitId, consult, readOnly, onToast, onUn
         nextVisitDate={consult.nextVisitDate}
         allowToday={allowToday}
         freshIds={freshIds}
+        autoSaveMs={CONSULT_AUTOSAVE_MS}
       />
 
       {!readOnly && (

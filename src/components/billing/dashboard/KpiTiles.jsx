@@ -1,3 +1,15 @@
+import {
+  BadgePercent,
+  Calculator,
+  Clock,
+  HandCoins,
+  IndianRupee,
+  Receipt,
+  TriangleAlert,
+  User,
+} from "lucide-react";
+import InfoTip from "../../ui/InfoTip";
+import CardIcon from "./CardIcon";
 import { changeOf, count, money, rangeLabel } from "./dashboardText";
 import Sparkline from "./Sparkline";
 
@@ -10,29 +22,47 @@ export function Change({ current, previous, points, against, format = money }) {
   if (change.text === null) {
     return (
       <span className="bdash-tile__change">
-        <span aria-hidden="true">{ARROW[change.direction]}</span>{" "}
+        <span className="bdash-arrow" data-direction={change.direction} aria-hidden="true">
+          {ARROW[change.direction]}
+        </span>{" "}
         {change.direction < 0 ? "Down" : "Up"} from {format(change.from)} in {against}
       </span>
     );
   }
   return (
     <span className="bdash-tile__change">
-      <span aria-hidden="true">{ARROW[change.direction]}</span>{" "}
+      <span className="bdash-arrow" data-direction={change.direction} aria-hidden="true">
+        {ARROW[change.direction]}
+      </span>{" "}
       <span className="sr-only">{WORD[change.direction]}</span>
       {change.direction === 0 ? "Same as" : `${change.text} vs`} {against}
     </span>
   );
 }
 
-function Tile({ label, value, hint, trend, children, onOpen, open }) {
+function Tile({
+  icon,
+  tone,
+  label,
+  value,
+  hint,
+  trend,
+  children,
+  onOpen,
+  open,
+  lead = false,
+  moreIsGood = false,
+}) {
   return (
     <div
-      className={`bdash-tile${onOpen ? " bdash-tile--open" : ""}${open ? " is-open" : ""}`}
+      className={`bdash-tile${lead ? " bdash-tile--lead" : ""}${moreIsGood ? " bdash-tile--upgood" : ""}${onOpen ? " bdash-tile--open" : ""}${open ? " is-open" : ""}`}
       role="group"
       aria-label={label}
     >
-      <div className="bdash-tile__label" title={hint}>
-        {label}
+      <div className="bdash-tile__head">
+        <CardIcon icon={icon} tone={tone} />
+        <span className="bdash-tile__label">{label}</span>
+        <InfoTip label={label}>{hint}</InfoTip>
       </div>
       <div className="bdash-tile__value">{value}</div>
       {children}
@@ -66,7 +96,11 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
   return (
     <section className="bdash-tiles" aria-label="Headline figures">
       <Tile
+        icon={IndianRupee}
+        tone="reported"
         label="Net revenue"
+        lead
+        moreIsGood
         trend={trendOf("net_revenue")}
         value={money(now.net_revenue)}
         hint="What patients owe on bills dated in this period (final bills and fully paid drafts), less credit notes. CGHS claims are not included."
@@ -80,7 +114,11 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         ) : null}
       </Tile>
       <Tile
+        icon={HandCoins}
+        tone="collected"
         label="Collected"
+        lead
+        moreIsGood
         trend={trendOf("collected")}
         value={money(now.collected)}
         hint="Money taken in this period by every mode, less refunds paid back — whichever bill it was for"
@@ -88,7 +126,10 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         {compare("collected")}
       </Tile>
       <Tile
+        icon={Clock}
+        tone="results"
         label="Pending"
+        lead
         value={money(now.pending)}
         onOpen={onTogglePending}
         open={pendingOpen}
@@ -99,7 +140,10 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         </span>
       </Tile>
       <Tile
+        icon={BadgePercent}
+        tone="received"
         label="Discount"
+        lead
         trend={trendOf("discount")}
         value={money(now.discount)}
         hint="Everything patients were not charged: discount rules (automatic, code, manual), lower category rates (CGHS and other price lists, against the base price) and amounts written off. CGHS claims are not a discount — they are still owed."
@@ -113,6 +157,8 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         {compare("discount_pct", { points: true })}
       </Tile>
       <Tile
+        icon={Receipt}
+        tone="all"
         label="Bills"
         trend={trendOf("bills")}
         value={count(now.bills)}
@@ -126,14 +172,20 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         {compare("bills", { format: count })}
       </Tile>
       <Tile
+        icon={Calculator}
+        tone="collected"
         label="Average bill"
+        moreIsGood
         value={now.avg_bill === null ? "—" : money(now.avg_bill)}
         hint="Net revenue ÷ bills"
       >
         {compare("avg_bill")}
       </Tile>
       <Tile
+        icon={User}
+        tone="home"
         label="Revenue per patient"
+        moreIsGood
         value={now.rev_per_patient === null ? "—" : money(now.rev_per_patient)}
         hint="Net revenue ÷ patients billed"
       >
@@ -143,6 +195,8 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
         {compare("rev_per_patient")}
       </Tile>
       <Tile
+        icon={TriangleAlert}
+        tone="results"
         label="Dues still owed"
         value={money(data.dues.outstanding)}
         hint="Outstanding on final bills up to the end date, as of now — the Dues register's figure"

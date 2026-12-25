@@ -7,7 +7,7 @@
   padding: 0;
   list-style: none;
 }
-.gf .lab-pill {
+.gf .lab-pills .badge.lab-pill {
   display: inline-flex;
   align-items: flex-start;
   gap: 4px;
@@ -19,7 +19,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.gf .lab-pill .lu-ico {
+.gf .lab-pills .lab-pill .lu-ico {
   flex: none;
   margin-top: 2px;
 }

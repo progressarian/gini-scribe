@@ -1,3 +1,5 @@
+import { Table2 } from "lucide-react";
+import CardIcon from "./CardIcon";
 import {
   bucketLabel,
   count,
@@ -107,6 +109,7 @@ export default function MisTable({ data, onPick, onOpenGroup, openGroup }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-mis">
       <div className="fset__cardhead">
+        <CardIcon icon={Table2} tone="all" />
         <h2 id="bdash-mis" className="flow-sec-title">
           {PERIOD_LABELS[period]} wise summary
         </h2>

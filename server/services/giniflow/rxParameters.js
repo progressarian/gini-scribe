@@ -1,6 +1,6 @@
 import pool from "../../config/db.js";
 import { consultKey } from "./consultScope.js";
-import { consultsOf, statusForSide } from "./visitConsults.js";
+import { chiefMayWork, consultsOf, statusForSide } from "./visitConsults.js";
 import {
   applyPatientRxParameterOrder,
   buildRxParameterTable,
@@ -10,6 +10,7 @@ import {
   saveRxParameterOverrides,
 } from "../rxParameterTable.js";
 import { buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
+import { holdForFirstWriter } from "./moStation.js";
 import { recordTableVitals } from "./tableVitals.js";
 import { savePatientSummaryText } from "../summaryCache.js";
 import { generatePatientSummary } from "../patientSummaryAI.js";
@@ -23,7 +24,6 @@ const LOCKED_STATUSES = [
   "exited",
 ];
 
-const CHIEF_STATUS = "with_sd";
 const NOT_WITH_CHIEF =
   "The patient is no longer with the Chief Endocrinologist — the consultant edits this now";
 
@@ -38,6 +38,7 @@ async function visitContext(db, visitId, station = "doctor", editorId = null) {
   const key = await consultKey(db, visitId);
   const pair = await consultsOf(db, visitId);
   const consult = pair?.[key.side];
+  const chiefWorking = chiefMayWork(rows[0].current_status, pair);
   if (consult) {
     rows[0].editing_by = consult.editing_by;
     rows[0].appointment_id = consult.appointment_id ?? rows[0].appointment_id;
@@ -49,7 +50,7 @@ async function visitContext(db, visitId, station = "doctor", editorId = null) {
     Number(rows[0].editing_by) === Number(editorId);
   const finalized =
     (consult?.status === "done" || LOCKED_STATUSES.includes(rows[0].current_status)) && !editing;
-  const notWithChief = station === "mo" && rows[0].current_status !== CHIEF_STATUS && !editing;
+  const notWithChief = station === "mo" && !chiefWorking && !editing;
   return { ...rows[0], finalized, notWithChief, locked: finalized || notWithChief };
 }
 
@@ -112,6 +113,7 @@ export async function saveStationRxParameters(
     actor,
   });
   if (station === "mo") {
+    await holdForFirstWriter(visitId, editorId, db);
     await recordTableVitals(
       {
         visitId,

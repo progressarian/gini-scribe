@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp, GripVertical, Table2, X } from "lucide-react";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   useRxParameters,
   useSaveRxParameterOrder,
@@ -102,9 +102,11 @@ export default function RxParameterSection({
   }, [data, dirty]);
 
   const { mutateAsync } = save;
+  const latest = useRef(null);
+  latest.current = { rows, removed };
   const saveNow = useCallback(async () => {
     await mutateAsync(toOverrides(rows, removed));
-    setDirty(false);
+    if (latest.current.rows === rows && latest.current.removed === removed) setDirty(false);
   }, [mutateAsync, rows, removed]);
 
   useEffect(() => {
@@ -204,14 +206,14 @@ export default function RxParameterSection({
     setCustom({ label: "", unit: "", value: "" });
   };
 
-  const submit = () =>
-    save.mutate(toOverrides(rows, removed), {
-      onSuccess: () => {
-        setDirty(false);
-        onToast?.("Parameter table saved — it will print on this prescription.");
-      },
-      onError: (e) => onToast?.(e?.response?.data?.error || "Could not save the parameter table."),
-    });
+  const submit = async () => {
+    try {
+      await saveNow();
+      onToast?.("Parameter table saved — it will print on this prescription.");
+    } catch (e) {
+      onToast?.(e?.response?.data?.error || "Could not save the parameter table.");
+    }
+  };
 
   const discard = () => {
     setDirty(false);

@@ -8,6 +8,7 @@ import {
   Hourglass,
   Stethoscope,
   TrendingUp,
+  UserRound,
   Users,
 } from "lucide-react";
 import { CHAIN } from "../../../../shared/giniflowStatus";
@@ -43,8 +44,14 @@ export const MO_GROUPS = [
     icon: ClipboardCheck,
     title: "In pipeline",
     sub: "not ready yet",
-    detail: "not ready for you yet",
-    readOnly: true,
+    detail: "you can add data before they reach you",
+  },
+  {
+    key: "waitingForDoctor",
+    icon: UserRound,
+    title: "Waiting for the doctor",
+    sub: "can still add data",
+    detail: "you can add data until the doctor calls them in",
   },
   {
     key: "withOtherSd",

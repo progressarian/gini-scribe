@@ -159,10 +159,10 @@ Everything on the prototype card, and what each field reads from:
 | Tap a done card         | Opens the consult **read-only** with an addendum path (§9), no status change                  |
 | Tap an in-pipeline card | Opens the consult read-only. Reading ahead is exactly what a consultant does between patients |
 
-Claiming is the same rule the vitals station uses: **one** patient may be `with_doctor` at a time per
-consultant. Opening a second returns 409 naming who is already in the room — the older module's
-"one doctor showed four consultations at once" bug, which `HEALTHRAY_STATUS_TO_CHAIN` already
-comments on.
+A consultant may have **several** patients `with_doctor` at once, each open in its own browser tab, as
+on the MO station. Opening a ready patient in a new tab starts the consult too. A patient already in
+**another** consultant's room is still refused with a 409. Each consult is timed until it is finalized
+or released, so overlapping consults raise the average consult time.
 
 ## 5. Screen 2 — the consult shell (`gini-doctor-final.html`)
 

@@ -53,7 +53,6 @@ export default function DiagnosisTextBox({ editor, editable = false, onToast }) 
         maxLength={DIAGNOSIS_TEXT_MAX}
         value={text}
         readOnly={!canWrite}
-        disabled={saving}
         placeholder={canWrite ? "Write the diagnoses, one per line" : "No diagnoses recorded."}
         onChange={(e) => editor.setText(e.target.value)}
       />

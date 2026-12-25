@@ -45,7 +45,14 @@ import LabsSection from "./consult/LabsSection";
 import PastPrescriptionsSection from "./consult/PastPrescriptionsSection";
 import VisitNotesSection from "../../components/visitNotes/VisitNotesSection";
 import CarePlanSection from "./consult/CarePlanSection";
-import { usePrescription, visitWriteKey } from "../../queries/hooks/useGiniflowPrescription";
+import {
+  usePrescription,
+  useSeedDraft,
+  visitWriteKey,
+} from "../../queries/hooks/useGiniflowPrescription";
+import { isBeforeConsult, vitalsOpenNote } from "../../lib/patientAway";
+import PatientAwayNote from "../../components/giniflow/PatientAwayNote";
+import MedicinesLoading from "../../components/giniflow/MedicinesLoading";
 import FastPathBar from "./consult/FastPathBar";
 import ProposalsStrip from "./consult/ProposalsStrip";
 import PlanSuggestions from "./consult/PlanSuggestions";
@@ -77,7 +84,12 @@ import "../../components/giniflow/lab/labRoom.css";
 import "./consult/finalizedBar.css";
 import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
-import { clearDraftFields, readDraft, writeDraftNav } from "../../lib/consultDraft";
+import {
+  clearDraftFields,
+  CONSULT_AUTOSAVE_MS,
+  readDraft,
+  writeDraftNav,
+} from "../../lib/consultDraft";
 import { fetchPrintableRx, printRxHref } from "../../queries/hooks/useGiniflowRx";
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
 import PrintRxButton from "../../components/giniflow/PrintRxButton";
@@ -120,7 +132,8 @@ const DRAFT_LABEL = {
 };
 
 const UNSAVED_LABEL = {
-  rx: "a medicine editor is still open",
+  rx: "a medicine change is not saved",
+  params: "the vitals and biomarkers table is not saved",
   add: "a medicine has been filled in but not added",
   tests: "tests are selected but not ordered",
   history: "the history note is still saving",
@@ -130,6 +143,13 @@ const UNSAVED_LABEL = {
   certificate: "a medical certificate is typed but not printed",
   diagnoses: "the diagnoses are not saved",
 };
+
+const FAST_PATH_STATUSES = new Set(["ready_for_doctor", "with_doctor"]);
+
+const NEEDS_DOCTOR = new Set(["add", "tests", "certificate"]);
+
+const reasonOf = (e) =>
+  e?.response?.data?.error || (e?.response ? null : e?.message) || "Could not save. Try again.";
 
 const clock = (iso) =>
   iso
@@ -213,6 +233,11 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
   const flushReferral = useRef(null);
   const requestFinalize = useRef(null);
   const [saveRequested, setSaveRequested] = useState(false);
+  const [pendingParams, setPendingParams] = useState(null);
+  const [holding, setHolding] = useState(false);
+  const flushRxRow = useRef(null);
+  const heldSave = useRef(null);
+  const saveFailure = useRef(null);
   const writing = useIsMutating({ mutationKey: visitWriteKey(visitId) });
 
   const markUnsaved = useCallback(
@@ -220,9 +245,14 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
     [],
   );
   const dx = useDiagnosisTextEditor(consult?.patientId);
+  const held = useRef(null);
+  held.current = { dx, params: pendingParams };
   useEffect(() => {
     markUnsaved("diagnoses", dx.dirty);
   }, [dx.dirty, markUnsaved]);
+  useEffect(() => {
+    markUnsaved("params", !!pendingParams);
+  }, [pendingParams, markUnsaved]);
   const pendingWork = useMemo(
     () => Object.keys(unsaved).filter((k) => unsaved[k] && UNSAVED_LABEL[k]),
     [unsaved],
@@ -309,10 +339,48 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
     }
   };
 
+  const runHeldSave = async ({ auto }) => {
+    const { dx: editor, params } = held.current;
+    const jobs = [
+      !(auto && editor.stale) && editor.dirty && editor.save(),
+      params?.run(),
+      !auto && flushRxRow.current?.(),
+    ].filter(Boolean);
+    if (!jobs.length) return;
+    setHolding(true);
+    try {
+      const failed = (await Promise.allSettled(jobs)).find((r) => r.status === "rejected");
+      if (failed) throw new Error(reasonOf(failed.reason));
+      setLastSavedAt(Date.now());
+    } finally {
+      setHolding(false);
+    }
+  };
+
+  const saveHeld = async ({ auto = false } = {}) => {
+    while (heldSave.current) {
+      await heldSave.current.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const run = runHeldSave({ auto });
+    heldSave.current = run;
+    try {
+      await run;
+    } finally {
+      heldSave.current = null;
+    }
+  };
+
   const showFinalized = () => scrollRef.current?.scrollTo({ top: 0 });
 
   const saveAll = () => {
-    dx.save().catch((e) => showToast(e.message));
+    saveFailure.current = null;
+    setHolding(true);
+    saveHeld()
+      .catch((e) => {
+        saveFailure.current = e.message;
+      })
+      .finally(() => setHolding(false));
     flushCarePlan.current?.();
     flushHistory.current?.();
     flushAdvice.current?.();
@@ -330,17 +398,19 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
   };
 
   useEffect(() => {
-    if (!saveRequested || writing > 0 || dx.saving) return;
+    if (!saveRequested || writing > 0 || holding) return;
     setSaveRequested(false);
-    const left = pendingWork.filter(
-      (k) => k !== "history" && k !== "advice" && (k !== "diagnoses" || dx.dirty),
-    );
+    if (saveFailure.current) {
+      showToast(`Not everything was saved: ${saveFailure.current}`);
+      return;
+    }
+    const left = pendingWork.filter((k) => NEEDS_DOCTOR.has(k));
     showToast(
       left.length
         ? `Saved · still open: ${left.map((k) => UNSAVED_LABEL[k]).join(" · ")}`
         : "All changes saved",
     );
-  }, [saveRequested, writing, pendingWork, dx.saving, dx.dirty]);
+  }, [saveRequested, writing, pendingWork, holding]);
 
   const closePrint = () => setPrintState(null);
 
@@ -394,7 +464,37 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
     };
   }, [hasConsult]);
 
+  const seedDraft = useSeedDraft(visitId);
+  const away =
+    !!consult &&
+    consult.isToday &&
+    !consult.readOnly &&
+    !consult.finalized &&
+    isBeforeConsult(consult.status);
+  const seedRequested = useRef(false);
+  useEffect(() => {
+    if (!away || seedRequested.current) return;
+    seedRequested.current = true;
+    seedDraft.mutate();
+  }, [away, seedDraft]);
+  const rxReady = !away || seedDraft.isSuccess;
+
   const consultLocked = !!((consult?.finalized && !consult?.editingMine) || consult?.readOnly);
+  const autoSavable = !consultLocked && ((dx.dirty && !dx.stale) || !!pendingParams);
+  const saveHeldRef = useRef(saveHeld);
+  saveHeldRef.current = saveHeld;
+  useEffect(() => {
+    if (!autoSavable || holding || dx.saving) return undefined;
+    const timer = setTimeout(
+      () =>
+        saveHeldRef
+          .current({ auto: true })
+          .catch((e) => showToast(`Autosave failed: ${e.message}`)),
+      CONSULT_AUTOSAVE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [autoSavable, holding, dx.saving, dx.text, pendingParams]);
+
   useEffect(() => {
     if (!hasConsult) return;
     const draft = readDraft(visitId);
@@ -458,6 +558,14 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
 
   const badge = CATEGORY_BADGE[consult.category];
   const { summary } = consult.header;
+  const draftState =
+    holding || writing > 0
+      ? "Saving…"
+      : pendingWork.some((k) => !NEEDS_DOCTOR.has(k))
+        ? "Unsaved changes"
+        : lastSavedAt
+          ? `Draft · saved ${clock(lastSavedAt)}`
+          : "Draft";
   // A finalized visit is read-only — the log only moves forward, so a correction
   // is an addendum, never an edit (plan §9).
   //
@@ -497,9 +605,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
               ? `Read-only · ${consult.readOnlyOwner || "another consultant"}'s patient`
               : readOnly
                 ? "Finalized"
-                : lastSavedAt
-                  ? `Draft · saved ${clock(lastSavedAt)}`
-                  : "Draft"}
+                : draftState}
           </span>
         }
       >
@@ -533,7 +639,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
       {!otherConsultant && editing && (
         <div className="fin-top-edit">
           <ConsultEditBar
-            onBeforeSave={dx.save}
+            onBeforeSave={saveHeld}
             visitId={visitId}
             consult={consult}
             onToast={showToast}
@@ -681,7 +787,8 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
 
         <div className="cbody">
           {/* An addition, not a replacement: everything below still renders. */}
-          {!readOnly && !consult.finalized && (
+          {away && <PatientAwayNote patient={consult} />}
+          {!readOnly && !consult.finalized && rxReady && FAST_PATH_STATUSES.has(consult.status) && (
             <FastPathBar
               visitId={visitId}
               consult={consult}
@@ -763,7 +870,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
             visitId={visitId}
             readOnly={readOnly}
             onToast={showToast}
-            onUnsaved={markUnsaved}
+            onPendingSave={setPendingParams}
           />
           <RxTextSection
             field="notes"
@@ -774,12 +881,26 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
             onUnsaved={markUnsaved}
             flushRef={flushRxNotes}
           />
-          <RxSection
-            visitId={visitId}
-            readOnly={readOnly}
-            onToast={showToast}
-            onUnsaved={markUnsaved}
-          />
+          {rxReady ? (
+            <RxSection
+              visitId={visitId}
+              readOnly={readOnly}
+              onToast={showToast}
+              onUnsaved={markUnsaved}
+              autoSaveMs={CONSULT_AUTOSAVE_MS}
+              flushRef={flushRxRow}
+            />
+          ) : (
+            <MedicinesLoading
+              error={
+                seedDraft.isError
+                  ? seedDraft.error?.response?.data?.error ||
+                    "The current medicines could not be loaded"
+                  : null
+              }
+              onRetry={() => seedDraft.mutate()}
+            />
+          )}
           <TestsSection
             restored={restored}
             visitId={visitId}
@@ -837,13 +958,14 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
               seeing their consult so the floor can be read whole; only the assigned consultant can
               write to it.
             </div>
-          ) : readOnly || editing ? null : (
+          ) : readOnly || editing || !rxReady ? null : (
             <FinalizeBar
+              vitalsNote={vitalsOpenNote(consult)}
               requestRef={requestFinalize}
               visitId={visitId}
               nextVisitDate={nextVisitDate}
               onOpen={() => flushCarePlan.current?.()}
-              onBeforeFinalize={dx.save}
+              onBeforeFinalize={saveHeld}
               onToast={showToast}
               onDone={(r, { print } = {}) => {
                 showToast(

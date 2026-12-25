@@ -10,9 +10,10 @@ export async function resolveClasses(names, db = pool) {
   if (!wanted.length) return new Map();
 
   const heads = wanted.map(brandToken);
+  const exact = wanted.map((name) => name.replace(/[\\%_]/g, (c) => `\\${c}`));
 
   const { rows } = await db.query(
-    `WITH wanted AS (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS head),
+    `WITH wanted AS (SELECT * FROM unnest($1::text[], $2::text[], $3::text[]) AS u(name, head, exact)),
      -- Every class this brand has ever been filed under. One distinct value is
      -- an answer; two is a contradiction, and a contradiction is not an answer.
      tallied AS (
@@ -27,8 +28,8 @@ export async function resolveClasses(names, db = pool) {
           AND m.drug_class NOT ILIKE 'other'
           AND m.drug_class NOT ILIKE 'unknown'
           AND m.drug_class NOT ILIKE 'misc%'
-          AND (UPPER(m.name) = UPPER(w.name)
-               OR UPPER(m.name) ~ ('(^| )' || w.head || '( |$)'))
+          AND (m.name ILIKE w.exact
+               OR m.name ~* ('(^| )' || w.head || '( |$)'))
         WHERE w.head <> ''
         GROUP BY w.name, m.drug_class
      ),
@@ -54,7 +55,7 @@ export async function resolveClasses(names, db = pool) {
             p.top_class, p.top_votes, p.runner_up
        FROM wanted w
        LEFT JOIN prescribed p ON p.name = w.name`,
-    [wanted, heads],
+    [wanted, heads, exact],
   );
 
   return new Map(

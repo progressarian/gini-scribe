@@ -12,6 +12,7 @@
   --tone-l: var(--grn-l);
 }
 .mo-room [data-tone="waitingForMe"],
+.mo-room [data-tone="waitingForDoctor"],
 .mo-room [data-tone="otherConsultants"] {
   --tone: var(--gini);
   --tone-l: var(--gini-l);

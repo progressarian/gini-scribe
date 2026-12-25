@@ -10,6 +10,7 @@ import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { encryptAadhaar, decryptAadhaar, decryptAadhaarFull } from "../utils/aadhaarCrypt.js";
 import { carrySchemeToUpcoming, isKnownScheme } from "../services/patientSchemes.js";
 import { validate, validateQuery } from "../middleware/validate.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 import {
   patientCreateSchema,
   patientHealthrayFetchSchema,
@@ -19,6 +20,7 @@ import { fetchHealthrayPatientByUhid } from "../services/healthray/patientImport
 import { correctReferralSource, recordReferralSource } from "../crm/registration.js";
 import { recordConsents } from "../services/compliance/consents.js";
 import { inTransaction } from "../services/billing/transaction.js";
+import { getDoctorPatientCounts } from "../services/reports/clinicalReport.js";
 import { nextPatientFileNo } from "../services/patientFileNo.js";
 import {
   checkIdentityEdit,
@@ -52,6 +54,7 @@ import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 // import used when reception converts a Genie-only patient into a gini patient.
 
 const router = Router();
+router.param("id", recordIdGuard);
 
 // List patients with search/filter (paginated)
 router.get("/patients", validateQuery(patientListQuerySchema), async (req, res) => {
@@ -83,22 +86,14 @@ router.get("/stats", async (req, res) => {
       pool.query(
         "SELECT label, COUNT(*) as cnt FROM diagnoses WHERE is_active=true GROUP BY label ORDER BY cnt DESC LIMIT 5",
       ),
-      pool.query(
-        `SELECT doctor_name, COUNT(DISTINCT patient_id)::int AS patient_count
-         FROM (
-           SELECT con_name AS doctor_name, patient_id FROM consultations WHERE con_name IS NOT NULL AND con_name != ''
-           UNION ALL
-           SELECT mo_name AS doctor_name, patient_id FROM consultations WHERE mo_name IS NOT NULL AND mo_name != ''
-         ) sub
-         GROUP BY doctor_name ORDER BY patient_count DESC`,
-      ),
+      getDoctorPatientCounts(),
     ]);
     res.json({
       total_patients: parseInt(total.rows[0].count),
       today: parseInt(today.rows[0].count),
       this_week: parseInt(week.rows[0].count),
       top_diagnoses: topDx.rows,
-      doctors: doctorCounts.rows,
+      doctors: doctorCounts,
     });
   } catch (e) {
     handleError(res, e, "Patient");

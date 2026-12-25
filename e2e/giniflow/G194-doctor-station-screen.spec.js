@@ -66,7 +66,7 @@ test.describe.serial("G194 the consultant list uses the lab station layout", () 
     await tearDown(ids);
   });
 
-  test("tiles filter, search narrows, and only a plain click on a ready patient starts the consult", async ({
+  test("tiles filter, search narrows, and opening a ready patient in a new tab starts the consult", async ({
     page,
     context,
   }) => {
@@ -120,8 +120,9 @@ test.describe.serial("G194 the consultant list uses the lab station layout", () 
 
     const newTab = context.waitForEvent("page");
     await card("DrReady").click({ modifiers: ["ControlOrMeta"] });
-    await (await newTab).close();
-    expect(await statusOf(made.DrReady.visit)).toBe("ready_for_doctor");
+    const opened = await newTab;
+    await expect.poll(() => statusOf(made.DrReady.visit)).toBe("with_doctor");
+    await opened.close();
 
     await card("DrReady").click();
     await expect(page).toHaveURL(new RegExp(`/giniflow/station/doctor/${made.DrReady.visit}$`));

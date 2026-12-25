@@ -3,7 +3,7 @@ import { keepStartingMedicines } from "./consultMedicines.js";
 import { readiness } from "../slots/readiness.js";
 import { sqlKey } from "../../../shared/directConsult.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
-import { CHAIN, TERMINAL_STATUSES } from "../../../shared/giniflowStatus.js";
+import { CHAIN, CHIEF_WORK_STATUSES, TERMINAL_STATUSES } from "../../../shared/giniflowStatus.js";
 
 const CONSULTS_READY_SQL = `(
   to_regclass('public.giniflow_visit_consults') IS NOT NULL
@@ -287,6 +287,9 @@ export const consultsOf = async (db, visitId) =>
 
 export const unfinishedSides = (pair) =>
   ["chief", "sd"].filter((side) => pair && pair[side].status !== "done");
+
+export const chiefMayWork = (visitStatus, pair) =>
+  CHIEF_WORK_STATUSES.includes(visitStatus) && pair?.chief.status !== "done";
 
 export function statusForSide(status, pair, side) {
   if (!pair || pastDoctors(status)) return status;

@@ -3018,6 +3018,10 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   display: grid;
   gap: 10px;
 }
+.gf .bc-member__main,
+.gf .bc-member__block {
+  display: contents;
+}
 .gf .bc-member__list {
   display: grid;
   gap: 8px;

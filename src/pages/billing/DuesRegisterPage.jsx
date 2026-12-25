@@ -1,222 +1,47 @@
 import { useEffect, useId, useState } from "react";
-import { Link } from "react-router-dom";
-import { Download } from "lucide-react";
-import { DUE_AGES, DUE_SORTS } from "../../../shared/billingVocab";
+import { CalendarClock, CircleCheck, Download, HandCoins, Receipt, SearchX } from "lucide-react";
+import { DUE_AGES } from "../../../shared/billingVocab";
 import { useDuesExport, useDuesRegister } from "../../queries/hooks/useBillingDues";
 import { toast } from "../../stores/uiStore";
 import { fromPaise, requestErrorOf } from "../../components/billing/format";
 import { saveBlob } from "../../components/billing/importText";
-import { dueAgeText } from "../../components/billing/counter/lineText";
-import { receptionBillHref } from "../../components/billing/counter/billHref";
-import FilterPopover from "../../components/billing/FilterPopover";
-import { Choice, DateField } from "../../components/billing/ReportFields";
+import DuesFilters from "../../components/billing/dues/DuesFilters";
+import DuesTable from "../../components/billing/dues/DuesTable";
+import DuesTiles from "../../components/billing/dues/DuesTiles";
+import { NO_FILTERS, isNarrowed } from "../../components/billing/dues/duesFilterState";
+import ListPager from "../../components/billing/reportView/ListPager";
+import LoadFailed from "../../components/billing/reportView/LoadFailed";
+import Ico from "../../components/giniflow/Ico";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import StationBar from "../../components/giniflow/StationBar";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LabViewTabs from "../../components/giniflow/lab/LabViewTabs";
+import SearchBox from "../../components/ui/SearchBox";
 import "../../styles/flow.css";
+import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
-import "./billingReports.css";
-import "./cghsRegister.css";
+import "../../components/billing/reportView/reports.css";
+import "../../components/billing/reportView/listTable.css";
+import "../../components/billing/dues/dues.css";
 
-const NO_FILTERS = {
-  q: "",
-  from: "",
-  to: "",
-  age: "",
-  category: "",
-  sub_category: "",
-  min: "",
-  max: "",
-  pay_later: "",
-  sort: "oldest",
-};
+const ALL_AGES = "all";
+const SEARCH_MAX = 100;
+const AGE_TABS = [
+  { key: ALL_AGES, label: "All dues", icon: Receipt },
+  ...DUE_AGES.map((age) => ({ key: age.key, label: age.label, icon: CalendarClock })),
+];
 
 const billsText = (count) => (count === 1 ? "1 bill" : `${count} bills`);
-
-const counterHref = (row) =>
-  receptionBillHref({ ...(row.visit_id ? { visit: row.visit_id } : {}), bill: row.bill_id });
-
-function Filters({ filters, options, onChange }) {
-  const id = useId();
-  const pick = (key) => (value) => {
-    const next = { ...filters, [key]: value };
-    if (key === "category") next.sub_category = "";
-    onChange(next);
-  };
-  const set = (key) => (e) => pick(key)(e.target.value);
-  const subs = (options?.sub_categories ?? []).filter(
-    (s) => !filters.category || s.parent === filters.category,
-  );
-  const select = (key, label, choices, blankLabel = "All") => (
-    <Choice
-      label={label}
-      value={filters[key]}
-      onChange={pick(key)}
-      anyLabel={blankLabel}
-      options={choices}
-    />
-  );
-  const date = (key, label) => (
-    <DateField label={label} value={filters[key]} onChange={pick(key)} />
-  );
-  const amount = (key, label) => (
-    <div className="fset__field">
-      <label htmlFor={`${id}-${key}`}>{label}</label>
-      <input
-        id={`${id}-${key}`}
-        type="number"
-        className="jb-assign"
-        value={filters[key]}
-        onChange={set(key)}
-        min={0}
-        step="0.01"
-        inputMode="decimal"
-      />
-    </div>
-  );
-  const active = Object.keys(NO_FILTERS).filter(
-    (key) => key !== "q" && key !== "sort" && filters[key],
-  ).length;
-  const cleared = !active && !filters.q && filters.sort === NO_FILTERS.sort;
-  return (
-    <div className="reg-bar" role="search" aria-label="Dues filters">
-      <label className="cghs-sr" htmlFor={`${id}-q`}>
-        Search
-      </label>
-      <input
-        id={`${id}-q`}
-        type="search"
-        className="jb-assign dues-search"
-        value={filters.q}
-        onChange={set("q")}
-        placeholder="Search name, file no, phone or bill no"
-        maxLength={100}
-      />
-      <FilterPopover active={active} cleared={cleared} onClear={() => onChange(NO_FILTERS)}>
-        {date("from", "Bill date from")}
-        {date("to", "Bill date to")}
-        {select(
-          "age",
-          "Age",
-          DUE_AGES.map((a) => ({ value: a.key, label: a.label })),
-        )}
-        {select("pay_later", "Pay later", [
-          { value: "yes", label: "Yes" },
-          { value: "no", label: "No" },
-        ])}
-        {select("category", "Category", options?.categories ?? [])}
-        {select("sub_category", "Sub-category", subs)}
-        {amount("min", "Due at least (₹)")}
-        {amount("max", "Due at most (₹)")}
-        {select(
-          "sort",
-          "Sort",
-          DUE_SORTS.map((s) => ({ value: s.key, label: s.label })),
-          null,
-        )}
-      </FilterPopover>
-    </div>
-  );
-}
-
-function DuesTable({ rows }) {
-  return (
-    <table className="flow-table" aria-label="Dues">
-      <thead>
-        <tr>
-          <th>Bill</th>
-          <th>Patient</th>
-          <th>Category</th>
-          <th className="cghs-num">Waiting</th>
-          <th className="cghs-num">Patient pays</th>
-          <th className="cghs-num">Paid</th>
-          <th className="cghs-num">Due</th>
-          <th className="bill-items__actions-head">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.bill_id}>
-            <td data-label="Bill">
-              <strong>{row.bill_no}</strong>
-              <div className="flow-muted">
-                {row.bill_date}
-                {row.pay_later ? " · Pay later" : ""}
-              </div>
-            </td>
-            <td data-label="Patient">
-              <strong>{row.patient.name}</strong>
-              <div className="flow-muted">
-                {row.patient.file_no || "—"}
-                {row.patient.phone ? ` · ${row.patient.phone}` : ""}
-              </div>
-            </td>
-            <td data-label="Category">{row.category_label || "—"}</td>
-            <td data-label="Waiting" className="cghs-num">
-              {dueAgeText(row.days)}
-            </td>
-            <td data-label="Patient pays" className="cghs-num">
-              {fromPaise(Math.max(0, row.payable - row.credited))}
-              {row.credited > 0 ? (
-                <div className="flow-muted">{fromPaise(row.credited)} credited</div>
-              ) : null}
-            </td>
-            <td data-label="Paid" className="cghs-num">
-              {fromPaise(row.paid - row.refunded)}
-            </td>
-            <td data-label="Due" className="cghs-num">
-              <strong>{fromPaise(row.outstanding)}</strong>
-            </td>
-            <td data-label="" className="bill-items__actions">
-              <Link
-                className="flow-btn flow-btn-primary flow-btn-mini"
-                to={counterHref(row)}
-                state={{ duePatient: { name: row.patient.name, fileNo: row.patient.file_no } }}
-                aria-label={`Take payment on bill ${row.bill_no}`}
-              >
-                Take payment
-              </Link>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function Pager({ data, onPage }) {
-  const first = (data.page - 1) * data.page_size + 1;
-  const last = first + data.rows.length - 1;
-  return (
-    <nav className="bill-import__pager" aria-label="Dues pages">
-      <button
-        type="button"
-        className="flow-btn flow-btn-ghost flow-btn-mini"
-        disabled={data.page <= 1}
-        onClick={() => onPage(data.page - 1)}
-      >
-        Previous
-      </button>
-      <span className="flow-muted">
-        Page {data.page} of {data.pages} · bills {data.rows.length ? first : 0}–
-        {data.rows.length ? last : 0} of {data.totals.bills}
-      </span>
-      <button
-        type="button"
-        className="flow-btn flow-btn-ghost flow-btn-mini"
-        disabled={data.page >= data.pages}
-        onClick={() => onPage(data.page + 1)}
-      >
-        Next
-      </button>
-    </nav>
-  );
-}
 
 export default function DuesRegisterPage() {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const exporting = useDuesExport();
+  const panelId = useId();
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(filters.q.trim()), 250);
@@ -226,13 +51,14 @@ export default function DuesRegisterPage() {
   const asked = { ...filters, q: search };
   const register = useDuesRegister({ ...asked, page });
   const data = register.data;
-  const rows = data?.rows ?? [];
   const totals = data?.totals ?? { bills: 0, outstanding: 0 };
+  const age = filters.age || ALL_AGES;
 
   const changeFilters = (next) => {
     setFilters(next);
     setPage(1);
   };
+  const clearFilters = () => changeFilters(NO_FILTERS);
   const download = async () => {
     try {
       saveBlob(await exporting.mutateAsync(asked));
@@ -242,41 +68,109 @@ export default function DuesRegisterPage() {
   };
 
   return (
-    <div className="flow-root fset bill-ui cghs-page reg-compact">
-      <div className="flow-card bill-stack">
-        <div className="fset__cardhead reg-head">
-          <h1 className="flow-sec-title">Dues</h1>
-          <Filters filters={filters} options={data?.options} onChange={changeFilters} />
-          <p className="cghs-totals reg-total" aria-live="polite" data-testid="dues-total">
-            <strong>{billsText(totals.bills)}</strong> ·{" "}
-            <strong>{fromPaise(totals.outstanding)}</strong> due
-          </p>
-          <button
-            type="button"
-            className="flow-btn flow-btn-primary flow-btn-mini reg-export"
-            disabled={exporting.isPending || !totals.bills}
-            onClick={download}
-          >
-            <Download size={13} aria-hidden="true" />
-            {exporting.isPending ? "Preparing…" : "Excel"}
-          </button>
-        </div>
-        {register.isLoading ? (
-          <div className="fset__cardsub">Loading…</div>
-        ) : register.isError ? (
-          <div className="fset__cardsub" role="alert">
-            {requestErrorOf(register.error, "Could not load the dues")}
-          </div>
-        ) : !rows.length ? (
-          <div className="bill-allclear">No dues match.</div>
-        ) : (
+    <div className="gf lab-room brpt blist">
+      <StationBar
+        icon={<Ico as={HandCoins} size={16} />}
+        title="Dues"
+        sub="Final bills still to be paid"
+        showStations={false}
+        tools={
           <>
-            <div className="fset__scroll fset__scroll--wide">
-              <DuesTable rows={rows} />
-            </div>
-            <Pager data={data} onPage={setPage} />
+            <SearchBox
+              value={filters.q}
+              onChange={(q) => changeFilters({ ...filters, q: q.slice(0, SEARCH_MAX) })}
+              placeholder="Search name, file no, phone or bill no"
+              alwaysOpen
+            />
+            <DuesFilters filters={filters} options={data?.options} onChange={changeFilters} />
+            <button
+              type="button"
+              className="station-bar-btn station-bar-btn--primary"
+              disabled={exporting.isPending || !totals.bills}
+              onClick={download}
+            >
+              <Ico as={Download} />
+              {exporting.isPending ? "Preparing…" : "Download Excel"}
+            </button>
           </>
-        )}
+        }
+      />
+      <div className="scroll">
+        <div className="inner">
+          <LabViewTabs
+            tabs={AGE_TABS}
+            view={age}
+            onView={(key) => changeFilters({ ...filters, age: key === ALL_AGES ? "" : key })}
+            label="How long the bill has been waiting"
+            panelId={panelId}
+          />
+          <div
+            id={panelId}
+            role="tabpanel"
+            aria-label={AGE_TABS.find((tab) => tab.key === age).label}
+            aria-busy={register.isFetching}
+            className={`lab-queue${register.isPlaceholderData ? " is-stale" : ""}`}
+          >
+            {register.isError ? (
+              <LoadFailed
+                title="Unable to load the dues"
+                error={register.error}
+                onRetry={register.refetch}
+              />
+            ) : !data ? (
+              <div className="lab-stage">
+                <LoadingRows label="Loading the dues" type="table" rows={8} />
+              </div>
+            ) : (
+              <>
+                <DuesTiles totals={totals} />
+                <LabSection
+                  icon={Receipt}
+                  tone="received"
+                  title="Unpaid bills"
+                  detail={
+                    <span data-testid="dues-total" aria-live="polite">
+                      <strong>{billsText(totals.bills)}</strong> ·{" "}
+                      <strong>{fromPaise(totals.outstanding)}</strong> due
+                    </span>
+                  }
+                >
+                  {data.rows.length ? (
+                    <>
+                      <div
+                        className="brpt-scroll"
+                        role="region"
+                        aria-label="Dues list"
+                        tabIndex={0}
+                      >
+                        <DuesTable rows={data.rows} />
+                      </div>
+                      <ListPager
+                        data={data}
+                        total={totals.bills}
+                        unit="bills"
+                        label="Dues pages"
+                        onPage={setPage}
+                      />
+                    </>
+                  ) : isNarrowed(filters) ? (
+                    <LabEmpty
+                      icon={SearchX}
+                      title="No dues found"
+                      action={{ label: "Clear filters", onClick: clearFilters }}
+                    >
+                      No unpaid bills match this search and these filters.
+                    </LabEmpty>
+                  ) : (
+                    <LabEmpty icon={CircleCheck} title="No dues">
+                      Every final bill has been paid.
+                    </LabEmpty>
+                  )}
+                </LabSection>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

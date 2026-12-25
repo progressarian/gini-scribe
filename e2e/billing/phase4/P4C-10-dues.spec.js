@@ -342,13 +342,19 @@ test.describe.serial("P4C-10 dues", () => {
     await page.getByLabel("Search", { exact: true }).fill(tag);
     const total = page.getByTestId("dues-total");
     await expect(total).toHaveText(`5 bills · ${fromPaise(330000)} due`);
-    await page.getByLabel("Age", { exact: true }).selectOption("0-7");
+    const choose = async (label, option) => {
+      await page.getByLabel(label, { exact: true }).click();
+      await page.getByRole("option", { name: option, exact: true }).click();
+    };
+    await page.getByRole("tab", { name: "0–7 days" }).click();
     await expect(total).toHaveText(`2 bills · ${fromPaise(110000)} due`);
-    await page.getByLabel("Age", { exact: true }).selectOption("");
-    await page.getByLabel("Pay later", { exact: true }).selectOption("no");
+    await page.getByRole("tab", { name: "All dues" }).click();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await choose("Pay later", "No");
     await expect(total).toHaveText(`1 bill · ${fromPaise(10000)} due`);
-    await page.getByLabel("Pay later", { exact: true }).selectOption("");
-    await page.getByLabel("Sort", { exact: true }).selectOption("largest");
+    await choose("Pay later", "All");
+    await page.getByRole("button", { name: "Done" }).click();
+    await choose("Sort", "Largest due first");
     const rows = page.getByRole("table", { name: "Dues" }).locator("tbody tr");
     await expect(rows.first()).toContainText(made.C.bill_no);
     await expect(total).toHaveText(`5 bills · ${fromPaise(330000)} due`);
@@ -384,6 +390,16 @@ test.describe.serial("P4C-10 dues", () => {
     await expect(page.getByRole("table", { name: "Dues" }).locator("tbody tr")).toHaveCount(2);
   });
 
+  test("12b. a search with no match explains it and clears", async ({ page }) => {
+    await loginAs(page, "admin");
+    await gotoReady(page, "/billing/dues", () => page.getByRole("heading", { name: "Dues" }));
+    await page.getByLabel("Search", { exact: true }).fill(`nobody-${tag}`);
+    await expect(page.getByText("No dues found")).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByLabel("Search", { exact: true })).toHaveValue("");
+    await expect(page.getByRole("table", { name: "Dues" })).toBeVisible();
+  });
+
   test("13. permissions: reception is refused the page and its API; reception_admin and admin are allowed", async ({
     page,
   }) => {
@@ -400,6 +416,10 @@ test.describe.serial("P4C-10 dues", () => {
     await expect(page).not.toHaveURL(/\/billing\/dues/);
     await loginAs(page, "reception_admin");
     await gotoReady(page, "/", () => page.locator(".tabs"));
-    await expect(page.locator(".tabs").getByRole("link", { name: "💰 Dues" })).toBeVisible();
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name: /Billing/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: "💰 Dues" })).toBeVisible();
   });
 });

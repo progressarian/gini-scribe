@@ -94,10 +94,8 @@ test.describe.serial("BD-02 billing dashboard page", () => {
   }) => {
     await loginAs(page, "reception_admin");
     await open(page, "&range=month");
-    await page
-      .getByRole("group", { name: "View by" })
-      .getByRole("button", { name: "Week" })
-      .click();
+    await page.getByLabel("View by", { exact: true }).click();
+    await page.getByRole("option", { name: "By week" }).click();
     await expect(page).toHaveURL(/period=week/);
     await expect(page.getByRole("heading", { name: "Week wise summary" })).toBeVisible();
     await mis(page)
@@ -123,9 +121,8 @@ test.describe.serial("BD-02 billing dashboard page", () => {
     await loginAs(page, "reception_admin");
     await open(page, "&range=custom&from=2026-01-01&to=2026-06-30&period=day");
     await expect(page.getByRole("alert")).toContainText("Day by day covers at most 92 days");
-    await expect(
-      page.getByRole("group", { name: "View by" }).getByRole("button", { name: "Day" }),
-    ).toBeDisabled();
+    await page.getByLabel("View by", { exact: true }).click();
+    await expect(page.getByRole("option", { name: "By day" })).toBeDisabled();
   });
 
   test("5. reception without the reports capability can't open the dashboard", async ({ page }) => {
@@ -200,18 +197,20 @@ test.describe.serial("BD-02 billing dashboard page", () => {
       `/billing/reports?report=collections&range=yesterday&sub_category=${ids.pensioner}`,
       tabs,
     );
-    await expect(page.getByLabel("Dates", { exact: true })).toHaveValue("yesterday");
-    await expect(page.getByLabel("Sub-category", { exact: true })).toHaveValue(ids.pensioner);
-    const empty = page.getByText("Nothing for these filters.").first();
+    await expect(page.getByLabel("Dates", { exact: true })).toHaveText("Yesterday");
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    const empty = page.getByText("No records match these dates and filters.").first();
     await expect(empty).toBeVisible();
-    await page.getByLabel("Dates", { exact: true }).selectOption("today");
+    await page.getByLabel("Dates", { exact: true }).click();
+    await page.getByRole("option", { name: "Today", exact: true }).click();
     await expect(page).toHaveURL(/range=today/);
     await page.reload();
-    await expect(page.getByLabel("Dates", { exact: true })).toHaveValue("today");
-    await expect(page.getByLabel("Sub-category", { exact: true })).toHaveValue(ids.pensioner);
+    await expect(page.getByLabel("Dates", { exact: true })).toHaveText("Today");
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    await page.getByRole("button", { name: "Filters (1)" }).click();
     await page.getByRole("button", { name: "Clear filters" }).first().click();
     await expect(page).toHaveURL(/\/billing\/reports\?report=collections$/);
-    await expect(page.getByLabel("Dates", { exact: true })).toHaveValue("month");
+    await expect(page.getByLabel("Dates", { exact: true })).toHaveText("This month");
   });
 
   test("6e. a panel's report link opens that report with the same dates and filters", async ({
@@ -229,8 +228,8 @@ test.describe.serial("BD-02 billing dashboard page", () => {
       "aria-selected",
       "true",
     );
-    await expect(page.getByLabel("Dates", { exact: true })).toHaveValue("custom");
-    await expect(page.getByLabel("Sub-category", { exact: true })).toHaveValue(ids.pensioner);
+    await expect(page.getByLabel("Dates", { exact: true })).toHaveText("Custom range");
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
     await expect(page.getByRole("table", { name: "By rule and code" })).toContainText(CODE);
   });
 

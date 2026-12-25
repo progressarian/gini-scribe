@@ -23,7 +23,7 @@ import { DISPENSABLE } from "./draftRxMeds.js";
 import { saveChartOrder } from "../medication/rxOrder.js";
 import { getTestsHold, testsOptional } from "./testsHold.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
-import { CHAIN } from "../../../shared/giniflowStatus.js";
+import { CHAIN, CHIEF_WORK_STATUSES } from "../../../shared/giniflowStatus.js";
 import { approvePendingItems } from "./prescription.js";
 import { LAB_PLAN_MESSAGES, labPlanProblem } from "../../../shared/followUp.js";
 
@@ -274,7 +274,7 @@ async function finalizeSide(
     const appointmentId = consult?.appointment_id ?? visit.appointment_id;
 
     const allowed = closedBySd
-      ? ["with_sd"]
+      ? CHIEF_WORK_STATUSES
       : doctorDecides
         ? DOCTOR_FINALIZE_FROM
         : ["with_doctor", "ready_for_doctor"];
@@ -282,7 +282,7 @@ async function finalizeSide(
       throw Object.assign(
         new Error(
           closedBySd
-            ? "Claim this patient at your desk before closing them"
+            ? "This patient can no longer be finalized from the Chief Endocrinologist station"
             : "Start the consultation before finalizing it — this patient is not with you yet",
         ),
         { status: 409 },

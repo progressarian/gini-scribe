@@ -51,6 +51,7 @@ const all = [
   ...q.awaitingResults,
   ...q.missingReports,
   ...q.inPipeline,
+  ...q.waitingForDoctor,
   ...q.done,
 ];
 check("the queue loads", all.length > 0, `${all.length} patients`);
@@ -84,6 +85,7 @@ const flat = (g) => [
   ...g.awaitingResults,
   ...g.missingReports,
   ...g.inPipeline,
+  ...g.waitingForDoctor,
   ...g.done,
   ...g.withOtherSd,
 ];

@@ -4,14 +4,14 @@ import Ico from "../Ico";
 import { LoadingCount } from "../LoadingRows";
 import { VIEW_ICONS, VIEW_INFO } from "./labDisplay";
 
-export default function LabViewTabs({ tabs, view, onView }) {
+export default function LabViewTabs({ tabs, view, onView, label = "Lab work", panelId }) {
   const selected = useRef(null);
   useEffect(() => {
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [view]);
   return (
     <div className="lab-tabs-row">
-      <div className="st-tabs lab-tabs" role="tablist" aria-label="Lab work">
+      <div className="st-tabs lab-tabs" role="tablist" aria-label={label}>
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -19,10 +19,11 @@ export default function LabViewTabs({ tabs, view, onView }) {
             type="button"
             role="tab"
             aria-selected={view === tab.key}
+            aria-controls={panelId}
             className={`st-tab${view === tab.key ? " on" : ""}`}
             onClick={() => onView(tab.key)}
           >
-            <Ico as={VIEW_ICONS[tab.key]} size={15} />
+            <Ico as={tab.icon ?? VIEW_ICONS[tab.key]} size={15} />
             {tab.label}
             {"count" in tab && (
               <span className="st-tab-n">

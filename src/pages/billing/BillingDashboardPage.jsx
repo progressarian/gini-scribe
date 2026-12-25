@@ -1,7 +1,12 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Download, RefreshCw } from "lucide-react";
-import Shimmer from "../../components/Shimmer";
+import { CalendarX, Download, LayoutDashboard, RefreshCw, SearchX } from "lucide-react";
+import Dropdown from "../../components/ui/Dropdown";
+import Ico from "../../components/giniflow/Ico";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import StationBar from "../../components/giniflow/StationBar";
+import { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LoadFailed from "../../components/billing/reportView/LoadFailed";
 import { useBillingReportCatalog } from "../../queries/hooks/useBillingReports";
 import {
   useBillingDashboard,
@@ -29,12 +34,16 @@ import {
 } from "../../components/billing/dashboard/dashboardText";
 import { toast } from "../../stores/uiStore";
 import "../../styles/flow.css";
+import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "../flow/FlowSettings.css";
 import "../SettingsLayout.css";
 import "./billing.css";
 import "./billingUi.css";
 import "./billingReports.css";
 import "./billingDashboard.css";
+import "../../components/billing/reportView/reports.css";
+import "../../components/billing/dashboard/dashboardLayout.css";
 
 const DAY_BUCKETS_MAX = 92;
 const RANGE_DAYS_MAX = 366;
@@ -105,7 +114,6 @@ const autoPeriod = (days) => (days <= 31 ? "day" : days <= 120 ? "week" : "month
 
 function Filters({ catalog, filters, update, onClear, cleared }) {
   const options = catalog.options;
-  const rangeId = useId();
   const days = filters.from && filters.to ? daysIn(filters.from, filters.to) : 0;
   const parents = options.categories.filter((c) => !c.parent_code);
   const subs = options.categories.filter(
@@ -119,44 +127,31 @@ function Filters({ catalog, filters, update, onClear, cleared }) {
   ];
   const active = ["category", "sub_category", "consultant"].filter((k) => filters[k]).length;
   return (
-    <div className="bdash-filters" role="search" aria-label="Dashboard filters">
-      <label className="sr-only" htmlFor={rangeId}>
-        Dates
-      </label>
-      <select
-        id={rangeId}
-        className="jb-assign bdash-range"
+    <div
+      className="flow-root fset bill-ui brpt-filters"
+      role="search"
+      aria-label="Dashboard filters"
+    >
+      <Dropdown
+        ariaLabel="Dates"
         value={filters.range}
-        onChange={(e) => {
-          const preset = PRESETS.find((p) => p.key === e.target.value);
-          const dates = preset?.range ? preset.range(catalog.today) : {};
-          update({ range: e.target.value, ...dates });
+        options={PRESETS.map((p) => ({ value: p.key, label: p.label }))}
+        onChange={(range) => {
+          const preset = PRESETS.find((p) => p.key === range);
+          update({ range, ...(preset?.range ? preset.range(catalog.today) : {}) });
         }}
-      >
-        {PRESETS.map((p) => (
-          <option key={p.key} value={p.key}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-      <span className="bdash-dates">
-        {realDay(filters.from) && realDay(filters.to) ? rangeLabel(filters.from, filters.to) : ""}
-      </span>
-      <label className="sr-only" htmlFor={`${rangeId}-view`}>
-        View by
-      </label>
-      <select
-        id={`${rangeId}-view`}
-        className="jb-assign bdash-view"
+      />
+      <Dropdown
+        ariaLabel="View by"
         value={filters.period}
-        onChange={(e) => update({ period: e.target.value })}
-      >
-        {views.map((view) => (
-          <option key={view.key || "auto"} value={view.key} disabled={view.disabled}>
-            {view.key ? `By ${view.label.toLowerCase()}` : view.label}
-          </option>
-        ))}
-      </select>
+        options={views.map((view) => ({
+          value: view.key,
+          label: view.key ? `By ${view.label.toLowerCase()}` : view.label,
+          disabled: view.disabled,
+          title: view.disabled ? `Covers at most ${DAY_BUCKETS_MAX} days` : undefined,
+        }))}
+        onChange={(period) => update({ period })}
+      />
       <FilterPopover active={active} cleared={cleared} onClear={onClear}>
         <DateField
           label="From"
@@ -222,6 +217,14 @@ const IST_TIME = new Intl.DateTimeFormat("en-IN", {
 
 const isEmpty = (data) =>
   data.total.bills === 0 && data.total.credit_notes === 0 && data.total.collected === 0;
+
+function LoadingCard({ label }) {
+  return (
+    <div className="lab-stage bdash-loading">
+      <LoadingRows label={label} type="table" rows={6} />
+    </div>
+  );
+}
 
 export default function BillingDashboardPage() {
   const catalog = useBillingReportCatalog();
@@ -296,131 +299,139 @@ export default function BillingDashboardPage() {
       onError: (e) => toast(errorOf(e, "Could not refresh the dashboard"), "error"),
     });
 
-  if (catalog.isLoading) {
-    return (
-      <div className="flow-root fset bill-ui bdash-page">
-        <Shimmer type="stats" count={4} />
-      </div>
-    );
-  }
-  if (catalog.isError) {
-    return (
-      <div className="flow-root fset bill-ui bdash-page">
-        <div className="flow-card brep-error" role="alert">
-          {errorOf(catalog.error, "Could not load the dashboard")}
-          <button
-            type="button"
-            className="flow-btn flow-btn-mini"
-            onClick={() => catalog.refetch()}
-          >
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const data = result.data;
-  return (
-    <div className="flow-root fset bill-ui bdash-page">
-      <div className="flow-card bdash-head">
-        <div className="fset__cardhead">
-          <h1 className="flow-sec-title">Billing dashboard</h1>
-          <Filters
-            catalog={catalog.data}
-            filters={filters}
-            update={update}
-            onClear={clear}
-            cleared={cleared}
+  const pickedDates =
+    realDay(filters.from) && realDay(filters.to) ? rangeLabel(filters.from, filters.to) : "";
+  const updating = result.isFetching || refresh.isPending;
+
+  const content = () => {
+    if (catalog.isLoading) return <LoadingCard label="Loading the billing dashboard" />;
+    if (catalog.isError) {
+      return (
+        <LoadFailed
+          title="Unable to load the dashboard"
+          error={catalog.error}
+          onRetry={catalog.refetch}
+        />
+      );
+    }
+    if (problem) {
+      return (
+        <div role="alert">
+          <LabEmpty icon={CalendarX} title="Check the dates">
+            {problem}
+          </LabEmpty>
+        </div>
+      );
+    }
+    if (result.isError) {
+      return (
+        <LoadFailed
+          title="Unable to load the dashboard"
+          error={result.error}
+          onRetry={result.refetch}
+        />
+      );
+    }
+    if (!data) return <LoadingCard label="Loading the billing dashboard" />;
+    if (isEmpty(data)) {
+      return (
+        <LabEmpty
+          icon={SearchX}
+          title="No final bills or payments in this range"
+          action={cleared ? null : { label: "Clear filters", onClick: clear }}
+        >
+          Try a wider date range, or clear the filters.
+        </LabEmpty>
+      );
+    }
+    return (
+      <div className="flow-root fset bill-ui bdash-page bdash-lab">
+        <KpiTiles data={data} pendingOpen={pendingOpen} onTogglePending={togglePending} />
+        {pendingOpen ? <PendingDetail filters={sent} onClose={togglePending} /> : null}
+        <NotFinalPanel data={data} />
+        <RevenueTrend data={data} onPick={pick} />
+        <div className="bdash-grid">
+          <RevenueBridge data={data} />
+          <PaymentModes data={data} />
+        </div>
+        <MisTable data={data} onPick={pick} onOpenGroup={openCharges} openGroup={openGroup} />
+        {openGroup ? (
+          <ChargeDetail
+            filters={sent}
+            period={data.filters.period}
+            group={openGroup}
+            subgroup={openSubgroup}
+            onOpen={openCharges}
+            onClose={closeCharges}
           />
-          <div className="bdash-actions">
-            {result.isFetching || refresh.isPending ? (
-              <span className="bdash-asof" role="status">
-                Updating…
+        ) : null}
+        <RevenueMix data={data} />
+        <DiscountPanel data={data} />
+      </div>
+    );
+  };
+
+  return (
+    <div className="gf lab-room bdash">
+      <StationBar
+        icon={<Ico as={LayoutDashboard} size={16} />}
+        title="Billing dashboard"
+        sub={pickedDates}
+        showStations={false}
+        tools={
+          catalog.data ? (
+            <>
+              <Filters
+                catalog={catalog.data}
+                filters={filters}
+                update={update}
+                onClear={clear}
+                cleared={cleared}
+              />
+              <button
+                type="button"
+                className="station-bar-btn"
+                onClick={refreshNow}
+                disabled={!data || refresh.isPending || Boolean(problem)}
+                aria-label="Refresh"
+                title={
+                  data
+                    ? `Refresh — as of ${IST_TIME.format(new Date(data.generated_at))}`
+                    : "Refresh"
+                }
+              >
+                <span className={updating ? "bdash-spin" : "bdash-still"}>
+                  <Ico as={RefreshCw} />
+                </span>
+              </button>
+              <span className="sr-only" role="status">
+                {updating ? "Updating…" : ""}
               </span>
-            ) : null}
-            <button
-              type="button"
-              className="flow-btn flow-btn-mini flow-btn-ghost"
-              onClick={refreshNow}
-              disabled={!data || refresh.isPending || Boolean(problem)}
-              aria-label="Refresh"
-              title={
-                data ? `Refresh — as of ${IST_TIME.format(new Date(data.generated_at))}` : "Refresh"
-              }
-            >
-              <RefreshCw size={13} aria-hidden="true" />
-            </button>
-            <Link
-              className="flow-btn flow-btn-mini flow-btn-ghost"
-              to={data ? reportHref("revenue_categories", data.filters) : "/billing/reports"}
-            >
-              Detailed reports
-            </Link>
-            <button
-              type="button"
-              className="flow-btn flow-btn-mini flow-btn-primary"
-              onClick={downloadNow}
-              disabled={!data || download.isPending || Boolean(problem)}
-            >
-              <Download size={13} aria-hidden="true" />
-              {download.isPending ? "Preparing…" : "Excel"}
-            </button>
-          </div>
+              <Link
+                className="station-bar-btn"
+                to={data ? reportHref("revenue_categories", data.filters) : "/billing/reports"}
+              >
+                Detailed reports
+              </Link>
+              <button
+                type="button"
+                className="station-bar-btn station-bar-btn--primary"
+                onClick={downloadNow}
+                disabled={!data || download.isPending || Boolean(problem)}
+              >
+                <Ico as={Download} />
+                {download.isPending ? "Preparing…" : "Download Excel"}
+              </button>
+            </>
+          ) : null
+        }
+      />
+      <div className="scroll">
+        <div className="inner">
+          <div className="lab-queue">{content()}</div>
         </div>
       </div>
-
-      {problem ? (
-        <div className="flow-card brep-error" role="alert">
-          {problem}
-        </div>
-      ) : result.isError ? (
-        <div className="flow-card brep-error" role="alert">
-          {errorOf(result.error, "Could not load the dashboard")}{" "}
-          <button type="button" className="flow-btn flow-btn-mini" onClick={() => result.refetch()}>
-            Try again
-          </button>
-        </div>
-      ) : !data ? (
-        <>
-          <Shimmer type="stats" count={4} />
-          <Shimmer type="table" count={6} />
-        </>
-      ) : isEmpty(data) ? (
-        <div className="flow-card bdash-empty">
-          <strong>No final bills or payments in this range</strong>
-          <span>Try a wider date range, or clear the filters.</span>
-          {!cleared ? (
-            <button type="button" className="flow-btn flow-btn-mini" onClick={clear}>
-              Clear filters
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <KpiTiles data={data} pendingOpen={pendingOpen} onTogglePending={togglePending} />
-          {pendingOpen ? <PendingDetail filters={sent} onClose={togglePending} /> : null}
-          <NotFinalPanel data={data} />
-          <RevenueTrend data={data} onPick={pick} />
-          <div className="bdash-grid">
-            <RevenueBridge data={data} />
-            <PaymentModes data={data} />
-          </div>
-          <MisTable data={data} onPick={pick} onOpenGroup={openCharges} openGroup={openGroup} />
-          {openGroup ? (
-            <ChargeDetail
-              filters={sent}
-              period={data.filters.period}
-              group={openGroup}
-              subgroup={openSubgroup}
-              onOpen={openCharges}
-              onClose={closeCharges}
-            />
-          ) : null}
-          <RevenueMix data={data} />
-          <DiscountPanel data={data} />
-        </>
-      )}
     </div>
   );
 }
