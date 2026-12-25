@@ -1,4 +1,6 @@
 .brf {
+  --blu: var(--gini);
+  --blu-l: var(--gini-l);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -110,9 +112,9 @@
 }
 
 .brf-note:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--gini);
   outline-offset: 1px;
-  border-color: #2563eb;
+  border-color: var(--gini);
 }
 
 .brf-help {
@@ -179,10 +181,10 @@
 .brf-summary {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #a9ddd7;
+  border: 1px solid var(--gini-b);
   border-radius: 8px;
-  background: #e6f6f4;
-  color: #006f66;
+  background: var(--gini-l);
+  color: var(--gini-d);
   font-size: 13px;
 }
 

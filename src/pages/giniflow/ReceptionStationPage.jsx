@@ -283,6 +283,18 @@ const billNote = (bill, loading, labOnly = false) => {
 
 const CONSULT_CHAIN = ["with_sd", "with_doctor"];
 
+const consultWaitingFor = ({ awaitsAppointment: waiting }) =>
+  waiting?.booking || (waiting?.billedDoctor ? `${waiting.billedDoctor.name} · billed` : null);
+
+const arrivingForConsult = (arrival) => {
+  const doctor = arrival.assignedDoctorId ? null : arrival.awaitsAppointment?.billedDoctor;
+  return {
+    ...arrival,
+    forAppointment: true,
+    ...(doctor ? { assignedDoctorId: doctor.id, assignedDoctorName: doctor.name } : {}),
+  };
+};
+
 function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = false }) {
   const { data: visitTypes = [] } = useFlowVisitTypes();
   const [visitTypeId, setVisitTypeId] = useState(arrival.suggestedVisitTypeId || null);
@@ -680,8 +692,8 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
             {forAppointment && (
               <PaneNote icon={CircleCheck} role="status">
                 Arrived for their appointment
-                {arrival.awaitsAppointment.booking ? ` — ${arrival.awaitsAppointment.booking}` : ""}
-                . The lab stops already done stay done; the stops below are added after them.
+                {consultWaitingFor(arrival) ? ` — ${consultWaitingFor(arrival)}` : ""}. The lab
+                stops already done stay done; the stops below are added after them.
               </PaneNote>
             )}
             {billFor && (
@@ -1049,10 +1061,16 @@ function JourneyPanel({ arrival, onClose, onNote }) {
   const steps = data?.steps || [];
   const canEdit = !!data && !data.finished;
   const [ordering, setOrdering] = useState(null);
-  const addable = catalog.filter((c) => !steps.some((s) => s.catalogId === c.id));
+  const sampleDone = steps.some((s) => s.catalogId === "blood_sample" && s.status === "done");
+  const addable = catalog
+    .filter(
+      (c) => (c.id === "blood_sample" && sampleDone) || !steps.some((s) => s.catalogId === c.id),
+    )
+    .map((c) => (c.id === "blood_sample" && sampleDone ? { ...c, name: `${c.name} again` } : c));
   const addStop = (added) => step.mutate({ action: "add", visitId: arrival.visitId, ...added });
   const drawsBlood = ordering?.catalogId === "blood_sample";
   const orderingTests = ordering?.tests || [];
+  const needsTests = drawsBlood && sampleDone && !orderingTests.length;
   const moveStep = (index, by) => {
     const stepIds = steps.map((s) => s.stepId);
     [stepIds[index], stepIds[index + by]] = [stepIds[index + by], stepIds[index]];
@@ -1168,9 +1186,11 @@ function JourneyPanel({ arrival, onClose, onNote }) {
           <>
             <p>
               For {arrival.name} ({arrival.fileNo || "no file no"}).{" "}
-              {drawsBlood
-                ? "The tests you choose are ordered and sent to the payment desk. Choose none to put back only the step."
-                : "The test is ordered and sent to the payment desk. If it is already ordered today, only the step is added."}
+              {drawsBlood && sampleDone
+                ? "The first sample is already done. Choose the new tests: they are ordered, sent to the payment desk, and Lab Collection opens again."
+                : drawsBlood
+                  ? "The tests you choose are ordered and sent to the payment desk. Choose none to put back only the step."
+                  : "The test is ordered and sent to the payment desk. If it is already ordered today, only the step is added."}
             </p>
             {drawsBlood && (
               <div className="gf rec-jr-ask">
@@ -1187,8 +1207,11 @@ function JourneyPanel({ arrival, onClose, onNote }) {
             ? "Add and order"
             : orderingTests.length
               ? `Order ${orderingTests.length} test${orderingTests.length === 1 ? "" : "s"}`
-              : "Add step only"
+              : sampleDone
+                ? "Choose a test"
+                : "Add step only"
         }
+        confirmDisabled={needsTests}
         onConfirm={() => {
           addStop(ordering);
           setOrdering(null);
@@ -1635,6 +1658,11 @@ export function ArrivalsTab({
     ? { label: "Clear filter", onClick: () => setFilterKey("all") }
     : null;
   const failed = isError && !data;
+  const shownCount =
+    (showsExpected ? expected.length : 0) +
+    (showsFloor ? onFloor.length : 0) +
+    (showsNotComing ? notComing.length : 0);
+  const hiddenMatches = searching ? everyone.length - shownCount : 0;
 
   return (
     <div className="rec-arrivals">
@@ -1702,8 +1730,32 @@ export function ArrivalsTab({
         )}
 
         <NotInScribe items={notInScribe} />
-        {searching && !isLoading && expected.length === 0 && onFloor.length === 0 && (
+        {searching && !isLoading && !everyone.length && (
           <NotFoundHelp term={data.query} notInScribe={notInScribe} />
+        )}
+        {hiddenMatches > 0 && (
+          <div className="workflow-note" role="status">
+            <span className="wn-ico">
+              <Ico as={SearchX} size={16} />
+            </span>
+            <span>
+              <strong>
+                {hiddenMatches} more {hiddenMatches === 1 ? "patient matches" : "patients match"} “
+                {data.query}”
+              </strong>{" "}
+              but the list you chose hides {hiddenMatches === 1 ? "them" : "these"}.
+            </span>
+            <button
+              type="button"
+              className="st-btn st-btn-g"
+              onClick={() => {
+                setFilterKey("all");
+                setSection(ARRIVAL_SECTION.all);
+              }}
+            >
+              Show all matches
+            </button>
+          </div>
         )}
 
         {failed && (
@@ -1871,10 +1923,10 @@ export function ArrivalsTab({
                             type="button"
                             className="st-btn st-btn-grn"
                             disabled={busy}
-                            title={`Their tests are done and they now have a consultant booking${
-                              a.awaitsAppointment.booking ? ` (${a.awaitsAppointment.booking})` : ""
-                            } — add the consultation to their journey`}
-                            onClick={() => setArriving({ ...a, forAppointment: true })}
+                            title={`They came for tests and now have a consultation${
+                              consultWaitingFor(a) ? ` (${consultWaitingFor(a)})` : ""
+                            } — add it to their journey`}
+                            onClick={() => setArriving(arrivingForConsult(a))}
                           >
                             <Ico as={Check} size={12} /> Arrived for appointment
                           </button>

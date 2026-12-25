@@ -19,7 +19,8 @@ export function useClaimsRegister(tab, filters) {
   return useQuery({
     queryKey: claimsKeys.list(tab, params),
     queryFn: async () => (await api.get(`${CLAIMS}/${tab}`, { params })).data,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) =>
+      query?.queryKey.includes(tab) ? keepPreviousData(previous) : undefined,
   });
 }
 

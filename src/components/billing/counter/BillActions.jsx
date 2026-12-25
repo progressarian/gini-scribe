@@ -5,15 +5,15 @@ import {
   useCancelBill,
   useDeleteDraft,
   useSaveDraft,
-  useStartBillEdit,
 } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
-import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
+import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import BillEditBar from "./BillEditBar";
 import { errorOf } from "../format";
 import { claimBadgeText } from "./lineText";
 import { balanceOf, finaliseBlockers } from "./finaliseChecks";
 import { useOnPaid } from "./paidSignal";
+import useEditFinalBill from "./useEditFinalBill";
 import { useMakeFinal } from "./useMakeFinal";
 import RefundDialog from "./RefundDialog";
 import PdfViewer, { PdfButton } from "./PdfViewer";
@@ -34,7 +34,7 @@ export default function BillActions({
 }) {
   const final = useMakeFinal({ onBill, onPricesChanged, form, onFinal });
   const role = useAuthStore((s) => s.currentDoctor?.role);
-  const startEdit = useStartBillEdit();
+  const editFinal = useEditFinalBill({ bill, onBill });
   const [reprint, setReprint] = useState(null);
   const cancel = useCancelBill();
   const deleteDraft = useDeleteDraft();
@@ -76,26 +76,11 @@ export default function BillActions({
     bill.bill_type === "invoice" &&
     !refundWaiting &&
     !editing;
-  const mayEdit =
-    hasCapability(role, CAPABILITIES.BILLING_EDIT_FINAL) &&
-    bill.status === "final" &&
-    bill.bill_type === "invoice" &&
-    !editing;
 
-  const edit = async () => {
+  const edit = () => {
     setError(null);
     setNote(null);
-    try {
-      onBill(
-        await startEdit.mutateAsync({
-          billId: bill.id,
-          visitId: bill.visit_id,
-          version: bill.version,
-        }),
-      );
-    } catch (e) {
-      setError(errorOf(e, "This bill could not be opened for editing"));
-    }
+    editFinal.start();
   };
 
   const save = async () => {
@@ -173,6 +158,7 @@ export default function BillActions({
       {editing && (
         <BillEditBar
           bill={bill}
+          categoryPending={form.value.chosen !== null}
           patientName={patientName}
           onBill={(saved) => {
             onBill(saved);
@@ -186,14 +172,14 @@ export default function BillActions({
       <div className="bc-head__row">
         {badge && <span className="badge b-amb">{badge}</span>}
 
-        {mayEdit && (
+        {editFinal.allowed && (
           <button
             type="button"
             className="st-btn st-btn-g"
-            disabled={startEdit.isPending}
+            disabled={editFinal.starting}
             onClick={edit}
           >
-            {startEdit.isPending ? "Opening…" : "Edit bill"}
+            {editFinal.starting ? "Opening…" : "Edit bill"}
           </button>
         )}
 
@@ -302,6 +288,7 @@ export default function BillActions({
 
       {note && <div className="bc-note">{note}</div>}
       {error && <div className="bc-err">{error}</div>}
+      {editFinal.error && <div className="bc-err">{editFinal.error}</div>}
       {final.error && <div className="bc-err">{final.error}</div>}
 
       <PdfViewer pdf={final.printing} onClose={final.closePrinting} />

@@ -55,3 +55,18 @@ closed and **Discount on this final bill** opens with the same discount filled i
   - **Keep in the patient's deposit.**
   - **Pay back the way they paid**, later, from Refunds.
 - Bill summary: Total ₹3,060 · Credited ₹340 · Refunded ₹340 · Net charged ₹2,720.
+
+## Correcting a wrong category
+
+**Change category** beside the category badge opens the edit (or, on a draft, moves to the picker).
+
+- Confirming a category prices every line again with that category's rates, payment rules and
+  discounts. The kept rates of the edit apply again if the original category is picked back.
+- Saving asks for a reason, records the category before and after, and requires the referral number
+  or letter when the new category needs them. Discarding restores the old category and its details.
+- Discarding an edit that is already closed is not an error; it returns the bill as it stands now.
+- The patient's profile changes on save, and only if it still holds the category being corrected.
+- Refused when the payer has already paid the claim, when the bill has a credit note, or when the
+  new total is below what was collected (refund the bill, then make a new one).
+
+Tests: `e2e/billing/edit/E6-change-category-on-final-bill.spec.js`.

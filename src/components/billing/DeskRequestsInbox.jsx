@@ -1,5 +1,7 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import { CalendarClock, CalendarPlus, LockOpen, ReceiptText, TestTubeDiagonal } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import DeskRequestsPage from "../../pages/billing/DeskRequestsPage";
 import TestCancellationsPage from "../../pages/billing/TestCancellationsPage";
 import ReportReleasesPage from "../../pages/billing/ReportReleasesPage";
@@ -9,15 +11,15 @@ import ServiceRequests from "../requests/ServiceRequests";
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import { useApprovalsWaiting } from "../../queries/hooks/useApprovals";
 import { useRequestFilters } from "./RequestFilters";
-import "../../pages/SettingsLayout.css";
+import "../giniflow/lab/labRoom.css";
 import "./deskRequestsInbox.css";
 
 export const INBOX_TABS = {
-  desk: { key: "desk", label: "Billing requests" },
-  tests: { key: "tests", label: "Test cancellations" },
-  releases: { key: "releases", label: "Report release" },
-  dates: { key: "dates", label: "Date changes (app)" },
-  services: { key: "services", label: "App bookings" },
+  desk: { key: "desk", label: "Billing requests", icon: ReceiptText },
+  tests: { key: "tests", label: "Test cancellations", icon: TestTubeDiagonal },
+  releases: { key: "releases", label: "Report release", icon: LockOpen },
+  dates: { key: "dates", label: "Date changes (app)", icon: CalendarClock },
+  services: { key: "services", label: "App bookings", icon: CalendarPlus },
 };
 
 export default function DeskRequestsInbox({ param = "tab", live = true, defaultStatus }) {
@@ -34,9 +36,14 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
     waiting.dates && { ...INBOX_TABS.dates, count: waiting.datesCount },
     waiting.services && { ...INBOX_TABS.services, count: waiting.servicesCount },
   ].filter(Boolean);
-  if (!tabs.length) return null;
   const requested = params.get(param);
   const current = tabs.find((t) => t.key === requested) ?? tabs[0];
+  useEffect(() => {
+    tabsRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current?.key]);
+  if (!current) return null;
   const tabId = (key) => `${baseId}-${key}`;
   const panelId = `${baseId}-panel`;
 
@@ -62,14 +69,22 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
 
   const page =
     current.key === INBOX_TABS.dates.key ? (
-      <DateChangeRequests />
+      <DateChangeRequests
+        title="Date changes patients asked for in the app"
+        tip="Approving moves the visit, home collection or lab test date. The patient sees your answer in the app."
+      />
     ) : current.key === INBOX_TABS.services.key ? (
-      <>
-        <h2 className="dri__section">Doctor, therapy and home care</h2>
-        <ServiceRequests />
-        <h2 className="dri__section">Home lab collection</h2>
-        <LabAppRequests homeOnly />
-      </>
+      <div className="dri__stack">
+        <ServiceRequests
+          title="Doctor, therapy and home care"
+          tip="Offer the patient a day and slot. It is booked when they accept in the app, or straight away if they agreed on a call."
+        />
+        <LabAppRequests
+          homeOnly
+          title="Home lab collection"
+          tip="Approving a home collection adds the patient to the lab's Home list for that day."
+        />
+      </div>
     ) : current.key === INBOX_TABS.releases.key ? (
       <ReportReleasesPage live={false} filters={filters} canDecide />
     ) : current.key === INBOX_TABS.tests.key ? (
@@ -82,7 +97,7 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
     <div className="dri">
       {tabs.length > 1 ? (
         <div
-          className="set__tabs dri__tabs"
+          className="st-tabs dri__tabs"
           role="tablist"
           aria-label="Desk requests"
           ref={tabsRef}
@@ -99,12 +114,13 @@ export default function DeskRequestsInbox({ param = "tab", live = true, defaultS
                 aria-selected={on}
                 aria-controls={panelId}
                 tabIndex={on ? 0 : -1}
-                className={`set__tab dri__tab${on ? " set__tab--on" : ""}`}
+                className={`st-tab dri__tab${on ? " on" : ""}`}
                 onClick={() => choose(t.key)}
               >
+                <Ico as={t.icon} size={15} />
                 {t.label}
                 <span
-                  className={`set__tab-badge${t.count ? "" : " dri__zero"}`}
+                  className={`st-tab-n${t.count ? "" : " dri__zero"}`}
                   aria-label={`${t.count} waiting`}
                 >
                   {t.count}

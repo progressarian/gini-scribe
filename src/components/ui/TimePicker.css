@@ -134,7 +134,7 @@
 }
 
 .tpick__opt:hover {
-  background: #e6f6f4;
+  background: var(--ui-accent-soft, #e6f6f4);
 }
 
 .tpick__opt--on,
@@ -200,5 +200,33 @@
 
 .tpick--brand {
   --ui-accent: var(--gini);
+  --ui-accent-soft: var(--gini-l);
   --ui-ring: color-mix(in srgb, var(--gini) 18%, transparent);
+}
+.tpick--brand .tpick__pop {
+  border-color: var(--gini-b);
+  box-shadow: 0 12px 32px -8px color-mix(in srgb, var(--gini) 28%, transparent);
+}
+.tpick--brand .tpick__col-head {
+  padding: 4px 0;
+  border-radius: 6px;
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.tpick--brand .tpick__list {
+  scrollbar-color: var(--gini-b) transparent;
+}
+.tpick--brand .tpick__opt:hover:not(.tpick__opt--on) {
+  color: var(--gini-d);
+}
+.tpick--brand .tpick__link:not(:disabled) {
+  color: var(--gini-d);
+}
+.tpick--brand .tpick__done {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 8px;
+}
+.tpick--brand .tpick__done:hover {
+  background: var(--gini-d);
 }

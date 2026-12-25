@@ -31,6 +31,24 @@ const ROUTE_FILE = fs.readFileSync(
   "utf8",
 );
 
+const openFilters = async (page) => {
+  await page.getByRole("button", { name: /Filters/ }).click();
+  return page.getByRole("group", { name: "More filters" });
+};
+
+const pickPayer = async (page, payer) => {
+  const panel = await openFilters(page);
+  await panel.getByRole("button", { name: "Payer" }).click();
+  await page.getByRole("option", { name: payer, exact: true }).click();
+  await panel.getByRole("button", { name: "Done" }).click();
+};
+
+const searchReference = async (page, reference) => {
+  const panel = await openFilters(page);
+  await panel.getByLabel("Reference").fill(reference);
+  await panel.getByRole("button", { name: "Done" }).click();
+};
+
 const shownLeaves = (page) =>
   page.evaluate(() => {
     const leaves = [...document.querySelectorAll("body *")].filter(
@@ -162,8 +180,13 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     await loginAs(page, "reception_admin");
     await forwardClaims(page, "reception_admin");
     await gotoReady(page, PAGE, () => page.getByRole("heading", { name: "CGHS register" }));
-    await expect(page.locator(".tabs").getByRole("link", { name: /CGHS register/ })).toBeVisible();
-    await page.getByLabel("Payer").selectOption(`CGHS ${tag}`);
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name: /Billing/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: /CGHS register/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await pickPayer(page, `CGHS ${tag}`);
     await expect(page.locator(".cghs-totals")).toContainText("3 bills · ₹1,750 pending");
 
     await page.getByLabel(`Select bill ${ids.pens.bill_no}`).check();
@@ -188,7 +211,7 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     expect((await billClaim(ids.refr.id)).claim_settlement_id).toBe(first.claim_settlement_id);
 
     await page.getByRole("tab", { name: "Cleared" }).click();
-    await page.getByLabel("Reference").fill(`${tag}-page`);
+    await searchReference(page, `${tag}-page`);
     const table = page.getByRole("table", { name: "Cleared claims" });
     await expect(table.getByRole("row")).toHaveCount(3);
     await expect(table).toContainText(ids.pens.bill_no);
@@ -204,17 +227,17 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     await loginAs(page, "admin");
     await forwardClaims(page, "admin");
     await gotoReady(page, PAGE, () => page.getByRole("heading", { name: "CGHS register" }));
-    await page.getByLabel("Payer").selectOption(`CGHS ${tag}`);
+    await pickPayer(page, `CGHS ${tag}`);
     await page.getByRole("button", { name: `Mark bill ${ids.left.bill_no} cleared` }).click();
     const dialog = page.getByRole("dialog", { name: `Mark bill ${ids.left.bill_no} cleared` });
     await expect(dialog.getByLabel("Amount received (₹)")).toHaveValue("700.00");
     await dialog.getByLabel("Reference (UTR)").fill(`UTR-${tag}-ROW`);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".bill-allclear")).toContainText("No claims are pending here.");
+    await expect(page.getByText("No pending claims found")).toBeVisible();
 
     await page.getByRole("tab", { name: "Cleared" }).click();
-    await page.getByLabel("Reference").fill(`${tag}-row`);
+    await searchReference(page, `${tag}-row`);
     await page.getByRole("button", { name: new RegExp(`Undo payment UTR-${tag}-ROW`) }).click();
     const undo = page.getByRole("dialog", { name: `Undo payment UTR-${tag}-ROW?` });
     await expect(undo.getByRole("button", { name: "Undo payment" })).toBeDisabled();
@@ -226,7 +249,7 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     await expect(page.locator(".cghs-totals")).toContainText("1 bill · ₹700 pending");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Export Pending (.xlsx)" }).click(),
+      page.getByRole("button", { name: "Download Excel" }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/^cghs-pending(-\d{4}-\d{2}-\d{2})?\.xlsx$/);
   });
@@ -260,7 +283,7 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     expect(register.outside).toBe(0);
     expect(register.inPrint).toBeGreaterThan(0);
     await page.emulateMedia({ media: "screen" });
-    await page.locator(".tabs").getByRole("link", { name: /OPD/ }).first().click();
+    await page.locator(".tabs").getByRole("link", { name: /Find/ }).first().click();
     await expect(page.getByRole("heading", { name: "CGHS register" })).toHaveCount(0);
     await page.emulateMedia({ media: "print" });
     await expect.poll(async () => (await shownLeaves(page)).outside).toBeGreaterThan(0);

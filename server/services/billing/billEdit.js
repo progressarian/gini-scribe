@@ -4,12 +4,15 @@ import { writeAudit } from "./audit.js";
 import {
   BILL_COLUMNS,
   billCodes,
+  assertCategoryPapers,
   billLabel,
+  categoryRules,
   cleanReason,
   dropLineIn,
   isEditing,
   liveLines,
   lockBill,
+  rememberOnProfile,
   reprice,
   resettleTestOrders,
   takenOn,
@@ -17,6 +20,7 @@ import {
 } from "./bills.js";
 import { auditFields, wholeNumber } from "./common.js";
 import { syncMemberships } from "./membershipCards.js";
+import { addBilledConsult } from "./billedConsult.js";
 import { settleTestOrders, syncLabSteps } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
 
@@ -35,7 +39,15 @@ const RESTORED_BILL_COLUMNS = [
   "manual_discount_by",
   "manual_discount_at",
   "membership_card_id",
+  "scheme_code",
+  "scheme_label",
+  "payer_name",
+  "scheme_ref_enc",
+  "referral_no_enc",
+  "referral_doc_id",
 ];
+
+const PAPER_COLUMNS = ["scheme_ref_enc", "referral_no_enc", "referral_doc_id"];
 
 const LINE_SUMMARY = (line) => ({
   id: line.id,
@@ -117,8 +129,7 @@ export async function startEdit(billId, input, ctx, db = pool) {
   }, db);
 }
 
-async function lockedEdit(client, billId, version) {
-  const bill = await lockBill(client, billId);
+function assertOpenEdit(bill, version) {
   if (!isEditing(bill)) {
     throw httpError(409, `${billLabel(bill)} isn't being edited`, { code: "not_editing" });
   }
@@ -143,10 +154,16 @@ function changesOf(before, after) {
   const total = (snapshot) => paise(snapshot.bill.patient_payable);
   const manual = (snapshot) =>
     JSON.stringify([snapshot.bill.manual_discount_kind, snapshot.bill.manual_discount_value]);
+  const categoryLabel = ({ bill }) => bill.scheme_label ?? "General";
   return {
     added,
     removed,
     changed,
+    category:
+      before.bill.scheme_code === after.bill.scheme_code
+        ? null
+        : { before: categoryLabel(before), after: categoryLabel(after) },
+    papers_changed: PAPER_COLUMNS.some((column) => before.bill[column] !== after.bill[column]),
     payable_before: total(before),
     payable_after: total(after),
     bill_discount_changed: manual(before) !== manual(after),
@@ -158,6 +175,8 @@ const nothingChanged = (changes) =>
   !changes.removed.length &&
   !changes.changed.length &&
   !changes.bill_discount_changed &&
+  !changes.category &&
+  !changes.papers_changed &&
   changes.payable_before === changes.payable_after;
 
 async function closeSession(client, bill, ctx, revised) {
@@ -190,7 +209,7 @@ export async function saveEdit(billId, input, ctx, db = pool) {
   const version = cleanVersion(input);
   const reason = cleanReason(input?.reason, "Say why this bill is being changed");
   return inTransaction(async (client) => {
-    const bill = await lockedEdit(client, billId, version);
+    const bill = assertOpenEdit(await lockBill(client, billId), version);
     const lines = await liveLines(client, bill.id);
     if (!lines.length) {
       throw httpError(409, "A bill needs at least one item — cancel the bill instead");
@@ -206,9 +225,16 @@ export async function saveEdit(billId, input, ctx, db = pool) {
     const after = await snapshotOf(client, bill.id);
     const changes = changesOf(before, after);
     if (nothingChanged(changes)) return show(client, await closeSession(client, bill, ctx, false));
+    if (changes.category) {
+      assertCategoryPapers(await categoryRules(client, saved.bill.scheme_code), saved.bill);
+      await rememberOnProfile(client, bill.patient_id, saved.bill.scheme_code, ctx, {
+        replacing: before.bill.scheme_code,
+      });
+    }
     await syncMemberships(client, bill.id, ctx);
     await settleTestOrders(client, saved.bill, ctx);
     await syncLabSteps(client, saved.bill.visit_id);
+    await addBilledConsult(client, saved.bill, ctx, { lineIds: changes.added.map((l) => l.id) });
     const revisionNo = bill.revision_no + 1;
     await client.query(
       `INSERT INTO bill_revisions (bill_id, revision_no, reason, before, after, revised_by)
@@ -235,6 +261,7 @@ export async function saveEdit(billId, input, ctx, db = pool) {
         added: changes.added.map((line) => line.name),
         removed: changes.removed.map((line) => line.name),
         changed: changes.changed.map((entry) => entry.after.name),
+        ...(changes.category ? { category: changes.category } : {}),
         reason,
       },
       ...auditFields(ctx),
@@ -303,7 +330,9 @@ async function restoreHeader(client, bill, snapshot) {
 export async function discardEdit(billId, input, ctx, db = pool) {
   const version = cleanVersion(input);
   return inTransaction(async (client) => {
-    const bill = await lockedEdit(client, billId, version);
+    const bill = await lockBill(client, billId);
+    if (bill.status === "final" && !isEditing(bill)) return show(client, bill);
+    assertOpenEdit(bill, version);
     const snapshot = await storedSnapshot(client, bill.id);
     await restoreHeader(client, bill, snapshot);
     await restoreLines(client, bill, snapshot, ctx);

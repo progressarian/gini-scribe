@@ -28,7 +28,7 @@ export function useApprovalAccess() {
 
 export function useApprovalsWaiting() {
   const access = useApprovalAccess();
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: APPROVALS_WAITING_KEY,
     queryFn: async () => (await api.get("/api/approvals/waiting")).data,
     enabled: access.any,
@@ -50,5 +50,6 @@ export function useApprovalsWaiting() {
     servicesCount: services,
     total: desk + tests + releases + dates + services,
     loaded: !!data,
+    failed: isError,
   };
 }

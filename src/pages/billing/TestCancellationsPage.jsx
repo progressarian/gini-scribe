@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, TestTubeDiagonal, X } from "lucide-react";
 import {
   useCancelRequestDetail,
   useCancelRequests,
@@ -7,21 +7,10 @@ import {
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import useDebounced from "../../hooks/useDebounced";
 import { toast } from "../../stores/uiStore";
-import Pagination from "../../components/ui/Pagination";
-import RequestFilters, {
-  STATUS_ALL,
-  useRequestFilters,
-} from "../../components/billing/RequestFilters";
-import DayGroups, { OlderWaiting } from "../../components/billing/DayGroups";
+import { STATUS_ALL, useRequestFilters } from "../../components/billing/RequestFilters";
+import RequestPanel from "../../components/billing/RequestPanel";
 import CancelDecisionDialog from "../../components/giniflow/CancelDecisionDialog";
 import { fromPaise } from "../../components/billing/format";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "./billing.css";
-import "./billingUi.css";
-import "./deskRequests.css";
-import "../../components/giniflow/cancelRequests.css";
-import "../../components/billing/deskRequestsInbox.css";
 
 const STATUS_OPTIONS = [
   [STATUS_ALL, "All"],
@@ -45,6 +34,15 @@ const STAGE_TEXT = {
   in_progress: "On the machine",
   done: "Machine test done",
 };
+const COLUMNS = [
+  { label: "Asked" },
+  { label: "Patient" },
+  { label: "Test" },
+  { label: "Paid", className: "cxl-num" },
+  { label: "Reason" },
+  { label: "Status" },
+  { label: "Action", className: "bill-items__actions-head" },
+];
 const PAGE_SIZE = 20;
 
 const when = (value) =>
@@ -127,167 +125,92 @@ export default function TestCancellationsPage({ live = true, filters: shared }) 
     page,
     limit: PAGE_SIZE,
   });
-  const rows = list.data?.rows ?? [];
 
   const close = (message, ok) => {
     setActing(null);
     if (message) toast(message, ok ? "success" : "error");
   };
-  const clear = () => {
-    filters.reset();
-    setPage(1);
-  };
 
   return (
-    <div className="flow-root fset bill-ui dreq-page cxl-page">
-      <div className="flow-card bill-stack">
-        <div className="fset__cardhead">
-          <h2 className="flow-sec-title">Test cancellations after collection</h2>
-          <span className={`fset__count bill-count--${list.data?.waiting ? "todo" : "done"}`}>
-            {list.data?.waiting ?? 0} waiting
-          </span>
-        </div>
-
-        <RequestFilters
-          filters={filters}
-          statuses={STATUS_OPTIONS}
-          searchPlaceholder="Search by patient name, UHID or test"
-          onChange={() => setPage(1)}
-        />
-        <OlderWaiting
-          count={list.data?.olderWaiting ?? 0}
-          onShow={() => {
-            filters.set({ status: "pending", from: "", to: "" });
-            setPage(1);
-          }}
-        />
-
-        {list.isLoading ? (
-          <div className="fset__cardsub" role="status">
-            Loading cancellation requests…
-          </div>
-        ) : list.isError ? (
-          <div className="cxl-empty" role="alert">
-            <strong>Unable to load cancellation requests.</strong>
-            <span>Please try again. If the problem continues, contact an administrator.</span>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
-        ) : rows.length ? (
-          <>
-            <div className="fset__scroll fset__scroll--wide">
-              <table className="flow-table cxl-table" aria-label="Test cancellation requests">
-                <thead>
-                  <tr>
-                    <th>Asked</th>
-                    <th>Patient</th>
-                    <th>Test</th>
-                    <th className="cxl-num">Paid</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    <th className="bill-items__actions-head">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <DayGroups
-                    rows={rows}
-                    days={list.data.days}
-                    columns={7}
-                    renderRow={(row) => (
-                      <tr>
-                        <td data-label="Asked">
-                          <strong>{row.requested_by?.name ?? "—"}</strong>
-                          <div className="dreq__muted">{when(row.requested_at)}</div>
-                        </td>
-                        <td data-label="Patient">
-                          <strong>{row.patient.name}</strong>
-                          <div className="dreq__muted">
-                            {row.patient.file_no}
-                            {row.patient.age ? ` · ${row.patient.age}` : ""}
-                            {row.patient.sex ? `${String(row.patient.sex)[0]}` : ""}
-                          </div>
-                        </td>
-                        <td data-label="Test">
-                          <strong>{row.target?.test_name}</strong>
-                          <div className="dreq__muted">{stageOf(row.target)}</div>
-                        </td>
-                        <td data-label="Paid" className="cxl-num">
-                          {row.paid === null ? "—" : fromPaise(row.paid)}
-                        </td>
-                        <td data-label="Reason" className="dreq__reason">
-                          {row.reason}
-                        </td>
-                        <td data-label="Status">
-                          <Decision row={row} />
-                        </td>
-                        <td data-label="" className="bill-items__actions">
-                          {row.status === "pending" ? (
-                            <>
-                              <button
-                                type="button"
-                                className="flow-btn flow-btn-primary flow-btn-mini"
-                                aria-label={`Answer cancellation of ${row.target?.test_name} for ${row.patient.name}`}
-                                onClick={() => setActing({ row, mode: "approve" })}
-                              >
-                                <Check size={14} aria-hidden="true" />
-                                Answer
-                              </button>
-                              <button
-                                type="button"
-                                className="flow-btn flow-btn-ghost flow-btn-mini dreq__reject"
-                                aria-label={`Reject cancellation of ${row.target?.test_name} for ${row.patient.name}`}
-                                onClick={() => setActing({ row, mode: "reject" })}
-                              >
-                                <X size={14} aria-hidden="true" />
-                                Reject
-                              </button>
-                            </>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )}
-                  />
-                </tbody>
-              </table>
+    <RequestPanel
+      icon={TestTubeDiagonal}
+      title="Test cancellations after collection"
+      count={`${list.data?.waiting ?? 0} waiting`}
+      tone={list.data?.waiting ? "results" : "reported"}
+      noun="cancellation requests"
+      tableLabel="Test cancellation requests"
+      columns={COLUMNS}
+      list={list}
+      pageSize={PAGE_SIZE}
+      onPage={setPage}
+      filters={filters}
+      statuses={STATUS_OPTIONS}
+      searchPlaceholder="Search by patient name, UHID or test"
+      emptyTitle={
+        status === "pending"
+          ? "No cancellation requests waiting today."
+          : "No cancellation requests today."
+      }
+      emptyText={
+        status === "pending"
+          ? "Approved and rejected requests are under Status → All."
+          : "Requests from the lab, machine room and reception appear here."
+      }
+      renderRow={(row) => (
+        <tr>
+          <td data-label="Asked">
+            <strong>{row.requested_by?.name ?? "—"}</strong>
+            <div className="dreq__muted">{when(row.requested_at)}</div>
+          </td>
+          <td data-label="Patient">
+            <strong>{row.patient.name}</strong>
+            <div className="dreq__muted">
+              {row.patient.file_no}
+              {row.patient.age ? ` · ${row.patient.age}` : ""}
+              {row.patient.sex ? `${String(row.patient.sex)[0]}` : ""}
             </div>
-            <Pagination
-              page={list.data.page}
-              pageSize={PAGE_SIZE}
-              total={list.data.total}
-              onChange={setPage}
-              disabled={list.isFetching}
-              unit="requests"
-            />
-          </>
-        ) : (
-          <div className="cxl-empty">
-            <strong>
-              {!filters.isDefault
-                ? "No requests match these filters."
-                : status === "pending"
-                  ? "No cancellation requests waiting today."
-                  : "No cancellation requests today."}
-            </strong>
-            {!filters.isDefault ? (
-              <button type="button" className="flow-btn flow-btn-ghost" onClick={clear}>
-                Clear filters
-              </button>
-            ) : (
-              <span>
-                {status === "pending"
-                  ? "Approved and rejected requests are under Status → All."
-                  : "Requests from the lab, machine room and reception appear here."}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+          </td>
+          <td data-label="Test">
+            <strong>{row.target?.test_name}</strong>
+            <div className="dreq__muted">{stageOf(row.target)}</div>
+          </td>
+          <td data-label="Paid" className="cxl-num">
+            {row.paid === null ? "—" : fromPaise(row.paid)}
+          </td>
+          <td data-label="Reason" className="dreq__reason">
+            {row.reason}
+          </td>
+          <td data-label="Status">
+            <Decision row={row} />
+          </td>
+          <td data-label="" className="bill-items__actions">
+            {row.status === "pending" ? (
+              <>
+                <button
+                  type="button"
+                  className="flow-btn flow-btn-primary flow-btn-mini"
+                  aria-label={`Answer cancellation of ${row.target?.test_name} for ${row.patient.name}`}
+                  onClick={() => setActing({ row, mode: "approve" })}
+                >
+                  <Check size={14} aria-hidden="true" />
+                  Answer
+                </button>
+                <button
+                  type="button"
+                  className="flow-btn flow-btn-ghost flow-btn-mini dreq__reject"
+                  aria-label={`Reject cancellation of ${row.target?.test_name} for ${row.patient.name}`}
+                  onClick={() => setActing({ row, mode: "reject" })}
+                >
+                  <X size={14} aria-hidden="true" />
+                  Reject
+                </button>
+              </>
+            ) : null}
+          </td>
+        </tr>
+      )}
+    >
       {acting ? <Answer acting={acting} onClose={close} /> : null}
-    </div>
+    </RequestPanel>
   );
 }

@@ -1,0 +1,213 @@
+.lab-room.labreq [data-tone="rejected"] {
+  --tone: var(--red);
+  --tone-l: var(--red-l);
+}
+.labreq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr));
+  align-items: start;
+  gap: 14px;
+  padding: 14px;
+  border-top: 1px solid var(--bd);
+}
+.labreq-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  transition: border-color 0.15s;
+}
+.labreq-card:hover {
+  border-color: var(--gini-b);
+}
+.labreq-card .lrb {
+  margin: 0;
+}
+.labreq-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.labreq-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gini-d);
+  background: color-mix(in srgb, var(--gini) 12%, white);
+}
+.labreq-card__who {
+  flex: 1;
+  min-width: 0;
+}
+.labreq-card__who h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.labreq-card__who p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.labreq-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.labreq-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 9px;
+  border: 1px solid var(--bd);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink2);
+  background: #f8fafc;
+}
+.labreq-tag[data-state="pending"] {
+  border-color: #fde68a;
+  color: #92400e;
+  background: #fffbeb;
+}
+.labreq-tag[data-state="approved"] {
+  border-color: #bbf7d0;
+  color: #166534;
+  background: #f0fdf4;
+}
+.labreq-tag[data-state="rejected"] {
+  border-color: #fecaca;
+  color: #991b1b;
+  background: #fef2f2;
+}
+.labreq-tag[data-state="home"] {
+  border-color: var(--gini-b);
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.labreq-address,
+.labreq-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  color: var(--ink2);
+  background: #f8fafc;
+}
+.labreq-address svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--gini);
+}
+.labreq-address strong {
+  display: block;
+  color: var(--ink);
+}
+.labreq-note {
+  display: block;
+}
+.labreq-note[data-state="approved"] {
+  border-color: #bbf7d0;
+  color: #166534;
+  background: #f0fdf4;
+}
+.labreq-note[data-state="rejected"] {
+  border-color: #fecaca;
+  color: #991b1b;
+  background: #fef2f2;
+}
+.labreq-blocked {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.labreq-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.gf .labreq-actions .station-bar-btn {
+  display: inline-flex;
+}
+.gf .labreq-actions .labreq-reject {
+  border-color: #fecaca;
+  color: var(--red);
+}
+.gf .labreq-actions .labreq-reject:hover:not(:disabled) {
+  background: var(--red-l);
+}
+.gf .labreq-actions .labreq-reject--solid,
+.gf .labreq-actions .labreq-reject--solid:hover:not(:disabled) {
+  border-color: var(--red);
+  color: var(--white);
+  background: var(--red);
+}
+.labreq-decision {
+  display: grid;
+  gap: 6px;
+}
+.labreq-decision label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.labreq-decision textarea {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--bd2);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--ink);
+  resize: vertical;
+}
+.labreq-decision textarea:focus {
+  outline: none;
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 15%, transparent);
+}
+
+.gf .flow-root.labreq-live {
+  --ftl: var(--gini);
+  --ftll: var(--gini-l);
+  min-height: 0;
+  padding: 14px;
+  border-top: 1px solid var(--bd);
+  background: transparent;
+}
+
+@media (max-width: 640px) {
+  .labreq-grid {
+    padding: 10px;
+  }
+  .labreq-card__head {
+    flex-wrap: wrap;
+  }
+  .labreq-card__tags {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .labreq-actions .station-bar-btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+  }
+}

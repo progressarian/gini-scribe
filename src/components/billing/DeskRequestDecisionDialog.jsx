@@ -1,16 +1,16 @@
 import { useId, useState } from "react";
+import { Check, X } from "lucide-react";
 import {
   useApproveDeskRequest,
   useRejectDeskRequest,
 } from "../../queries/hooks/useBillingRequests";
 import { REFUND_MODES } from "../../../shared/billingVocab.js";
-
-const DEPOSIT_PAY_MODES = ["cash", "card", "upi"];
 import { fromPaise, requestErrorOf } from "./format";
 import { refundLegsText, refundModeText } from "./counter/lineText";
-import useDialog from "./useDialog";
 import Dropdown from "../ui/Dropdown";
-import BillDialogLayer from "./BillDialogLayer";
+import RequestDialog, { RequestFacts } from "./RequestDialog";
+
+const DEPOSIT_PAY_MODES = ["cash", "card", "upi"];
 
 function RefundSummary({ request }) {
   const preview = request.refund?.preview;
@@ -59,8 +59,6 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
   const [refundMode, setRefundMode] = useState(asked);
   const [modeReason, setModeReason] = useState("");
   const [error, setError] = useState("");
-  const ref = useDialog(true, onClose);
-  const titleId = useId();
   const noteId = useId();
   const modeId = useId();
   const modeReasonId = useId();
@@ -96,97 +94,94 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
       : `Bill ${subject} again?`;
 
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={onClose} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={submit}
-        >
-          <h2 id={titleId} className="bill-dialog__title">
-            {title}
-          </h2>
-          <p className="fset__cardsub">
-            {rejecting
-              ? "The desk sees this note, so say why — a rejection without a note is refused."
-              : depositRefund
-                ? `Approving lets the desk pay ${fromPaise(request.deposit_refund.amount)} back from ${request.patient?.name ?? "the patient"}'s deposit. It must be approved by someone other than the person who asked, or by an admin.`
-                : refund && refundMode === "deposit"
-                  ? "Approving makes the credit note now and keeps the money as this patient's deposit — nothing is paid out at the counter."
-                  : refund
-                    ? "Approving makes the credit note now. The desk then pays the money back from its counter."
-                    : "The desk may add this item to the visit once more. One approval allows one extra line."}
-          </p>
-          <p className="dreq__quote">{request.reason}</p>
-          {refund && !depositRefund ? <RefundSummary request={request} /> : null}
-          {refund && !rejecting ? (
-            <>
-              <div className="fset__field">
-                <label htmlFor={modeId} id={`${modeId}-label`}>
-                  Money goes back as
-                </label>
-                <Dropdown
-                  id={modeId}
-                  value={refundMode}
-                  onChange={setRefundMode}
-                  options={modes.map((value) => ({
-                    value,
-                    label: `${refundModeText(value)}${value === asked ? " (asked for)" : ""}`,
-                  }))}
-                />
-                {refundMode === "as_paid" && legs?.length ? (
-                  <div className="dreq__muted">{refundLegsText(legs, fromPaise)}</div>
-                ) : null}
-              </div>
-              {modeChanged ? (
-                <div className="fset__field">
-                  <label htmlFor={modeReasonId}>Why another way than the desk asked</label>
-                  <textarea
-                    id={modeReasonId}
-                    className="jb-assign"
-                    rows={2}
-                    maxLength={1000}
-                    value={modeReason}
-                    onChange={(e) => setModeReason(e.target.value)}
-                  />
-                </div>
-              ) : null}
-            </>
-          ) : null}
+    <RequestDialog
+      title={title}
+      icon={rejecting ? X : Check}
+      danger={rejecting}
+      error={error}
+      submitLabel={
+        decide.isPending
+          ? rejecting
+            ? "Rejecting…"
+            : "Approving…"
+          : rejecting
+            ? "Reject request"
+            : refund
+              ? "Approve refund"
+              : "Approve request"
+      }
+      submitDisabled={decide.isPending || (modeChanged && !modeReason.trim())}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <RequestFacts
+        facts={[
+          [
+            "Patient",
+            [request.patient?.name, request.patient?.file_no].filter(Boolean).join(" · "),
+          ],
+          ["Bill", request.bill_no],
+          ["Asked by", request.requested_by?.name],
+        ]}
+      />
+      <p className="fset__cardsub">
+        {rejecting
+          ? "The desk sees this note, so say why — a rejection without a note is refused."
+          : depositRefund
+            ? `Approving lets the desk pay ${fromPaise(request.deposit_refund.amount)} back from ${request.patient?.name ?? "the patient"}'s deposit. It must be approved by someone other than the person who asked, or by an admin.`
+            : refund && refundMode === "deposit"
+              ? "Approving makes the credit note now and keeps the money as this patient's deposit — nothing is paid out at the counter."
+              : refund
+                ? "Approving makes the credit note now. The desk then pays the money back from its counter."
+                : "The desk may add this item to the visit once more. One approval allows one extra line."}
+      </p>
+      <p className="dreq__quote">{request.reason}</p>
+      {refund && !depositRefund ? <RefundSummary request={request} /> : null}
+      {refund && !rejecting ? (
+        <>
           <div className="fset__field">
-            <label htmlFor={noteId}>{rejecting ? "Note" : "Note for the desk"}</label>
-            <textarea
-              id={noteId}
-              className="jb-assign"
-              rows={3}
-              maxLength={1000}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+            <label htmlFor={modeId} id={`${modeId}-label`}>
+              Money goes back as
+            </label>
+            <Dropdown
+              id={modeId}
+              value={refundMode}
+              onChange={setRefundMode}
+              options={modes.map((value) => ({
+                value,
+                label: `${refundModeText(value)}${value === asked ? " (asked for)" : ""}`,
+              }))}
             />
+            {refundMode === "as_paid" && legs?.length ? (
+              <div className="dreq__muted">{refundLegsText(legs, fromPaise)}</div>
+            ) : null}
           </div>
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
+          {modeChanged ? (
+            <div className="fset__field">
+              <label htmlFor={modeReasonId}>Why another way than the desk asked</label>
+              <textarea
+                id={modeReasonId}
+                className="jb-assign"
+                rows={2}
+                maxLength={1000}
+                value={modeReason}
+                onChange={(e) => setModeReason(e.target.value)}
+              />
+            </div>
           ) : null}
-          <div className="bill-dialog__actions">
-            <button type="button" className="flow-btn flow-btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={`flow-btn ${rejecting ? "flow-btn-red" : "flow-btn-primary"}`}
-              disabled={decide.isPending || (modeChanged && !modeReason.trim())}
-            >
-              {rejecting ? "Reject request" : refund ? "Approve refund" : "Approve request"}
-            </button>
-          </div>
-        </form>
+        </>
+      ) : null}
+      <div className="fset__field">
+        <label htmlFor={noteId}>{rejecting ? "Note" : "Note for the desk"}</label>
+        <textarea
+          id={noteId}
+          className="jb-assign"
+          rows={3}
+          maxLength={1000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </div>
-    </BillDialogLayer>
+    </RequestDialog>
   );
 }

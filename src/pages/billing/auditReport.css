@@ -1,18 +1,35 @@
-.fset.bill-ui.audit-page .audit-head {
-  flex-wrap: wrap;
-  gap: 8px 12px;
+.gf .fset.bill-ui.audit-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  padding: 0;
+}
+.gf .fset.bill-ui.audit-page .lab-stage {
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 6px 20px -8px rgb(15 23 42 / 0.1);
+}
+.gf .fset.bill-ui.audit-page .ld-rows {
+  padding: 14px;
 }
 
-.fset.bill-ui.audit-page .audit-filters {
+.gf .fset.bill-ui.audit-page .audit-filters {
+  position: relative;
+  z-index: 6;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--ui-line);
-  margin-bottom: 12px;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 6px 20px -8px rgb(15 23 42 / 0.1);
 }
 
-.fset.bill-ui.audit-page .audit-range {
+.gf .fset.bill-ui.audit-page .audit-range {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px 12px;
@@ -22,33 +39,28 @@
   min-width: 0;
 }
 
-.fset.bill-ui.audit-page .audit-range .brep-field {
+.gf .fset.bill-ui.audit-page .audit-range .brep-field {
   width: auto;
   min-width: 0;
 }
 
-.fset.bill-ui.audit-page .audit-searchbar {
+.gf .fset.bill-ui.audit-page .audit-searchbar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.fset.bill-ui.audit-page .audit-searchbar .audit-status {
+.gf .fset.bill-ui.audit-page .audit-searchbar .audit-status {
   flex: 0 0 160px;
 }
 
-.fset.bill-ui.audit-page .audit-searchbar .dues-search {
-  flex: 1 1 280px;
-  min-width: 0;
-}
-
-.fset.bill-ui.audit-page .audit-searchbar .audit-billno {
+.gf .fset.bill-ui.audit-page .audit-searchbar .audit-billno {
   flex: 0 1 300px;
   min-width: 0;
 }
 
-.fset.bill-ui.audit-page .audit-error {
+.gf .fset.bill-ui.audit-page .audit-error {
   margin: 0;
   padding: 8px 12px;
   border: 1px solid #fecaca;
@@ -59,105 +71,25 @@
   font-weight: 600;
 }
 
-.fset.bill-ui.audit-page .audit-totals {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 12px;
-}
-
-.fset.bill-ui.audit-page .audit-totals__cell {
-  padding: 8px 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-soft);
-  min-width: 0;
-}
-
-.fset.bill-ui.audit-page .audit-totals dt {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ui-muted);
-}
-
-.fset.bill-ui.audit-page .audit-totals dd {
-  margin: 2px 0 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ui-ink);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.fset.bill-ui.audit-page .audit-totals--split {
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-}
-
-.fset.bill-ui.audit-page .audit-modes {
-  margin: 0 0 12px;
-}
-
-.fset.bill-ui.audit-page .audit-modes__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 0 0 6px;
-}
-
-.fset.bill-ui.audit-page .audit-modes__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ui-ink);
-}
-
-.fset.bill-ui.audit-page .audit-modes__head .flow-muted {
-  margin: 0;
-  font-size: 12px;
-}
-
-.fset.bill-ui.audit-page .audit-totals dd.audit-modes__meta {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ui-muted);
-}
-
-.fset.bill-ui.audit-page .audit-net {
+.gf .fset.bill-ui.audit-page .audit-net {
   margin: 0;
   font-size: 11.5px;
   font-weight: 500;
 }
 
-.fset.bill-ui.audit-page .audit-pct {
+.gf .fset.bill-ui.audit-page .audit-pct {
   font-size: 11.5px;
   font-weight: 600;
   color: #92400e;
 }
 
-.fset.bill-ui.audit-page .audit-totals__label {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ui-muted);
-}
-
-.fset.bill-ui.audit-page .audit-totals__value {
-  margin: 2px 0 4px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ui-ink);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.fset.bill-ui.audit-page .audit-pills {
+.flow-root.fset.bill-ui .audit-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.fset.bill-ui.audit-page .audit-pill {
+.flow-root.fset.bill-ui .audit-pill {
   display: inline-flex;
   align-items: center;
   padding: 1px 8px;
@@ -170,106 +102,70 @@
   color: var(--ui-ink2);
 }
 
-.fset.bill-ui.audit-page .audit-pill--final,
-.fset.bill-ui.audit-page .audit-pill--ok {
+.flow-root.fset.bill-ui .audit-pill--final,
+.flow-root.fset.bill-ui .audit-pill--ok {
   background: #f0fdf4;
   border-color: #bbf7d0;
   color: #166534;
 }
 
-.fset.bill-ui.audit-page .audit-pill--draft,
-.fset.bill-ui.audit-page .audit-pill--warn {
+.flow-root.fset.bill-ui .audit-pill--draft,
+.flow-root.fset.bill-ui .audit-pill--warn {
   background: #fffbeb;
   border-color: #fde68a;
   color: #92400e;
 }
 
-.fset.bill-ui.audit-page .audit-pill--cancelled,
-.fset.bill-ui.audit-page .audit-pill--bad {
+.flow-root.fset.bill-ui .audit-pill--cancelled,
+.flow-root.fset.bill-ui .audit-pill--bad {
   background: #fef2f2;
   border-color: #fecaca;
   color: #991b1b;
 }
 
-.fset.bill-ui.audit-page .audit-address {
+.gf .fset.bill-ui.audit-page .audit-address {
   max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.fset.bill-ui.audit-page .audit-scroll {
+.gf .fset.bill-ui.audit-page .audit-scroll {
   max-height: max(360px, calc(100dvh - 140px));
   overflow: auto;
   overscroll-behavior: contain;
 }
 
 @container (max-width: 700px) {
-  .fset.bill-ui.audit-page .audit-scroll {
+  .gf .fset.bill-ui.audit-page .audit-scroll {
     max-height: none;
     overflow-y: visible;
   }
 }
 
-.fset.bill-ui.audit-page .audit-table td {
+.gf .fset.bill-ui.audit-page .audit-table td {
   vertical-align: top;
 }
 
-.fset.bill-ui.audit-page .audit-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 32px 16px;
-  text-align: center;
-}
-
-.fset.bill-ui.audit-page .audit-state p {
-  margin: 0;
-}
-
-@media (max-width: 1100px) {
-  .fset.bill-ui.audit-page .audit-totals,
-  .fset.bill-ui.audit-page .audit-totals--split {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 900px) {
-  .fset.bill-ui.audit-page .audit-range {
+  .gf .fset.bill-ui.audit-page .audit-range {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fset.bill-ui.audit-page .audit-range .brep-field:first-of-type {
+  .gf .fset.bill-ui.audit-page .audit-range .brep-field:first-of-type {
     grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 640px) {
-  .fset.bill-ui.audit-page .audit-totals {
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-
-  .fset.bill-ui.audit-page .audit-totals__cell {
-    flex: 0 0 auto;
-    min-width: 120px;
-  }
-
-  .fset.bill-ui.audit-page .audit-address {
+  .gf .fset.bill-ui.audit-page .audit-address {
     max-width: none;
     white-space: normal;
-  }
-
-  .fset.bill-ui.audit-page .audit-head .reg-export {
-    margin-left: 0;
   }
 }
 
 @media (max-width: 420px) {
-  .fset.bill-ui.audit-page .audit-range {
+  .gf .fset.bill-ui.audit-page .audit-range {
     grid-template-columns: 1fr;
   }
 }
@@ -286,4 +182,183 @@
 .bill-dialog-layer .audit-day-bills .flow-table td,
 .bill-dialog-layer .audit-day-bills .flow-table th {
   white-space: nowrap;
+}
+
+.audit-page .audit-totals {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.audit-page .audit-totals[data-view="items"] .audit-total:not(.audit-total--lead) {
+  grid-column: auto / span 6;
+}
+.audit-page .audit-totals[data-view="items"] .audit-total:last-child {
+  grid-column: auto / span 8;
+}
+.audit-page .audit-total {
+  grid-column: auto / span 5;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+.audit-page .audit-total--lead {
+  grid-column: auto / span 4;
+  padding: 14px;
+}
+.audit-page .audit-total[data-name="payable"] {
+  border-color: var(--gini-b);
+  background: linear-gradient(180deg, var(--gini-l), var(--white));
+}
+.audit-page .audit-total dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.audit-page .audit-total dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.audit-page .audit-total--lead dd {
+  font-size: 21px;
+}
+.audit-page .audit-total dd.audit-total__note {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink3);
+}
+.audit-page .audit-total dd.audit-total__note:empty {
+  display: none;
+}
+
+.audit-page .audit-breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 14px;
+}
+.audit-page .audit-list {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--bd);
+  font-size: 13px;
+}
+.audit-page .audit-list__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.audit-page .audit-list ul {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.audit-page .audit-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  color: var(--ink);
+}
+.audit-page .audit-list__meta {
+  font-size: 12px;
+  color: var(--ink3);
+}
+.audit-page .audit-list strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.audit-page .audit-list__bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8edf3;
+}
+.audit-page .audit-list__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gini);
+}
+
+.gf .fset.bill-ui.audit-page .audit-scroll {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--bd);
+}
+@container (min-width: 700.02px) {
+  .gf .fset.bill-ui.audit-page .audit-table {
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+  }
+  .gf .fset.bill-ui.audit-page .audit-table thead th {
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink3);
+  }
+  .gf .fset.bill-ui.audit-page .audit-table td {
+    padding: 10px 14px;
+  }
+}
+.gf .fset.bill-ui.audit-page .audit-table .flow-muted {
+  font-size: 12px;
+}
+.gf .fset.bill-ui.audit-page .audit-table .bill-items__actions .flow-btn {
+  border-color: var(--gini-b);
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.gf .fset.bill-ui.audit-page .pgn {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid var(--bd);
+}
+
+@media (max-width: 1000px) {
+  .audit-page .audit-totals .audit-total:nth-child(n) {
+    grid-column: auto / span 10;
+  }
+  .audit-page .audit-totals .audit-total:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.flow-root.fset.bill-ui .audit-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bill-dialog-layer .audit-day-bills .bill-items__actions .flow-btn {
+  border-color: var(--gini-b);
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+
+.bill-dialog-layer .audit-day-bills .fset__scroll {
+  margin: 0;
+  padding: 0;
+}
+.gf .fset.bill-ui.audit-page input.jb-assign::placeholder {
+  font-weight: 400;
+}
+.audit-nowrap {
+  white-space: nowrap;
+}
+@container (max-width: 700px) {
+  .gf .fset.bill-ui.audit-page .audit-scroll {
+    padding: 12px;
+  }
 }

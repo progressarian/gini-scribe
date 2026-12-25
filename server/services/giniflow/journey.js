@@ -35,6 +35,7 @@ import {
   ARRIVED_FOR_APPOINTMENT,
   LAB_ONLY_DOCTOR,
   awaitsAppointmentArrivalSql,
+  billedConsultantSql,
   consultBookingSql,
   labOnlyPredicate,
 } from "./labOnlyVisits.js";
@@ -818,6 +819,13 @@ export async function arriveForAppointmentIn(
   { visitTypeId = null, steps: askedSteps = [], actorId = null, actorRole = "reception" },
 ) {
   await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [visitId]);
+  if (!(await consultantPicked(client, askedSteps)))
+    await client.query(
+      `UPDATE giniflow_visits v SET assigned_doctor_id = ${billedConsultantSql("v", "$2")}
+        WHERE v.id = $1 AND v.assigned_doctor_id IS NULL
+          AND ${consultBookingSql("v", "$2")} IS NULL`,
+      [visitId, LAB_ONLY_DOCTOR],
+    );
   const { rows } = await client.query(
     `SELECT v.current_status, v.patient_id, v.visit_date, v.echo_referral,
             ${VISIT_DIRECT_CONSULT_SQL} AS direct_consult,
@@ -833,7 +841,7 @@ export async function arriveForAppointmentIn(
   if (!visit.eligible)
     throw notAllowed(
       409,
-      "This patient has no consultant booking waiting, or their journey already has the consultation",
+      "This patient has no consultant booking or consultation bill waiting, or their journey already has the consultation",
     );
   const have = new Set(visit.have);
   const bill = await storedBill(visit.patient_id, visit.visit_date, client);
@@ -842,6 +850,35 @@ export async function arriveForAppointmentIn(
   const routed = visit.direct_consult ? withoutChief(allowed) : allowed;
   const ordered = visit.echo_referral ? echoFirst(routed, machines) : routed;
   const steps = ordered.filter((s) => !s.catalogId || !have.has(s.catalogId));
+  return addConsultSteps(client, visitId, {
+    from: visit.current_status,
+    appointmentId: visit.consult_appointment_id,
+    askedSteps,
+    steps,
+    visitTypeId,
+    bill,
+    machines,
+    actorId,
+    actorRole,
+  });
+}
+
+export async function addConsultSteps(
+  client,
+  visitId,
+  {
+    from,
+    appointmentId = null,
+    askedSteps,
+    steps,
+    visitTypeId,
+    bill,
+    machines,
+    actorId = null,
+    actorRole = "reception",
+    meta = {},
+  },
+) {
   const { rows: catalog } = await client.query(
     `SELECT id, chain_status, COALESCE(machine, FALSE) AS machine
        FROM flow_step_catalog WHERE id = ANY($1)`,
@@ -853,15 +890,11 @@ export async function arriveForAppointmentIn(
 
   await client.query(
     `UPDATE giniflow_visits
-        SET current_status = 'booked', appointment_id = $2, resume_status = NULL,
-            blocked_reason = NULL,
+        SET current_status = 'booked', appointment_id = COALESCE($2, appointment_id),
+            resume_status = NULL, blocked_reason = NULL,
             planned_total_min = COALESCE(planned_total_min, 0) + $3, updated_at = NOW()
       WHERE id = $1`,
-    [
-      visitId,
-      visit.consult_appointment_id,
-      steps.reduce((sum, s) => sum + clampMinutes(s.minutes), 0),
-    ],
+    [visitId, appointmentId, steps.reduce((sum, s) => sum + clampMinutes(s.minutes), 0)],
   );
   await advanceStatus(client, {
     visitId,
@@ -870,10 +903,11 @@ export async function arriveForAppointmentIn(
     actorId,
     meta: {
       reason: ARRIVED_FOR_APPOINTMENT,
-      after: visit.current_status,
-      appointment_id: visit.consult_appointment_id,
+      after: from,
+      appointment_id: appointmentId,
       visitTypeId,
       steps: steps.length,
+      ...meta,
     },
   });
   await insertSteps(client, visitId, steps);

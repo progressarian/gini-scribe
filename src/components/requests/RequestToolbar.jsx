@@ -38,7 +38,6 @@ export default function RequestToolbar({
   onChange,
   q,
   onSearch,
-  count,
   names = NAMES,
 }) {
   const [draft, setDraft] = useState(values);
@@ -146,11 +145,6 @@ export default function RequestToolbar({
         >
           Clear filters
         </button>
-      )}
-      {count != null && (
-        <span className="dcr-count" role="status">
-          {count} {count === 1 ? "request" : "requests"}
-        </span>
       )}
     </div>
   );
