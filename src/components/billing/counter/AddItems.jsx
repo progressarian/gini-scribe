@@ -38,7 +38,7 @@ export default function AddItems({ bill, onBill, form }) {
   const focusing = useRef(false);
   const open = Boolean(form.value.addOpen || search || again || wantsNew);
 
-  const { data, isFetching } = useItemSearch(debounced, bill.visit_id, bill.category, {
+  const { data, isFetching } = useItemSearch(debounced, bill.category, {
     enabled: open,
   });
 
@@ -83,15 +83,11 @@ export default function AddItems({ bill, onBill, form }) {
       : [];
   const settling = search.trim() !== debounced || isFetching;
   const noMatch = searching && !!data && !isFetching && !items.length;
-  const { data: popularData } = useItemSearch("", bill.visit_id, bill.category, {
+  const { data: popularData } = useItemSearch("", bill.category, {
     enabled: open && noMatch,
   });
   const popular = noMatch ? (popularData?.items || []).filter((item) => item.uses > 0) : [];
   const listed = items.length ? items : popular;
-  const consultationType = searching ? data?.consultation_type : null;
-  const showsConsultations =
-    !!consultationType &&
-    (data.consultations_hidden || items.some((item) => item.kind === "consultation"));
   const mine = (requests || []).filter(
     (request) =>
       request.kind !== "deposit_refund" &&
@@ -225,12 +221,6 @@ export default function AddItems({ bill, onBill, form }) {
               <button type="button" className="st-btn st-btn-g" onClick={openNewItem}>
                 Request new item
               </button>
-            </div>
-          )}
-
-          {showsConsultations && (
-            <div className="bc-hint bc-search-hint" role="status">
-              Showing {consultationType} consultations for this visit
             </div>
           )}
 

@@ -475,30 +475,11 @@ export async function visitConsultationType(visitId, db = pool) {
   return rows.length ? billingVisitType(rows[0].visit_type) : null;
 }
 
-async function visitWindowItemId(visitId, db) {
-  if (!visitId) return null;
-  const { rows } = await db.query(
-    `SELECT v.patient_id, v.visit_date::text AS visit_date,
-            COALESCE(a.doctor_id, v.assigned_doctor_id) AS doctor_id
-       FROM giniflow_visits v LEFT JOIN appointments a ON a.id = v.appointment_id
-      WHERE v.id = $1`,
-    [visitId],
-  );
-  if (!rows.length) return null;
-  const window = await followUpWindowItem(
-    { patientId: rows[0].patient_id, visitDate: rows[0].visit_date, doctorId: rows[0].doctor_id },
-    db,
-  );
-  return window?.id ?? null;
-}
-
 export async function searchDeskItems(filters = {}, db = pool) {
   const q = typeof filters.q === "string" ? filters.q.trim() : "";
   const asked = cleanId(filters.limit, "limit") ?? DESK_SEARCH_LIMIT;
   const limit = Math.min(asked, DESK_SEARCH_LIMIT);
-  const consultationType = await visitConsultationType(filters.visitId, db);
-  const windowId = consultationType ? await visitWindowItemId(filters.visitId, db) : null;
-  const params = [limit + 1, consultationType, windowId];
+  const params = [limit + 1];
   const terms = q
     .split(",")
     .map((term) => term.split(/\s+/).filter(Boolean).slice(0, 6))
@@ -533,9 +514,6 @@ export async function searchDeskItems(filters = {}, db = pool) {
        SELECT i.id, i.code, i.name, i.kind, i.unit, i.allow_quantity, i.max_quantity,
               i.doctor_id, i.visit_type, i.follow_up_within_days, i.price_per_patient, i.is_outsourced, i.no_charge,
               s.name AS subgroup_name, g.name AS group_name,
-              ($2::text IS NULL OR i.kind <> 'consultation'
-               OR (i.follow_up_within_days IS NULL AND i.visit_type = $2::text)
-               OR i.id = $3::int) AS shown,
               ${termRank} AS term_rank,
               (${wordStart}) AS word_start
          FROM service_items i
@@ -552,26 +530,24 @@ export async function searchDeskItems(filters = {}, db = pool) {
         GROUP BY l.service_item_id)
      SELECT found.*, COALESCE(used.uses, 0) AS uses
        FROM found LEFT JOIN used ON used.service_item_id = found.id
-      ORDER BY NOT shown, NOT word_start, term_rank, COALESCE(used.uses, 0) DESC, lower(name), id
+      ORDER BY NOT word_start, term_rank, COALESCE(used.uses, 0) DESC, lower(name), id
       LIMIT $1`,
     params,
   );
-  const shown = rows.filter((row) => row.shown).slice(0, limit);
+  const shown = rows.slice(0, limit);
   const rates = await itemRates(
     shown.map((row) => row.id),
     filters.category,
     db,
   );
   return {
-    items: shown.map(({ shown: kept, term_rank: rank, ...row }) => ({
+    items: shown.map(({ term_rank: rank, ...row }) => ({
       ...row,
       max_quantity: row.max_quantity === null ? null : Number(row.max_quantity),
       rate: rates.get(row.id)?.rate ?? null,
       rate_source: rates.get(row.id)?.rate_source ?? null,
     })),
-    more: rows.filter((row) => row.shown).length > limit,
-    consultation_type: consultationType,
-    consultations_hidden: rows.some((row) => !row.shown),
+    more: rows.length > limit,
   };
 }
 

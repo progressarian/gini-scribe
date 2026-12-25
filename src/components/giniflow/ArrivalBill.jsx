@@ -263,7 +263,7 @@ function AddService({ visitId, onAdd, onLine }) {
     return () => clearTimeout(timer);
   }, [text]);
   const searching = query.length >= ITEM_SEARCH_MIN;
-  const { data, isFetching } = useItemSearch(query, visitId, null, { enabled: searching });
+  const { data, isFetching } = useItemSearch(query, null, { enabled: searching });
   const items = searching ? data?.items || [] : [];
   return (
     <div className="ab-add">

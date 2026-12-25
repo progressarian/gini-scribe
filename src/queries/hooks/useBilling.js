@@ -270,14 +270,13 @@ export function useDeskSettings({ enabled = true } = {}) {
 export const ITEM_SEARCH_MIN = 2;
 export const ITEM_SEARCH_LIMIT = 20;
 
-export function useItemSearch(q, visitId, category, { enabled = true } = {}) {
+export function useItemSearch(q, category, { enabled = true } = {}) {
   return useQuery({
-    queryKey: [...billingKeys.deskItems(q), visitId ?? null, category ?? null],
+    queryKey: [...billingKeys.deskItems(q), category ?? null],
     queryFn: () =>
       read(`${DESK}/items/search`, {
         q,
         limit: ITEM_SEARCH_LIMIT,
-        ...(visitId ? { visit_id: visitId } : {}),
         ...(category ? { category } : {}),
       }),
     enabled: enabled && (q.length === 0 || q.length >= ITEM_SEARCH_MIN),
