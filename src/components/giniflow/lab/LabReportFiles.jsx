@@ -15,10 +15,10 @@ import "./labDialogs.css";
 function ConfirmReplace({ target, file, next, onBack, onDone }) {
   const replace = useReplaceLabAttachment();
   const submit = () =>
-    replace.mutate(
-      { kind: target.kind, ref: target.ref, docId: file.docId, file: next },
-      { onSuccess: () => onDone(`${file.fileName} replaced with ${next.name}`) },
-    );
+    replace
+      .mutateAsync({ kind: target.kind, ref: target.ref, docId: file.docId, file: next })
+      .then(() => onDone(`${file.fileName} replaced with ${next.name}`))
+      .catch(() => {});
   return (
     <ConfirmModal
       open

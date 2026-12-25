@@ -8,10 +8,15 @@
   border: 1px solid #dde3ea;
   border-radius: 4px;
 }
-.lrl__range {
+.lrl .doc-dd__btn {
+  --dd-accent: var(--ftl, #009e8c);
   width: 100%;
   height: 36px;
-  accent-color: var(--ftl, #009e8c);
+  border: 1px solid #d5dce5;
+  border-radius: 8px;
+}
+.lrl .doc-dd__btn:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 16%, transparent);
 }
 .lrl .rxf__group .sortl {
   margin-top: 12px;

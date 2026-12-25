@@ -157,7 +157,17 @@ test.describe.serial("G207 lab report layout settings", () => {
     await expect(save).toBeDisabled();
 
     await tagline.fill("Typed tagline");
-    await page.getByLabel("Position").selectOption("header");
+    const headings = page
+      .getByRole("region", { name: "End of the report" })
+      .getByRole("group", { name: /^(Signature \d|Report QR)$/ });
+    await expect(headings).toHaveCount(3);
+    for (const [index, name] of ["Signature 1", "Report QR", "Signature 2"].entries())
+      await expect(headings.nth(index)).toHaveAccessibleName(name);
+    await expect(page.locator(".lrl select, .lrl input[type=range]")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Size/ }).click();
+    await page.getByRole("option", { name: "30 mm" }).click();
+    await page.getByRole("button", { name: /^Position/ }).click();
+    await page.getByRole("option", { name: "Header, on every page" }).click();
     await page.getByRole("switch", { name: "Health ID" }).click();
     const preview = page.waitForResponse(/preview\.pdf$/);
     expect((await preview).status()).toBe(200);
@@ -168,6 +178,7 @@ test.describe.serial("G207 lab report layout settings", () => {
     const saved = await (await api.get(URL)).json();
     expect(saved.header.tagline).toBe("Typed tagline");
     expect(saved.qr.position).toBe("header");
+    expect(saved.qr.sizeMm).toBe(30);
     expect(saved.patientFields.find((f) => f.key === "healthId").show).toBe(true);
 
     await page.getByRole("button", { name: "Reset to default" }).click();
