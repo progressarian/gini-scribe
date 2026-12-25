@@ -87,7 +87,12 @@ import { generateBillPdf, generateCreditNotePdf } from "../services/billing/bill
 import { generateReceiptPdf, generateRefundReceiptPdf } from "../services/billing/receiptPdf.js";
 import * as creditNotes from "../services/billing/creditNotes.js";
 import * as bills from "../services/billing/bills.js";
-import { changeBillConsultant } from "../services/billing/billConsultantVisit.js";
+import {
+  addBillLine,
+  changeBillConsultant,
+  removeBillLine,
+  saveBillEdit,
+} from "../services/billing/billConsultantVisit.js";
 import * as billEdit from "../services/billing/billEdit.js";
 import * as memberships from "../services/billing/membershipCards.js";
 import { listPlans } from "../services/billing/membershipPlans.js";
@@ -228,6 +233,7 @@ router.get(
       q: req.query.q,
       limit: req.query.limit,
       category: req.query.category,
+      doctorId: req.query.doctor_id,
     }),
   ),
 );
@@ -422,7 +428,7 @@ router.post(
   `${BASE}/bills/:billId/lines`,
   desk,
   validate(billingLineAddSchema, BILLING_DESK_LABELS),
-  run("Add bill line", 200, (req) => bills.addLine(req.params.billId, req.body, ctx(req))),
+  run("Add bill line", 200, (req) => addBillLine(req.params.billId, req.body, ctx(req))),
 );
 
 router.post(
@@ -448,7 +454,7 @@ router.post(
   run("Remove bill line", 200, (req) =>
     req.body.cancel_reason
       ? removeOrderedLine(req.params.billId, req.params.lineId, req.body, ctx(req))
-      : bills.removeLine(req.params.billId, req.params.lineId, req.body, ctx(req)),
+      : removeBillLine(req.params.billId, req.params.lineId, req.body, ctx(req)),
   ),
 );
 
@@ -653,7 +659,7 @@ router.post(
   `${BASE}/bills/:billId/edit/save`,
   editFinal,
   validate(billingEditSaveSchema, BILLING_DESK_LABELS),
-  run("Save a bill edit", 200, (req) => billEdit.saveEdit(req.params.billId, req.body, ctx(req))),
+  run("Save a bill edit", 200, (req) => saveBillEdit(req.params.billId, req.body, ctx(req))),
 );
 
 router.post(

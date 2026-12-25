@@ -43,8 +43,8 @@ test.describe.serial("G109 reception Expected list labels lab-only patients", ()
     );
     const expected = page.locator(".ar-col").first();
     const rowOf = (name) => expected.locator(".ar-row").filter({ hasText: name });
-    await expect(rowOf(lab).getByText("🧪 Lab only")).toBeVisible({ timeout: 20000 });
+    await expect(rowOf(lab).getByText("Lab only")).toBeVisible({ timeout: 20000 });
     await expect(rowOf(consult)).toBeVisible();
-    await expect(rowOf(consult).getByText("🧪 Lab only")).toHaveCount(0);
+    await expect(rowOf(consult).getByText("Lab only")).toHaveCount(0);
   });
 });

@@ -153,7 +153,7 @@ test.describe("G29 GHM: live changes, the last editor takes the row, slots need 
     await expect(modal).toBeVisible();
     const slotField = modal.getByLabel("Time Slot");
     await expect(slotField).toBeDisabled();
-    await expect(slotField).toHaveValue("");
+    await expect(slotField).toContainText("Set later by slot staff");
     await modal.getByRole("button", { name: "Close" }).click();
 
     const receptionRow = await openSheet(page, "reception", patients[1]);

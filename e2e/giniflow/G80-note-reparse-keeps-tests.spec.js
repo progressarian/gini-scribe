@@ -4,7 +4,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
-const { applyOpdParse } = await import("../../server/services/cron/healthraySync.js");
+const { applyOpdParse } = await import("../../server/services/healthray/notesParse.js");
 
 const tag = newTag();
 let ids;

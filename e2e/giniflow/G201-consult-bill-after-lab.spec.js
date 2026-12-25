@@ -191,7 +191,7 @@ test.describe.serial("G201 a consultation billed after a lab-only visit", () => 
       page.getByRole("tab", { name: /^Arrivals/ }),
     );
     const row = page.locator(".ar-row").filter({ hasText: `P4 Panel ${tag}` });
-    await row.getByRole("button", { name: /journey/i }).click();
+    await row.locator("button.ar-journey").click();
     const panel = page.getByRole("dialog", { name: "Journey" });
     await panel.getByRole("button", { name: "Edit steps" }).click();
     await panel.getByLabel("Add a step").click();

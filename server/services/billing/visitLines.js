@@ -17,6 +17,8 @@ import { linkLine, lockVisitOrders, SETTLED_AT_RECEPTION } from "./orderLinks.js
 import { settleTestOrders, UNCOVERED_SQL } from "./payments.js";
 import { priceBill } from "./priceBill.js";
 import { removedDoctor } from "./removedDoctors.js";
+import { BOOKED_CHIEF_SQL } from "./billConsultant.js";
+import { CONSULT_DONE_SQL } from "./consultDone.js";
 import { catalogTestsFor, TEST_MATCHES_SQL } from "./testMatch.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { auditFields } from "./common.js";
@@ -70,6 +72,7 @@ export async function deskSettings(db = pool) {
 async function visitFor(client, visitId) {
   const { rows } = await client.query(
     `SELECT v.id, v.patient_id, v.appointment_id, v.assigned_doctor_id,
+            ${CONSULT_DONE_SQL("v")} AS consult_done,
             v.visit_date::text AS visit_date,
             a.visit_type,
             COALESCE(a.doctor_id,
@@ -77,6 +80,7 @@ async function visitFor(client, visitId) {
                        WHERE lower(btrim(d.name)) = lower(btrim(a.doctor_name))
                        ORDER BY d.is_active IS NOT FALSE DESC, d.id LIMIT 1)) AS appointment_doctor_id,
             COALESCE(
+              ${BOOKED_CHIEF_SQL("v")},
               (SELECT d.id FROM giniflow_visit_steps s
                  JOIN doctors d ON d.id::text = s.assigned_staff_id
                 WHERE s.visit_id = v.id AND s.chain_status = 'with_doctor'
@@ -156,8 +160,7 @@ export async function draftAtCheckIn(visitId, ctx, db = pool) {
       const candidate = adds ? await consultationItem(client, visit) : null;
       const automatic =
         adds &&
-        (candidate?.follow_up_within_days != null ||
-          (await healthrayBilledConsultation(client, visit)));
+        (candidate?.follow_up_within_days != null || (await consultationDue(client, visit)));
       const settled = automatic && (await consultationSettled(client, visit.id));
       const bill = await openDraftIn(client, visitId, ctx);
       const item = automatic ? candidate : null;
@@ -258,9 +261,9 @@ export async function consultationForDesk(visitId, ctx, db = pool) {
       if (
         visit.appointment_id &&
         item?.follow_up_within_days == null &&
-        !(await healthrayBilledConsultation(client, visit))
+        !(await consultationDue(client, visit))
       ) {
-        return { ok: true, added: [], waiting_for_healthray: true };
+        return { ok: true, added: [], waiting_for_consult: true };
       }
       if (
         !item ||
@@ -290,6 +293,10 @@ const NO_SUGGESTION = {
   choices: [],
   removed_doctor: null,
 };
+
+async function consultationDue(db, visit) {
+  return visit.consult_done || (await healthrayBilledConsultation(db, visit));
+}
 
 async function healthrayBilledConsultation(db, visit) {
   const { rows } = await db.query(
@@ -372,7 +379,7 @@ export async function consultationSuggestion(billId, ctx, db = pool) {
   const visit = await visitFor(db, bill.visit_id);
   const visitType = consultationVisitType(visit);
   if (!visitType || (await consultationOnVisit(db, visit.id))) return NO_SUGGESTION;
-  if (visit.appointment_id && !(await healthrayBilledConsultation(db, visit))) {
+  if (visit.appointment_id && !(await consultationDue(db, visit))) {
     return NO_SUGGESTION;
   }
   const booked = await consultationItem(db, visit);

@@ -1,6 +1,6 @@
 import "../loadEnv.js";
 import pool from "../config/db.js";
-import { backfillPatientOpd } from "../services/cron/healthraySync.js";
+import { backfillPatientOpd } from "../services/healthray/notesParse.js";
 import { NOTES_READ_SQL } from "../services/healthray/notesRead.js";
 
 const APPLY = process.argv.includes("--apply");

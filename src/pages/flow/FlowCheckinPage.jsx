@@ -163,13 +163,6 @@ export default function FlowCheckinPage() {
   // The picker is pinned to today: flow_visits.visit_date defaults to
   // CURRENT_DATE server-side, so a back-dated check-in isn't a thing.
   const todayStr = new Date().toISOString().split("T")[0];
-  // Billing extracted from HealthRay (get_transactions) for the picked patient,
-  // plus suggested journey steps (lab → Blood Sample, imaging) to auto-inject.
-  const [billing, setBilling] = useState(null);
-  const [billingSteps, setBillingSteps] = useState([]);
-  // Billing-step keys the coordinator ✕-removed — so the auto-inject effect
-  // doesn't re-add them. Cleared when a new patient is picked.
-  const [dismissedBilling, setDismissedBilling] = useState(() => new Set());
   const [pendingMo, setPendingMo] = useState(null); // {id,name} to assign to the MO step on (re)load
   const [errors, setErrors] = useState([]);
   const [touched, setTouched] = useState({});
@@ -309,52 +302,6 @@ export default function FlowCheckinPage() {
     );
   }, [sd, chief]);
 
-  // Sync billing-derived steps (Blood Sample for lab items, imaging) into the
-  // journey as REMOVABLE suggestions — the coordinator keeps or ✕-removes them
-  // like any other step. The set of `from_billing` steps is a pure function of
-  // the current `billingSteps`: missing ones are appended, and stale ones (from a
-  // prior patient/fetch, no longer in `billingSteps`) are dropped so they never
-  // leak. Non-billing (template/manual) steps and edits are untouched. Returns
-  // the same array ref when nothing changes (no render loop).
-  useEffect(() => {
-    if (!steps.length) return;
-    setSteps((arr) => {
-      const key = (s) => s.step_catalog_id || s.step_name;
-      // Desired billing steps keyed for lookup (step_name carries the count
-      // suffix). Skip any the coordinator has already ✕-removed this session.
-      const desired = new Map(
-        billingSteps
-          .filter((sg) => !dismissedBilling.has(sg.step_catalog_id || sg.step_name))
-          .map((sg) => {
-            const tn = sg.tests?.length ? ` (${sg.tests.length})` : "";
-            return [sg.step_catalog_id || sg.step_name, { ...sg, step_name: sg.step_name + tn }];
-          }),
-      );
-      const kept = arr.filter((s) => !s.from_billing || desired.has(key(s)));
-      const present = new Set(kept.map(key));
-      const additions = [...desired.values()]
-        .filter((sg) => !present.has(sg.step_catalog_id || sg.step_name))
-        .map((sg) => {
-          const c = sg.step_catalog_id ? catalog.find((x) => x.id === sg.step_catalog_id) : null;
-          return {
-            uid: uid(),
-            step_catalog_id: sg.step_catalog_id || null,
-            step_name: sg.step_name,
-            planned_duration_min: c?.default_duration_min ?? 10,
-            station: c?.station || "Lab",
-            assigned_role: c?.assigned_role || "lab_tech",
-            assigned_staff_id: null,
-            assigned_staff_name: "",
-            from_billing: true,
-            tests: sg.tests || undefined,
-          };
-        });
-      const removed = kept.length !== arr.length;
-      return additions.length || removed ? [...kept, ...additions] : arr;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billingSteps, steps.length, catalog, dismissedBilling]);
-
   const total = steps.reduce((a, s) => a + (parseInt(s.planned_duration_min) || 0), 0);
   const buffer = maxTime - total;
 
@@ -393,41 +340,26 @@ export default function FlowCheckinPage() {
     setContext(null);
     setAppointmentId(null);
     setPendingMo(null);
-    // Drop the previous patient's billing + any dismissed/injected bill steps so
-    // they can't leak into this patient's journey (the reconcile effect prunes
-    // stale from_billing steps once the new billing arrives).
-    setBilling(null);
-    setBillingSteps([]);
-    setDismissedBilling(new Set());
   };
 
   // Best-effort enrichment: patient record (care team + last vitals), today's
-  // appointment (time / type / doctor), and HealthRay billing → journey steps.
+  // appointment (time / type / doctor).
   // `apptOverride` pins the appointment the coordinator actually clicked — a
   // patient with two bookings today would otherwise be linked to whichever one
   // /flow/patient-appointment returns (ORDER BY id DESC LIMIT 1).
   const loadContext = async ({ patientDbId: dbId, fileNo, apptOverride = null }) => {
     if (!dbId) return;
     try {
-      const [detailRes, apptRes, billRes] = await Promise.all([
+      const [detailRes, apptRes] = await Promise.all([
         api.get(`/api/patients/${dbId}`),
         api
           .get(
             `/api/flow/patient-appointment?patient_db_id=${dbId}&file_no=${encodeURIComponent(fileNo || "")}`,
           )
           .catch(() => ({ data: null })),
-        api
-          .get(
-            `/api/flow/patient-billing?patient_db_id=${dbId}&file_no=${encodeURIComponent(fileNo || "")}`,
-          )
-          .catch(() => ({ data: { billing: null, steps: [] } })),
       ]);
       const data = detailRes.data;
       const appt = apptOverride || apptRes.data;
-      // Billing → display + step suggestions to auto-inject (removable).
-      setBilling(billRes.data?.billing || null);
-      setBillingSteps(billRes.data?.steps || []);
-
       if (!ageSexVal && (data.age || data.sex)) setAgeSexVal(ageSex(data) || null);
       const lastConsult = (data.consultations || []).find((c) => c.con_name || c.mo_name);
       const vitals = (data.vitals || [])[0] || null;
@@ -506,9 +438,6 @@ export default function FlowCheckinPage() {
     setContext(null);
     setAppointmentId(null);
     setPendingMo(null);
-    setBilling(null);
-    setBillingSteps([]);
-    setDismissedBilling(new Set());
     setSd({ id: null, name: "" });
     setChief({ id: null, name: "" });
   };
@@ -582,10 +511,6 @@ export default function FlowCheckinPage() {
   const updateStep = (u, patch) =>
     setSteps((arr) => arr.map((s) => (s.uid === u ? { ...s, ...patch } : s)));
   const removeStep = (u) => {
-    // Remember dismissed billing steps so the auto-inject effect won't re-add them.
-    const gone = steps.find((s) => s.uid === u);
-    if (gone?.from_billing)
-      setDismissedBilling((d) => new Set(d).add(gone.step_catalog_id || gone.step_name));
     setSteps((arr) => arr.filter((s) => s.uid !== u));
   };
   // Reorder by index (used by both native drag and the up/down buttons).
@@ -1102,7 +1027,7 @@ export default function FlowCheckinPage() {
                     <span
                       className={`flow-badge ${context.appt.bill_paid === "Paid" ? "fb-grn" : "fb-red"}`}
                       style={{ marginLeft: 6 }}
-                      title="Billing status from HealthRay"
+                      title="Billing status"
                     >
                       💳 {context.appt.bill_paid}
                     </span>
@@ -1110,51 +1035,6 @@ export default function FlowCheckinPage() {
                   <div style={{ fontSize: 10, opacity: 0.8 }}>
                     Pre-filled visit type, time & doctor · linked to this OPD appointment
                   </div>
-                </div>
-              </div>
-            )}
-
-            {/* Billing from HealthRay (get_transactions) — auto-extracted. Lab /
-                imaging items are auto-added to the journey below as removable steps. */}
-            {billing && (
-              <div
-                className="flow-alert"
-                style={{
-                  marginBottom: 10,
-                  padding: "8px 12px",
-                  background: "var(--fskl)",
-                  border: "1px solid var(--fsk)",
-                }}
-              >
-                <span>🧾</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div>
-                    <b>Billing</b> · {billing.invoice_no || "—"} · ₹{billing.total}
-                    <span
-                      className={`flow-badge ${billing.payment_status === "Paid" ? "fb-grn" : "fb-red"}`}
-                      style={{ marginLeft: 6 }}
-                    >
-                      {billing.payment_status === "Paid"
-                        ? "Paid"
-                        : `Due ₹${billing.due || billing.total}`}
-                    </span>
-                  </div>
-                  {billing.items?.length ? (
-                    <div style={{ fontSize: 11, opacity: 0.85, marginTop: 3 }}>
-                      {billing.items.map((it, i) => (
-                        <span key={i}>
-                          {i ? " · " : ""}
-                          {it.desc} ₹{it.amount}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {billingSteps.length ? (
-                    <div style={{ fontSize: 10, opacity: 0.8, marginTop: 3 }}>
-                      Auto-added to journey: {billingSteps.map((s) => s.step_name).join(", ")} ·
-                      remove any with ✕ if not needed
-                    </div>
-                  ) : null}
                 </div>
               </div>
             )}
@@ -1339,20 +1219,6 @@ export default function FlowCheckinPage() {
                   </span>
                   <span className="jb-name">
                     {i + 1}. {s.step_name}
-                    {s.from_billing ? (
-                      <span
-                        className="flow-badge fb-ink"
-                        style={{ marginLeft: 6, fontSize: 9 }}
-                        title="Auto-added from the patient's bill"
-                      >
-                        🧾 bill
-                      </span>
-                    ) : null}
-                    {s.tests?.length ? (
-                      <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 400, marginTop: 2 }}>
-                        {s.tests.join(", ")}
-                      </div>
-                    ) : null}
                   </span>
                   <input
                     className="jb-dur"

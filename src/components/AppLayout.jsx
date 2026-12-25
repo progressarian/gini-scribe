@@ -507,6 +507,13 @@ const NAV_ITEMS = [
     show: () => true,
   },
   {
+    path: "/admin/paste-prescription",
+    group: "admin",
+    label: "📋 Paste Prescription",
+    cap: C["/admin/paste-prescription"],
+    show: () => true,
+  },
+  {
     path: "/settings",
     label: "⚙️ Settings",
     cap: C["/settings"],

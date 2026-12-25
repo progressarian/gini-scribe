@@ -381,10 +381,6 @@ import {
 } from "../services/giniflow/homeCollectionLoad.js";
 import { machinesForStation } from "../../shared/machineStages.js";
 import { LAB_ROOMS } from "../../shared/labStages.js";
-import {
-  getHealthrayStatus,
-  requestHealthrayRefresh,
-} from "../services/giniflow/healthrayRefresh.js";
 import { machineCaseListOnly } from "../../shared/manualFloor.js";
 import {
   suggestedRows,
@@ -1877,18 +1873,6 @@ router.get("/giniflow/stations/reception/catalog", receptionGate, async (req, re
   }
 });
 
-// ⚠️ Route order: every literal path below must be registered BEFORE the
-// parameterised ones — `/reception/:orderId/clear` already lives on this prefix,
-// and the consultant station shipped this exact bug once (`GET /doctor/medicines`
-// swallowed by `/doctor/:visitId`).
-router.get("/giniflow/stations/reception/healthray", receptionGate, async (_req, res) => {
-  try {
-    res.json(await getHealthrayStatus());
-  } catch (e) {
-    handleError(res, e, "Gini Flow reception HealthRay status");
-  }
-});
-
 router.get(
   "/giniflow/stations/reception/healthray/bill",
   receptionGate,
@@ -1902,15 +1886,6 @@ router.get(
     }
   },
 );
-
-router.post("/giniflow/stations/reception/healthray/refresh", receptionGate, async (_req, res) => {
-  try {
-    const result = await requestHealthrayRefresh();
-    res.status(result.started ? 202 : 200).json(result);
-  } catch (e) {
-    handleError(res, e, "Gini Flow reception HealthRay refresh");
-  }
-});
 
 router.get(
   "/giniflow/stations/reception/arrivals",
@@ -2480,9 +2455,9 @@ const MACHINE_STATION_CAPS = {
   echo: CAP.GINIFLOW_STATION_ECHO,
   xray: CAP.GINIFLOW_STATION_XRAY,
 };
-const assertOwnsMachineOrder = async (role, orderId) => {
+const assertOwnsMachineOrder = async (doctor, orderId) => {
   for (const [station, cap] of Object.entries(MACHINE_STATION_CAPS)) {
-    if (!hasCapability(role, cap)) continue;
+    if (!hasCapability(doctor, cap)) continue;
     try {
       return await assertOrderInStation(orderId, station);
     } catch (e) {
@@ -2499,8 +2474,8 @@ const assertOwnsOrder = async (req, orderId) => {
     orderId,
   ]);
   if (!rows.length) return;
-  if (rows[0].kind === "machine") return assertOwnsMachineOrder(req.doctor?.role, orderId);
-  if (!hasCapability(req.doctor?.role, CAP.GINIFLOW_STATION_LAB_PROCESS)) {
+  if (rows[0].kind === "machine") return assertOwnsMachineOrder(req.doctor, orderId);
+  if (!hasCapability(req.doctor, CAP.GINIFLOW_STATION_LAB_PROCESS)) {
     throw Object.assign(new Error("That is a lab order — the analyzer bench records its values"), {
       status: 403,
     });

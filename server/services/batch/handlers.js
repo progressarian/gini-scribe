@@ -12,7 +12,7 @@
 // be retried by the originating job on its next run).
 
 import { applySideEffectsResult } from "../medication/commonSideEffectsAI.js";
-import { applyOpdParse } from "../cron/healthraySync.js";
+import { applyOpdParse } from "../healthray/notesParse.js";
 import { extractPrescriptionFromMessage } from "../healthray/parser.js";
 
 export const BATCH_HANDLERS = {

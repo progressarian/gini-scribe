@@ -2,7 +2,7 @@ import "../loadEnv.js";
 import pool from "../config/db.js";
 import { parsePrescriptionWithAi } from "../services/healthray/parser.js";
 import { syncLabResults, syncBiomarkersFromLatestLabs } from "../services/healthray/db.js";
-import { analyzeFollowUpDates, applyOpdParse } from "../services/cron/healthraySync.js";
+import { analyzeFollowUpDates, applyOpdParse } from "../services/healthray/notesParse.js";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");

@@ -53,8 +53,8 @@ async function catalogue(key, name, price) {
 async function item(key, code, name, price, extra = {}) {
   items[key] = (
     await one(
-      `INSERT INTO service_items (code, name, subgroup_id, base_price, kind, test_catalog_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      `INSERT INTO service_items (code, name, subgroup_id, base_price, kind, test_catalog_id, price_per_patient)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [
         `P4-${code}-${tag}`,
         name,
@@ -62,6 +62,7 @@ async function item(key, code, name, price, extra = {}) {
         price,
         extra.kind ?? "test",
         extra.testCatalogId ?? null,
+        extra.price_per_patient ?? false,
       ],
     )
   ).id;
@@ -409,28 +410,39 @@ test.describe.serial("P4C-15 priced tests are prefilled; Add items searches only
     await expect(results(page).getByText(`RFT ${tag}`)).toBeVisible();
   });
 
-  test("14. an item with no price takes this patient's price right in the search row", async ({
+  test("14. a ₹0 item shows ₹0 and adds without a price; one priced per patient still asks", async ({
     page,
   }) => {
-    await item("unpriced", "UNPRICED", `Unpriced scan ${tag}`, 0, { kind: "procedure" });
+    await item("zero", "ZERO", `Zero scan ${tag}`, 0, { kind: "procedure" });
+    await item("perPatient", "PERPT", `Patient priced scan ${tag}`, 0, {
+      kind: "procedure",
+      price_per_patient: true,
+    });
     const { visit } = await extraVisit(ids, "C15Price", { visitType: "Follow Up" });
     const draft = await bills.openDraft(visit, desk, db);
+    const rowOf = (name) => results(page).getByRole("listitem").filter({ hasText: name });
+    const billLines = page.getByRole("table", { name: "Bill lines" });
     await loginAs(page, "reception");
     await gotoReady(page, `${RECEPTION}?tab=bill&visit=${visit}`, () => addItems(page));
     await openAddItems(page);
-    await searchInput(page).fill(`Unpriced scan ${tag}`);
-    const row = results(page)
-      .getByRole("listitem")
-      .filter({ hasText: `Unpriced scan ${tag}` });
-    await expect(row).not.toContainText("No price");
-    await row.getByLabel(`Unpriced scan ${tag}: price for this patient`).fill("75");
-    await row.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByRole("table", { name: "Bill lines" })).toContainText(
-      `Unpriced scan ${tag}`,
-    );
+
+    await searchInput(page).fill(`Zero scan ${tag}`);
+    const zero = rowOf(`Zero scan ${tag}`);
+    await expect(zero.getByText("₹0", { exact: true })).toBeVisible();
+    await expect(zero.getByRole("textbox")).toHaveCount(0);
+    await zero.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(billLines).toContainText(`Zero scan ${tag}`);
+
+    await searchInput(page).fill(`Patient priced scan ${tag}`);
+    const perPatient = rowOf(`Patient priced scan ${tag}`);
+    await perPatient.getByLabel(`Patient priced scan ${tag}: price for this patient`).fill("75");
+    await perPatient.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(billLines).toContainText(`Patient priced scan ${tag}`);
+
     const after = await bills.readBill(draft.id, db);
-    const line = after.lines.find((entry) => entry.service_item_id === items.unpriced);
-    expect(line).toMatchObject({ patient_payable: 7500, agreed_rate: 7500 });
+    const lineOf = (id) => after.lines.find((entry) => entry.service_item_id === id);
+    expect(lineOf(items.zero)).toMatchObject({ patient_payable: 0, agreed_rate: null });
+    expect(lineOf(items.perPatient)).toMatchObject({ patient_payable: 7500, agreed_rate: 7500 });
   });
 
   test("15. items whose words start with a term come before ones that only contain it", async () => {

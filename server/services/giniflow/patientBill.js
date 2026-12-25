@@ -1,7 +1,4 @@
 import pool from "../../config/db.js";
-import { fetchPatientTransactions } from "../healthray/client.js";
-import { transactionsToBilling } from "../healthray/billingExtractor.js";
-import { billReadsBlockedUntil } from "./healthrayRefresh.js";
 import { machineFor, machineForTest, machinesOnBillLine } from "../../../shared/machineStages.js";
 import {
   LAB_TEST_STEP_IDS,
@@ -16,13 +13,11 @@ import { writeAudit } from "../billing/audit.js";
 import { refundCancelledTest } from "../billing/billingRequests.js";
 import { getMachines } from "./machineCatalog.js";
 
-export const BILL_MAX_AGE_MIN = Number(process.env.SCRIBE_BILL_MAX_AGE_MIN || 60);
-export const NO_BILL_MAX_AGE_MIN = Number(process.env.SCRIBE_NO_BILL_MAX_AGE_MIN || 20);
 export const PAID_NOT_ON_BILL_GRACE_MIN = Number(
   process.env.SCRIBE_PAID_NOT_ON_BILL_GRACE_MIN ?? 0,
 );
 
-const UNKNOWN = { status: "unknown", items: [], invoiceNo: null, readAt: null };
+export const NO_STORED_BILL = { status: "none", items: [], invoiceNo: null, readAt: null };
 
 const shape = (row) =>
   row
@@ -95,57 +90,6 @@ export const mergeBillItems = (before = [], now = [], at = new Date().toISOStrin
 };
 
 export const keepEverySeenItem = mergeBillItems;
-
-const ageMinutes = (bill) =>
-  bill?.readAt ? (Date.now() - new Date(bill.readAt).getTime()) / 60000 : Infinity;
-
-export async function readPatientBill(
-  { patientId, hrPatientId, healthrayId = null, date },
-  db = pool,
-  { maxAgeMin = BILL_MAX_AGE_MIN, noBillMaxAgeMin = NO_BILL_MAX_AGE_MIN, slotWaitMs } = {},
-) {
-  const stored = await storedBill(patientId, date, db);
-  const fresh = stored?.status === "billed" ? maxAgeMin : noBillMaxAgeMin;
-  if (stored && ageMinutes(stored) < fresh) return stored;
-  if (!hrPatientId || (await billReadsBlockedUntil(db))) return stored || UNKNOWN;
-
-  let txns;
-  try {
-    txns = await fetchPatientTransactions(hrPatientId, { slotWaitMs });
-  } catch (e) {
-    if (e.billSlotBusy) return { ...(stored || UNKNOWN), deferred: true };
-    if (stored) return stored;
-    if (e.healthrayBlocked) return UNKNOWN;
-    throw e;
-  }
-  const billing = transactionsToBilling(txns, {
-    appointmentId: healthrayId,
-    date,
-    wholeDay: true,
-  })?.billing;
-  const machines = await getMachines(db);
-  const items = asMachineLines(
-    mergeBillItems(stored?.items, asMachineLines(billing?.items, machines)),
-    machines,
-  );
-  const billed = !!billing || stored?.status === "billed";
-  const { rows } = await db.query(
-    `INSERT INTO giniflow_patient_bills (patient_id, bill_date, status, items, invoice_no, read_at)
-     VALUES ($1, $2::date, $3, $4::jsonb, $5, NOW())
-     ON CONFLICT (patient_id, bill_date) DO UPDATE
-        SET status = EXCLUDED.status, items = EXCLUDED.items,
-            invoice_no = EXCLUDED.invoice_no, read_at = EXCLUDED.read_at
-     RETURNING status, items, invoice_no, read_at`,
-    [
-      patientId,
-      date,
-      billed ? "billed" : "no_bill",
-      JSON.stringify(items),
-      billing?.invoice_no ?? stored?.invoiceNo ?? null,
-    ],
-  );
-  return shape(rows[0]);
-}
 
 export const isLiveBillItem = (i) =>
   !i.cancelled &&

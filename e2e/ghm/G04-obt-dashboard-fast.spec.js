@@ -2,10 +2,14 @@ import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
+import { dateOf, pickDate, shownDate } from "../helpers/pickers.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const { dayWindowWhere, ownFu } = await import("../../server/services/ghmDayWindow.js");
+const { BASE } = await import("../../server/services/reports/opdSummary.js");
+const { LAB_ONLY_DOCTOR } = await import("../../shared/labOnly.js");
+const { visitTypeName } = await import("../../shared/visitTypeName.js");
 
 const TAG = `G04${Date.now().toString(36).toUpperCase()}`;
 const DAY = "2031-03-17";
@@ -109,12 +113,38 @@ test.describe.serial("G04 the OBT dashboard finds the day's patients through an 
     expect(both.summary.total).toBeGreaterThan(0);
   });
 
-  test("5. the page shows each section as soon as its own figures arrive", async ({ page }) => {
+  test("5. both spellings of follow-up are one visit type", async () => {
+    const day = "2031-04-21";
+    for (const [i, visit_type] of ["Follow-Up", "Follow Up", " follow up ", "Tele"].entries())
+      await visit(`F${i}${TAG}`, { appointment_date: day, visit_type });
+    const api = await apiAs("admin");
+    const { visitTypes } = await api
+      .get("/api/obt-dashboard/visit-types", { params: { date: day } })
+      .then((r) => r.json());
+    await api.dispose();
+    expect(visitTypes).toEqual([
+      { type: "Follow-Up", count: 3 },
+      { type: "Tele", count: 1 },
+    ]);
+    const { rows } = await query(
+      `${BASE} SELECT bucket, count(*)::int AS n FROM base WHERE file_no LIKE $5
+        GROUP BY 1 ORDER BY 1`,
+      [day, day, LAB_ONLY_DOCTOR, null, `F%${TAG}`],
+    );
+    expect(rows).toEqual([
+      { bucket: "follow_up", n: 3 },
+      { bucket: "tele", n: 1 },
+    ]);
+    expect(["Follow Up", "New", null].map(visitTypeName)).toEqual(["Follow-Up", "New", null]);
+  });
+
+  test("6. the page shows each section as soon as its own figures arrive", async ({ page }) => {
     await loginAs(page, "admin");
     await gotoReady(page, "/obt-dashboard", () =>
       page.getByRole("heading", { name: /OBT Dashboard/ }),
     );
-    await page.getByLabel("Dashboard date").fill(DAY);
+    await pickDate(page, "Dashboard date", DAY);
+    await expect(dateOf(page, "Dashboard date")).toHaveValue(shownDate(DAY));
     await expect(page.getByText("Appointments", { exact: true })).toBeVisible();
     await expect(page.getByText("Needs home collection")).toBeVisible();
     await expect(page.getByRole("status", { name: /Loading/ })).toHaveCount(0);

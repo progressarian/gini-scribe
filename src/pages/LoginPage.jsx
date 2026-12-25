@@ -1,41 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
+import StaffPicker from "../components/login/StaffPicker";
 import { PRIVACY_NOTICE_URL } from "../../shared/privacyConsent.js";
 import "./LoginPage.css";
-
-const ROLE_GROUPS = [
-  { role: "admin", label: "Admin", showSpecialty: true },
-  { role: "consultant", label: "Consultants", showSpecialty: true },
-  { role: "mo", label: "Medical Officers", showSpecialty: false },
-  { role: "rx_mo", label: "MO — Prescriptions", showSpecialty: false },
-  { role: "nurse", label: "Nursing", showSpecialty: false },
-  { role: "coordinator", label: "Coordinators", showSpecialty: false },
-  { role: "care_coordinator", label: "Care Coordinators", showSpecialty: false },
-  { role: "lab", label: "Laboratory", showSpecialty: false },
-  { role: "lab_admin", label: "Lab Admin", showSpecialty: false },
-  { role: "machine_tech", label: "Machine Test Station", showSpecialty: false },
-  { role: "echo_tech", label: "Echo Station", showSpecialty: false },
-  { role: "xray_tech", label: "X-Ray Station", showSpecialty: false },
-  { role: "tech", label: "Technicians", showSpecialty: false },
-  { role: "pharmacy", label: "Pharmacy", showSpecialty: false },
-  { role: "pharmacy_admin", label: "Pharmacy Admin", showSpecialty: false },
-  { role: "rx", label: "Prescription Explainer", showSpecialty: false },
-  { role: "reception", label: "Reception", showSpecialty: false },
-  { role: "reception_admin", label: "Reception Admin", showSpecialty: false },
-  { role: "obt", label: "OBT Team", showSpecialty: false },
-  { role: "auditor", label: "Auditors", showSpecialty: false },
-  // One heading for the physician-relations team. A group may cover several
-  // roles so the three growth tiers do not produce three identical headings.
-  {
-    roles: ["head_of_growth", "growth_manager", "growth_executive"],
-    label: "Growth",
-    showSpecialty: false,
-  },
-];
-
-const rolesOf = (g) => g.roles ?? [g.role];
-const GROUPED_ROLES = new Set(ROLE_GROUPS.flatMap(rolesOf));
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -47,6 +15,7 @@ export default function LoginPage() {
     initAuth,
     doctorsList,
     doctorsLoading,
+    doctorsFailed,
     loginPin,
     loginDoctorId,
     loginError,
@@ -54,8 +23,14 @@ export default function LoginPage() {
     handleLogin,
     setLoginPin,
     setLoginDoctorId,
+    setLoginError,
     fetchDoctorsList,
   } = useAuthStore();
+  const [submitted, setSubmitted] = useState(false);
+  const nameRef = useRef(null);
+  const pinRef = useRef(null);
+  const nameMissing = submitted && !loginDoctorId;
+  const pinMissing = submitted && !loginPin;
 
   // Init auth + fetch doctors list on mount
   useEffect(() => {
@@ -100,94 +75,104 @@ export default function LoginPage() {
     }
   }, [authReady, currentDoctor, navigate, from]);
 
-  const onLogin = async () => {
-    const doctor = await handleLogin();
-    if (doctor) {
-      navigate(from || getDefaultRoute(doctor.role), { replace: true });
+  const onSelectStaff = (id) => {
+    setLoginDoctorId(id);
+    setLoginError("");
+    pinRef.current?.focus();
+  };
+
+  const onPinChange = (e) => {
+    setLoginPin(e.target.value);
+    setLoginError("");
+  };
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (loginLoading) return;
+    if (!loginDoctorId || !loginPin) {
+      setSubmitted(true);
+      (loginDoctorId ? pinRef : nameRef).current?.focus();
+      return;
     }
+    setSubmitted(false);
+    const doctor = await handleLogin();
+    if (doctor) navigate(from || getDefaultRoute(doctor.role), { replace: true });
+    else pinRef.current?.focus();
   };
 
   return (
-    <div className="login-overlay">
+    <main className="login-page">
       <div className="login-card">
-        <div className="login-header">
-          <div className="login-logo">G</div>
-          <div className="login-title">Gini Scribe</div>
-          <div className="login-subtitle">Gini Advanced Care Hospital</div>
-        </div>
-        <div className="login-field">
-          <label className="login-label">Select Doctor</label>
-          <select
-            value={loginDoctorId}
-            onChange={(e) => setLoginDoctorId(e.target.value)}
-            className="login-select"
-            disabled={listLoading}
-          >
-            <option value="">{listLoading ? "Loading doctors..." : "Choose your name..."}</option>
-            {!listLoading &&
-              ROLE_GROUPS.map((g) => {
-                const roles = rolesOf(g);
-                const docs = doctorsList.filter((d) => roles.includes(d.role));
-                if (!docs.length) return null;
-                return (
-                  <optgroup key={g.label} label={g.label}>
-                    {docs.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                        {g.showSpecialty && d.specialty ? ` — ${d.specialty}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            {!listLoading &&
-              (() => {
-                // Anything this list does not know about, rather than a second
-                // hardcoded allowlist. The growth roles existed, were active,
-                // and were returned by the API — but no group matched them, so
-                // they rendered as nothing and the person simply could not log
-                // in. A role that is new should be merely ungrouped here, never
-                // invisible.
-                const others = doctorsList.filter((d) => !GROUPED_ROLES.has(d.role));
-                if (!others.length) return null;
-                return (
-                  <optgroup label="Other">
-                    {others.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                        {d.specialty ? ` — ${d.specialty}` : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })()}
-          </select>
-        </div>
-        <div className="login-field--pin">
-          <label className="login-label">PIN</label>
-          <input
-            type="password"
-            value={loginPin}
-            onChange={(e) => setLoginPin(e.target.value)}
-            placeholder="Enter 4-digit PIN"
-            maxLength={4}
-            onKeyDown={(e) => e.key === "Enter" && onLogin()}
-            className="login-pin"
-          />
-        </div>
-        {loginError && <div className="login-error">{loginError}</div>}
-        <button
-          onClick={onLogin}
-          disabled={loginLoading}
-          className={`login-btn ${loginLoading ? "login-btn--loading" : "login-btn--ready"}`}
-        >
-          {loginLoading ? "Logging in..." : "Login"}
-        </button>
-        <div className="login-footer">Default PIN: see admin</div>
-        <div className="login-footer">
+        <header className="login-header">
+          <div className="login-logo" aria-hidden="true">
+            G
+          </div>
+          <div>
+            <h1 className="login-title">Gini Scribe</h1>
+            <p className="login-subtitle">Gini Advanced Care Hospital</p>
+          </div>
+        </header>
+        <form className="login-form" onSubmit={onSubmit} noValidate>
+          <div>
+            <label className="login-label" htmlFor="login-name">
+              Your name
+            </label>
+            <StaffPicker
+              id="login-name"
+              staff={doctorsList}
+              value={loginDoctorId}
+              onChange={onSelectStaff}
+              loading={listLoading}
+              failed={doctorsFailed}
+              onRetry={() => fetchDoctorsList()}
+              invalid={nameMissing}
+              describedBy={nameMissing ? "login-name-error" : undefined}
+              inputRef={nameRef}
+            />
+            {nameMissing && (
+              <p id="login-name-error" className="login-field-error" role="alert">
+                Select your name from the list.
+              </p>
+            )}
+          </div>
+          <div>
+            <label className="login-label" htmlFor="login-pin">
+              PIN
+            </label>
+            <input
+              id="login-pin"
+              ref={pinRef}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={loginPin}
+              onChange={onPinChange}
+              placeholder="Enter 4-digit PIN"
+              maxLength={4}
+              aria-invalid={pinMissing || undefined}
+              aria-describedby={pinMissing ? "login-pin-error" : undefined}
+              className="login-pin"
+            />
+            {pinMissing && (
+              <p id="login-pin-error" className="login-field-error" role="alert">
+                Enter your 4-digit PIN.
+              </p>
+            )}
+          </div>
+          {loginError && (
+            <p className="login-error" role="alert">
+              {loginError}
+            </p>
+          )}
+          <button type="submit" disabled={loginLoading} className="login-btn">
+            {loginLoading ? "Logging in..." : "Login"}
+          </button>
+        </form>
+        <footer className="login-footer">
+          <span>Forgot your PIN? Contact an administrator.</span>
           <a href={PRIVACY_NOTICE_URL}>Privacy notice</a>
-        </div>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 }

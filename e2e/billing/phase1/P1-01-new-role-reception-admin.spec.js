@@ -91,9 +91,10 @@ test.describe("P1-01 reception_admin on the login screen", () => {
 
   test("7. the login screen lists a Reception Admin group", async ({ page }) => {
     await page.goto("/login");
-    const group = page.locator('optgroup[label="Reception Admin"]');
+    await page.getByRole("combobox", { name: "Your name" }).click();
+    const group = page.getByRole("group", { name: "Reception Admin" });
     await expect(group).toHaveCount(1);
-    await expect(group.locator("option", { hasText: userFor("reception_admin").name })).toHaveCount(
+    await expect(group.getByRole("option", { name: userFor("reception_admin").name })).toHaveCount(
       1,
     );
   });
@@ -103,7 +104,8 @@ test.describe("P1-01 reception_admin on the login screen", () => {
   }) => {
     const user = userFor("reception_admin");
     await page.goto("/login");
-    await page.locator("select.login-select").selectOption(String(user.id));
+    await page.getByRole("combobox", { name: "Your name" }).fill(user.name);
+    await page.getByRole("option", { name: user.name }).click();
     await page.getByPlaceholder("Enter 4-digit PIN").fill(PIN);
     await page.getByRole("button", { name: /log ?in|sign ?in/i }).click();
     await expect(page).toHaveURL(/\/giniflow\/station\/reception(\?|$)/);

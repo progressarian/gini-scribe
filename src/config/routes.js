@@ -110,6 +110,7 @@ export const PAGE_CAPABILITIES = {
   "/obt-dashboard": CAP.OBT_OPS,
   "/doctor-management": CAP.ADMIN,
   "/admin/blocklist": CAP.ADMIN,
+  "/admin/paste-prescription": CAP.ADMIN,
   "/admin/test-catalog": CAP.ADMIN,
   "/admin/prescription-footer": CAP.ADMIN,
   // Settings — one section, tab per area. Each tab is listed so a deep link is

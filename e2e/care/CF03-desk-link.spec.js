@@ -200,11 +200,11 @@ test.describe.serial("CF03 the Referrals desk and Care Follow-ups share one refe
     const deskCard = drawer.getByRole("region", { name: "Referrals desk" });
     await expect(deskCard).toContainText("Created");
     await expect(deskCard).toContainText("Not generated yet");
-    await expect(deskCard.getByRole("link", { name: "📄 Open letter" })).toHaveAttribute(
+    await expect(deskCard.getByRole("link", { name: "Open letter" })).toHaveAttribute(
       "href",
       new RegExp(`/giniflow/referrals/${a.referral.id}/letter.pdf`),
     );
-    await deskCard.getByRole("link", { name: "↗ Open on Referrals desk" }).click();
+    await deskCard.getByRole("link", { name: "Open on Referrals desk" }).click();
     await expect(page).toHaveURL(/\/giniflow\/station\/referrals\?q=/);
     await expect(page.getByLabel("Search referrals")).toHaveValue(`F4LnkUi-${tag}`);
     const card = page.locator(".ref-card").filter({ hasText: a.name });

@@ -92,7 +92,7 @@ test.describe.serial("P4C-26 the automatic consultation follows the patient's do
   test("4. no consultation is added automatically until HealthRay has billed one", async () => {
     const quiet = await extraVisit(ids, "C26NoHr", { visitType: "New Patient", healthray: false });
     const waiting = await consultationForDesk(quiet.visit, desk, db);
-    expect(waiting).toMatchObject({ ok: true, added: [], waiting_for_healthray: true });
+    expect(waiting).toMatchObject({ ok: true, added: [], waiting_for_consult: true });
     expect(await consultationsOn(quiet.visit)).toEqual([]);
 
     await healthrayBill(ids, quiet.patient, [

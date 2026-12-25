@@ -93,7 +93,7 @@
   cursor: pointer;
 }
 .decided__show {
-  color: #2563eb;
+  color: var(--gini);
 }
 .decided__dismiss {
   color: #475569;
@@ -102,7 +102,7 @@
   background: #f1f5f9;
 }
 .decided__actions button:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--gini);
   outline-offset: 1px;
 }
 @media (max-width: 720px) {

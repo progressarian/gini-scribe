@@ -42,12 +42,11 @@ Roles: admin, consultant, mo (medical officer), nurse, lab, tech, reception, coo
 ## Commands
 
 ```bash
-npm install && cd server && npm install   # two separate node_modules — client and server/worker
+npm install && cd server && npm install   # two separate node_modules — client and server
 
 npm run dev          # Vite (:3000) + API (:3001) together (no formatting step)
 npm run dev:client   # Vite only
 npm run dev:server   # API only (nodemon, no cron)
-npm run dev:worker   # cron/sync loops only
 
 npm run build          # vite build -> dist/
 npm run format          # prettier --write on the whole tree (commits already format staged files via the husky pre-commit hook + lint-staged)
@@ -78,10 +77,10 @@ There is no linter; Prettier (run on staged files by the husky `pre-commit` hook
 
 ## Architecture
 
-Three processes, one Postgres database:
+Two processes, one Postgres database:
 - **Client** (`src/main.jsx` → `src/router.jsx`) — React 18 + Vite SPA, react-router, TanStack Query, Zustand.
 - **API** (`server/index.js`) — Express; every `server/routes/*.js` mounted flat under `/api`; also serves the built SPA from `dist/`.
-- **Worker** (`server/worker.js`) — all cron/sync loops (HealthRay, lab API, Genie, Google Sheets). Runs separately from the API so a slow HealthRay sync can't starve request handling; `server/config/db.js` exposes two pools (`pool` for requests, `cronPool` for background jobs). `RUN_CRON_IN_API=1` collapses both into one process for local dev.
+- **Background jobs** (`server/services/cron/background.js`) — run inside the API when `RUN_CRON_IN_API=1` (set it on one instance only). `server/config/db.js` exposes two pools (`pool` for requests, `cronPool` for background jobs). There is no separate worker process.
 
 Routes are HTTP-only and delegate to `server/services/*` for domain logic (`healthray/`, `lab/`, `cron/`, `flow/`, `agent/` SQL-tool AI agent, `medication/`). Request bodies validate against `server/schemas/index.js` (Zod) via `middleware/validate.js`.
 
@@ -101,13 +100,13 @@ Routes are HTTP-only and delegate to `server/services/*` for domain logic (`heal
 - Bills: draft → final/cancelled, credit notes for refunds; lines carry a `source` (`visit`, `lab_order`, `lab_case`, `added`, `ordered`). Drafts are auto-filled at the counter from the consultation, floor orders and the HealthRay lab report; paying a bill settles its linked floor orders (`payments.js settleTestOrders`). Drafts opened at the counter stay unsaved until Save draft (`bills.saved_at` / `saved_snapshot`).
 - `billing_audit` is append-only (DB trigger) — every master, bill, line and payment change is written there via `writeAudit`.
 
-**HealthRay** is the authoritative source for appointments, visit completion, labs, and scanned documents — it has no webhooks, so sync is self-rescheduling polling loops in `server/services/cron/`, deliberately slow (~2-3 min) because tight polling trips its WAF into a 403 IP-block; `HEALTHRAY_PROXY_URL` routes traffic through a static-IP proxy as the permanent fix. `labapi.healthray.com` is a separate system with separate credentials from `node.healthray.com`. Patient identity keys on `health_id`, not `file_no` (UHID) — HealthRay reassigns UHIDs to different people over time.
+**HealthRay** (the former HIS) has not been synced since December 2026; do not add calls to it. Previously copied data stays in the database, and `services/healthray/client.js` remains only to open old documents never copied into storage. The Google Sheets sync was removed at the same time. Patient identity keys on `health_id`, not `file_no` (UHID) — HealthRay reassigns UHIDs to different people over time.
 
 **Database**: `server/schema.sql` is only the starting point — real schema is `schema.sql` + every dated file in `server/migrations/` applied in order. DATE columns parse as strings (configured in `config/db.js`) to avoid timezone off-by-one errors.
 
 **Client details**: every page is lazy-loaded through `lazyWithRetry` in `src/router.jsx`, which force-reloads once on a stale-chunk error after a deploy — keep new routes on that helper. `src/companion/` + `src/Companion.jsx` are a separate phone-shaped capture UI (document photos, appointment list) sharing the same auth and API. In dev, Vite proxies `/api` to `http://localhost:3001`; override with `VITE_DEV_API_URL`.
 
-**Env**: both API and worker load the repo-root `.env` (`server/loadEnv.js` resolves it relative to `server/`) — there is no `server/.env`. `VITE_*` vars are inlined into the browser bundle at build time.
+**Env**: the API loads the repo-root `.env` (`server/loadEnv.js` resolves it relative to `server/`) — there is no `server/.env`. `VITE_*` vars are inlined into the browser bundle at build time.
 
 **Docs**: `docs/*_PLAN.md` and `docs/gini-flow/NN-*-PLAN.md` are per-feature design docs written before each feature (flow stations, lab flow, OBT role, prescription flow, patient blocklist, MSG91 messaging, billing…). Read the matching plan before changing that area; `docs/archive/` is superseded.
 

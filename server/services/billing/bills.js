@@ -776,19 +776,29 @@ async function billManualOf(client, row) {
   return shapeManual(row, rows[0]?.name ?? null);
 }
 
+async function billPatient(db, patientId) {
+  const { rows } = await db.query(
+    `SELECT name, file_no AS "fileNo", age, sex FROM patients WHERE id = $1`,
+    [patientId],
+  );
+  return rows[0] ?? null;
+}
+
 export async function withLines(client, row, extra = {}) {
-  const [lines, discounts, manualDiscount, consultant, homeRemoved] = await Promise.all([
+  const [lines, discounts, manualDiscount, consultant, homeRemoved, patient] = await Promise.all([
     shownLines(client, row.id, { all: showsEveryLine(row) }),
     billDiscounts(client, row.id),
     billManualOf(client, row),
     billConsultantOf(client, row.id),
     homeCodeRemoved(client, row.id),
+    billPatient(client, row.patient_id),
   ]);
   return shapeBill(row, lines, {
     discounts,
     manual_discount: manualDiscount,
     consultant,
     home_code_removed: homeRemoved,
+    patient,
     ...extra,
   });
 }
@@ -1004,13 +1014,14 @@ export async function readBill(billId, db = pool) {
   const id = cleanUuid(billId, "bill");
   const { rows } = await db.query(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = $1`, [id]);
   if (!rows.length) throw httpError(404, "That bill no longer exists");
-  const [clearedOn, lines, codes, discounts, credits, consultant] = await Promise.all([
+  const [clearedOn, lines, codes, discounts, credits, consultant, patient] = await Promise.all([
     claimClearedOn(db, rows),
     shownLines(db, id, { all: showsEveryLine(rows[0]) }),
     billCodes(db, id),
     billDiscounts(db, id),
     billCredits(db, rows[0]),
     billConsultantOf(db, id),
+    billPatient(db, rows[0].patient_id),
   ]);
   return shapeBill(rows[0], lines, {
     codes,
@@ -1018,6 +1029,7 @@ export async function readBill(billId, db = pool) {
     claim_cleared_on: clearedOn.get(rows[0].id) ?? null,
     credits,
     consultant,
+    patient,
   });
 }
 
@@ -1599,20 +1611,24 @@ export async function swapAutoConsultationIn(client, visitId, item, ctx) {
   );
 }
 
+function refuseOrderedLineRemoval(line, reason, ctx) {
+  if (!mayChangeOrderedLine(line, ctx)) {
+    throw httpError(
+      403,
+      `${line.bill_name} was ordered for this patient; only whoever ordered it or an admin can remove it`,
+    );
+  }
+  if (line.source === "ordered" && !reason) {
+    throw httpError(400, "Say why this ordered service is being removed");
+  }
+}
+
 export async function removeLine(billId, lineId, input, ctx, db = pool) {
   const reason = optionalReason(input?.reason, "The reason for removing this line");
   return inTransaction(async (client) => {
     const bill = assertEditable(await lockBill(client, billId));
     const before = await lineOf(client, bill, lineId);
-    if (!mayChangeOrderedLine(before, ctx)) {
-      throw httpError(
-        403,
-        `${before.bill_name} was ordered for this patient; only whoever ordered it or an admin can remove it`,
-      );
-    }
-    if (before.source === "ordered" && !reason) {
-      throw httpError(400, "Say why this ordered service is being removed");
-    }
+    refuseOrderedLineRemoval(before, reason, ctx);
     if (bill.status === "draft" && (await liveOrderTestsOfLine(client, before)).length) {
       throw httpError(
         409,
@@ -2372,9 +2388,48 @@ async function consultationItemFor(client, doctorId, visitType, bill) {
   return rows[0] ?? null;
 }
 
+async function swapConsultationIn(client, bill, to, ctx) {
+  const lines = await consultationLinesOn(client, bill.id);
+  const going = to.tests_only ? lines : lines.filter((line) => line.doctor_id !== to.id);
+  const adds = !to.tests_only && going.length === lines.length;
+  const visitType = adds ? await consultationVisitTypeFor(client, bill) : null;
+  const item = adds ? await consultationItemFor(client, to.id, visitType, bill) : null;
+  if (adds && !item) {
+    throw httpError(
+      409,
+      `${to.name} has no ${visitType} consultation fee yet — add it in Settings → Services first`,
+    );
+  }
+  const reason = to.tests_only ? TESTS_ONLY_REASON : `Consultant changed to ${to.name}`;
+  for (const { id } of going) {
+    const line = await lineOf(client, bill, id);
+    refuseOrderedLineRemoval(line, reason, ctx);
+    await dropLineIn(client, bill, line, { removed: true, reason }, ctx);
+  }
+  if (item) {
+    await addLineIn(client, bill, { item_id: item.id, source: "visit", doctor_id: to.id }, ctx);
+  } else if (going.length) {
+    await reprice(client, bill, await billCodes(client, bill.id), ctx);
+  }
+}
+
+async function swapPaidConsultationIn(client, bill, to, ctx) {
+  try {
+    await swapConsultationIn(client, bill, to, ctx);
+  } catch (error) {
+    if (error.code !== TAKEN_ABOVE_BILL || !isEditing(bill)) throw error;
+    const under = to.tests_only ? "without the consultation" : `under ${to.name}`;
+    throw httpError(
+      409,
+      `₹${rupees(error.collected)} has already been collected on ${billLabel(bill)}, but ${under} it comes to ₹${rupees(error.wanted_payable)}. Discard this edit and refund the consultation first, then bill it again`,
+      { code: TAKEN_ABOVE_BILL, bill_id: bill.id },
+    );
+  }
+}
+
 export async function setConsultant(billId, input, ctx, db = pool) {
   return inTransaction(async (client) => {
-    const before = assertDraft(await lockBill(client, billId));
+    const before = assertEditable(await lockBill(client, billId));
     const { rows: chosen } = await client.query(
       `SELECT id, name, (id = ${HOSPITAL_ADMIN_ID_SQL}) AS tests_only FROM doctors
         WHERE id = $1 AND role = 'consultant' AND COALESCE(is_active, TRUE)`,
@@ -2383,26 +2438,7 @@ export async function setConsultant(billId, input, ctx, db = pool) {
     if (!chosen.length) throw httpError(400, "Choose a consultant for this bill");
     const to = chosen[0];
     if (before.visit_id) await holdConsultation(client, before.visit_id);
-    const lines = await consultationLinesOn(client, before.id);
-    const going = to.tests_only ? lines : lines.filter((line) => line.doctor_id !== to.id);
-    const reason = to.tests_only ? TESTS_ONLY_REASON : `Consultant changed to ${to.name}`;
-    for (const line of going) await removeLine(before.id, line.id, { reason }, ctx, client);
-    if (!to.tests_only && going.length === lines.length) {
-      const visitType = await consultationVisitTypeFor(client, before);
-      const item = await consultationItemFor(client, to.id, visitType, before);
-      if (!item) {
-        throw httpError(
-          409,
-          `${to.name} has no ${visitType} consultation fee yet — add it in Settings → Services first`,
-        );
-      }
-      await addLineIn(
-        client,
-        await lockBill(client, before.id),
-        { item_id: item.id, source: "visit", doctor_id: to.id },
-        ctx,
-      );
-    }
+    await swapPaidConsultationIn(client, before, to, ctx);
     const { rows } = await client.query(
       `UPDATE bills SET consultant_id = $2, updated_at = NOW(), updated_by = $3
         WHERE id = $1 RETURNING ${BILL_COLUMNS}`,
@@ -2418,6 +2454,44 @@ export async function setConsultant(billId, input, ctx, db = pool) {
     });
     return withLines(client, rows[0], { codes: await billCodes(client, before.id) });
   }, db);
+}
+
+export async function consultantsOnBill(client, billId) {
+  const { rows } = await client.query(
+    `SELECT d.id, COALESCE(d.short_name, d.name) AS name, COALESCE(d.is_chief, FALSE) AS is_chief
+       FROM bill_lines l
+       JOIN service_items i ON i.id = l.service_item_id AND i.kind = 'consultation'
+       JOIN doctors d ON d.id = COALESCE(l.doctor_id, i.doctor_id)
+      WHERE l.bill_id = $1 AND l.is_live
+      ORDER BY COALESCE(d.is_chief, FALSE) DESC, l.created_at DESC, l.line_no DESC`,
+    [billId],
+  );
+  return rows;
+}
+
+export async function consultantFromLines(client, billId, ctx) {
+  const before = assertEditable(await lockBill(client, billId));
+  const [first] = await consultantsOnBill(client, before.id);
+  if (!first && (await consultationLinesOn(client, before.id)).length) return null;
+  const { rows } = await client.query(
+    `WITH cleared AS (SELECT (to_jsonb(b) - 'consultant_id') AS bill FROM bills b WHERE b.id = $1)
+     UPDATE bills SET updated_at = NOW(), updated_by = $3,
+            consultant_id = COALESCE($2::int, CASE WHEN status = 'final' THEN
+              (SELECT ${BILL_CONSULTANT_SQL("free")}
+                 FROM cleared, jsonb_populate_record(NULL::bills, cleared.bill) free) END)
+      WHERE id = $1 RETURNING ${BILL_COLUMNS}`,
+    [before.id, first?.id ?? null, ctx?.actorId ?? null],
+  );
+  if (rows[0].consultant_id !== before.consultant_id)
+    await writeAudit(client, {
+      entity: SPEC.table,
+      entityId: before.id,
+      action: "update",
+      before,
+      after: rows[0],
+      ...auditFields(ctx),
+    });
+  return withLines(client, rows[0], { codes: await billCodes(client, before.id) });
 }
 
 async function assertCategoryChosen(client, bill) {

@@ -231,10 +231,7 @@ test.describe.serial("G171 lab-only check-in and changing a consult visit to lab
       .getByRole("complementary", { name: "Today's patients" })
       .getByRole("button", { name: `P4 Bill ${tag}` })
       .click();
-    await chooseOption(
-      page.getByRole("button", { name: /^Consultant/ }),
-      "Hospital Admin (tests only)",
-    );
+    await chooseOption(page.getByRole("button", { name: /^Consultant/ }), "Lab (tests only)");
     await expect(
       page.getByRole("checkbox", { name: /Also change today's visit to lab only/ }),
     ).toBeChecked();

@@ -18,6 +18,7 @@ import {
   takenOn,
   withLines,
 } from "./bills.js";
+import { billConsultantOf } from "./billConsultant.js";
 import { auditFields, wholeNumber } from "./common.js";
 import { syncMemberships } from "./membershipCards.js";
 import { addBilledConsult } from "./billedConsult.js";
@@ -45,6 +46,7 @@ const RESTORED_BILL_COLUMNS = [
   "scheme_ref_enc",
   "referral_no_enc",
   "referral_doc_id",
+  "consultant_id",
 ];
 
 const PAPER_COLUMNS = ["scheme_ref_enc", "referral_no_enc", "referral_doc_id"];
@@ -86,7 +88,8 @@ async function snapshotOf(client, billId) {
        FROM bills b WHERE b.id = $1`,
     [billId],
   );
-  return rows[0];
+  const consultant = await billConsultantOf(client, billId);
+  return { ...rows[0], consultant: consultant && { id: consultant.id, name: consultant.name } };
 }
 
 function editRefusal(bill) {
@@ -163,6 +166,10 @@ function changesOf(before, after) {
       before.bill.scheme_code === after.bill.scheme_code
         ? null
         : { before: categoryLabel(before), after: categoryLabel(after) },
+    consultant:
+      before.consultant && after.consultant && before.consultant.id !== after.consultant.id
+        ? { before: before.consultant.name, after: after.consultant.name, to: after.consultant.id }
+        : null,
     papers_changed: PAPER_COLUMNS.some((column) => before.bill[column] !== after.bill[column]),
     payable_before: total(before),
     payable_after: total(after),
@@ -176,6 +183,7 @@ const nothingChanged = (changes) =>
   !changes.changed.length &&
   !changes.bill_discount_changed &&
   !changes.category &&
+  !changes.consultant &&
   !changes.papers_changed &&
   changes.payable_before === changes.payable_after;
 
@@ -262,11 +270,15 @@ export async function saveEdit(billId, input, ctx, db = pool) {
         removed: changes.removed.map((line) => line.name),
         changed: changes.changed.map((entry) => entry.after.name),
         ...(changes.category ? { category: changes.category } : {}),
+        ...(changes.consultant ? { consultant: changes.consultant } : {}),
         reason,
       },
       ...auditFields(ctx),
     });
-    return show(client, closed);
+    return {
+      ...(await show(client, closed)),
+      consultant_changed_to: changes.consultant?.to ?? null,
+    };
   }, db);
 }
 

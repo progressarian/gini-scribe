@@ -1,3 +1,4 @@
+import { choiceOf, optionTexts, pickOption } from "../helpers/pickers.mjs";
 import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
@@ -57,7 +58,7 @@ async function openPage(page, role = "care_coordinator") {
 }
 
 async function search(page, text) {
-  await page.getByLabel("Search").fill(text);
+  await page.getByLabel(/^Search/).fill(text);
   await expect(rowOf(page, text).first()).toBeVisible({ timeout: 15000 });
 }
 
@@ -117,7 +118,7 @@ test.describe.serial("CF02 care follow-ups: the worklist", () => {
     await openPage(page);
     await search(page, a.name);
     await expect(rowOf(page, a.name)).toContainText("Ophthalmology");
-    await page.getByLabel("Search").fill("98111222");
+    await page.getByLabel(/^Search/).fill("98111222");
     await expect(rowOf(page, a.name)).toBeVisible({ timeout: 15000 });
     const api = await apiAs("care_coordinator");
     const body = await (await api.get("/api/care-followups", { params: { q: a.name } })).json();
@@ -163,7 +164,9 @@ test.describe.serial("CF02 care follow-ups: the worklist", () => {
     await rowOf(page, a.name)
       .getByRole("button", { name: /^Book / })
       .click();
-    await expect(page.getByLabel("Doctor *")).toHaveValue(CONSULTANTS.banshali.name);
+    await expect(page.locator(".modal").getByLabel("Doctor *")).toContainText(
+      CONSULTANTS.banshali.name,
+    );
     await expect(page.getByText("Book Appointment").last()).toBeVisible();
     await page.keyboard.press("Escape");
     await page
@@ -197,7 +200,7 @@ test.describe.serial("CF02 care follow-ups: the worklist", () => {
     expect(other.status()).toBe(400);
     await api.dispose();
     await page.reload();
-    await page.getByLabel("Status", { exact: true }).selectOption("booked");
+    await pickOption(page, "Status", /^Booked \(/);
     await search(page, a.name);
     await expect(rowOf(page, a.name)).toContainText("Booked");
     await expect(rowOf(page, a.name)).toContainText(CONSULTANTS.banshali.name);
@@ -217,12 +220,12 @@ test.describe.serial("CF02 care follow-ups: the worklist", () => {
     ]);
     await collect.collectFollowups({ db });
     await openPage(page);
-    await page.getByLabel("Status", { exact: true }).selectOption("all");
-    await page.getByLabel("Search").fill(nameOf("CfwTest"));
+    await pickOption(page, "Status", "All");
+    await page.getByLabel(/^Search/).fill(nameOf("CfwTest"));
     await expect(page.getByText("No follow-ups match the current filters.")).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByLabel("Type").locator("option")).toHaveText([
+    expect(await optionTexts(choiceOf(page, "Type"))).toEqual([
       "All",
       "Consultant / MO / Chief",
       "Department / specialty",
@@ -361,7 +364,7 @@ test.describe.serial("CF02 care follow-ups: the worklist", () => {
     expect(saved.rows).toEqual([{ day: twoDaysAgo }]);
 
     await day.getByRole("button", { name: "All dates" }).click();
-    await page.getByLabel("Search").fill("CfwDay");
+    await page.getByLabel(/^Search/).fill("CfwDay");
     await expect(rowOf(page, fresh.name)).toBeVisible({ timeout: 15000 });
     await expect(rowOf(page, oldName)).toBeVisible();
 

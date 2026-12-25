@@ -14,7 +14,6 @@ import { validate, validateQuery } from "../middleware/validate.js";
 import { appointmentConsultFee, reassignAppointment } from "../services/giniflow/reassign.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { invalidateAppointmentSummaries } from "../services/summaryCache.js";
-import { syncTodaysShow } from "../services/cron/todaysShowSync.js";
 import {
   applyTrendBiomarkers,
   loadTrendSources,
@@ -89,16 +88,6 @@ const num = (v) => {
   const n = parseFloat(v);
   return isNaN(n) ? null : n;
 };
-
-// ── POST /api/opd/sync-noshow — trigger Google Sheet no-show sync on demand ──
-router.post("/opd/sync-noshow", async (_req, res) => {
-  try {
-    const result = await syncTodaysShow();
-    res.json({ ok: true, ...result });
-  } catch (e) {
-    handleError(res, e, "Sync no-show failed");
-  }
-});
 
 // ── GET /api/opd/appointments — OPD list (flat array, by date) ───────────────
 //

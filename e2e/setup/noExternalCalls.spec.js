@@ -50,9 +50,6 @@ test.describe("PT-04 no outside calls", () => {
     );
     expect(search.status()).toBe(200);
 
-    const status = await api.get("/api/giniflow/stations/reception/healthray");
-    expect(status.status()).toBeLessThan(500);
-
     const bill = await api.get(
       `/api/giniflow/stations/reception/healthray/bill?patientId=${PATIENTS.general.id}`,
     );

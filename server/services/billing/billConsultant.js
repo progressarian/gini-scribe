@@ -14,6 +14,27 @@ export const HOSPITAL_ADMIN_ID_SQL = `(SELECT ha.id FROM doctors ha
 export const TESTS_ONLY_CONSULTANT_SQL = (a = "a") =>
   `(CASE WHEN lower(btrim(${a}.doctor_name)) = lower(${LAB_ONLY}) THEN ${HOSPITAL_ADMIN_ID_SQL} END)`;
 
+const BOOKED_WITH_SQL = (v, d) => `EXISTS (
+  SELECT 1 FROM appointments ba
+   WHERE ba.patient_id = ${v}.patient_id AND ba.appointment_date = ${v}.visit_date
+     AND (ba.status IS NULL OR ba.status NOT IN ('cancelled', 'no_show'))
+     AND (ba.doctor_id = ${d}.id
+          OR (${d}.role = 'consultant' AND lower(btrim(${d}.name)) = lower(btrim(ba.doctor_name)))))`;
+
+export const BOOKED_CHIEF_SQL = (v) => `(
+  SELECT pd.id FROM doctors pd
+   WHERE pd.is_chief AND COALESCE(pd.is_active, TRUE)
+     AND ${BOOKED_WITH_SQL(v, "pd")}
+   ORDER BY pd.id LIMIT 1)`;
+
+const BOOKED_CONSULTANT_SQL = (v) => `(
+  SELECT od.id FROM doctors od
+   WHERE od.role = 'consultant' AND COALESCE(od.is_active, TRUE)
+     AND lower(btrim(od.name)) <> lower(${LAB_ONLY}) AND ${BOOKED_WITH_SQL(v, "od")}
+   ORDER BY od.id LIMIT 1)`;
+
+const NOT_LAB = (id) => `NULLIF(${id}, ${HOSPITAL_ADMIN_ID_SQL})`;
+
 export const BILL_CONSULTANT_SQL = (b = "b") => `COALESCE(
   ${b}.consultant_id,
   (SELECT ob.consultant_id FROM bills ob WHERE ob.id = ${b}.original_bill_id),
@@ -22,11 +43,13 @@ export const BILL_CONSULTANT_SQL = (b = "b") => `COALESCE(
     WHERE cl.bill_id = COALESCE(${b}.original_bill_id, ${b}.id)
       AND cl.is_live AND ci.kind = 'consultation' AND cl.doctor_id IS NOT NULL
     ORDER BY cl.line_no LIMIT 1),
-  (SELECT COALESCE(cv.assigned_doctor_id, ca.doctor_id,
+  (SELECT COALESCE(${BOOKED_CHIEF_SQL("cv")},
+                   ${NOT_LAB("cv.assigned_doctor_id")}, ${NOT_LAB("ca.doctor_id")},
                    (SELECT cd.id FROM doctors cd
                      WHERE lower(btrim(cd.name)) = lower(btrim(ca.doctor_name))
-                       AND cd.role = 'consultant'
-                     ORDER BY cd.is_active IS NOT FALSE DESC, cd.id LIMIT 1))
+                       AND cd.role = 'consultant' AND lower(btrim(cd.name)) <> lower(${LAB_ONLY})
+                     ORDER BY cd.is_active IS NOT FALSE DESC, cd.id LIMIT 1),
+                   ${BOOKED_CONSULTANT_SQL("cv")})
      FROM giniflow_visits cv
      LEFT JOIN appointments ca ON ca.id = cv.appointment_id
     WHERE cv.id = ${b}.visit_id AND NOT ${labOnlyPredicate("cv", LAB_ONLY)}),

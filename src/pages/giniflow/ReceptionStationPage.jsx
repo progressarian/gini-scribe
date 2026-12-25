@@ -30,7 +30,6 @@ import {
   useArrivalAction,
   useWalkInSearch,
   useCheckInWalkIn,
-  useReceptionHealthray,
   useHealthrayBill,
   useArrivalBill,
   useCommitArrivalBill,
@@ -255,9 +254,8 @@ const withBilledSteps = (planned, bill = null, requires = {}) => {
   return inJourneyOrder([...rest.slice(0, at), ...merged, ...rest.slice(at)], requires);
 };
 
-const billNote = (bill, loading, labOnly = false) => {
-  const addTests = labOnly ? "add the tests on the bill" : "add tests by hand";
-  if (loading) return "Checking the HealthRay bill for lab and machine tests…";
+const billNote = (bill, loading) => {
+  if (loading) return "Checking the bill for lab and machine tests…";
   if (!bill) return null;
   if (bill.status === "ok") {
     const parts = [];
@@ -269,16 +267,7 @@ const billNote = (bill, loading, labOnly = false) => {
     return `✓ From the HealthRay bill: ${bill.procedure.name} — a procedure, no lab or machine tests; test steps were left out of the journey`;
   if (bill.status === "no_tests")
     return "Today's HealthRay bill has no lab or machine tests — test steps were left out of the journey";
-  if (bill.status === "blocked")
-    return bill.blockedUntil
-      ? null
-      : `Couldn't read the HealthRay bill just now — ${addTests} if the patient has any, or try again shortly`;
-  if (bill.status === "loading")
-    return "Checking the HealthRay bill — another bill is being read; test steps are kept until it's in";
-  if (bill.status === "no_bill")
-    return "No HealthRay bill for today yet — test steps are kept and checked once the bill is in";
-  if (bill.status === "no_patient") return "This patient is not linked to HealthRay yet";
-  return `Could not read the HealthRay bill — ${addTests} if the patient has any`;
+  return null;
 };
 
 const CONSULT_CHAIN = ["with_sd", "with_doctor"];
@@ -588,8 +577,8 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   };
   const minutes = minutesOf(list);
   const journeyBlocker = !list.length || consultantMissing ? lockedBecause() : null;
-  const note = billNote(bill, billLoading, samplesOnly);
-  const noteTone = bill?.status === "ok" ? "ok" : bill?.status === "blocked" ? "warn" : "info";
+  const note = billNote(bill, billLoading);
+  const noteTone = bill?.status === "ok" ? "ok" : "info";
   const doneBy = new Date(Date.now() + minutes * 60000).toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
@@ -1474,10 +1463,7 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
       )}
       {term.length >= 2 && results.length === 0 && !isFetching && (
         <div className="empty-note wi-empty">
-          <span>
-            Nobody matches “{term}”. Register them as a new patient, or if they are booked in
-            HealthRay for today they come in on their own within about 3 minutes.
-          </span>
+          <span>Nobody matches “{term}”. Register them as a new patient.</span>
           <button
             type="button"
             className="st-btn st-btn-blu"
@@ -1553,50 +1539,11 @@ function WalkInPanel({ onClose, onCheckIn, busy }) {
   );
 }
 
-const matchesTerm = (item, term) => {
-  const t = term.trim().toLowerCase();
-  return (
-    t.length >= 2 &&
-    [item.fileNo, item.name].some((v) =>
-      String(v || "")
-        .toLowerCase()
-        .includes(t),
-    )
-  );
-};
-
-function NotInScribe({ items }) {
-  if (!items.length) return null;
-  return (
-    <div className="workflow-note is-warn" role="status">
-      <span className="wn-ico">
-        <Ico as={TriangleAlert} size={16} />
-      </span>
-      <div>
-        <strong>{items.length} booked in HealthRay, not in Scribe yet.</strong> They appear here on
-        their own once the sync catches up. If a name stays on this list for more than 10 minutes,
-        tell an administrator.
-        <ul className="nis-list">
-          {items.map((i) => (
-            <li key={i.healthrayId}>
-              <strong>{i.name || "Name not given"}</strong> · {i.fileNo || "no UHID"} ·{" "}
-              {i.doctor || "no doctor"} · slot {clock(i.slotAt)} · in HealthRay since{" "}
-              {clock(i.firstSeenAt)}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function NotFoundHelp({ term, notInScribe }) {
-  const pending = notInScribe.find((i) => matchesTerm(i, term));
+function NotFoundHelp({ term }) {
   return (
     <div className="empty-note">
-      {pending
-        ? `${pending.name || "This patient"} (${pending.fileNo || "no UHID"}) is booked in HealthRay with ${pending.doctor || "a doctor"} at ${clock(pending.slotAt)} but has not reached Scribe yet. They appear here once the sync catches up.`
-        : `Nobody on today's list matches “${term}”. If they are booked in HealthRay for today, they appear here within about 3 minutes. If not, create today's visit in HealthRay first — Scribe takes patients from HealthRay's appointment list.`}
+      Nobody on today's list matches “{term}”. If they are not booked for today, use Walk-in to
+      check them in.
     </div>
   );
 }
@@ -1644,8 +1591,6 @@ export function ArrivalsTab({
   const alreadyLeft = onFloor.length - notFinished.length;
   const notComing = (data?.notComing || []).filter(filter.match);
   const searching = (data?.query || "").length >= 2;
-  const { data: healthray } = useReceptionHealthray();
-  const notInScribe = healthray?.notInScribe?.items || [];
   const toMarkArrived = everyone.filter((a) => a.awaitsAppointment).length;
   const counts = data?.counts || { expected: 0, onFloor: 0, notComing: 0 };
   const shows = (key) => section === ARRIVAL_SECTION.all || section === key;
@@ -1729,10 +1674,7 @@ export function ArrivalsTab({
           />
         )}
 
-        <NotInScribe items={notInScribe} />
-        {searching && !isLoading && !everyone.length && (
-          <NotFoundHelp term={data.query} notInScribe={notInScribe} />
-        )}
+        {searching && !isLoading && !everyone.length && <NotFoundHelp term={data.query} />}
         {hiddenMatches > 0 && (
           <div className="workflow-note" role="status">
             <span className="wn-ico">
@@ -1860,7 +1802,7 @@ export function ArrivalsTab({
                                 className={`badge b-${categoryColor(a.schemeCode)}`}
                                 title={
                                   a.schemeOpdFee !== null
-                                    ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. Key this into HealthRay; Gini cannot set it.`
+                                    ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. This fee is not applied automatically.`
                                     : `${categoryLabel(a.schemeCode)} — no OPD rate entered for this scheme yet`
                                 }
                               >

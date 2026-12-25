@@ -196,41 +196,7 @@ test.describe.serial("P4C-58 bill at check-in can be switched off", () => {
     await expect(panel.getByRole("region", { name: "Bill at arrival" })).toHaveCount(0);
   });
 
-  test("6. a HealthRay block with a known end time shows no notice", async ({ page }) => {
-    await setBillAtCheckIn(false);
-    const made = await extraVisit(ids, "BillHint", { healthray: false });
-    const name = `P4 BillHint ${tag}`;
-    await mockArrival(page, made, name);
-    let blockedUntil = null;
-    await page.route("**/reception/healthray/bill**", (route) =>
-      route.fulfill({
-        json: { status: "blocked", blockedUntil, labTests: [], machines: [], steps: [] },
-      }),
-    );
-    const open = async () => {
-      await loginAs(page, "reception");
-      await gotoReady(page, "/giniflow/station/reception", () =>
-        page.getByRole("tab", { name: /^Arrivals/ }),
-      );
-      await page
-        .locator(".ar-row")
-        .filter({ hasText: name })
-        .getByRole("button", { name: "Arrived", exact: true })
-        .click();
-      return page.getByRole("dialog", { name: "Check in" });
-    };
-    const panel = await open();
-    await expect(panel).toContainText("Couldn't read the HealthRay bill just now");
-    await expect(panel).not.toContainText("until —");
-    blockedUntil = "2026-11-05T07:07:40.000Z";
-    await page.reload();
-    const again = await open();
-    await expect(again.getByRole("button", { name: "Check in", exact: true })).toBeEnabled();
-    await expect(again).not.toContainText("HealthRay is not reachable");
-    await expect(again).not.toContainText("Couldn't read the HealthRay bill");
-  });
-
-  test("7. clicking outside the check-in panel closes it; clicking inside does not", async ({
+  test("6. clicking outside the check-in panel closes it; clicking inside does not", async ({
     page,
   }) => {
     await setBillAtCheckIn(false);

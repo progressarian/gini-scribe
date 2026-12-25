@@ -6,6 +6,7 @@ import {
   useDiscardBillEdit,
   useSaveBillEdit,
 } from "../../../queries/hooks/useBilling";
+import { doctorLabel } from "../../../../shared/labOnly.js";
 import { errorOf, fromPaise } from "../format";
 
 function ChangeList({ title, lines }) {
@@ -48,6 +49,12 @@ function ChangeSummary({ preview }) {
           Category: {preview.category.before} → <strong>{preview.category.after}</strong>
         </p>
       )}
+      {preview.consultant && (
+        <p>
+          Consultant: {doctorLabel(preview.consultant.before)} →{" "}
+          <strong>{doctorLabel(preview.consultant.after)}</strong>
+        </p>
+      )}
       {preview.papers_changed && <p>The card or referral details were changed.</p>}
       {preview.bill_discount_changed && <p>The additional discount on the bill was changed.</p>}
       <dl className="bc-edit-totals">
@@ -77,6 +84,7 @@ export default function BillEditBar({
   onBill,
   onPrint,
   categoryPending = false,
+  consultantPending = false,
 }) {
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -150,6 +158,11 @@ export default function BillEditBar({
       {categoryPending && (
         <p role="status">You picked a new category. Confirm it above before saving.</p>
       )}
+      {consultantPending && (
+        <p role="status">
+          You picked a new consultant. Choose Change consultant above before saving.
+        </p>
+      )}
       <div className="bc-head__row">
         <button
           type="button"
@@ -165,7 +178,7 @@ export default function BillEditBar({
         <button
           type="button"
           className="st-btn st-btn-grn"
-          disabled={busy || categoryPending || !reason.trim()}
+          disabled={busy || categoryPending || consultantPending || !reason.trim()}
           title={reason.trim() ? undefined : "Enter why the bill is being changed"}
           onClick={() => {
             setError(null);

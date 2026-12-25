@@ -47,10 +47,10 @@
 }
 .cslots__resize:hover::after,
 .cslots.is-resizing .cslots__resize::after {
-  background: #2563eb;
+  background: var(--gini);
 }
 .cslots__resize:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--gini);
   outline-offset: -2px;
 }
 .cslots.is-resizing {
@@ -82,7 +82,7 @@
 }
 .cslots__side:focus-visible,
 .cslots .modal__x:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--gini);
   outline-offset: 1px;
 }
 .cslots__frame {
@@ -117,8 +117,7 @@
   gap: 12px 16px;
   margin-bottom: 14px;
 }
-.cslots__pick select,
-.cslots__pick input {
+.cslots__pick input[type="search"] {
   min-height: 36px;
   padding: 6px 10px;
   border: 1.5px solid #e2e8f0;
@@ -135,10 +134,10 @@
   display: flex;
   gap: 6px;
 }
-.cslots__daynav input {
+.cslots__date {
   flex: 1;
 }
-.cslots__daynav button {
+.cslots__daynav > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -150,7 +149,7 @@
   font-size: 16px;
   cursor: pointer;
 }
-.cslots__daynav button:hover {
+.cslots__daynav > button:hover {
   background: #f1f5f9;
 }
 .cslots__empty,
@@ -165,7 +164,7 @@
 .cslots__retry {
   border: none;
   background: none;
-  color: #2563eb;
+  color: var(--gini);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -258,7 +257,7 @@
     min-height: 40px;
     font-size: 16px;
   }
-  .cslots__daynav button {
+  .cslots__daynav > button {
     min-width: 44px;
   }
   .cslots__table th,

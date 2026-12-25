@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import api from "../../services/api";
+import { useState } from "react";
 
 const REASONS = [
   "Bill not generated yet",
@@ -9,8 +8,6 @@ const REASONS = [
 ];
 
 export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
-  const [billing, setBilling] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [manualPaid, setManualPaid] = useState(false);
   const [reason, setReason] = useState("");
   const [otherText, setOtherText] = useState("");
@@ -19,30 +16,8 @@ export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
   const [expectedOn, setExpectedOn] = useState("");
   const [mode, setMode] = useState("patient_goes");
 
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try {
-        const { data } = await api.get(
-          `/api/flow/patient-billing?patient_db_id=${step.patient_db_id || ""}&file_no=${encodeURIComponent(step.file_no || "")}`,
-        );
-        if (live) setBilling(data?.billing || null);
-      } catch {
-        if (live) setBilling(null);
-      } finally {
-        if (live) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      live = false;
-    };
-  }, [step.patient_db_id, step.file_no]);
-
   const note = reason === "__other" ? otherText : reason;
-  const due = Number(billing?.due) || 0;
-  const healthrayPaid = !!billing && due <= 0;
-  const status = healthrayPaid || manualPaid ? "paid" : billing ? "due" : "unbilled";
+  const status = manualPaid ? "paid" : "unbilled";
   // An outside test is paid to that lab directly, so our bill is not the
   // question — asking would only invite a wrong answer.
   const needsNote = !sent && status !== "paid";
@@ -59,9 +34,9 @@ export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
         ? undefined
         : {
             status,
-            due_amount: due,
+            due_amount: 0,
             note: needsNote ? note.trim() : "",
-            source: manualPaid ? "manual" : "healthray",
+            source: "manual",
           },
       outside: {
         sent,
@@ -149,9 +124,9 @@ export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
                 />
               </div>
               <p className="flow-muted">
-                Paid to that lab directly, so no payment check here. Results never sync from
-                HealthRay, so &ldquo;reports available&rdquo; moves to the Assistant Station, who
-                mark it when the report arrives.
+                Paid to that lab directly, so no payment check here. Results are not imported, so
+                &ldquo;reports available&rdquo; moves to the Assistant Station, who mark it when the
+                report arrives.
                 {!draws &&
                   " The patient is not called in — this test leaves your queue and the courier and processing stages are dropped."}
               </p>
@@ -162,59 +137,40 @@ export default function LabCallInDialog({ step, busy, onCancel, onConfirm }) {
         {!sent && (
           <fieldset className="lab-callin-sec">
             <legend>2 · Payment</legend>
-            {loading ? (
-              <p className="flow-muted">Checking HealthRay…</p>
-            ) : healthrayPaid ? (
-              <p className="lab-callin-line lab-callin-line--ok">
-                ✓ Paid{billing.invoice_no ? ` · invoice ${billing.invoice_no}` : ""}
-                {billing.total ? ` · ₹${billing.total}` : ""}
-              </p>
-            ) : billing ? (
-              <p className="lab-callin-line lab-callin-line--bad">⚠ Due ₹{due} — not yet paid</p>
-            ) : (
-              <p className="lab-callin-line lab-callin-line--warn">
-                ⚠ No bill found in HealthRay for today
-              </p>
-            )}
-
-            {!loading && !healthrayPaid && (
-              <>
-                <label className="lab-callin-check">
+            <label className="lab-callin-check">
+              <input
+                type="checkbox"
+                checked={manualPaid}
+                onChange={(e) => setManualPaid(e.target.checked)}
+              />
+              Paid at the counter
+            </label>
+            {!manualPaid && (
+              <div className="flow-field">
+                <label htmlFor="lab-pay-note">Why are we collecting before payment?</label>
+                <select
+                  id="lab-pay-note"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                >
+                  <option value="">Choose a reason…</option>
+                  {REASONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                  <option value="__other">Other…</option>
+                </select>
+                {reason === "__other" && (
                   <input
-                    type="checkbox"
-                    checked={manualPaid}
-                    onChange={(e) => setManualPaid(e.target.checked)}
+                    type="text"
+                    value={otherText}
+                    autoFocus
+                    placeholder="Type the reason"
+                    onChange={(e) => setOtherText(e.target.value)}
                   />
-                  Paid at the counter — HealthRay has not caught up
-                </label>
-                {!manualPaid && (
-                  <div className="flow-field">
-                    <label htmlFor="lab-pay-note">Why are we collecting before payment?</label>
-                    <select
-                      id="lab-pay-note"
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    >
-                      <option value="">Choose a reason…</option>
-                      {REASONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                      <option value="__other">Other…</option>
-                    </select>
-                    {reason === "__other" && (
-                      <input
-                        type="text"
-                        value={otherText}
-                        autoFocus
-                        placeholder="Type the reason"
-                        onChange={(e) => setOtherText(e.target.value)}
-                      />
-                    )}
-                  </div>
                 )}
-              </>
+              </div>
             )}
           </fieldset>
         )}

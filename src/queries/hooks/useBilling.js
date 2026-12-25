@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { visitFollowedText } from "../../components/billing/counter/visitFollowed";
+import { toast } from "../../stores/uiStore";
 import api, { API_URL } from "../../services/api";
 import { billingKeys, fileNameOf, readBlobError } from "./useBillingMaster";
 import { pollInterval } from "./giniflowPolling";
@@ -30,7 +32,12 @@ function useVisitMutation(mutationFn, options = {}) {
   return useMutation({
     mutationFn,
     ...options,
-    onSuccess: (_bill, variables) => {
+    onSuccess: (bill, variables) => {
+      const followed = visitFollowedText(bill);
+      if (followed) toast(followed, "success", 6000);
+      queryClient.invalidateQueries({
+        queryKey: [...billingKeys.bill(variables?.billId), "consultants"],
+      });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitBills(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitNotPriced(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitNotBilled(variables?.visitId) });
@@ -270,14 +277,15 @@ export function useDeskSettings({ enabled = true } = {}) {
 export const ITEM_SEARCH_MIN = 2;
 export const ITEM_SEARCH_LIMIT = 20;
 
-export function useItemSearch(q, category, { enabled = true } = {}) {
+export function useItemSearch(q, category, { enabled = true, doctorId } = {}) {
   return useQuery({
-    queryKey: [...billingKeys.deskItems(q), category ?? null],
+    queryKey: [...billingKeys.deskItems(q), category ?? null, doctorId ?? null],
     queryFn: () =>
       read(`${DESK}/items/search`, {
         q,
         limit: ITEM_SEARCH_LIMIT,
         ...(category ? { category } : {}),
+        ...(doctorId ? { doctor_id: doctorId } : {}),
       }),
     enabled: enabled && (q.length === 0 || q.length >= ITEM_SEARCH_MIN),
     staleTime: 60 * 1000,

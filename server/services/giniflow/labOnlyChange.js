@@ -71,32 +71,42 @@ async function finalConsultationBills(client, visitId) {
   return rows.map((row) => row.bill_no);
 }
 
-export async function changeToLabOnly(visitId, ctx, db = pool) {
-  const changed = await inTransaction(async (client) => {
-    await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
-    const { rows } = await client.query(
-      `SELECT v.appointment_id, a.doctor_name AS booked_doctor,
-              ${canBecomeLabOnlySql("v", "$2")} AS allowed
-         FROM giniflow_visits v
-         LEFT JOIN appointments a ON a.id = v.appointment_id
-        WHERE v.id = $1`,
-      [visitId, LAB_ONLY_DOCTOR],
-    );
-    const visit = rows[0];
-    if (!visit) throw httpError(404, "Visit not found");
-    if (await isLabOnly(client, visitId)) return { alreadyLabOnly: true, consultationBills: [] };
-    if (!visit.allowed) throw httpError(409, REFUSED);
+export async function canBecomeLabOnly(client, visitId) {
+  const { rows } = await client.query(
+    `SELECT ${canBecomeLabOnlySql("v", "$2")} AS allowed FROM giniflow_visits v WHERE v.id = $1`,
+    [visitId, LAB_ONLY_DOCTOR],
+  );
+  return Boolean(rows[0]?.allowed);
+}
 
-    const admin = await bookWithHospitalAdmin(client, visit, ctx);
-    await dropConsultPlan(client, visitId);
-    await makeDraftsTestsOnly(client, visitId, admin.id, ctx);
-    await addLabOnlyStops(client, visitId, ctx);
-    if (!(await isLabOnly(client, visitId))) throw httpError(409, REFUSED);
-    return {
-      alreadyLabOnly: false,
-      consultationBills: await finalConsultationBills(client, visitId),
-    };
-  }, db);
+export async function changeToLabOnly(visitId, ctx, db = pool) {
+  const changed = await inTransaction((client) => changeToLabOnlyIn(client, visitId, ctx), db);
   await syncConsultsSafely({ visitId }, db);
   return { visitId, ...changed };
+}
+
+export async function changeToLabOnlyIn(client, visitId, ctx) {
+  await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
+  const { rows } = await client.query(
+    `SELECT v.appointment_id, a.doctor_name AS booked_doctor,
+            ${canBecomeLabOnlySql("v", "$2")} AS allowed
+       FROM giniflow_visits v
+       LEFT JOIN appointments a ON a.id = v.appointment_id
+      WHERE v.id = $1`,
+    [visitId, LAB_ONLY_DOCTOR],
+  );
+  const visit = rows[0];
+  if (!visit) throw httpError(404, "Visit not found");
+  if (await isLabOnly(client, visitId)) return { alreadyLabOnly: true, consultationBills: [] };
+  if (!visit.allowed) throw httpError(409, REFUSED);
+
+  const admin = await bookWithHospitalAdmin(client, visit, ctx);
+  await dropConsultPlan(client, visitId);
+  await makeDraftsTestsOnly(client, visitId, admin.id, ctx);
+  await addLabOnlyStops(client, visitId, ctx);
+  if (!(await isLabOnly(client, visitId))) throw httpError(409, REFUSED);
+  return {
+    alreadyLabOnly: false,
+    consultationBills: await finalConsultationBills(client, visitId),
+  };
 }

@@ -14,7 +14,8 @@ import {
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const bills = await import("../../../server/services/billing/bills.js");
-const { consultationSuggestion } = await import("../../../server/services/billing/visitLines.js");
+const { consultationForDesk, consultationSuggestion } =
+  await import("../../../server/services/billing/visitLines.js");
 
 const db = getPool();
 const tag = newTag();
@@ -70,5 +71,26 @@ test.describe
   test("5. once the consultation is on the bill, it is no longer suggested", async () => {
     await bills.addLine(billId, { item_id: ids.consultDoctorNew }, desk, db);
     expect((await suggestion()).shown).toBe(false);
+  });
+
+  test("6. with no HealthRay bill, the consultation waits for the doctor and is then added once", async () => {
+    const quiet = await extraVisit(ids, "C24Seen", {
+      visitType: "New Patient",
+      healthray: false,
+    });
+    await autoConsultation(true);
+    const waiting = await consultationForDesk(quiet.visit, desk, db);
+    expect(waiting).toMatchObject({ ok: true, added: [], waiting_for_consult: true });
+
+    await query(`UPDATE giniflow_visits SET current_status = 'with_doctor' WHERE id = $1`, [
+      quiet.visit,
+    ]);
+    expect((await consultationForDesk(quiet.visit, desk, db)).added).toEqual([]);
+
+    await query(`UPDATE giniflow_visits SET current_status = 'doctor_done' WHERE id = $1`, [
+      quiet.visit,
+    ]);
+    expect((await consultationForDesk(quiet.visit, desk, db)).added).toHaveLength(1);
+    expect((await consultationForDesk(quiet.visit, desk, db)).added).toEqual([]);
   });
 });

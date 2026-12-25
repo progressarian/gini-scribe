@@ -76,6 +76,7 @@ const useAuthStore = create((set, get) => ({
   authReady: false,
   doctorsList: [],
   doctorsLoading: false,
+  doctorsFailed: false,
   loginPin: "",
   loginDoctorId: "",
   loginError: "",
@@ -270,8 +271,9 @@ const useAuthStore = create((set, get) => ({
     set({ doctorsLoading: true });
     try {
       const { data: list } = await api.get("/api/doctors");
-      set({ doctorsList: list });
+      set({ doctorsList: list, doctorsFailed: false });
     } catch {
+      set({ doctorsFailed: true });
       if (toast) toast("Failed to load doctors list", "warn");
     } finally {
       set({ doctorsLoading: false });

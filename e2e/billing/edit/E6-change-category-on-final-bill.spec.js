@@ -185,6 +185,9 @@ test.describe.serial("E6 change the category on a final bill", () => {
     );
     await page.getByRole("button", { name: `Open bill ${screen.bill_no}` }).click();
     const header = page.getByRole("region", { name: "Patient", exact: true });
+    const { name } = await one(`SELECT name FROM patients WHERE id = $1`, [screen.patient_id]);
+    await page.getByRole("searchbox", { name: "Search today's patients" }).fill("nobody-has-this");
+    await expect(header.getByRole("heading")).toHaveText(name);
     await header.getByRole("button", { name: "Change category" }).click();
     const bar = page.getByRole("group", { name: "Editing a final bill" });
     await expect(bar).toBeVisible();
@@ -198,7 +201,8 @@ test.describe.serial("E6 change the category on a final bill", () => {
     await bar.getByRole("button", { name: "Save changes…" }).click();
     const popup = page.getByRole("dialog").or(page.getByRole("alertdialog"));
     await expect(popup).toContainText("Pensioner");
-    await expect(popup).toContainText("₹900.00");
+    await expect(popup).toContainText(name);
+    await expect(popup).toContainText("₹900");
     await popup.getByRole("button", { name: "Save and print" }).click();
     await expect(bar).toBeHidden();
     await closePdfViewer(page);

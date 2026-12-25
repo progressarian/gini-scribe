@@ -1,3 +1,4 @@
+import { visitTypeName } from "../../shared/visitTypeName.js";
 import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
 import pool from "../config/db.js";
@@ -1900,7 +1901,7 @@ export async function createGhmAppointment(req, res) {
       doctor_name,
       appointment_date,
       time_slot,
-      visit_type = "New",
+      visit_type: visitTypeInput = "New",
       appointment_type = "Physical",
       booking_source: sourceInput = "OBT",
       booked_by_name: bookedByInput,
@@ -1925,6 +1926,7 @@ export async function createGhmAppointment(req, res) {
       age,
       sex,
     } = req.body;
+    const visit_type = visitTypeName(visitTypeInput);
 
     // "App-Self" rows are counted against the app's own places and skipped by
     // the desk limits, so only the app's self-booking service may write one.

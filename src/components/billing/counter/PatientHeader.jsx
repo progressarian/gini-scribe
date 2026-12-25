@@ -350,7 +350,7 @@ export default function PatientHeader({
         </div>
       )}
 
-      <BillConsultant bill={bill} onBill={onBill} />
+      <BillConsultant key={bill.id} bill={bill} onBill={onBill} form={form} editFinal={editFinal} />
 
       {(needsCard || needsReferral || needsDoc) && (
         <form

@@ -163,6 +163,7 @@ const ROUTE_CAPABILITIES = [
   ["/api/alerts", CAP.CLINICAL_WRITE],
   ["/api/patient-alerts", CAP.CLINICAL_WRITE],
   ["/api/patient-blocks", CAP.ADMIN],
+  ["/api/pasted-visits", CAP.ADMIN],
   ["/api/patient-app-unlinks", CAP.ADMIN],
   ["/api/patient-block-status", CAP.PATIENT_READ],
   ["/api/rx-feedback", CAP.CLINICAL_WRITE],
@@ -241,7 +242,6 @@ const ROUTE_CAPABILITIES = [
   ["/api/push-tokens", CAP.PATIENT_READ],
   ["/api/extract", CAP.CLINICAL_WRITE],
   ["/api/sync", CAP.ADMIN],
-  ["/api/sync/healthray/force", CAP.RECEPTION_OPS],
   // Pharmacy counter worklist (docs/medicines-management/).
   ["/api/pharmacy", CAP.MED_COLLECTION],
   ["/api/pharmacy/stock", CAP.PHARMACY_STOCK_VIEW],
@@ -299,7 +299,6 @@ const ROUTE_CAPABILITIES = [
   ["/api/flow/from-appointment", CAP.FLOW_RECEPTION],
   ["/api/flow/by-appointments", CAP.FLOW_RECEPTION],
   ["/api/flow/patient-appointment", CAP.FLOW_RECEPTION],
-  ["/api/flow/patient-billing", CAP.FLOW_RECEPTION],
   ["/api/flow/queue", [CAP.FLOW_STATION, CAP.FLOW_PHARMACY, CAP.FLOW_COORDINATOR]],
   ["/api/flow/demo", CAP.ADMIN],
   // One-off backfill/repair endpoints. Was a PUBLIC_PREFIX (unauthenticated).

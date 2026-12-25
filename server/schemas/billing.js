@@ -1359,6 +1359,7 @@ export const billingItemSearchQuerySchema = z.strictObject({
   limit: count.optional(),
   visit_id: uuid.optional(),
   category: z.string().trim().max(60).optional(),
+  doctor_id: count.optional(),
 });
 
 export const billingPatientSearchQuerySchema = z.strictObject({

@@ -5,8 +5,6 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "worker": "node worker.js",
-    "dev:worker": "nodemon worker.js",
     "db:init": "node db-init.js",
     "analytics:report": "node scripts/build-gini-report.mjs",
     "analytics:snapshot": "node scripts/build-gini-report.mjs --snapshot",
@@ -61,7 +59,6 @@
     "smoke:journey-progress": "node scripts/smoke-journey-progress.mjs",
     "smoke:lab-catalog": "node scripts/smoke-lab-catalog.mjs",
     "smoke:lab-formula": "node scripts/smoke-lab-formula.mjs",
-    "smoke:lab-list-only": "node scripts/smoke-lab-list-only.mjs",
     "smoke:lab-room-access": "node scripts/smoke-lab-room-access.mjs",
     "smoke:lab-room-gate": "node scripts/smoke-lab-room-gate.mjs",
     "smoke:lab-rooms": "node scripts/smoke-lab-rooms.mjs",
