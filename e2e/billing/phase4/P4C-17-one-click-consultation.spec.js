@@ -357,7 +357,7 @@ test.describe.serial("P4C-17 one-click consultation at the counter", () => {
     expect(await consultationLines(visits.change.visit)).toEqual([]);
     const body = await suggestion(draft.id);
     expect(body.shown).toBe(true);
-    expect(body.suggested.item_id).toBe(ids.consultFu);
+    expect(body.suggested.item_id).toBe(ours.otherFu);
 
     await loginAs(page, "reception");
     await openCounter(page, visits.change.visit);
@@ -365,13 +365,13 @@ test.describe.serial("P4C-17 one-click consultation at the counter", () => {
     await expect(await consultationLines(visits.change.visit)).toEqual([]);
     await card(page)
       .getByRole("button", {
-        name: addLabel("Follow Up", CONSULTANTS.banshali.name, 100000),
+        name: addLabel("Follow Up", OTHER, 130000),
         exact: true,
       })
       .click();
     await expect(card(page)).toHaveCount(0);
     expect(await consultationLines(visits.change.visit)).toEqual([
-      { service_item_id: ids.consultFu, doctor_id: CONSULTANTS.banshali.id, source: "added" },
+      { service_item_id: ours.otherFu, doctor_id: ours.other, source: "added" },
     ]);
   });
 

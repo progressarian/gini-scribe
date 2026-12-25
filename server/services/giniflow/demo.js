@@ -448,9 +448,9 @@ async function seedTriageDay(client, patientIds, triageDate) {
       `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date, status,
                                  visit_type, time_slot, call_status, call_date, biomarkers,
                                  pre_visit_symptoms, pre_visit_notes, pre_visit_compliance,
-                                 pre_visit_compliance_at)
+                                 pre_visit_compliance_at, booking_status)
        VALUES ($1, $2, $3, $4::date, 'scheduled', 'OPD', $5, $6, $7::date, $8::jsonb,
-               $9::text[], $10, $11::jsonb, $12::timestamptz)`,
+               $9::text[], $10, $11::jsonb, $12::timestamptz, 'booked')`,
       [
         patientId,
         name,

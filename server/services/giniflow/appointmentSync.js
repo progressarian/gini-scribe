@@ -42,6 +42,7 @@ import {
 } from "./consultFinish.js";
 import { bringBackForSecondDoctor } from "./lateConsult.js";
 import { sweepLateTestExits } from "./lateTests.js";
+import { followConfirmedBookings, notArrivedYet } from "./confirmedBookings.js";
 import { syncDayHolds } from "./coordinatorHold.js";
 import { finishSyncLease, takeSyncLease } from "./syncLease.js";
 
@@ -512,12 +513,14 @@ async function syncDay(day, db) {
     held: 0,
     heldForTests: 0,
     skipped: 0,
+    awaited: 0,
     errors: 0,
     vitalsObserved: 0,
     pharmacySwept: 0,
     advancedIds: [],
   };
   try {
+    result.bookingsUpdated = await followConfirmedBookings(client, day);
     const { rows: appts } = await client.query(
       `SELECT DISTINCT ON (a.patient_id)
               a.id, a.patient_id, a.status, a.time_slot,
@@ -690,6 +693,10 @@ async function syncDay(day, db) {
       : await patientsAwaitingMedicines(client, day);
 
     for (const appt of await perDoctorAppointments(client, appts)) {
+      if (notArrivedYet(appt)) {
+        result.awaited++;
+        continue;
+      }
       let target = onlineTarget(appt, healthrayTarget(appt.status, HEALTHRAY_STATUS_TO_CHAIN));
       if (!target) {
         result.skipped++;

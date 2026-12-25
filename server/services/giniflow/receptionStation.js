@@ -61,6 +61,13 @@ import { directConsultSql, sqlKey } from "../../../shared/directConsult.js";
 import { ORDERED_AFTER_CONSULT_SQL } from "../billing/afterConsult.js";
 import { HELD_ORDER_SQL } from "./cancelHold.js";
 import { homeForDay } from "./homeSampleRecords.js";
+import {
+  CONFIRMED_PATIENT_SQL,
+  EXPECTED_STATUSES,
+  LISTED_AT_RECEPTION_SQL,
+  awaitedPatients,
+  openAwaitedVisit,
+} from "./confirmedBookings.js";
 import { orderCancelStage } from "../../../shared/testCancelStages.js";
 import {
   HOME_COLLECTION_SQL,
@@ -872,7 +879,7 @@ export async function getTestCatalog(db = pool) {
 // past the status HealthRay reports, so a patient checked in here whom HealthRay
 // still calls `scheduled` is left alone.
 
-export const EXPECTED_STATUSES = ["booked", "confirmed"];
+export { EXPECTED_STATUSES };
 export const NOT_COMING_STATUSES = ["no_show", "cancelled"];
 // Arrived and done. They stay on the floor list — the desk is asked about them
 // — but they are not in the building.
@@ -890,7 +897,8 @@ export const ARRIVAL_SELECT = `
          ap.patient_category AS scheme_code,
          ap.visit_type AS booking_type,
          ap.doctor_name AS booked_doctor_name,
-         (v.appointment_id IS NULL OR COALESCE(checkin_ev.walk_in, FALSE)) AS walk_in,
+         (COALESCE(checkin_ev.walk_in, FALSE)
+           OR (v.appointment_id IS NULL AND NOT ${CONFIRMED_PATIENT_SQL("v")})) AS walk_in,
          opd_fee.rate AS scheme_opd_fee,
          (v.visit_date + COALESCE(v.appointment_time, '00:00'::time))
            AT TIME ZONE 'Asia/Kolkata' AS slot_at,
@@ -1010,6 +1018,7 @@ export const ARRIVAL_SELECT = `
    WHERE v.visit_date = $1::date
      AND NOT COALESCE(p.is_blocked, FALSE)
      AND v.merged_into_visit_id IS NULL
+     AND ${LISTED_AT_RECEPTION_SQL("v")}
    ORDER BY v.appointment_time NULLS LAST, p.name`;
 
 const minutesBetween = (from, now) =>
@@ -1085,6 +1094,36 @@ export const shapeArrival = (r, now) => ({
     : null,
 });
 
+const shapeAwaited = (r, day, now) => ({
+  visitId: null,
+  appointmentId: r.appointment_id,
+  patientId: r.patient_id,
+  name: r.name,
+  fileNo: r.file_no,
+  age: r.age,
+  sex: r.sex,
+  phone: r.phone,
+  priority: "normal",
+  status: "booked",
+  statusLabel: STATUS_LABEL.booked,
+  slot: r.time,
+  minutesLate: r.time ? minutesBetween(`${day}T${r.time}:00+05:30`, now) : null,
+  schemeCode: r.patient_category || null,
+  idPending: !!r.id_pending,
+  bookingType: r.visit_type || null,
+  recentConsult: r.recent_consult ?? null,
+  walkIn: false,
+  assignedDoctorId: r.doctor_id || null,
+  assignedDoctorName: r.consultant_name || null,
+  samplesOnly: (r.doctor_name || "").trim().toLowerCase() === LAB_ONLY_DOCTOR.toLowerCase(),
+  homeCollection: r.home_collection === true,
+});
+
+const bySlot = (a, b) =>
+  Number(!a.slot) - Number(!b.slot) ||
+  (a.slot || "").localeCompare(b.slot || "") ||
+  a.name.localeCompare(b.name);
+
 const firstName = (name) =>
   (name || "")
     .toLowerCase()
@@ -1122,23 +1161,26 @@ const alreadyOnFloorAs = (row, rows) => {
 };
 
 export async function getArrivals(visitDate, q = "", now = new Date(), db = pool) {
-  const [{ rows }, home] = await Promise.all([
+  const [{ rows }, home, allAwaited] = await Promise.all([
     db.query(ARRIVAL_SELECT, [visitDate]),
     homeForDay(visitDate, db),
+    awaitedPatients(visitDate, { db }),
   ]);
 
   // Server-side, and the board's own search rather than a second implementation:
   // it already normalises phone numbers the way the rest of the repo does, and a
   // receptionist works from the person in front of them, not by scanning 80 rows.
   let visible = rows;
+  let awaited = allAwaited;
   const query = String(q || "").trim();
   if (query.length >= 2) {
     const hits = new Set((await searchDayVisits(visitDate, query, db)).map((r) => r.visitId));
     visible = rows.filter((r) => hits.has(r.id));
+    awaited = await awaitedPatients(visitDate, { q: query, db });
   }
 
   const noConsent = await patientsWithoutConsent(
-    visible.map((r) => r.patient_id),
+    [...visible, ...awaited].map((r) => r.patient_id),
     db,
   );
   const arrivals = visible.map((r) => ({
@@ -1151,6 +1193,17 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
       ? alreadyOnFloorAs(r, rows)
       : null,
   }));
+
+  const notHereYet = awaited.map((r) => {
+    const row = shapeAwaited(r, visitDate, now);
+    return {
+      ...row,
+      consentPending: noConsent.has(r.patient_id),
+      homeRecordsOn: home.ready && row.homeCollection,
+      homeRecord: null,
+      alreadyOnFloorAs: alreadyOnFloorAs(r, rows),
+    };
+  });
 
   // The two lists are ordered by different clocks, because they answer
   // different questions. Expected keeps the booked slot — it is the day as
@@ -1171,7 +1224,9 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
     (a.slot || "").localeCompare(b.slot || "");
 
   return {
-    expected: arrivals.filter((a) => EXPECTED_STATUSES.includes(a.status)),
+    expected: [...arrivals.filter((a) => EXPECTED_STATUSES.includes(a.status)), ...notHereYet].sort(
+      bySlot,
+    ),
     onFloor: arrivals
       .filter(
         (a) => !EXPECTED_STATUSES.includes(a.status) && !NOT_COMING_STATUSES.includes(a.status),
@@ -1200,10 +1255,29 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
         }
         return acc;
       },
-      { expected: 0, onFloor: 0, notComing: 0, onFloorHere: 0, onFloorAway: 0, onFloorLeft: 0 },
+      {
+        expected: allAwaited.length,
+        onFloor: 0,
+        notComing: 0,
+        onFloorHere: 0,
+        onFloorAway: 0,
+        onFloorLeft: 0,
+      },
     ),
     query,
   };
+}
+
+export async function openExpected(appointmentId, db = pool) {
+  const day = (await db.query(`SELECT ${IST_TODAY}::text AS d`)).rows[0].d;
+  const visitId = await openAwaitedVisit(day, appointmentId, db);
+  const { expected } = await getArrivals(day, "", new Date(), db);
+  const arrival = expected.find((a) => a.visitId === visitId);
+  if (!arrival)
+    throw Object.assign(new Error("This patient is already checked in. Refresh the list."), {
+      status: 409,
+    });
+  return arrival;
 }
 
 // One transaction, one event. Every one of these returns `{ visitId, status,
@@ -1333,6 +1407,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
             ) AS returning
        FROM patients p
        LEFT JOIN giniflow_visits v ON v.patient_id = p.id AND v.visit_date = $1::date
+             AND ${LISTED_AT_RECEPTION_SQL("v")}
        LEFT JOIN LATERAL (
          SELECT id FROM appointments
           WHERE patient_id = p.id AND appointment_date = $1::date
@@ -1358,7 +1433,10 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
   // to come from the search — a walk-in that is only created when the desk
   // presses check in has nothing else to infer one from. Two lookups serve
   // twenty rows: a walk-in is either a first visit or a return.
-  const [firstTime, returning] = await Promise.all([
+  const [awaited, firstTime, returning] = await Promise.all([
+    awaitedPatients(visitDate, { q: raw, db }).then(
+      (list) => new Set(list.map((r) => r.patient_id)),
+    ),
     suggestVisitType({ isFollowUp: false, isWalkIn: true }, db),
     suggestVisitType({ isFollowUp: true, isWalkIn: true }, db),
   ]);
@@ -1374,8 +1452,11 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
     phone: r.phone,
     appointmentId: r.appointment_id,
     visitId: r.visit_id,
-    status: r.current_status,
-    statusLabel: r.current_status ? STATUS_LABEL[r.current_status] || r.current_status : null,
+    status: r.current_status || (awaited.has(r.id) ? "booked" : null),
+    statusLabel:
+      STATUS_LABEL[r.current_status] ||
+      r.current_status ||
+      (awaited.has(r.id) ? STATUS_LABEL.booked : null),
     isBlocked: !!r.is_blocked,
     block: r.is_blocked ? blockDetail(r, role) : null,
   }));

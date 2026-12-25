@@ -1,4 +1,4 @@
-import { NotebookPen, Printer } from "lucide-react";
+import { Eye, NotebookPen, Printer } from "lucide-react";
 import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import useAuthStore from "../../stores/authStore";
@@ -103,7 +103,7 @@ function NoteCard({ note, look, canPrint, busy, onOpen, initiallyOpen }) {
               aria-label={`View prescription for the visit of ${day}`}
               onClick={() => onOpen(note, "view")}
             >
-              {working("view") ? "Opening…" : "👁 View"}
+              <Ico as={Eye} size={13} /> {working("view") ? "Opening…" : "View prescription"}
             </button>
             <button
               type="button"

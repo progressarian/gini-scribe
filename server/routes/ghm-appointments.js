@@ -37,6 +37,10 @@ import {
   preferredSetAt,
   bookedAt,
   IST_TODAY,
+  HAS_SLOT,
+  BOOKED_ON_DAY,
+  WAS_BOOKED,
+  confirmedOnDay,
 } from "../services/ghmDayWindow.js";
 import {
   OPEN_CALL_STATUSES,
@@ -1048,9 +1052,6 @@ const PREFERRED_BOOKING_ELSEWHERE = (a, d) =>
   `CASE WHEN ${HAS_PREFERRED_SLOT(a)} AND ${a}.preferred_date <> ${d}
              AND ${a}.preferred_date >= ${IST_TODAY}
         THEN ${a}.preferred_date END`;
-const HAS_SLOT = (a) =>
-  `COALESCE(NULLIF(TRIM(${a}.time_slot), ''), NULLIF(TRIM(${a}.reporting_time_slot), '')) IS NOT NULL`;
-const BOOKED_ON_DAY = (a, d) => `COALESCE(${a}.appointment_date = ${d} AND ${HAS_SLOT(a)}, FALSE)`;
 const PREFERRED_SLOT_FOR = (a, d) =>
   `COALESCE(COALESCE(${a}.preferred_date, ${ownFu(a)}) >= ${d} AND NULLIF(TRIM(${a}.preferred_time_slot), '') IS NOT NULL, FALSE)`;
 const BOOKED_FOR = (a, d) => `(${PREFERRED_SLOT_FOR(a, d)} OR EXISTS (
@@ -1062,9 +1063,6 @@ const BOOKED_FOR = (a, d) => `(${PREFERRED_SLOT_FOR(a, d)} OR EXISTS (
      AND COALESCE(b.booking_status, '') <> 'cancelled'
      AND ${NOT_LAB_ONLY("b")}))`;
 const NOT_BOOKED = (a, d) => `(NOT ${BOOKED_ON_DAY(a, d)} AND NOT ${BOOKED_FOR(a, d)})`;
-const BOOKED_FOR_DAY = (a, d) =>
-  `(${BOOKED_ON_DAY(a, d)} OR COALESCE(${a}.preferred_date = ${d}
-     AND NULLIF(TRIM(${a}.preferred_time_slot), '') IS NOT NULL, FALSE))`;
 const BOOKING_NO_SLOT = (a) =>
   `(COALESCE(${a}.booking_status, '') = 'booked' AND NOT ${HAS_PREFERRED_SLOT(a)}
     AND COALESCE(${BOOKED_DAY(a)} >= ${IST_TODAY}, FALSE))`;
@@ -1105,25 +1103,6 @@ const DUE_ON_DAY = (a, d) =>
 
 const MOVED_PAST_DAY = (a, d) =>
   `COALESCE(COALESCE(${a}.preferred_date, ${a}.call_reschedule_date) > ${d}, FALSE)`;
-
-const SAME_PATIENT = (o, a) => `(${o}.patient_id = ${a}.patient_id OR ${o}.file_no = ${a}.file_no)`;
-
-const WAS_BOOKED = (a, d) =>
-  `(COALESCE(${a}.booking_status, '') = 'booked'
-    OR EXISTS (
-      SELECT 1 FROM appointments sib
-       WHERE ${SAME_PATIENT("sib", a)}
-         AND sib.id <> ${a}.id
-         AND sib.booking_status = 'booked'
-         AND (sib.preferred_date = ${d} OR sib.appointment_date = ${d}))
-    OR EXISTS (
-      SELECT 1 FROM appointments kept
-        JOIN appointment_change_log kl ON kl.appointment_id = kept.id
-       WHERE ${SAME_PATIENT("kept", a)}
-         AND kl.field = 'booking_status'
-         AND kl.old_value = 'booked'
-         AND kl.changed_by = 'Visit completed'
-         AND (kl.changed_at AT TIME ZONE 'Asia/Kolkata')::date = ${d}))`;
 
 const CAME_ON_DAY = (a, d) =>
   `COALESCE(${a}.appointment_date = ${d} AND LOWER(${a}.status) = ANY(${ATTENDED_STATUSES}), FALSE)`;
@@ -1185,11 +1164,7 @@ const SUMMARY_BUCKETS = {
   follow_up: (a, cs, d) =>
     `((${a}.visit_type IS NOT NULL AND LOWER(${a}.visit_type) NOT LIKE 'new%') OR COALESCE(${a}.appointment_date < ${d}, FALSE))`,
   home_collection: (a) => `${a}.home_collection`,
-  coming_today: (a, cs, d) =>
-    `(NOT ${CANCELLED_ROW(a)} AND CASE WHEN ${a}.preferred_date IS NOT NULL
-          THEN ${livePreferredOn(a, d)}
-          ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END
-      AND ${BOOKED_FOR_DAY(a, d)} AND ${WAS_BOOKED(a, d)})`,
+  coming_today: (a, cs, d) => confirmedOnDay(a, d),
   walk_in: (a, cs, d) => `(${CAME_ON_DAY(a, d)} AND NOT ${WAS_BOOKED(a, d)})`,
   // "Booked" means the patient HAS an appointment on this date — the sheet
   // booking itself counts, not only the ones a caller marked by hand. Keying it

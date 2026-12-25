@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
 import api from "../../services/api";
 import ReferralSourcePicker, {
   referralSourcePayload,
   SELF_REFERRAL,
 } from "../ReferralSourcePicker.jsx";
 import { toast } from "../../stores/uiStore";
-import useDialog from "../billing/useDialog";
 import FormField from "../ui/FormField";
 import OptionCards from "../ui/OptionCards";
 import DatePicker from "../DatePicker.jsx";
-import { UserPen, UserPlus, X } from "lucide-react";
+import PatientDialogShell, { PatientDialogLayer } from "./PatientDialogShell.jsx";
+import { UserPen, UserPlus } from "lucide-react";
 import RegistrationIdentityFields, {
   EMPTY_FILES,
   EMPTY_IDENTITY,
@@ -24,8 +23,6 @@ import RegistrationIdentityFields, {
 import { isValidMobile, MOBILE_HINT, toEntryDigits, toLocal10 } from "../../../shared/phone.js";
 import { isValidRefNo, normalizeRefNo, REF_NO_HINT } from "../../../shared/patientRefNo.js";
 import { ageFromDob } from "../../../shared/patientIdentity.js";
-import "../../styles/flow.css";
-import "./NewPatientModal.css";
 
 const SEXES = ["Male", "Female", "Other"];
 
@@ -64,15 +61,14 @@ const formFromPatient = (p) => ({
 const responseError = (e, fallback) => e?.response?.data?.error || fallback;
 
 export default function NewPatientModal({ patientId = null, ...props }) {
-  return createPortal(
-    <div className="flow-root fset patient-dialog-layer">
+  return (
+    <PatientDialogLayer>
       {patientId ? (
         <EditPatient key={patientId} patientId={patientId} {...props} />
       ) : (
         <PatientForm {...props} />
       )}
-    </div>,
-    document.body,
+    </PatientDialogLayer>
   );
 }
 
@@ -96,7 +92,7 @@ function EditPatient({ patientId, onClose, ...props }) {
 
   if (patient) return <PatientForm patient={patient} onClose={onClose} {...props} />;
   return (
-    <DialogShell title="Edit patient" icon={UserPen} onClose={onClose}>
+    <PatientDialogShell title="Edit patient" icon={UserPen} onClose={onClose}>
       {loadError ? (
         <div className="patient-dialog__notice patient-dialog__notice--error" role="alert">
           <p>{loadError}</p>
@@ -115,61 +111,7 @@ function EditPatient({ patientId, onClose, ...props }) {
           Loading patient details…
         </p>
       )}
-    </DialogShell>
-  );
-}
-
-function DialogShell({
-  title,
-  subtitle,
-  icon: Icon = UserPlus,
-  onClose,
-  busy = false,
-  onSubmit,
-  footer = null,
-  children,
-}) {
-  const ref = useDialog(true, () => !busy && onClose());
-  const titleId = useId();
-  return (
-    <div className="flow-dialog-backdrop" role="presentation" onClick={() => !busy && onClose()}>
-      <form
-        ref={ref}
-        className="patient-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit?.();
-        }}
-        noValidate
-      >
-        <header className="patient-dialog__head">
-          <span className="patient-dialog__icon" aria-hidden="true">
-            <Icon size={18} />
-          </span>
-          <div className="patient-dialog__heading">
-            <h2 id={titleId} className="patient-dialog__title">
-              {title}
-            </h2>
-            {subtitle && <p className="patient-dialog__subtitle">{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            className="patient-dialog__close"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Close"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </header>
-        <div className="patient-dialog__body">{children}</div>
-        {footer && <footer className="patient-dialog__foot">{footer}</footer>}
-      </form>
-    </div>
+    </PatientDialogShell>
   );
 }
 
@@ -383,7 +325,7 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
   const refNoMessage = refNoError || (refNoOk ? "" : `Ref no ${REF_NO_HINT}`);
 
   return (
-    <DialogShell
+    <PatientDialogShell
       title={isEdit ? "Edit patient" : "Register new patient"}
       subtitle={
         isEdit
@@ -620,6 +562,6 @@ function PatientForm({ patient = null, onClose, onSaved, initial = {} }) {
           </div>
         </div>
       )}
-    </DialogShell>
+    </PatientDialogShell>
   );
 }

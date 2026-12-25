@@ -77,7 +77,7 @@ const laterPlanRow = (a, o) => `${o}.file_no = ${a}.file_no
   AND ${o}.appointment_date > ${a}.appointment_date
   AND ${livePlanRow(o)}`;
 
-const bookingSlot = (o) =>
+export const bookingSlot = (o) =>
   `COALESCE(NULLIF(TRIM(${o}.time_slot), ''), NULLIF(TRIM(${o}.reporting_time_slot), ''))`;
 
 const bookingPlan = (o) => `${o}.appointment_date, ${bookingSlot(o)}, ${o}.doctor_name,
@@ -190,3 +190,38 @@ export const replacedBookingDoctor = (a = "a") => `CASE
        AND ${cancelledBooking("dead")}
        AND ${NOT_LAB_ONLY("dead")}
   ) END`;
+
+export const HAS_SLOT = (a) =>
+  `COALESCE(NULLIF(TRIM(${a}.time_slot), ''), NULLIF(TRIM(${a}.reporting_time_slot), '')) IS NOT NULL`;
+
+export const BOOKED_ON_DAY = (a, d) =>
+  `COALESCE(${a}.appointment_date = ${d} AND ${HAS_SLOT(a)}, FALSE)`;
+
+const BOOKED_FOR_DAY = (a, d) =>
+  `(${BOOKED_ON_DAY(a, d)} OR COALESCE(${a}.preferred_date = ${d}
+     AND NULLIF(TRIM(${a}.preferred_time_slot), '') IS NOT NULL, FALSE))`;
+
+const SAME_PATIENT = (o, a) => `(${o}.patient_id = ${a}.patient_id OR ${o}.file_no = ${a}.file_no)`;
+
+export const WAS_BOOKED = (a, d) =>
+  `(COALESCE(${a}.booking_status, '') = 'booked'
+    OR EXISTS (
+      SELECT 1 FROM appointments sib
+       WHERE ${SAME_PATIENT("sib", a)}
+         AND sib.id <> ${a}.id
+         AND sib.booking_status = 'booked'
+         AND (sib.preferred_date = ${d} OR sib.appointment_date = ${d}))
+    OR EXISTS (
+      SELECT 1 FROM appointments kept
+        JOIN appointment_change_log kl ON kl.appointment_id = kept.id
+       WHERE ${SAME_PATIENT("kept", a)}
+         AND kl.field = 'booking_status'
+         AND kl.old_value = 'booked'
+         AND kl.changed_by = 'Visit completed'
+         AND (kl.changed_at AT TIME ZONE 'Asia/Kolkata')::date = ${d}))`;
+
+export const confirmedOnDay = (a, d) =>
+  `(NOT ${cancelledBooking(a)} AND CASE WHEN ${a}.preferred_date IS NOT NULL
+          THEN ${livePreferredOn(a, d)}
+          ELSE COALESCE(${a}.own_follow_up_date = ${d} OR ${a}.appointment_date = ${d}, FALSE) END
+      AND ${BOOKED_FOR_DAY(a, d)} AND ${WAS_BOOKED(a, d)})`;

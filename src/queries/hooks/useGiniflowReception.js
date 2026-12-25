@@ -141,6 +141,18 @@ export function useArrivalAction() {
   });
 }
 
+export function useOpenExpected() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (appointmentId) =>
+      (await api.post(`/api/giniflow/stations/reception/expected/${appointmentId}/open`)).data
+        .arrival,
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });
+    },
+  });
+}
+
 export function useCheckInWalkIn() {
   const queryClient = useQueryClient();
   return useMutation({

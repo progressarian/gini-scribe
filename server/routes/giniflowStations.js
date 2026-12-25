@@ -190,6 +190,7 @@ import {
   clearCharge,
   getTestCatalog,
   getArrivals,
+  openExpected,
   markArrived,
   markNoShow,
   markCancelled,
@@ -1945,6 +1946,21 @@ router.post(
     } catch (e) {
       if (e.blocked) return res.status(409).json(blockedResponse(e.blocked));
       handleError(res, e, "Gini Flow walk-in check-in");
+    }
+  },
+);
+
+router.post(
+  "/giniflow/stations/reception/expected/:appointmentId/open",
+  receptionGate,
+  async (req, res) => {
+    const appointmentId = Number(req.params.appointmentId);
+    if (!Number.isInteger(appointmentId) || appointmentId <= 0)
+      return res.status(400).json({ error: "Choose a patient from the expected list." });
+    try {
+      res.json({ arrival: await openExpected(appointmentId) });
+    } catch (e) {
+      handleError(res, e, "Gini Flow open expected patient");
     }
   },
 );

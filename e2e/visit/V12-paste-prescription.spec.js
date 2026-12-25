@@ -178,6 +178,8 @@ test.describe("V12 paste prescription", () => {
     expect(good.draft.vitals).toMatchObject({ weight: 68.7, bp_sys: 128, bp_dia: 77 });
     expect(good.draft.diagnoses.find((d) => d.name === "CAD").status).toBe("Absent");
     expect(good.draft.tests).toHaveLength(5);
+    expect(good.draft.advice).toContain("1000 KCAL");
+    expect(good.draft.advice).not.toContain(CONSULTANTS.beant.name);
     expect(good.draft.follow_up_date).toBe("2026-06-13");
     expect(good.unclear.join(" ")).toContain("Retinopathy has no + or −");
     expect(good.unclear.join(" ")).toContain("several readings (140, 135, 151)");

@@ -168,7 +168,9 @@ export async function reassignConsultantIn(client, visitId, doctorId, ctx) {
   }
   await routeToConsultantIn(client, visit.id, { actorId: ctx?.actorId ?? null });
   const billing =
-    fromId && fromId !== to.id ? await consultantChangedIn(client, visit.id, to.id, ctx) : null;
+    fromId && fromId !== to.id && !ctx?.feesOnBill
+      ? await consultantChangedIn(client, visit.id, to.id, ctx)
+      : null;
   return { visitId: visit.id, fromDoctorId: fromId, doctorId: to.id, billing };
 }
 
