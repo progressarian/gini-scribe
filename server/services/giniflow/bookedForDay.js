@@ -26,7 +26,7 @@ export async function getBookedWithoutVisit(day, db = pool) {
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
         WHERE (a.appointment_date = $1::date OR a.preferred_date = $1::date)
-          AND $1::date > ${IST_TODAY}
+          AND $1::date >= ${IST_TODAY}
           AND NOT ${cancelledBooking("a")}
           AND NOT COALESCE(p.is_blocked, FALSE)
           AND ((a.appointment_date = $1::date AND COALESCE(a.status, '') <> 'no_show'

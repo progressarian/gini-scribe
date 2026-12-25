@@ -35,7 +35,7 @@ export async function readPastedVisit(text, db = pool) {
     resolveDoctorIdByName(header.doctor_name, db),
     readPrescriptionNotes(note, header.visit_date),
   ]);
-  const contents = parsed ?? parseNote(note, header.visit_date);
+  const contents = parsed ?? parseNote(note, header.visit_date, header.doctor_name);
   return {
     header,
     note,

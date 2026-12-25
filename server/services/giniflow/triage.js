@@ -8,6 +8,7 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { callLabel } from "../../../shared/callStatuses.js";
 import { syncAppointmentsToFlow } from "./appointmentSync.js";
+import { prepareVisits } from "./confirmedBookings.js";
 import { classifyMarker, MARKER_LABEL } from "./consultBrief.js";
 import { BIO_TARGET, STABILITY } from "../analytics/biomarkerTargets.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
@@ -480,6 +481,7 @@ export async function getTriageDay(
 ) {
   let ensured = null;
   if (ensure) {
+    await prepareVisits(visitDate, { db });
     ensured = await syncAppointmentsToFlow({ date: visitDate, db });
     await autoCategoriseDay(visitDate, { db });
   }

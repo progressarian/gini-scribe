@@ -54,7 +54,10 @@ async function changeLines(billId, ctx, db, change) {
     const picked = (await consultantFromLines(client, billId, ctx)) ?? changed;
     if (!picked.visit_id || picked.editing || !picked.consultant || picked.consultant.tests_only)
       return { ...changed, ...picked };
-    const visit = await visitFollowsBill(client, picked.visit_id, picked.consultant.id, ctx);
+    const visit = await visitFollowsBill(client, picked.visit_id, picked.consultant.id, {
+      ...ctx,
+      feesOnBill: true,
+    });
     const both = await visitSeesBoth(client, picked, ctx);
     return { ...changed, ...picked, ...visit, visit_both: both };
   }, db);
@@ -118,9 +121,10 @@ export async function saveBillEdit(billId, input, ctx, db = pool) {
       ctx,
       client,
     );
+    const feesOnBill = (await consultantsOnBill(client, billId)).length > 1;
     const visit =
       consultantId && saved.visit_id
-        ? await visitFollowsBill(client, saved.visit_id, consultantId, ctx)
+        ? await visitFollowsBill(client, saved.visit_id, consultantId, { ...ctx, feesOnBill })
         : STAYS;
     const both = saved.visit_id ? await visitSeesBoth(client, saved, ctx) : false;
     return { ...saved, ...visit, visit_both: both };

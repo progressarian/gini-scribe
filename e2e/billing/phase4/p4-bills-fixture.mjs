@@ -241,8 +241,8 @@ async function build(tag, { visitType = "New Patient" } = {}) {
   ids.appointment = (
     await one(
       `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date, visit_type,
-                                 doctor_id, doctor_name)
-       VALUES ($1, $2, $3, $4::date, $5, $6, $7) RETURNING id`,
+                                 doctor_id, doctor_name, time_slot, booking_status)
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7, '10 AM to 11 AM', 'booked') RETURNING id`,
       [
         ids.patient,
         `P4 Patient ${tag}`,
@@ -303,8 +303,8 @@ export async function extraVisit(
     ? (
         await one(
           `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date,
-                                     visit_type, doctor_id)
-           VALUES ($1, $2, $3, $4::date, $5, $6) RETURNING id`,
+                                     visit_type, doctor_id, time_slot, booking_status)
+           VALUES ($1, $2, $3, $4::date, $5, $6, '10 AM to 11 AM', 'booked') RETURNING id`,
           [patient, name, fileNo, ids.day, visitType, doctorId],
         )
       ).id

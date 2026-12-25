@@ -158,8 +158,79 @@
     min-height: 44px;
   }
 }
-.consent-dialog {
-  max-height: 62vh;
-  overflow-y: auto;
-  padding: 2px;
+.patient-dialog .consent {
+  gap: 0;
+}
+.patient-dialog .consent > * {
+  padding: 16px 0;
+}
+.patient-dialog .consent > * + * {
+  border-top: 1px solid var(--pd-line);
+}
+.patient-dialog .consent > .consent__intro {
+  padding-bottom: 12px;
+  font-size: 13px;
+  color: var(--pd-ink-2);
+}
+.patient-dialog .consent > .consent__languages {
+  gap: 4px;
+  width: fit-content;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+.patient-dialog .consent > .consent__languages + * {
+  padding-top: 0;
+  border-top: 0;
+}
+.patient-dialog .consent > :last-child {
+  padding-bottom: 0;
+}
+.patient-dialog .consent__intro a {
+  color: var(--pd-accent);
+}
+.patient-dialog .consent__language {
+  border-color: transparent;
+  background: transparent;
+  color: var(--pd-ink-2);
+}
+.patient-dialog .consent__language[aria-pressed="true"] {
+  background: #fff;
+  color: var(--pd-accent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+.patient-dialog .consent__language:focus-visible,
+.patient-dialog .consent__input:focus-visible {
+  outline-color: var(--pd-accent);
+}
+.patient-dialog .consent .optc__legend {
+  margin-bottom: 4px;
+  font-size: 14px;
+  color: var(--pd-ink);
+}
+.patient-dialog .consent .optc__hint {
+  line-height: 1.5;
+  color: var(--pd-muted);
+}
+.patient-dialog .consent .optc__options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.patient-dialog .consent .optc__option input {
+  margin: 0;
+}
+.patient-dialog .consent__guardian label {
+  font-weight: 600;
+  color: var(--pd-ink-2);
+}
+.patient-dialog .consent__input {
+  min-height: 40px;
+  border-color: var(--pd-field);
+  border-radius: 8px;
+}
+.patient-dialog .consent > .consent__guardian {
+  padding-top: 0;
+  border-top: 0;
 }

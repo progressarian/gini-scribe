@@ -1,5 +1,6 @@
 import { useState } from "react";
-import ConfirmModal from "../ui/ConfirmModal.jsx";
+import { ShieldCheck } from "lucide-react";
+import PatientDialogShell, { PatientDialogLayer } from "../flow/PatientDialogShell.jsx";
 import ConsentFields from "./ConsentFields.jsx";
 import { useSaveConsents } from "../../queries/hooks/usePatientConsents.js";
 import { consentProblems } from "../../../shared/privacyConsent.js";
@@ -29,34 +30,57 @@ export default function ConsentDialog({
     onClose();
   };
 
+  const saveError = save.isError
+    ? save.error?.response?.data?.error || "Could not save the answers. Try again."
+    : null;
+
   return (
-    <ConfirmModal
-      open
-      width={560}
-      variant="primary"
-      title={`Privacy consent: ${[name, fileNo].filter(Boolean).join(" · ")}`}
-      message={
-        <div className="consent-dialog">
-          <ConsentFields
-            value={answers}
-            onChange={(next) => {
-              setAnswers(next);
-              setErrors({});
-            }}
-            errors={errors}
-            disabled={save.isPending}
-          />
-        </div>
-      }
-      confirmLabel={save.isPending ? "Saving…" : "Save answers"}
-      busy={save.isPending}
-      error={
-        save.isError
-          ? save.error?.response?.data?.error || "Could not save the answers. Try again."
-          : null
-      }
-      onConfirm={submit}
-      onCancel={onClose}
-    />
+    <PatientDialogLayer>
+      <PatientDialogShell
+        title="Privacy consent"
+        subtitle={[name, fileNo && `File ${fileNo}`].filter(Boolean).join(" · ")}
+        icon={ShieldCheck}
+        onClose={onClose}
+        busy={save.isPending}
+        onSubmit={submit}
+        footer={
+          <>
+            <span className="patient-dialog__required-note">
+              <span aria-hidden="true">*</span> Required
+            </span>
+            <button
+              type="button"
+              className="patient-dialog__btn patient-dialog__btn--ghost"
+              onClick={onClose}
+              disabled={save.isPending}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="patient-dialog__btn patient-dialog__btn--primary"
+              disabled={save.isPending}
+            >
+              {save.isPending ? "Saving…" : "Save answers"}
+            </button>
+          </>
+        }
+      >
+        <ConsentFields
+          value={answers}
+          onChange={(next) => {
+            setAnswers(next);
+            setErrors({});
+          }}
+          errors={errors}
+          disabled={save.isPending}
+        />
+        {saveError && (
+          <p className="patient-dialog__notice patient-dialog__notice--error" role="alert">
+            {saveError}
+          </p>
+        )}
+      </PatientDialogShell>
+    </PatientDialogLayer>
   );
 }

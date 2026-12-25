@@ -302,6 +302,10 @@ test.describe.serial("E7 change the consultant on a final bill", () => {
     expect(await doctorOf(visit)).toBe(OTHER.id);
     const saved = await saveBillEdit(bill.id, { version: added.version, reason }, desk, db);
     expect(saved).toMatchObject({ visit_both: true, consultant: { id: CHIEF.id } });
+    expect(feeDoctors(saved).sort()).toEqual([CHIEF.id, OTHER.id].sort());
+    expect(
+      (await query(`SELECT id FROM consultant_changes WHERE visit_id = $1`, [visit])).rows,
+    ).toEqual([]);
     expect(await journeyOf(visit)).toEqual({ choice: "both", second: OTHER.id });
   });
 

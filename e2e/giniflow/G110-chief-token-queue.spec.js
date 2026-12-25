@@ -286,8 +286,8 @@ test.describe.serial("G110 Chief Endocrinologist token queue", () => {
     const appointment = (
       await one(
         `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date, visit_type,
-                                   doctor_name, time_slot)
-         VALUES ($1, $2, $3, $4::date, 'Follow Up', $5, '10:30') RETURNING id`,
+                                   doctor_name, time_slot, booking_status)
+         VALUES ($1, $2, $3, $4::date, 'Follow Up', $5, '10:30', 'booked') RETURNING id`,
         [patient, name, fileNo, later, CONSULTANTS.banshali.name],
       )
     ).id;

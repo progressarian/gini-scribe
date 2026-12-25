@@ -1,23 +1,23 @@
-import { Ban, Hospital, Hourglass, Layers } from "lucide-react";
+import { Ban, CircleCheckBig, Hospital, Hourglass, Layers } from "lucide-react";
 import { Tile } from "../lab/LabStageTiles";
 
 export const ARRIVAL_SECTION = {
   all: "all",
   expected: "expected",
   floor: "floor",
+  done: "done",
   notComing: "notComing",
 };
 
 export const ARRIVAL_SECTION_ICONS = {
   [ARRIVAL_SECTION.expected]: Hourglass,
   [ARRIVAL_SECTION.floor]: Hospital,
+  [ARRIVAL_SECTION.done]: CircleCheckBig,
   [ARRIVAL_SECTION.notComing]: Ban,
 };
 
-const joined = (parts) => parts.filter(Boolean).join(" · ");
-
 export default function ArrivalTiles({ ready, loading, counts, section, onSection }) {
-  const here = counts.onFloorHere ?? counts.onFloor;
+  const left = counts.onFloorLeft ?? 0;
   const tiles = [
     {
       key: ARRIVAL_SECTION.all,
@@ -35,12 +35,14 @@ export default function ArrivalTiles({ ready, loading, counts, section, onSectio
     {
       key: ARRIVAL_SECTION.floor,
       label: "On the floor",
-      sub:
-        joined([
-          counts.onFloorAway > 0 && `${counts.onFloorAway} on break`,
-          counts.onFloorLeft > 0 && `${counts.onFloorLeft} left today`,
-        ]) || "in the building",
-      value: here,
+      sub: counts.onFloorAway > 0 ? `${counts.onFloorAway} on break` : "in the hospital now",
+      value: counts.onFloor - left,
+    },
+    {
+      key: ARRIVAL_SECTION.done,
+      label: "Done",
+      sub: "visit finished today",
+      value: left,
     },
     {
       key: ARRIVAL_SECTION.notComing,

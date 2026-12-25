@@ -138,7 +138,7 @@ test("the patient page shows, records and withdraws consent", async ({ page }) =
 
 test("reception can ask an arriving patient who was never asked", async ({ page }) => {
   const patient = await buildPatient();
-  await visitFor(patient.id, "booked");
+  await visitFor(patient.id, "checked_in");
   await loginAs(page, "reception");
   const row = page.locator(".ar-row", { hasText: patient.name });
   await gotoReady(page, "/giniflow/station/reception", () => row);
@@ -146,6 +146,10 @@ test("reception can ask an arriving patient who was never asked", async ({ page 
   const dialog = page.getByRole("dialog");
   for (const radio of await dialog.getByLabel("Declined").all()) await radio.check();
   await page.screenshot({ path: "e2e/.artifacts/consent-dialog.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog.getByRole("button", { name: "Save answers" })).toBeInViewport();
+  await page.screenshot({ path: "e2e/.artifacts/consent-dialog-phone.png" });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await dialog.getByRole("button", { name: "Save answers" }).click();
   await expect(row.getByRole("button", { name: "Consent not recorded" })).toHaveCount(0);
 });

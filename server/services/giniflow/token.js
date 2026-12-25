@@ -8,6 +8,7 @@ import {
 } from "../../../shared/giniflowTokens.js";
 import { IST_TODAY } from "./statusEngine.js";
 import { syncAppointmentsToFlow } from "./appointmentSync.js";
+import { prepareVisits } from "./confirmedBookings.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import {
   PATIENT_SEARCH_SQL,
@@ -102,10 +103,11 @@ const tokenCounts = (rows) => {
   return new Set([...counts].filter(([, n]) => n > 1).map(([token]) => token));
 };
 
-async function ensureDay(date, db) {
+async function ensureDay(date, doctorIds, db) {
   const { rows } = await db.query(`SELECT $1::date >= ${IST_TODAY} AS upcoming`, [date]);
   if (!rows[0]?.upcoming) return;
   try {
+    await prepareVisits(date, { doctorIds, db });
     await syncAppointmentsToFlow({ date, db });
   } catch (e) {
     console.error("[giniflow] token queue day sync failed:", e.message);
@@ -117,7 +119,8 @@ export async function listTokenQueue(
   db = pool,
 ) {
   const { rows: consultants } = await db.query(TOKEN_CONSULTANTS_SQL);
-  if (consultants.length) await ensureDay(date, db);
+  const queueDoctors = consultants.map((d) => d.id);
+  if (consultants.length) await ensureDay(date, queueDoctors, db);
   const { term, digits } = patientSearchParams(q);
   const { rows } = await db.query(TOKEN_QUEUE_SQL, [
     date,

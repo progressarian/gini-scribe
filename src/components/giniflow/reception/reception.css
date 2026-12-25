@@ -6,6 +6,10 @@
   --tone: var(--amb);
   --tone-l: var(--amb-l);
 }
+.rec-room [data-tone="done"] {
+  --tone: var(--blu);
+  --tone-l: var(--blu-l);
+}
 .rec-room [data-tone="floor"] {
   --tone: var(--grn);
   --tone-l: var(--grn-l);

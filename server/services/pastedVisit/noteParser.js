@@ -258,7 +258,13 @@ function readMeasurements(lines) {
   return { vitals: [...vitals.values()], labs: [...labs.values()], unclear };
 }
 
-export function parseNote(note, visitDate) {
+const plainName = (text) =>
+  String(text ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+export function parseNote(note, visitDate, doctorName) {
+  const signature = plainName(doctorName);
   const sections = { diagnosis: [], previous: [], treatment: [], advice: [] };
   const measured = [];
   let section = null;
@@ -267,7 +273,7 @@ export function parseNote(note, visitDate) {
 
   for (const raw of note.split("\n")) {
     const line = raw.trim();
-    if (!line || NOISE_RE.test(line)) continue;
+    if (!line || NOISE_RE.test(line) || (signature && plainName(line) === signature)) continue;
     const due = TESTS_DUE_RE.exec(line);
     if (due && !/\d{1,2}[/.-]\d{1,2}[/.-]\d{2}/.test(line)) {
       testsDue = due[1].replace(/[\s).]+$/, "");

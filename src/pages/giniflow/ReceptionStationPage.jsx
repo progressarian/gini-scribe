@@ -30,6 +30,7 @@ import {
   useArrivalAction,
   useWalkInSearch,
   useCheckInWalkIn,
+  useOpenExpected,
   useHealthrayBill,
   useArrivalBill,
   useCommitArrivalBill,
@@ -1327,7 +1328,7 @@ function ArrivedAfterBill({ ask, onArrive, onLater }) {
   );
 }
 
-function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
+function ExpectedRow({ arrival, onAct, onCheckIn, onHome, onBill, busy, bills }) {
   const [reason, setReason] = useState(null);
 
   if (reason !== null) {
@@ -1404,6 +1405,17 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, busy, bills }) {
         Cancel
       </button>
       <BillButton visitId={arrival.visitId} bills={bills} />
+      {!arrival.visitId && onBill && (
+        <button
+          type="button"
+          className="st-btn st-btn-ghost"
+          title="Open this patient's bill on the Bill tab"
+          disabled={busy}
+          onClick={() => onBill(arrival)}
+        >
+          Bill
+        </button>
+      )}
       <HomeSampleButton arrival={arrival} onHome={onHome} />
     </ArrivalCard>
   );
@@ -1554,6 +1566,8 @@ export function ArrivalsTab({
   isError,
   onRetry,
   onAct,
+  withVisit,
+  onBill,
   onCheckedIn,
   onFailed,
   onNote,
@@ -1572,6 +1586,7 @@ export function ArrivalsTab({
   const [filterKey, setFilterKey] = useState("all");
   const [section, setSection] = useState(ARRIVAL_SECTION.all);
   const [notComingOpen, setNotComingOpen] = useState(true);
+  const [doneOpen, setDoneOpen] = useState(true);
   const canBill = useCanBill();
   const bills = useBillStates(canBill);
   const everyone = [
@@ -1582,13 +1597,9 @@ export function ArrivalsTab({
   const filter = ARRIVAL_FILTERS.find((f) => f.key === filterKey) || ARRIVAL_FILTERS[0];
   const expected = (data?.expected || []).filter(filter.match);
   const onFloor = (data?.onFloor || []).filter(filter.match);
-  // The list holds everyone who is not expected and not a no-show, so it counts
-  // the patients who have already gone home alongside the ones standing in the
-  // building. One number for both read as 89 people on a floor holding 32.
-  const notFinished = onFloor.filter((a) => !FINISHED_STATUSES.includes(a.status));
-  const onBreak = notFinished.filter((a) => a.paused).length;
-  const stillHere = notFinished.length - onBreak;
-  const alreadyLeft = onFloor.length - notFinished.length;
+  const here = onFloor.filter((a) => !FINISHED_STATUSES.includes(a.status));
+  const done = onFloor.filter((a) => FINISHED_STATUSES.includes(a.status));
+  const onBreak = here.filter((a) => a.paused).length;
   const notComing = (data?.notComing || []).filter(filter.match);
   const searching = (data?.query || "").length >= 2;
   const toMarkArrived = everyone.filter((a) => a.awaitsAppointment).length;
@@ -1596,6 +1607,7 @@ export function ArrivalsTab({
   const shows = (key) => section === ARRIVAL_SECTION.all || section === key;
   const showsExpected = shows(ARRIVAL_SECTION.expected);
   const showsFloor = shows(ARRIVAL_SECTION.floor);
+  const showsDone = section === ARRIVAL_SECTION.done || (showsExpected && showsFloor);
   const showsNotComing =
     section === ARRIVAL_SECTION.notComing || (showsExpected && notComing.length > 0);
   const filtered = filterKey !== "all";
@@ -1605,8 +1617,157 @@ export function ArrivalsTab({
   const failed = isError && !data;
   const shownCount =
     (showsExpected ? expected.length : 0) +
-    (showsFloor ? onFloor.length : 0) +
+    (showsFloor ? here.length : 0) +
+    (showsDone ? done.length : 0) +
     (showsNotComing ? notComing.length : 0);
+  const floorRow = (a) => (
+    <ArrivalCard
+      key={a.visitId}
+      arrival={a}
+      note={
+        a.blockedReason && (
+          <>
+            <Ico as={Ban} size={12} /> {a.blockedReason}
+          </>
+        )
+      }
+      status={
+        <>
+          <span className="ar-where">{a.statusLabel}</span>
+          {/* Check-in is the last moment before an OPD fee is keyed into
+                  HealthRay, and the only point a walk-in passes at all — so the
+                  scheme is shown here whether or not anyone set it upstream. */}
+          {a.schemeCode && (
+            <span
+              className={`badge b-${categoryColor(a.schemeCode)}`}
+              title={
+                a.schemeOpdFee !== null
+                  ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. This fee is not applied automatically.`
+                  : `${categoryLabel(a.schemeCode)} — no OPD rate entered for this scheme yet`
+              }
+            >
+              {categoryLabel(a.schemeCode)}
+              {a.schemeOpdFee !== null ? ` · ₹${a.schemeOpdFee}` : ""}
+            </span>
+          )}
+
+          <span className="ar-since">
+            {a.paused
+              ? `${pauseReasonLabel(a.pausedReason) || "On break"} · on break since ${clock(a.pausedAt)}`
+              : `in since ${clock(a.checkedInAt)}`}
+          </span>
+        </>
+      }
+    >
+      {a.orderedServices && (
+        <button
+          type="button"
+          className="badge b-tl ar-procs"
+          title="Procedures priced for this patient"
+          onClick={() => setProceduresFor(a)}
+        >
+          <Ico as={Bandage} size={12} /> {proceduresText(a.orderedServices)}
+        </button>
+      )}
+      {/* Where they are in their OWN journey, which the columns cannot
+                  show: a patient with an ECG and an X-Ray still to do reads the
+                  same as one who is nearly finished. */}
+      {/* Shown whether or not a journey exists yet: most patients are
+                  checked in by the HealthRay sync and have none, and opening
+                  this is what gives them one. A button that appeared only for
+                  patients who already had a plan could never seed the ones who
+                  did not. */}
+      <button
+        type="button"
+        className="ar-journey"
+        title="Their stops — and tick the ones the board cannot see"
+        onClick={() => setJourneyFor(journeyFor?.visitId === a.visitId ? null : a)}
+      >
+        {a.journey
+          ? `${a.journey.done}/${a.journey.total}${
+              a.journey.next ? ` · next: ${a.journey.next}` : " · done"
+            }`
+          : "Journey"}
+      </button>
+      {/* The desk sees the patient leave and come back, so the desk is
+                  who can say the clocks stop. One control showing the action that
+                  applies — never both. */}
+      {a.awaitsAppointment && (
+        <button
+          type="button"
+          className="st-btn st-btn-grn"
+          disabled={busy}
+          title={`They came for tests and now have a consultation${
+            consultWaitingFor(a) ? ` (${consultWaitingFor(a)})` : ""
+          } — add it to their journey`}
+          onClick={() => setArriving(arrivingForConsult(a))}
+        >
+          <Ico as={Check} size={12} /> Arrived for appointment
+        </button>
+      )}
+      {a.canBecomeLabOnly && (
+        <button
+          type="button"
+          className="st-btn st-btn-ghost"
+          disabled={busy}
+          title="Checked in for a doctor by mistake — they are only here for lab tests"
+          onClick={() => setLabOnlyFor(a)}
+        >
+          <Ico as={FlaskConical} size={12} /> Change to lab only
+        </button>
+      )}
+      {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
+        <button
+          type="button"
+          className="st-btn st-btn-ghost"
+          title="A test was ordered after the patient left — reopen the visit for it"
+          onClick={() => setBackForTestsFor(a)}
+        >
+          Back for tests
+        </button>
+      )}
+      {!FINISHED_STATUSES.includes(a.status) && a.status !== "back_for_tests" && (
+        <button
+          type="button"
+          className={`st-btn ${a.paused ? "st-btn-grn" : "st-btn-ghost"}`}
+          disabled={breakBusy}
+          title={
+            a.paused && isSampleBreak(a.pausedReason) && hasNotStarted(a.status)
+              ? "Back from their break — they go to the vitals queue and their wait starts now"
+              : hasNotStarted(a.status)
+                ? a.paused
+                  ? "They are back — their wait starts again from zero, because nobody had seen them yet"
+                  : "They left before anyone saw them — stop their clock until they come back"
+                : a.paused
+                  ? "They are back — start the clocks again and leave the break out of their waiting time"
+                  : "They have stepped out — hold their clocks until they are back"
+          }
+          onClick={() => onPauseToggle(a)}
+        >
+          <Ico as={a.paused ? Play : hasNotStarted(a.status) ? Square : Pause} size={12} />{" "}
+          {a.paused && isSampleBreak(a.pausedReason)
+            ? "Back"
+            : hasNotStarted(a.status)
+              ? a.paused
+                ? "Restart"
+                : "Stop"
+              : a.paused
+                ? "Resume"
+                : "Pause"}
+        </button>
+      )}
+      <BillButton visitId={a.visitId} bills={bills} />
+      <PrintRxButton
+        visitId={a.visitId}
+        patientName={a.name}
+        className="st-btn st-btn-ghost"
+        onToast={onNote}
+      />
+      {!FINISHED_STATUSES.includes(a.status) && (
+        <HomeSampleButton arrival={a} onHome={setHomeFor} />
+      )}
+    </ArrivalCard>
+  );
   const hiddenMatches = searching ? everyone.length - shownCount : 0;
 
   return (
@@ -1731,11 +1892,12 @@ export function ArrivalsTab({
                   <ul className="pt-list">
                     {expected.map((a) => (
                       <ExpectedRow
-                        key={a.visitId}
+                        key={a.visitId || `booking-${a.appointmentId}`}
                         arrival={a}
                         onAct={onAct}
-                        onCheckIn={setArriving}
-                        onHome={setHomeFor}
+                        onCheckIn={(row) => withVisit(row, setArriving)}
+                        onHome={(row) => withVisit(row, setHomeFor)}
+                        onBill={canBill ? onBill : null}
                         busy={busy}
                         bills={bills}
                       />
@@ -1763,183 +1925,13 @@ export function ArrivalsTab({
                 icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.floor]}
                 tone={ARRIVAL_SECTION.floor}
                 title="On the floor"
-                count={onFloor.length}
-                detail={
-                  onFloor.length
-                    ? [
-                        `${stillHere} here`,
-                        onBreak > 0 && `${onBreak} on break`,
-                        alreadyLeft > 0 && `${alreadyLeft} left`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : null
-                }
+                count={here.length}
+                detail={onBreak > 0 ? `${onBreak} on break` : "in the hospital now"}
               >
                 {isLoading ? (
                   <LoadingRows label="Loading patients on the floor" rows={6} />
-                ) : onFloor.length ? (
-                  <ul className="pt-list">
-                    {onFloor.map((a) => (
-                      <ArrivalCard
-                        key={a.visitId}
-                        arrival={a}
-                        note={
-                          a.blockedReason && (
-                            <>
-                              <Ico as={Ban} size={12} /> {a.blockedReason}
-                            </>
-                          )
-                        }
-                        status={
-                          <>
-                            <span className="ar-where">{a.statusLabel}</span>
-                            {/* Check-in is the last moment before an OPD fee is keyed into
-                  HealthRay, and the only point a walk-in passes at all — so the
-                  scheme is shown here whether or not anyone set it upstream. */}
-                            {a.schemeCode && (
-                              <span
-                                className={`badge b-${categoryColor(a.schemeCode)}`}
-                                title={
-                                  a.schemeOpdFee !== null
-                                    ? `${categoryLabel(a.schemeCode)} — OPD ₹${a.schemeOpdFee}. This fee is not applied automatically.`
-                                    : `${categoryLabel(a.schemeCode)} — no OPD rate entered for this scheme yet`
-                                }
-                              >
-                                {categoryLabel(a.schemeCode)}
-                                {a.schemeOpdFee !== null ? ` · ₹${a.schemeOpdFee}` : ""}
-                              </span>
-                            )}
-
-                            <span className="ar-since">
-                              {a.paused
-                                ? `${pauseReasonLabel(a.pausedReason) || "On break"} · on break since ${clock(a.pausedAt)}`
-                                : `in since ${clock(a.checkedInAt)}`}
-                            </span>
-                          </>
-                        }
-                      >
-                        {a.orderedServices && (
-                          <button
-                            type="button"
-                            className="badge b-tl ar-procs"
-                            title="Procedures priced for this patient"
-                            onClick={() => setProceduresFor(a)}
-                          >
-                            <Ico as={Bandage} size={12} /> {proceduresText(a.orderedServices)}
-                          </button>
-                        )}
-                        {/* Where they are in their OWN journey, which the columns cannot
-                  show: a patient with an ECG and an X-Ray still to do reads the
-                  same as one who is nearly finished. */}
-                        {/* Shown whether or not a journey exists yet: most patients are
-                  checked in by the HealthRay sync and have none, and opening
-                  this is what gives them one. A button that appeared only for
-                  patients who already had a plan could never seed the ones who
-                  did not. */}
-                        <button
-                          type="button"
-                          className="ar-journey"
-                          title="Their stops — and tick the ones the board cannot see"
-                          onClick={() =>
-                            setJourneyFor(journeyFor?.visitId === a.visitId ? null : a)
-                          }
-                        >
-                          {a.journey
-                            ? `${a.journey.done}/${a.journey.total}${
-                                a.journey.next ? ` · next: ${a.journey.next}` : " · done"
-                              }`
-                            : "Journey"}
-                        </button>
-                        {/* The desk sees the patient leave and come back, so the desk is
-                  who can say the clocks stop. One control showing the action that
-                  applies — never both.
-
-                  This list holds the whole day, not only the people still in the
-                  building: on the floor reads "18 here · 61 left". A finished
-                  visit has no clock to hold, so it gets no control — the server
-                  refuses those with a 409 and a button that only ever errors is
-                  worse than no button. */}
-                        {a.awaitsAppointment && (
-                          <button
-                            type="button"
-                            className="st-btn st-btn-grn"
-                            disabled={busy}
-                            title={`They came for tests and now have a consultation${
-                              consultWaitingFor(a) ? ` (${consultWaitingFor(a)})` : ""
-                            } — add it to their journey`}
-                            onClick={() => setArriving(arrivingForConsult(a))}
-                          >
-                            <Ico as={Check} size={12} /> Arrived for appointment
-                          </button>
-                        )}
-                        {a.canBecomeLabOnly && (
-                          <button
-                            type="button"
-                            className="st-btn st-btn-ghost"
-                            disabled={busy}
-                            title="Checked in for a doctor by mistake — they are only here for lab tests"
-                            onClick={() => setLabOnlyFor(a)}
-                          >
-                            <Ico as={FlaskConical} size={12} /> Change to lab only
-                          </button>
-                        )}
-                        {FINISHED_STATUSES.includes(a.status) && !a.awaitsAppointment && (
-                          <button
-                            type="button"
-                            className="st-btn st-btn-ghost"
-                            title="A test was ordered after the patient left — reopen the visit for it"
-                            onClick={() => setBackForTestsFor(a)}
-                          >
-                            Back for tests
-                          </button>
-                        )}
-                        {!FINISHED_STATUSES.includes(a.status) && a.status !== "back_for_tests" && (
-                          <button
-                            type="button"
-                            className={`st-btn ${a.paused ? "st-btn-grn" : "st-btn-ghost"}`}
-                            disabled={breakBusy}
-                            title={
-                              a.paused && isSampleBreak(a.pausedReason) && hasNotStarted(a.status)
-                                ? "Back from their break — they go to the vitals queue and their wait starts now"
-                                : hasNotStarted(a.status)
-                                  ? a.paused
-                                    ? "They are back — their wait starts again from zero, because nobody had seen them yet"
-                                    : "They left before anyone saw them — stop their clock until they come back"
-                                  : a.paused
-                                    ? "They are back — start the clocks again and leave the break out of their waiting time"
-                                    : "They have stepped out — hold their clocks until they are back"
-                            }
-                            onClick={() => onPauseToggle(a)}
-                          >
-                            <Ico
-                              as={a.paused ? Play : hasNotStarted(a.status) ? Square : Pause}
-                              size={12}
-                            />{" "}
-                            {a.paused && isSampleBreak(a.pausedReason)
-                              ? "Back"
-                              : hasNotStarted(a.status)
-                                ? a.paused
-                                  ? "Restart"
-                                  : "Stop"
-                                : a.paused
-                                  ? "Resume"
-                                  : "Pause"}
-                          </button>
-                        )}
-                        <BillButton visitId={a.visitId} bills={bills} />
-                        <PrintRxButton
-                          visitId={a.visitId}
-                          patientName={a.name}
-                          className="st-btn st-btn-ghost"
-                          onToast={onNote}
-                        />
-                        {!FINISHED_STATUSES.includes(a.status) && (
-                          <HomeSampleButton arrival={a} onHome={setHomeFor} />
-                        )}
-                      </ArrivalCard>
-                    ))}
-                  </ul>
+                ) : here.length ? (
+                  <ul className="pt-list">{here.map(floorRow)}</ul>
                 ) : (
                   <LabEmpty
                     icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.floor]}
@@ -1948,7 +1940,7 @@ export function ArrivalsTab({
                         ? "Nobody on the floor matches that search."
                         : filtered
                           ? `No ${filter.label} patients on the floor.`
-                          : "Nobody in the building yet."
+                          : "Nobody in the hospital right now."
                     }
                     action={clearFilter}
                   />
@@ -1956,6 +1948,34 @@ export function ArrivalsTab({
               </LabSection>
             )}
           </div>
+        )}
+
+        {!failed && !isLoading && showsDone && (
+          <LabSection
+            icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.done]}
+            tone={ARRIVAL_SECTION.done}
+            title="Done"
+            detail="visit finished today"
+            count={done.length}
+            open={doneOpen || !done.length}
+            onToggle={done.length ? () => setDoneOpen((open) => !open) : null}
+          >
+            {done.length ? (
+              <ul className="pt-list">{done.map(floorRow)}</ul>
+            ) : (
+              <LabEmpty
+                icon={ARRIVAL_SECTION_ICONS[ARRIVAL_SECTION.done]}
+                title={
+                  searching
+                    ? "No finished patient matches that search."
+                    : filtered
+                      ? `No ${filter.label} patients have finished.`
+                      : "No patient has finished yet today."
+                }
+                action={clearFilter}
+              />
+            )}
+          </LabSection>
         )}
 
         {!failed && !isLoading && showsNotComing && (
@@ -2199,6 +2219,7 @@ export default function ReceptionStationPage() {
         );
   };
   const arrivalAction = useArrivalAction();
+  const openExpected = useOpenExpected();
 
   const counts = arrivals?.counts || { expected: 0 };
 
@@ -2227,7 +2248,18 @@ export default function ReceptionStationPage() {
     undo: (name) => `${name} is back on the expected list`,
   };
 
-  const onAct = (arrival, action, reason) =>
+  const withVisit = (arrival, next) =>
+    arrival.visitId
+      ? next(arrival)
+      : openExpected.mutate(arrival.appointmentId, {
+          onSuccess: next,
+          onError: (e) => failed(e, "Could not open this booking — nothing was changed"),
+        });
+
+  const onAct = (row, action, reason) =>
+    withVisit(row, (arrival) => actOn(arrival, action, reason));
+
+  const actOn = (arrival, action, reason) =>
     arrivalAction.mutate(
       { visitId: arrival.visitId, action, reason },
       {
@@ -2357,9 +2389,13 @@ export default function ReceptionStationPage() {
                   isError={arrivalsFailed}
                   onRetry={() => refetchArrivals()}
                   onAct={onAct}
+                  withVisit={withVisit}
+                  onBill={(row) =>
+                    withVisit(row, (arrival) => desk.openBill({ visit: arrival.visitId }))
+                  }
                   onPauseToggle={onPauseToggle}
                   breakBusy={pauseVisit.isPending || resumeVisit.isPending}
-                  busy={arrivalAction.isPending}
+                  busy={arrivalAction.isPending || openExpected.isPending}
                 />
               )}
             </div>
