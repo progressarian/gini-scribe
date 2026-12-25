@@ -105,11 +105,27 @@ export default function DoctorStationPage() {
     if (visitId !== activeId) leaveConsult(() => navigate(`/giniflow/station/doctor/${visitId}`));
   };
 
+  const claimed = useRef(new Set());
+  useEffect(() => {
+    if (!activeId || !data || claimed.current.has(activeId) || startConsult.isPending) return;
+    const holds = (list) => (list || []).some((card) => card.visitId === activeId);
+    if (!Object.values(data.groups).some(holds)) return;
+    claimed.current.add(activeId);
+    if (!holds(data.groups.resultsReady)) return;
+    startConsult.mutate(activeId, {
+      onError: (e) =>
+        showToast(e?.response?.data?.error || "Could not start — nothing was changed"),
+    });
+  }, [activeId, data, startConsult.isPending]);
+
   const startAndOpen = (card) => {
     const href = `/giniflow/station/doctor/${card.visitId}`;
     if (startConsult.isPending) return;
     startConsult.mutate(card.visitId, {
-      onSuccess: () => navigate(href),
+      onSuccess: () => {
+        claimed.current.add(card.visitId);
+        navigate(href);
+      },
       onError: (e) =>
         showToast(e?.response?.data?.error || "Could not start — nothing was changed"),
     });

@@ -97,22 +97,50 @@ test.describe.serial("P5-12 reports routes and page", () => {
       await gotoReady(page, "/", () => page.locator(".tabs"));
       await page
         .locator(".tabs")
-        .getByRole("link", { name: new RegExp(NAV) })
+        .getByRole("button", { name: /Billing/ })
         .click();
+      await page.getByRole("menuitem", { name: new RegExp(NAV) }).click();
       await expect(page).toHaveURL(/\/billing\/reports/);
       const tabs = page.getByRole("tablist", { name: "Billing reports" }).getByRole("tab");
       await expect(tabs).toHaveText(reports.REPORT_KEYS.map((key) => reports.REPORTS[key].title));
       await expect(page.getByRole("button", { name: "Download Excel" })).toBeEnabled();
       await page.getByRole("tab", { name: "Collections" }).click();
       await expect(page).toHaveURL(/report=collections/);
-      await expect(page.getByLabel("Group", { exact: true })).toHaveCount(0);
-      await page.getByLabel("From", { exact: true }).fill(ids.privateDay);
-      await page.getByLabel("To", { exact: true }).fill(ids.privateDay);
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      await expect(page.getByRole("button", { name: "Category All categories" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Group All groups" })).toHaveCount(0);
+      await gotoReady(
+        page,
+        `/billing/reports?report=collections&range=custom&from=${ids.privateDay}&to=${ids.privateDay}`,
+        () => page.getByRole("tablist", { name: "Billing reports" }),
+      );
       const modes = page.getByRole("table", { name: "By payment mode" });
       await expect(modes.getByRole("row", { name: /^UPI/ })).toContainText("₹300");
+      await expect(page.getByRole("table", { name: "By user" })).toBeVisible();
+      await expect(page.getByRole("table", { name: "By day" })).toBeVisible();
+      await expect(page.getByRole("table", { name: "By shift" })).toHaveCount(0);
       await page.getByRole("tab", { name: "Revenue by service" }).click();
-      await expect(page.getByLabel("Group", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("By", { exact: true })).toBeVisible();
+      const totals = page.getByRole("group", { name: "Totals for this report" });
+      await expect(totals).toContainText("Billed");
+      const items = page.getByRole("table", { name: "Group › subgroup › item" });
+      const bodyRows = items.locator("tbody tr");
+      const allRows = await bodyRows.count();
+      const group = items.getByRole("button", { name: `P4 Group ${tag}` });
+      const subgroup = items.getByRole("button", { name: `P4 Subgroup ${tag}` });
+      await subgroup.click();
+      await expect(subgroup).toHaveAttribute("aria-expanded", "false");
+      await expect(bodyRows).toHaveCount(2);
+      await group.click();
+      await expect(bodyRows).toHaveCount(1);
+      await group.click();
+      await expect(bodyRows).toHaveCount(2);
+      await page.getByRole("button", { name: "Collapse all" }).click();
+      await expect(bodyRows).toHaveCount(1);
+      await page.getByRole("button", { name: "Expand all" }).click();
+      await expect(bodyRows).toHaveCount(allRows);
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      await expect(page.getByRole("button", { name: "Group All groups" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "By Whole range" })).toBeVisible();
     });
   }
 

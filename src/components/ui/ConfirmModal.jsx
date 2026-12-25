@@ -35,6 +35,7 @@ export default function ConfirmModal({
   secondaryDisabled = false,
   focusConfirm = false,
   width = 420,
+  icon: Icon,
 }) {
   const pressedBackdrop = useRef(false);
   useEffect(() => {
@@ -88,8 +89,35 @@ export default function ConfirmModal({
           fontFamily: "inherit",
         }}
       >
-        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 10, color: "#0f172a" }}>
-          {title}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            fontSize: 16,
+            fontWeight: 700,
+            marginBottom: Icon ? 14 : 10,
+            color: "#0f172a",
+          }}
+        >
+          {Icon ? (
+            <span
+              aria-hidden="true"
+              style={{
+                display: "grid",
+                placeItems: "center",
+                flex: "none",
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                color: confirmBg,
+                background: `color-mix(in srgb, ${confirmBg} 10%, white)`,
+              }}
+            >
+              <Icon size={18} />
+            </span>
+          ) : null}
+          <div style={{ minWidth: 0 }}>{title}</div>
         </div>
         {message && (
           <div

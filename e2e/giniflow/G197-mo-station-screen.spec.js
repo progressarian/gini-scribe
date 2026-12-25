@@ -48,10 +48,10 @@ test.describe.serial("G197 MO station screen", () => {
     await tearDown(ids);
   });
 
-  test("tiles filter the list and early patients cannot be opened", async ({ page }, info) => {
+  test("tiles filter the list and early patients can be opened", async ({ page }, info) => {
     await openPage(page);
     await page.screenshot({ path: info.outputPath("list.png") });
-    await expect(list(page).getByRole("button", { name: nameOf("MoEarly") })).toBeDisabled();
+    await expect(row(page, "MoEarly")).toHaveAttribute("href", /visit=/);
     await tile(page, /In pipeline/).click();
     await expect(tile(page, /In pipeline/)).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, "MoReady")).toHaveCount(0);

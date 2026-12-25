@@ -29,6 +29,7 @@ import {
 } from "../services/medication/normalize.js";
 import { markMedicationVisitStatus } from "../services/medication/visitStatus.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 import { opdRowIsMine, opdScope, scopeParams } from "../services/patientScope.js";
 
 // Blocked patients are hidden from working lists — nobody should be calling,
@@ -63,6 +64,7 @@ const router = Router();
 
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
+router.param("id", recordIdGuard);
 router.param("id", blockWriteGuard);
 
 // ── Lab test mapping: OPD biomarker keys → lab_results fields ────────────────

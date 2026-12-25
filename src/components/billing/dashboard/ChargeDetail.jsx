@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { ListTree, X } from "lucide-react";
 import Shimmer from "../../Shimmer";
 import { useChargeDetail } from "../../../queries/hooks/useBillingDashboard";
 import { errorOf } from "../format";
+import CardIcon from "./CardIcon";
 import { bucketLabel, count, money, PERIOD_LABELS } from "./dashboardText";
 
 function Crumbs({ detail, onOpen, onClose }) {
@@ -154,6 +155,7 @@ export default function ChargeDetail({ filters, period, group, subgroup, onOpen,
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-charge-detail">
       <div className="fset__cardhead">
+        <CardIcon icon={ListTree} tone="received" />
         <h2 id="bdash-charge-detail" className="flow-sec-title" ref={heading}>
           Charges detail
         </h2>

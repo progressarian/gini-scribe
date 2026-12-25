@@ -1,209 +1,56 @@
 import { useEffect, useId, useState } from "react";
-import {
-  APPOINTMENT_STATUS_LABELS,
-  MEMBERSHIP_APPOINTMENT_FILTERS,
-  MEMBERSHIP_CARD_STATUSES,
-  MEMBERSHIP_SORTS,
-} from "../../../shared/billingVocab";
+import { CircleSlash, IdCard, Plus, SearchX, UserCheck, Users } from "lucide-react";
+import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
+import { MEMBERSHIP_CARD_STATUSES, MEMBERSHIP_SORTS } from "../../../shared/billingVocab";
 import { useMembershipRegister } from "../../queries/hooks/useBilling";
 import useAuthStore from "../../stores/authStore";
-import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
-import { requestErrorOf } from "../../components/billing/format";
-import { fmtDate } from "../../utils/helpers";
-import FilterPopover from "../../components/billing/FilterPopover";
-import { Choice } from "../../components/billing/ReportFields";
-import { CardDetail, StatusBadge } from "../../components/billing/counter/MembershipsPanel";
 import MembershipCardAdd from "../../components/billing/counter/MembershipCardAdd";
+import { CardDetail } from "../../components/billing/counter/MembershipsPanel";
+import MembershipFilters from "../../components/billing/memberships/MembershipFilters";
+import MembershipTable from "../../components/billing/memberships/MembershipTable";
+import MembershipTiles from "../../components/billing/memberships/MembershipTiles";
+import ListPager from "../../components/billing/reportView/ListPager";
+import LoadFailed from "../../components/billing/reportView/LoadFailed";
+import Ico from "../../components/giniflow/Ico";
+import LoadingRows from "../../components/giniflow/LoadingRows";
+import StationBar from "../../components/giniflow/StationBar";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import LabViewTabs from "../../components/giniflow/lab/LabViewTabs";
+import SearchBox from "../../components/ui/SearchBox";
 import "../../styles/flow.css";
 import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "../flow/FlowSettings.css";
 import "./billing.css";
 import "./billingUi.css";
-import "./billingReports.css";
-import "./cghsRegister.css";
 import "./billingCounter.css";
-import "./membershipRegister.css";
+import "../../components/billing/reportView/reports.css";
+import "../../components/billing/reportView/listTable.css";
+import "../../components/billing/memberships/memberships.css";
 
 const NO_FILTERS = { q: "", status: "", appointments: "", sort: MEMBERSHIP_SORTS[0].key };
-const SHOWN_APPOINTMENTS = 3;
+const CURRENT = "current";
+const SEARCH_MAX = 60;
+const STATUS_ICONS = { active: UserCheck, exhausted: IdCard, cancelled: CircleSlash };
+const STATUS_TABS = [
+  { key: CURRENT, label: "Active and used up", icon: Users },
+  ...MEMBERSHIP_CARD_STATUSES.map((status) => ({ ...status, icon: STATUS_ICONS[status.key] })),
+];
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-
-const appointmentText = (appt) =>
-  [
-    fmtDate(appt.date),
-    appt.time,
-    appt.doctor,
-    appt.visit_type,
-    APPOINTMENT_STATUS_LABELS[appt.status] ?? appt.status,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-function Filters({ filters, onChange }) {
-  const id = useId();
-  const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value });
-  const select = (key, label, choices, blankLabel) => (
-    <Choice
-      label={label}
-      value={filters[key]}
-      onChange={(value) => onChange({ ...filters, [key]: value })}
-      anyLabel={blankLabel}
-      options={choices.map((choice) => ({ value: choice.key, label: choice.label }))}
-    />
-  );
-  const active = ["status", "appointments"].filter((key) => filters[key]).length;
-  const cleared = !active && !filters.q && filters.sort === NO_FILTERS.sort;
+function MembershipShell({ sub, tools, children }) {
   return (
-    <div className="reg-bar" role="search" aria-label="Membership filters">
-      <label className="cghs-sr" htmlFor={`${id}-q`}>
-        Search
-      </label>
-      <input
-        id={`${id}-q`}
-        type="search"
-        className="jb-assign dues-search"
-        value={filters.q}
-        onChange={set("q")}
-        placeholder="Search name, UHID, phone or card no"
-        maxLength={60}
+    <div className="gf lab-room brpt blist mreg">
+      <StationBar
+        icon={<Ico as={IdCard} size={16} />}
+        title="Memberships"
+        sub={sub}
+        showStations={false}
+        tools={tools}
       />
-      <FilterPopover active={active} cleared={cleared} onClear={() => onChange(NO_FILTERS)}>
-        {select("status", "Card status", MEMBERSHIP_CARD_STATUSES, "Active and used up")}
-        {select("appointments", "Appointments", MEMBERSHIP_APPOINTMENT_FILTERS, "All")}
-        {select("sort", "Sort", MEMBERSHIP_SORTS)}
-      </FilterPopover>
+      <div className="scroll">
+        <div className="inner">{children}</div>
+      </div>
     </div>
-  );
-}
-
-function PendingAppointments({ row }) {
-  if (!row.appointments.length) return <span className="flow-muted">None booked</span>;
-  const shown = row.appointments.slice(0, SHOWN_APPOINTMENTS);
-  const rest = row.appointments.slice(SHOWN_APPOINTMENTS);
-  return (
-    <>
-      <strong>{plural(row.pending_count, "pending", "pending")}</strong>
-      <ul className="mreg-appts">
-        {shown.map((appt) => (
-          <li key={appt.id}>{appointmentText(appt)}</li>
-        ))}
-      </ul>
-      {rest.length ? (
-        <details className="mreg-more">
-          <summary>{plural(rest.length, "more appointment", "more appointments")}</summary>
-          <ul className="mreg-appts">
-            {rest.map((appt) => (
-              <li key={appt.id}>{appointmentText(appt)}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-    </>
-  );
-}
-
-function RegisterTable({ rows, onOpen, onEdit }) {
-  return (
-    <table className="flow-table" aria-label="Membership cards">
-      <thead>
-        <tr>
-          <th>Card</th>
-          <th>Member</th>
-          <th>Member since</th>
-          <th className="cghs-num">Consultations left</th>
-          <th className="cghs-num">Dietitian left</th>
-          <th>Pending appointments</th>
-          <th>Last visit</th>
-          <th className="bill-items__actions-head">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td data-label="Card">
-              <strong className="mreg-card-no">{row.card_no}</strong>
-              <div className="flow-muted">{row.plan.name}</div>
-              <StatusBadge status={row.status} />
-            </td>
-            <td data-label="Member">
-              <strong>{row.holder.name}</strong>
-              <div className="flow-muted">
-                {row.holder.file_no || "—"}
-                {row.holder.phone ? ` · ${row.holder.phone}` : ""}
-              </div>
-            </td>
-            <td data-label="Member since">
-              {row.started_on ? fmtDate(row.started_on) : "Not recorded"}
-              <div className="flow-muted">
-                {row.source === "import" ? "Before Scribe billing" : row.sold_bill_no || "—"}
-              </div>
-            </td>
-            <td data-label="Consultations left" className="cghs-num">
-              <strong>{row.consult_left}</strong> of {row.consult_total}
-            </td>
-            <td data-label="Dietitian left" className="cghs-num">
-              {row.dietitian_total ? `${row.dietitian_left} of ${row.dietitian_total}` : "—"}
-            </td>
-            <td data-label="Pending appointments">
-              <PendingAppointments row={row} />
-            </td>
-            <td data-label="Last visit">{row.last_visit_on ? fmtDate(row.last_visit_on) : "—"}</td>
-            <td data-label="" className="bill-items__actions">
-              <div className="mreg-actions">
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-ghost flow-btn-mini"
-                  aria-label={`Open card ${row.card_no} of ${row.holder.name}`}
-                  onClick={() => onOpen(row.id)}
-                >
-                  Open card
-                </button>
-                {onEdit ? (
-                  <button
-                    type="button"
-                    className="flow-btn flow-btn-ghost flow-btn-mini"
-                    aria-label={`Edit card ${row.card_no} of ${row.holder.name}`}
-                    onClick={() => onEdit(row.id)}
-                  >
-                    Edit
-                  </button>
-                ) : null}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function Pager({ data, onPage }) {
-  const first = (data.page - 1) * data.page_size + 1;
-  const last = first + data.rows.length - 1;
-  return (
-    <nav className="bill-import__pager" aria-label="Membership pages">
-      <button
-        type="button"
-        className="flow-btn flow-btn-ghost flow-btn-mini"
-        disabled={data.page <= 1}
-        onClick={() => onPage(data.page - 1)}
-      >
-        Previous
-      </button>
-      <span className="flow-muted">
-        Page {data.page} of {data.pages} · cards {data.rows.length ? first : 0}–
-        {data.rows.length ? last : 0} of {data.totals.cards}
-      </span>
-      <button
-        type="button"
-        className="flow-btn flow-btn-ghost flow-btn-mini"
-        disabled={data.page >= data.pages}
-        onClick={() => onPage(data.page + 1)}
-      >
-        Next
-      </button>
-    </nav>
   );
 }
 
@@ -213,6 +60,7 @@ export default function MembershipRegisterPage() {
   const [page, setPage] = useState(1);
   const [openCard, setOpenCard] = useState(null);
   const [adding, setAdding] = useState(false);
+  const panelId = useId();
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canEdit = hasCapability(role, CAPABILITIES.BILLING_MEMBERSHIP_EDIT);
 
@@ -223,9 +71,8 @@ export default function MembershipRegisterPage() {
 
   const register = useMembershipRegister({ ...filters, q: search, page });
   const data = register.data;
-  const rows = data?.rows ?? [];
-  const totals = data?.totals ?? { cards: 0, with_pending: 0, pending_appointments: 0 };
-  const filtered = Boolean(search || filters.status || filters.appointments);
+  const status = filters.status || CURRENT;
+  const filtered = Boolean(filters.q || filters.status || filters.appointments);
 
   const changeFilters = (next) => {
     setFilters(next);
@@ -234,111 +81,129 @@ export default function MembershipRegisterPage() {
 
   if (adding) {
     return (
-      <div className="gf">
-        <div className="scroll mreg-scroll">
-          <div className="flow-root fset bill-ui cghs-page reg-compact">
-            <div className="flow-card bill-stack">
-              <MembershipCardAdd
-                onDone={(card) => {
-                  setAdding(false);
-                  setOpenCard({ id: card.id, edit: false });
-                }}
-                onCancel={() => setAdding(false)}
-              />
-            </div>
-          </div>
+      <MembershipShell sub="Add a membership">
+        <div className="lab-queue">
+          <MembershipCardAdd
+            onDone={(card) => {
+              setAdding(false);
+              setOpenCard({ id: card.id, edit: false });
+            }}
+            onCancel={() => setAdding(false)}
+          />
         </div>
-      </div>
+      </MembershipShell>
     );
   }
 
   if (openCard) {
     return (
-      <div className="gf">
-        <div className="scroll mreg-scroll">
-          <div className="flow-root fset bill-ui cghs-page reg-compact">
-            <div className="flow-card bill-stack">
-              <CardDetail
-                key={`${openCard.id}:${openCard.edit}`}
-                cardId={openCard.id}
-                startEditing={openCard.edit}
-                onBack={() => setOpenCard(null)}
-              />
-            </div>
-          </div>
+      <MembershipShell sub="Card details">
+        <div className="lab-queue">
+          <CardDetail
+            key={`${openCard.id}:${openCard.edit}`}
+            cardId={openCard.id}
+            startEditing={openCard.edit}
+            onBack={() => setOpenCard(null)}
+          />
         </div>
-      </div>
+      </MembershipShell>
     );
   }
 
   return (
-    <div className="gf">
-      <div className="scroll mreg-scroll">
-        <div className="flow-root fset bill-ui cghs-page reg-compact">
-          <div className="flow-card bill-stack">
-            <div className="fset__cardhead reg-head">
-              <h1 className="flow-sec-title">Memberships</h1>
-              <Filters filters={filters} onChange={changeFilters} />
-              <p className="cghs-totals reg-total" aria-live="polite">
-                <strong>{plural(totals.cards, "member", "members")}</strong> ·{" "}
-                <strong>{totals.with_pending}</strong> with a pending appointment ·{" "}
-                {plural(totals.pending_appointments, "appointment", "appointments")} pending
-              </p>
-              {canEdit ? (
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-primary flow-btn-mini reg-export"
-                  onClick={() => setAdding(true)}
-                >
-                  Add membership
-                </button>
-              ) : null}
-            </div>
-            {register.isLoading ? (
-              <div className="fset__cardsub" role="status">
-                Loading memberships…
-              </div>
-            ) : register.isError ? (
-              <div className="fset__cardsub" role="alert">
-                {requestErrorOf(register.error, "Could not load the memberships")}{" "}
-                <button
-                  type="button"
-                  className="flow-btn flow-btn-ghost flow-btn-mini"
-                  onClick={() => register.refetch()}
-                >
-                  Try again
-                </button>
-              </div>
-            ) : !rows.length ? (
-              <div className="bill-allclear" role="status">
-                {filtered
-                  ? "No membership matches the current search or filters."
-                  : "No memberships yet."}
-                {filtered ? (
-                  <button
-                    type="button"
-                    className="flow-btn flow-btn-ghost flow-btn-mini"
-                    onClick={() => changeFilters(NO_FILTERS)}
-                  >
-                    Clear filters
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <>
-                <div className="fset__scroll fset__scroll--wide">
-                  <RegisterTable
-                    rows={rows}
-                    onOpen={(id) => setOpenCard({ id, edit: false })}
-                    onEdit={canEdit ? (id) => setOpenCard({ id, edit: true }) : null}
-                  />
-                </div>
-                <Pager data={data} onPage={setPage} />
-              </>
-            )}
-          </div>
-        </div>
+    <MembershipShell
+      sub="Members, visits left and next appointments"
+      tools={
+        <>
+          <SearchBox
+            value={filters.q}
+            onChange={(q) => changeFilters({ ...filters, q: q.slice(0, SEARCH_MAX) })}
+            placeholder="Search name, UHID, phone or card no"
+            alwaysOpen
+          />
+          {canEdit ? (
+            <button
+              type="button"
+              className="station-bar-btn station-bar-btn--primary"
+              onClick={() => setAdding(true)}
+            >
+              <Ico as={Plus} />
+              Add membership
+            </button>
+          ) : null}
+        </>
+      }
+    >
+      <div className="mreg-toolbar">
+        <LabViewTabs
+          tabs={STATUS_TABS}
+          view={status}
+          onView={(key) => changeFilters({ ...filters, status: key === CURRENT ? "" : key })}
+          label="Card status"
+          panelId={panelId}
+        />
+        <MembershipFilters filters={filters} onChange={changeFilters} />
       </div>
-    </div>
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-label={STATUS_TABS.find((tab) => tab.key === status).label}
+        aria-busy={register.isFetching}
+        className={`lab-queue${register.isPlaceholderData ? " is-stale" : ""}`}
+      >
+        {register.isError ? (
+          <LoadFailed
+            title="Unable to load the memberships"
+            error={register.error}
+            onRetry={register.refetch}
+          />
+        ) : !data ? (
+          <div className="lab-stage">
+            <LoadingRows label="Loading memberships" type="table" rows={8} />
+          </div>
+        ) : (
+          <>
+            <MembershipTiles totals={data.totals} />
+            <LabSection icon={IdCard} tone="received" title="Members" count={data.totals.cards}>
+              {data.rows.length ? (
+                <>
+                  <div
+                    className="brpt-scroll"
+                    role="region"
+                    aria-label="Membership list"
+                    tabIndex={0}
+                  >
+                    <MembershipTable
+                      rows={data.rows}
+                      onOpen={(id) => setOpenCard({ id, edit: false })}
+                      onEdit={canEdit ? (id) => setOpenCard({ id, edit: true }) : null}
+                    />
+                  </div>
+                  <ListPager
+                    data={data}
+                    total={data.totals.cards}
+                    unit="cards"
+                    label="Membership pages"
+                    onPage={setPage}
+                  />
+                </>
+              ) : filtered ? (
+                <LabEmpty
+                  icon={SearchX}
+                  title="No memberships found"
+                  action={{ label: "Clear filters", onClick: () => changeFilters(NO_FILTERS) }}
+                >
+                  No membership matches this search and these filters.
+                </LabEmpty>
+              ) : (
+                <LabEmpty icon={IdCard} title="No memberships yet">
+                  Cards appear here once a membership is sold on a bill or added by hand.
+                </LabEmpty>
+              )}
+            </LabSection>
+          </>
+        )}
+      </div>
+    </MembershipShell>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { CircleSlash, Pencil } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import OptionCards from "../../ui/OptionCards";
 import { useEditMembershipCard } from "../../../queries/hooks/useBilling";
@@ -6,6 +7,7 @@ import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
 import { errorOf } from "../format";
 import { fmtDate } from "../../../utils/helpers";
 import { CounterSelectField } from "./CounterSelect";
+import CardConfirm from "./CardConfirm";
 import CounterDateInput from "./CounterDateInput";
 
 const STATUS_TEXT = { active: "Active", exhausted: "Used up", cancelled: "Cancelled" };
@@ -347,7 +349,7 @@ export default function MembershipCardEdit({ card, onDone, onCancel }) {
         </button>
         <button
           type="submit"
-          className="st-btn"
+          className="st-btn st-btn-tl"
           disabled={Boolean(blockedReason) || edit.isPending}
           title={blockedReason ?? undefined}
           aria-describedby={blockedReason ? `${id}-blocked` : undefined}
@@ -362,38 +364,29 @@ export default function MembershipCardEdit({ card, onDone, onCancel }) {
       )}
       <ConfirmModal
         open={confirming}
-        variant={cancelling ? "danger" : "primary"}
+        variant={cancelling ? "danger" : "brand"}
+        icon={cancelling ? CircleSlash : Pencil}
         title={`${cancelling ? "Cancel" : reactivating ? "Reactivate" : "Update"} card ${card.card_no}?`}
         confirmLabel={edit.isPending ? "Saving…" : cancelling ? "Cancel the card" : "Save changes"}
         cancelLabel="Go back"
         busy={edit.isPending}
         error={error}
         message={
-          <div className="bc-edit-summary">
-            <div>
-              {card.holder.name}
-              {card.holder.file_no ? ` (${card.holder.file_no})` : ""} · {card.card_no}
-            </div>
-            <ul>
-              {summary.rows.map(([label, before, after]) => (
-                <li key={label}>
-                  {label}: {before} → <strong>{after}</strong>
-                </li>
-              ))}
-            </ul>
-            <div>
-              After saving: {summary.consultLeft} consultation
-              {summary.consultLeft === 1 ? "" : "s"} and {summary.dietitianLeft} dietitian visit
-              {summary.dietitianLeft === 1 ? "" : "s"} left · {STATUS_TEXT[summary.status]}
-            </div>
-            {cancelling && (
-              <div>
-                <strong>The card can't be used at the counter after this.</strong> Uses already on
-                bills stay as they are.
-              </div>
-            )}
-            <div>Reason: {form.reason.trim()}</div>
-          </div>
+          <CardConfirm
+            name={card.holder.name}
+            meta={[card.holder.file_no, card.card_no].filter(Boolean).join(" · ")}
+            rows={[
+              ...summary.rows.map(([label, before, after]) => ({ label, before, after })),
+              { label: "Consultations left after saving", after: summary.consultLeft },
+              { label: "Dietitian visits left after saving", after: summary.dietitianLeft },
+            ]}
+            warning={
+              cancelling
+                ? "The card can't be used at the counter after this. Uses already on bills stay as they are."
+                : null
+            }
+            reason={form.reason.trim()}
+          />
         }
         onConfirm={save}
         onCancel={() => setConfirming(false)}

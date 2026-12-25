@@ -1,0 +1,15 @@
+.gf .pt-away {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink2);
+  background: var(--gini-l);
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+}
+.gf .pt-away > span {
+  flex: 1 1 240px;
+}

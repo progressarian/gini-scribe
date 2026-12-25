@@ -1,0 +1,61 @@
+.card-confirm {
+  display: grid;
+  gap: 12px;
+  color: #334155;
+}
+.card-confirm p {
+  margin: 0;
+}
+.card-confirm__who {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--gini-b);
+  border-radius: 10px;
+  background: var(--gini-l);
+}
+.card-confirm__who strong {
+  font-size: 14px;
+  color: #0f172a;
+}
+.card-confirm__who span {
+  font-size: 12px;
+}
+.card-confirm__rows {
+  margin: 0;
+}
+.card-confirm__rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+.card-confirm__rows > div:first-child {
+  padding-top: 0;
+}
+.card-confirm__rows dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.card-confirm__rows dd strong {
+  color: #0f172a;
+}
+.card-confirm__note {
+  font-size: 12px;
+  color: #475569;
+}
+.card-confirm__warn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #991b1b;
+  background: #fef2f2;
+}
+.card-confirm__reason span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}

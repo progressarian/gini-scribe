@@ -190,9 +190,6 @@ check("a patient to call in", !!candidate, candidate?.name);
 if (candidate) {
   const doctorId = (await one(`SELECT id FROM doctors ORDER BY id LIMIT 1`))?.id ?? null;
 
-  // The demo day seeds a patient already in the room. That is what the
-  // one-at-a-time guard is for, so clear it deliberately rather than working
-  // around the guard — and assert it fired while we are here.
   const { rows: seeded } = await pool.query(
     `SELECT id FROM giniflow_visits
       WHERE visit_date = $1::date AND current_status = 'with_doctor'`,
@@ -203,13 +200,6 @@ if (candidate) {
       `UPDATE giniflow_visits SET assigned_doctor_id = $2 WHERE id = ANY($1::uuid[])`,
       [seeded.map((r) => r.id), doctorId],
     );
-    let blocked = false;
-    try {
-      await startConsult(candidate.visitId, doctorId);
-    } catch (e) {
-      blocked = /already in the room/.test(e.message);
-    }
-    check("a patient already in the room blocks the next one", blocked);
     for (const row of seeded) await releaseConsult(row.id, doctorId);
   }
 
@@ -221,19 +211,18 @@ if (candidate) {
   check("starting puts the patient in the room", visit.current_status === "with_doctor");
   check("and records whose room it is", visit.assigned_doctor_id === doctorId);
 
-  // One patient at a time: the older module once showed one doctor with four
-  // consultations open, and every duration it reported after that was fiction.
   const second = queue.groups.pipeline.find(
     (c) => c.visitId !== candidate.visitId && c.status !== "blocked_reports",
   );
   if (second && doctorId) {
-    let refused = false;
-    try {
-      await startConsult(second.visitId, doctorId);
-    } catch (e) {
-      refused = /already in the room/.test(e.message);
-    }
-    check("a second patient cannot be called while one is in the room", refused);
+    await startConsult(second.visitId, doctorId);
+    const { rows: open } = await pool.query(
+      `SELECT id FROM giniflow_visits
+        WHERE id = ANY($1::uuid[]) AND current_status = 'with_doctor'`,
+      [[candidate.visitId, second.visitId]],
+    );
+    check("two patients can be open with one consultant", open.length === 2);
+    await releaseConsult(second.visitId, doctorId);
   }
 
   await releaseConsult(candidate.visitId, doctorId);

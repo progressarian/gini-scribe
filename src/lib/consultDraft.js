@@ -1,3 +1,5 @@
+export const CONSULT_AUTOSAVE_MS = 15000;
+
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const keyFor = (visitId) => `gf-consult-draft:${visitId}`;

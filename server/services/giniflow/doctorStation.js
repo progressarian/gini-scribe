@@ -888,18 +888,13 @@ async function refuseChiefAtConsultantStop(client, visitId, doctorId) {
   }
 }
 
-export async function startConsult(
-  visitId,
-  actorId = null,
-  db = pool,
-  { consultantId, byRxMo = false } = {},
-) {
+export async function startConsult(visitId, actorId = null, db = pool, { consultantId } = {}) {
   const roomId = consultantId ?? actorId;
   const client = await db.connect();
   try {
     await client.query("BEGIN");
     const { rows } = await client.query(
-      `SELECT v.current_status, v.visit_date, v.assigned_doctor_id,
+      `SELECT v.current_status, v.assigned_doctor_id,
               (SELECT COALESCE(d.short_name, d.name) FROM doctors d
                 WHERE d.id = v.assigned_doctor_id) AS assigned_doctor_name
          FROM giniflow_visits v WHERE v.id = $1 FOR UPDATE`,
@@ -919,29 +914,6 @@ export async function startConsult(
         ),
         { status: 409 },
       );
-    }
-
-    if (roomId && !byRxMo) {
-      const { rows: busy } = await client.query(
-        `SELECT v.id, p.name, v.assigned_doctor_id FROM giniflow_visits v
-           JOIN patients p ON p.id = v.patient_id
-          WHERE v.visit_date = $1::date AND v.current_status = 'with_doctor'
-            AND v.id <> $2`,
-        [rows[0].visit_date, visitId],
-      );
-      const inRooms = await consultsForVisits(
-        client,
-        busy.map((b) => b.id),
-      );
-      const mine = busy.find(
-        (b) => (inRooms.get(b.id)?.sd.doctor_id ?? b.assigned_doctor_id) === roomId,
-      );
-      if (mine) {
-        throw Object.assign(
-          new Error(`${mine.name} is already in the room — finish or release them first`),
-          { status: 409 },
-        );
-      }
     }
 
     if (rows[0].current_status !== "with_doctor") {

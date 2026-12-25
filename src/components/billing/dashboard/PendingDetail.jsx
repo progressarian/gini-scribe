@@ -1,11 +1,54 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import Shimmer from "../../Shimmer";
 import { usePendingDetail } from "../../../queries/hooks/useBillingDashboard";
 import { receptionBillHref } from "../counter/billHref";
 import { errorOf } from "../format";
+import CardIcon from "./CardIcon";
 import { count, fullDayLabel, money } from "./dashboardText";
+
+function PendingSum({ data }) {
+  return (
+    <div className="bdash-sum">
+      <dl>
+        <dt>Bills not collected</dt>
+        <dd>{money(data.bills.total)}</dd>
+        <dd className="bdash-sum__note">{count(data.bills.count)} in this period</dd>
+      </dl>
+      <span className="bdash-sum__sign" aria-hidden="true">
+        −
+      </span>
+      <dl>
+        <dt>Extra money taken</dt>
+        <dd>{money(data.payments.total)}</dd>
+        <dd className="bdash-sum__note">
+          {count(data.payments.count)} from other days or deposits
+        </dd>
+      </dl>
+      <span className="bdash-sum__sign" aria-hidden="true">
+        =
+      </span>
+      <dl className="bdash-sum__result">
+        <dt>Pending</dt>
+        <dd>{money(data.pending)}</dd>
+        <dd className="bdash-sum__note">
+          {data.pending < 0 ? "More collected than billed" : "Billed but not yet collected"}
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
+function BlockHead({ title, block }) {
+  return (
+    <div className="bdash-blockhead">
+      <h3>{title}</h3>
+      <span className="fset__count">{count(block.count)}</span>
+      <strong>{money(block.total)}</strong>
+    </div>
+  );
+}
 
 function reasonOf(row) {
   if (row.reason === "to_deposit") return "No bill — kept as the patient's deposit";
@@ -101,7 +144,9 @@ function PaymentsTable({ block }) {
               </td>
               <td>{row.bill_date ? fullDayLabel(row.bill_date) : "—"}</td>
               <Services text={row.services} />
-              <td className="bdash-wrap bdash-reason">{reasonOf(row)}</td>
+              <td className="bdash-wrap bdash-reason">
+                <span className="bdash-chip">{reasonOf(row)}</span>
+              </td>
               <td>{row.mode}</td>
               <td className="brep-num">{money(row.amount)}</td>
             </tr>
@@ -163,7 +208,9 @@ function BillsTable({ block }) {
               <td className="brep-num">{money(row.collected)}</td>
               <td className="brep-num">{row.from_deposit ? money(row.from_deposit) : "—"}</td>
               <td className="brep-num bdash-strong">{money(row.gap)}</td>
-              <td className="bdash-wrap bdash-reason">{billReasonOf(row)}</td>
+              <td className="bdash-wrap bdash-reason">
+                <span className="bdash-chip">{billReasonOf(row)}</span>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -203,8 +250,9 @@ export default function PendingDetail({ filters, onClose }) {
       aria-labelledby="bdash-pending-detail"
     >
       <div className="fset__cardhead">
+        <CardIcon icon={Clock} tone="results" />
         <h2 id="bdash-pending-detail" className="flow-sec-title" ref={heading} tabIndex={-1}>
-          Pending detail{data ? ` · ${money(data.pending)}` : ""}
+          Pending detail
         </h2>
         <button
           type="button"
@@ -226,22 +274,19 @@ export default function PendingDetail({ filters, onClose }) {
         <Shimmer type="table" count={4} />
       ) : (
         <>
-          <h3 className="bdash-subtitle">
-            Money taken in this period, not for this period&apos;s final bills ·{" "}
-            {count(data.payments.count)} · {money(data.payments.total)}
-          </h3>
-          <PaymentsTable block={data.payments} />
-          {moreText(data.payments) ? <p className="bdash-foot">{moreText(data.payments)}</p> : null}
-          <h3 className="bdash-subtitle">
-            Bills in this period not fully collected in this period · {count(data.bills.count)} ·{" "}
-            {money(data.bills.total)}
-          </h3>
+          <PendingSum data={data} />
+          <BlockHead
+            title="Bills in this period not fully collected in this period"
+            block={data.bills}
+          />
           <BillsTable block={data.bills} />
           {moreText(data.bills) ? <p className="bdash-foot">{moreText(data.bills)}</p> : null}
-          <p className="bdash-foot">
-            Pending = bills not collected ({money(data.bills.total)}) − extra money taken (
-            {money(data.payments.total)}) = {money(data.pending)}
-          </p>
+          <BlockHead
+            title="Money taken in this period, not for this period's final bills"
+            block={data.payments}
+          />
+          <PaymentsTable block={data.payments} />
+          {moreText(data.payments) ? <p className="bdash-foot">{moreText(data.payments)}</p> : null}
         </>
       )}
     </section>

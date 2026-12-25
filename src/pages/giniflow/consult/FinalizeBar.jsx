@@ -27,6 +27,7 @@ export default function FinalizeBar({
   onToast,
   requestRef,
   nextVisitDate,
+  vitalsNote = null,
   onOpen,
   onBeforeFinalize,
 }) {
@@ -102,6 +103,11 @@ export default function FinalizeBar({
                 <div className="fin-warn fin-need-next" role="status">
                   <Ico as={CalendarDays} size={13} /> No next visit set — the prescription will go
                   out without a follow-up date.
+                </div>
+              )}
+              {vitalsNote && (
+                <div className="fin-warn fin-need-next" role="status">
+                  <Ico as={TriangleAlert} size={13} /> {vitalsNote}
                 </div>
               )}
               {labProblem && (

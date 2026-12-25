@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { doctorLabel, LAB_ONLY_LABEL } from "../../../../shared/labOnly.js";
 import { useBillConsultants, useSetBillConsultant } from "../../../queries/hooks/useBilling";
 import { useChangeToLabOnly } from "../../../queries/hooks/useGiniflowJourney";
 import { toast } from "../../../stores/uiStore";
@@ -14,7 +15,7 @@ function changeHint(bill, pickedId, options) {
   if (options?.hospital_admin && pickedId === options.hospital_admin.id) {
     return hasConsultation(bill)
       ? "The consultation fee will be removed — this becomes a tests-only bill."
-      : "This becomes a tests-only bill under Hospital Admin.";
+      : `This becomes a tests-only bill under ${LAB_ONLY_LABEL}.`;
   }
   return hasConsultation(bill)
     ? "The consultation fee will change to this doctor's."
@@ -48,7 +49,7 @@ export default function BillConsultant({ bill, onBill }) {
     return bill.consultant ? (
       <div className="bc-head__row">
         <span className="bc-field__lbl">Consultant</span>
-        <span>{bill.consultant.name}</span>
+        <span>{doctorLabel(bill.consultant.name)}</span>
       </div>
     ) : null;
   }
@@ -62,12 +63,12 @@ export default function BillConsultant({ bill, onBill }) {
   const inGroup = (group) => (doctor) => ({ value: doctor.id, label: doctor.name, group });
   const consultantOptions = [
     ...(current && !listed.some((d) => String(d.id) === current)
-      ? [{ value: current, label: bill.consultant.name }]
+      ? [{ value: current, label: doctorLabel(bill.consultant.name) }]
       : []),
     ...(options?.today || []).map(inGroup("Booked today")),
     ...(options?.others || []).map(inGroup("Other consultants")),
     ...(options?.hospital_admin
-      ? [{ value: options.hospital_admin.id, label: "Hospital Admin (tests only)" }]
+      ? [{ value: options.hospital_admin.id, label: `${LAB_ONLY_LABEL} (tests only)` }]
       : []),
   ];
   const hint = changeHint(bill, picked ? Number(picked) : null, options);

@@ -500,6 +500,28 @@ export async function getDiagnosisDistribution({ limit = 12, fresh = false } = {
   return all.slice(0, Math.min(100, limit));
 }
 
+export async function getDoctorPatientCounts({ fresh = false } = {}, db = pool) {
+  return remember(
+    "doctor-patients",
+    REPORT_CACHE_MS,
+    async () =>
+      (
+        await db.query(`
+          SELECT doctor_name, COUNT(DISTINCT patient_id)::int AS patient_count
+            FROM (
+              SELECT con_name AS doctor_name, patient_id FROM consultations
+               WHERE con_name IS NOT NULL AND con_name != ''
+              UNION ALL
+              SELECT mo_name AS doctor_name, patient_id FROM consultations
+               WHERE mo_name IS NOT NULL AND mo_name != ''
+            ) sub
+           GROUP BY doctor_name
+           ORDER BY patient_count DESC`)
+      ).rows,
+    { fresh },
+  );
+}
+
 export async function getDoctorStats({ fresh = false } = {}, db = pool) {
   return remember(
     "doctors",

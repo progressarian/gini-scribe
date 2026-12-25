@@ -16,6 +16,10 @@ export const CHAIN = [
   "dispensed",
   "exited",
 ];
+export const CHIEF_WORK_STATUSES = CHAIN.slice(
+  CHAIN.indexOf("checked_in"),
+  CHAIN.indexOf("ready_for_doctor") + 1,
+);
 export const BACK_FOR_TESTS = "back_for_tests";
 export const EXCEPTION_STATUSES = [
   "no_show",

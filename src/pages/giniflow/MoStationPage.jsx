@@ -5,6 +5,9 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { STATUS_LABEL } from "../../../shared/giniflowStatus";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { moActions } from "../../lib/moActions.js";
+import { isBeforeConsult, testsOpenNote, vitalsOpenNote } from "../../lib/patientAway.js";
+import MedicinesLoading from "../../components/giniflow/MedicinesLoading";
+import PatientAwayNote from "../../components/giniflow/PatientAwayNote";
 import { unsentEntries } from "../../lib/finalizeChecklist.js";
 import RxPreviewButton from "../../components/giniflow/RxPreviewButton";
 import { AUTOSAVE_MS, DEFAULT_URGENCY, readDraft, sameDraft } from "../../lib/moDraft.js";
@@ -13,6 +16,7 @@ import {
   useMoPatient,
   useTestPanels,
   useStartWorkup,
+  usePrepareWorkup,
   useExtractPlan,
   useSavePlan,
   useSaveWorkupDraft,
@@ -215,6 +219,8 @@ const deltaText = (today, last, row) => {
 // refuses a repeat of any test still sitting in one of them.
 const UNCOLLECTED = new Set(UNDRAWN_SAMPLE_STATUSES);
 const STILL_WITH_MO = new Set(["with_sd", "vitals_done", "sd_pending"]);
+
+const OPEN_WITHOUT_CALLING = new Set(["inPipeline", "awaitingResults", "waitingForDoctor"]);
 
 const URGENCY = TEST_URGENCY;
 
@@ -447,15 +453,19 @@ export default function MoStationPage() {
   // but stop following it the moment the MO types, or a 15-second refetch would
   // swap the patient out from under the textarea.
   const activeId = selected;
-  const viewOnly = (queue?.withOtherSd || []).find((c) => c.visitId === activeId) || null;
+  const heldByOther = (visitId) =>
+    [...(queue?.withOtherSd || []), ...(queue?.inPipeline || [])].find(
+      (c) => c.visitId === visitId && c.heldByOther,
+    ) || null;
+  const viewOnly = heldByOther(activeId);
   const {
     data: patient,
     isLoading: patientLoading,
     isError: patientFailed,
     refetch: refetchPatient,
   } = useMoPatient(activeId);
-  const readMode =
-    !!viewOnly || (!!patient && patient.status !== "with_sd" && !patient.edit?.editingMine);
+  const workable = !!patient && !viewOnly && (patient.canWork || !!patient.edit?.editingMine);
+  const readMode = !!viewOnly || (!!patient && !workable);
   const showReports = reportsToggle.visitId === activeId ? reportsToggle.open : readMode;
   const toggleReports = () => setReportsToggle({ visitId: activeId, open: !showReports });
   const dx = useDiagnosisTextEditor(patient?.patientId);
@@ -476,6 +486,8 @@ export default function MoStationPage() {
   useGiniflowLive({ date: queue?.date, paused: pinned });
 
   const start = useStartWorkup();
+  const prepare = usePrepareWorkup();
+  const [prepared, setPrepared] = useState({ visitId: null, error: null });
   const savePlan = useSavePlan();
   const saveDraft = useSaveWorkupDraft();
   const [pendingParams, setPendingParams] = useState(null);
@@ -555,6 +567,32 @@ export default function MoStationPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, queue]);
+
+  const away = workable && isBeforeConsult(patient.status);
+  const rxReady = !away || (prepared.visitId === activeId && !prepared.error);
+  const prepareActive = () => {
+    const visitId = activeId;
+    watching.current.add(visitId);
+    setPrepared({ visitId: null, error: null });
+    prepare.mutate(visitId, {
+      onSuccess: () => setPrepared({ visitId, error: null }),
+      onError: (e) =>
+        setPrepared({
+          visitId,
+          error: e?.response?.data?.error || "The current medicines could not be loaded",
+        }),
+    });
+  };
+  const awaitingClaim =
+    !claimed.current.has(activeId) &&
+    !watching.current.has(activeId) &&
+    (queue?.waitingForMe || []).some((r) => r.visitId === activeId);
+  useEffect(() => {
+    if (!queue || !away || awaitingClaim || start.isPending || prepare.isPending) return;
+    if (prepared.visitId === activeId) return;
+    prepareActive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, away, awaitingClaim, activeId, start.isPending, prepare.isPending, prepared.visitId]);
 
   // A different patient means a fresh plan — never carry one patient's notes
   // onto another's record.
@@ -719,10 +757,13 @@ export default function MoStationPage() {
     setListShown(false);
     flushPlan();
     setPinned(false);
-    if ((queue?.withOtherSd || []).some((c) => c.visitId === visitId)) {
-      watching.current.add(visitId);
-    }
+    if (heldByOther(visitId)) watching.current.add(visitId);
     setSelected(visitId);
+  };
+
+  const openWithoutCalling = (visitId) => {
+    watching.current.add(visitId);
+    viewClosed(visitId);
   };
 
   const orderablePanelTests = (panel) => panel.tests.filter((t) => !alreadyOrdered.has(t));
@@ -915,11 +956,7 @@ export default function MoStationPage() {
     release.isPending ||
     takeOver.isPending;
 
-  const canEditWorkup =
-    !!patient &&
-    !viewOnly &&
-    !rxLocked &&
-    (patient.status === "with_sd" || !!patient.edit?.editingMine);
+  const canEditWorkup = workable && !rxLocked;
   const workupKey = JSON.stringify(workupDraft);
   const saveWorkupRef = useRef(saveWorkup);
   saveWorkupRef.current = saveWorkup;
@@ -1079,14 +1116,20 @@ export default function MoStationPage() {
                 <ul className="pt-list">
                   {rows.map((card) => {
                     const atOtherDesk = g.key === "withOtherSd" && STILL_WITH_MO.has(card.status);
-                    const viewable = g.key === "withOtherSd" && !atOtherDesk;
+                    const viewable = card.heldByOther && !atOtherDesk;
+                    const openRow = viewable
+                      ? viewClosed
+                      : OPEN_WITHOUT_CALLING.has(g.key)
+                        ? openWithoutCalling
+                        : g.key === "done"
+                          ? viewClosed
+                          : openPatient;
                     return (
                       <MoQueueRow
                         key={card.visitId}
                         card={card}
                         active={card.visitId === activeId}
-                        onOpen={viewable || g.key === "done" ? viewClosed : openPatient}
-                        readOnly={g.readOnly && !viewable}
+                        onOpen={openRow}
                         viewOnly={viewable}
                         now={now}
                       />
@@ -1243,19 +1286,37 @@ export default function MoStationPage() {
                     <Ico as={Eye} /> View only — this is{" "}
                     {viewOnly.sdName ? `${viewOnly.sdName}'s` : "another Chief Endocrinologist's"}{" "}
                     patient.{" "}
-                    {STILL_WITH_MO.has(viewOnly.status) ? (
+                    {viewOnly.canWork ? (
                       <button
                         type="button"
                         className="btn-sm"
-                        disabled={start.isPending}
-                        onClick={() => openPatient(viewOnly.visitId)}
+                        disabled={start.isPending || takeOver.isPending}
+                        onClick={() =>
+                          STILL_WITH_MO.has(viewOnly.status)
+                            ? openPatient(viewOnly.visitId)
+                            : takeOverPatient(viewOnly.visitId, viewOnly.name)
+                        }
                       >
-                        {start.isPending ? "Opening…" : "Open and move to me"}
+                        {start.isPending || takeOver.isPending ? "Opening…" : "Open and move to me"}
                       </button>
                     ) : (
                       "Nothing can be changed from here."
                     )}
                   </p>
+                )}
+                {away && (
+                  <PatientAwayNote patient={patient}>
+                    {patient.canCallIn && (
+                      <button
+                        type="button"
+                        className="btn-sm"
+                        disabled={start.isPending}
+                        onClick={() => openPatient(activeId)}
+                      >
+                        {start.isPending ? "Calling…" : "Call in"}
+                      </button>
+                    )}
+                  </PatientAwayNote>
                 )}
                 <div className="mo-viewonly">
                   {patient.edit?.finalized && !patient.edit.editingMine && (
@@ -1670,7 +1731,7 @@ export default function MoStationPage() {
                       <VisitSummarySection
                         visitId={activeId}
                         station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        readOnly={!workable}
                         onToast={showToast}
                       />
                     </div>
@@ -1691,23 +1752,24 @@ export default function MoStationPage() {
                         visitId={activeId}
                         onPendingSave={setPendingParams}
                         station="mo"
-                        readOnly={
-                          !!viewOnly ||
-                          rxLocked ||
-                          (patient.status !== "with_sd" && !patient.edit?.editingMine)
-                        }
+                        readOnly={!workable || rxLocked}
                         onToast={showToast}
                       />
                     </div>
 
                     <div className="dp-sec mo-rx">
-                      <RxSection
-                        visitId={activeId}
-                        station="mo"
-                        amending={!!patient.edit?.editingMine}
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
-                        onToast={showToast}
-                      />
+                      {rxReady ? (
+                        <RxSection
+                          visitId={activeId}
+                          station="mo"
+                          amending={!!patient.edit?.editingMine}
+                          readOnly={!workable}
+                          onToast={showToast}
+                          autoSaveMs={AUTOSAVE_MS}
+                        />
+                      ) : (
+                        <MedicinesLoading error={prepared.error} onRetry={prepareActive} />
+                      )}
                     </div>
 
                     {patient.edit?.editingMine ? (
@@ -1723,7 +1785,7 @@ export default function MoStationPage() {
                         <SectionTitle icon={Lightbulb}>Suggest advice &amp; care plan</SectionTitle>
                         <ChiefSuggestions
                           visitId={activeId}
-                          readOnly={patient.status !== "with_sd"}
+                          readOnly={!workable}
                           nextVisitRequired={!!chiefName}
                           onToast={showToast}
                         />
@@ -1736,7 +1798,7 @@ export default function MoStationPage() {
                         key={`notes-${activeId}`}
                         visitId={activeId}
                         station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        readOnly={!workable}
                         onToast={showToast}
                       />
                     </div>
@@ -1747,7 +1809,7 @@ export default function MoStationPage() {
                         field="referral"
                         visitId={activeId}
                         station="mo"
-                        readOnly={patient.status !== "with_sd" && !patient.edit?.editingMine}
+                        readOnly={!workable}
                         onToast={showToast}
                       />
                     </div>
@@ -2002,7 +2064,7 @@ export default function MoStationPage() {
               )}
 
               <div className="mo-actions" hidden={!!viewOnly}>
-                {(patient.status === "with_sd" || patient.edit?.editingMine) && (
+                {workable && (
                   <>
                     <button
                       type="button"
@@ -2021,7 +2083,7 @@ export default function MoStationPage() {
                     </span>
                   </>
                 )}
-                {acts.showHandOver && (
+                {acts.showHandOver && patient.status === "with_sd" && (
                   <button
                     type="button"
                     className="st-btn st-btn-tl"
@@ -2034,7 +2096,7 @@ export default function MoStationPage() {
                 <button
                   type="button"
                   className="st-btn st-btn-grn"
-                  disabled={busy || acts.closeDisabled}
+                  disabled={busy || acts.closeDisabled || !patient.canWork || !rxReady}
                   title={acts.closeDisabled ? acts.note : undefined}
                   onClick={() =>
                     setConfirm(
@@ -2057,6 +2119,8 @@ export default function MoStationPage() {
                               onConfirm: () => closePatient(),
                             },
                         [
+                          vitalsOpenNote(patient),
+                          testsOpenNote(patient),
                           dx.dirty && "Your diagnosis changes are saved first.",
                           dx.removing.length > 0 &&
                             `Removed from the diagnosis list: ${dx.removing.join(", ")}.`,
@@ -2069,7 +2133,7 @@ export default function MoStationPage() {
                   <Ico as={CircleCheck} />
                   {chiefName ? "Finalize prescription" : "Close — no doctor needed"}
                 </button>
-                {patient.status === "with_sd" && (
+                {patient.canWork && (
                   <RxPreviewButton
                     key={activeId}
                     visitId={activeId}

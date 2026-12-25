@@ -65,6 +65,9 @@ const useMoAction = (fn) => {
 export const useStartWorkup = () =>
   useMoAction(async (visitId) => (await api.post(`${base}/${visitId}/start`)).data);
 
+export const usePrepareWorkup = () =>
+  useMoAction(async (visitId) => (await api.post(`${base}/${visitId}/prepare`)).data);
+
 // Deliberately NOT a useMoAction: this writes nothing, so there is nothing to
 // invalidate. It hands back a proposal the MO confirms.
 export const useExtractPlan = () =>

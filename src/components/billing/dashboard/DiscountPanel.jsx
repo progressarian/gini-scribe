@@ -9,8 +9,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { BadgePercent } from "lucide-react";
 import { SERIES } from "../../crm/progress/progressText";
 import { receptionBillHref } from "../counter/billHref";
+import CardIcon from "./CardIcon";
+import { AXIS_TICK, GRID_COLOR, HOVER_BAND } from "./chartTheme";
 import ReportLink from "./ReportLink";
 import {
   bucketLabel,
@@ -22,7 +25,6 @@ import {
   PERIOD_LABELS,
 } from "./dashboardText";
 
-const AXIS = { fontSize: 12, fill: "#475569" };
 const pctText = (pct) => (pct === null || pct === undefined ? "—" : `${pct}%`);
 
 function DiscountTip({ active, payload, methods }) {
@@ -109,6 +111,7 @@ export default function DiscountPanel({ data }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-discounts">
       <div className="fset__cardhead">
+        <CardIcon icon={BadgePercent} tone="received" />
         <h2 id="bdash-discounts" className="flow-sec-title">
           Discounts
         </h2>
@@ -133,16 +136,16 @@ export default function DiscountPanel({ data }) {
           <div className="bdash-chart">
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-                <CartesianGrid stroke="#cbd5e1" vertical={false} />
+                <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={AXIS}
+                  tick={AXIS_TICK}
                   tickLine={false}
-                  axisLine={{ stroke: "#64748b" }}
+                  axisLine={{ stroke: "#cbd5e1" }}
                   minTickGap={12}
                 />
                 <YAxis
-                  tick={AXIS}
+                  tick={AXIS_TICK}
                   tickLine={false}
                   axisLine={false}
                   width={56}
@@ -150,10 +153,7 @@ export default function DiscountPanel({ data }) {
                   ticks={discountAxis.ticks}
                   tickFormatter={discountAxis.format}
                 />
-                <Tooltip
-                  content={<DiscountTip methods={methods} />}
-                  cursor={{ fill: "rgba(148, 163, 184, 0.15)" }}
-                />
+                <Tooltip content={<DiscountTip methods={methods} />} cursor={HOVER_BAND} />
                 <Legend
                   wrapperStyle={{ fontSize: 12 }}
                   formatter={(name) => <span className="bdash-legend">{name}</span>}
@@ -168,7 +168,7 @@ export default function DiscountPanel({ data }) {
                     stroke="#fff"
                     strokeWidth={2}
                     radius={index === last ? [4, 4, 0, 0] : 0}
-                    maxBarSize={32}
+                    maxBarSize={24}
                     isAnimationActive={false}
                   />
                 ))}

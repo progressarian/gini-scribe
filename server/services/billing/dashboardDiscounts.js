@@ -1,3 +1,4 @@
+import { doctorLabel } from "../../../shared/labOnly.js";
 import { paise } from "../../../shared/labPayment.js";
 import {
   BILL_COLUMNS,
@@ -280,7 +281,7 @@ export async function discountsFor(filters, buckets, db) {
       steps.consultants,
       lineSets.consultants,
       "consultant",
-      (r) => r.consultant_name ?? "No consultant",
+      (r) => doctorLabel(r.consultant_name) ?? "No consultant",
     ),
     top_bills: bills,
   };

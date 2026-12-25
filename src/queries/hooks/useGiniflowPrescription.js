@@ -67,12 +67,12 @@ export function useFinalizePreview(visitId, enabled) {
 
 // Every draft write refreshes the draft and the card — the card is a view over
 // the same medicines, so the two must never be able to disagree on screen.
-const useDraftMutation = (visitId, fn) => {
+const useDraftMutation = (visitId, fn, { mutationKey = visitWriteKey(visitId) } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     // Shared with the care plan so the consult rail can say when this visit's
     // draft was last written to, whichever section wrote it.
-    mutationKey: visitWriteKey(visitId),
+    mutationKey,
     mutationFn: fn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "doctor", "rx", visitId] });
@@ -93,6 +93,7 @@ export const useSeedDraft = (visitId) =>
   useDraftMutation(
     visitId,
     async () => (await api.post(`${base(visitId)}/prescription/seed`)).data,
+    { mutationKey: ["giniflow", "visit-seed", visitId] },
   );
 
 // Reads a pasted prescription. Deliberately NOT a draft mutation: it writes

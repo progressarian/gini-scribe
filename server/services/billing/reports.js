@@ -9,6 +9,7 @@ import {
   PREPAID_LABEL,
   PREPAID_MODE,
 } from "../../../shared/billingVocab.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 import { ROLES } from "../../../shared/permissions.js";
 import { KINDS as REQUEST_KINDS } from "./billingRequests.js";
 import { TAKE_MODES } from "./cashShifts.js";
@@ -178,7 +179,9 @@ const NAMED = {
         ? `${row.category_label ?? row.category} (no sub-category)`
         : (row.sub_category_label ?? row.sub_category),
   consultant: (row) =>
-    row.consultant === null ? "No consultant" : (row.consultant_name ?? `#${row.consultant}`),
+    row.consultant === null
+      ? "No consultant"
+      : (doctorLabel(row.consultant_name) ?? `#${row.consultant}`),
   user: (row, key = "user") =>
     row[key] === null ? "Nobody recorded" : (row[`${key}_name`] ?? `#${row[key]}`),
 };
@@ -1419,7 +1422,7 @@ export async function reportCatalog(db = pool) {
       groups: groups.rows,
       subgroups: subgroups.rows,
       categories: categories.rows,
-      consultants: consultants.rows,
+      consultants: consultants.rows.map((row) => ({ ...row, name: doctorLabel(row.name) })),
       users: users.rows,
     },
   };

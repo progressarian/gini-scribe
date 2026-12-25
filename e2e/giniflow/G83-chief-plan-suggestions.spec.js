@@ -120,7 +120,7 @@ test.describe.serial("G83 the Chief Endocrinologist suggests advice and care pla
     ).rejects.toMatchObject({ status: 409 });
   });
 
-  test("3. only the Chief who has the patient, and only while they are at the desk", async () => {
+  test("3. only the Chief who has the patient, and only until the doctor calls them in", async () => {
     const visit = await atChiefDesk("SugAccess");
     await expect(
       suggestions.saveSuggestion(visit, "advice", "Walk", USERS.coordinator.id, db),
@@ -128,6 +128,8 @@ test.describe.serial("G83 the Chief Endocrinologist suggests advice and care pla
     await query(`UPDATE giniflow_visits SET current_status = 'ready_for_doctor' WHERE id = $1`, [
       visit,
     ]);
+    await suggestions.saveSuggestion(visit, "advice", "Walk", CHIEF, db);
+    await query(`UPDATE giniflow_visits SET current_status = 'with_doctor' WHERE id = $1`, [visit]);
     await expect(
       suggestions.saveSuggestion(visit, "advice", "Walk", CHIEF, db),
     ).rejects.toMatchObject({ status: 409 });

@@ -245,6 +245,8 @@ import {
   getMoQueue,
   getMoPatient,
   startWorkup,
+  prepareWorkup,
+  holdForFirstWriter,
   savePlan,
   saveWorkupDraft,
   addProposal,
@@ -472,6 +474,22 @@ const keepToOwnConsult = async (req, res, next, visitId) => {
 router.param("visitId", (req, res, next, visitId) =>
   keepToOwnConsult(req, res, next, visitId).catch(next),
 );
+
+const MO_WORK_PATH =
+  /^\/giniflow\/stations\/mo\/[^/]+\/(prescription|external-medicines|plan|rx-text|draft|proposals|suggestions|tests|tests-due|services|review-reports)(\/|$)/;
+
+router.param("visitId", (req, _res, next, visitId) => {
+  const writes = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  if (
+    !writes ||
+    !UUID_RE.test(visitId) ||
+    !MO_WORK_PATH.test(routePath(req)) ||
+    !hasCapability(req.doctor, CAP.GINIFLOW_STATION_MO)
+  ) {
+    return next();
+  }
+  holdForFirstWriter(visitId, req.doctor?.doctor_id ?? null).then(() => next(), next);
+});
 
 const ROW_TABLE = [
   [/\/prescription\/items\//, "giniflow_rx_items", "itemId"],
@@ -988,7 +1006,6 @@ router.post(
       res.json(
         await startConsult(req.params.visitId, req.doctor?.doctor_id ?? null, undefined, {
           consultantId: await visitRoomId(req, req.params.visitId),
-          byRxMo: !!req.rxMoId,
         }),
       );
     } catch (e) {
@@ -3807,6 +3824,14 @@ router.post("/giniflow/stations/mo/:visitId/start", moGate, async (req, res) => 
     res.json(await startWorkup(req.params.visitId, req.doctor?.doctor_id ?? null));
   } catch (e) {
     handleError(res, e, "Gini Flow MO start");
+  }
+});
+
+router.post("/giniflow/stations/mo/:visitId/prepare", moGate, async (req, res) => {
+  try {
+    res.json(await prepareWorkup(req.params.visitId, req.doctor?.doctor_id ?? null));
+  } catch (e) {
+    handleError(res, e, "Gini Flow MO prepare");
   }
 });
 

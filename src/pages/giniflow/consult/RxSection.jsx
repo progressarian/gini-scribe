@@ -46,7 +46,6 @@ import Dropdown from "../../../components/ui/Dropdown";
 import { timeText } from "../../../components/ui/TimePicker";
 import useDismissOnOutside from "../../../hooks/useDismissOnOutside";
 import useSortableRows from "../../../hooks/useSortableRows";
-import { AUTOSAVE_MS } from "../../../lib/moDraft.js";
 import { extractDose } from "../../../lib/medName";
 import { dosesFor, DEFAULT_TIMINGS } from "../../../../shared/giniflowMedTiming.js";
 import { MEDICINE_TYPES, medicineTypeFor } from "../../../../shared/medicineTypes.js";
@@ -245,7 +244,17 @@ function MedicineTypeField({ value, onChange }) {
   );
 }
 
-function RowEditor({ item, onSave, onAutoSave, onCancel, onPause, onStop }) {
+function RowEditor({
+  item,
+  onSave,
+  onAutoSave,
+  autoSaveMs,
+  onDirty,
+  flushRef,
+  onCancel,
+  onPause,
+  onStop,
+}) {
   const [form, setForm] = useState(() => ({
     dose: item.dose || "",
     frequency: item.frequency || "",
@@ -267,18 +276,46 @@ function RowEditor({ item, onSave, onAutoSave, onCancel, onPause, onStop }) {
     timingCategories: value.timingCategories,
     timesOfDay: cleanTimes(value.timesOfDay),
   });
-  const lastSent = useRef(JSON.stringify(form));
   const formKey = JSON.stringify(form);
-  const autoSaveRef = useRef(onAutoSave);
-  autoSaveRef.current = onAutoSave;
+  const [savedKey, setSavedKey] = useState(formKey);
+  const [sending, setSending] = useState(false);
+  const inFlight = useRef(null);
+  const dirty = formKey !== savedKey;
+
+  const send = async () => {
+    await inFlight.current?.catch(() => {});
+    setSending(true);
+    const request = onAutoSave(patchOf(form));
+    inFlight.current = request;
+    try {
+      await request;
+      setSavedKey(formKey);
+    } finally {
+      if (inFlight.current === request) inFlight.current = null;
+      setSending(false);
+    }
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+
   useEffect(() => {
-    if (!autoSaveRef.current || formKey === lastSent.current) return undefined;
-    const timer = setTimeout(() => {
-      lastSent.current = formKey;
-      autoSaveRef.current(patchOf(JSON.parse(formKey)));
-    }, AUTOSAVE_MS);
+    onDirty?.(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty?.(false), [onDirty]);
+
+  useEffect(() => {
+    if (!flushRef) return undefined;
+    flushRef.current = dirty ? () => sendRef.current() : null;
+    return () => {
+      flushRef.current = null;
+    };
+  }, [dirty, flushRef]);
+
+  useEffect(() => {
+    if (!autoSaveMs || !dirty || sending) return undefined;
+    const timer = setTimeout(() => sendRef.current().catch(() => {}), autoSaveMs);
     return () => clearTimeout(timer);
-  }, [formKey]);
+  }, [formKey, dirty, sending, autoSaveMs]);
 
   return (
     <div className="rx-edit">
@@ -923,6 +960,8 @@ export default function RxSection({
   onUnsaved,
   station = "doctor",
   amending = false,
+  autoSaveMs = null,
+  flushRef,
 }) {
   const proposing = station === "mo" && !amending;
   const rowStation = station === "mo" && amending ? "mo" : "doctor";
@@ -974,11 +1013,11 @@ export default function RxSection({
 
   // An open editor holds a dose nothing has been told about yet. The page asks
   // before leaving with one, and clears the flag when this section goes.
-  const editorOpen = !!editing;
+  const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => {
-    onUnsaved?.("rx", editorOpen);
+    onUnsaved?.("rx", editorDirty);
     onUnsaved?.("add", adding);
-  }, [editorOpen, adding, onUnsaved]);
+  }, [editorDirty, adding, onUnsaved]);
   useEffect(
     () => () => {
       onUnsaved?.("rx", false);
@@ -1182,7 +1221,7 @@ export default function RxSection({
         <div className="rx-seed">
           <p className="cn-empty">
             {data?.activeMedications?.length
-              ? "The draft is empty, but this patient is on medicines — reopen the patient to seed it, or add them below."
+              ? "This prescription is empty, but the patient's chart has active medicines. Add the ones to continue below."
               : "This patient has no active medicines. Add the first one below."}
           </p>
         </div>
@@ -1421,11 +1460,15 @@ export default function RxSection({
                   update.mutate({ itemId: item.id, ...patch }, { onError: fail });
                   setEditing(null);
                 }}
-                onAutoSave={
-                  station === "mo"
-                    ? (patch) => update.mutate({ itemId: item.id, ...patch }, { onError: fail })
-                    : undefined
+                onAutoSave={(patch) =>
+                  update.mutateAsync({ itemId: item.id, ...patch }).catch((e) => {
+                    fail(e);
+                    throw e;
+                  })
                 }
+                autoSaveMs={autoSaveMs}
+                onDirty={setEditorDirty}
+                flushRef={flushRef}
                 onCancel={() => setEditing(null)}
                 onPause={(hold) => {
                   pause.mutate({ itemId: item.id, ...hold }, { onError: fail });

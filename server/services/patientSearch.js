@@ -23,13 +23,17 @@ export async function patientSearchCondition(q, startIdx = 1) {
     };
   }
   return {
-    sql: `(p.name ILIKE $${i} OR p.phone LIKE $${i} OR p.file_no ILIKE $${i} OR p.ref_no ILIKE $${i} OR p.abha_id ILIKE $${i}
-            OR EXISTS (SELECT 1 FROM unnest(COALESCE(p.alt_phone, '{}')) alt WHERE alt LIKE $${i})
-            OR p.id IN (
-              SELECT a.patient_id FROM appointments a
-               WHERE a.patient_id IS NOT NULL
-                 AND (a.file_no ILIKE $${i} OR a.patient_name ILIKE $${i} OR a.phone LIKE $${i})
-            ))`,
+    sql: `p.id IN (
+            SELECT s.id FROM patients s
+             WHERE s.name ILIKE $${i} OR s.phone LIKE $${i} OR s.file_no ILIKE $${i}
+                OR s.ref_no ILIKE $${i} OR s.abha_id ILIKE $${i}
+                OR (alt_phone_text(s.alt_phone) LIKE $${i}
+                    AND EXISTS (SELECT 1 FROM unnest(s.alt_phone) alt WHERE alt LIKE $${i}))
+            UNION ALL
+            SELECT a.patient_id FROM appointments a
+             WHERE a.patient_id IS NOT NULL
+               AND (a.file_no ILIKE $${i} OR a.patient_name ILIKE $${i} OR a.phone LIKE $${i})
+          )`,
     params: [`%${trimmed}%`],
   };
 }

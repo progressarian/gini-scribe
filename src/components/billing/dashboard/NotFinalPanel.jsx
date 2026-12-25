@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
+import { FileClock } from "lucide-react";
 import { receptionBillHref } from "../counter/billHref";
+import CardIcon from "./CardIcon";
 import { count, fullDayLabel, money } from "./dashboardText";
 
 export default function NotFinalPanel({ data }) {
@@ -9,6 +11,7 @@ export default function NotFinalPanel({ data }) {
   return (
     <section className="flow-card bdash-card" aria-labelledby="bdash-not-final">
       <div className="fset__cardhead">
+        <CardIcon icon={FileClock} tone="results" />
         <h2 id="bdash-not-final" className="flow-sec-title">
           Paid, not finalised
         </h2>

@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
 import { reportFor, runReport } from "./reports.js";
 import { FILTER_LABELS, IST } from "./reportsFilters.js";
+import { doctorLabel } from "../../../shared/labOnly.js";
 import { reportFileName } from "../../../shared/billingReportFiles.js";
 
 export const EXPORT_ROW_CAP = 100000;
@@ -117,7 +118,9 @@ export async function filterNames(filters, db) {
   const lookup = async (key, sql) => {
     if (filters[key] === undefined) return;
     const { rows } = await db.query(sql, [filters[key]]);
-    names[key] = rows[0]?.name ? `${rows[0].name} (${filters[key]})` : String(filters[key]);
+    names[key] = rows[0]?.name
+      ? `${doctorLabel(rows[0].name)} (${filters[key]})`
+      : String(filters[key]);
   };
   await lookup("category", `SELECT label AS name FROM patient_schemes WHERE code = $1`);
   await lookup("sub_category", `SELECT label AS name FROM patient_schemes WHERE code = $1`);

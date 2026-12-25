@@ -85,6 +85,10 @@ export function labOnlyJourney(
 export const isLabOnlyDoctor = (name) =>
   (name || "").trim().toLowerCase() === LAB_ONLY_DOCTOR.toLowerCase();
 
+export const LAB_ONLY_LABEL = "Lab";
+
+export const doctorLabel = (name) => (isLabOnlyDoctor(name) ? LAB_ONLY_LABEL : name);
+
 export const isInvestigationVisit = (row) =>
   String(row?.visit_type || "")
     .trim()

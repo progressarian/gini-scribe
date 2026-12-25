@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { IdCard } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import { useAddMembershipCard, useDepositPatientSearch } from "../../../queries/hooks/useBilling";
 import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
@@ -6,6 +7,7 @@ import { errorOf } from "../format";
 import { fmtDate } from "../../../utils/helpers";
 import { CountField, todayText } from "./MembershipCardEdit";
 import { CounterSelectField } from "./CounterSelect";
+import CardConfirm from "./CardConfirm";
 import CounterDateInput from "./CounterDateInput";
 
 const KINDS = [
@@ -254,7 +256,7 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
         </button>
         <button
           type="submit"
-          className="st-btn"
+          className="st-btn st-btn-tl"
           disabled={Boolean(blockedReason) || add.isPending}
           aria-describedby={blockedReason ? `${id}-blocked` : undefined}
         >
@@ -269,6 +271,7 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
       <ConfirmModal
         open={confirming}
         variant="brand"
+        icon={IdCard}
         title={patient && plan ? `Add a ${plan.name} card for ${patient.name}?` : "Add card?"}
         confirmLabel={add.isPending ? "Adding…" : "Add card"}
         cancelLabel="Go back"
@@ -276,27 +279,26 @@ export default function MembershipCardAdd({ onDone, onCancel }) {
         error={error}
         message={
           patient && plan ? (
-            <div className="bc-edit-summary">
-              <div>
-                {patient.name}
-                {idLine(patient) ? ` (${idLine(patient)})` : ""}
-              </div>
-              <ul>
-                <li>Plan: {plan.name}</li>
-                <li>
-                  Member since:{" "}
-                  {form.started_on ? fmtDate(form.started_on) : `${fmtDate(todayText())} (today)`}
-                </li>
-                {KINDS.map((kind) => (
-                  <li key={kind.used}>
-                    {kind.title}: {countOf(form[kind.used]) ?? 0} used of {plan[kind.count]} ·{" "}
-                    <strong>{leftOf(kind)} left</strong>
-                  </li>
-                ))}
-              </ul>
-              <div>No bill is created and no payment is recorded.</div>
-              <div>Reason: {form.reason.trim()}</div>
-            </div>
+            <CardConfirm
+              name={patient.name}
+              meta={idLine(patient)}
+              rows={[
+                { label: "Plan", after: plan.name },
+                {
+                  label: "Member since",
+                  after: form.started_on
+                    ? fmtDate(form.started_on)
+                    : `${fmtDate(todayText())} (today)`,
+                },
+                ...KINDS.map((kind) => ({
+                  label: kind.title,
+                  before: `${countOf(form[kind.used]) ?? 0} used of ${plan[kind.count]}`,
+                  after: `${leftOf(kind)} left`,
+                })),
+              ]}
+              note="No bill is created and no payment is recorded."
+              reason={form.reason.trim()}
+            />
           ) : null
         }
         onConfirm={save}

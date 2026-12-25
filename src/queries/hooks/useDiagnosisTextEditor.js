@@ -33,11 +33,24 @@ export function useDiagnosisTextEditor(patientId) {
     [],
   );
 
+  const settle = (id, sentText, saved) =>
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (!next[id] || next[id].text === sentText) delete next[id];
+      else
+        next[id] = {
+          text: next[id].text,
+          baseText: saved.text ?? "",
+          baseVersionId: saved.version?.id ?? 0,
+        };
+      return next;
+    });
+
   const mutation = useMutation({
     mutationFn: async ({ patientId: id, ...input }) => (await api.put(textUrl(id), input)).data,
-    onSuccess: (saved, { patientId: id }) => {
+    onSuccess: (saved, { patientId: id, body }) => {
       queryClient.setQueryData(textKey(id), saved);
-      forget(id);
+      settle(id, body, saved);
       queryClient.invalidateQueries({ queryKey: ["giniflow"] });
     },
     onError: (_error, { patientId: id }) =>
