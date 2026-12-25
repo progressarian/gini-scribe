@@ -184,9 +184,6 @@
   color: var(--fink2);
   white-space: nowrap;
 }
-.fset.bill-ui.dreq-page .flow-card {
-  padding: 10px 12px;
-}
 .cxl-filters--compact .sr-only {
   position: absolute;
   width: 1px;

@@ -16,6 +16,7 @@ import {
 import { normalizeGender, resolveCategoryFor } from "./categoryResolver.js";
 import { testsAfterConsult } from "./afterConsult.js";
 import { teamNotesOnBill } from "../giniflow/orderNotes.js";
+import { addBilledConsult } from "./billedConsult.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
@@ -352,7 +353,7 @@ async function startingCategory(client, resolution) {
   return { code: rules.code, label: rules.display_label, payer: rules.payer_name };
 }
 
-async function categoryRules(client, code) {
+export async function categoryRules(client, code) {
   if (!code) {
     return {
       code: null,
@@ -655,8 +656,8 @@ async function frozenRates(client, bill) {
   const { rows } = await client.query(
     `SELECT line->>'id' AS id, (line->>'rate')::numeric AS rate
        FROM bills b, jsonb_array_elements(b.edit_snapshot->'lines') line
-      WHERE b.id = $1`,
-    [bill.id],
+      WHERE b.id = $1 AND b.edit_snapshot->'bill'->>'scheme_code' IS NOT DISTINCT FROM $2`,
+    [bill.id, bill.scheme_code],
   );
   return new Map(rows.map((row) => [row.id, paise(row.rate)]));
 }
@@ -2199,11 +2200,12 @@ async function assertBillable(client, code) {
   }
 }
 
-async function rememberOnProfile(client, patientId, schemeCode, ctx) {
+export async function rememberOnProfile(client, patientId, schemeCode, ctx, { replacing } = {}) {
   const { rows } = await client.query(`SELECT scheme_code FROM patients WHERE id = $1 FOR UPDATE`, [
     patientId,
   ]);
   if (!rows.length) return false;
+  if (replacing !== undefined && rows[0].scheme_code !== replacing) return false;
   const appointments = await carrySchemeToUpcoming(patientId, schemeCode, client);
   const changed = rows[0].scheme_code !== schemeCode;
   if (!changed && !appointments) return false;
@@ -2228,9 +2230,48 @@ async function rememberOnProfile(client, patientId, schemeCode, ctx) {
   return true;
 }
 
+async function assertCategoryCanChange(client, bill) {
+  if (!isEditing(bill)) return;
+  if (bill.claim_status === "cleared") {
+    throw httpError(
+      409,
+      `${bill.payer_name || "The payer"} has already paid the claim on ${billLabel(bill)}, so its category can't be changed. Undo the claim payment in the CGHS register first`,
+      { code: "claim_cleared" },
+    );
+  }
+  const { rows } = await client.query(
+    `SELECT bill_no FROM bills
+      WHERE original_bill_id = $1 AND bill_type = 'credit_note' AND status <> 'cancelled' LIMIT 1`,
+    [bill.id],
+  );
+  if (rows.length) {
+    throw httpError(
+      409,
+      `${billLabel(bill)} already has credit note ${rows[0].bill_no}, so its category can't be changed`,
+      { code: "bill_credited" },
+    );
+  }
+}
+
+async function repriceForCategory(client, bill, ctx) {
+  const codes = await billCodes(client, bill.id);
+  try {
+    return await reprice(client, bill, codes, ctx);
+  } catch (error) {
+    if (error.code !== TAKEN_ABOVE_BILL || !isEditing(bill)) throw error;
+    const { display_label: label } = await categoryRules(client, bill.scheme_code);
+    throw httpError(
+      409,
+      `₹${rupees(error.collected)} has already been collected on ${billLabel(bill)}, but under ${label ?? "General"} it comes to ₹${rupees(error.wanted_payable)}. Refund this bill first, then make a new bill under ${label ?? "General"}`,
+      { code: TAKEN_ABOVE_BILL, bill_id: bill.id },
+    );
+  }
+}
+
 export async function setCategory(billId, input, ctx, db = pool) {
   return inTransaction(async (client) => {
-    const before = assertDraft(await lockBill(client, billId));
+    const before = assertEditable(await lockBill(client, billId));
+    const editing = isEditing(before);
     const values = {};
     if (hasField(input, "category")) {
       values.scheme_code = cleanCategoryCode(input.category);
@@ -2253,6 +2294,9 @@ export async function setCategory(billId, input, ctx, db = pool) {
       }
     }
     if (!Object.keys(values).length) throw httpError(400, "Nothing to change on this bill");
+    if (hasField(values, "scheme_code") && values.scheme_code !== before.scheme_code) {
+      await assertCategoryCanChange(client, before);
+    }
     const keys = Object.keys(values);
     const { rows } = await client.query(
       `UPDATE bills SET ${keys.map((key, i) => `${key} = $${i + 2}`).join(", ")},
@@ -2260,7 +2304,7 @@ export async function setCategory(billId, input, ctx, db = pool) {
         WHERE id = $1 RETURNING ${BILL_COLUMNS}`,
       [before.id, ...keys.map((key) => values[key]), ctx?.actorId ?? null],
     );
-    const saved = await reprice(client, rows[0], await billCodes(client, before.id), ctx);
+    const saved = await repriceForCategory(client, rows[0], ctx);
     const category = await categoryRules(client, saved.bill.scheme_code);
     const { rows: named } = await client.query(
       `UPDATE bills SET scheme_label = $2, payer_name = $3, updated_at = NOW()
@@ -2275,9 +2319,10 @@ export async function setCategory(billId, input, ctx, db = pool) {
       after: named[0],
       ...auditFields(ctx),
     });
-    const remembered = hasField(input, "category")
-      ? await rememberOnProfile(client, before.patient_id, values.scheme_code, ctx)
-      : false;
+    const remembered =
+      hasField(input, "category") && !editing
+        ? await rememberOnProfile(client, before.patient_id, values.scheme_code, ctx)
+        : false;
     return withLines(client, named[0], {
       codes: await billCodes(client, before.id),
       profile_saved: remembered,
@@ -2415,6 +2460,15 @@ async function recheckCodes(client, bill, codes, ctx) {
   }
 }
 
+export function assertCategoryPapers(category, bill) {
+  if (category.requires_referral && !bill.referral_no_enc) {
+    throw httpError(409, `${category.display_label} needs the referral number on the bill`);
+  }
+  if (category.requires_referral_doc && !bill.referral_doc_id) {
+    throw httpError(409, `${category.display_label} needs the referral letter attached`);
+  }
+}
+
 export async function finaliseBill(billId, input, ctx, db = pool) {
   const version = wholeNumber(input?.version, "Version", { min: 0 });
   if (version === undefined) throw httpError(400, "Send the bill's version so nothing is lost");
@@ -2451,12 +2505,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
     }
     await refuseReceptionMoney(client, saved.bill);
     const category = await categoryRules(client, saved.bill.scheme_code);
-    if (category.requires_referral && !saved.bill.referral_no_enc) {
-      throw httpError(409, `${category.display_label} needs the referral number on the bill`);
-    }
-    if (category.requires_referral_doc && !saved.bill.referral_doc_id) {
-      throw httpError(409, `${category.display_label} needs the referral letter attached`);
-    }
+    assertCategoryPapers(category, saved.bill);
     const payable = saved.priced.totals.payable;
     const paid = await takenOn(client, bill.id);
     const settings = await getSettings(client);
@@ -2504,6 +2553,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
     await numberBillReceipts(client, rows[0], ctx);
     await settleTestOrders(client, rows[0], ctx);
     await syncLabSteps(client, rows[0].visit_id);
+    await addBilledConsult(client, rows[0], ctx);
     await writeAudit(client, {
       entity: SPEC.table,
       entityId: bill.id,

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { CalendarPlus, CalendarX2, Stethoscope } from "lucide-react";
 import api from "../../services/api";
 import queryClient from "../../queries/client";
 import { qk } from "../../queries/keys";
@@ -8,12 +9,10 @@ import { useGhmDoctors } from "../../queries/hooks/useGhm";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
 import BookRequestForm from "./BookRequestForm";
-import RequestToolbar from "./RequestToolbar";
+import AppRequestPanel from "./AppRequestPanel";
 import { BOOKING_MONTH_KEY } from "../../queries/hooks/useBookingMonth";
 import { ServicePrice } from "./RequestPrice";
-import { PatientCell, TableState } from "./RequestRows";
-import "../../pages/DoctorManagementPage.css";
-import "./DateChangeRequests.css";
+import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
 
 const longDate = (iso) =>
   iso
@@ -169,7 +168,7 @@ const bookingFor = (r, doctors = []) => ({
   allow_duplicate: false,
 });
 
-export default function ServiceRequests({ team = "desk" }) {
+export default function ServiceRequests({ title, tip, team = "desk" }) {
   const lab = team === "lab";
   const [filters, setFilters] = useState(FILTERS);
   const [q, setQ] = useState("");
@@ -341,301 +340,294 @@ export default function ServiceRequests({ team = "desk" }) {
   const declineChange = declining?.status === "accepted";
 
   return (
-    <div className="docmgmt docmgmt-embedded dcr">
-      <RequestToolbar
-        fields={fields}
-        values={filters}
-        defaults={FILTERS}
-        onChange={setFilters}
-        q={q}
-        onSearch={setQ}
-        count={list.data ? rows.length : null}
-      />
-
-      <div className="docmgmt-panel">
-        <table className="docmgmt-list" aria-label="Booking requests from the app">
-          <thead>
-            <tr>
-              <SortHeader column="patient" sort={sort} onSort={setSort} />
-              <SortHeader column="service" sort={sort} onSort={setSort} />
-              <SortHeader column="quoted_price" sort={sort} onSort={setSort} />
-              <SortHeader column="requested_date" sort={sort} onSort={setSort} />
-              <SortHeader column="created_at" sort={sort} onSort={setSort} />
-              {!lab && <th scope="col">On /ghm</th>}
-              <SortHeader column="status" sort={sort} onSort={setSort} />
-            </tr>
-          </thead>
-          <tbody>
-            <TableState
-              list={list}
-              columns={columns}
-              empty={
-                filtered
-                  ? "No requests match these filters."
-                  : status === "pending"
-                    ? "Nothing waiting. Bookings patients ask for in the app appear here."
-                    : "No requests match."
-              }
-            />
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <PatientCell request={r} />
-                </td>
-                <td>
-                  {r.option_name && <strong className="dcr-what">{r.option_name}</strong>}
-                  <span className={`dcr-type dcr-type--${r.category || "other"}`}>
-                    {r.service_name}
-                  </span>
-                </td>
-                <td className="dcr-money">
-                  <ServicePrice request={r} />
-                </td>
-                <td>
-                  <strong>{longDate(r.requested_date)}</strong>
-                  {r.plan === "package" && r.end_date && (
-                    <small className="dcr-sub">Package to {longDate(r.end_date)}</small>
-                  )}
-                  {r.new_date && (
-                    <span className="dcr-flag dcr-flag--pending">
-                      Now asks for {longDate(r.new_date)} · {stamp(r.change_asked_at)}
-                    </span>
-                  )}
-                </td>
-                <td className="dcr-when">{stamp(r.created_at)}</td>
-                {!lab && (
-                  <td>
-                    {r.appointment_id ? (
-                      <>
-                        {longDate(r.booked_date)}
-                        <small>
-                          {" "}
-                          · {r.doctor_name || "Doctor not set"}
-                          {r.time_slot ? ` · ${r.time_slot}` : " · No slot yet"}
-                        </small>
-                        {r.booking_status === "cancelled" && (
-                          <small className="docmgmt-reasonline">Booking cancelled on /ghm</small>
-                        )}
-                      </>
-                    ) : isWaiting(r) ? (
-                      <>
-                        <span className="dcr-flag dcr-flag--pending">Waiting for patient</span>
-                        <small className="dcr-sub">{offerText(r.offer)}</small>
-                        <small className="dcr-sub">
-                          Sent {stamp(r.offer.offered_at)}
-                          {r.offer.offered_by ? ` by ${r.offer.offered_by}` : ""}
-                        </small>
-                      </>
-                    ) : OFFER_ENDED[r.offer?.status] ? (
-                      <>
-                        <span className="dcr-flag dcr-flag--pending">
-                          {OFFER_ENDED[r.offer.status]}
-                        </span>
-                        <small className="dcr-sub">{offerText(r.offer)}</small>
-                        {r.offer.status === "not_booked" && r.offer.fail_reason && (
-                          <small className="docmgmt-reasonline">{r.offer.fail_reason}</small>
-                        )}
-                      </>
-                    ) : (
-                      <small>Not booked</small>
-                    )}
-                  </td>
-                )}
-                <td className="docmgmt-cell-action">
-                  {r.status === "pending" ? (
-                    <div className="docmgmt-rowactions">
-                      <button
-                        type="button"
-                        className="docmgmt-primary docmgmt-small"
-                        disabled={busy}
-                        aria-label={`${lab ? "Accept" : isWaiting(r) ? "Change offer for" : "Offer a slot to"} ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
-                        onClick={() => openAccept(r)}
-                      >
-                        {lab ? "Accept" : isWaiting(r) ? "Change offer" : "Offer slot"}
-                      </button>
-                      {isWaiting(r) && (
-                        <button
-                          type="button"
-                          className="docmgmt-secondary docmgmt-small"
-                          disabled={busy}
-                          aria-label={`Cancel the offer to ${r.patient_name}`}
-                          onClick={() => setCancelling(r)}
-                        >
-                          Cancel offer
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="docmgmt-del"
-                        disabled={busy}
-                        aria-label={`Decline ${r.patient_name}'s request`}
-                        onClick={() => {
-                          setNote("");
-                          setDeclining(r);
-                        }}
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  ) : r.status === "accepted" && r.new_date ? (
-                    <div className="docmgmt-rowactions">
-                      <button
-                        type="button"
-                        className="docmgmt-primary docmgmt-small"
-                        disabled={busy}
-                        aria-label={`Move ${r.patient_name}'s booking to ${longDate(r.new_date)}`}
-                        title={
-                          lab
-                            ? "Moves the request to the new day"
-                            : "Moves the booking on /ghm to the new day"
-                        }
-                        onClick={() => decide.mutate({ r, action: "approve-change" })}
-                      >
-                        {decide.isPending && decide.variables?.r.id === r.id
-                          ? "Moving…"
-                          : "Approve new date"}
-                      </button>
-                      <button
-                        type="button"
-                        className="docmgmt-del"
-                        disabled={busy}
-                        aria-label={`Keep ${r.patient_name}'s booking on ${longDate(r.requested_date)}`}
-                        onClick={() => {
-                          setNote("");
-                          setDeclining(r);
-                        }}
-                      >
-                        Keep date
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span className={`docmgmt-vstatus docmgmt-vstatus--${statusTone(r)}`}>
-                        {statusLabel(r, lab)}
-                      </span>
-                      <small>
-                        {" "}
-                        {r.decided_by ? `by ${r.decided_by} ` : ""}
-                        {stamp(r.decided_at)}
-                      </small>
-                      {(r.review_note || r.change_note) && (
-                        <small className="docmgmt-reasonline">
-                          {r.change_note || r.review_note}
-                        </small>
-                      )}
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ConfirmModal
-        open={!!accepting}
-        variant="brand"
-        title={
-          accepting
-            ? lab
-              ? `Accept ${accepting.service_name} for ${accepting.patient_name}`
-              : `Offer a slot to ${accepting.patient_name} for ${accepting.option_name || accepting.service_name}`
-            : ""
-        }
-        width={560}
-        message={
-          accepting && (
-            <BookRequestForm
-              lab={lab}
-              request={accepting}
-              booking={booking}
-              onChange={setBooking}
-              doctors={doctors.data ?? []}
-              visitTypes={VISIT_TYPES}
-              longDate={longDate}
-              today={dayAhead(0)}
-              lastDate={dayAhead(MAX_DAYS_AHEAD)}
-              hint={dialogHint()}
-              error={acceptError}
-            />
-          )
-        }
-        confirmLabel={
-          lab
-            ? accept.isPending
-              ? "Accepting…"
-              : "Accept"
-            : offer.isPending
-              ? "Sending…"
-              : "Send to patient"
-        }
-        confirmDisabled={!lab && !canSend}
-        secondaryLabel={accept.isPending ? "Booking…" : "Patient agreed on call – book now"}
-        secondaryDisabled={!booking.date || dayPassed}
-        onSecondary={lab ? undefined : bookNow}
-        cancelLabel="Cancel"
-        busy={saving}
-        onConfirm={submitAccept}
-        onCancel={() => !saving && setAccepting(null)}
-      />
-
-      <ConfirmModal
-        open={!!cancelling}
-        title={cancelling ? `Cancel the offer to ${cancelling.patient_name}?` : ""}
-        message={
-          cancelling &&
-          `${offerText(cancelling.offer)}. The patient can no longer accept it, and the request goes back to New requests.`
-        }
-        confirmLabel="Cancel offer"
-        cancelLabel="Back"
-        busy={cancelOffer.isPending}
-        onConfirm={() => cancelOffer.mutate(cancelling)}
-        onCancel={() => !cancelOffer.isPending && setCancelling(null)}
-      />
-
-      <ConfirmModal
-        open={!!declining}
-        title={
-          declining
-            ? declineChange
-              ? `Keep ${declining.patient_name}'s booking on ${longDate(declining.requested_date)}?`
-              : `Decline ${declining.patient_name}'s request?`
-            : ""
-        }
-        message={
-          declining && (
-            <div className="docmgmt-confirmbody">
-              <p>
-                {declineChange
-                  ? `The booking stays on ${longDate(declining.requested_date)}. The patient asked for ${longDate(declining.new_date)} and will see your reason in the app.`
-                  : `${declining.service_name} on ${longDate(declining.requested_date)} won't be booked. The patient will see your reason in the app.`}
-              </p>
-              <label className="docmgmt-reason">
-                Reason for the patient (required)
-                <textarea
-                  rows={3}
-                  maxLength={300}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. The doctor is away that week. Please call us to pick a date."
+    <AppRequestPanel
+      icon={Stethoscope}
+      title={title}
+      tip={tip}
+      list={list}
+      tableLabel="Booking requests from the app"
+      head={
+        <>
+          <SortHeader column="patient" sort={sort} onSort={setSort} />
+          <SortHeader column="service" sort={sort} onSort={setSort} />
+          <SortHeader column="quoted_price" sort={sort} onSort={setSort} />
+          <SortHeader column="requested_date" sort={sort} onSort={setSort} />
+          <SortHeader column="created_at" sort={sort} onSort={setSort} />
+          {!lab && <th scope="col">On /ghm</th>}
+          <SortHeader column="status" sort={sort} onSort={setSort} />
+        </>
+      }
+      toolbar={{
+        fields: fields,
+        values: filters,
+        defaults: FILTERS,
+        onChange: setFilters,
+        q: q,
+        onSearch: setQ,
+      }}
+      dialogs={
+        <>
+          <ConfirmModal
+            open={!!accepting}
+            icon={CalendarPlus}
+            variant="brand"
+            title={
+              accepting
+                ? lab
+                  ? `Accept ${accepting.service_name} for ${accepting.patient_name}`
+                  : `Offer a slot to ${accepting.patient_name} for ${accepting.option_name || accepting.service_name}`
+                : ""
+            }
+            width={560}
+            message={
+              accepting && (
+                <BookRequestForm
+                  lab={lab}
+                  request={accepting}
+                  booking={booking}
+                  onChange={setBooking}
+                  doctors={doctors.data ?? []}
+                  visitTypes={VISIT_TYPES}
+                  longDate={longDate}
+                  today={dayAhead(0)}
+                  lastDate={dayAhead(MAX_DAYS_AHEAD)}
+                  hint={dialogHint()}
+                  error={acceptError}
                 />
-              </label>
-            </div>
-          )
+              )
+            }
+            confirmLabel={
+              lab
+                ? accept.isPending
+                  ? "Accepting…"
+                  : "Accept"
+                : offer.isPending
+                  ? "Sending…"
+                  : "Send to patient"
+            }
+            confirmDisabled={!lab && !canSend}
+            secondaryLabel={accept.isPending ? "Booking…" : "Patient agreed on call – book now"}
+            secondaryDisabled={!booking.date || dayPassed}
+            onSecondary={lab ? undefined : bookNow}
+            cancelLabel="Cancel"
+            busy={saving}
+            onConfirm={submitAccept}
+            onCancel={() => !saving && setAccepting(null)}
+          />
+
+          <ConfirmModal
+            open={!!cancelling}
+            icon={CalendarX2}
+            title={cancelling ? `Cancel the offer to ${cancelling.patient_name}?` : ""}
+            message={
+              cancelling &&
+              `${offerText(cancelling.offer)}. The patient can no longer accept it, and the request goes back to New requests.`
+            }
+            confirmLabel="Cancel offer"
+            cancelLabel="Back"
+            busy={cancelOffer.isPending}
+            onConfirm={() => cancelOffer.mutate(cancelling)}
+            onCancel={() => !cancelOffer.isPending && setCancelling(null)}
+          />
+
+          <ConfirmModal
+            open={!!declining}
+            icon={CalendarX2}
+            title={
+              declining
+                ? declineChange
+                  ? `Keep ${declining.patient_name}'s booking on ${longDate(declining.requested_date)}?`
+                  : `Decline ${declining.patient_name}'s request?`
+                : ""
+            }
+            message={
+              declining && (
+                <div className="docmgmt-confirmbody">
+                  <p>
+                    {declineChange
+                      ? `The booking stays on ${longDate(declining.requested_date)}. The patient asked for ${longDate(declining.new_date)} and will see your reason in the app.`
+                      : `${declining.service_name} on ${longDate(declining.requested_date)} won't be booked. The patient will see your reason in the app.`}
+                  </p>
+                  <label className="docmgmt-reason">
+                    Reason for the patient (required)
+                    <textarea
+                      rows={3}
+                      maxLength={300}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="e.g. The doctor is away that week. Please call us to pick a date."
+                    />
+                  </label>
+                </div>
+              )
+            }
+            confirmLabel={declineChange ? "Keep date" : "Decline"}
+            cancelLabel="Back"
+            confirmDisabled={!note.trim()}
+            busy={decide.isPending}
+            onConfirm={() =>
+              decide.mutate({
+                r: declining,
+                action: declineChange ? "decline-change" : "decline",
+                why: note.trim(),
+              })
+            }
+            onCancel={() => !decide.isPending && setDeclining(null)}
+          />
+        </>
+      }
+    >
+      <TableState
+        list={list}
+        columns={columns}
+        empty={
+          filtered
+            ? "No requests match these filters."
+            : status === "pending"
+              ? "Nothing waiting. Bookings patients ask for in the app appear here."
+              : "No requests match."
         }
-        confirmLabel={declineChange ? "Keep date" : "Decline"}
-        cancelLabel="Back"
-        confirmDisabled={!note.trim()}
-        busy={decide.isPending}
-        onConfirm={() =>
-          decide.mutate({
-            r: declining,
-            action: declineChange ? "decline-change" : "decline",
-            why: note.trim(),
-          })
-        }
-        onCancel={() => !decide.isPending && setDeclining(null)}
       />
-    </div>
+      {rows.map((r) => (
+        <tr key={r.id}>
+          <td data-label="Patient">
+            <PatientCell request={r} />
+          </td>
+          <td data-label="Service">
+            {r.option_name && <strong className="dcr-what">{r.option_name}</strong>}
+            <span className={`dcr-type dcr-type--${r.category || "other"}`}>{r.service_name}</span>
+          </td>
+          <td className="dcr-money" data-label="Price offered">
+            <ServicePrice request={r} />
+          </td>
+          <td data-label="Date asked for">
+            <strong>{longDate(r.requested_date)}</strong>
+            {r.plan === "package" && r.end_date && (
+              <small className="dcr-sub">Package to {longDate(r.end_date)}</small>
+            )}
+            {r.new_date && (
+              <span className="dcr-flag dcr-flag--pending">
+                Now asks for {longDate(r.new_date)} · {stamp(r.change_asked_at)}
+              </span>
+            )}
+          </td>
+          <td className="dcr-when" data-label="Requested on">
+            {stamp(r.created_at)}
+          </td>
+          {!lab && (
+            <td data-label="On /ghm">
+              {r.appointment_id ? (
+                <>
+                  {longDate(r.booked_date)}
+                  <small>
+                    {" "}
+                    · {r.doctor_name || "Doctor not set"}
+                    {r.time_slot ? ` · ${r.time_slot}` : " · No slot yet"}
+                  </small>
+                  {r.booking_status === "cancelled" && (
+                    <small className="docmgmt-reasonline">Booking cancelled on /ghm</small>
+                  )}
+                </>
+              ) : isWaiting(r) ? (
+                <>
+                  <span className="dcr-flag dcr-flag--pending">Waiting for patient</span>
+                  <small className="dcr-sub">{offerText(r.offer)}</small>
+                  <small className="dcr-sub">
+                    Sent {stamp(r.offer.offered_at)}
+                    {r.offer.offered_by ? ` by ${r.offer.offered_by}` : ""}
+                  </small>
+                </>
+              ) : OFFER_ENDED[r.offer?.status] ? (
+                <>
+                  <span className="dcr-flag dcr-flag--pending">{OFFER_ENDED[r.offer.status]}</span>
+                  <small className="dcr-sub">{offerText(r.offer)}</small>
+                  {r.offer.status === "not_booked" && r.offer.fail_reason && (
+                    <small className="docmgmt-reasonline">{r.offer.fail_reason}</small>
+                  )}
+                </>
+              ) : (
+                <small>Not booked</small>
+              )}
+            </td>
+          )}
+          <td className="docmgmt-cell-action" data-label="Status">
+            {r.status === "pending" ? (
+              <div className="docmgmt-rowactions">
+                <AcceptButton
+                  icon={lab ? undefined : CalendarPlus}
+                  disabled={busy}
+                  aria-label={`${lab ? "Accept" : isWaiting(r) ? "Change offer for" : "Offer a slot to"} ${r.patient_name}: ${r.service_name} on ${longDate(r.requested_date)}`}
+                  onClick={() => openAccept(r)}
+                >
+                  {lab ? "Accept" : isWaiting(r) ? "Change offer" : "Offer slot"}
+                </AcceptButton>
+                {isWaiting(r) && (
+                  <button
+                    type="button"
+                    className="docmgmt-secondary docmgmt-small"
+                    disabled={busy}
+                    aria-label={`Cancel the offer to ${r.patient_name}`}
+                    onClick={() => setCancelling(r)}
+                  >
+                    Cancel offer
+                  </button>
+                )}
+                <RejectButton
+                  disabled={busy}
+                  aria-label={`Decline ${r.patient_name}'s request`}
+                  onClick={() => {
+                    setNote("");
+                    setDeclining(r);
+                  }}
+                >
+                  Decline
+                </RejectButton>
+              </div>
+            ) : r.status === "accepted" && r.new_date ? (
+              <div className="docmgmt-rowactions">
+                <AcceptButton
+                  disabled={busy}
+                  aria-label={`Move ${r.patient_name}'s booking to ${longDate(r.new_date)}`}
+                  title={
+                    lab
+                      ? "Moves the request to the new day"
+                      : "Moves the booking on /ghm to the new day"
+                  }
+                  onClick={() => decide.mutate({ r, action: "approve-change" })}
+                >
+                  {decide.isPending && decide.variables?.r.id === r.id
+                    ? "Moving…"
+                    : "Approve new date"}
+                </AcceptButton>
+                <RejectButton
+                  disabled={busy}
+                  aria-label={`Keep ${r.patient_name}'s booking on ${longDate(r.requested_date)}`}
+                  onClick={() => {
+                    setNote("");
+                    setDeclining(r);
+                  }}
+                >
+                  Keep date
+                </RejectButton>
+              </div>
+            ) : (
+              <>
+                <span className={`docmgmt-vstatus docmgmt-vstatus--${statusTone(r)}`}>
+                  {statusLabel(r, lab)}
+                </span>
+                <small>
+                  {" "}
+                  {r.decided_by ? `by ${r.decided_by} ` : ""}
+                  {stamp(r.decided_at)}
+                </small>
+                {(r.review_note || r.change_note) && (
+                  <small className="docmgmt-reasonline">{r.change_note || r.review_note}</small>
+                )}
+              </>
+            )}
+          </td>
+        </tr>
+      ))}
+    </AppRequestPanel>
   );
 }

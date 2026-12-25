@@ -1,3 +1,6 @@
+import { Check, Inbox, TriangleAlert, X } from "lucide-react";
+import { LabEmpty } from "../giniflow/lab/LabSection";
+
 export function PatientCell({ request }) {
   return (
     <>
@@ -10,7 +13,24 @@ export function PatientCell({ request }) {
   );
 }
 
-// The loading, error and empty rows every request table shows.
+export function AcceptButton({ icon: Icon = Check, children, ...props }) {
+  return (
+    <button type="button" className="docmgmt-primary docmgmt-small" {...props}>
+      <Icon size={14} aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
+export function RejectButton({ children, ...props }) {
+  return (
+    <button type="button" className="docmgmt-del" {...props}>
+      <X size={14} aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
 export function TableState({ list, columns, empty }) {
   if (list.isLoading)
     return Array.from({ length: 4 }, (_, i) => (
@@ -23,24 +43,25 @@ export function TableState({ list, columns, empty }) {
     ));
   if (list.isError)
     return (
-      <tr>
-        <td colSpan={columns} className="docmgmt-empty" role="alert">
-          <strong>Could not load the requests.</strong>{" "}
-          <button
-            type="button"
-            className="docmgmt-secondary docmgmt-small"
-            onClick={() => list.refetch()}
-          >
-            Try again
-          </button>
+      <tr className="dcr-state">
+        <td colSpan={columns}>
+          <div role="alert">
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Could not load the requests."
+              action={{ label: "Try again", onClick: () => list.refetch() }}
+            >
+              Please try again. If the problem continues, contact an administrator.
+            </LabEmpty>
+          </div>
         </td>
       </tr>
     );
   if (list.isSuccess && !list.data?.items?.length)
     return (
-      <tr>
-        <td colSpan={columns} className="docmgmt-empty">
-          {empty}
+      <tr className="dcr-state">
+        <td colSpan={columns}>
+          <LabEmpty icon={Inbox} title={empty} />
         </td>
       </tr>
     );

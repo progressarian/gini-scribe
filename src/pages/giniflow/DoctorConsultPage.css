@@ -189,8 +189,9 @@
   background: rgb(15 23 42 / 0.04);
 }
 .gf.consult-room .cnav__tabs button.on {
-  border-bottom-color: var(--gini);
-  color: var(--ink);
+  border-color: var(--gini);
+  background: var(--gini-l);
+  color: var(--gini-d);
 }
 .gf.consult-room .cnav__tabs button.on .lu-ico {
   color: var(--gini);

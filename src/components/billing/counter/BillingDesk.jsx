@@ -378,7 +378,7 @@ export default function BillingDesk({
   }, [visitBills, bill, billId, visitId, openDraft.isPending]);
 
   useEffect(() => {
-    if (!bill || bill.status !== "draft" || reread.isPending) return;
+    if (!bill?.editable || reread.isPending) return;
     const listed = (visitBills || []).find((b) => b.id === bill.id);
     if (!listed || listed.version <= bill.version) return;
     reread.mutate(

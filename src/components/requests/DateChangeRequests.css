@@ -1,11 +1,34 @@
-/* These lists sit between the teal billing tabs and the teal lab room, so they
-   take that accent instead of the doctor-management blue. */
 .docmgmt.dcr {
-  --dm-primary: #00857a;
-  --dm-primary-hover: #006f66;
-  --dm-primary-soft: #e6f6f4;
-  --dm-primary-line: #a9ddd7;
-  --dm-primary-ink: #006f66;
+  --dm-primary: var(--gini);
+  --dm-primary-hover: var(--gini-d);
+  --dm-primary-soft: var(--gini-l);
+  --dm-primary-line: var(--gini-b);
+  --dm-primary-ink: var(--gini-d);
+  --tone: var(--gini);
+  --tone-l: var(--gini-l);
+}
+
+.docmgmt.dcr {
+  width: 100%;
+  margin: 0;
+}
+
+.dcr .docmgmt-vstatus--reject {
+  margin-left: 0;
+}
+
+.dcr .dcr-card.lab-stage {
+  overflow: visible;
+}
+
+.dcr-card > .lab-stage__bar:has(> .info-tip) > .lab-stage__head {
+  flex: 0 1 auto;
+  width: auto;
+  padding-right: 4px;
+}
+
+.dcr-card > .lab-stage__bar > .lab-count {
+  margin-left: auto;
 }
 
 .dcr-bar {
@@ -13,7 +36,40 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--dm-border);
+}
+
+.dcr .docmgmt-small,
+.dcr .docmgmt-del {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dcr .docmgmt-del {
+  border-color: var(--dm-border-strong);
+  color: var(--dm-text-2);
+}
+
+.dcr .docmgmt-del:hover:not(:disabled) {
+  border-color: var(--dm-danger-line);
+  color: var(--dm-danger-ink);
+}
+
+.dcr .docmgmt-vstatus {
+  border: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.dcr .docmgmt-list .dcr-state td {
+  padding: 0;
+}
+
+.dcr .docmgmt-list .dcr-state:hover td {
+  background: none;
 }
 
 .dcr-search {
@@ -90,12 +146,6 @@
   text-decoration: underline;
 }
 
-.dcr-count {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--dm-muted);
-}
-
 .dcr-range {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -122,12 +172,13 @@
   background: var(--dm-primary-hover);
 }
 
-/* Positioned, so the visually hidden labels inside scroll with the table
-   instead of widening the page on a phone. */
 .dcr .docmgmt-panel {
   position: relative;
   padding: 0;
   overflow-x: auto;
+  border: 0;
+  border-top: 1px solid var(--dm-border);
+  border-radius: 0 0 12px 12px;
 }
 
 .dcr .docmgmt-list th {
@@ -139,8 +190,15 @@
 
 .dcr .docmgmt-list th,
 .dcr .docmgmt-list td {
-  padding: 11px 14px;
-  font-size: 13.5px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  vertical-align: top;
+}
+
+.dcr .docmgmt-list th {
+  padding: 9px 14px;
+  font-size: 12px;
 }
 
 .dcr .docmgmt-list tbody tr:last-child td {
@@ -341,7 +399,7 @@ strong.dcr-what {
 }
 
 .dcr-sort:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--gini);
   outline-offset: 2px;
 }
 

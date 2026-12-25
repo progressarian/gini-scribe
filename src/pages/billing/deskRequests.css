@@ -29,19 +29,64 @@
 }
 
 .fset.bill-ui.dreq-page {
-  display: grid;
-  gap: 16px;
+  --tone: var(--gini);
+  --tone-l: var(--gini-l);
+  min-height: 0;
+  padding: 0;
+  background: none;
 }
-.fset.bill-ui.dreq-page .fset__cardhead {
-  flex-wrap: wrap;
-  gap: 10px;
+.dreq-page [data-tone="results"] {
+  --tone: #b45309;
+  --tone-l: #fffbeb;
 }
-.fset.bill-ui.dreq-page .flow-table td {
+.dreq-page [data-tone="reported"] {
+  --tone: #15803d;
+  --tone-l: #f0fdf4;
+}
+.dreq-page .dreq-card.lab-stage {
+  overflow: visible;
+}
+.dreq-page .dreq-card .lab-stage__icon {
+  color: var(--gini);
+  background: var(--gini-l);
+}
+.dreq-page .dreq-tools {
+  padding: 12px 14px;
+  border-top: 1px solid #e2e8f0;
+}
+.dreq-page .dreq-loading {
+  padding: 0 14px 14px;
+}
+.fset.bill-ui.dreq-page .fset__scroll {
+  margin: 0;
+  padding: 0;
+}
+.fset.bill-ui.dreq-page .flow-table {
+  border: 0;
+  border-radius: 0;
+}
+.fset.bill-ui.dreq-page .flow-table thead th {
+  padding: 9px 14px;
+  font-size: 12px;
+  color: #5a6b7f;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+.fset.bill-ui.dreq-page .flow-table tbody td {
+  padding: 12px 14px;
+  line-height: 1.45;
   vertical-align: top;
+  border-color: #e2e8f0;
+}
+.fset.bill-ui.dreq-page .flow-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.fset.bill-ui.dreq-page .flow-table tbody tr:hover td {
+  background: #f8fafc;
 }
 .fset.bill-ui.dreq-page .flow-table td strong {
   font-weight: 600;
-  color: var(--ui-ink);
+  color: #0f172a;
 }
 .fset.bill-ui .dreq__muted {
   font-size: 12px;
@@ -97,5 +142,163 @@
   background: #fdf0f0;
 }
 .fset.bill-ui.dreq-page .pgn {
-  margin-top: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1px solid #e2e8f0;
+}
+.dreq-page .pgn__btn {
+  border-width: 1px;
+  border-radius: 8px;
+}
+.dreq-page .cxl-filters.cxl-filters--compact {
+  margin: 0;
+}
+.fset.bill-ui.dreq-page .cxl-filters .flow-btn {
+  min-height: 34px;
+}
+.fset.bill-ui.dreq-page .cxl-filters__q .sbox__input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding-right: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.fset.bill-ui.dreq-page .cxl-filters__q .sbox__input:focus {
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
+}
+@container (max-width: 700px) {
+  .fset.bill-ui.dreq-page .dreq-card .flow-table tbody {
+    padding: 0 12px 12px;
+  }
+  .fset.bill-ui.dreq-page .dreq-card .flow-table tbody td {
+    padding: 7px 0 7px 118px;
+  }
+  .fset.bill-ui.dreq-page .dreq-card .flow-table tbody td:first-child {
+    padding: 0 0 8px;
+  }
+  .fset.bill-ui.dreq-page .dreq-card .flow-table tbody td.bill-items__actions {
+    width: 100%;
+    padding: 10px 0 0;
+  }
+  .fset.bill-ui.dreq-page .dreq-card .flow-table .flow-btn {
+    min-height: 40px;
+  }
+  .fset.bill-ui.dreq-page .cxl-filters .cxl-filters__q {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+.bill-dialog-layer:has(.dreq-dialog) .flow-dialog-backdrop {
+  background: rgb(15 23 42 / 0.55);
+}
+.fset.bill-ui .flow-card.dreq-dialog {
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  padding: 22px 22px 0;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+.fset.bill-ui .flow-card.dreq-dialog.bill-dialog--wide {
+  max-width: 640px;
+}
+.dreq-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dreq-dialog__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--gini);
+  background: var(--gini-l);
+}
+.dreq-dialog--danger .dreq-dialog__icon {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.fset.bill-ui .dreq-dialog .bill-dialog__title {
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #0f172a;
+}
+.dreq-dialog .cxl-facts {
+  gap: 6px 14px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.fset.bill-ui .dreq-dialog .cxl-facts dt {
+  color: #5a6b7f;
+}
+.fset.bill-ui .dreq-dialog .cxl-facts dd {
+  font-weight: 600;
+  color: #0f172a;
+}
+.fset.bill-ui .dreq-dialog .fset__cardsub {
+  font-size: 13px;
+  color: #475569;
+}
+.fset.bill-ui .dreq-dialog .dreq__quote {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--gini-b);
+  border-radius: 0 8px 8px 0;
+  background: #f8fafc;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+.fset.bill-ui .dreq-dialog > .fset__field + .fset__field {
+  margin-top: 14px;
+}
+.fset.bill-ui .dreq-dialog .fset__field {
+  font-size: 13px;
+}
+.dreq-dialog .cxl-charge {
+  border-color: #e2e8f0;
+}
+.dreq-dialog .cxl-radio input {
+  accent-color: var(--gini);
+}
+.dreq-dialog .cxl-confirm {
+  margin-bottom: 4px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #78350f;
+}
+.dreq-dialog .cxl-confirm p {
+  margin: 0;
+}
+.fset.bill-ui .dreq-dialog .bill-dialog__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 16px -22px 0;
+  padding: 12px 22px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+@media (max-width: 600px) {
+  .fset.bill-ui .flow-card.dreq-dialog {
+    padding: 16px 16px 0;
+  }
+  .fset.bill-ui .dreq-dialog .bill-dialog__actions {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .fset.bill-ui .dreq-dialog .bill-dialog__actions .flow-btn {
+    min-height: 40px;
+  }
 }

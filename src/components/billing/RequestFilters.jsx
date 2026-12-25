@@ -1,7 +1,9 @@
 import { useCallback, useId, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import FilterPopover from "./FilterPopover";
 import { Choice, DateField } from "./ReportFields";
 import { rangeLabel } from "../../../shared/billingDashboardText.js";
+import "../ui/SearchBox.css";
 
 export const todayInIndia = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -42,15 +44,18 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
       <label className="sr-only" htmlFor={ids.q}>
         Search
       </label>
-      <input
-        id={ids.q}
-        type="search"
-        className="jb-assign cxl-filters__q"
-        placeholder={searchPlaceholder}
-        value={value.q}
-        maxLength={100}
-        onChange={(e) => change({ q: e.target.value })}
-      />
+      <div className="sbox cxl-filters__q">
+        <Search className="sbox__icon" size={15} aria-hidden="true" />
+        <input
+          id={ids.q}
+          type="search"
+          className="sbox__input"
+          placeholder={searchPlaceholder}
+          value={value.q}
+          maxLength={100}
+          onChange={(e) => change({ q: e.target.value })}
+        />
+      </div>
       <FilterPopover
         active={active}
         cleared={filters.isDefault}

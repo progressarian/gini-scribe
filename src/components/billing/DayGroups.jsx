@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { TriangleAlert } from "lucide-react";
 
 const dayLabel = (day) =>
   new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
@@ -47,8 +48,8 @@ export function OlderWaiting({ count, onShow }) {
   if (!count) return null;
   return (
     <div className="dri-older" role="status">
+      <TriangleAlert size={15} aria-hidden="true" />
       <span>
-        <span aria-hidden="true">⚠ </span>
         {plural(count, "request")} from earlier days {count === 1 ? "is" : "are"} still waiting.
       </span>
       <button type="button" className="flow-btn flow-btn-ghost flow-btn-mini" onClick={onShow}>

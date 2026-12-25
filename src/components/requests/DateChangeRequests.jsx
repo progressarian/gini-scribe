@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { CalendarCheck2, CalendarClock, CalendarX2 } from "lucide-react";
 import api from "../../services/api";
 import queryClient from "../../queries/client";
 import { qk } from "../../queries/keys";
 import { APPROVALS_WAITING_KEY } from "../../queries/hooks/useApprovals";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
-import RequestToolbar from "./RequestToolbar";
+import AppRequestPanel from "./AppRequestPanel";
 import HomeCollectionDayNotice from "../giniflow/HomeCollectionDayNotice.jsx";
 import {
   HOME_COLLECTION_LOAD_KEY,
   useHomeCollectionDay,
 } from "../../queries/hooks/useHomeCollectionLoad";
-import { PatientCell, TableState } from "./RequestRows";
-import "../../pages/DoctorManagementPage.css";
-import "./DateChangeRequests.css";
+import { AcceptButton, PatientCell, RejectButton, TableState } from "./RequestRows";
 
 const longDate = (iso) =>
   iso
@@ -72,7 +71,7 @@ const whereMoves = (r) =>
       ? "Moves the collection date on the lab's home plan."
       : "Moves the doctor's “Lab tests at Gini” date.";
 
-export default function DateChangeRequests({ only = null }) {
+export default function DateChangeRequests({ title, tip, only = null }) {
   const [filters, setFilters] = useState(FILTERS);
   const { status, type } = filters;
   const [q, setQ] = useState("");
@@ -152,187 +151,176 @@ export default function DateChangeRequests({ only = null }) {
   const busy = approve.isPending || reject.isPending;
 
   return (
-    <div className="docmgmt docmgmt-embedded dcr">
-      <RequestToolbar
-        fields={fields}
-        values={filters}
-        defaults={FILTERS}
-        onChange={setFilters}
-        q={q}
-        onSearch={setQ}
-        count={list.data ? rows.length : null}
-      />
+    <AppRequestPanel
+      icon={CalendarClock}
+      title={title}
+      tip={tip}
+      list={list}
+      tableLabel="Date change requests from the app"
+      head={
+        <>
+          <th scope="col">Patient</th>
+          <th scope="col">Type</th>
+          <th scope="col">Current date</th>
+          <th scope="col">Asked for</th>
+          <th scope="col">Requested</th>
+          <th scope="col">
+            {status === "pending" ? (
+              <span className="docmgmt-visually-hidden">Actions</span>
+            ) : (
+              "Decision"
+            )}
+          </th>
+        </>
+      }
+      toolbar={{
+        fields: fields,
+        values: filters,
+        defaults: FILTERS,
+        onChange: setFilters,
+        q: q,
+        onSearch: setQ,
+      }}
+      dialogs={
+        <>
+          <ConfirmModal
+            open={!!confirming}
+            icon={CalendarCheck2}
+            variant="brand"
+            title={confirming ? `Move ${confirming.patient_name}'s home collection?` : ""}
+            message={
+              confirming && (
+                <div className="docmgmt-confirmbody">
+                  <p>
+                    From {longDate(confirming.from_date)} to{" "}
+                    <strong>{longDate(confirming.requested_date)}</strong>.
+                  </p>
+                  <HomeCollectionDayNotice
+                    day={homeDay}
+                    fullHint="Reject the request and ask the patient for another date."
+                  />
+                </div>
+              )
+            }
+            confirmLabel={homeDay.over ? "Approve anyway" : "Approve"}
+            cancelLabel="Cancel"
+            confirmDisabled={homeDay.full || homeDay.loading}
+            busy={approve.isPending}
+            onConfirm={() => approve.mutate(confirming)}
+            onCancel={() => !approve.isPending && setConfirming(null)}
+          />
 
-      <div className="docmgmt-panel">
-        <table className="docmgmt-list" aria-label="Date change requests from the app">
-          <thead>
-            <tr>
-              <th scope="col">Patient</th>
-              <th scope="col">Type</th>
-              <th scope="col">Current date</th>
-              <th scope="col">Asked for</th>
-              <th scope="col">Requested</th>
-              <th scope="col">
-                {status === "pending" ? (
-                  <span className="docmgmt-visually-hidden">Actions</span>
-                ) : (
-                  "Decision"
-                )}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <TableState
-              list={list}
-              columns={6}
-              empty={
-                q.trim() || type !== "all"
-                  ? "No requests match these filters."
-                  : status === "pending"
-                    ? "Nothing waiting. Date changes patients ask for in the app appear here."
-                    : "No requests match."
-              }
-            />
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <PatientCell request={r} />
-                </td>
-                <td>
-                  <span
-                    className={`dcr-type dcr-type--${r.kind === "visit" ? "visit" : r.collection}`}
-                  >
-                    {whatOf(r)}
-                  </span>
-                  {r.kind === "visit" && r.doctor_name ? (
-                    <small className="dcr-sub">{r.doctor_name}</small>
-                  ) : null}
-                </td>
-                <td>{longDate(r.from_date)}</td>
-                <td>
-                  <strong>{longDate(r.requested_date)}</strong>
-                </td>
-                <td className="dcr-when">{stamp(r.created_at)}</td>
-                <td className="docmgmt-cell-action">
-                  {r.status === "pending" ? (
-                    <div className="docmgmt-rowactions">
-                      <button
-                        type="button"
-                        className="docmgmt-primary docmgmt-small"
-                        disabled={busy}
-                        aria-label={`Approve ${r.patient_name}: ${whatOf(r)} on ${longDate(r.requested_date)}`}
-                        title={whereMoves(r)}
-                        onClick={() =>
-                          r.collection === "home" ? setConfirming(r) : approve.mutate(r)
-                        }
-                      >
-                        {approve.isPending && approve.variables?.id === r.id
-                          ? "Approving…"
-                          : "Approve"}
-                      </button>
-                      <button
-                        type="button"
-                        className="docmgmt-del"
-                        disabled={busy}
-                        aria-label={`Do not approve ${r.patient_name}'s request`}
-                        onClick={() => {
-                          setNote("");
-                          setRejecting(r);
-                        }}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span
-                        className={`docmgmt-vstatus docmgmt-vstatus--${
-                          r.status === "approved"
-                            ? "on"
-                            : r.status === "rejected"
-                              ? "reject"
-                              : "muted"
-                        }`}
-                      >
-                        {r.status === "approved"
-                          ? "Approved · from app"
-                          : r.status === "rejected"
-                            ? "Not approved"
-                            : "Withdrawn by patient"}
-                      </span>
-                      <small>
-                        {" "}
-                        {r.decided_by ? `by ${r.decided_by} ` : ""}
-                        {stamp(r.decided_at)}
-                      </small>
-                      {r.review_note && (
-                        <small className="docmgmt-reasonline">{r.review_note}</small>
-                      )}
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ConfirmModal
-        open={!!confirming}
-        variant="brand"
-        title={confirming ? `Move ${confirming.patient_name}'s home collection?` : ""}
-        message={
-          confirming && (
-            <div className="docmgmt-confirmbody">
-              <p>
-                From {longDate(confirming.from_date)} to{" "}
-                <strong>{longDate(confirming.requested_date)}</strong>.
-              </p>
-              <HomeCollectionDayNotice
-                day={homeDay}
-                fullHint="Reject the request and ask the patient for another date."
-              />
-            </div>
-          )
+          <ConfirmModal
+            open={!!rejecting}
+            icon={CalendarX2}
+            title={rejecting ? `Keep ${rejecting.patient_name}'s date?` : ""}
+            message={
+              rejecting && (
+                <div className="docmgmt-confirmbody">
+                  <p>
+                    {whatOf(rejecting)} stays on {longDate(rejecting.from_date)}. The patient asked
+                    for {longDate(rejecting.requested_date)} and will see your reason in the app.
+                  </p>
+                  <label className="docmgmt-reason">
+                    Reason for the patient (required)
+                    <textarea
+                      rows={3}
+                      maxLength={300}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="e.g. The doctor is away that week. Please call us to pick a date."
+                    />
+                  </label>
+                </div>
+              )
+            }
+            confirmLabel="Don't approve"
+            cancelLabel="Keep pending"
+            confirmDisabled={!note.trim()}
+            busy={reject.isPending}
+            onConfirm={() => reject.mutate({ r: rejecting, why: note.trim() })}
+            onCancel={() => !reject.isPending && setRejecting(null)}
+          />
+        </>
+      }
+    >
+      <TableState
+        list={list}
+        columns={6}
+        empty={
+          q.trim() || type !== "all"
+            ? "No requests match these filters."
+            : status === "pending"
+              ? "Nothing waiting. Date changes patients ask for in the app appear here."
+              : "No requests match."
         }
-        confirmLabel={homeDay.over ? "Approve anyway" : "Approve"}
-        cancelLabel="Cancel"
-        confirmDisabled={homeDay.full || homeDay.loading}
-        busy={approve.isPending}
-        onConfirm={() => approve.mutate(confirming)}
-        onCancel={() => !approve.isPending && setConfirming(null)}
       />
-
-      <ConfirmModal
-        open={!!rejecting}
-        title={rejecting ? `Keep ${rejecting.patient_name}'s date?` : ""}
-        message={
-          rejecting && (
-            <div className="docmgmt-confirmbody">
-              <p>
-                {whatOf(rejecting)} stays on {longDate(rejecting.from_date)}. The patient asked for{" "}
-                {longDate(rejecting.requested_date)} and will see your reason in the app.
-              </p>
-              <label className="docmgmt-reason">
-                Reason for the patient (required)
-                <textarea
-                  rows={3}
-                  maxLength={300}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="e.g. The doctor is away that week. Please call us to pick a date."
-                />
-              </label>
-            </div>
-          )
-        }
-        confirmLabel="Don't approve"
-        cancelLabel="Keep pending"
-        confirmDisabled={!note.trim()}
-        busy={reject.isPending}
-        onConfirm={() => reject.mutate({ r: rejecting, why: note.trim() })}
-        onCancel={() => !reject.isPending && setRejecting(null)}
-      />
-    </div>
+      {rows.map((r) => (
+        <tr key={r.id}>
+          <td data-label="Patient">
+            <PatientCell request={r} />
+          </td>
+          <td data-label="Type">
+            <span className={`dcr-type dcr-type--${r.kind === "visit" ? "visit" : r.collection}`}>
+              {whatOf(r)}
+            </span>
+            {r.kind === "visit" && r.doctor_name ? (
+              <small className="dcr-sub">{r.doctor_name}</small>
+            ) : null}
+          </td>
+          <td data-label="Current date">{longDate(r.from_date)}</td>
+          <td data-label="Asked for">
+            <strong>{longDate(r.requested_date)}</strong>
+          </td>
+          <td className="dcr-when" data-label="Requested">
+            {stamp(r.created_at)}
+          </td>
+          <td className="docmgmt-cell-action" data-label="Decision">
+            {r.status === "pending" ? (
+              <div className="docmgmt-rowactions">
+                <AcceptButton
+                  disabled={busy}
+                  aria-label={`Approve ${r.patient_name}: ${whatOf(r)} on ${longDate(r.requested_date)}`}
+                  title={whereMoves(r)}
+                  onClick={() => (r.collection === "home" ? setConfirming(r) : approve.mutate(r))}
+                >
+                  {approve.isPending && approve.variables?.id === r.id ? "Approving…" : "Approve"}
+                </AcceptButton>
+                <RejectButton
+                  disabled={busy}
+                  aria-label={`Do not approve ${r.patient_name}'s request`}
+                  onClick={() => {
+                    setNote("");
+                    setRejecting(r);
+                  }}
+                >
+                  Reject
+                </RejectButton>
+              </div>
+            ) : (
+              <>
+                <span
+                  className={`docmgmt-vstatus docmgmt-vstatus--${
+                    r.status === "approved" ? "on" : r.status === "rejected" ? "reject" : "muted"
+                  }`}
+                >
+                  {r.status === "approved"
+                    ? "Approved · from app"
+                    : r.status === "rejected"
+                      ? "Not approved"
+                      : "Withdrawn by patient"}
+                </span>
+                <small>
+                  {" "}
+                  {r.decided_by ? `by ${r.decided_by} ` : ""}
+                  {stamp(r.decided_at)}
+                </small>
+                {r.review_note && <small className="docmgmt-reasonline">{r.review_note}</small>}
+              </>
+            )}
+          </td>
+        </tr>
+      ))}
+    </AppRequestPanel>
   );
 }

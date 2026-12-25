@@ -1,26 +1,15 @@
 import { useState } from "react";
 import useDebounced from "../../hooks/useDebounced";
-import { Check, X } from "lucide-react";
+import { Check, ReceiptText, X } from "lucide-react";
 import { useRequestSearch } from "../../queries/hooks/useBillingRequests";
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import { toast } from "../../stores/uiStore";
 import DeskRequestDecisionDialog from "../../components/billing/DeskRequestDecisionDialog";
 import DeskRequestItemDialog from "../../components/billing/DeskRequestItemDialog";
-import Pagination from "../../components/ui/Pagination";
-import RequestFilters, {
-  STATUS_ALL,
-  useRequestFilters,
-} from "../../components/billing/RequestFilters";
-import DayGroups, { OlderWaiting } from "../../components/billing/DayGroups";
+import { STATUS_ALL, useRequestFilters } from "../../components/billing/RequestFilters";
+import RequestPanel from "../../components/billing/RequestPanel";
 import { fromPaise } from "../../components/billing/format";
 import { refundLegsText, refundModeText } from "../../components/billing/counter/lineText";
-import "../../styles/flow.css";
-import "../flow/FlowSettings.css";
-import "./billing.css";
-import "./billingUi.css";
-import "./deskRequests.css";
-import "../../components/giniflow/cancelRequests.css";
-import "../../components/billing/deskRequestsInbox.css";
 
 const when = (value) =>
   value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
@@ -213,6 +202,15 @@ const DESK_KINDS = [
   ["repeat_item", "Bill again"],
 ];
 
+const COLUMNS = [
+  { label: "Asked by" },
+  { label: "Patient" },
+  { label: "What for" },
+  { label: "Why" },
+  { label: "Status" },
+  { label: "Actions", className: "bill-items__actions-head" },
+];
+
 const PAGE_SIZE = 20;
 
 function Status({ request }) {
@@ -305,118 +303,36 @@ export default function DeskRequestsPage({ live = true, filters: shared }) {
     ? filters.value.status
     : STATUS_ALL;
   const list = useRequestSearch({ ...filters.value, status, q, page, limit: PAGE_SIZE });
-  const rows = list.data?.rows ?? [];
   const close = (message) => {
     setActing(null);
     if (message) toast(message, "success");
   };
 
   return (
-    <div className="flow-root fset bill-ui dreq-page">
-      <div className="flow-card bill-stack">
-        <div className="fset__cardhead">
-          <h2 className="flow-sec-title">Billing requests</h2>
-          {list.data ? <span className="fset__count">{list.data.total}</span> : null}
-        </div>
-        <RequestFilters
-          filters={filters}
-          statuses={DESK_STATUSES}
-          kinds={DESK_KINDS}
-          searchPlaceholder="Search by patient name, UHID, bill no or item"
-          onChange={() => setPage(1)}
-        />
-        <OlderWaiting
-          count={list.data?.olderWaiting ?? 0}
-          onShow={() => {
-            filters.set({ status: "pending", from: "", to: "" });
-            setPage(1);
-          }}
-        />
-        {list.isLoading ? (
-          <div className="fset__cardsub" role="status">
-            Loading requests…
-          </div>
-        ) : list.isError ? (
-          <div className="cxl-empty" role="alert">
-            <strong>Unable to load requests.</strong>
-            <span>Please try again. If the problem continues, contact an administrator.</span>
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={() => list.refetch()}
-            >
-              Try again
-            </button>
-          </div>
-        ) : rows.length ? (
-          <>
-            <div className="fset__scroll fset__scroll--wide">
-              <table className="flow-table" aria-label="Billing requests">
-                <thead>
-                  <tr>
-                    <th>Asked by</th>
-                    <th>Patient</th>
-                    <th>What for</th>
-                    <th>Why</th>
-                    <th>Status</th>
-                    <th className="bill-items__actions-head">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <DayGroups
-                    rows={rows}
-                    days={list.data.days}
-                    columns={6}
-                    renderRow={(request) => (
-                      <RequestRow
-                        request={request}
-                        onAct={(r, mode) => setActing({ request: r, mode })}
-                      />
-                    )}
-                  />
-                </tbody>
-              </table>
-            </div>
-            <Pagination
-              page={list.data.page}
-              pageSize={PAGE_SIZE}
-              total={list.data.total}
-              onChange={setPage}
-              disabled={list.isFetching}
-              unit="requests"
-            />
-          </>
-        ) : (
-          <div className="cxl-empty">
-            <strong>
-              {!filters.isDefault
-                ? "No requests match these filters."
-                : status === "pending"
-                  ? "No requests waiting today."
-                  : "No requests today."}
-            </strong>
-            {filters.isDefault ? (
-              <span>
-                {status === "pending"
-                  ? "Approved and rejected requests are under Status → All."
-                  : "Requests from the billing desk appear here."}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="flow-btn flow-btn-ghost"
-                onClick={() => {
-                  filters.reset();
-                  setPage(1);
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
+    <RequestPanel
+      icon={ReceiptText}
+      title="Billing requests"
+      count={list.data?.total}
+      noun="requests"
+      tableLabel="Billing requests"
+      columns={COLUMNS}
+      list={list}
+      pageSize={PAGE_SIZE}
+      onPage={setPage}
+      filters={filters}
+      statuses={DESK_STATUSES}
+      kinds={DESK_KINDS}
+      searchPlaceholder="Search by patient name, UHID, bill no or item"
+      emptyTitle={status === "pending" ? "No requests waiting today." : "No requests today."}
+      emptyText={
+        status === "pending"
+          ? "Approved and rejected requests are under Status → All."
+          : "Requests from the billing desk appear here."
+      }
+      renderRow={(request) => (
+        <RequestRow request={request} onAct={(r, mode) => setActing({ request: r, mode })} />
+      )}
+    >
       {acting?.mode === "create" ? (
         <DeskRequestItemDialog
           key={acting.request.id}
@@ -435,6 +351,6 @@ export default function DeskRequestsPage({ live = true, filters: shared }) {
           onDone={close}
         />
       ) : null}
-    </div>
+    </RequestPanel>
   );
 }

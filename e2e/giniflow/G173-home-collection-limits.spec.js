@@ -419,7 +419,7 @@ test.describe.serial("G173 home collection has a daily limit", () => {
     await loginAs(page, "reception");
     await page.goto("/lab-requests");
     const card = page.getByRole("article").filter({ hasText: waiting.patient.name });
-    await card.getByRole("button", { name: "✓ Approve" }).click();
+    await card.getByRole("button", { name: "Approve" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("1 booked · allowed 1 · max 1");
     await expect(dialog).toContainText("Not quoted");
@@ -429,7 +429,7 @@ test.describe.serial("G173 home collection has a daily limit", () => {
 
     await setLimits(1, 3);
     await page.reload();
-    await card.getByRole("button", { name: "✓ Approve" }).click();
+    await card.getByRole("button", { name: "Approve" }).click();
     await dialog.getByRole("button", { name: "Approve anyway" }).click();
     await expect(dialog).toBeHidden();
     await expect(card).toBeHidden();
@@ -444,10 +444,10 @@ test.describe.serial("G173 home collection has a daily limit", () => {
     await loginAs(page, "lab");
     await page.goto("/lab-requests");
     const card = (made) => page.getByRole("article").filter({ hasText: made.patient.name });
-    await expect(card(home).getByRole("button", { name: "✓ Approve" })).toBeDisabled();
+    await expect(card(home).getByRole("button", { name: "Approve" })).toBeDisabled();
     await expect(card(home)).toContainText("lab admin or reception approves home collections");
-    await card(hospital).getByRole("button", { name: "✓ Approve" }).click();
-    await card(hospital).getByRole("button", { name: "✓ Confirm approve" }).click();
+    await card(hospital).getByRole("button", { name: "Approve" }).click();
+    await card(hospital).getByRole("button", { name: "Confirm approve" }).click();
     await expect(card(hospital)).toBeHidden();
   });
 });

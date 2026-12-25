@@ -1,17 +1,13 @@
 import { useEffect, useId, useState } from "react";
+import { Ban, X } from "lucide-react";
 import { chargeOf } from "../../../shared/testCancelStages.js";
 import { fromPaise, requestErrorOf } from "../billing/format";
-import useDialog from "../billing/useDialog";
-import BillDialogLayer from "../billing/BillDialogLayer";
+import RequestDialog, { RequestFacts } from "../billing/RequestDialog";
 import {
   useApproveCancelRequest,
   useCancelNow,
   useRejectCancelRequest,
 } from "../../queries/hooks/useTestCancelRequests";
-import "../../styles/flow.css";
-import "../../pages/billing/billing.css";
-import "../../pages/billing/billingUi.css";
-import "./cancelRequests.css";
 
 const NOTE_MAX = 500;
 
@@ -40,8 +36,6 @@ export default function CancelDecisionDialog({
   const [confirming, setConfirming] = useState(false);
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState("");
-  const ref = useDialog(true, onClose);
-  const titleId = useId();
   const valueId = useId();
   const noteId = useId();
   const valueErrId = useId();
@@ -104,171 +98,134 @@ export default function CancelDecisionDialog({
       : `Approve cancellation of ${testName}`;
 
   return (
-    <BillDialogLayer>
-      <div className="flow-dialog-backdrop" onClick={onClose} role="presentation">
-        <form
-          ref={ref}
-          className="flow-card bill-dialog cxl-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          onClick={(e) => e.stopPropagation()}
-          onSubmit={submit}
-          noValidate
-        >
-          <h2 id={titleId} className="bill-dialog__title">
-            {title}
-          </h2>
-          <dl className="cxl-facts">
-            <dt>Patient</dt>
-            <dd>{who}</dd>
-            <dt>Test</dt>
-            <dd>
-              {testName}
-              {stageText ? ` · ${stageText}` : ""}
-            </dd>
-            {billText ? (
-              <>
-                <dt>Bill</dt>
-                <dd>{billText}</dd>
-              </>
-            ) : null}
-            {reasonText ? (
-              <>
-                <dt>Reason</dt>
-                <dd>{reasonText}</dd>
-              </>
-            ) : null}
-          </dl>
-
-          {confirming ? (
-            <div className="cxl-confirm" role="status">
-              <p>
-                Cancel <strong>{testName}</strong> for <strong>{who}</strong>.{" "}
-                {money.refund > 0
-                  ? `Keep ${fromPaise(money.charge)}, refund ${fromPaise(money.refund)}.`
-                  : `Keep the full ${fromPaise(money.charge)} — no refund.`}{" "}
-                The test stops and can't be restarted.
-              </p>
-            </div>
-          ) : (
-            <>
-              {!rejecting ? (
-                <fieldset className="cxl-charge">
-                  <legend>Collection charge kept</legend>
-                  <div className="cxl-charge__types" role="radiogroup">
-                    {[
-                      ["percent", "Percentage"],
-                      ["fixed", "Fixed amount"],
-                    ].map(([key, label]) => (
-                      <label key={key} className="cxl-radio">
-                        <input
-                          type="radio"
-                          name="charge-type"
-                          value={key}
-                          checked={type === key}
-                          onChange={() => setType(key)}
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                  <div className="fset__field">
-                    <label htmlFor={valueId}>
-                      {type === "percent" ? "Percentage of what was paid" : "Amount in ₹"}
-                    </label>
-                    <div className="cxl-value">
-                      {type === "fixed" ? <span aria-hidden="true">₹</span> : null}
-                      <input
-                        id={valueId}
-                        className="jb-assign"
-                        inputMode="decimal"
-                        value={value}
-                        onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
-                        onBlur={() => setTouched(true)}
-                        aria-invalid={Boolean(touched && valueError)}
-                        aria-describedby={touched && valueError ? valueErrId : undefined}
-                      />
-                      {type === "percent" ? <span aria-hidden="true">%</span> : null}
-                    </div>
-                    {touched && valueError ? (
-                      <p id={valueErrId} className="bill-dialog__error">
-                        {valueError}
-                      </p>
-                    ) : null}
-                  </div>
-                  <dl className="cxl-sum" aria-live="polite">
-                    <dt>Paid</dt>
-                    <dd>{fromPaise(paid ?? 0)}</dd>
-                    <dt>Collection charge</dt>
-                    <dd>−{fromPaise(money.charge ?? 0)}</dd>
-                    <dt className="cxl-sum__total">Refund</dt>
-                    <dd className="cxl-sum__total">
-                      {money.error
-                        ? "—"
-                        : money.refund > 0
-                          ? fromPaise(money.refund)
-                          : "No refund — full charge kept"}
-                    </dd>
-                  </dl>
-                </fieldset>
-              ) : null}
+    <RequestDialog
+      title={title}
+      icon={rejecting ? X : Ban}
+      danger={rejecting}
+      noValidate
+      error={error}
+      cancelLabel={confirming ? "Back" : "Close"}
+      submitLabel={
+        action.isPending
+          ? rejecting
+            ? "Rejecting…"
+            : "Cancelling…"
+          : rejecting
+            ? "Reject request"
+            : confirming
+              ? "Confirm"
+              : mode === "now"
+                ? "Cancel test…"
+                : "Approve and cancel test…"
+      }
+      submitDisabled={action.isPending}
+      onCancel={confirming ? () => setConfirming(false) : onClose}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <RequestFacts
+        facts={[
+          ["Patient", who],
+          ["Test", [testName, stageText].filter(Boolean).join(" · ")],
+          ["Bill", billText],
+          ["Reason", reasonText],
+        ]}
+      />
+      {confirming ? (
+        <div className="cxl-confirm" role="status">
+          <p>
+            Cancel <strong>{testName}</strong> for <strong>{who}</strong>.{" "}
+            {money.refund > 0
+              ? `Keep ${fromPaise(money.charge)}, refund ${fromPaise(money.refund)}.`
+              : `Keep the full ${fromPaise(money.charge)} — no refund.`}{" "}
+            The test stops and can't be restarted.
+          </p>
+        </div>
+      ) : (
+        <>
+          {!rejecting ? (
+            <fieldset className="cxl-charge">
+              <legend>Collection charge kept</legend>
+              <div className="cxl-charge__types" role="radiogroup">
+                {[
+                  ["percent", "Percentage"],
+                  ["fixed", "Fixed amount"],
+                ].map(([key, label]) => (
+                  <label key={key} className="cxl-radio">
+                    <input
+                      type="radio"
+                      name="charge-type"
+                      value={key}
+                      checked={type === key}
+                      onChange={() => setType(key)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
               <div className="fset__field">
-                <label htmlFor={noteId}>Note for the record (required)</label>
-                <textarea
-                  id={noteId}
-                  className="jb-assign"
-                  rows={3}
-                  maxLength={NOTE_MAX}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  aria-invalid={Boolean(touched && noteError)}
-                  aria-describedby={touched && noteError ? noteErrId : undefined}
-                />
-                <div className="cxl-count">
-                  {note.length}/{NOTE_MAX}
+                <label htmlFor={valueId}>
+                  {type === "percent" ? "Percentage of what was paid" : "Amount in ₹"}
+                </label>
+                <div className="cxl-value">
+                  {type === "fixed" ? <span aria-hidden="true">₹</span> : null}
+                  <input
+                    id={valueId}
+                    className="jb-assign"
+                    inputMode="decimal"
+                    value={value}
+                    onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+                    onBlur={() => setTouched(true)}
+                    aria-invalid={Boolean(touched && valueError)}
+                    aria-describedby={touched && valueError ? valueErrId : undefined}
+                  />
+                  {type === "percent" ? <span aria-hidden="true">%</span> : null}
                 </div>
-                {touched && noteError ? (
-                  <p id={noteErrId} className="bill-dialog__error">
-                    {noteError}
+                {touched && valueError ? (
+                  <p id={valueErrId} className="bill-dialog__error">
+                    {valueError}
                   </p>
                 ) : null}
               </div>
-            </>
-          )}
-          {error ? (
-            <p className="bill-dialog__error" role="alert">
-              {error}
-            </p>
+              <dl className="cxl-sum" aria-live="polite">
+                <dt>Paid</dt>
+                <dd>{fromPaise(paid ?? 0)}</dd>
+                <dt>Collection charge</dt>
+                <dd>−{fromPaise(money.charge ?? 0)}</dd>
+                <dt className="cxl-sum__total">Refund</dt>
+                <dd className="cxl-sum__total">
+                  {money.error
+                    ? "—"
+                    : money.refund > 0
+                      ? fromPaise(money.refund)
+                      : "No refund — full charge kept"}
+                </dd>
+              </dl>
+            </fieldset>
           ) : null}
-          <div className="bill-dialog__actions">
-            <button
-              type="button"
-              className="flow-btn flow-btn-ghost"
-              onClick={confirming ? () => setConfirming(false) : onClose}
-            >
-              {confirming ? "Back" : "Close"}
-            </button>
-            <button
-              type="submit"
-              className={`flow-btn ${rejecting ? "flow-btn-red" : "flow-btn-primary"}`}
-              disabled={action.isPending}
-            >
-              {action.isPending
-                ? rejecting
-                  ? "Rejecting…"
-                  : "Cancelling…"
-                : rejecting
-                  ? "Reject request"
-                  : confirming
-                    ? "Confirm"
-                    : mode === "now"
-                      ? "Cancel test…"
-                      : "Approve and cancel test…"}
-            </button>
+          <div className="fset__field">
+            <label htmlFor={noteId}>Note for the record (required)</label>
+            <textarea
+              id={noteId}
+              className="jb-assign"
+              rows={3}
+              maxLength={NOTE_MAX}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-invalid={Boolean(touched && noteError)}
+              aria-describedby={touched && noteError ? noteErrId : undefined}
+            />
+            <div className="cxl-count">
+              {note.length}/{NOTE_MAX}
+            </div>
+            {touched && noteError ? (
+              <p id={noteErrId} className="bill-dialog__error">
+                {noteError}
+              </p>
+            ) : null}
           </div>
-        </form>
-      </div>
-    </BillDialogLayer>
+        </>
+      )}
+    </RequestDialog>
   );
 }

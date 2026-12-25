@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { FlaskConical } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
+import { CalendarCheck2 } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal";
 import DatePicker from "../DatePicker.jsx";
 import HomeCollectionDatePicker from "../giniflow/HomeCollectionDatePicker.jsx";
@@ -65,7 +67,8 @@ export default function ApproveLabRequestDialog({ request, onClose }) {
   return (
     <ConfirmModal
       open
-      variant="success"
+      icon={CalendarCheck2}
+      variant="brand"
       width={520}
       title={`Approve lab tests for ${request.patient_name}`}
       message={

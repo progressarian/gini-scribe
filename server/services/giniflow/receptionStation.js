@@ -42,6 +42,7 @@ import { createWalkinBooking } from "../walkinBooking.js";
 import {
   LAB_ONLY_DOCTOR,
   awaitsAppointmentArrivalSql,
+  billedConsultantSql,
   consultBookingSql,
   canBecomeLabOnlySql,
   labOnlyPredicate,
@@ -920,6 +921,7 @@ export const ARRIVAL_SELECT = `
          (SELECT cb.doctor_name || COALESCE(' · ' || cb.time_slot, '')
             FROM appointments cb
            WHERE cb.id = ${consultBookingSql("v", `'${LAB_ONLY_DOCTOR}'`)}) AS consult_booking,
+         billed.id AS billed_doctor_id, billed.name AS billed_doctor_name,
          jr.steps AS journey_steps,
          ordered.count AS ordered_count, ordered.total AS ordered_total
     FROM giniflow_visits v
@@ -927,6 +929,10 @@ export const ARRIVAL_SELECT = `
     LEFT JOIN appointments ap ON ap.id = v.appointment_id
     LEFT JOIN doctors asd  ON asd.id  = v.assigned_sd_id
     LEFT JOIN doctors adoc ON adoc.id = v.assigned_doctor_id
+    LEFT JOIN LATERAL (
+      SELECT bd.id, COALESCE(bd.short_name, bd.name) AS name FROM doctors bd
+       WHERE bd.id = ${billedConsultantSql("v", `'${LAB_ONLY_DOCTOR}'`)}
+    ) billed ON TRUE
     ${consultationRateJoinSql({
       scheme: "ap.patient_category",
       doctor: "v.assigned_doctor_id",
@@ -1056,6 +1062,10 @@ export const shapeArrival = (r, now) => ({
   awaitsAppointment: r.awaits_appointment
     ? {
         booking: r.consult_booking || null,
+        billedDoctor:
+          !r.consult_booking && r.billed_doctor_id
+            ? { id: r.billed_doctor_id, name: r.billed_doctor_name }
+            : null,
         have: (r.journey_steps || []).map((s) => s.catalogId).filter(Boolean),
       }
     : null,

@@ -1476,9 +1476,12 @@ export async function searchDayVisits(visitDate, query, db = pool) {
   const raw = String(query || "").trim();
   if (raw.length < 2) return [];
 
-  const digits = toLocal10(raw);
-  const numeric = raw.replace(/\D/g, "");
-  const like = `%${raw}%`;
+  const looksLikePhone = !/[a-z_]/i.test(raw);
+  const digits = looksLikePhone ? toLocal10(raw) : "";
+  const numeric = looksLikePhone ? raw.replace(/\D/g, "") : "";
+  const like = `%${raw.replace(/[\\%_]/g, "\\$&")}%`;
+  const compact = raw.replace(/[^a-z0-9]/gi, "");
+  const fileNoLike = /\d/.test(compact) ? `%${compact}%` : null;
   const phoneSuffix = digits.length === 10 ? `%${digits}` : null;
   const numericLike = numeric ? `%${numeric}%` : null;
 
@@ -1492,6 +1495,7 @@ export async function searchDayVisits(visitDate, query, db = pool) {
           p.name ILIKE $2
           OR p.file_no ILIKE $2
           OR p.ref_no ILIKE $2
+          OR ($5::text IS NOT NULL AND regexp_replace(p.file_no, '[^A-Za-z0-9]', '', 'g') ILIKE $5)
           OR ($3::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $3)
           OR ($4::text IS NOT NULL AND regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') LIKE $4)
           -- alt_phone is text[], not text: a patient may carry several numbers.
@@ -1506,7 +1510,7 @@ export async function searchDayVisits(visitDate, query, db = pool) {
         )
       ORDER BY p.name
       LIMIT 50`,
-    [visitDate, like, phoneSuffix, numericLike],
+    [visitDate, like, phoneSuffix, numericLike, fileNoLike],
   );
 
   return rows.map((r) => ({

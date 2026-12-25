@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
 import api from "../../../services/api";
 import {
   useDeposit,
@@ -11,6 +12,8 @@ import { errorOf, fromPaise } from "../format";
 import LoadingCard from "./LoadingCard";
 import BillConsultant from "./BillConsultant";
 import { CounterSelectField } from "./CounterSelect";
+import Ico from "../../giniflow/Ico";
+import useEditFinalBill from "./useEditFinalBill";
 import { CGHS } from "../../../../shared/cghsSubCategory.js";
 
 export const readFile = (file) =>
@@ -112,6 +115,9 @@ export default function PatientHeader({
   const [choices, setChoices] = useState([]);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
+  const categoryRef = useRef(null);
+  const [focusCategory, setFocusCategory] = useState(false);
+  const editFinal = useEditFinalBill({ bill, onBill });
 
   useEffect(() => {
     setChoices([]);
@@ -120,6 +126,12 @@ export default function PatientHeader({
   useEffect(() => {
     setSaved(null);
   }, [bill.id]);
+
+  useEffect(() => {
+    if (!focusCategory || !bill.editable) return;
+    categoryRef.current?.querySelector("button, input, select")?.focus();
+    setFocusCategory(false);
+  }, [focusCategory, bill.editable]);
 
   useEffect(() => {
     setCardNo("");
@@ -209,6 +221,15 @@ export default function PatientHeader({
   };
 
   const isDraft = bill.status === "draft";
+  const editing = Boolean(bill.editing);
+
+  const changeCategory = async () => {
+    if (!bill.editable) {
+      form.set("chosen", null);
+      if (!(await editFinal.start())) return;
+    }
+    setFocusCategory(true);
+  };
   const offered = choices.length ? choices : needsCategory ? suggestions || [] : [];
 
   return (
@@ -230,6 +251,17 @@ export default function PatientHeader({
         <span className="badge b-ink bc-head__cat">
           {bill.category_label || (needsCategory ? "Category not confirmed" : "General")}
         </span>
+        {(bill.editable || editFinal.allowed) && (
+          <button
+            type="button"
+            className="bc-head__change"
+            disabled={editFinal.starting}
+            onClick={changeCategory}
+          >
+            <Ico as={Pencil} size={12} />
+            {editFinal.starting ? "Opening…" : "Change category"}
+          </button>
+        )}
         {patient?.statusLabel && <span className="bc-head__state">{patient.statusLabel}</span>}
         {bill.payer_name && <span className="bc-head__payer">Payer: {bill.payer_name}</span>}
         {memberCards
@@ -286,8 +318,9 @@ export default function PatientHeader({
         </div>
       )}
 
-      {isDraft && (
+      {bill.editable && (
         <form
+          ref={categoryRef}
           className="bc-head__row"
           onSubmit={(e) => {
             e.preventDefault();
@@ -301,8 +334,14 @@ export default function PatientHeader({
             onChange={(next) => form.set("chosen", next === current ? null : next)}
           />
           <button type="submit" className="st-btn st-btn-grn" disabled={setCategory.isPending}>
-            Confirm category
+            {setCategory.isPending ? "Updating the bill…" : "Confirm category"}
           </button>
+          {editing && (
+            <span className="bc-head__hint">
+              Confirming updates every price on bill {bill.bill_no}. Then choose Save changes and
+              give a reason.
+            </span>
+          )}
         </form>
       )}
       {saved && (
@@ -373,7 +412,11 @@ export default function PatientHeader({
         </form>
       )}
 
-      {error && <div className="bc-err">{error}</div>}
+      {(error || editFinal.error) && (
+        <div className="bc-err" role="alert">
+          {error || editFinal.error}
+        </div>
+      )}
     </section>
   );
 }

@@ -919,14 +919,10 @@
   min-width: 0;
 }
 
-.lab-requests__head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 24px 0 8px;
-}
-.lab-requests__head .lab-requests__title {
-  margin: 0;
+.lab-requests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
 }
 
 .gf.lab-room .st-btn-grn,

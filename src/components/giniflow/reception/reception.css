@@ -944,3 +944,9 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   outline: 2px solid var(--gini);
   outline-offset: 2px;
 }
+
+@media (min-width: 701px) {
+  .gf.rec-room .station-bar .sbox {
+    width: 310px;
+  }
+}

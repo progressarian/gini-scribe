@@ -17,7 +17,7 @@ let ids;
 let plan;
 const made = {};
 
-async function card(label, consultUsed) {
+async function card(label, consultUsed, dietitianUsed = 0) {
   const { patient } = await extraVisit(ids, label);
   const created = await cards.createCard(
     {
@@ -25,7 +25,7 @@ async function card(label, consultUsed) {
       plan_id: plan.id,
       started_on: "2026-01-10",
       consult_used: consultUsed,
-      dietitian_used: 0,
+      dietitian_used: dietitianUsed,
       reason: "E2E paper receipt",
     },
     admin,
@@ -56,7 +56,7 @@ test.describe.serial("E5 memberships page", () => {
       db,
     );
     made.booked = await card("MemberBooked", 1);
-    made.used = await card("MemberUsed", 4);
+    made.used = await card("MemberUsed", 4, 2);
     for (const days of [3, 10, 17, 24]) {
       await query(
         `INSERT INTO appointments (patient_id, patient_name, file_no, appointment_date, visit_type,

@@ -1,6 +1,7 @@
 import { CONSULT_STATUSES, LAB_ONLY_DOCTOR, isLabOnlyDoctor } from "../../../shared/labOnly.js";
 import { CHAIN, chainIndex } from "../../../shared/giniflowStatus.js";
 import { slotStartTime } from "../../../shared/slotHour.js";
+import { IST_TODAY } from "./istDay.js";
 import { LIVE_LAB_CASE_SQL } from "./testsHold.js";
 
 export { LAB_ONLY_DOCTOR };
@@ -228,7 +229,23 @@ export const consultBookingSql = (visit, param) => `(
    ORDER BY ca.id DESC LIMIT 1
 )`;
 
-export const awaitsAppointmentArrivalSql = (visit, param) => `(
+export const FINAL_CONSULT_LINES_SQL = (param) => `
+  bills b
+  JOIN bill_lines l ON l.bill_id = b.id AND l.is_live
+  JOIN service_items i ON i.id = l.service_item_id AND i.kind = 'consultation'
+  JOIN doctors d ON d.id = COALESCE(l.doctor_id, i.doctor_id, b.consultant_id)
+   AND d.role = 'consultant' AND COALESCE(d.is_active, TRUE)
+   AND lower(btrim(d.name)) <> lower(${param})
+   AND b.bill_type = 'invoice' AND b.status = 'final'
+   AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)`;
+
+export const billedConsultantSql = (visit, param) => `(
+  SELECT d.id FROM ${FINAL_CONSULT_LINES_SQL(param)}
+   WHERE b.visit_id = ${visit}.id AND ${visit}.visit_date = ${IST_TODAY}
+   ORDER BY b.finalised_at DESC, l.line_no LIMIT 1
+)`;
+
+export const canAddConsultSql = (visit) => `(
   ${visit}.merged_into_visit_id IS NULL
   AND (
     ${visit}.current_status = 'checked_in'
@@ -241,5 +258,10 @@ export const awaitsAppointmentArrivalSql = (visit, param) => `(
                WHERE ce.visit_id = ${visit}.id AND ce.status = 'checked_in')
   AND EXISTS (SELECT 1 FROM giniflow_visit_steps ls WHERE ls.visit_id = ${visit}.id)
   AND ${NO_CONSULT_STOP_SQL(visit)}
-  AND ${consultBookingSql(visit, param)} IS NOT NULL
+)`;
+
+export const awaitsAppointmentArrivalSql = (visit, param) => `(
+  ${canAddConsultSql(visit)}
+  AND (${consultBookingSql(visit, param)} IS NOT NULL
+       OR ${billedConsultantSql(visit, param)} IS NOT NULL)
 )`;

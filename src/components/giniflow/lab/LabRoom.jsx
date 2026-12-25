@@ -2076,26 +2076,16 @@ export default function LabRoom({ room = null }) {
             <LabViewTabs tabs={tabs} view={view} onView={setView} />
             {view === "requests" ? (
               <section className="lab-requests" aria-label="Lab requests from the app">
-                <div className="lab-requests__head">
-                  <h3 className="lab-requests__title">Lab tests patients booked in the app</h3>
-                  <InfoTip label="lab tests booked in the app">
-                    The day the patient picked is shown with each request. Approving a home
-                    collection adds the patient to Home for that day.
-                  </InfoTip>
-                </div>
-                <LabAppRequests />
-                <div className="lab-requests__head">
-                  <h3 className="lab-requests__title">Lab date changes asked in the app</h3>
-                  <InfoTip label="lab date changes">
-                    Approving moves the home collection date or the doctor&apos;s “Lab tests at
-                    Gini” date.
-                  </InfoTip>
-                </div>
-                <DateChangeRequests only="lab" />
-                <h3 className="lab-requests__title">
-                  Scans and tests patients asked for in the app
-                </h3>
-                <ServiceRequests team="lab" />
+                <LabAppRequests
+                  title="Lab tests patients booked in the app"
+                  tip="The day the patient picked is shown with each request. Approving a home collection adds the patient to Home for that day."
+                />
+                <DateChangeRequests
+                  only="lab"
+                  title="Lab date changes asked in the app"
+                  tip="Approving moves the home collection date or the doctor's “Lab tests at Gini” date."
+                />
+                <ServiceRequests team="lab" title="Scans and tests patients asked for in the app" />
               </section>
             ) : view === "home" ? (
               <HomePlanPanel

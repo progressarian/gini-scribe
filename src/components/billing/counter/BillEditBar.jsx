@@ -43,6 +43,12 @@ function ChangeSummary({ preview }) {
           text: `${after.name}: ${fromPaise(before.payable)} → ${fromPaise(after.payable)}`,
         }))}
       />
+      {preview.category && (
+        <p>
+          Category: {preview.category.before} → <strong>{preview.category.after}</strong>
+        </p>
+      )}
+      {preview.papers_changed && <p>The card or referral details were changed.</p>}
       {preview.bill_discount_changed && <p>The additional discount on the bill was changed.</p>}
       <dl className="bc-edit-totals">
         <dt>Total before</dt>
@@ -65,7 +71,13 @@ function ChangeSummary({ preview }) {
   );
 }
 
-export default function BillEditBar({ bill, patientName, onBill, onPrint }) {
+export default function BillEditBar({
+  bill,
+  patientName,
+  onBill,
+  onPrint,
+  categoryPending = false,
+}) {
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -135,6 +147,9 @@ export default function BillEditBar({ bill, patientName, onBill, onPrint }) {
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
+      {categoryPending && (
+        <p role="status">You picked a new category. Confirm it above before saving.</p>
+      )}
       <div className="bc-head__row">
         <button
           type="button"
@@ -150,7 +165,7 @@ export default function BillEditBar({ bill, patientName, onBill, onPrint }) {
         <button
           type="button"
           className="st-btn st-btn-grn"
-          disabled={busy || !reason.trim()}
+          disabled={busy || categoryPending || !reason.trim()}
           title={reason.trim() ? undefined : "Enter why the bill is being changed"}
           onClick={() => {
             setError(null);
