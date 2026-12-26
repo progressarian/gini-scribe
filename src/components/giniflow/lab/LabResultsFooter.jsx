@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BadgeCheck, Check, Printer, QrCode } from "lucide-react";
+import { BadgeCheck, Check, Printer, QrCode, Trash2 } from "lucide-react";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions";
 import {
@@ -8,6 +8,7 @@ import {
   useApproveLabResults,
   useIssueLabReport,
 } from "../../../queries/hooks/useGiniflowLab";
+import { toast } from "../../../stores/uiStore";
 import PdfViewer from "../../billing/counter/PdfViewer";
 import { errorOf } from "../../billing/format";
 import Ico from "../Ico";
@@ -15,6 +16,7 @@ import ApproveResultsDialog from "./ApproveResultsDialog";
 import { countOf } from "./labDisplay";
 import PrintReportWindow from "./PrintReportWindow";
 import QrOptionsDialog from "./QrOptionsDialog";
+import RemoveReportPdfDialog from "./RemoveReportPdfDialog";
 import { FinishWithoutRest } from "./ResultProgress";
 import "./labDialogs.css";
 import "./LabResultsFooter.css";
@@ -42,6 +44,8 @@ const statusText = (report, toApprove, clearing) => {
       .join(". ");
   if (report.status === "verified")
     return `Approved by ${report.verifiedBy || "the lab"}, ${timeText(report.verifiedAt)}`;
+  if (report.status === "removed")
+    return "Report PDF removed — correct the wrong value and approve again, or issue the report again";
   if (report.status === "qr_stopped") return "QR stopped — issue the report again for a new one";
   if (report.status === "changed")
     return "Values changed after the report — update it in QR options";
@@ -187,6 +191,11 @@ export default function LabResultsFooter({
             <Ico as={QrCode} /> QR options
           </button>
         ) : null}
+        {report?.hasPdf && mayIssue ? (
+          <button type="button" className="st-btn st-btn-red" onClick={() => setDialog("remove")}>
+            <Ico as={Trash2} /> Remove PDF
+          </button>
+        ) : null}
         {onFinish ? (
           <FinishWithoutRest
             progress={progress}
@@ -215,6 +224,11 @@ export default function LabResultsFooter({
           Values approved, but the report was not issued: {approve.data.reportError}
         </span>
       ) : null}
+      {approve.data?.fileError || issue.data?.fileError ? (
+        <span className="lr-foot__note lr-foot__note--warn" role="alert">
+          {approve.data?.fileError || issue.data?.fileError}
+        </span>
+      ) : null}
       {approve.data?.skipped?.length ? (
         <span className="lr-foot__note lr-foot__note--warn" role="alert">
           Not approved: {approve.data.skipped.join(", ")}. The patient already has a result for this
@@ -225,7 +239,7 @@ export default function LabResultsFooter({
       <span className="lr-foot__note">
         {unsaved && hasValues && !lab ? "Save the new values first to print them. " : ""}
         {lab
-          ? "Save keeps values inside the lab. Doctors and the patient see them after a lab admin approves."
+          ? "Save keeps values inside the lab. Doctors and the patient see them after a lab admin approves. When every value is approved, the report is saved as a file in the patient record."
           : "Empty rows are skipped. Saved values go to the doctor."}
       </span>
     </div>
@@ -285,6 +299,21 @@ export default function LabResultsFooter({
           waiting={toApprove.length}
           missing={missing}
           onClose={close}
+        />
+      ) : null}
+      {dialog === "remove" ? (
+        <RemoveReportPdfDialog
+          target={
+            target.caseNo
+              ? { kind: "case", ref: target.caseNo }
+              : { kind: "order", ref: target.orderId }
+          }
+          patient={patient}
+          onClose={close}
+          onDone={(message) => {
+            close();
+            toast(message, "success");
+          }}
         />
       ) : null}
       <PdfViewer pdf={pdf} onClose={() => setPdf(null)} />

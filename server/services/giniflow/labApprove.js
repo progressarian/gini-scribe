@@ -3,6 +3,7 @@ import { verifyResults } from "../labBridge/review.js";
 import { reportDataFor } from "../lab/labReportData.js";
 import { issueLabReport, labReportState } from "../lab/labReportIssue.js";
 import { assertDraftVersion, dropDraft, saveDraft } from "./labDraftStore.js";
+import { saveCompleteReport } from "./labPrintCopy.js";
 import { changesFrom, machineResults, recordedResults, sameField } from "./labResultDrafts.js";
 import { checkedEntries, saveCaseResults, saveResults } from "./labResults.js";
 
@@ -100,21 +101,28 @@ async function publish(target, { rows, machine, chosen, cleared, actorId, actorR
   return { approved: changes.length, skipped: [...new Set(skipped)], waitingFor };
 }
 
-async function issueIfDue(target, actorId, db) {
+const NOT_FILED = { fileSaved: false, fileError: null };
+
+async function issueIfDue(target, { actorId, printedBy }, db) {
   const state = await labReportState(target, db);
   if (!state.issuable || !state.fingerprint || state.status === "verified") {
-    return { issued: false, reportError: null };
+    return { issued: false, reportError: null, ...NOT_FILED };
   }
   try {
     await issueLabReport(target, { fingerprint: state.fingerprint, actorId }, db);
-    return { issued: true, reportError: null };
   } catch (e) {
     console.error("Lab report issue after approval failed:", e.message);
     return {
       issued: false,
       reportError: e.status ? e.message : "The report could not be made. Please try again",
+      ...NOT_FILED,
     };
   }
+  return {
+    issued: true,
+    reportError: null,
+    ...(await saveCompleteReport(target, { actorId, printedBy }, db)),
+  };
 }
 
 export async function approveLabResults(
@@ -128,6 +136,7 @@ export async function approveLabResults(
     overrideReason = null,
     actorId = null,
     actorRole = "lab",
+    printedBy = null,
   },
   db = pool,
 ) {
@@ -151,7 +160,11 @@ export async function approveLabResults(
     db,
   );
   await dropDraft(target, draft?.version, db);
-  return { ...done, cleared: cleared.length, ...(await issueIfDue(target, actorId, db)) };
+  return {
+    ...done,
+    cleared: cleared.length,
+    ...(await issueIfDue(target, { actorId, printedBy }, db)),
+  };
 }
 
 async function targetsOf(ids, db) {
@@ -174,7 +187,7 @@ async function targetsOf(ids, db) {
 export async function verifyAndUpdateReports(
   ids,
   actorId,
-  { overrideReason = null, mayIssue = false } = {},
+  { overrideReason = null, mayIssue = false, printedBy = null } = {},
   db = pool,
 ) {
   const done = await verifyResults(ids, actorId, { overrideReason }, db);
@@ -182,7 +195,7 @@ export async function verifyAndUpdateReports(
   try {
     for (const target of await targetsOf(ids, db)) {
       if (!(await labReportState(target, db)).qrActive) continue;
-      const { reportError } = await issueIfDue(target, actorId, db);
+      const { reportError } = await issueIfDue(target, { actorId, printedBy }, db);
       if (reportError) return { ...done, reportError };
     }
   } catch (e) {

@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { STORAGE_BUCKET, SUPABASE_SERVICE_KEY, SUPABASE_URL } from "../../config/storage.js";
 import { t as clipText } from "../../utils/helpers.js";
 import { LAB_SIDE, LAB_SIDE_LABEL, sideOfTest } from "../../../shared/labRoute.js";
+import { issuedReportDoc } from "../lab/labReportIssue.js";
 import { notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 import { assertNotHeld } from "./cancelHold.js";
 import { publish } from "./eventHub.js";
@@ -58,7 +59,7 @@ const CASE_DOCS_SQL = `
    WHERE lc.case_no = $1
    ORDER BY d.id`;
 
-const deleteStoredObject = (storagePath) =>
+export const deleteStoredObject = (storagePath) =>
   storagePath
     ? fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`, {
         method: "DELETE",
@@ -121,12 +122,16 @@ export async function listAttachments({ kind, ref, can }, db = pool) {
       WHERE l.kind = $1 AND l.ref = $2 AND l.action = 'report_added'`,
     [kind, ref],
   );
-  const savedCopies = await listPrintCopies({ kind, ref }, db);
+  const [savedCopies, issued] = await Promise.all([
+    listPrintCopies({ kind, ref }, db),
+    issuedReportDoc(kind === "case" ? { caseNo: ref } : { orderId: ref }, db),
+  ]);
   const adder = new Map(added.map((row) => [row.document_id, row.by]));
   return {
     kind,
     ref,
     savedCopies,
+    issued,
     sides: Object.values(LAB_SIDE).map((side) => ({
       side,
       tests: tests[side],

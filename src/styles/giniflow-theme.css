@@ -108,28 +108,6 @@
   display: block;
 }
 
-/* Toast — used by the board and by every station screen. */
-.gf .toast {
-  position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--ink);
-  color: #fff;
-  padding: 9px 16px;
-  border-radius: var(--r-lg);
-  font-size: 12px;
-  font-weight: 500;
-  z-index: 999;
-  box-shadow: var(--sh-md);
-  display: none;
-  white-space: nowrap;
-  max-width: 92vw;
-}
-.gf .toast.show {
-  display: block;
-}
-
 /* ── Shared chrome: the rail and the stat tiles. Used by the board AND by every
    station screen, so they live here rather than beside the board's own
    components — reception rendered its rail unstyled while these sat in

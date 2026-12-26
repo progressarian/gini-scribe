@@ -14,6 +14,7 @@ import LoadingRows from "../LoadingRows";
 import DialogPatient from "./DialogPatient";
 import ReasonField from "./ReasonField";
 import { SavedReportList } from "./SavedReports";
+import RemoveReportPdfDialog from "./RemoveReportPdfDialog";
 import ReportDropZone from "./ReportDropZone";
 import { countOf, reportTitle, uploadedText } from "./labDisplay";
 import "./labDialogs.css";
@@ -268,6 +269,18 @@ export default function LabAttachmentsDialog({ target, onClose, onToast }) {
       />
     );
   }
+  if (step?.kind === "remove") {
+    return (
+      <RemoveReportPdfDialog
+        target={target}
+        patient={target.patient}
+        visitDate={target.visitDate}
+        docId={step.file.docId}
+        onClose={back}
+        onDone={done}
+      />
+    );
+  }
   if (step?.kind === "delete") {
     return (
       <ConfirmDelete
@@ -309,7 +322,11 @@ export default function LabAttachmentsDialog({ target, onClose, onToast }) {
                     Saved reports{" "}
                     <span className="badge b-pu">{countOf(data.savedCopies.length, "report")}</span>
                   </h3>
-                  <SavedReportList files={data.savedCopies} onView={setViewing} />
+                  <SavedReportList
+                    files={data.savedCopies}
+                    onView={setViewing}
+                    onRemove={(file) => setStep({ kind: "remove", file })}
+                  />
                 </section>
               )}
               {data.sides.map((section) => (

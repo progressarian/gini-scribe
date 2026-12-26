@@ -57,6 +57,12 @@ export const labReportLayoutSchema = z.object({
 
 export const labReportIssueSchema = z.object({
   fingerprint: z.string().regex(/^[0-9a-f]{64}$/, "Reload the results and try again"),
+  saveFile: z.boolean().default(true),
+});
+
+export const labReportPdfRemoveSchema = z.object({
+  docIds: z.array(z.number().int().positive()).min(1, "Pick at least one PDF").max(50),
+  reason: z.string().trim().min(3, "Say why the PDF is being removed").max(300),
 });
 
 export const labReportQrStopSchema = z.object({

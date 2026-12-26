@@ -496,7 +496,11 @@ function LabDetailPane({
             )}
 
             {order.savedCopyCount > 0 && (
-              <SavedReports target={orderLabTarget(order)} onView={onViewReport} />
+              <SavedReports
+                target={orderLabTarget(order)}
+                onView={onViewReport}
+                onToast={onToast}
+              />
             )}
 
             {canUpload && !(order.reportUrl && canManageReport) && (
@@ -1620,7 +1624,7 @@ export default function LabRoom({ room = null }) {
     const outcome = r.reportError
       ? "values approved, but the report was not issued"
       : r.issued
-        ? "approved, and the report is issued"
+        ? `approved, and the report is issued${r.fileSaved ? " and saved in the patient record" : ""}`
         : "approved — the doctor sees the values now";
     const waiting = r.waitingFor?.length ? `. Still waiting for ${r.waitingFor.join(", ")}` : "";
     showToast(`${order.name}: ${outcome}${waiting}`);

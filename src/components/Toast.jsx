@@ -1,5 +1,13 @@
 import { useState, useCallback, createContext, useContext } from "react";
+import { CircleCheck, CircleX, Info, TriangleAlert, X } from "lucide-react";
 import "./Toast.css";
+
+const ICONS = { error: CircleX, warn: TriangleAlert, info: Info };
+
+function ToastIcon({ type }) {
+  const Icon = ICONS[type] || CircleCheck;
+  return <Icon size={18} />;
+}
 
 const ToastContext = createContext(null);
 
@@ -30,13 +38,13 @@ export function ToastProvider({ children }) {
           {toasts.map((t) => (
             <div
               key={t.id}
-              className={`toast toast--${t.type}`}
+              className={`toast toast--${ICONS[t.type] ? t.type : "success"}`}
               role={t.type === "error" ? "alert" : "status"}
             >
               <span className="toast__icon" aria-hidden="true">
-                {t.type === "error" ? "❌" : t.type === "warn" ? "⚠️" : "✅"}
+                <ToastIcon type={t.type} />
               </span>
-              <span className={`toast__message toast__message--${t.type}`}>
+              <span className="toast__message">
                 {t.message}
                 {t.action && (
                   <button
@@ -57,13 +65,12 @@ export function ToastProvider({ children }) {
                 className="toast__dismiss"
                 aria-label="Dismiss notification"
               >
-                ×
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           ))}
         </div>
       )}
-      <style>{`@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}`}</style>
     </ToastContext.Provider>
   );
 }

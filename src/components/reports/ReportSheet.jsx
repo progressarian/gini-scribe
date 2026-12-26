@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
 import "./ReportSheet.css";
 
 const FLAG_TEXT = {
@@ -11,6 +12,8 @@ const FLAG_TEXT = {
 };
 
 export const flagText = (flag) => FLAG_TEXT[String(flag || "").toUpperCase()] || null;
+
+const isLowFlag = (flag) => /^L/i.test(String(flag || ""));
 
 const dateText = (raw) =>
   raw
@@ -37,18 +40,32 @@ function Letterhead({ hospital }) {
   );
 }
 
+function FlagBadge({ flag }) {
+  const low = isLowFlag(flag);
+  const Icon = low ? ArrowDown : ArrowUp;
+  return (
+    <span className={`rs-flag${low ? " rs-flag--low" : ""}`}>
+      <Icon size={12} aria-hidden="true" />
+      {flagText(flag)}
+    </span>
+  );
+}
+
 function ResultRow({ row, showUnit }) {
   const flag = flagText(row.flag);
   return (
     <tr className={flag ? "rs-row--flag" : undefined}>
-      <th scope="row">{row.test_name}</th>
+      <th scope="row">
+        {row.test_name}
+        {row.ref_range ? <span className="rs-range-inline">Range: {row.ref_range}</span> : null}
+      </th>
       <td className="rs-value">
-        {row.value ?? "—"}
+        <span className="rs-number">{row.value ?? "—"}</span>
         {showUnit && row.unit ? <span className="rs-unit-inline"> {row.unit}</span> : null}
         {flag ? (
           <>
             {" "}
-            <span className="rs-flag">{flag}</span>
+            <FlagBadge flag={row.flag} />
           </>
         ) : null}
       </td>
@@ -72,17 +89,20 @@ function Results({ report }) {
               {columns.unit || "Unit"}
             </th>
           ) : null}
-          <th scope="col">{columns.range || "Reference range"}</th>
+          <th scope="col" className="rs-range">
+            {columns.range || "Reference range"}
+          </th>
         </tr>
       </thead>
       {sections.map(({ name, rows }, index) => (
         <tbody key={`${name}-${index}`}>
           {name ? (
             <tr className="rs-group">
-              <th scope="rowgroup" colSpan={3}>
+              <th scope="rowgroup" colSpan={2}>
                 {name}
               </th>
               {showUnit ? <td className="rs-unit" /> : null}
+              <td className="rs-range" />
             </tr>
           ) : null}
           {rows.map((row, at) => (
@@ -97,7 +117,7 @@ function Results({ report }) {
 export default function ReportSheet({ data }) {
   const { report } = data;
   const details = [
-    ["Name", data.first_name],
+    ["Name", data.patient_name],
     ["Referred by", report.referrer],
     ["Collected on", dateText(report.collected)],
     ["Reported on", dateText(report.reported) || dateText(data.doc_date)],

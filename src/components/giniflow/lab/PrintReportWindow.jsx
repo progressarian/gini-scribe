@@ -53,7 +53,7 @@ const leftOutNote = ({ missing, leavesOut }) =>
     .filter(Boolean)
     .join("");
 
-const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing, leavesOut }) => {
+const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing, leavesOut, savesItself }) => {
   const leftOut = leftOutNote({ missing, leavesOut });
   if (signed) return `Signed report with approved values.${leftOut}`;
   if (!needsIssue)
@@ -62,7 +62,9 @@ const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing, leavesOut 
   const first = qrActive
     ? "Print first updates the report on the same QR and tells the patient."
     : "Print first issues the report and tells the patient.";
-  return `${first} The “Preview” mark is then removed.${leftOut}`;
+  return `${first} The “Preview” mark is then removed.${
+    savesItself ? " The saved file has all tests, in the default print settings." : ""
+  }${leftOut}`;
 };
 
 function Section({ icon, title, children }) {
@@ -117,10 +119,17 @@ export default function PrintReportWindow({
   const issue = useIssueLabReport();
   const [printNext, setPrintNext] = useState(false);
   const saveCopy = useSaveReportCopy();
-  const [saveFile, setSaveFile] = useState(false);
+  const [saveFile, setSaveFile] = useState(null);
   const [savedBefore, setSavedBefore] = useState(null);
+  const savesItself = needsIssue && Boolean(printing.values.all.issuable) && !missing.length;
   const canSave =
     values !== "waiting" && (printing.values.all.signed || printing.values.all.issuable);
+  const saveOff = canSave
+    ? null
+    : values === "waiting"
+      ? "approved values only"
+      : "after every value is approved";
+  const ticksSave = canSave && (saveFile ?? savesItself);
   const [tests, setTests] = useState(() => ticked(printing.values[values].tests));
   const [settings, setSettings] = useState(printing.settings);
   const picked = tests.filter((test) => test.on).map((test) => test.name);
@@ -152,12 +161,19 @@ export default function PrintReportWindow({
         },
       },
     );
-  const finish = () => (canSave && saveFile ? save(false) : printPaper());
+  const finish = () => (ticksSave ? save(false) : printPaper());
   const print = () => {
     if (!needsIssue) return finish();
     issue.mutate(
-      { ...target, fingerprint: report.fingerprint },
-      { onSuccess: () => setPrintNext(true) },
+      { ...target, fingerprint: report.fingerprint, saveFile: savesItself && ticksSave },
+      {
+        onSuccess: ({ fileSaved, fileError }) => {
+          if (savesItself) setSaveFile(false);
+          if (fileError) toast(fileError, "error");
+          else if (fileSaved) toast("Report saved in the patient's files", "success");
+          setPrintNext(true);
+        },
+      },
     );
   };
   useEffect(() => {
@@ -323,21 +339,22 @@ export default function PrintReportWindow({
                     missing,
                     leavesOut: values === "approved" && printing.values.waiting.tests.length > 0,
                     qrActive: report.qrActive,
+                    savesItself: savesItself && ticksSave,
                   })}
           </p>
-          {canSave ? (
-            <label className="prw__save">
-              <Checkbox
-                checked={saveFile}
-                disabled={saveCopy.isPending}
-                onChange={(on) => {
-                  saveCopy.reset();
-                  setSaveFile(on);
-                }}
-              />
-              <span>Save as file in patient record</span>
-            </label>
-          ) : null}
+          <label className={`prw__save${saveOff ? " is-off" : ""}`}>
+            <Checkbox
+              checked={ticksSave}
+              disabled={Boolean(saveOff) || saveCopy.isPending || issue.isPending}
+              onChange={(on) => {
+                saveCopy.reset();
+                setSaveFile(on);
+              }}
+            />
+            <span>
+              Save as file in patient record{saveOff ? <small> ({saveOff})</small> : null}
+            </span>
+          </label>
           <button type="button" className="st-btn st-btn-g" onClick={onClose}>
             Close
           </button>

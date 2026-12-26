@@ -13,6 +13,7 @@ export async function publicReport(token, db = pool) {
   const { header, results, footer } = layout;
   return {
     first_name: link.firstName,
+    patient_name: link.patientName,
     title: link.document.title,
     doc_date: link.document.doc_date,
     values: link.values,

@@ -6,7 +6,7 @@
 // On a phone with the app the link opens the app on the report (Android App
 // Links / iOS universal links); otherwise the web page shows the report.
 //
-// The public payload is deliberately small: first name, report title/date,
+// The public payload is deliberately small: patient name, report title/date,
 // values with flags, and a short-lived signed file URL. No phone, file number
 // or other records — the token is a bearer secret and may be forwarded.
 //
@@ -51,6 +51,19 @@ export const revokeQr = (documentId, db = pool) =>
       WHERE document_id = $1 AND purpose = 'print_qr' AND revoked_at IS NULL`,
     [documentId],
   );
+
+export async function closeReportLinks(documentId, db = pool) {
+  await db.query(
+    `UPDATE report_share_links SET revoked_at = NOW() WHERE document_id = $1 AND revoked_at IS NULL`,
+    [documentId],
+  );
+  await db.query(
+    `UPDATE patient_notifications SET read_at = NOW()
+      WHERE kind = $1 AND data->>'documentId' = $2 AND read_at IS NULL
+        AND patient_id = (SELECT patient_id FROM documents WHERE id = $3)`,
+    [REPORT_KIND, String(documentId), documentId],
+  );
+}
 
 async function documentFor({ documentId, labOrderId }, db) {
   const { rows } = await db.query(
@@ -206,6 +219,7 @@ export async function resolveShareLink(token, db = pool) {
       String(patients[0]?.name || "")
         .trim()
         .split(/\s+/)[0] || null,
+    patientName: snapshot?.patient?.name || String(patients[0]?.name || "").trim() || null,
     amended: snapshot?.amended === true,
     referrer: snapshot?.patient?.referrer || null,
     collected: snapshot?.dates?.collected ?? null,

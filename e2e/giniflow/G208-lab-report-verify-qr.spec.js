@@ -143,13 +143,18 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     await expect(issue()).rejects.toThrow(/already verified/);
   });
 
-  test("6. the public page gets the verified values and nothing identifying", async () => {
+  test("6. the public page gets the verified values and no identifier but the name", async () => {
     const api = await anonymousApi();
     const [{ token }] = await links();
     const res = await api.get(`/api/public/report/${token}`);
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body).toMatchObject({ first_name: "Gtwosix", expires_at: null, amended: false });
+    expect(body).toMatchObject({
+      first_name: "Gtwosix",
+      patient_name: "GTWOSIX PATIENT",
+      expires_at: null,
+      amended: false,
+    });
     expect(body.values).toEqual([
       expect.objectContaining({ test_name: "HbA1c", value: "7.4", flag: "H" }),
     ]);
@@ -207,6 +212,8 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       const sheet = page.getByRole("article", { name: /Laboratory Report \(Amended\)/ });
       await expect(sheet).toContainText("GINI ADVANCED CARE HOSPITAL");
       await expect(sheet).toContainText("Reported on");
+      await expect(sheet).toContainText("GTWOSIX PATIENT");
+      await expect(page.getByText("GTWOSIX PATIENT", { exact: true })).toHaveCount(2);
       await expect(page.getByRole("link", { name: "Open PDF report" })).toHaveAttribute(
         "href",
         new RegExp(`/api/public/report/${token}/file$`),
@@ -267,15 +274,19 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       await route.fulfill({
         json: {
           ...body,
+          patient_name: "VENKATANARASIMHARAJUVARIPETA LAKSHMI SUBRAMANIAM CHANDRASEKHARAN",
           values: sections.flatMap(({ rows }) => rows),
           report: { ...body.report, sections },
         },
       });
     });
     for (const [name, width] of [
+      ["small phone", 320],
       ["phone", 360],
+      ["tablet", 768],
       ["desktop", 1280],
     ]) {
+      const phone = name.endsWith("phone");
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/r/${token}`);
       const sheet = page.getByRole("article");
@@ -288,6 +299,10 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       const edge = await right(sheet.getByRole("table"));
       const lastColumn = await right(sheet.getByRole("columnheader").last());
       expect(Math.abs(edge - lastColumn), `${name} table is full width`).toBeLessThan(2);
+      await expect(sheet.getByText("Range: 70 - 100")).toBeVisible({ visible: phone });
+      await expect(sheet.getByRole("cell", { name: "70 - 100", exact: true })).toHaveCount(
+        phone ? 0 : 1,
+      );
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
       ).toBe(false);
@@ -298,6 +313,18 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
           clip: { x: 0, y: 0, width, height: 1000 },
         });
     }
+  });
+
+  test("9d. a report that fails to load can be tried again", async ({ page }) => {
+    const [{ token }] = await links();
+    const path = `**/api/public/report/${token}`;
+    await page.route(path, (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto(`/r/${token}`);
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible({ timeout: 20000 });
+    await page.unroute(path);
+    await retry.click();
+    await expect(page.getByRole("article")).toContainText("GTWOSIX PATIENT");
   });
 
   test("9b. the served page carries Safari's app banner for this report", async () => {
@@ -422,6 +449,8 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     await expect(main).toBeEnabled();
     await expect(print).toContainText("tells the patient");
     expect(issued).toBe(0);
+    await expect(print).toContainText("The saved file has all tests");
+    await expect(print.getByLabel("Save as file in patient record")).toBeChecked();
     await expect(print.locator("canvas.pdf-js-page").first()).toBeVisible();
     if (process.env.E2E_SHOTS)
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/print-approved.png` });
@@ -565,6 +594,99 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     await setResult(8.7);
     await expect(savePrintCopy(target(), { ...data, again: true })).rejects.toThrow(/Issue the/);
     await issue();
+  });
+
+  test("11g. a lab admin removes a wrong PDF, and the patient's link stops too", async ({
+    page,
+  }) => {
+    const { savePrintCopy } = await import("../../server/services/giniflow/labPrintCopy.js");
+    const path = `${resultsUrl()}/remove-pdf`;
+    const { printing } = await (async () => {
+      const api = await apiAs("lab_admin");
+      const form = await (await api.get(resultsUrl())).json();
+      await api.dispose();
+      return form;
+    })();
+    const copy = { tests: printing.values.all.tests, settings: printing.settings };
+    await savePrintCopy(target(), copy);
+    await expect(savePrintCopy(target(), copy)).rejects.toThrow(/already saved/);
+    expect(await documents()).toHaveLength(4);
+    const [live] = (await links()).filter((link) => !link.revoked_at);
+
+    const data = { docIds: [live.document_id], reason: "Wrong value" };
+    for (const role of ["lab", "nurse", "reception"]) {
+      const api = await apiAs(role);
+      expect((await api.post(path, { data })).status(), role).toBe(403);
+      await api.dispose();
+    }
+    const admin = await apiAs("admin");
+    expect((await admin.post(path, { data: { ...data, reason: "" } })).status()).toBe(400);
+    expect((await admin.post(path, { data: { ...data, docIds: [1] } })).status()).toBe(409);
+    await admin.dispose();
+    expect(await documents()).toHaveLength(4);
+
+    await loginAs(page, "lab_admin");
+    const row = page.getByRole("button", { name: patient.name, exact: true });
+    await gotoReady(page, "/giniflow/station/lab/processing", () => row, { timeout: 90000 });
+    await row.click();
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    const ask = page.getByRole("dialog").filter({ hasText: "Remove report PDF?" }).last();
+    const saved = pane.getByRole("list", { name: "Saved reports" });
+    await saved
+      .getByRole("button", { name: /^Remove saved/ })
+      .last()
+      .click();
+    await expect(ask).toContainText(patient.name);
+    await expect(ask).toContainText("the patient can still open it");
+    await expect(ask.getByRole("button", { name: "Remove 1 PDF" })).toBeDisabled();
+    await ask.getByLabel("Reason (required)").fill("Extra file");
+    await ask.getByRole("button", { name: "Remove 1 PDF" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(saved.getByRole("listitem")).toHaveCount(2);
+    expect((await links()).some((link) => link.token === live.token && !link.revoked_at)).toBe(
+      true,
+    );
+
+    await pane.getByRole("button", { name: "Remove PDF", exact: true }).click();
+    await expect(ask).toContainText("QR and shared links stop working");
+    await ask.getByLabel("Reason (required)").fill("Wrong value approved");
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/remove-pdf.png` });
+    await ask.getByRole("button", { name: "Remove 3 PDFs" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(pane).toContainText("Report PDF removed");
+    await expect(saved).toHaveCount(0);
+    expect(await documents()).toEqual([]);
+    expect((await links()).filter((link) => !link.revoked_at)).toEqual([]);
+    const anonymous = await anonymousApi();
+    expect((await anonymous.get(`/api/public/report/${live.token}`)).status()).toBe(404);
+    await anonymous.dispose();
+    const { rows: values } = await query(`SELECT 1 FROM lab_results WHERE lab_order_id = $1`, [
+      orderId,
+    ]);
+    expect(values).toHaveLength(1);
+    const { rows: audit } = await query(
+      `SELECT doctor_id, details FROM audit_log
+        WHERE action = 'remove_lab_report_pdf' AND details->>'source' = $1 ORDER BY id`,
+      [orderId],
+    );
+    expect(audit).toHaveLength(2);
+    expect(audit[1]).toMatchObject({
+      doctor_id: USERS.lab_admin.id,
+      details: { reason: "Wrong value approved", removesIssued: true },
+    });
+
+    await pane.getByRole("button", { name: "Print", exact: true }).click();
+    const print = page.getByRole("dialog", { name: "Print report" });
+    await expect(print.getByLabel("Save as file in patient record")).toBeChecked();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/save-tick.png` });
+    expect((await issue()).status).toBe("verified");
+    const renewed = (await links()).filter(
+      (link) => !link.revoked_at && link.purpose === "print_qr",
+    );
+    expect(renewed).toHaveLength(1);
+    expect(renewed[0].token).not.toBe(live.token);
   });
 
   test("11c. the lab screen asks: make a new QR, or only stop it", async ({ page }) => {

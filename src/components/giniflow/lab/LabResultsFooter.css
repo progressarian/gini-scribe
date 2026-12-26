@@ -84,7 +84,3 @@
     flex-basis: 100%;
   }
 }
-.gf:has(.lr-foot--docked) .toast {
-  top: 100px;
-  bottom: auto;
-}
