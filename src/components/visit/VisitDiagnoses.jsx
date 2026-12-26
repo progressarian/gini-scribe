@@ -3,7 +3,6 @@ import {
   DX_STATUS_STYLE,
   DX_STATUS_DEFAULT,
   getDxSuggestion,
-  fmtDate,
   fmtDateShort,
   isSameDate,
 } from "./helpers";

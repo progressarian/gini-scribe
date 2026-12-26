@@ -1,29 +1,60 @@
-// One patient on the day before their visit: are their reports in, what do the
-// numbers say, who is going to see them.
-//
-// docs/gini-flow/18-TRIAGE-BOARD-PLAN.md §4.3. Every block below is omitted
-// rather than rendered empty — a card of placeholders is harder to read than a
-// short one, and the pre-visit boxes in particular are only shown when the
-// patient actually wrote something.
-
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleHelp,
+  ClipboardList,
+  Clock,
+  FileCheck,
+  FileWarning,
+  FileX,
+  Hand,
+  LogIn,
+  Pill,
+  Salad,
+  Signpost,
+  SquareArrowOutUpRight,
+  TriangleAlert,
+  Upload,
+  UserCheck,
+  UserPlus,
+  UserRoundPen,
+  UserX,
+} from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
 import StabilityChip from "../../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../../components/giniflow/RecentConsultChip";
 import { RxMoChips } from "./AssignMenu";
 import { doctorLabel } from "../../../../shared/labOnly.js";
 
-const REPORT_ICON = { ok: "📊", partial: "⚠", missing: "📭" };
+const REPORT_ICON = { ok: FileCheck, partial: FileWarning, missing: FileX };
+const CONFIRMATION_ICON = { confirmed: CircleCheck, pending: Clock, danger: TriangleAlert };
+
+const withoutMark = (text) => String(text || "").replace(/^[^\p{L}\p{N}]+/u, "");
+
+const complianceText = (compliance, isNewPatient) => {
+  if (!compliance.known) return isNewPatient ? "New — no history" : "Not reported";
+  if (compliance.pct < 60) return "Low — missed doses";
+  return compliance.pct <= 80 ? "Partial" : "Good";
+};
 
 const BioChip = ({ chip }) => (
-  <span className={`bio-chip bc-${chip.tone}`} title={`${chip.label} — target ${chip.status}`}>
+  <li className={`tri-bio is-${chip.tone}`} title={`${chip.label} — target ${chip.status}`}>
+    <span className="tri-bio__name">{chip.label}</span>
     {chip.previous !== null && chip.previous !== undefined && (
       <>
-        <span className="bio-prev">{chip.previous}</span>
-        <span className="bio-arr">→</span>
+        <span className="tri-bio__prev">{chip.previous}</span>
+        <Ico as={ArrowRight} size={10} />
       </>
     )}
-    <span className="bio-cur">{chip.value}</span>
-    <span className="bio-name">{chip.label}</span>
-  </span>
+    <strong>{chip.value}</strong>
+  </li>
+);
+
+const Note = ({ tone, icon, children }) => (
+  <p className={`tri-note is-${tone}`}>
+    <Ico as={icon} size={13} />
+    <span>{children}</span>
+  </p>
 );
 
 export default function TriageCard({
@@ -35,133 +66,127 @@ export default function TriageCard({
   rxMos = [],
   onPickRxMo,
 }) {
-  const { report, compliance, assignment } = card;
+  const { report, compliance, assignment, confirmation } = card;
 
   return (
-    <article className="pt-card">
-      <div className="pc-top">
-        <div>
-          <div className="pc-name">{card.name}</div>
-          <div className="pc-id">
+    <article className="tri-card" aria-label={card.name}>
+      <div className="tri-card__top">
+        <div className="tri-card__who">
+          <h3 className="tri-card__name">{card.name}</h3>
+          <p className="tri-card__id">
             {card.age ?? "—"}
             {(card.sex || "")[0] || ""} · {card.fileNo || "no file no"}
-          </div>
+          </p>
         </div>
-        <div className="pc-slot">{card.slot || "—"}</div>
+        <span className="tri-card__slot">{card.slot || "No slot"}</span>
       </div>
 
-      <div className="pc-row">
-        {/* Never both: once they are in the building the call no longer
-            matters, which is the notes' own rule. */}
+      <div className="tri-card__chips">
         {card.arrived ? (
-          <span className="pill pill-arrived">✓ Checked in</span>
+          <span className="tri-pill is-arrived">
+            <Ico as={LogIn} size={11} /> Checked in
+          </span>
         ) : (
-          card.confirmation && (
+          confirmation && (
             <span
-              className={`pill pill-${card.confirmation.tone}`}
-              title={`Call status: ${card.confirmation.statusLabel}`}
+              className={`tri-pill is-${confirmation.tone}`}
+              title={`Call status: ${confirmation.statusLabel}`}
             >
-              Appt: {card.confirmation.text}
+              <Ico as={CONFIRMATION_ICON[confirmation.tone] || Clock} size={11} />
+              {withoutMark(confirmation.text)}
             </span>
           )
         )}
-        <span className="pill pill-ink">
+        <span className="tri-pill">
           {card.isNewPatient ? "New patient · Visit 1" : `Visit ${card.visitNumber}`}
         </span>
         <StabilityChip stability={card.stability} detail />
         <RecentConsultChip recent={card.recentConsult} detail />
         {card.categorySource === "coordinator" && (
           <span
-            className="pill pill-ink"
+            className="tri-pill"
             title={`Set by ${card.categorySetBy || "a coordinator"} — the auto sweep will not overwrite it`}
           >
-            ✋ Set by hand
+            <Ico as={Hand} size={11} /> Set by hand
           </span>
         )}
       </div>
 
-      <div className="pc-dates">
-        <span>
-          📅 Report:{" "}
-          <strong>
-            {report.addedLabel ? `${report.addedLabel} · ${report.source}` : "none yet"}
-          </strong>
+      <div className={`tri-rep is-${report.state}`}>
+        <Ico as={REPORT_ICON[report.state] || FileX} size={14} />
+        <span className="tri-rep__text">
+          {report.text}
+          {report.addedLabel && (
+            <span className="tri-rep__when">
+              {report.addedLabel} · {report.source}
+            </span>
+          )}
         </span>
-        <span>
-          🩺 Last visit: <strong>{card.lastVisitLabel || "first visit"}</strong>
-        </span>
-      </div>
-
-      <div className={`pc-rep rep-${report.state}`}>
-        <span>{REPORT_ICON[report.state]}</span>
-        <span className="rep-text">{report.text}</span>
-        <button type="button" className="rep-up" onClick={() => onUpload(card)}>
-          Upload
+        <button
+          type="button"
+          className="tri-btn tri-btn--sm"
+          aria-label={`Upload a report for ${card.name}`}
+          onClick={() => onUpload(card)}
+        >
+          <Ico as={Upload} size={12} /> Upload
         </button>
       </div>
 
       {card.bios.length > 0 && (
-        <div className="pc-bios">
+        <ul className="tri-bios">
           {card.bios.map((chip) => (
             <BioChip key={chip.key} chip={chip} />
           ))}
-        </div>
+        </ul>
       )}
 
-      <div className={`pc-comp comp-${compliance.tone}`}>
-        <span>💊</span>
-        <span className="comp-pct">{compliance.known ? `${compliance.pct}%` : "—"}</span>
-        <div className="comp-bar">
-          <div
-            className="comp-fill"
-            style={{ width: `${compliance.known ? compliance.pct : 0}%` }}
-          />
+      <dl className="tri-facts">
+        <div>
+          <dt>Last visit</dt>
+          <dd>{card.lastVisitLabel || "First visit"}</dd>
         </div>
-        <span className="comp-lbl">
-          {!compliance.known
-            ? card.isNewPatient
-              ? "New — no history"
-              : "Not reported"
-            : compliance.pct < 60
-              ? "Low — missed doses"
-              : compliance.pct <= 80
-                ? "Partial"
-                : "Good"}
-        </span>
-      </div>
+        <div className={`tri-comp is-${compliance.tone}`}>
+          <dt>
+            <Ico as={Pill} size={12} /> Medicines taken
+          </dt>
+          <dd>
+            {compliance.known && (
+              <>
+                <span className="tri-comp__bar" aria-hidden="true">
+                  <span style={{ width: `${compliance.pct}%` }} />
+                </span>
+                <strong>{compliance.pct}%</strong>
+              </>
+            )}
+            {complianceText(compliance, card.isNewPatient)}
+          </dd>
+        </div>
+      </dl>
 
       {card.question && (
-        <div className="pc-note note-q">
-          <span>❓</span>
-          <span>{card.question}</span>
-        </div>
+        <Note tone="info" icon={CircleHelp}>
+          {card.question}
+        </Note>
       )}
       {card.symptoms.length > 0 && (
-        <div className="pc-note note-s">
-          <span>🔴</span>
-          <span>Pre-visit: {card.symptoms.join(" · ")}</span>
-        </div>
+        <Note tone="warn" icon={ClipboardList}>
+          Pre-visit: {card.symptoms.join(" · ")}
+        </Note>
       )}
       {card.lifestyleFlagged && (
-        <div className="pc-note note-l">
-          <span>🥗</span>
-          <span>Lifestyle concern flagged — see the intake for details</span>
-        </div>
+        <Note tone="warn" icon={Salad}>
+          Lifestyle concern flagged — see the intake for details
+        </Note>
       )}
-      {/* A suggestion, never an automatic assignment (§5). The coordinator
-          still presses Assign. */}
       {card.routing.map((rule) => (
-        <div className="pc-note note-r" key={rule.label}>
-          <span>{rule.icon}</span>
-          <span>
-            <strong>{rule.label}</strong> — {rule.suggest}
-          </span>
-        </div>
+        <Note key={rule.label} tone="risk" icon={Signpost}>
+          <strong>{rule.label}</strong> — {rule.suggest}
+        </Note>
       ))}
 
       {rxMos.length > 0 && onPickRxMo && (
-        <div className="pc-rxmo">
-          <span className="pc-rxmo-lbl">Rx MO</span>
+        <div className="tri-rxmo">
+          <span className="tri-label">Rx MO</span>
           <RxMoChips
             people={rxMos}
             value={assignment.rxMoId ?? null}
@@ -171,32 +196,44 @@ export default function TriageCard({
         </div>
       )}
 
-      <div className="pc-actions">
-        {assignment.assigned ? (
-          <span className="assign-tag at-ok">
-            → {doctorLabel(assignment.doctorName) || assignment.sdName}
-            {assignment.doctorName && assignment.sdName ? ` · SD ${assignment.sdName}` : ""}
-          </span>
-        ) : (
-          <span className="assign-tag at-none">⏳ Unassigned</span>
-        )}
-        {assignment.rxMoName && rxMos.length === 0 && (
-          <span className="assign-tag at-ok">Rx MO {assignment.rxMoName}</span>
-        )}
+      <footer className="tri-card__foot">
+        <div className="tri-card__assigned">
+          {assignment.assigned ? (
+            <span className="tri-assigned">
+              <Ico as={UserCheck} size={13} />
+              <span>
+                {doctorLabel(assignment.doctorName) || assignment.sdName}
+                {assignment.doctorName && assignment.sdName ? ` · SD ${assignment.sdName}` : ""}
+              </span>
+            </span>
+          ) : (
+            <span className="tri-assigned is-none">
+              <Ico as={UserX} size={13} />
+              <span>Unassigned</span>
+            </span>
+          )}
+          {assignment.rxMoName && rxMos.length === 0 && (
+            <span className="tri-assigned">
+              <Ico as={UserRoundPen} size={13} />
+              <span>Rx MO {assignment.rxMoName}</span>
+            </span>
+          )}
+        </div>
         <button
           type="button"
-          className={`pc-btn ${assignment.assigned ? "" : "tl"}`}
+          className={`tri-btn${assignment.assigned ? "" : " tri-btn--primary"}`}
           onClick={() => onAssign(card)}
           disabled={busy}
         >
-          {assignment.assigned ? "↺ Change" : "+ Assign"}
+          {!assignment.assigned && <Ico as={UserPlus} size={13} />}
+          {assignment.assigned ? "Change" : "Assign"}
         </button>
         {onOpen && (
-          <button type="button" className="pc-btn push" onClick={() => onOpen(card)}>
-            ↗ Open
+          <button type="button" className="tri-btn" onClick={() => onOpen(card)}>
+            <Ico as={SquareArrowOutUpRight} size={13} /> Open
           </button>
         )}
-      </div>
+      </footer>
     </article>
   );
 }

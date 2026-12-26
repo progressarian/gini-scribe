@@ -37,13 +37,6 @@
   align-items: center;
   gap: 8px;
 }
-.tdue-ribbon__acts select {
-  font-size: 12px;
-  padding: 3px 6px;
-  border: 1px solid var(--amb-b);
-  border-radius: var(--r);
-  background: var(--white, #fff);
-}
 .gf .mo-detail .tdue-ribbon {
   margin: 0 0 8px;
 }

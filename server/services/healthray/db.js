@@ -2,7 +2,6 @@ import pool from "../../config/db.js";
 import { giniMadeSql } from "../patientFileNo.js";
 import { noteSyncedWhileBlocked } from "../patientBlockGuard.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
-import { mapRecordType, toISTDate } from "./mappers.js";
 import { createLogger } from "../logger.js";
 import { applySyncedStatus } from "../appointmentStatus.js";
 import { followRebookingToLabOnly } from "../giniflow/labOnlyVisits.js";
@@ -13,7 +12,7 @@ import { enrichMedWithDays } from "../medication/daysOfWeek.js";
 import { findEarliestStartDates, resolveStartedDate } from "../medication/historicalStart.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { savePrescriptionForVisit, buildVisitPayloadFromDb } from "../prescriptionAutoSave.js";
-import { notesReadFor, HEALTHRAY_NOTES_SQL, SCRIBE_NOTES_SQL } from "./notesRead.js";
+import { notesReadFor, SCRIBE_NOTES_SQL } from "./notesRead.js";
 import { normalizeWhenToTake } from "../../schemas/index.js";
 import { keepStartingMedicines, keysHeldByOther } from "../giniflow/consultMedicines.js";
 import { healthrayConsult, ownMedicines, saveHealthrayMedicines } from "./consultSync.js";
@@ -209,73 +208,6 @@ export async function downloadAndStore(
   }
 }
 
-export async function findAppointmentWithNotes(fileNo, _phone, excludeHealthrayId) {
-  if (!fileNo) return { rows: [] };
-  return pool.query(
-    `SELECT healthray_id FROM appointments
-     WHERE ${HEALTHRAY_NOTES_SQL("appointments")} AND LENGTH(healthray_clinical_notes) > 20
-       AND healthray_id != $2
-       AND file_no = $1
-     ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
-    [fileNo, excludeHealthrayId],
-  );
-}
-
-export async function getAppointmentEnrichmentCounts(appointmentId) {
-  if (!appointmentId) return null;
-  const { rows } = await pool.query(
-    `SELECT
-       jsonb_array_length(COALESCE(healthray_diagnoses, '[]'::jsonb))             AS dx,
-       jsonb_array_length(COALESCE(healthray_medications, '[]'::jsonb))           AS meds,
-       jsonb_array_length(COALESCE(healthray_previous_medications, '[]'::jsonb))  AS prev_meds
-       FROM appointments
-      WHERE id = $1`,
-    [appointmentId],
-  );
-  return rows[0] || null;
-}
-
-export async function syncFollowUpDate(appointmentId, followUpDate) {
-  if (!appointmentId || !followUpDate) return false;
-  const { rowCount } = await pool.query(
-    `UPDATE appointments
-        SET biomarkers = jsonb_set(COALESCE(biomarkers, '{}'::jsonb), '{followup}', to_jsonb($2::text), true),
-            updated_at = NOW()
-      WHERE id = $1
-        AND COALESCE(biomarkers->>'followup', '') <> $2`,
-    [appointmentId, followUpDate],
-  );
-  return rowCount > 0;
-}
-
-export async function findAppointment(healthrayId, fileNo, apptDate) {
-  // First try exact healthray_id match
-  const { rows } = await pool.query(
-    `SELECT id, patient_id, healthray_clinical_notes, compliance, source, healthray_investigations, healthray_follow_up,
-            to_jsonb(appointments)->>'notes_read_status' AS notes_read_status,
-            to_jsonb(appointments)->>'notes_read_at' AS notes_read_at
-       FROM appointments WHERE healthray_id = $1`,
-    [healthrayId],
-  );
-  if (rows[0]) return rows[0];
-
-  // Then try matching a sheet-imported appointment by file_no + date
-  if (fileNo && apptDate) {
-    const { rows: sheetRows } = await pool.query(
-      `SELECT id, patient_id, healthray_clinical_notes, compliance, source,
-            to_jsonb(appointments)->>'notes_read_status' AS notes_read_status,
-            to_jsonb(appointments)->>'notes_read_at' AS notes_read_at
-       FROM appointments
-       WHERE file_no = $1 AND appointment_date = $2 AND healthray_id IS NULL
-       LIMIT 1`,
-      [fileNo, apptDate],
-    );
-    if (sheetRows[0]) return sheetRows[0];
-  }
-
-  return null;
-}
-
 async function releaseFileNoFromOthers(fileNo, keepPatientId) {
   if (!fileNo) return;
   if (keepPatientId) {
@@ -382,18 +314,6 @@ export async function carryUhidToBookings(patientId, db = pool, previousNo = nul
     );
   }
   return rows.length;
-}
-
-export async function findUnlinkedBooking(patientId, apptDate) {
-  if (!patientId || !apptDate) return null;
-  const { rows } = await pool.query(
-    `SELECT id FROM appointments
-      WHERE patient_id = $1 AND appointment_date = $2 AND healthray_id IS NULL
-        AND COALESCE(status, '') NOT IN ('cancelled', 'no_show')
-      ORDER BY id LIMIT 1`,
-    [patientId, apptDate],
-  );
-  return rows[0]?.id || null;
 }
 
 async function patientHoldingRefNo(fileNo, healthId) {
@@ -590,74 +510,6 @@ export async function upsertPatient({
     }
     throw e;
   }
-}
-export async function syncDoctors(rayDoctors) {
-  const mapping = new Map();
-
-  const { rows: localRows } = await pool.query(
-    `SELECT id, name, short_name, phone, healthray_id FROM doctors`,
-  );
-
-  const stripName = (s) =>
-    (s || "")
-      .replace(/^Dr\.?\s*/i, "")
-      .trim()
-      .toLowerCase();
-
-  const byHrid = new Map();
-  const byPhone = new Map();
-  const normalizedLocals = localRows.map((r) => {
-    const n1 = stripName(r.name);
-    const n2 = (r.short_name || "").trim().toLowerCase();
-    if (r.healthray_id != null) byHrid.set(String(r.healthray_id), r);
-    if (r.phone) byPhone.set(String(r.phone), r);
-    return { row: r, n1, n2 };
-  });
-
-  for (const rd of rayDoctors) {
-    if (rd.is_deactivated) continue;
-
-    const hrid = rd.id;
-    const rayName = rd.doctor_name;
-    const specialty = rd.specialty_name || null;
-    const phone = rd.mobile_no || null;
-
-    let local = byHrid.get(String(hrid)) || null;
-    if (!local && phone) local = byPhone.get(String(phone)) || null;
-    if (!local) {
-      const needle = stripName(rayName);
-      if (needle) {
-        const hit = normalizedLocals.find(
-          (x) => (x.n1 && x.n1.includes(needle)) || (x.n2 && x.n2.includes(needle)),
-        );
-        if (hit) local = hit.row;
-      }
-    }
-
-    if (local) {
-      await pool.query(
-        `UPDATE doctors SET healthray_id = $2, specialty = COALESCE(specialty, $3) WHERE id = $1`,
-        [local.id, hrid, specialty],
-      );
-      mapping.set(hrid, local.name);
-    } else {
-      const res = await pool.query(
-        `INSERT INTO doctors (name, specialty, phone, role, healthray_id, is_active)
-         VALUES ($1, $2, $3, 'consultant', $4, true)
-         ON CONFLICT DO NOTHING
-         RETURNING id, name`,
-        [rayName, specialty, phone, hrid],
-      );
-      if (res.rows[0]) {
-        mapping.set(hrid, res.rows[0].name);
-        log("DB", `New doctor created: ${rayName}`);
-      } else {
-        mapping.set(hrid, rayName);
-      }
-    }
-  }
-
-  return mapping;
 }
 
 async function realignVisitToAppointment(appointmentId) {
@@ -867,15 +719,6 @@ export async function upsertAppointment(existingId, data) {
   noteSyncedWhileBlocked(patientId, "healthray_sync");
   return inserted.rows[0].id;
 }
-
-const SOURCE_PRIORITY = {
-  opd: 1,
-  report_extract: 2,
-  lab_healthray: 3,
-  vitals_sheet: 4,
-  prescription_parsed: 5,
-  healthray: 6,
-};
 
 function normalizeCanonicalName(name) {
   return normalizeTestName(name);
@@ -2150,125 +1993,6 @@ export async function syncBiomarkersFromLatestLabs(patientId, apptId) {
     );
   } catch (e) {
     error("syncBiomarkers", `Patient ${patientId} appt ${apptId}: ${e.message}`);
-  }
-}
-
-// ── Sync medical records (documents) ────────────────────────────────────────
-export async function syncDocuments(patientId, records, fallbackDate, healthrayApptId) {
-  if (!patientId || !records || records.length === 0) return;
-
-  for (const rec of records) {
-    const docType = mapRecordType(rec.record_type, rec.file_name);
-    const noteParts = [`healthray_record:${rec.id}`];
-    if (healthrayApptId) noteParts.unshift(`healthray_appt:${healthrayApptId}`);
-    if (rec.medical_record_id) noteParts.push(`healthray_mrid:${rec.medical_record_id}`);
-    if (rec.record_type) noteParts.push(`healthray_rtype:${rec.record_type}`);
-    const notes = noteParts.join("|");
-
-    const dup = await pool.query(
-      `SELECT id, notes FROM documents WHERE patient_id = $1 AND file_name = $2 AND source = 'healthray' LIMIT 1`,
-      [patientId, rec.file_name],
-    );
-    if (dup.rows[0]) {
-      // Refresh stored file_url + back-fill notes with appt/mrid info
-      const freshUrl = rec.url || rec.file_url || rec.attachment_url || rec.thumbnail || null;
-      const existingNotes = dup.rows[0].notes || "";
-      const needsNoteUpdate =
-        !existingNotes.includes("healthray_mrid:") || !existingNotes.includes("healthray_appt:");
-      if (freshUrl || needsNoteUpdate) {
-        const carried = existingNotes.match(/autoclass:[^|]*/)?.[0];
-        const mergedNotes = carried ? `${notes}|${carried}` : notes;
-        await pool
-          .query(
-            `UPDATE documents SET
-               file_url = COALESCE($1, file_url),
-               notes = $2
-             WHERE id = $3`,
-            [freshUrl, mergedNotes, dup.rows[0].id],
-          )
-          .catch(() => {});
-      }
-      const hasStorage = await pool.query(
-        `SELECT storage_path, mime_type FROM documents WHERE id=$1`,
-        [dup.rows[0].id],
-      );
-      const needsDownload =
-        !hasStorage.rows[0]?.storage_path || hasStorage.rows[0]?.mime_type === "image/jpeg";
-      if (needsDownload) {
-        downloadAndStore(
-          patientId,
-          dup.rows[0].id,
-          freshUrl,
-          rec.file_name,
-          rec.id,
-          rec.record_type,
-          rec.medical_record_id,
-        )
-          .then((p) => p && log("DB", `Stored file for existing doc ${dup.rows[0].id} → ${p}`))
-          .catch(() => {});
-      }
-      continue;
-    }
-
-    const freshUrl = rec.url || rec.file_url || rec.attachment_url || rec.thumbnail || null;
-    const insertRes = await pool
-      .query(
-        `INSERT INTO documents (patient_id, doc_type, title, file_name, file_url, mime_type, doc_date, source, notes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'healthray', $8) RETURNING id`,
-        [
-          patientId,
-          docType,
-          `${rec.record_type} - ${rec.file_name}`,
-          rec.file_name,
-          freshUrl,
-          rec.file_type || "application/pdf",
-          rec.app_date_time ? toISTDate(rec.app_date_time) : fallbackDate,
-          notes,
-        ],
-      )
-      .catch((e) => {
-        error(
-          "syncDocuments",
-          `INSERT failed for patient=${patientId} record_id=${rec.id} file_name="${rec.file_name}": ${e.message}`,
-        );
-        return null;
-      });
-
-    // Download file to Supabase for permanent storage (fire-and-forget)
-    const newDocId = insertRes?.rows?.[0]?.id;
-    if (newDocId && freshUrl) {
-      downloadAndStore(
-        patientId,
-        newDocId,
-        freshUrl,
-        rec.file_name,
-        rec.id,
-        rec.record_type,
-        rec.medical_record_id,
-      )
-        .then((p) => p && log("DB", `Stored file for new doc ${newDocId} → ${p}`))
-        .catch(() => {});
-    }
-  }
-
-  log("DB", `${records.length} documents synced`);
-}
-
-export async function markAppointmentAsCheckedIn(appointmentId) {
-  try {
-    const { rowCount } = await pool.query(
-      `UPDATE appointments
-         SET status = 'checkedin',
-             checked_in_at = COALESCE(checked_in_at, NOW()),
-             updated_at = NOW()
-       WHERE id = $1 AND status IN ('scheduled', 'in-progress')`,
-      [appointmentId],
-    );
-    if (rowCount > 0) {
-      log("DB", `Auto-checked-in appointment ${appointmentId}`);
-    }
-  } catch (e) {
-    error("markAppointmentAsCheckedIn", `Failed for appointment ${appointmentId}: ${e.message}`);
   }
 }
 

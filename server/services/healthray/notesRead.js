@@ -55,8 +55,6 @@ async function markNotesForRetry(appointmentId, db = pool) {
   );
 }
 
-export const notesRetryDue = (row) => Boolean(row?.notes_read_at) && !row?.notes_read_status;
-
 export const markNotesRead = (appointmentId, status, text, db = pool) =>
   status === NOTES_RETRY
     ? markNotesForRetry(appointmentId, db)
@@ -124,27 +122,4 @@ export function healthrayFallback(row, now = new Date()) {
   return wait?.healthrayRxId
     ? { ...row, document_id: wait.healthrayRxId, doc_source: "healthray" }
     : null;
-}
-
-export function refuseWhileNotesWaiting(row) {
-  if (!row?.notes_waiting) return;
-  throw Object.assign(
-    new Error(
-      UNREADABLE.includes(row.notes_status)
-        ? "Today's HealthRay notes couldn't be read — use the HealthRay prescription"
-        : "Waiting for today's HealthRay notes — the prescription isn't ready yet",
-    ),
-    { status: 409, reason: "notes_waiting" },
-  );
-}
-
-export async function rxNotesWaitRow(visitId, db = pool) {
-  const { rows } = await db.query(
-    `SELECT ${RX_NOTES_WAIT_COLUMNS("NULL")}
-       FROM giniflow_visits v
-       ${RX_NOTES_WAIT_JOIN("v")}
-      WHERE v.id = $1`,
-    [visitId],
-  );
-  return rows[0] ?? null;
 }

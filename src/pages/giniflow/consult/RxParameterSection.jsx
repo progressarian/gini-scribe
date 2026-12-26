@@ -2,6 +2,8 @@ import { ChevronDown, ChevronUp, GripVertical, Table2, X } from "lucide-react";
 import LoadingRows from "../../../components/giniflow/LoadingRows";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
+import StationSelect from "../../../components/giniflow/StationSelect";
+import Checkbox from "../../../components/ui/Checkbox";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   useRxParameters,
@@ -411,8 +413,7 @@ export default function RxParameterSection({
                         <td className="rxp-acts">
                           {empty && !r.core && (
                             <label className="lt-ref">
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 checked={!!r.show}
                                 disabled={locked}
                                 onChange={() => toggleShow(r.key)}
@@ -455,23 +456,20 @@ export default function RxParameterSection({
 
           {canEdit && (
             <div className="rxp-add">
-              <label htmlFor={pickId} className="lt-ref">
+              <label htmlFor={pickId} id={`${pickId}-label`} className="lt-ref">
                 Add from list
               </label>
-              <select
+              <StationSelect
                 id={pickId}
-                className="cp-inp"
+                className="st-dd--param"
                 value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-              >
-                <option value="">Choose a parameter…</option>
-                {addable.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                    {c.unit ? ` (${c.unit})` : ""}
-                  </option>
-                ))}
-              </select>
+                placeholder="Choose a parameter…"
+                options={addable.map((c) => ({
+                  value: c.key,
+                  label: c.unit ? `${c.label} (${c.unit})` : c.label,
+                }))}
+                onChange={setAdding}
+              />
               <button type="button" className="btn-sm" disabled={!adding} onClick={addFromList}>
                 Add
               </button>

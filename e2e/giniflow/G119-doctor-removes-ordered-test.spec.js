@@ -5,6 +5,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -80,7 +81,7 @@ test.describe
     await tests.getByRole("button", { name: "✕ Cancel LFT" }).click();
     const form = tests.getByRole("form", { name: "Cancel LFT" });
     await expect(form.getByRole("button", { name: "Cancel LFT" })).toBeDisabled();
-    await form.getByRole("combobox", { name: "Reason" }).selectOption("billed_by_mistake");
+    await chooseOption(form.getByRole("button", { name: /^Reason/ }), "Billed / added by mistake");
     await form.getByRole("button", { name: "Cancel LFT" }).click();
     await expect(tests.getByRole("button", { name: "✕ Cancel LFT" })).toHaveCount(0);
     await expect

@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import { ChartLine } from "lucide-react";
 import CardIcon from "./CardIcon";
-import { bucketLabel, compactMoney, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
+import { bucketLabel, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
 import {
   AXIS_TICK,
   COLLECTED_COLOR,

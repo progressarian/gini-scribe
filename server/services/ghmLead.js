@@ -3,8 +3,6 @@ import pool from "../config/db.js";
 
 export const LEAD_STATUS = "lead";
 
-export const isLeadId = (rawId) => Number(rawId) < 0;
-
 export async function findLeadId(patientId, db = pool) {
   const r = await db.query(
     `SELECT id FROM appointments WHERE patient_id=$1 AND appointment_date IS NULL LIMIT 1`,

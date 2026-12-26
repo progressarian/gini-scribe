@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { db } from "../billing/phase4b/p4b-refunds.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const suggestions = await import("../../server/services/giniflow/planSuggestions.js");
@@ -129,8 +130,8 @@ test.describe.serial("G121 the Chief station works like the consultant's", () =>
     await expect(page.locator(".cp-next-box.is-missing")).toBeVisible();
 
     const picker = page.getByRole("group", { name: "Next visit after" });
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("1");
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("months");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "1");
+    await chooseOption(picker.getByRole("button", { name: /^Days, weeks or months/ }), "Months");
     await expect(page.getByRole("switch", { name: /Lab tests at Gini/ })).toHaveAttribute(
       "aria-checked",
       "false",

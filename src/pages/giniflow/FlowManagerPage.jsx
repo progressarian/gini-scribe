@@ -1943,7 +1943,7 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
           {preArrival.length > 0 && (
             <div className="ts-track-hd">
               <Ico icon={Hourglass} size={12} /> Before check-in at {clockAt(checkedInAt)} — lab
-              work already done on today's HealthRay case
+              work already done
             </div>
           )}
           {preArrival.map((step, i) => stepRow(labelBeforeArrival(step), `pre-${i}`))}

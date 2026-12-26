@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { FlaskConical } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";

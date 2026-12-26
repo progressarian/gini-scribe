@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { followUpDueDate } from "../../shared/followUp.js";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -199,8 +200,8 @@ test.describe.serial("G118 the Chief edits a visit they closed, from the Chief s
     await expect(save).toBeDisabled();
     await expect(page.getByText("Set the next visit before saving.")).toBeVisible();
     const picker = page.getByRole("group", { name: "Next visit after" });
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("2");
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("weeks");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "2");
+    await chooseOption(picker.getByRole("button", { name: /^Days, weeks or months/ }), "Weeks");
     await expect(save).toBeEnabled();
     const bar = await page.locator(".fin-editing").boundingBox();
     const body = await page.locator(".sd-body").boundingBox();

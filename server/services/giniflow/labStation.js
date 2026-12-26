@@ -31,13 +31,7 @@ import { t as clipText } from "../../utils/helpers.js";
 import { extractInBackground, promoteLabReport } from "./promote.js";
 import { notifyReportReady, notifyReportReadyQuietly } from "../patientApp/reportLinks.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../../config/storage.js";
-import {
-  advanceStatus,
-  cancelPauseTx,
-  pauseVisitTx,
-  resumeVisitTx,
-  visitIsOpen,
-} from "./statusEngine.js";
+import { cancelPauseTx, pauseVisitTx, resumeVisitTx, visitIsOpen } from "./statusEngine.js";
 import { advanceMachineTest } from "./machineStation.js";
 import { TEAM_NOTE_SQL } from "./orderNotes.js";
 import {
@@ -75,7 +69,6 @@ import {
   LAB_STAGES,
   LAB_RAIL,
   LAB_SAMPLE_FLOW,
-  NEXT_SAMPLE_ACTION,
   SAMPLE_STATUS_TO_STAGE,
   stageIndexOf,
   UNDRAWN_SAMPLE_STATUSES,
@@ -222,8 +215,6 @@ const unifiedFromCase = (r) => ({
   homePaymentPending: r.homePaymentPending,
   releaseRequest: r.releaseRequest,
 });
-
-export const LAB_GROUPS = FILTER_TO_TARGETS;
 
 const awaitingReason = (bill) => {
   if (!bill) return "No lab test on the bill yet — add the tests and collect the payment";

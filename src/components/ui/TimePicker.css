@@ -117,7 +117,6 @@
   flex-direction: column;
   gap: 2px;
   padding-right: 2px;
-  scrollbar-width: thin;
 }
 
 .tpick__opt {
@@ -212,9 +211,6 @@
   border-radius: 6px;
   color: var(--gini-d);
   background: var(--gini-l);
-}
-.tpick--brand .tpick__list {
-  scrollbar-color: var(--gini-b) transparent;
 }
 .tpick--brand .tpick__opt:hover:not(.tpick__opt--on) {
   color: var(--gini-d);

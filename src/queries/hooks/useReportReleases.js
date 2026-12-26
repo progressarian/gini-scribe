@@ -61,11 +61,3 @@ export function useReleaseRequests({
     placeholderData: keepPreviousData,
   });
 }
-
-export function useReleaseState(visitId, enabled = true) {
-  return useQuery({
-    queryKey: [...REPORT_RELEASE_KEY, "visit", visitId],
-    queryFn: async () => (await api.get(`${BASE}/visit/${visitId}`)).data,
-    enabled: enabled && Boolean(visitId),
-  });
-}

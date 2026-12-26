@@ -67,9 +67,6 @@ export async function busyStations(db, visitIds) {
 export const busyElsewhere = (busy, visitId, station) =>
   (busy.get(visitId) || []).find((b) => b.station !== station) || null;
 
-export const busyReason = (other) =>
-  `At ${other.label}${other.tests.length ? ` (${other.tests.join(", ")})` : ""} — wait until ${other.label} marks it done`;
-
 export async function assertStationFree(client, visitId, station, what) {
   if (!visitId) return;
   const { rows } = await client.query(

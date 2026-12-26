@@ -465,20 +465,6 @@ export function useTestBillingRule() {
   });
 }
 
-export function useBillingPreview() {
-  return useMutation({
-    mutationFn: async (body) => (await api.post("/api/billing/preview", body)).data,
-  });
-}
-
-export function useBillingUsage(kind, key) {
-  return useQuery({
-    queryKey: billingKeys.usage(kind, key),
-    queryFn: () => read(`${MASTER}/usage/${kind}/${key}`),
-    enabled: Boolean(kind && key),
-  });
-}
-
 export function useBillingSettings() {
   return useQuery({
     queryKey: billingKeys.settings(),

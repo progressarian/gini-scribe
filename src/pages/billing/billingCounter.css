@@ -66,8 +66,6 @@
   min-height: 0;
   overflow-y: auto;
   padding-bottom: 12px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bd2) transparent;
 }
 .gf .bc-group {
   position: sticky;
@@ -269,8 +267,6 @@
   min-height: 0;
   overflow-y: auto;
   container-type: inline-size;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bd2) transparent;
 }
 .gf .bc-detail {
   min-width: 0;

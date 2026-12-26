@@ -139,15 +139,13 @@
 .gf .squeue {
   border-right: 1px solid var(--bd);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bd2) transparent;
   background: var(--white);
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 .gf .squeue::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .squeue::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -418,7 +416,7 @@
   min-height: 0;
 }
 .gf .station-detail::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .station-detail::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -885,7 +883,7 @@
   min-height: 0;
 }
 .gf .scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .scroll::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -1551,7 +1549,7 @@
   min-height: 0;
 }
 .gf .dp-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .dp-scroll::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -3432,6 +3430,16 @@ body.is-sorting-rows * {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
 }
+.gf .rx-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.rx-reject {
+  display: grid;
+  gap: 6px;
+}
 .gf .rx-timings {
   margin-top: 8px;
 }
@@ -3863,7 +3871,7 @@ body.is-sorting-rows * {
   overscroll-behavior: contain;
 }
 .gf .cscroll::-webkit-scrollbar {
-  width: 8px;
+  width: 4px;
 }
 .gf .cscroll::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -5461,7 +5469,7 @@ body.is-sorting-rows * {
   padding-right: 4px;
 }
 .gf .ar-col::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .ar-col::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -7607,7 +7615,7 @@ body.is-sorting-rows * {
 }
 .gf .hr-col .pt-list::-webkit-scrollbar,
 .gf .hr-settled .pt-list::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .hr-col .pt-list::-webkit-scrollbar-thumb,
 .gf .hr-settled .pt-list::-webkit-scrollbar-thumb {
@@ -7824,7 +7832,7 @@ body.is-sorting-rows * {
   padding-right: 4px;
 }
 .gf .dcol > .pt-list::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 .gf .dcol > .pt-list::-webkit-scrollbar-thumb {
   background: var(--bd2);
@@ -7957,17 +7965,6 @@ body.is-sorting-rows * {
   align-items: stretch;
   gap: 4px;
   margin-left: auto;
-}
-.gf .ep-pause-weeks {
-  font: inherit;
-  font-size: 12px;
-  min-height: 32px;
-  padding: 0 8px;
-  background: var(--white);
-  border: 1px solid var(--bd);
-  border-radius: var(--r);
-  color: var(--ink2);
-  cursor: pointer;
 }
 .gf .ep-pause-reason {
   font: inherit;
@@ -9783,7 +9780,6 @@ body.is-sorting-rows * {
   flex-wrap: nowrap;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
 }
 .gf .ld-layout .sq-filters button {
   flex: 0 0 auto;

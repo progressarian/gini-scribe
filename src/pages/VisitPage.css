@@ -539,10 +539,6 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
-.slim-scroll-x {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
-}
 .slim-scroll-x::-webkit-scrollbar {
   height: 4px;
 }

@@ -21,7 +21,7 @@ export function normalizeBiomarkerKeys(bio) {
   return bio;
 }
 
-export async function loadTrendSources(patientIds, date, db) {
+export async function loadTrendSources(patientIds, date, db, { labsUntil = null } = {}) {
   const CANONICAL_TO_BIO = {
     HbA1c: "hba1c",
     FBS: "fg",
@@ -47,10 +47,12 @@ export async function loadTrendSources(patientIds, date, db) {
          FROM lab_results
         WHERE patient_id = ANY($1)
           AND result IS NOT NULL
+          AND COALESCE(canonical_name, '') = ANY($2::text[])
+          AND ($3::date IS NULL OR test_date IS NULL OR test_date <= $3::date)
         ORDER BY patient_id,
                  test_date DESC NULLS LAST,
                  created_at DESC`,
-      [patientIds],
+      [patientIds, ["", ...Object.keys(CANONICAL_TO_BIO)], labsUntil],
     );
     const seen = {};
     for (const r of labR) {

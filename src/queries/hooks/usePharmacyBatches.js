@@ -32,26 +32,12 @@ export const useBatchSummary = (locationId) =>
     queryFn: () => get(`${BASE}/summary`, locationId ? { location_id: locationId } : {}),
   });
 
-export const useMedicineBatches = (params, { enabled = true } = {}) =>
-  useQuery({
-    queryKey: batchKeys.medicine(params),
-    queryFn: () => get(BASE, params),
-    enabled: enabled && Boolean(params?.medicine_id),
-  });
-
 export const useBatchMovements = (id, params) =>
   useQuery({
     queryKey: batchKeys.movements(id, params),
     queryFn: () => get(`${BASE}/${id}/movements`, params),
     placeholderData: keepPreviousData,
     enabled: Boolean(id),
-  });
-
-export const useAdjustments = (params) =>
-  useQuery({
-    queryKey: batchKeys.adjustments(params),
-    queryFn: () => get("/api/pharmacy/adjustments", params),
-    placeholderData: keepPreviousData,
   });
 
 export function useAdjustStock() {

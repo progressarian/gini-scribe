@@ -73,8 +73,6 @@ export const splitSlot = (slot) => {
   return { start: (parts[0] || "").trim(), end: (parts[1] || "").trim() };
 };
 
-export const isNewVisit = isNewVisitType;
-
 const lastSeenLabel = (visit) =>
   [doctorLabel(visit?.doctor), visit?.mo && `MO: ${visit.mo}`].filter(Boolean).join(" · ");
 

@@ -22,12 +22,6 @@ function cohortLabel(key) {
   return EXTRA_COHORT_LABELS[key] || MOLECULE_LABELS[key] || CLASS_LABELS[key] || key;
 }
 
-function earliestDate(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  return a < b ? a : b;
-}
-
 export function buildDrugCohorts(medRows, patients, { asOf }) {
   const withVisit = new Set(patients.filter((p) => p.first_visit).map((p) => p.patient_id));
   const cohorts = new Map();

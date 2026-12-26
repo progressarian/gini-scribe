@@ -166,14 +166,6 @@ export async function tryAcquireCronLease(
   };
 }
 
-/**
- * Yield the event loop so user-facing HTTP requests can be serviced between sync batches.
- * Background sync should sprinkle these between every item it processes.
- */
-export function yieldToApp(ms = 250) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 // Static-IP egress proxy (the permanent fix for the recurring HealthRay WAF
 // 403 IP-block): when HEALTHRAY_PROXY_URL is set, route HealthRay + Lab traffic
 // through a fixed IP that HealthRay allowlists, so rate-based bans stop. Node's

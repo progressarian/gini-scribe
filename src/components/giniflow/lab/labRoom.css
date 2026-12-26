@@ -63,13 +63,6 @@
   border-radius: 3px;
   background: var(--bd2);
 }
-@supports not selector(::-webkit-scrollbar) {
-  .lab-room .lab-tabs,
-  .lab-room .lab-tiles {
-    scrollbar-width: thin;
-    scrollbar-color: var(--bd2) transparent;
-  }
-}
 .gf.lab-room .lab-tabs .st-tab {
   flex: 0 0 auto;
   white-space: nowrap;

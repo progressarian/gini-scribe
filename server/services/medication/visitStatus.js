@@ -1,5 +1,4 @@
 import pool from "../../config/db.js";
-const CURRENT_BURST_MINUTES = 10;
 
 export async function markMedicationVisitStatus(patientId, db = pool) {
   if (!patientId) return;

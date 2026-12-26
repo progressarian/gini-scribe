@@ -48,8 +48,6 @@ export const ANALYTICS_EXTRA_TARGETS = {
 
 Object.assign(BIO_TARGET, ANALYTICS_EXTRA_TARGETS);
 
-export const EXTRA_TARGET_KEYS = Object.keys(ANALYTICS_EXTRA_TARGETS);
-
 export const STABILITY = {
   hba1c: 0.3,
   sbp: 5,

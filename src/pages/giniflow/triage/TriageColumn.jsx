@@ -1,9 +1,8 @@
+import { useId } from "react";
+import { Hourglass } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import { COLUMN_ICONS } from "./columnIcons";
 import TriageCard from "./TriageCard";
-
-// One category, its lead line and its patients. The right-hand column is the
-// one that pays for the screen — `no_reports` is the list of people who will
-// otherwise arrive and waste a consultation, so its empty state says so rather
-// than reading as "nothing to do" (§4.2).
 
 const EMPTY_TEXT = {
   no_reports: "Everyone on this day has numbers on file.",
@@ -12,6 +11,7 @@ const EMPTY_TEXT = {
 
 export default function TriageColumn({
   column,
+  filtering,
   onAssign,
   onUpload,
   onOpen,
@@ -19,20 +19,36 @@ export default function TriageColumn({
   rxMosFor,
   onPickRxMo,
 }) {
+  const id = useId();
+  const icon = COLUMN_ICONS[column.key] || Hourglass;
   return (
-    <section className={`tcol tcol-${column.tone}`} aria-label={column.label}>
-      <header className="tc-head">
-        <div>
-          <div className="tc-title">
-            {column.icon} {column.short}
-          </div>
-          <div className="tc-sub">{column.lead}</div>
+    <section
+      className={`tri-col${column.cards.length ? "" : " is-empty"}`}
+      data-tone={column.tone}
+      aria-labelledby={id}
+    >
+      <header className="tri-col__head">
+        <span className="lab-stage__icon">
+          <Ico as={icon} size={15} />
+        </span>
+        <div className="tri-col__text">
+          <h2 className="tri-col__title" id={id}>
+            {column.short}
+          </h2>
+          <p className="tri-col__lead">{column.lead}</p>
         </div>
-        <div className="tc-count">{column.count}</div>
+        <span className="lab-count">{column.count}</span>
       </header>
-      <div className="tc-body">
+      <div className="tri-col__body">
         {column.cards.length === 0 ? (
-          <div className="tc-empty">{EMPTY_TEXT[column.key] || "No patients in this column."}</div>
+          <div className="tri-col__empty">
+            <Ico as={icon} size={18} />
+            <p>
+              {filtering
+                ? "No patients here match these filters."
+                : EMPTY_TEXT[column.key] || "No patients in this column."}
+            </p>
+          </div>
         ) : (
           column.cards.map((card) => (
             <TriageCard

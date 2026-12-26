@@ -4,6 +4,7 @@ import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -73,7 +74,10 @@ test.describe.serial("G136 typed tests order, cancel with a reason, staff-only n
 
     await list.getByRole("button", { name: `✕ Cancel ${typed}` }).click();
     const form = list.getByRole("form", { name: `Cancel ${typed}` });
-    await form.getByRole("combobox", { name: "Reason" }).selectOption("other");
+    await chooseOption(
+      form.getByRole("button", { name: /^Reason/ }),
+      "Other — write your own reason",
+    );
     await expect(form.getByRole("button", { name: `Cancel ${typed}` })).toBeDisabled();
     await form.getByRole("textbox", { name: "Note" }).fill("added on the wrong patient");
     await form.getByRole("button", { name: `Cancel ${typed}` }).click();

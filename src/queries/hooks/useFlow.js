@@ -59,34 +59,6 @@ export function useFlowVisits(date = today(), status, options = {}, q = "") {
     ...options,
   });
 }
-// Today's booked patients (the GHM list) for the check-in picker, annotated
-// with each one's existing flow visit. Polled at half the rate of the visit
-// feed: the day's bookings change far more slowly than the queue does, and this
-// screen sits open all day at reception.
-// Invalidation on check-in is free — useFlowMutation invalidates qk.flow.all.
-export function useFlowAppointments(date = today(), { q, doctor } = {}, options = {}) {
-  return useQuery({
-    queryKey: qk.flow.appointments(date, q, doctor),
-    queryFn: async () => {
-      const params = new URLSearchParams({ date });
-      if (q) params.set("q", q);
-      if (doctor) params.set("doctor", doctor);
-      return (await api.get(`/api/flow/appointments?${params}`)).data;
-    },
-    refetchInterval: 30_000,
-    staleTime: 10_000,
-    ...options,
-  });
-}
-export function useFlowVisit(id, options = {}) {
-  return useQuery({
-    queryKey: qk.flow.visit(id),
-    queryFn: async () => (await api.get(`/api/flow/visits/${id}`)).data,
-    enabled: !!id,
-    refetchInterval: 15_000,
-    ...options,
-  });
-}
 export function useFlowQueue(role, date = today(), options = {}) {
   return useQuery({
     queryKey: qk.flow.queue(role, date),
@@ -114,28 +86,6 @@ export function useFlowActiveVisit({ patientDbId, fileNo } = {}, options = {}) {
   });
 }
 
-// Bridge D — flow progress keyed by appointment_id, for OPD/GHM row chips.
-export function useFlowByAppointments(date = today(), options = {}) {
-  return useQuery({
-    queryKey: ["flow", "by-appointments", date],
-    queryFn: async () => (await api.get(`/api/flow/by-appointments?date=${date}`)).data,
-    refetchInterval: 20_000,
-    staleTime: 8_000,
-    ...options,
-  });
-}
-
-// Bridge A — start a flow visit from an existing OPD/GHM appointment.
-export function useFlowStartFromAppointment() {
-  return useFlowMutation(async (appointmentId) => {
-    try {
-      return (await api.post(`/api/flow/from-appointment/${appointmentId}`)).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not start flow"));
-    }
-  });
-}
-
 // ── Mutations ── (invalidate the whole flow family so every open view refreshes)
 function useFlowMutation(mutationFn) {
   const qc = useQueryClient();
@@ -145,15 +95,6 @@ function useFlowMutation(mutationFn) {
   });
 }
 
-export function useFlowCheckin() {
-  return useFlowMutation(async (payload) => {
-    try {
-      return (await api.post("/api/flow/checkin", payload)).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Check-in failed"));
-    }
-  });
-}
 export function useFlowAdvance() {
   return useFlowMutation(async ({ visitId, step_data, step_id, skip, reason }) => {
     try {
@@ -167,46 +108,6 @@ export function useFlowAdvance() {
       ).data;
     } catch (err) {
       throw new Error(errMsg(err, "Could not advance step"));
-    }
-  });
-}
-// Cancel a check-in (started by mistake / patient not present).
-export function useFlowCancel() {
-  return useFlowMutation(async ({ visitId, reason }) => {
-    try {
-      return (await api.post(`/api/flow/visits/${visitId}/cancel`, { reason })).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not cancel check-in"));
-    }
-  });
-}
-// Set / correct the reception token number on an existing visit.
-export function useFlowSetToken() {
-  return useFlowMutation(async ({ visitId, token_number }) => {
-    try {
-      return (await api.patch(`/api/flow/visits/${visitId}/token`, { token_number })).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not update token number"));
-    }
-  });
-}
-// Start the timer on a parked ('waiting') deferred-start visit.
-export function useFlowStartTimer() {
-  return useFlowMutation(async (visitId) => {
-    try {
-      return (await api.post(`/api/flow/visits/${visitId}/start-timer`)).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not start timer"));
-    }
-  });
-}
-// Stop the timer — reset a running visit back to 'waiting' at 0.
-export function useFlowStopTimer() {
-  return useFlowMutation(async (visitId) => {
-    try {
-      return (await api.post(`/api/flow/visits/${visitId}/stop-timer`)).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not stop timer"));
     }
   });
 }
@@ -310,39 +211,12 @@ export function useFlowStartStep() {
     }
   });
 }
-export function useFlowEditDuration() {
-  return useFlowMutation(async ({ stepId, new_duration_min }) => {
-    try {
-      return (await api.patch(`/api/flow/steps/${stepId}/duration`, { new_duration_min })).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not update duration"));
-    }
-  });
-}
-export function useFlowReassign() {
-  return useFlowMutation(async ({ stepId, ...body }) => {
-    try {
-      return (await api.patch(`/api/flow/steps/${stepId}/reassign`, body)).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not reassign"));
-    }
-  });
-}
 export function useFlowAddStep() {
   return useFlowMutation(async ({ visitId, ...body }) => {
     try {
       return (await api.post(`/api/flow/visits/${visitId}/steps`, body)).data;
     } catch (err) {
       throw new Error(errMsg(err, "Could not add step"));
-    }
-  });
-}
-export function useFlowReorderSteps() {
-  return useFlowMutation(async ({ visitId, order }) => {
-    try {
-      return (await api.post(`/api/flow/visits/${visitId}/reorder`, { order })).data;
-    } catch (err) {
-      throw new Error(errMsg(err, "Could not reorder steps"));
     }
   });
 }

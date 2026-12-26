@@ -2,8 +2,6 @@ import { DAY_MS, dayMs, dayText } from "../../billing/reportRanges";
 import { OPD_DASHBOARD_STATES, OPD_GROUPS } from "../../../../shared/opdMetrics.js";
 import { OPD_TYPE_SETS } from "../../../../shared/opdSummary.js";
 
-export const OPD_DASHBOARD_PATH = "/reports/opd-dashboard";
-
 const RANGE_DAYS_MAX = 366;
 const DAY_BUCKETS_MAX = 92;
 
@@ -93,23 +91,4 @@ export function rangeProblem(filters, today) {
   return null;
 }
 
-export const apiParams = (filters) => ({
-  from: filters.from,
-  to: filters.to,
-  type: filters.type,
-  ...(filters.group ? { group: filters.group } : {}),
-  ...(filters.doctors.length ? { doctor: filters.doctors } : {}),
-});
-
-export function visitsHref(filters, extra = {}) {
-  const params = new URLSearchParams({ from: filters.from, to: filters.to, type: filters.type });
-  const { doctors, ...rest } = extra;
-  for (const name of doctors ?? filters.doctors) params.append("doctor", name);
-  for (const [key, value] of Object.entries(rest)) {
-    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
-  }
-  return `${OPD_DASHBOARD_PATH}/visits?${params}`;
-}
-
 export const stateLabel = (state) => OPD_DASHBOARD_STATES[state] ?? OPD_DASHBOARD_STATES.booked;
-export const knownState = (state) => (OPD_DASHBOARD_STATES[state] ? state : "booked");

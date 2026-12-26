@@ -16,24 +16,6 @@ import {
   rxOrderManual,
 } from "../medication/rxOrder.js";
 
-export const TIMING_CATEGORIES = [
-  "before_breakfast",
-  "with_breakfast",
-  "after_breakfast",
-  "before_lunch",
-  "with_lunch",
-  "after_lunch",
-  "evening",
-  "before_dinner",
-  "with_dinner",
-  "after_dinner",
-  "bedtime",
-  "with_meals",
-  "sos",
-  "weekly",
-  "fortnightly",
-];
-
 export const CHANGE_TYPES = ["continued", "changed", "new", "stopped", "paused"];
 export { defaultTimeFor };
 

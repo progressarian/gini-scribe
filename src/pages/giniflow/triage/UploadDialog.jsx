@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../../../services/api";
 import { extractLab } from "../../../services/extraction";
+import { ArrowRight, FileText, FileUp, Pin, TriangleAlert, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import Checkbox from "../../../components/ui/Checkbox";
 
 // Getting a report onto a patient before the day starts.
 //
@@ -284,8 +287,11 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
       className="tmodal open"
       onClick={(e) => e.target === e.currentTarget && !busy && onClose()}
     >
-      <div className="tbox" role="dialog" aria-label="Upload a report">
+      <div className="tbox" role="dialog" aria-modal="true" aria-label="Upload a report">
         <div className="tb-hd">
+          <span className="tri-av" aria-hidden="true">
+            <Ico as={FileUp} size={18} />
+          </span>
           <div>
             <div className="tb-name">Upload a report</div>
             <div className="tb-meta">
@@ -294,30 +300,46 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                 : "The patient is confirmed against this day's list before anything is saved"}
             </div>
           </div>
-          <button className="tb-cls" onClick={onClose} aria-label="Close" disabled={!!busy}>
-            ✕
+          <button
+            type="button"
+            className="tb-cls"
+            onClick={onClose}
+            aria-label="Close"
+            disabled={!!busy}
+          >
+            <Ico as={X} size={16} />
           </button>
         </div>
 
         <div className="tb-body">
-          {error && <div className="dlg-err">{error}</div>}
+          {error && (
+            <div className="tri-dlg-err" role="alert">
+              {error}
+            </div>
+          )}
 
           {preLocked && (
-            <div className="match-row">
-              📌 Uploading for <strong>{card.name}</strong> · {card.fileNo}
+            <div className="tri-match">
+              <Ico as={Pin} size={13} />
+              <span>
+                Uploading for <strong>{card.name}</strong> · {card.fileNo}
+              </span>
             </div>
           )}
 
           <button
             type="button"
-            className="upload-zone"
+            className="tri-drop"
             onClick={() => inputRef.current?.click()}
             disabled={!!busy}
           >
-            {busy ||
-              (file
-                ? `📄 ${file.name} — choose a different file`
-                : "📤 Choose a PDF or photo of the report")}
+            <Ico as={file ? FileText : FileUp} size={20} />
+            <span>
+              {busy ||
+                (file
+                  ? `${file.name} — choose a different file`
+                  : "Choose a PDF or photo of the report")}
+            </span>
           </button>
           <input
             ref={inputRef}
@@ -333,19 +355,23 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                   coordinator working through thirty PDFs read "Kapil Dev —
                   confirm?" against a report saying Kapil Dev and agreed,
                   whichever of the two Kapil Devs it had picked. */}
-              <div className="match-sides">
-                <div className="ms-col">
-                  <span className="ms-lbl">The report says</span>
-                  <span className="ms-val">{identity.name || "no name on the report"}</span>
-                  <span className="ms-sub">{describeIdentity(identity) || "no other details"}</span>
+              <div className="tri-sides">
+                <div className="tri-sides__col">
+                  <span className="tri-label">The report says</span>
+                  <span className="tri-sides__val">{identity.name || "no name on the report"}</span>
+                  <span className="tri-sides__sub">
+                    {describeIdentity(identity) || "no other details"}
+                  </span>
                 </div>
-                <span className="ms-arrow" aria-hidden="true">
-                  →
+                <span className="tri-sides__arrow" aria-hidden="true">
+                  <Ico as={ArrowRight} size={16} />
                 </span>
-                <div className="ms-col">
-                  <span className="ms-lbl">Save to</span>
-                  <span className="ms-val">{match ? match.card.name : "— not chosen —"}</span>
-                  <span className="ms-sub">
+                <div className="tri-sides__col">
+                  <span className="tri-label">Save to</span>
+                  <span className="tri-sides__val">
+                    {match ? match.card.name : "— not chosen —"}
+                  </span>
+                  <span className="tri-sides__sub">
                     {match
                       ? describeCard(match.card) || "no other details"
                       : "pick a patient below"}
@@ -354,16 +380,17 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
               </div>
 
               {match ? (
-                <div className={`match-row${matchTone(match) === "ok" ? "" : " warn"}`}>
+                <div className={`tri-match${matchTone(match) === "ok" ? "" : " warn"}`}>
                   {MATCH_WORDS[match.confidence] || "Matched"} — confirm this is correct.
                   {match.mismatches?.length > 0 && (
-                    <div className="ms-warn">
-                      ⚠ {match.mismatches.join("; ")}. Check the report before saving.
+                    <div className="tri-match__warn">
+                      <Ico as={TriangleAlert} size={12} /> {match.mismatches.join("; ")}. Check the
+                      report before saving.
                     </div>
                   )}
                 </div>
               ) : contradiction ? (
-                <div className="match-row warn">
+                <div className="tri-match warn">
                   File no <strong>{identity.fileNo}</strong> on this day is{" "}
                   <strong>{contradiction.name}</strong>, but the report is named{" "}
                   <strong>{identity.name}</strong>. Those disagree, so nothing has been chosen —
@@ -373,14 +400,14 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                 /* Named, not chosen. A name is not an identifier — this day's
                    list has two Kapil Devs — so the screen offers who it could
                    be and a person decides. Save stays off until they do. */
-                <div className="match-row warn">
+                <div className="tri-match warn">
                   {candidates.length === 1
                     ? "One patient on this day has a name like the report's."
                     : `${candidates.length} patients on this day have names like the report's.`}{" "}
                   A name is not proof of identity — pick the right one.
                 </div>
               ) : (
-                <div className="match-row warn">
+                <div className="tri-match warn">
                   No patient on this day matches
                   {identity.name ? ` "${identity.name}"` : " the name on the report"}
                   {identity.fileNo ? ` or file no ${identity.fileNo}` : ""}. Search for them below.
@@ -389,23 +416,26 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
 
               {!match && candidates.length > 0 && (
                 <>
-                  <p className="dlg-label">Could be</p>
+                  <p className="tri-label">Could be</p>
                   {candidates.map((c) => (
                     <button
                       type="button"
                       key={c.card.visitId}
-                      className="sd-opt"
+                      className="tri-pick"
                       onClick={() => {
                         setMatch({ card: c.card, confidence: "chosen", mismatches: c.mismatches });
                         setConfirmed(false);
                       }}
                     >
-                      <span className="sd-info">
-                        <span className="sd-name">{c.card.name}</span>
-                        <span className="sd-detail">
+                      <span className="tri-who">
+                        <span className="tri-who__name">{c.card.name}</span>
+                        <span className="tri-who__detail">
                           {describeCard(c.card) || "no details"} · {c.card.slot || "no slot"}
                           {c.mismatches.length > 0 && (
-                            <em className="sd-bad"> · ⚠ {c.mismatches.join("; ")}</em>
+                            <em className="tri-pick__bad">
+                              {" "}
+                              · <Ico as={TriangleAlert} size={11} /> {c.mismatches.join("; ")}
+                            </em>
                           )}
                         </span>
                       </span>
@@ -414,10 +444,10 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                 </>
               )}
 
-              <p className="dlg-label">{candidates.length > 0 ? "Or search" : "Patient"}</p>
+              <p className="tri-label">{candidates.length > 0 ? "Or search" : "Patient"}</p>
               <input
                 className="tri-input"
-                style={{ width: "100%", marginBottom: 8 }}
+                aria-label="Search this day's patients by name or file no"
                 placeholder="Search this day's patients by name or file no…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -426,15 +456,15 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                 <button
                   type="button"
                   key={c.visitId}
-                  className={`sd-opt${match?.card?.visitId === c.visitId ? " sel" : ""}`}
+                  className={`tri-pick${match?.card?.visitId === c.visitId ? " sel" : ""}`}
                   onClick={() => {
                     setMatch({ card: c, confidence: "chosen" });
                     setConfirmed(false);
                   }}
                 >
-                  <span className="sd-info">
-                    <span className="sd-name">{c.name}</span>
-                    <span className="sd-detail">
+                  <span className="tri-who">
+                    <span className="tri-who__name">{c.name}</span>
+                    <span className="tri-who__detail">
                       {c.fileNo} · {c.age}
                       {(c.sex || "")[0] || ""} · {c.slot || "no slot"}
                     </span>
@@ -442,15 +472,8 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
                 </button>
               ))}
               {match && (
-                <label
-                  className="dlg-note"
-                  style={{ display: "flex", gap: 7, alignItems: "flex-start", marginTop: 8 }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />
+                <label className="tri-confirm">
+                  <Checkbox checked={confirmed} onChange={setConfirmed} />
                   <span>
                     Yes — this report belongs to <strong>{match.card.name}</strong>.
                   </span>
@@ -461,12 +484,12 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
 
           {rows.length > 0 && (
             <>
-              <p className="dlg-label">
+              <p className="tri-label">
                 {rows.length} value{rows.length === 1 ? "" : "s"} read — check before saving
               </p>
-              <div className="extract-list">
+              <div className="tri-values">
                 {rows.map((r, i) => (
-                  <div className="extract-row" key={`${r.name}-${i}`}>
+                  <div className="tri-values__row" key={`${r.name}-${i}`}>
                     <span>{r.name}</span>
                     <span>
                       {r.value} {r.unit}
@@ -476,19 +499,20 @@ export default function UploadDialog({ card, cards, onClose, onSaved }) {
               </div>
             </>
           )}
+        </div>
 
-          <div className="cf-actions">
-            <button className="btn btn-g" onClick={onClose} disabled={!!busy}>
-              Cancel
-            </button>
-            <button
-              className="btn btn-tl"
-              disabled={!extracted || !match?.card || !confirmed || !!busy}
-              onClick={save}
-            >
-              {busy === "Saving…" ? "Saving…" : "Save to the chart"}
-            </button>
-          </div>
+        <div className="tri-dlg-acts">
+          <button type="button" className="tri-btn" onClick={onClose} disabled={!!busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="tri-btn tri-btn--primary"
+            disabled={!extracted || !match?.card || !confirmed || !!busy}
+            onClick={save}
+          >
+            {busy === "Saving…" ? "Saving…" : "Save to the chart"}
+          </button>
         </div>
       </div>
     </div>

@@ -6,23 +6,6 @@ const INBOX = "/api/billing/master/requests";
 
 export const INBOX_POLL_MS = 15_000;
 
-const read = async (params) => (await api.get(INBOX, { params })).data;
-
-export function useDeskRequests({ status, enabled = true, refetchInterval } = {}) {
-  const params = status ? { status } : {};
-  return useQuery({
-    queryKey: billingKeys.requestInbox(params),
-    queryFn: () => read(params),
-    enabled,
-    refetchInterval,
-    refetchIntervalInBackground: false,
-  });
-}
-
-export function usePendingDeskRequests(options = {}) {
-  return useDeskRequests({ ...options, status: "pending" });
-}
-
 function useDecision(send) {
   const queryClient = useQueryClient();
   return useMutation({

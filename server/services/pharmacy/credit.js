@@ -1,12 +1,10 @@
 import pool from "../../config/db.js";
 import { writeAudit } from "../billing/audit.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
-import { nextNumber } from "../billing/billNumber.js";
 import { getBill } from "./bills.js";
 import { recordBillPayments } from "./accounts.js";
 import { DUE_SQL, PATIENT_DUE_SQL } from "./billDue.js";
 import { toPaise, toRupees } from "../../../shared/pharmacyMoney.js";
-import { PHARMACY_SERIES } from "../../../shared/pharmacyVocab.js";
 import { ROLES } from "../../../shared/permissions.js";
 import { raiseNotification, resolveNotifications } from "../notifications.js";
 

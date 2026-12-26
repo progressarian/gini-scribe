@@ -129,18 +129,6 @@ const normaliseDuration = (m) => {
   return `${n} ${unit}${Number(n) === 1 ? "" : "s"}`;
 };
 
-const toClock = (m) => {
-  if (!m) return null;
-  if (m[4] !== undefined) return `${String(m[4]).padStart(2, "0")}:${m[5]}`;
-  let h = Number(m[1]);
-  const min = m[2] || "00";
-  const mer = (m[3] || "").toLowerCase();
-  if (mer === "pm" && h !== 12) h += 12;
-  if (mer === "am" && h === 12) h = 0;
-  if (h > 23) return null;
-  return `${String(h).padStart(2, "0")}:${min}`;
-};
-
 export function parseLine(rawLine) {
   const line = clean(rawLine).replace(/^[-•*\d]+[.)]?\s*/, "");
   if (!line || line.length < 3) return null;

@@ -26,19 +26,6 @@ const FORM_RULES = [
   [/^pessar(?:y|ies)\.?\s+/i, "Pessary", "Vaginal"],
 ];
 
-const VALID_ROUTES = new Set([
-  "Oral",
-  "SC",
-  "IM",
-  "IV",
-  "Topical",
-  "Inhaled",
-  "Rectal",
-  "Vaginal",
-  "Sublingual",
-  "Nasal",
-]);
-
 export function stripFormPrefix(rawName) {
   if (!rawName) return { name: "", form: null };
   let s = String(rawName).trim();
@@ -54,17 +41,6 @@ export function routeForForm(form) {
   if (!form) return null;
   const rule = FORM_RULES.find(([, label]) => label === form);
   return rule ? rule[2] : null;
-}
-
-export function normalizeMedication(input) {
-  const out = { ...(input || {}) };
-  const { name, form: detectedForm } = stripFormPrefix(out.name || "");
-  out.name = name;
-  if (!out.form && detectedForm) out.form = detectedForm;
-  if (!out.route || !VALID_ROUTES.has(out.route)) {
-    out.route = routeForForm(out.form) || out.route || "Oral";
-  }
-  return out;
 }
 
 export function canonicalMedKey(rawName) {

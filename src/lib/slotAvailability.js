@@ -116,21 +116,6 @@ export const availabilityQuery = (doctorName, date, patient = {}) => {
 export const patientKey = (p = {}) =>
   [p.patientId, p.fileNo, p.walkin ? 1 : 0, p.visitType, p.exclude].map((v) => v ?? "").join("|");
 
-// Hide non-clinical staff from a doctor picker; keep doctors (incl. odd roles).
-export const isClinicalDoctor = (d) =>
-  d?.name &&
-  ![
-    "nurse",
-    "lab",
-    "tech",
-    "reception",
-    "pharmacy",
-    "rx",
-    "coordinator",
-    "admin",
-    "guest",
-  ].includes(String(d.role || "").toLowerCase());
-
 // Options for the slot dropdown: the doctor's day annotated, or the catalog
 // when no doctor/date is known, with out-of-hours ("not_working") ones removed.
 export const slotOptions = (slots, catalog = []) =>

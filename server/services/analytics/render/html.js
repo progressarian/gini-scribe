@@ -5,7 +5,6 @@ import {
   dotPlot,
   esc,
   funnelChart,
-  groupedBarChart,
   legend,
   lineChart,
   stackedShareChart,

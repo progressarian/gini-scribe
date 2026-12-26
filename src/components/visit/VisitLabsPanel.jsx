@@ -17,29 +17,6 @@ import api from "../../services/api";
 // truth shared with Outcomes, Sidebar, Assess and the dashboard. See
 // labOrder.md at project root for the clinical rationale.
 
-const SOURCE_PRIORITY = {
-  lab_healthray: 1,
-  opd: 2,
-  report_extract: 3,
-  healthray: 4,
-  prescription_parsed: 5,
-};
-
-const parseExt = (raw) => {
-  if (!raw) return null;
-  if (typeof raw === "string") {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  return raw;
-};
-
-const isMismatchReview = (doc) =>
-  parseExt(doc.extracted_data)?.extraction_status === "mismatch_review";
-
 function formatTestName(name) {
   if (!name) return "—";
   return name
@@ -48,52 +25,6 @@ function formatTestName(name) {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function buildLatestRows(labLatest) {
-  if (!labLatest || typeof labLatest !== "object") return [];
-
-  // Convert labLatest object → array with canonical key
-  const rows = Object.entries(labLatest).map(([canonical, v]) => ({
-    canonical,
-    test_name: v.test_name || canonical,
-    result: v.result,
-    result_text: v.result_text,
-    unit: v.unit,
-    flag: v.flag,
-    ref_range: v.ref_range,
-    test_date: v.date,
-    source: v.source || "healthray",
-    panel_name: v.panel_name || null,
-  }));
-
-  // Cross-source dedup: if two rows have the same numeric result + unit on same date,
-  // and nearly same test_name (case/punct insensitive), keep the higher-priority source.
-  // Strip "Serum", "S.", "Sr.", "Plasma", "B." prefixes so variants like
-  // "S. Ferritin" and "Ferritin" collapse onto one dedup key even when the
-  // server's canonical_name hasn't caught up. Match both whitespace and
-  // underscore separators — legacy HealthRay ingest stored canonical names
-  // as "s._ferritin", so an underscore-aware prefix strip is required.
-  const PREFIX_RE = /^(serum|plasma|s\.?|sr\.?|b\.?)[\s_]+/i;
-  const normalize = (s) =>
-    (s || "")
-      .toLowerCase()
-      .replace(PREFIX_RE, "")
-      .replace(/[^a-z0-9]/g, "");
-  const kept = new Map();
-
-  // Sort by source priority so best source is processed first
-  rows.sort((a, b) => (SOURCE_PRIORITY[a.source] ?? 9) - (SOURCE_PRIORITY[b.source] ?? 9));
-
-  for (const row of rows) {
-    const nk = normalize(row.canonical) || normalize(row.test_name);
-    if (!kept.has(nk)) {
-      kept.set(nk, row);
-    }
-    // Already have a better/equal source — skip
-  }
-
-  return Array.from(kept.values());
 }
 
 const norm = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");

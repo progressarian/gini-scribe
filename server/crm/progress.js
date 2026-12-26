@@ -204,10 +204,6 @@ async function resolveIn(sql, crmUser, query = {}) {
   };
 }
 
-export function resolveProgressFilters(crmUser, query) {
-  return withCrmContext(crmUser, (sql) => resolveIn(sql, crmUser, query));
-}
-
 const startOf = (param) => `((${param}::date)::timestamp AT TIME ZONE ${IST})`;
 const endOf = (param) => `((${param}::date + 1)::timestamp AT TIME ZONE ${IST})`;
 const between = (col, fromParam, toParam) =>

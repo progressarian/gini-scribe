@@ -206,11 +206,6 @@ export async function previewRows(spec, rawRows, db) {
   return { rows, counts };
 }
 
-export const resolveDecision = (r, decisionOf) => {
-  const chosen = decisionOf(r.row);
-  return r.choices.some((c) => c.value === chosen) ? chosen : r.choices[0].value;
-};
-
 export const publicPreview = (preview) => ({
   counts: preview.counts,
   rows: preview.rows.map(({ data, current, values, provided, ...r }) => r),

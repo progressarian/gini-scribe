@@ -154,22 +154,3 @@ export function fixConMedicines(conData) {
   }
   return fixed;
 }
-
-// Fix medicines in Quick Mode data (both mo and consultant)
-export function fixQuickMedicines(data) {
-  if (!data) return data;
-  const fixed = { ...data };
-  if (fixed.mo) fixed.mo = fixMoMedicines(fixed.mo);
-  if (fixed.consultant) fixed.consultant = fixConMedicines(fixed.consultant);
-  return fixed;
-}
-
-// Export for debugging / UI
-export function searchPharmacy(query, limit = 10) {
-  if (!query || query.length < 2) return [];
-  return MEDS_INDEX.map((item) => ({ ...item, score: score(query, item) }))
-    .filter((x) => x.score > 40)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((x) => ({ name: x.raw, brand: x.brand, form: x.form, dose: x.dose, score: x.score }));
-}

@@ -11,15 +11,28 @@ import {
   parseFollowUpInterval,
 } from "../../../shared/followUp.js";
 import FollowUpCalendar, { monthOf, monthRange } from "./FollowUpCalendar.jsx";
+import StationSelect from "./StationSelect";
 import SwitchRow from "./SwitchRow";
 import LabPlanField from "./LabPlanField.jsx";
 import OnlineConsultField from "./OnlineConsultField.jsx";
 import useDismissOnOutside from "../../hooks/useDismissOnOutside.js";
 import { followUpLoadQuery, useFollowUpLoad } from "../../queries/hooks/useFollowUpLoad.js";
 
-const COUNTS = Array.from({ length: 50 }, (_, i) => String(i + 1));
+const COUNT_OPTIONS = [
+  { value: "", label: "—" },
+  ...Array.from({ length: 50 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
+];
 
 const UNIT_LABEL = { days: "Days", weeks: "Weeks", months: "Months" };
+const UNIT_OPTIONS = FOLLOW_UP_UNITS.map((unit) => ({ value: unit, label: UNIT_LABEL[unit] }));
+
+const DEFAULT_UNIT = "weeks";
+const NOTHING_PICKED = { count: "", unit: DEFAULT_UNIT };
+
+const pickedFrom = (interval) => {
+  const saved = parseFollowUpInterval(interval);
+  return saved.count && saved.unit ? saved : NOTHING_PICKED;
+};
 
 const todayIst = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 
@@ -76,7 +89,7 @@ export default function NextVisitPicker({
 }) {
   const labelId = useId();
   const queryClient = useQueryClient();
-  const [picked, setPicked] = useState(() => parseFollowUpInterval(interval));
+  const [picked, setPicked] = useState(() => pickedFrom(interval));
   const [blocked, setBlocked] = useState(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const from = fromDate || todayIst();
@@ -85,6 +98,7 @@ export default function NextVisitPicker({
   const calendarRef = useRef(null);
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
+  const latestSend = useRef(0);
   const firstBookable = nextDay(from > today ? from : today);
 
   useEffect(() => {
@@ -124,8 +138,10 @@ export default function NextVisitPicker({
   };
 
   const send = async (next) => {
+    const turn = ++latestSend.current;
     if (next.date) {
       const { count, limits: current } = await bookedOn(next.date);
+      if (turn !== latestSend.current) return;
       if (next.date !== date && dayState(count, current) === "full") {
         setBlocked({ date: next.date, count, max: current.maxPerDay });
         return;
@@ -138,6 +154,7 @@ export default function NextVisitPicker({
   const pick = (next) => {
     setPicked(next);
     const label = followUpIntervalLabel(next.count, next.unit);
+    if (!label) latestSend.current += 1;
     if (!label && !interval && !date) return;
     send({
       interval: label,
@@ -148,16 +165,17 @@ export default function NextVisitPicker({
   const pickDay = (day) => {
     closeCalendar(true);
     const label = intervalFor(from, day);
-    setPicked(label ? parseFollowUpInterval(label) : { count: "", unit: "" });
+    setPicked(pickedFrom(label));
     send({ interval: label, date: day });
   };
 
   const clear = () => {
-    setPicked({ count: "", unit: "" });
+    latestSend.current += 1;
+    setPicked(NOTHING_PICKED);
     setBlocked(null);
     if (interval || date) onChange({ interval: "", date: "" });
   };
-  const hasValue = !!(date || interval || picked.count || picked.unit);
+  const hasValue = !!(date || interval || picked.count);
 
   const end = intervalEndDate(from, interval);
   const movedOffDay = !!date && isOffDay(end, offWeekdays, openDates) && date !== end;
@@ -208,34 +226,22 @@ export default function NextVisitPicker({
             After
           </span>
           <div className="cp-next" role="group" aria-label="Next visit after">
-            <select
-              className="cp-inp"
-              aria-label="Number"
+            <StationSelect
+              className="st-dd--count"
+              ariaLabel="Number"
               disabled={disabled}
               value={picked.count}
-              onChange={(e) => pick({ ...picked, count: e.target.value })}
-            >
-              <option value="">—</option>
-              {COUNTS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <select
-              className="cp-inp"
-              aria-label="Days, weeks or months"
+              options={COUNT_OPTIONS}
+              onChange={(count) => pick({ ...picked, count })}
+            />
+            <StationSelect
+              className="st-dd--unit"
+              ariaLabel="Days, weeks or months"
               disabled={disabled}
               value={picked.unit}
-              onChange={(e) => pick({ ...picked, unit: e.target.value })}
-            >
-              <option value="">—</option>
-              {FOLLOW_UP_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {UNIT_LABEL[u]}
-                </option>
-              ))}
-            </select>
+              options={UNIT_OPTIONS}
+              onChange={(unit) => pick({ ...picked, unit })}
+            />
           </div>
         </div>
         {!disabled && (

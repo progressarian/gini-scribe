@@ -38,14 +38,6 @@ export function useIndentPatientSearch(q) {
   });
 }
 
-export function useReceptionBill(id) {
-  return useQuery({
-    queryKey: departmentKeys.collectBill(id),
-    queryFn: async () => (await api.get(`/api/pharmacy/collect/bills/${id}`)).data,
-    enabled: Boolean(id),
-  });
-}
-
 function useStockMutation(url, invalidate) {
   const queryClient = useQueryClient();
   return useMutation({

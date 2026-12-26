@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
 import StaffPicker from "../components/login/StaffPicker";
+import { landingForRole } from "../config/routes";
 import { PRIVACY_NOTICE_URL } from "../../shared/privacyConsent.js";
 import "./LoginPage.css";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from;
+  const requestedPath = location.state?.from;
+  const from = requestedPath === "/" ? null : requestedPath;
   const {
     currentDoctor,
     authReady,
@@ -52,26 +54,12 @@ export default function LoginPage() {
     };
   }, [fetchDoctorsList]);
 
-  // Land each role on a page it can actually open under the capability matrix.
-  // ("/" and "/find" need no capability, so home is always a safe fallback.)
-  const ROLE_LANDING = {
-    lab: "/giniflow/station/lab",
-    tech: "/giniflow/station/lab",
-    reception: "/giniflow/station/reception",
-    reception_admin: "/giniflow/station/reception",
-    coordinator: "/giniflow/manager",
-    pharmacy: "/giniflow/station/pharmacy",
-    pharmacy_admin: "/pharmacy/stock",
-    rx: "/giniflow/station/rx",
-    auditor: "/billing/audit",
-  };
-  const getDefaultRoute = (role) => ROLE_LANDING[role] || "/";
   const listLoading = doctorsLoading && !doctorsList.length;
 
   // If already logged in, redirect to intended page or home
   useEffect(() => {
     if (authReady && currentDoctor) {
-      navigate(from || getDefaultRoute(currentDoctor.role), { replace: true });
+      navigate(from || landingForRole(currentDoctor.role), { replace: true });
     }
   }, [authReady, currentDoctor, navigate, from]);
 
@@ -96,7 +84,7 @@ export default function LoginPage() {
     }
     setSubmitted(false);
     const doctor = await handleLogin();
-    if (doctor) navigate(from || getDefaultRoute(doctor.role), { replace: true });
+    if (doctor) navigate(from || landingForRole(doctor.role), { replace: true });
     else pinRef.current?.focus();
   };
 

@@ -1,27 +1,3 @@
-export const ROUTE_MAP = {
-  home: "/",
-  quick: "/quick",
-  intake: "/intake",
-  fu_load: "/fu-load",
-  fu_review: "/fu-review",
-  fu_edit: "/fu-edit",
-  fu_symptoms: "/fu-symptoms",
-  fu_gen: "/fu-gen",
-  hxclinical: "/history-clinical",
-  exam: "/exam",
-  assess: "/assess",
-  vitals: "/vitals",
-  mo: "/mo",
-  consultant: "/consultant",
-  plan: "/plan",
-  docs: "/docs",
-  messages: "/messages",
-  history: "/history",
-  outcomes: "/outcomes",
-  visit: "/visit",
-  obt_dashboard: "/obt-dashboard",
-};
-
 // RBAC: maps a frontend path to the capability required to open it. Used by
 // both the nav (AppLayout) and the route guard (RequireCapability). Paths not
 // listed here (only "/" now) require no capability — any logged-in staff can
@@ -184,11 +160,10 @@ export const PAGE_CAPABILITIES = {
   "/giniflow/station/billing": CAP.BILLING_DESK,
   "/billing/reports": CAP.BILLING_REPORTS,
   "/billing/dashboard": CAP.BILLING_REPORTS,
-  "/billing/staff": CAP.BILLING_REPORTS,
   "/billing/shift-slip": CAP.BILLING_DESK,
   "/billing/cghs-register": CAP.BILLING_CLAIMS,
   "/billing/dues": CAP.BILLING_DUES,
-  "/billing/memberships": CAP.BILLING_DESK,
+  "/billing/memberships": CAP.BILLING_MEMBERSHIP_REGISTER,
   "/billing/patient-sheet": CAP.BILLING_REPORTS,
   "/billing/audit": CAP.BILLING_AUDIT,
   "/crm/home": CAP.CRM_ACCESS,
@@ -286,7 +261,7 @@ export const ROLE_NAV_HIDDEN = {
 export const ROLE_HOME = {
   [ROLES.CONSULTANT]: "/giniflow/station/doctor",
   [ROLES.MO]: "/giniflow/station/mo",
-  [ROLES.OBT]: "/obt-dashboard",
+  [ROLES.OBT]: "/ghm?tab=by_date",
   [ROLES.CARE_COORDINATOR]: "/care-followups",
   [ROLES.RX]: "/giniflow/station/rx",
   [ROLES.PHARMACY]: "/giniflow/station/pharmacy",
@@ -297,6 +272,17 @@ export const ROLE_HOME = {
   [ROLES.GROWTH_MANAGER]: "/crm/home",
   [ROLES.HEAD_OF_GROWTH]: "/crm/home",
   [ROLES.AUDITOR]: "/billing/audit",
+};
+
+const ROLE_LANDING = {
+  [ROLES.RECEPTION]: "/giniflow/station/reception",
+  [ROLES.RECEPTION_ADMIN]: "/giniflow/station/reception",
+  [ROLES.COORDINATOR]: "/giniflow/manager",
+  [ROLES.NURSE]: "/giniflow/station/vitals",
+  [ROLES.LAB]: "/giniflow/station/lab",
+  [ROLES.LAB_ADMIN]: "/giniflow/station/lab",
+  [ROLES.TECH]: "/giniflow/station/lab",
+  [ROLES.MACHINE_TECH]: "/giniflow/station/machine",
 };
 
 export function navAllowlistForRole(role) {
@@ -318,4 +304,8 @@ export function isPathHiddenForRole(role, pathname) {
 
 export function homeForRole(role) {
   return ROLE_HOME[normalizeRole(role)] || null;
+}
+
+export function landingForRole(role) {
+  return ROLE_LANDING[normalizeRole(role)] || "/";
 }

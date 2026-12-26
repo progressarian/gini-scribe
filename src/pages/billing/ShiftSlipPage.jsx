@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
-import { useShiftHandover } from "../../queries/hooks/useStaffDashboard";
+import { useShiftHandover } from "../../queries/hooks/useShiftHandover";
 import { errorOf } from "../../components/billing/format";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import HandoverSlip from "../../components/billing/staff/HandoverSlip";

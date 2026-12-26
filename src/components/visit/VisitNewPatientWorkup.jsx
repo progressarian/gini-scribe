@@ -29,6 +29,7 @@ import {
   useSaveNewPatientWorkup,
 } from "../../queries/hooks/useNewPatientWorkup";
 import { ALLERGY_OPTIONS } from "../../../shared/giniflowAllergy";
+import StationSelect from "../giniflow/StationSelect";
 import { fmtDate } from "./helpers";
 import "./VisitNewPatientWorkup.css";
 import TextArea from "../ui/TextArea.jsx";
@@ -99,6 +100,10 @@ const scaleOptions = (item, state) => [
   ...item.options,
   ...(state === LEGACY_PRESENT ? [LEGACY_OPTION] : []),
 ];
+const GRADE_OPTIONS = [
+  { value: "", label: "— not examined" },
+  ...ACANTHOSIS_GRADES.map((grade) => ({ value: grade, label: `Grade ${grade}` })),
+];
 const isStateItem = (item) => item.kind === "finding" || item.kind === "scale";
 const YES_NO_OPTIONS = [
   { id: "yes", label: "Yes" },
@@ -136,19 +141,13 @@ function ExamItem({ region, item, entry = {}, onChange }) {
         {item.label}
       </span>
       {item.kind === "grade" ? (
-        <select
-          className="npw-select"
-          aria-labelledby={labelId}
+        <StationSelect
+          className="st-dd--grade"
+          ariaLabel={item.label}
           value={entry.value ?? ""}
-          onChange={(e) => set({ value: e.target.value || null })}
-        >
-          <option value="">— not examined</option>
-          {ACANTHOSIS_GRADES.map((g) => (
-            <option key={g} value={g}>
-              Grade {g}
-            </option>
-          ))}
-        </select>
+          options={GRADE_OPTIONS}
+          onChange={(value) => set({ value: value || null })}
+        />
       ) : (
         <Choice
           name={name}

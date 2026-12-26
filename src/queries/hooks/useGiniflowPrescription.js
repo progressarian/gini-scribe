@@ -133,13 +133,6 @@ export const useDecideItem = (visitId) =>
       ).data,
   );
 
-export const useRemoveItem = (visitId, station = "doctor") =>
-  useDraftMutation(
-    visitId,
-    async (itemId) =>
-      (await api.delete(`/api/giniflow/stations/${station}/prescription/items/${itemId}`)).data,
-  );
-
 export const useDeleteItemPermanently = (visitId, station = "doctor") =>
   useDraftMutation(
     visitId,

@@ -15,7 +15,7 @@ import {
   checkBookingAvailability,
   checkBookingChange,
 } from "../services/bookingGuard.js";
-import { checkSchemeCap, schemeDayCount, logCapOverride } from "../services/schemeCap.js";
+import { checkSchemeCap, logCapOverride } from "../services/schemeCap.js";
 import {
   checkPatientBlocked,
   blockedResponse,

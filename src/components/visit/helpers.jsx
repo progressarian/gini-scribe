@@ -49,25 +49,6 @@ export const MED_COLORS = [
   "#14b8a6",
 ];
 
-const STATUS_MAP = {
-  Controlled: "ctrl",
-  Improving: "ctrl",
-  "In Remission": "ctrl",
-  Resolved: "ctrl",
-  Uncontrolled: "rev",
-  Review: "rev",
-  "Review ⚠": "rev",
-  Worsening: "rev",
-  New: "new",
-  "Newly Diagnosed": "new",
-  Monitoring: "mon",
-  "Under Monitoring": "mon",
-  Stable: "mon",
-  Active: "act",
-};
-
-export const statusClass = (s) => `sp-${STATUS_MAP[s] || "mon"}`;
-
 // Diagnosis status options per clinical brief
 export const DX_LIST = [
   "Type 2 Diabetes Mellitus (T2DM)",

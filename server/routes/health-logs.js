@@ -1,9 +1,6 @@
 import express from "express";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
-
-const require = createRequire(import.meta.url);
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 // Stub the previously-imported sync helpers so the existing call sites (kept

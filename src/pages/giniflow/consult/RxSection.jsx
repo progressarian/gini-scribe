@@ -17,7 +17,8 @@ import {
 import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import StationSelect from "../../../components/giniflow/StationSelect";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   usePrescription,
   useAddItem,
@@ -209,40 +210,21 @@ const dateText = (iso) =>
     year: "numeric",
   });
 
-function HoldSelect({ value, onChange, ...props }) {
-  return (
-    <select {...props} value={value} onChange={(e) => onChange(e.target.value)}>
-      {HOLD_OPTIONS.map(([key, label]) => (
-        <option key={key} value={key}>
-          {label}
-        </option>
-      ))}
-    </select>
-  );
-}
+const plainOptions = (values) => values.map((value) => ({ value, label: value }));
+const FREQUENCY_OPTIONS = plainOptions(FREQUENCIES);
+const ROUTE_OPTIONS = plainOptions(["Oral", "SC", "IM", "IV", "Topical", "Inhaled"]);
+const MEDICINE_TYPE_OPTIONS = plainOptions(MEDICINE_TYPES);
+const NOT_CHOSEN = { value: "", label: "—" };
 
-const MedicineTypeSelect = forwardRef(function MedicineTypeSelect(
-  { value, onChange, placeholder, ...props },
-  ref,
-) {
+function RxSelectField({ label, ...props }) {
+  const id = useId();
   return (
-    <select {...props} ref={ref} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{placeholder}</option>
-      {MEDICINE_TYPES.map((type) => (
-        <option key={type} value={type}>
-          {type}
-        </option>
-      ))}
-    </select>
-  );
-});
-
-function MedicineTypeField({ value, onChange }) {
-  return (
-    <label>
-      Medicine type
-      <MedicineTypeSelect className="cp-inp" value={value} onChange={onChange} placeholder="—" />
-    </label>
+    <div className="rx-fld">
+      <label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <StationSelect id={id} {...props} />
+    </div>
   );
 }
 
@@ -322,40 +304,35 @@ function RowEditor({
   return (
     <div className="rx-edit">
       <div className="rx-grid">
-        <MedicineTypeField
+        <RxSelectField
+          label="Medicine type"
           value={form.form}
+          options={[NOT_CHOSEN, ...MEDICINE_TYPE_OPTIONS]}
           onChange={(type) => setForm((p) => ({ ...p, form: type }))}
         />
         <label>
           Dose
           <input className="cp-inp" value={form.dose} onChange={set("dose")} />
         </label>
-        <label>
-          Frequency
-          <select
-            className="cp-inp"
-            value={form.frequency}
-            onChange={(e) =>
-              setForm((p) => ({
-                ...withDefaultTimings(p, e.target.value),
-                timesOfDay: fitTimes(p.timesOfDay, e.target.value),
-              }))
-            }
-          >
-            <option value="">—</option>
-            {FREQUENCIES.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Route
-          <select className="cp-inp" value={form.route} onChange={set("route")}>
-            {["Oral", "SC", "IM", "IV", "Topical", "Inhaled"].map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
+        <RxSelectField
+          label="Frequency"
+          value={form.frequency}
+          placeholder={form.frequency || "—"}
+          options={[NOT_CHOSEN, ...FREQUENCY_OPTIONS]}
+          onChange={(frequency) =>
+            setForm((p) => ({
+              ...withDefaultTimings(p, frequency),
+              timesOfDay: fitTimes(p.timesOfDay, frequency),
+            }))
+          }
+        />
+        <RxSelectField
+          label="Route"
+          value={form.route}
+          placeholder={form.route}
+          options={ROUTE_OPTIONS}
+          onChange={(route) => setForm((p) => ({ ...p, route }))}
+        />
         <label>
           Duration
           <input className="cp-inp" value={form.duration} onChange={set("duration")} />
@@ -416,11 +393,12 @@ function RowEditor({
           {/* Pause and stop are different clinical acts: a pause keeps the
               medicine and a resume date, a stop ends it. */}
           <div className="ep-pause-wrap" role="group" aria-label="Hold this medicine">
-            <HoldSelect
-              className="ep-pause-weeks"
+            <StationSelect
+              className="st-dd--hold"
               value={holdFor}
+              options={HOLD_DROPDOWN_OPTIONS}
               onChange={setHoldFor}
-              aria-label="How long to hold for"
+              ariaLabel="How long to hold for"
             />
             <input
               type="text"
@@ -517,12 +495,13 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
     <div className="rx-add">
       <div className="cn-head">Add a medicine</div>
       <div className="rx-search-row">
-        <MedicineTypeSelect
-          ref={typeRef}
-          className="cp-inp rx-type-select"
-          aria-label="Medicine type"
+        <StationSelect
+          triggerRef={typeRef}
+          className="rx-type-select"
+          ariaLabel="Medicine type"
           aria-invalid={invalid("type") || undefined}
           placeholder="Type"
+          options={[{ value: "", label: "Type" }, ...MEDICINE_TYPE_OPTIONS]}
           value={form.form}
           onChange={(type) => {
             setForm((p) => ({ ...p, form: type }));
@@ -666,25 +645,19 @@ function AddMedicine({ visitId, onAdd, onClose, initialQuery = "" }) {
                 onChange={(e) => setForm((p) => ({ ...p, dose: e.target.value }))}
               />
             </label>
-            <label>
-              Frequency
-              <select
-                className="cp-inp"
-                value={form.frequency}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    frequency: e.target.value,
-                    timingCategories: DEFAULT_TIMINGS[e.target.value] || [],
-                    timesOfDay: fitTimes(p.timesOfDay, e.target.value),
-                  }))
-                }
-              >
-                {FREQUENCIES.map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
-            </label>
+            <RxSelectField
+              label="Frequency"
+              value={form.frequency}
+              options={FREQUENCY_OPTIONS}
+              onChange={(frequency) =>
+                setForm((p) => ({
+                  ...p,
+                  frequency,
+                  timingCategories: DEFAULT_TIMINGS[frequency] || [],
+                  timesOfDay: fitTimes(p.timesOfDay, frequency),
+                }))
+              }
+            />
           </div>
           <TimingPicker
             value={form.timingCategories}
@@ -995,6 +968,13 @@ export default function RxSection({
     setDeleting(item);
   };
   const decide = useDecideItem(visitId);
+  const [rejecting, setRejecting] = useState(null);
+  const [rejectNote, setRejectNote] = useState("");
+  const rejectMedicine = () =>
+    decide.mutate(
+      { itemId: rejecting.id, status: "rejected", note: rejectNote.trim() },
+      { onSuccess: () => setRejecting(null) },
+    );
   const [pasting, setPasting] = useState(false);
   const [pasteResult, setPasteResult] = useState(null);
   const [pasteError, setPasteError] = useState(null);
@@ -1397,14 +1377,9 @@ export default function RxSection({
                       type="button"
                       className="ra-btn ra-stop"
                       onClick={() => {
-                        const note = window.prompt(
-                          `Why is ${item.medicine_name} not being prescribed?`,
-                        );
-                        if (note?.trim())
-                          decide.mutate(
-                            { itemId: item.id, status: "rejected", note: note.trim() },
-                            { onError: fail },
-                          );
+                        decide.reset();
+                        setRejectNote("");
+                        setRejecting(item);
                       }}
                     >
                       Reject
@@ -1509,6 +1484,39 @@ export default function RxSection({
             + Add medicine
           </button>
         ))}
+
+      <ConfirmModal
+        open={!!rejecting}
+        title={rejecting ? `Reject ${rejecting.medicine_name}?` : ""}
+        message={
+          rejecting && (
+            <div className="rx-reject">
+              <label htmlFor="rx-reject-note">Why is it not being prescribed?</label>
+              <TextArea
+                id="rx-reject-note"
+                autoFocus
+                required
+                rows={3}
+                value={rejectNote}
+                disabled={decide.isPending}
+                onChange={(e) => setRejectNote(e.target.value)}
+              />
+            </div>
+          )
+        }
+        confirmLabel={decide.isPending ? "Rejecting…" : "Reject medicine"}
+        confirmDisabled={!rejectNote.trim()}
+        busy={decide.isPending}
+        error={
+          decide.isError
+            ? decide.error?.response?.data?.error || "The medicine was not rejected. Try again."
+            : null
+        }
+        onCancel={() => {
+          if (!decide.isPending) setRejecting(null);
+        }}
+        onConfirm={rejectMedicine}
+      />
 
       <ConfirmModal
         open={!!deleting}

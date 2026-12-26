@@ -58,7 +58,6 @@ import {
   TriangleAlert,
   Upload,
   UserPlus,
-  Users,
   Wallet,
   Warehouse,
 } from "lucide-react";
@@ -482,14 +481,6 @@ const NAV_ITEMS = [
     label: "Billing Dashboard",
     icon: LayoutDashboard,
     cap: C["/billing/dashboard"],
-    show: () => true,
-  },
-  {
-    path: "/billing/staff",
-    group: "billing",
-    label: "Staff & shifts",
-    icon: Users,
-    cap: C["/billing/staff"],
     show: () => true,
   },
   {

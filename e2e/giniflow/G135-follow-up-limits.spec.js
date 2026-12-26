@@ -6,6 +6,7 @@ import { assertTestDatabase } from "../setup/guard.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { followUpDueDate, isOffDay } from "../../shared/followUp.js";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -295,20 +296,20 @@ test.describe.serial("G135 follow-up limits per day and the follow-up calendar",
         "This date already has 2 follow-ups — the allowed number is 1 a day. You can still book it.",
       ),
     ).toBeVisible();
-    await expect(picker.getByRole("combobox", { name: "Number" })).toHaveValue("30");
-    await expect(picker.getByRole("combobox", { name: "Days, weeks or months" })).toHaveValue(
-      "weeks",
+    await expect(picker.getByRole("button", { name: /^Number/ })).toHaveText("30");
+    await expect(picker.getByRole("button", { name: /^Days, weeks or months/ })).toHaveText(
+      "Weeks",
     );
     await expect.poll(savedPlan, { timeout: 10000 }).toEqual({ date: D, interval: "30 weeks" });
 
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("31");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "31");
     await expect(page.locator(".cp-next-full")).toContainText(
       "is full (3 follow-ups, max 3 a day)",
     );
     await page.waitForTimeout(1500);
     expect(await savedPlan()).toEqual({ date: D, interval: "30 weeks" });
 
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("32");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "32");
     await expect(page.locator(".cp-next-full")).toHaveCount(0);
     await expect.poll(savedPlan, { timeout: 10000 }).toEqual({ date: D3, interval: "32 weeks" });
   });

@@ -172,19 +172,6 @@
   outline-offset: -2px;
 }
 
-.npw-select {
-  height: 28px;
-  border: 1px solid var(--border2, var(--bd, #d0d8e8));
-  border-radius: 6px;
-  background: var(--card, var(--white, #ffffff));
-  font-size: 12px;
-  color: var(--t2, var(--ink2, #374151));
-  padding: 0 6px;
-}
-.npw-select:focus-visible {
-  outline: 2px solid var(--primary, var(--blu, #4466f5));
-}
-
 .npw-lines {
   margin: 0 0 12px;
 }
@@ -239,9 +226,6 @@
     grid-template-columns: 1fr;
   }
   .npw-item .npw-seg,
-  .npw-item .npw-select {
-    justify-self: start;
-  }
   .npw-bulk {
     justify-content: flex-start;
   }

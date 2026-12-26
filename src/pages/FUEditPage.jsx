@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import usePatientStore from "../stores/patientStore.js";
 import useClinicalStore from "../stores/clinicalStore.js";
 import useVisitStore from "../stores/visitStore.js";
-import useUiStore from "../stores/uiStore.js";
 import "./FUEditPage.css";
 
 export default function FUEditPage() {

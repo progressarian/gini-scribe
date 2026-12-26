@@ -44,13 +44,15 @@ export default function Dropdown({
   className = "",
   listClassName = "",
   id,
+  triggerRef,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
 }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef(null);
   const listRef = useRef(null);
-  const buttonRef = useRef(null);
+  const ownButtonRef = useRef(null);
+  const buttonRef = triggerRef ?? ownButtonRef;
   const typed = useRef({ text: "", at: 0 });
 
   useDismissOnOutside(

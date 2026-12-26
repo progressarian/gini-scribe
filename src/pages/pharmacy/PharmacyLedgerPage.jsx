@@ -1,5 +1,4 @@
 import { ArrowDown, ArrowUp, BookOpen, Users } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Pagination from "../../components/ui/Pagination";
 import { inr } from "../../components/pharmacy/format";

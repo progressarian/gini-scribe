@@ -2,7 +2,6 @@ import { patientAgeSql } from "../services/patientAgeSql.js";
 import { pairPrescription } from "../services/giniflow/consultGuard.js";
 import { privateConsultation, privateDocument } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
-import { createRequire } from "module";
 import { notifyReportReadyQuietly } from "../services/patientApp/reportLinks.js";
 import pool from "../config/db.js";
 import { getGenieDb } from "../services/genieImport.js";
@@ -10,7 +9,6 @@ import { currentLayoutCopy } from "../services/prescriptionCopy.js";
 
 const UUID_DOC_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const noop = () => Promise.resolve();
 const syncDocumentsToGenie = noop;
@@ -36,10 +34,7 @@ import {
   syncBiomarkersFromLatestLabs,
   syncVitals,
 } from "../services/healthray/db.js";
-import {
-  extractPrescription,
-  extractFromFile,
-} from "../services/healthray/prescriptionExtractor.js";
+import { extractFromFile } from "../services/healthray/prescriptionExtractor.js";
 import { isExtractableType, extractWithRetry, detectMediaType } from "../services/extraction.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
 import {

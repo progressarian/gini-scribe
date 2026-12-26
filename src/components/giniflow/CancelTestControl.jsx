@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cleanAmount } from "../../utils/amountInput.js";
+import Checkbox from "../ui/Checkbox.jsx";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
+import StationSelect from "./StationSelect.jsx";
 import "./cancelledTests.css";
 import {
   NOTE_REQUIRED_CANCEL_REASON,
@@ -60,7 +62,13 @@ export default function CancelTestControl({
   const [form, setForm] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const noteRef = useRef(null);
+  const reasonRef = useRef(null);
   const reason = form?.reason;
+  const open = !!form;
+
+  useEffect(() => {
+    if (open) reasonRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (reason === NOTE_REQUIRED_CANCEL_REASON) noteRef.current?.focus();
@@ -120,21 +128,15 @@ export default function CancelTestControl({
 
   return (
     <form className="ar-reason" onSubmit={submit} aria-label={`Cancel ${what}`}>
-      <select
-        className="ar-reason-input"
-        autoFocus
-        required
+      <StationSelect
+        className="st-dd--reason"
+        triggerRef={reasonRef}
+        ariaLabel="Reason"
+        placeholder="Choose a reason"
         value={form.reason}
-        onChange={set("reason")}
-        aria-label="Reason"
-      >
-        <option value="">Why cancel {what}?</option>
-        {reasons.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </select>
+        options={reasons}
+        onChange={(next) => setForm((f) => ({ ...f, reason: next }))}
+      />
       {detail && <span className="dp-hint">{detail}</span>}
       {showAmount && (
         <span className="dp-hint">
@@ -165,11 +167,7 @@ export default function CancelTestControl({
       />
       {cases.map((c) => (
         <label key={c.caseNo} className="dp-hint">
-          <input
-            type="checkbox"
-            checked={form.cases.includes(c.caseNo)}
-            onChange={() => toggleCase(c.caseNo)}
-          />{" "}
+          <Checkbox checked={form.cases.includes(c.caseNo)} onChange={() => toggleCase(c.caseNo)} />{" "}
           Also cancel HealthRay case {c.caseNo}
           {c.tests?.length ? ` (${c.tests.join(", ")})` : ""}
         </label>

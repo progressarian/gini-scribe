@@ -1,7 +1,6 @@
 import { createRequire } from "module";
 import pool from "../config/db.js";
 import { withNewFileNo } from "./patientFileNo.js";
-import { encryptAadhaar } from "../utils/aadhaarCrypt.js";
 
 const require = createRequire(import.meta.url);
 const { createClient } = require("@supabase/supabase-js");

@@ -4,6 +4,7 @@ import { apiAs, loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -51,7 +52,7 @@ test.describe.serial("G143 medicine dose times and permanent delete", () => {
     await form.getByPlaceholder("Search — brand or molecule").fill(name);
     await form.getByRole("button", { name: `+ Add “${name}”` }).click();
 
-    await form.locator("label", { hasText: "Frequency" }).locator("select").selectOption("BD");
+    await chooseOption(form.getByRole("button", { name: /^Frequency/ }), "BD");
     const first = form.getByRole("combobox", { name: "Dose 1 time" });
     const second = form.getByRole("combobox", { name: "Dose 2 time" });
     await expect(first).toBeVisible();

@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronUp, Lock, RotateCcw, X } from "lucide-react";
+import Ico from "../../../components/giniflow/Ico";
+import { COLUMN_ICONS } from "./columnIcons";
 import { CATEGORY_META, consultStarted } from "../../../../shared/giniflowStatus";
 import { useConsultFee } from "../../../queries/hooks/useGiniflowTriage";
 import { consultFeeText } from "../../../lib/consultFeeText";
@@ -60,35 +63,37 @@ function StaffPicker({ label, people, value, open, onOpen, onClose, onPick, disa
   };
 
   return (
-    <div className="sp">
-      <p className="dlg-label">{label}</p>
+    <div className="tri-sp">
+      <p className="tri-label">{label}</p>
       <button
         type="button"
-        className={`sp-trigger${chosen ? " set" : ""}`}
+        className={`tri-sp__btn${chosen ? " set" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => (open ? onClose() : onOpen())}
       >
-        <span className="sd-av">{chosen ? initials(chosen.shortName) : "—"}</span>
-        <span className="sd-info">
-          <span className="sd-name">
+        <span className="tri-av">{chosen ? initials(chosen.shortName) : "—"}</span>
+        <span className="tri-who">
+          <span className="tri-who__name">
             {chosen ? chosen.shortName : "Not assigned"}
             {chosen && chiefTag && chosen.isChief ? " · chief" : ""}
           </span>
           {chosen && (
-            <span className="sd-detail">
+            <span className="tri-who__detail">
               {chosen.specialty || chosen.role || "clinician"} · {chosen.assignedToday} today
             </span>
           )}
         </span>
-        <span className="sp-caret">{disabled ? "🔒" : open ? "▴" : "Change ▾"}</span>
+        <span className="tri-sp__caret">
+          <Ico as={disabled ? Lock : open ? ChevronUp : ChevronDown} size={14} />
+        </span>
       </button>
       {open && (
-        <div className="sp-panel">
+        <div className="tri-sp__panel">
           <input
             type="search"
-            className="sp-search"
+            className="tri-sp__search"
             placeholder="Search by name or specialty"
             aria-label={`Search ${label}`}
             value={q}
@@ -101,16 +106,16 @@ function StaffPicker({ label, people, value, open, onOpen, onClose, onPick, disa
               }
             }}
           />
-          <div className="sp-list" role="listbox" aria-label={label}>
+          <div className="tri-sp__list" role="listbox" aria-label={label}>
             {value && (
               <button
                 type="button"
                 role="option"
                 aria-selected={false}
-                className="sp-opt clear"
+                className="tri-sp__opt clear"
                 onClick={() => pick(null)}
               >
-                ✕ Remove {chosen?.shortName || "assignment"}
+                <Ico as={X} size={13} /> Remove {chosen?.shortName || "assignment"}
               </button>
             )}
             {shown.map((p) => (
@@ -119,20 +124,20 @@ function StaffPicker({ label, people, value, open, onOpen, onClose, onPick, disa
                 role="option"
                 aria-selected={p.id === value}
                 key={p.id}
-                className={`sp-opt${p.id === value ? " sel" : ""}`}
+                className={`tri-sp__opt${p.id === value ? " sel" : ""}`}
                 onClick={() => pick(p.id)}
               >
-                <span className="sp-opt-name">
+                <span className="tri-sp__name">
                   {p.shortName}
                   {chiefTag && p.isChief ? " · chief" : ""}
                 </span>
-                <span className="sp-opt-meta">{p.specialty || p.role || ""}</span>
-                <span className={`sp-load${p.assignedToday ? " busy" : ""}`}>
+                <span className="tri-sp__meta">{p.specialty || p.role || ""}</span>
+                <span className={`tri-sp__load${p.assignedToday ? " busy" : ""}`}>
                   {p.assignedToday} today
                 </span>
               </button>
             ))}
-            {shown.length === 0 && <p className="sp-empty">No doctor matches “{q}”.</p>}
+            {shown.length === 0 && <p className="tri-sp__empty">No doctor matches “{q}”.</p>}
           </div>
         </div>
       )}
@@ -141,13 +146,18 @@ function StaffPicker({ label, people, value, open, onOpen, onClose, onPick, disa
 }
 
 export function RxMoChips({ people, value, onPick, disabled }) {
+  const row = useRef(null);
+  useEffect(() => {
+    const chosen = row.current?.querySelector('[aria-pressed="true"]');
+    if (chosen) row.current.scrollLeft = chosen.offsetLeft - row.current.offsetLeft;
+  }, [value]);
   return (
-    <div className="rxmo-chips" role="group" aria-label="MO writing the prescription">
+    <div ref={row} className="tri-rxmo-chips" role="group" aria-label="MO writing the prescription">
       {people.map((p) => (
         <button
           type="button"
           key={p.id}
-          className={`rxmo-chip${p.id === value ? " sel" : ""}`}
+          className={`tri-rxmo-chip${p.id === value ? " sel" : ""}`}
           aria-pressed={p.id === value}
           disabled={disabled}
           title={
@@ -155,9 +165,9 @@ export function RxMoChips({ people, value, onPick, disabled }) {
           }
           onClick={() => onPick(p.id === value ? null : p.id)}
         >
-          {p.id === value ? "✓ " : ""}
+          {p.id === value && <Ico as={Check} size={12} />}
           {p.shortName.replace(/^Dr\.?\s+/i, "")}
-          <span className="rxmo-load">{p.assignedToday}</span>
+          <span className="tri-rxmo-chip__n">{p.assignedToday}</span>
         </button>
       ))}
     </div>
@@ -201,8 +211,16 @@ export default function AssignMenu({ card, staff, saving, onClose, onSave, onRes
 
   return (
     <div className="tmodal open" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tbox assign-box" role="dialog" aria-label={`Triage ${card.name}`}>
+      <div
+        className="tbox tri-assign-box"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Triage ${card.name}`}
+      >
         <div className="tb-hd">
+          <span className="tri-av" aria-hidden="true">
+            {initials(card.name)}
+          </span>
           <div>
             <div className="tb-name">{card.name}</div>
             <div className="tb-meta">
@@ -212,33 +230,38 @@ export default function AssignMenu({ card, staff, saving, onClose, onSave, onRes
               {card.slot || "no slot"}
             </div>
           </div>
-          <button className="tb-cls" onClick={onClose} aria-label="Close">
-            ✕
+          <button type="button" className="tb-cls" onClick={onClose} aria-label="Close">
+            <Ico as={X} size={16} />
           </button>
         </div>
 
         <div className="tb-body">
-          <p className="dlg-label">Category</p>
-          <div className="cat-grid">
+          <p className="tri-label">Category</p>
+          <div className="tri-cats">
             {Object.entries(CATEGORY_META).map(([key, meta]) => (
               <button
                 type="button"
                 key={key}
-                className={`cat-opt${category === key ? " sel" : ""}`}
+                className={`tri-cat${category === key ? " sel" : ""}`}
+                data-tone={meta.tone}
+                aria-pressed={category === key}
                 onClick={() => setCategory(key)}
               >
-                {meta.icon} {meta.short}
-                <small>{meta.lead}</small>
+                <Ico as={COLUMN_ICONS[key]} size={15} />
+                <span>
+                  {meta.short}
+                  <small>{meta.lead}</small>
+                </span>
               </button>
             ))}
           </div>
-          <p className="dlg-note">
+          <p className="tri-dlg-note">
             {card.categorySource === "coordinator"
               ? `Set by hand${card.categorySetBy ? ` — ${card.categorySetBy}` : ""}. The automatic sweep leaves it alone.`
               : "Set automatically from HbA1c. Changing it here makes it yours, and the sweep will not overwrite it again."}
           </p>
 
-          <div className="sp-row">
+          <div className="tri-sp-row">
             <StaffPicker
               label="Chief Endocrinologist who leads the workup"
               people={clinicians}
@@ -262,20 +285,20 @@ export default function AssignMenu({ card, staff, saving, onClose, onSave, onRes
           </div>
 
           {rxMos.length > 0 && (
-            <div className="sp">
-              <p className="dlg-label">MO writing the prescription</p>
+            <div className="tri-sp">
+              <p className="tri-label">MO writing the prescription</p>
               <RxMoChips people={rxMos} value={rxMoId} onPick={setRxMoId} />
             </div>
           )}
 
           {consultLocked && (
-            <p className="dlg-note">
+            <p className="tri-dlg-note">
               {doctorLabel(card.assignment.doctorName) || "The consultant"} has started the consult,
               so the consultant can't be changed now.
             </p>
           )}
           {changingDoctor && (
-            <p className="dlg-note" role="status">
+            <p className="tri-dlg-note" role="status">
               {fee.isLoading
                 ? "Checking the consultation fee…"
                 : fee.isError
@@ -283,29 +306,31 @@ export default function AssignMenu({ card, staff, saving, onClose, onSave, onRes
                   : fee.data && consultFeeText(fee.data, chosenName)}
             </p>
           )}
+        </div>
 
-          <div className="cf-actions assign-actions">
-            {card.categorySource === "coordinator" && (
-              <button
-                className="btn btn-g"
-                onClick={onReset}
-                disabled={saving}
-                title="Clear the override and let the engine decide again"
-              >
-                Hand back to auto
-              </button>
-            )}
-            <button className="btn btn-g" onClick={onClose} disabled={saving}>
-              Cancel
-            </button>
+        <div className="tri-dlg-acts">
+          {card.categorySource === "coordinator" && (
             <button
-              className="btn btn-tl"
-              disabled={!dirty || saving}
-              onClick={() => onSave({ category, sdId, doctorId, rxMoId })}
+              type="button"
+              className="tri-btn"
+              onClick={onReset}
+              disabled={saving}
+              title="Clear the override and let the engine decide again"
             >
-              {saving ? "Saving…" : "Save"}
+              <Ico as={RotateCcw} size={13} /> Hand back to auto
             </button>
-          </div>
+          )}
+          <button type="button" className="tri-btn" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="tri-btn tri-btn--primary"
+            disabled={!dirty || saving}
+            onClick={() => onSave({ category, sdId, doctorId, rxMoId })}
+          >
+            {saving ? "Saving…" : "Save"}
+          </button>
         </div>
       </div>
     </div>

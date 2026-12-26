@@ -9,7 +9,6 @@
 //   • linked to a real record (P_xxx)  → hide (actual hospital patient)
 // Doctor sessions only.
 import { Router } from "express";
-import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { getGenieDb } from "../services/genieImport.js";
 import { appOnlyClassifier } from "../services/appOnlyPatients.js";

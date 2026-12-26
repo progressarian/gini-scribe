@@ -30,8 +30,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bd2) transparent;
 }
 .gf.rec-room .rec-tabs .st-tab {
   position: relative;
