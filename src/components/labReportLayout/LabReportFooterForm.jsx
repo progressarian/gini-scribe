@@ -11,8 +11,13 @@ import LabReportToggles from "./LabReportToggles.jsx";
 const { signatory: PERSON, qr: QR, footer: FOOTER, QR_SIZE_MM } = LAB_REPORT_LIMITS;
 
 const QR_POSITIONS = [
-  { value: "end", label: "End of the report" },
+  { value: "footer", label: "Footer, between the signatures, on every page" },
   { value: "header", label: "Header, on every page" },
+];
+
+const SIGNATURE_PLACEMENTS = [
+  { value: "everyPage", label: "Bottom of every page" },
+  { value: "lastPage", label: "Bottom of the last page only" },
 ];
 
 const QR_SIZES = Array.from({ length: QR_SIZE_MM.max - QR_SIZE_MM.min + 1 }, (_, i) => {
@@ -43,6 +48,7 @@ function SignatoryFields({ person, index, onChange }) {
       </fieldset>
       <RxLogoField
         background="#fff"
+        canRemoveBackground
         title={`Signature ${number} image`}
         name={`lab-report-signature-${number}`}
         path={labReportImagePath(`signature-${number}`)}
@@ -60,6 +66,7 @@ function QrFields({ qr, onChange }) {
       <InfoTip label="the report QR">
         Scanning opens the report in My Gini, or on the website with a button to get the app. It
         prints on verified reports and does not expire. The lab can stop it if a paper is lost.
+        Below about 15 mm some phones may not read it.
       </InfoTip>
       <div className="rxf__field">
         <ToggleSwitch
@@ -84,7 +91,7 @@ function QrFields({ qr, onChange }) {
               onChange={(sizeMm) => onChange({ sizeMm })}
             />
           </div>
-          {qr.position === "end" && (
+          {qr.position !== "header" && (
             <RxField
               label="Text below the QR"
               value={qr.caption}
@@ -103,6 +110,8 @@ export function LabReportEndForm({
   onQr,
   showSignatures,
   onShowSignatures,
+  signaturePlacement,
+  onSignaturePlacement,
   signatories,
   onSignatories,
 }) {
@@ -121,8 +130,9 @@ export function LabReportEndForm({
       <fieldset className="rxf__group">
         <legend className="rxf__legend">Signature area</legend>
         <InfoTip label="the signature area">
-          Prints at the end of verified reports: signature 1 on the left, the QR in the middle and
-          signature 2 on the right. Provisional prints never carry a signature.
+          Prints on verified reports: signature 1 on the left and signature 2 on the right. With no
+          names filled in, the person who approved the report is printed. Provisional prints never
+          carry a signature.
         </InfoTip>
         <div className="rxf__field">
           <ToggleSwitch
@@ -131,6 +141,14 @@ export function LabReportEndForm({
             onChange={onShowSignatures}
           />
         </div>
+        {showSignatures && (
+          <LabReportSelect
+            label="Where signatures print"
+            value={signaturePlacement}
+            options={SIGNATURE_PLACEMENTS}
+            onChange={onSignaturePlacement}
+          />
+        )}
       </fieldset>
       {signature(0)}
       <QrFields qr={qr} onChange={onQr} />
@@ -173,7 +191,10 @@ export function LabReportFooterForm({ footer, onChange }) {
       <LabReportToggles
         values={footer}
         onChange={onChange}
-        options={[{ key: "showPageNumbers", label: "Page numbers" }]}
+        options={[
+          { key: "showPageNumbers", label: "Page numbers" },
+          { key: "showLine", label: "Line above the footer" },
+        ]}
       />
       <RxColorField
         label="Footer background colour"

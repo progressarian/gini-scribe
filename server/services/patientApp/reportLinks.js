@@ -211,7 +211,11 @@ export async function resolveShareLink(token, db = pool) {
     collected: snapshot?.dates?.collected ?? null,
     reported: snapshot?.dates?.reported ?? null,
     sections,
-    values: sections.flatMap(({ rows }) => rows),
+    values: snapshot
+      ? snapshot.sections.flatMap(({ rows }) =>
+          rows.filter((row) => !row.shared).map(reportRow(docs[0].doc_date)),
+        )
+      : sections.flatMap(({ rows }) => rows),
     expiresAt: link.expires_at,
   };
 }

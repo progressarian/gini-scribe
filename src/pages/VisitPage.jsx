@@ -48,7 +48,7 @@ import VisitLoggedData from "../components/visit/VisitLoggedData";
 import VisitNotesSection from "../components/visitNotes/VisitNotesSection";
 import VisitAIPanel from "../components/visit/VisitAIPanel";
 import VisitEndModal from "../components/visit/VisitEndModal";
-import VisitSummaryPanel from "../components/visit/VisitSummaryPanel";
+import PatientConsentPanel from "../components/patient/PatientConsentPanel.jsx";
 import VisitBrief from "../components/visit/VisitBrief";
 import VisitPreVisitSymptoms from "../components/visit/VisitPreVisitSymptoms";
 import VisitPreVisitCompliance from "../components/visit/VisitPreVisitCompliance";
@@ -1748,7 +1748,6 @@ export default function VisitPage() {
               <VisitPreVisitSymptoms appointmentId={effectiveApptId} />
               <VisitPreVisitCompliance appointmentId={effectiveApptId} />
               <VisitDoseChangeRequests patientId={dbPatientId} />
-              <VisitSummaryPanel patientId={dbPatientId} appointmentId={effectiveApptId} />
               <VisitBiomarkers
                 labResults={labResults}
                 labLatest={data.labLatest}
@@ -1836,6 +1835,11 @@ export default function VisitPage() {
                 setConData={setConData}
                 onPrintRx={handlePrint}
                 printingRx={printingRx}
+              />
+              <PatientConsentPanel
+                patientId={dbPatientId}
+                name={patient?.name}
+                fileNo={patient?.file_no}
               />
               <div style={{ height: 28 }} />
             </div>

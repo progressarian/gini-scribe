@@ -223,6 +223,16 @@ async function hospitalBills(ids, db) {
   const { rows } = await db.query(
     `SELECT 'hospital' AS source, b.id, b.bill_no, b.bill_type, b.status, b.visit_id,
             b.bill_date::text AS bill_date, b.patient_payable AS payable, b.paid_amount AS paid,
+            b.discount_amount AS discount,
+            COALESCE((SELECT json_agg(json_build_object('name', g.name, 'amount', g.amount)
+                                      ORDER BY g.amount DESC, g.name)
+                        FROM (SELECT COALESCE(d.code, r.name, 'Manual discount') AS name,
+                                     SUM(d.amount) AS amount
+                                FROM bill_line_discounts d
+                                JOIN bill_lines l ON l.id = d.bill_line_id
+                                LEFT JOIN discount_rules r ON r.id = d.rule_id
+                               WHERE l.bill_id = b.id AND (l.is_live OR b.status <> 'draft')
+                               GROUP BY 1) g), '[]') AS discounts,
             COALESCE((SELECT json_agg(json_build_object(
                         'name', l.bill_name, 'quantity', l.quantity, 'actual', l.actual_amount,
                         'discount', l.discount, 'payable', l.patient_payable) ORDER BY l.line_no)
@@ -239,6 +249,11 @@ async function pharmacyBills(ids, db) {
   const { rows } = await db.query(
     `SELECT 'pharmacy' AS source, b.id, b.bill_no, b.bill_type, b.status, NULL AS visit_id,
             b.bill_date::text AS bill_date, b.net_amount AS payable, b.paid_amount AS paid,
+            b.discount_amount AS discount,
+            CASE WHEN b.discount_amount > 0
+                 THEN json_build_array(json_build_object('name', 'Pharmacy discount',
+                                                         'amount', b.discount_amount))
+                 ELSE '[]' END AS discounts,
             COALESCE((SELECT json_agg(json_build_object(
                         'name', l.medicine_name, 'quantity', l.qty_units, 'actual', l.total,
                         'discount', 0, 'payable', l.total) ORDER BY l.line_no)
@@ -280,6 +295,8 @@ function billOf(bill, receipts) {
     visit_id: bill.visit_id,
     bill_date: bill.bill_date,
     payable: paise(bill.payable),
+    discount: paise(bill.discount),
+    discounts: bill.discounts.map(({ name, amount }) => ({ name, amount: paise(amount) })),
     paid_elsewhere: creditNote ? 0 : Math.max(0, paise(bill.paid) - here),
     due: creditNote ? 0 : Math.max(0, paise(bill.payable) - paise(bill.paid)),
     items: bill.items.map((item) => ({

@@ -3,9 +3,15 @@ import { loginAs } from "../helpers/auth.mjs";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { pdfText } from "../helpers/pdf.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
-import { getResults, saveResults } from "../../server/services/giniflow/labResults.js";
 import { approveOnScreen } from "../helpers/labResults.mjs";
-import { typedOrderReport } from "../../server/services/giniflow/labTypedReport.js";
+
+process.env.SUPABASE_URL ||= "http://storage.invalid";
+process.env.SUPABASE_SERVICE_KEY ||= "e2e";
+const { getResults, saveResults } = await import("../../server/services/giniflow/labResults.js");
+const { typedOrderReport } = await import("../../server/services/giniflow/labTypedReport.js");
+const { issueLabReport, labReportState } =
+  await import("../../server/services/lab/labReportIssue.js");
+const { publicReport } = await import("../../server/services/patientApp/publicReport.js");
 
 const FIELDS = [
   { id: 991501, name: "LC15 Glucose", unit: "mg/dL", type: "numeric" },
@@ -270,7 +276,46 @@ test.describe.serial("LC15 every typed value is saved when tests share fields", 
     await expect(page.locator(".lab-pane")).toHaveCount(0);
     const { pdf } = await typedOrderReport(ids.order, { values: "all" }, getPool());
     const text = await pdfText(pdf);
-    expect(text.match(/LC15 Glucose/g)).toHaveLength(1);
-    expect(text).toMatch(/LC15 Glucose\s+130\b/);
+    expect(text.match(/LC15 Glucose\s+130\b/g)).toHaveLength(2);
+    expect(text.match(/Insulin Fasting\s+10\b/g)).toHaveLength(2);
+  });
+
+  test("9. the issued report and the QR page repeat shared values under every test", async () => {
+    const realFetch = globalThis.fetch;
+    const files = [];
+    globalThis.fetch = async (url, init) => {
+      if (!String(url).includes("/storage/v1/object/")) return realFetch(url, init);
+      files.push(Buffer.from(init.body));
+      return new Response("{}", { status: 200 });
+    };
+    try {
+      const target = { orderId: ids.order };
+      const { fingerprint } = await labReportState(target, getPool());
+      await issueLabReport(target, { fingerprint }, getPool());
+      expect((await labReportState(target, getPool())).status).toBe("verified");
+      expect((await pdfText(files.at(-1))).match(/LC15 Glucose/g)).toHaveLength(2);
+      const { token } = await one(
+        `SELECT l.token FROM report_share_links l JOIN lab_reports r USING (document_id)
+          WHERE r.lab_order_id = $1 AND l.purpose = 'print_qr' AND l.revoked_at IS NULL LIMIT 1`,
+        [ids.order],
+      );
+      const page = await publicReport(token, getPool());
+      for (const name of ["LC15 HOMA-B", "LC15 HOMA-IR"]) {
+        const section = page.report.sections.find((item) => item.name === name);
+        expect(section.rows.map((row) => row.test_name)).toEqual(
+          expect.arrayContaining(["LC15 Glucose", "Insulin Fasting"]),
+        );
+      }
+      expect(page.values.filter((row) => row.test_name === "LC15 Glucose")).toHaveLength(1);
+    } finally {
+      globalThis.fetch = realFetch;
+      const { rows } = await query(
+        `DELETE FROM lab_reports WHERE lab_order_id = $1 RETURNING document_id`,
+        [ids.order],
+      );
+      const documents = rows.map((row) => row.document_id);
+      await query(`DELETE FROM report_share_links WHERE document_id = ANY($1::int[])`, [documents]);
+      await query(`DELETE FROM documents WHERE id = ANY($1::int[])`, [documents]);
+    }
   });
 });

@@ -25,7 +25,6 @@ feature and model**, plus failures, without reading logs.
 | `patient_summary` | Patient summary (auto on Rx save + button) | Sonnet | `services/patientSummaryAI.js` |
 | `visit_summary` | Visit summary button | Sonnet | `services/visitSummaryAI.js` |
 | `post_visit_summary` | Post-visit summary | Sonnet | `routes/postVisitSummary.js` |
-| `clinical_summary` | Summary route | Sonnet | `routes/summary.js` |
 | `consult_extract` | Voice transcript / document → structured data | Sonnet | `services/extraction.js` |
 | `referral_letter` | Referral letter | Sonnet | `routes/visit.js` (`/visit/:patientId/referral`) |
 | `side_effects` | Common side effects of a medicine | Sonnet | `services/medication/commonSideEffectsAI.js` |

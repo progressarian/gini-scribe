@@ -24,7 +24,6 @@ const router = Router();
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("id", blockWriteGuard);
 
-// Single-flight map (see server/routes/summary.js for rationale).
 const inFlight = new Map();
 
 const SYSTEM_PROMPT = `You are a junior endocrinology resident giving a verbal post-visit handoff to your senior consultant, immediately after the consultation has ended and the prescription has been finalised. Write the way a junior doctor would brief a senior — clinical, concise, respectful, in flowing prose.
@@ -472,7 +471,7 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
 
     // Readiness gate: post-visit summary is "ready" once the appointment is
     // marked 'seen' or 'completed'. Anything earlier (scheduled, etc.) keeps
-    // the UI on the pre-visit summary.
+    // the summary hidden.
     if (apptStatus !== "seen" && apptStatus !== "completed") {
       return res.json({ ready: false, status: apptStatus });
     }

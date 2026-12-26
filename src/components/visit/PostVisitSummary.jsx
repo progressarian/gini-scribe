@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import api from "../../services/api";
-import "./PreVisitBrief.css";
+import "./VisitBrief.css";
 import "../Shimmer.css";
 
 function fmtDate(iso) {

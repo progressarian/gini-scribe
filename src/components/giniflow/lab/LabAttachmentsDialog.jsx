@@ -249,7 +249,7 @@ export default function LabAttachmentsDialog({ target, onClose, onToast }) {
         <PdfViewerModal
           doc={{
             id: viewing.docId,
-            title: reportTitle(viewing.fileName, target.patient),
+            title: viewing.title || reportTitle(viewing.fileName, target.patient),
             doc_type: "lab_report",
           }}
           onClose={() => setViewing(null)}

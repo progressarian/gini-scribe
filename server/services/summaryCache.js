@@ -35,9 +35,7 @@ export async function invalidateAppointmentSummaries(appointmentId) {
   try {
     await pool.query(
       `UPDATE appointments
-         SET ai_summary = NULL,
-             ai_summary_generated_at = NULL,
-             post_visit_summary = NULL,
+         SET post_visit_summary = NULL,
              post_visit_summary_generated_at = NULL
        WHERE id = $1`,
       [aid],
@@ -52,9 +50,7 @@ export async function invalidatePatientSummaries(patientId) {
   try {
     await pool.query(
       `UPDATE appointments
-         SET ai_summary = NULL,
-             ai_summary_generated_at = NULL,
-             post_visit_summary = NULL,
+         SET post_visit_summary = NULL,
              post_visit_summary_generated_at = NULL
        WHERE id = (
          SELECT id FROM appointments
@@ -62,7 +58,7 @@ export async function invalidatePatientSummaries(patientId) {
           ORDER BY appointment_date DESC NULLS LAST, id DESC
           LIMIT 1
        )
-         AND (ai_summary IS NOT NULL OR post_visit_summary IS NOT NULL)`,
+         AND post_visit_summary IS NOT NULL`,
       [pid],
     );
   } catch (err) {

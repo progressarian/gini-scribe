@@ -211,7 +211,7 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
     await page.getByPlaceholder(/Search by name/).fill(TAG);
     await expect(names(page)).toHaveCount(4);
   };
-  const names = (page) => page.locator(".find .lab-pt__open");
+  const names = (page) => page.locator(".find .lab-pt .pc-name > :first-child");
   const expectTidyPanel = async (panel) => {
     await expect(panel.getByRole("button", { name: "Apply filters" })).toBeInViewport({ ratio: 1 });
     const spilled = await panel
@@ -337,10 +337,16 @@ test.describe.serial("V09 find patient: filters and sorting", () => {
       await expect(pager).toContainText("Page 2 of 3");
 
       await names(page).first().click();
-      await expect(page).toHaveURL(/\/dashboard/);
+      await expect(page).toHaveURL(/\/visit/);
     } finally {
       await query(`DELETE FROM patients WHERE name LIKE $1`, [`${many} %`]);
     }
+  });
+
+  test("only roles that can open a visit can click a patient", async ({ page }) => {
+    await openFind(page, "reception");
+    await expect(page.locator(".find .lab-pt__open")).toHaveCount(0);
+    await expect(page.locator(".find .lab-pt__go")).toHaveCount(0);
   });
 
   test("a failed search says so and can be retried", async ({ page }) => {

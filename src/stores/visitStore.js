@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import api from "../services/api.js";
-import { toast as showToast } from "./uiStore.js";
 import useVitalsStore from "./vitalsStore.js";
 import useLabStore from "./labStore.js";
 import useExamStore from "./examStore.js";
@@ -32,13 +31,11 @@ const useVisitStore = create((set, get) => ({
   fuConNotes: "",
   fuMoNotes: "",
   fuPlanGenerated: false,
-  appointments: [],
   todayAppointments: [],
   todayApptLoading: false,
   todayApptTotal: 0,
   todayApptDoctor: "",
   quickBookPatient: { name: "", file_no: "", phone: "" },
-  showBooking: false,
   bookForm: {
     dt: "",
     tm: "",
@@ -49,7 +46,6 @@ const useVisitStore = create((set, get) => ({
     labPickup: "hospital",
     labTests: [],
   },
-  editApptId: null,
 
   // ── simple setters ──
   setVisitActive: (val) => set({ visitActive: val }),
@@ -110,13 +106,6 @@ const useVisitStore = create((set, get) => ({
   setFuConNotes: (val) => set({ fuConNotes: val }),
   setFuMoNotes: (val) => set({ fuMoNotes: val }),
   setFuPlanGenerated: (val) => set({ fuPlanGenerated: val }),
-  setAppointments: (valOrFn) => {
-    if (typeof valOrFn === "function") {
-      set((state) => ({ appointments: valOrFn(state.appointments) }));
-    } else {
-      set({ appointments: valOrFn });
-    }
-  },
   setTodayAppointments: (val) => set({ todayAppointments: val }),
   setTodayApptLoading: (val) => set({ todayApptLoading: val }),
   setTodayApptDoctor: (val) => set({ todayApptDoctor: val }),
@@ -127,7 +116,6 @@ const useVisitStore = create((set, get) => ({
       set({ quickBookPatient: valOrFn });
     }
   },
-  setShowBooking: (val) => set({ showBooking: val }),
   setBookForm: (valOrFn) => {
     if (typeof valOrFn === "function") {
       set((state) => ({ bookForm: valOrFn(state.bookForm) }));
@@ -135,7 +123,6 @@ const useVisitStore = create((set, get) => ({
       set({ bookForm: valOrFn });
     }
   },
-  setEditApptId: (val) => set({ editApptId: val }),
 
   // ── actions ──
 
@@ -155,14 +142,6 @@ const useVisitStore = create((set, get) => ({
       complaints: [],
       complaintText: "",
     });
-    // If starting from appointment, mark it locally
-    if (apptId) {
-      set((state) => ({
-        appointments: state.appointments.map((a) =>
-          a.id === apptId ? { ...a, st: "in-progress" } : a,
-        ),
-      }));
-    }
     // Reset follow-up workflow state
     if (isFollowUp) {
       set({
@@ -383,96 +362,6 @@ const useVisitStore = create((set, get) => ({
     }
   },
 
-  // Booking
-  openBooking: (appt) => {
-    if (appt) {
-      set({
-        editApptId: appt.id,
-        bookForm: {
-          dt: appt.dt || "",
-          tm: appt.tm || "",
-          ty: appt.ty || "OPD",
-          sp: appt.sp || "",
-          doc: appt.doc || "",
-          notes: appt.notes || "",
-        },
-        showBooking: true,
-      });
-    } else {
-      set({
-        editApptId: null,
-        bookForm: { dt: "", tm: "", ty: "OPD", sp: "", doc: "", notes: "" },
-        showBooking: true,
-      });
-    }
-  },
-
-  saveBooking: async (toast, { dbPatientId, patient } = {}) => {
-    const { editApptId, bookForm } = get();
-    const apptData = {
-      patient_id: dbPatientId || null,
-      patient_name: patient?.name || "",
-      file_no: patient?.fileNo || "",
-      phone: patient?.phone || "",
-      doctor_name: bookForm.doc || "",
-      appointment_date: bookForm.dt || new Date().toISOString().split("T")[0],
-      time_slot: bookForm.tm || null,
-      visit_type: bookForm.ty || "OPD",
-      notes: bookForm.notes || null,
-    };
-    try {
-      if (editApptId && typeof editApptId === "number") {
-        await api.put(`/api/appointments/${editApptId}`, apptData);
-      } else {
-        const { data: saved } = await api.post("/api/appointments", apptData);
-        // Also add to local per-patient appointments
-        set((state) => ({
-          appointments: [
-            ...state.appointments,
-            { id: saved.id || "apt_" + Date.now(), ...state.bookForm, st: "scheduled" },
-          ],
-        }));
-      }
-      get().fetchTodayAppointments(toast);
-    } catch (e) {
-      if (e.response?.data?.code === "slot_full") {
-        showToast(e.response.data.error, "error");
-        return;
-      }
-      toast("Appointment saved locally only", "warn");
-      // Fallback to local-only
-      if (editApptId) {
-        set((state) => ({
-          appointments: state.appointments.map((a) =>
-            a.id === editApptId ? { ...a, ...state.bookForm } : a,
-          ),
-        }));
-      } else {
-        set((state) => ({
-          appointments: [
-            ...state.appointments,
-            { id: "apt_" + Date.now(), ...state.bookForm, st: "scheduled" },
-          ],
-        }));
-      }
-    }
-    set({ showBooking: false });
-  },
-
-  cancelAppt: async (id, toast) => {
-    set((state) => ({
-      appointments: state.appointments.filter((a) => a.id !== id),
-    }));
-    if (typeof id === "number") {
-      try {
-        await api.delete(`/api/appointments/${id}`);
-        get().fetchTodayAppointments(toast);
-      } catch (e) {
-        toast("Failed to cancel appointment");
-      }
-    }
-  },
-
   fetchTodayAppointments: async (toast) => {
     const { todayApptDoctor } = get();
     set({ todayApptLoading: true });
@@ -517,13 +406,11 @@ const useVisitStore = create((set, get) => ({
       fuConNotes: "",
       fuMoNotes: "",
       fuPlanGenerated: false,
-      appointments: [],
       todayAppointments: [],
       todayApptLoading: false,
       todayApptTotal: 0,
       todayApptDoctor: "",
       quickBookPatient: { name: "", file_no: "", phone: "" },
-      showBooking: false,
       bookForm: {
         dt: "",
         tm: "",
@@ -534,7 +421,6 @@ const useVisitStore = create((set, get) => ({
         labPickup: "hospital",
         labTests: [],
       },
-      editApptId: null,
     });
   },
 }));

@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { orderedGroups } from "../giniflow/labResultDrafts.js";
 import { assertCaseReportable, assertOrderReportable } from "../giniflow/labResults.js";
 import { storeReportObject } from "../giniflow/labStation.js";
 import {
@@ -12,6 +13,7 @@ import {
 import { reportDataFor, reportFileName } from "./labReportData.js";
 import { renderLabReportPdf } from "./labReportLayout.js";
 import { sortByMachine } from "./labMachineOrder.js";
+import { withSharedRows } from "./labSharedRows.js";
 import { labReportDesign } from "./labReportSettings.js";
 
 const TITLE_MAX = 200;
@@ -165,12 +167,13 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
   const snapshot = {
     patient: data.patient,
     dates: { ...data.dates, reported: verifiedAt },
-    sections: data.sections,
+    sections: withSharedRows(data.sections, await orderedGroups(target, db)),
     amended,
   };
   const pdf = await renderLabReportPdf({
     ...snapshot,
     ...design,
+    details: data.details,
     sections: await sortByMachine(snapshot.sections, (section) => section.groupName, db),
     qrUrl: token && reportLinkUrl(token),
     signed: true,

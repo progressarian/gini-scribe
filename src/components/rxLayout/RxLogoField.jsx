@@ -24,6 +24,7 @@ export default function RxLogoField({
   background,
   path = `/api/admin/${name}`,
   previewKey = PREVIEW_KEY,
+  canRemoveBackground = false,
 }) {
   const queryClient = useQueryClient();
   const { data: logo } = useQuery({
@@ -49,6 +50,19 @@ export default function RxLogoField({
       if (saved.warning) toast(saved.warning, "warn");
     } catch (e) {
       toast(e?.response?.data?.error || e.message || "Could not save the logo", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeBackground = async () => {
+    setBusy(true);
+    try {
+      await api.post(`${path}/remove-background`);
+      refresh();
+      toast(`${title}: background removed`, "success");
+    } catch (e) {
+      toast(e?.response?.data?.error || "Could not remove the background", "error");
     } finally {
       setBusy(false);
     }
@@ -106,6 +120,16 @@ export default function RxLogoField({
                 }}
               />
             </label>
+            {canRemoveBackground && logo?.warning ? (
+              <button
+                type="button"
+                className="rxf__reset"
+                disabled={busy}
+                onClick={removeBackground}
+              >
+                Remove background
+              </button>
+            ) : null}
             {logo && !logo.isDefault && (
               <button type="button" className="rxf__reset" disabled={busy} onClick={reset}>
                 Remove custom image
@@ -117,7 +141,10 @@ export default function RxLogoField({
 
       {logo?.warning ? (
         <p className="rxf__warn">
-          <AlertTriangle size={14} aria-hidden="true" /> {logo.warning}
+          <AlertTriangle size={14} aria-hidden="true" />{" "}
+          {canRemoveBackground
+            ? "This image has a background, which will print as a box behind the signature. Press Remove background to keep only the ink."
+            : logo.warning}
         </p>
       ) : null}
     </fieldset>

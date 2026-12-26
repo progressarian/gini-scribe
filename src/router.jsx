@@ -39,7 +39,6 @@ const PatientScreen = lazyWithRetry(() => import("./companion/PatientScreen"));
 const CaptureScreen = lazyWithRetry(() => import("./companion/CaptureScreen"));
 const MultiCaptureScreen = lazyWithRetry(() => import("./companion/MultiCaptureScreen"));
 const HomePage = lazyWithRetry(() => import("./pages/HomePage"));
-const DashboardPage = lazyWithRetry(() => import("./pages/DashboardPage"));
 const QuickPage = lazyWithRetry(() => import("./pages/QuickPage"));
 const IntakePage = lazyWithRetry(() => import("./pages/IntakePage"));
 const FULoadPage = lazyWithRetry(() => import("./pages/FULoadPage"));
@@ -177,7 +176,16 @@ function OldAppSettings() {
   return <Navigate to={`/settings/app${section ? `/${section}` : ""}`} replace />;
 }
 
-const REMOVED_PATHS = ["/opd", "/patient", "/lab-portal", "/ai", "/reports/*", "/analytics", "/ci"];
+const REMOVED_PATHS = [
+  "/opd",
+  "/dashboard",
+  "/patient",
+  "/lab-portal",
+  "/ai",
+  "/reports/*",
+  "/analytics",
+  "/ci",
+];
 
 const lazyEl = (Component) => (
   <Suspense fallback={<RouteFallback />}>
@@ -258,7 +266,6 @@ const router = createBrowserRouter([
               { path: "/dose-change-requests", element: lazyEl(DoseChangeRequestsPage) },
               { path: "/lab-requests", element: lazyEl(LabRequestsPage) },
               { path: "/side-effects", element: lazyEl(SideEffectsPage) },
-              { path: "/dashboard", element: lazyEl(DashboardPage) },
               { path: "/quick", element: lazyEl(QuickPage) },
               // Visit workflow - Follow-up
               { path: "/fu-load", element: lazyEl(FULoadPage) },

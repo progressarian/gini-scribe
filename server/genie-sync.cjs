@@ -1513,9 +1513,7 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
       try {
         await localDb.query(
           `UPDATE appointments
-              SET ai_summary = NULL,
-                  ai_summary_generated_at = NULL,
-                  post_visit_summary = NULL,
+              SET post_visit_summary = NULL,
                   post_visit_summary_generated_at = NULL
             WHERE id = (
               SELECT id FROM appointments
@@ -1523,7 +1521,7 @@ async function syncPatientLogsFromGenie(scribePatientId, localDb) {
                ORDER BY appointment_date DESC NULLS LAST, id DESC
                LIMIT 1
             )
-              AND (ai_summary IS NOT NULL OR post_visit_summary IS NOT NULL)`,
+              AND post_visit_summary IS NOT NULL`,
           [scribePatientId],
         );
       } catch (err) {

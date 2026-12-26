@@ -16,7 +16,8 @@ import LoadingRows, { LoadingCount } from "../components/giniflow/LoadingRows";
 import LabSection, { LabEmpty } from "../components/giniflow/lab/LabSection";
 import Pagination from "../components/ui/Pagination.jsx";
 import SearchBox from "../components/ui/SearchBox.jsx";
-import { hasCapability, CAPABILITIES } from "../../shared/permissions.js";
+import { hasAnyCapability, hasCapability, CAPABILITIES } from "../../shared/permissions.js";
+import { PAGE_CAPABILITIES } from "../config/routes.js";
 import { EMPTY_PATIENT_FILTERS } from "../../shared/patientListFilters.js";
 import useAuthStore from "../stores/authStore.js";
 import usePatientStore from "../stores/patientStore.js";
@@ -69,6 +70,7 @@ export default function FindPage() {
   const blocks =
     usePatientBlockStatus((dbPatients || []).map((p) => p.id).filter(Boolean)).data || {};
   const canBlock = hasCapability(currentDoctor?.role, CAPABILITIES.ADMIN);
+  const canOpenVisit = hasAnyCapability(currentDoctor, PAGE_CAPABILITIES["/visit"]);
   const [blockTarget, setBlockTarget] = useState(null);
   const [familyTarget, setFamilyTarget] = useState(null);
 
@@ -87,7 +89,7 @@ export default function FindPage() {
 
   const openPatient = (patient) => {
     loadPatientDB(patient);
-    navigate("/dashboard");
+    navigate("/visit");
   };
 
   return (
@@ -175,7 +177,7 @@ export default function FindPage() {
                         patient={patient}
                         block={blocks[patient.id]}
                         canBlock={canBlock}
-                        onOpen={openPatient}
+                        onOpen={canOpenVisit ? openPatient : undefined}
                         onBlock={setBlockTarget}
                         onFamily={setFamilyTarget}
                       />

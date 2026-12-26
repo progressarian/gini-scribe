@@ -12,6 +12,7 @@ import {
 } from "../services/lab/labReportSettings.js";
 import { handleError } from "../utils/errorHandler.js";
 import { CAPABILITIES as CAP } from "../../shared/permissions.js";
+import { removeSignatureBackground } from "../services/lab/signatureBackground.js";
 
 const router = express.Router();
 const BASE = "/lab-report-layout";
@@ -86,6 +87,15 @@ for (const [name, image] of Object.entries(LAB_REPORT_IMAGES)) {
     path,
     gate,
     run("Reset lab report image", (req) => image.reset(actor(req))),
+  );
+  if (!name.startsWith("signature-")) continue;
+  router.post(
+    `${path}/remove-background`,
+    gate,
+    run("Remove signature background", async (req) => {
+      const { dataUri } = await image.get({ fresh: true });
+      return image.set(await removeSignatureBackground(dataUri), actor(req));
+    }),
   );
 }
 

@@ -118,6 +118,50 @@ test.describe.serial("G207 lab report layout settings", () => {
     expect(await (await api.delete(path)).json()).toMatchObject({ dataUri: null });
   });
 
+  test("5b. the paper behind a signature is removed and the ink stays", async ({ page }) => {
+    const path = `${URL}/images/signature-1`;
+    const photo =
+      "data:image/svg+xml;base64," +
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="496" height="200"><defs>
+         <linearGradient id="g"><stop offset="0" stop-color="#f4f0e6"/><stop offset="1" stop-color="#a8a49c"/></linearGradient></defs>
+         <rect width="496" height="200" fill="url(#g)"/>
+         <path d="M40 140 C120 10 160 190 240 90 S360 40 450 120" stroke="#1a2a7a" stroke-width="5" fill="none"/></svg>`,
+      ).toString("base64");
+    expect((await api.post(`${path}/remove-background`)).status()).toBe(400);
+    expect((await (await api.put(path, { data: { dataUri: photo } })).json()).warning).toBeTruthy();
+
+    await loginAs(page, "lab_admin");
+    await page.goto("/settings/lab/report-layout");
+    const card = page.getByRole("group", { name: "Signature 1 image" });
+    await card.getByRole("button", { name: "Remove background" }).click();
+    await expect(page.getByText("background removed")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Remove background" })).toHaveCount(0);
+    await expect(card.getByText("This image has a background")).toHaveCount(0);
+
+    const { dataUri } = await (await api.get(path)).json();
+    const shares = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const alphas = data.filter((_, index) => index % 4 === 3);
+      const share = (test) => alphas.filter(test).length / alphas.length;
+      return { clear: share((a) => a === 0), ink: share((a) => a > 200) };
+    }, dataUri);
+    expect(shares.clear).toBeGreaterThan(0.85);
+    expect(shares.ink).toBeGreaterThan(0.02);
+    const reception = await apiAs("reception");
+    expect((await reception.post(`${path}/remove-background`)).status()).toBe(403);
+    await reception.dispose();
+    await api.delete(path);
+  });
+
   test("6. a 60 row test prints every row once, with the header on each page", async () => {
     const rows = Array.from({ length: 60 }, (_, i) => ({
       name: `Param-${i}-end`,
@@ -165,10 +209,18 @@ test.describe.serial("G207 lab report layout settings", () => {
       await expect(headings.nth(index)).toHaveAccessibleName(name);
     await expect(page.locator(".lrl select, .lrl input[type=range]")).toHaveCount(0);
     await page.getByRole("button", { name: /^Size/ }).click();
+    await expect(page.getByRole("option", { name: "10 mm" })).toBeAttached();
+    await expect(page.getByRole("option", { name: "40 mm" })).toBeAttached();
     await page.getByRole("option", { name: "30 mm" }).click();
     await page.getByRole("button", { name: /^Position/ }).click();
     await page.getByRole("option", { name: "Header, on every page" }).click();
     await page.getByRole("switch", { name: "Health ID" }).click();
+    await page
+      .getByRole("group", { name: "Margins with letter head" })
+      .getByLabel("Left (inches)")
+      .fill("0.5");
+    await page.getByRole("button", { name: /^Border/ }).click();
+    await page.getByRole("option", { name: "Box" }).click();
     const preview = page.waitForResponse(/preview\.pdf$/);
     expect((await preview).status()).toBe(200);
     if (process.env.E2E_SHOTS)
@@ -179,6 +231,8 @@ test.describe.serial("G207 lab report layout settings", () => {
     expect(saved.header.tagline).toBe("Typed tagline");
     expect(saved.qr.position).toBe("header");
     expect(saved.qr.sizeMm).toBe(30);
+    expect(saved.margins.withLetterhead.left).toBe(0.5);
+    expect(saved.patientBlock.border).toBe("box");
     expect(saved.patientFields.find((f) => f.key === "healthId").show).toBe(true);
 
     await page.getByRole("button", { name: "Reset to default" }).click();
@@ -186,7 +240,65 @@ test.describe.serial("G207 lab report layout settings", () => {
     await expect(tagline).toHaveValue("");
   });
 
-  test("8. the settings screen fits a phone", async ({ page }) => {
+  test("8. margins, patient border, signature place and watermark reach the paper", async () => {
+    const paper = async (patch, extra = {}) =>
+      pdfText(
+        await renderLabReportPdf({
+          patient: { name: "PAGE PATIENT", ageSex: "50 Years / Male", uhid: "UH-1" },
+          details: { caseNo: "G1", phone: "9000000000" },
+          dates: { registered: "2026-01-15T03:30:00Z" },
+          sections: ["CBC", "LFT"].map((groupName) => ({
+            groupName,
+            rows: [{ name: `${groupName} row`, result: "1", unit: "", refRange: "", flag: "" }],
+          })),
+          signed: true,
+          approver: "E2E Approver",
+          layout: layoutWith({ ...patch, results: { newPagePerPanel: true, ...patch.results } }),
+          ...extra,
+        }),
+      );
+    const count = (text, part) => text.split(part).length - 1;
+    const plain = await paper({});
+    expect(count(plain, "E2E Approver")).toBe(2);
+    expect(count(plain, "Age/Sex:")).toBe(2);
+    const qrUrl = "https://example.org/r/x";
+    expect(count(await paper({}, { qrUrl }), "Scan to see")).toBe(2);
+    for (const sizeMm of [10, 40]) {
+      const sized = await paper({ qr: { sizeMm } }, { qrUrl });
+      expect(count(sized, "Scan to see"), `${sizeMm} mm`).toBe(2);
+    }
+    const olderSaved = await paper({ qr: { position: "end" } }, { qrUrl });
+    for (const text of olderSaved.split("\f").slice(0, 2))
+      expect(text.indexOf("Scan to see")).toBeGreaterThan(text.indexOf(" row"));
+    expect(count(olderSaved, "Scan to see")).toBe(2);
+    expect(plain).toContain("15/01/2026 9:00 AM");
+    expect(plain).not.toMatch(/9000000000|OUR LAB/);
+    const changed = await paper({
+      signaturePlacement: "lastPage",
+      patientBlock: { showOnEveryPage: false, showTime: false, border: "box" },
+      patientFields: DEFAULTS.patientFields.map((field) => ({ ...field, show: true })),
+      results: { watermark: "OUR LAB", fontFamily: "helvetica" },
+    });
+    expect(count(changed, "E2E Approver")).toBe(1);
+    expect(count(changed, "Age/Sex:")).toBe(1);
+    expect(count(changed, "PAGE PATIENT")).toBe(2);
+    expect(changed).toContain("9000000000");
+    expect(changed).not.toContain("9:00 AM");
+  });
+
+  test("9. an older saved layout keeps its choices and gets the new ones", async () => {
+    const { margins: _margins, patientBlock: _block, ...older } = DEFAULTS;
+    const layout = normalizeLabReportLayout({
+      ...older,
+      results: { title: "Old title", fontSize: 9, accentColor: "#D4A017" },
+    });
+    expect(layout.results).toMatchObject({ title: "Old title", fontSize: 9, rowLeft: 6 });
+    expect(layout.margins).toEqual(DEFAULTS.margins);
+    const wide = { ...DEFAULTS.margins, withLetterhead: { left: 9, right: 0, top: 0, bottom: 0 } };
+    expect((await api.put(URL, { data: { ...DEFAULTS, margins: wide } })).status()).toBe(400);
+  });
+
+  test("10. the settings screen fits a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await loginAs(page, "lab_admin");
     await page.goto("/settings/lab/report-layout");

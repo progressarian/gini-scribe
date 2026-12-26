@@ -687,13 +687,27 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     await expect(print).toHaveCount(0);
     await expect(pane).toBeVisible();
 
-    await pane.getByRole("button", { name: "Approve all 4 values" }).click();
+    await expect(pane).toContainText(`No values yet for: ${MIXED} (${PARAMS.salt.name})`);
+    const approve = pane.getByRole("button", { name: "Approve all 4 values" });
     const check = page.getByRole("dialog").filter({ hasText: "Approve these results?" });
+    await query(`UPDATE lab_analyzer_results SET alarms = '{TEST}' WHERE lab_order_id = $1`, [
+      order.id,
+    ]);
+    await page.reload();
+    await page.getByRole("button", { name: order.name, exact: true }).click();
+    await approve.click();
     await expect(check).toContainText(order.name);
-    await expect(check).toContainText(PARAMS.hormone.name);
-    await expect(check).toContainText(`No values yet for: ${MIXED} (${PARAMS.salt.name})`);
+    await expect(check.getByRole("button", { name: "Approve 4 values" })).toBeDisabled();
+    await check.getByRole("button", { name: "Cancel" }).click();
+    expect(await published(order.id)).toEqual([]);
+    await query(`UPDATE lab_analyzer_results SET alarms = '{}' WHERE lab_order_id = $1`, [
+      order.id,
+    ]);
+    await page.reload();
+    await page.getByRole("button", { name: order.name, exact: true }).click();
     await shot(page, "g213-approve");
-    await check.getByRole("button", { name: "Approve 4 values" }).click();
+    await approve.click();
+    await expect(pane.getByRole("button", { name: /^(Approve all|Approving)/ })).toHaveCount(0);
     await expect(check).toHaveCount(0);
     expect(await published(order.id)).toEqual(
       named4({ chol: "150", trig: "90", sum: "240", hormone: "9" }),

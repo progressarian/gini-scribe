@@ -103,7 +103,7 @@ export default function PatientPage() {
 
   const finish = (text) => {
     setSaveMsg({ type: "success", text });
-    setTimeout(() => navigate("/dashboard"), 600);
+    setTimeout(() => navigate("/visit"), 600);
   };
 
   const saveFiles = async (patientId, toSave) => {

@@ -242,7 +242,6 @@ const usePatientStore = create((set, get) => ({
     useVitalsStore.getState().resetVitals();
     // Reset UI store
     useUiStore.getState().clearSearch();
-    useUiStore.getState().setSaveStatus("");
     localStorage.removeItem("gini_scribe_session");
     // Clear visit mode in frontend (DB record persists for later restore)
     useVisitStore.setState({

@@ -27,7 +27,6 @@ export default function AssessPage() {
   const pfd = usePatientStore((s) => s.getPfd());
   const vitals = useVitalsStore((s) => s.vitals);
   const labData = useLabStore((s) => s.labData);
-  const setLabRequisition = useLabStore((s) => s.setLabRequisition);
   const moTranscript = useClinicalStore((s) => s.moTranscript);
   const setMoTranscript = useClinicalStore((s) => s.setMoTranscript);
   const moData = useClinicalStore((s) => s.moData);
@@ -258,15 +257,6 @@ export default function AssessPage() {
             <div className="assess__lab-ordered-header">
               <div className="assess__lab-ordered-count">✅ {assessLabs.length} tests ordered</div>
               <div className="assess__lab-ordered-btns">
-                <button
-                  onClick={() => {
-                    const cur = useLabStore.getState().labRequisition;
-                    setLabRequisition([...new Set([...cur, ...assessLabs])]);
-                  }}
-                  className="assess__lab-ordered-btn assess__lab-ordered-btn--save"
-                >
-                  💾 Save to Dashboard
-                </button>
                 <button
                   onClick={() => window.print()}
                   className="assess__lab-ordered-btn assess__lab-ordered-btn--print"

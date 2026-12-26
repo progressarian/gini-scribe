@@ -258,7 +258,7 @@ Every file in `server/routes/` is mounted under `/api`, so paths are flat rather
 | OPD & appointments | `/api/opd/*`, `/api/appointments`, `/api/appointment-slots`, `/api/walkins`, `/api/ghm-appointments`    |
 | Patient requests   | `/api/refills`, `/api/dose-change-requests`, `/api/lab-requests`, `/api/side-effects`                   |
 | Analytics          | `/api/outcomes/*`, `/api/reports/*`, `/api/dashboard/*`                                                 |
-| AI                 | `/api/ai/*`, `/api/extract/*`, `/api/reasoning/*`, `/api/genie-chat/*`, `/api/summary/*`                |
+| AI                 | `/api/ai/*`, `/api/extract/*`, `/api/reasoning/*`, `/api/genie-chat/*`                                  |
 | Sync               | `/api/sync/*` — HealthRay/Genie sync triggers and backfills                                             |
 | Lab catalogue      | `/api/lab-catalog/*` — a test's result fields, ranges and formulas (`docs/gini-flow/94-*`)              |
 

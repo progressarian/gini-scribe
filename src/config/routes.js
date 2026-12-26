@@ -1,6 +1,5 @@
 export const ROUTE_MAP = {
   home: "/",
-  dashboard: "/dashboard",
   quick: "/quick",
   intake: "/intake",
   fu_load: "/fu-load",
@@ -36,10 +35,6 @@ export const ROUTE_MAP = {
 import { CAPABILITIES as CAP, ROLES, normalizeRole } from "../../shared/permissions.js";
 
 export const PAGE_CAPABILITIES = {
-  // Patient identity — reachable with lookup alone, because clicking a result in
-  // /find navigates here. The clinical sections inside /dashboard are gated
-  // separately on PATIENT_CHART within the page itself.
-  "/dashboard": CAP.PATIENT_READ,
   // The clinical record. PATIENT_CHART, not PATIENT_READ — these are labs,
   // documents, outcomes and visit history, which a call team has no use for.
   "/history": CAP.PATIENT_CHART,
@@ -226,7 +221,7 @@ export const ROLE_NAV_ALLOWLIST = {
   // manager board. The allowlist keeps the nav to the launcher, which shows
   // them the one station they can open.
   [ROLES.RX]: ["/giniflow/stations"],
-  [ROLES.RX_MO]: ["/", "/dashboard", "/visit", "/giniflow/stations", "/settings"],
+  [ROLES.RX_MO]: ["/", "/visit", "/giniflow/stations", "/settings"],
   // Echo and X-Ray Station: same reasoning as RX above, plus they hold
   // PATIENT_READ/LAB_PORTAL for their own station's use (looking a patient
   // up, viewing a report) — a plain capability nav would still offer them
@@ -246,7 +241,6 @@ export const ROLE_NAV_ALLOWLIST = {
 
 const STATION_ROLE_HIDDEN_NAV = [
   "/find",
-  "/dashboard",
   "/quick",
   "/mo",
   "/consultant",

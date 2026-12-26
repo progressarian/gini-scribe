@@ -191,9 +191,11 @@ export default function TriageCard({
         >
           {assignment.assigned ? "↺ Change" : "+ Assign"}
         </button>
-        <button type="button" className="pc-btn push" onClick={() => onOpen(card)}>
-          ↗ Open
-        </button>
+        {onOpen && (
+          <button type="button" className="pc-btn push" onClick={() => onOpen(card)}>
+            ↗ Open
+          </button>
+        )}
       </div>
     </article>
   );

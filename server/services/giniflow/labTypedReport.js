@@ -4,6 +4,7 @@ import { reportLinkUrl } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "../lab/labReportData.js";
 import { currentIssuedReport, issuedReportFile, liveQrOf } from "../lab/labReportIssue.js";
 import { renderLabReportPdf } from "../lab/labReportLayout.js";
+import { rowCount, withSharedRows } from "../lab/labSharedRows.js";
 import { sortByMachine } from "../lab/labMachineOrder.js";
 import { getPrintDefaults } from "../lab/labPrintDefaults.js";
 import { getLabReportLayout, labReportDesign } from "../lab/labReportSettings.js";
@@ -73,7 +74,8 @@ async function reportVersions(target, db) {
   ]);
   const waiting = [...machine, ...typed];
   const pending = { draft, waiting, groups };
-  const sorted = (sections) => sortByMachine(sections, (section) => section.groupName, db);
+  const sorted = (sections) =>
+    sortByMachine(withSharedRows(sections, groups), (section) => section.groupName, db);
   const approved = {
     issued,
     issuable: Boolean(data.issuable && data.fingerprint),
@@ -133,14 +135,15 @@ async function typedReport(
   const filename = reportFileName(data.patient);
   const final = Boolean(issued);
   const picked = pickedFrom(sections, tests);
-  if (issued && !tests && !settings)
+  const storedIsFull = issued && rowCount(issued.snapshot.sections) === rowCount(sections);
+  if (storedIsFull && !tests && !settings)
     return { pdf: await issuedReportFile(issued), filename, final };
   const { layout, images } = await labReportDesign(db);
   const defaults = labPrintSettings(layout);
   const chosen = { ...defaults, ...settings };
   const hasSignatory = layout.signatories.some((person) => person.name);
   const addsSignature = !hasSignatory && (chosen.signature || chosen.signedBy);
-  if (issued && !addsSignature && isStoredCopy(picked, sections, chosen, defaults)) {
+  if (storedIsFull && !addsSignature && isStoredCopy(picked, sections, chosen, defaults)) {
     const pdf = await issuedReportFile(issued).catch(() => null);
     if (pdf) return { pdf, filename, final };
   }
@@ -152,6 +155,7 @@ async function typedReport(
   const approver = issued ? issued.verified_by_name : printedBy;
   const pdf = await renderLabReportPdf({
     ...(issued ? issued.snapshot : data),
+    details: data.details,
     layout: layoutForPrint(layout, chosen),
     images,
     sections: picked,
@@ -161,7 +165,6 @@ async function typedReport(
     letterhead: chosen.letterhead,
     signatureImage: chosen.signature,
     signatureText: chosen.signedBy,
-    sectionLines: chosen.sectionLines,
     approver,
     footerNote: footerNoteFor({
       part: picked.length < sections.length || values === "waiting",

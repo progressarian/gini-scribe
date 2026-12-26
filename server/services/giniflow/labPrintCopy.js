@@ -6,7 +6,24 @@ import { printCopyFolder } from "./labPrintCopyFiles.js";
 import { storeReportObject } from "./labStation.js";
 import { typedCaseReport, typedOrderReport } from "./labTypedReport.js";
 
-const TITLE_MAX = 200;
+const NAME_MAX = 190;
+
+const dayText = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+export function printCopyName({ patient, reportDate }, tests) {
+  const who = `${patient.name}${patient.uhid ? ` (${patient.uhid})` : ""}`.slice(0, 90);
+  const day = reportDate ? ` - ${dayText(reportDate)}` : "";
+  const room = NAME_MAX - who.length - day.length - 3;
+  const list = tests.join(", ");
+  const names = list.length > room ? `${list.slice(0, room - 3).trimEnd()}...` : list;
+  return `${who} - ${names}${day}`;
+}
 
 const bad = (message, code = undefined) => Object.assign(new Error(message), { status: 409, code });
 
@@ -50,6 +67,7 @@ export async function savePrintCopy(
     ? await typedCaseReport(target.caseNo, options, db)
     : await typedOrderReport(target.orderId, options, db);
   if (!final) throw bad("Some values are not approved yet. Approve them, then save the file");
+  const name = printCopyName(data, tests);
   const file = await storeReportObject({
     base64: pdf.toString("base64"),
     fileName: filename,
@@ -67,8 +85,8 @@ export async function savePrintCopy(
        RETURNING id`,
       [
         data.patientId,
-        `Lab report (printed copy) — ${tests.join(", ")}`.slice(0, TITLE_MAX),
-        file.safeName,
+        name,
+        `${name.replace(/[\\/:*?"<>|]+/g, "-")}.pdf`,
         file.storagePath,
         data.reportDate,
         LAB_PRINT_COPY_SOURCE,

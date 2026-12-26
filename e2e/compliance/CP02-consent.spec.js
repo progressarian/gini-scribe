@@ -116,7 +116,7 @@ test("the patient page shows, records and withdraws consent", async ({ page }) =
     patient.id,
   );
   const panel = page.getByRole("region", { name: "Privacy consent" });
-  await gotoReady(page, "/dashboard", () => panel);
+  await gotoReady(page, "/visit", () => panel);
   await expect(panel.getByText("Not recorded")).toHaveCount(2);
 
   await panel.getByRole("button", { name: "Record answers" }).click();
@@ -206,7 +206,7 @@ test("the questions can be read in Punjabi and a child's guardian is asked for",
     child.id,
   );
   const panel = page.getByRole("region", { name: "Privacy consent" });
-  await gotoReady(page, "/dashboard", () => panel);
+  await gotoReady(page, "/visit", () => panel);
   await panel.getByRole("button", { name: "Record answers" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "ਪੰਜਾਬੀ" }).click();

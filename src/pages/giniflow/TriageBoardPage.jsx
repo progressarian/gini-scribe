@@ -9,6 +9,9 @@ import {
 } from "../../queries/hooks/useGiniflowTriage";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import usePatientStore from "../../stores/patientStore.js";
+import useAuthStore from "../../stores/authStore.js";
+import { PAGE_CAPABILITIES } from "../../config/routes.js";
+import { hasAnyCapability } from "../../../shared/permissions.js";
 import { ListFilter } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
@@ -49,6 +52,8 @@ const longDate = (date) =>
 export default function TriageBoardPage() {
   const navigate = useNavigate();
   const { loadPatientDB } = usePatientStore();
+  const { currentDoctor } = useAuthStore();
+  const canOpenVisit = hasAnyCapability(currentDoctor, PAGE_CAPABILITIES["/visit"]);
 
   // Today. The screen was built as a pre-OPD board — categorise and assign the
   // evening before, which is what 18-TRIAGE-BOARD-PLAN.md §3.2b describes and
@@ -170,7 +175,7 @@ export default function TriageBoardPage() {
       age: card.age,
       sex: card.sex,
     });
-    navigate("/dashboard");
+    navigate("/visit");
   };
 
   const rerunEngine = async () => {
@@ -392,7 +397,7 @@ export default function TriageBoardPage() {
               onPickRxMo={onPickRxMo}
               onAssign={(card) => setAssigning(card.visitId)}
               onUpload={(card) => setUploading({ card })}
-              onOpen={openPatient}
+              onOpen={canOpenVisit ? openPatient : undefined}
             />
           ))}
         </div>

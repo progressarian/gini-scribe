@@ -21,6 +21,13 @@ const doctorText = (name) => {
   return (/^dr\.?\s/i.test(clean) ? clean : `Dr. ${clean}`).toUpperCase();
 };
 
+const detailsOf = (row) => ({
+  caseNo: row.case_no || "",
+  bloodGroup: row.blood_group || "",
+  phone: row.phone || "",
+  address: row.address || "",
+});
+
 const resultText = (row) => {
   if (row.result != null) return String(Number(row.result));
   return String(row.result_text || "").trim();
@@ -76,7 +83,7 @@ const withResults = (base, results) => {
   const sections = sectionsFrom(results);
   return {
     ...base,
-    dates: { ...base.dates, reported: latest(results) },
+    dates: { ...base.dates, reported: latest(results), saved: latest(results) },
     sections,
     fingerprint: sections.length ? fingerprintOf(sections) : null,
   };
@@ -84,7 +91,7 @@ const withResults = (base, results) => {
 
 export async function orderReportData(orderId, db = pool) {
   const { rows } = await db.query(
-    `SELECT p.id AS patient_id, p.name, p.sex, p.file_no, p.health_id,
+    `SELECT p.id AS patient_id, p.name, p.sex, p.file_no, p.health_id, p.blood_group, p.phone, p.address, o.case_no,
             COALESCE(p.age, date_part('year', age(p.dob))::int) AS age,
             o.kind = 'lab' AND NOT COALESCE(o.is_outsourced, FALSE)
               AND o.sample_status <> 'cancelled' AS issuable,
@@ -119,6 +126,7 @@ export async function orderReportData(orderId, db = pool) {
         uhid: o.file_no || "",
         healthId: o.health_id || "",
       },
+      details: detailsOf(o),
       dates: {
         registered: o.registered_at,
         collected: o.collected_at,
@@ -144,6 +152,10 @@ export async function caseReportData(caseNo, db = pool) {
             COALESCE(p.age, uid.age, date_part('year', age(COALESCE(p.dob, uid.dob)))::int) AS age,
             COALESCE(lc.raw_list_json->'patient'->>'healthray_uid', p.file_no, uid.file_no) AS uhid,
             COALESCE(p.health_id, uid.health_id) AS health_id,
+            COALESCE(p.blood_group, uid.blood_group) AS blood_group,
+            COALESCE(p.phone, uid.phone) AS phone,
+            COALESCE(p.address, uid.address) AS address,
+            lc.patient_case_no AS case_no,
             lc.lab_route IS DISTINCT FROM 'outside' AS issuable,
             lc.case_date::text AS report_date,
             lc.raw_list_json->'referral_doctor' AS referral_doctor,
@@ -174,6 +186,7 @@ export async function caseReportData(caseNo, db = pool) {
         uhid: c.uhid || "",
         healthId: c.health_id || "",
       },
+      details: detailsOf(c),
       dates: {
         registered: c.registered_at,
         collected: c.collected_at,

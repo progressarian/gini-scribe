@@ -58,7 +58,6 @@ import {
   TriangleAlert,
   Upload,
   UserPlus,
-  UserRound,
   Users,
   Wallet,
   Warehouse,
@@ -93,13 +92,6 @@ const NAV_GROUPS = {
 const NAV_ITEMS = [
   { path: "/", label: "Home", icon: House, show: (s) => !homeForRole(s.role) },
   { path: "/find", label: "Find", icon: Search, cap: C["/find"], show: () => true },
-  {
-    path: "/dashboard",
-    label: "Patient",
-    icon: UserRound,
-    cap: C["/dashboard"],
-    show: (s) => s.hasPatient,
-  },
   { path: "/visit", label: "Visit", icon: Eye, cap: C["/visit"], show: (s) => s.hasPatient },
   {
     path: "/fu-load",

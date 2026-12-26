@@ -1116,18 +1116,6 @@ router.patch("/documents/:id", async (req, res) => {
       }
     }
 
-    // Bust summary cache so the panel reflects the newly extracted report immediately
-    if (doc.patient_id && extracted_data?.panels) {
-      pool
-        .query(
-          `UPDATE appointments SET ai_summary=NULL, ai_summary_generated_at=NULL
-           WHERE patient_id=$1
-             AND appointment_date=(SELECT MAX(appointment_date) FROM appointments WHERE patient_id=$1)`,
-          [doc.patient_id],
-        )
-        .catch(() => {});
-    }
-
     res.json(
       futureWarnings.length
         ? {
@@ -1552,17 +1540,6 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
             );
           }
         }
-      }
-
-      if (doc.patient_id && extracted?.panels) {
-        pool
-          .query(
-            `UPDATE appointments SET ai_summary=NULL, ai_summary_generated_at=NULL
-             WHERE patient_id=$1
-               AND appointment_date=(SELECT MAX(appointment_date) FROM appointments WHERE patient_id=$1)`,
-            [doc.patient_id],
-          )
-          .catch(() => {});
       }
     } catch (e) {
       await client.query("ROLLBACK");
@@ -2134,20 +2111,6 @@ router.delete("/documents/:id", privateDocument, async (req, res) => {
     await pool.query("DELETE FROM lab_results WHERE document_id=$1", [req.params.id]);
     await pool.query("DELETE FROM medications WHERE document_id=$1", [req.params.id]);
     await pool.query("DELETE FROM documents WHERE id=$1", [req.params.id]);
-
-    // Bust the AI pre-visit summary cache when a lab report is deleted — the
-    // extracted results that drove the summary are now gone, so any cached
-    // brief would be stale.
-    if (deletedDoc.patient_id && deletedDoc.doc_type === "lab_report") {
-      await pool
-        .query(
-          `UPDATE appointments
-             SET ai_summary = NULL, ai_summary_generated_at = NULL
-           WHERE patient_id = $1`,
-          [deletedDoc.patient_id],
-        )
-        .catch(() => {});
-    }
 
     // Refresh OPD consultations with remaining prescription data
     if (deletedDoc.patient_id && deletedDoc.doc_type === "prescription") {

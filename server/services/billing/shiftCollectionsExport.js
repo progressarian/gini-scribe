@@ -22,6 +22,9 @@ const MODE_COLUMNS = ["cash", "card", "upi", "neft"];
 const MODE_HEADERS = MODE_COLUMNS.map((mode) => KIND_LABEL[mode]);
 const NOT_RECORDED = "Not recorded";
 const NO_PATIENT = "Patient not recorded";
+const COUNTED_EARLIER = "Counted on an earlier day";
+const DISCOUNT_NOTE =
+  "Discount on the bills paid that day, already taken off what the patient paid. A bill paid over several days is counted once, on its first day in this file. Cancelled bills and credit notes are left out.";
 
 const TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
@@ -30,6 +33,8 @@ const TIME = new Intl.DateTimeFormat("en-IN", {
 });
 
 const rupees = (paise) => paise / 100;
+const moneyText = (paise) =>
+  `₹${rupees(paise).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
 const dayText = (day) => day.split("-").reverse().join("-");
 
 function addSheet(workbook, name, columns, rows, { totals = false } = {}) {
@@ -60,7 +65,44 @@ const billNames = (row) => [
   ...(row.receipts.some((receipt) => !receipt.bill_id) ? ["Deposit"] : []),
 ];
 
+const paidHere = (row, bill) =>
+  row.receipts.some(
+    (receipt) => receipt.bill_id === bill.id && receipt.direction === "in" && !receipt.voided,
+  );
+
+const discountedBills = (row) =>
+  row.bills.filter(
+    (bill) =>
+      bill.discount > 0 && !bill.credit_note && bill.status !== "cancelled" && paidHere(row, bill),
+  );
+
+function discountNames(bills) {
+  const amounts = new Map();
+  for (const { name, amount } of bills.flatMap((bill) => bill.discounts)) {
+    amounts.set(name, (amounts.get(name) ?? 0) + amount);
+  }
+  if (amounts.size < 2) return [...amounts.keys()].join("");
+  return [...amounts].map(([name, amount]) => `${name} (${moneyText(amount)})`).join(", ");
+}
+
+function discountsByRow(rows) {
+  const counted = new Set();
+  const byRow = new Map();
+  for (const row of [...rows].sort((a, b) => a.day.localeCompare(b.day))) {
+    const bills = discountedBills(row);
+    const fresh = bills.filter((bill) => !counted.has(bill.id));
+    fresh.forEach((bill) => counted.add(bill.id));
+    byRow.set(row.key, {
+      names: bills.length && !fresh.length ? COUNTED_EARLIER : discountNames(fresh),
+      amount: fresh.reduce((sum, bill) => sum + bill.discount, 0),
+    });
+  }
+  return byRow;
+}
+
 function addPatients(workbook, { rows, totals }) {
+  const discounts = discountsByRow(rows);
+  const discountTotal = [...discounts.values()].reduce((sum, { amount }) => sum + amount, 0);
   addSheet(
     workbook,
     "Patients",
@@ -69,6 +111,8 @@ function addPatients(workbook, { rows, totals }) {
       text("Patient", 28),
       text("UHID", 14),
       text("Bills", 30),
+      text("Discount code / name", 34),
+      money("Discount"),
       ...MODE_HEADERS.map((header) => money(header)),
       money("Refund"),
       money("Net"),
@@ -81,10 +125,12 @@ function addPatients(workbook, { rows, totals }) {
         row.name ?? NO_PATIENT,
         row.file_no ?? "",
         billNames(row).join(", "),
+        discounts.get(row.key).names,
+        rupees(discounts.get(row.key).amount),
         ...moneyCells(row),
         row.taken_by.join(", "),
       ]),
-      ["Total", "", "", "", ...moneyCells(totals), ""],
+      ["Total", "", "", "", "", rupees(discountTotal), ...moneyCells(totals), ""],
     ],
     { totals: true },
   );
@@ -181,8 +227,10 @@ function addAbout(workbook, data) {
     ["Method", filters.kind ? KIND_LABEL[filters.kind] : "All methods"],
     ["Search", filters.q || "None"],
     ["Patient rows", patients.total],
+    ["Discount", DISCOUNT_NOTE],
   ];
   for (const fact of facts) ws.addRow(fact).getCell(1).font = { bold: true };
+  ws.getColumn(2).alignment = { wrapText: true, vertical: "top", horizontal: "left" };
 }
 
 export async function collectionsWorkbook(
