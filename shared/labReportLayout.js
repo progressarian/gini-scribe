@@ -69,7 +69,7 @@ export const DEFAULT_LAB_REPORT_LAYOUT = {
     showUnit: true,
     showRange: true,
     highlightAbnormal: true,
-    newPagePerPanel: true,
+    newPagePerPanel: false,
     fontSize: 9,
     accentColor: DEFAULT_LAB_ACCENT_COLOR,
   },
@@ -182,3 +182,46 @@ export function normalizeLabReportLayout(raw) {
     footer: normalizePart(defaults.footer, LAB_REPORT_LIMITS.footer, given.footer),
   };
 }
+
+export const labPrintSettings = (layout) => ({
+  fontSize: layout.results.fontSize,
+  letterhead: true,
+  pageNumbers: layout.footer.showPageNumbers,
+  finalBy: false,
+  printedBy: false,
+  sectionLines: false,
+  qr: layout.qr.show,
+  signature: layout.showSignatures,
+  signedBy: layout.showSignatures,
+  newPagePerTest: layout.results.newPagePerPanel,
+});
+
+export const layoutForPrint = (layout, settings) => ({
+  ...layout,
+  results: {
+    ...layout.results,
+    fontSize: settings.fontSize,
+    newPagePerPanel: settings.newPagePerTest,
+  },
+  qr: { ...layout.qr, show: settings.qr },
+  footer: { ...layout.footer, showPageNumbers: settings.pageNumbers },
+  showSignatures: settings.signature || settings.signedBy,
+});
+
+export const LAB_PRINT_COPY_SOURCE = "scribe_lab_print";
+
+export const LAB_PRINT_VALUES = ["all", "approved", "waiting"];
+
+export const normalizeLabPrintSettings = (raw, defaults) => {
+  const given = objectOf(raw);
+  return Object.fromEntries(
+    Object.entries(defaults).map(([key, fallback]) => [
+      key,
+      key === "fontSize"
+        ? clampNumber(given[key], LAB_REPORT_LIMITS.FONT_SIZE, fallback)
+        : typeof given[key] === "boolean"
+          ? given[key]
+          : fallback,
+    ]),
+  );
+};

@@ -1,3 +1,4 @@
+import LoadingRows from "../giniflow/LoadingRows";
 import { useBillingPriceHistory } from "../../queries/hooks/useBillingMaster";
 import { rupees } from "./format";
 import useDialog from "./useDialog";
@@ -38,7 +39,7 @@ export default function PriceHistoryDialog({ item, onClose }) {
             </button>
           </div>
           {isLoading ? (
-            <p className="flow-muted">Loading…</p>
+            <LoadingRows label="Loading the price history…" type="table" rows={3} />
           ) : isError ? (
             <p className="flow-muted">Could not load the price history.</p>
           ) : (

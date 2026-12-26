@@ -259,6 +259,10 @@ export const labReviewLinkSchema = z
     message: "Pick one order to link the tube to",
   });
 
+export const labMachineOrderSchema = z.strictObject({
+  modelIds: z.array(z.number().int().positive()).min(1).max(50),
+});
+
 export const labTestMachinesSchema = z.strictObject({
   modelIds: z.array(z.number().int().positive()).max(10).nullable(),
 });

@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RequireCapability from "./components/RequireCapability";
+import RouteFallback from "./components/RouteFallback";
 import RoleHome, { ConsultantStationGate } from "./components/RoleHome";
 import LoginPage from "./pages/LoginPage";
 import { isChunkLoadError } from "./lib/chunkErrors";
@@ -169,20 +170,6 @@ const FlowConsultantsPage = lazyWithRetry(() => import("./pages/flow/FlowConsult
 const PatientJourneyPage = lazyWithRetry(() => import("./pages/PatientJourneyPage"));
 const ReportLinkPage = lazyWithRetry(() => import("./pages/ReportLinkPage"));
 const FlowAdminPage = lazyWithRetry(() => import("./pages/flow/FlowAdminPage"));
-const RouteFallback = () => (
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      minHeight: "60vh",
-      color: "#6b7d90",
-      fontSize: 14,
-    }}
-  >
-    Loading…
-  </div>
-);
 
 // Patient app settings moved from /settings/app-offers; old bookmarks still work.
 function OldAppSettings() {

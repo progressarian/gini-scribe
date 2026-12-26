@@ -51,7 +51,8 @@ test.describe("CRM progress page", () => {
   test("1. A rep gets the Progress tab and only their own report", async ({ page }) => {
     await loginCrm(page, await crmApi(users.rajesh));
     await gotoReady(page, "/crm/home", () => page.locator(".tabs"));
-    await page.locator(".tabs").getByRole("link", { name: "📈 Progress" }).click();
+    await page.locator(".tabs").hover();
+    await page.locator(".tabs").getByRole("link", { name: "Progress" }).click();
     await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
     await expect(page.getByText(/^Rajesh Sharma · /)).toBeVisible();
     await expect(field(page, "Period")).toHaveText("This month");
@@ -122,7 +123,7 @@ test.describe("CRM progress page", () => {
   test("5. Roles without CRM access get no tab and are sent away", async ({ page }) => {
     await loginAs(page, "reception");
     await gotoReady(page, "/", () => page.locator(".tabs"));
-    await expect(page.locator(".tabs").getByRole("link", { name: "📈 Progress" })).toHaveCount(0);
+    await expect(page.locator(".tabs").getByRole("link", { name: "Progress" })).toHaveCount(0);
     await page.goto("/crm/progress");
     await expect(page.getByRole("heading", { name: "Progress" })).toHaveCount(0);
   });

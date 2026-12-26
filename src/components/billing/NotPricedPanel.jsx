@@ -6,6 +6,7 @@ import {
   useBillingNotPriced,
   useSetBillingItemActive,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import useDebounced from "../../hooks/useDebounced";
 import { toast } from "../../stores/uiStore";
 import Pagination from "../ui/Pagination";
@@ -384,7 +385,12 @@ export default function NotPricedPanel({ onCreate }) {
   const [pageSize, setPageSize] = useState(25);
   const id = useId();
 
-  if (isLoading) return <div className="flow-card fset__cardsub">Loading…</div>;
+  if (isLoading)
+    return (
+      <div className="flow-card">
+        <LoadingRows label="Loading the list…" type="table" rows={6} />
+      </div>
+    );
   if (isError) return <div className="flow-card fset__cardsub">Could not load the list.</div>;
 
   const firstWithWork = LISTS.find((l) => l.rowsOf(data).length) ?? LISTS[0];

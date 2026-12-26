@@ -1,3 +1,4 @@
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import { useLabelSettings } from "../../queries/hooks/useLabLabels";
 import LabelSettingsCard from "../../components/labLabels/LabelSettingsCard";
 import SampleTypesCard from "../../components/labLabels/SampleTypesCard";
@@ -9,6 +10,8 @@ import ModelsCard from "../../components/labAnalyzers/ModelsCard";
 import AnalyzerCodesCard from "../../components/labAnalyzers/AnalyzerCodesCard";
 import TestMachinesCard from "../../components/labAnalyzers/TestMachinesCard";
 import LabReportLayoutCard from "../../components/labReportLayout/LabReportLayoutCard";
+import PrintDefaultsCard from "../../components/labSettings/PrintDefaultsCard";
+import MachineOrderCard from "../../components/labSettings/MachineOrderCard";
 import CoverageCard from "../../components/labAnalyzers/CoverageCard";
 import AnalyzerSetupFrame from "../labAnalyzers/AnalyzerSetupFrame";
 import SectionedSettings from "../../components/settings/SectionedSettings";
@@ -34,7 +37,12 @@ function LabelSetup({ children }) {
       </div>
     );
   }
-  if (isLoading || !settings) return <div className="flow-card fset__cardsub">Loading…</div>;
+  if (isLoading || !settings)
+    return (
+      <div className="flow-card">
+        <LoadingRows label="Loading the lab settings…" type="lines" rows={6} />
+      </div>
+    );
   return children(settings);
 }
 
@@ -68,6 +76,8 @@ export const LAB_SETTINGS_GROUPS = [
     title: "Lab report",
     sections: [
       { key: "report-layout", label: "Report layout", render: () => <LabReportLayoutCard /> },
+      { key: "print-options", label: "Print options", render: () => <PrintDefaultsCard /> },
+      { key: "machine-order", label: "Machine order", render: () => <MachineOrderCard /> },
     ],
   },
   {

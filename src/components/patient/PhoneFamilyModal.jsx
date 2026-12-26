@@ -4,6 +4,7 @@ import {
   useRelinkFamilyMember,
   useUnlinkFamilyMember,
 } from "../../queries/hooks/usePatientAppUnlinks";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import TextArea from "../ui/TextArea.jsx";
 
 const when = (iso) =>
@@ -68,7 +69,7 @@ export default function PhoneFamilyModal({ patient, onClose }) {
           {family.data?.phone || patient?.phone || "No phone on file"} · MyHealth Genie app account
         </p>
 
-        {family.isLoading && <p style={muted}>Loading…</p>}
+        {family.isLoading && <LoadingRows label="Loading family profiles…" type="list" rows={3} />}
         {!family.isLoading && !members.length && (
           <p style={muted}>No app profiles share this phone.</p>
         )}

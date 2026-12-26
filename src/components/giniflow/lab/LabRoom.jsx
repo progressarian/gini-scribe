@@ -59,12 +59,13 @@ import LabViewTabs from "./LabViewTabs";
 import LabStageTiles from "./LabStageTiles";
 import LabSection, { LabEmpty, LabGroup, TestStatusToggle } from "./LabSection";
 import LabAttachmentsDialog from "./LabAttachmentsDialog";
+import SavedReports from "./SavedReports";
 import LabReportFiles from "./LabReportFiles";
 import LabNumber from "./LabNumber";
 import LabRouteDialog from "./LabRouteDialog";
 import LabStepTrack from "./LabStepTrack";
 import ReportDropZone from "./ReportDropZone";
-import { ResultProgressPanel, dueText, resultsStillDue } from "./ResultProgress";
+import { ResultSummary, dueText, resultsStillDue } from "./ResultProgress";
 import {
   AwaitingCard,
   BreakButton,
@@ -84,6 +85,7 @@ import {
   STAGE_ICONS,
   actionIcon,
   clock,
+  countOf,
   plainLabel,
   shortDate,
   stationPill,
@@ -393,9 +395,9 @@ function LabDetailPane({
   onCancelStart,
   onUpload,
   onFinish,
-  onReviewValues,
   finishing,
   onResultsSaved,
+  onResultsApproved,
   onResultsFailed,
   onCancelTest,
   onCancelAll,
@@ -414,6 +416,7 @@ function LabDetailPane({
   const atTheBench = room !== "collection";
   const paneRef = useRef(null);
   const unsaved = useUnsavedResults(onClose, order);
+  const [dock, setDock] = useState(null);
   useDismiss(!!order, unsaved.requestClose, paneRef, { holdFocus: true });
   if (!order) return null;
 
@@ -493,6 +496,10 @@ function LabDetailPane({
               </div>
             )}
 
+            {order.savedCopyCount > 0 && (
+              <SavedReports target={orderLabTarget(order)} onView={onViewReport} />
+            )}
+
             {canUpload && !(order.reportUrl && canManageReport) && (
               <div className="dp-sec">
                 <div className="dp-sec-title">Upload report — triggers MO notification</div>
@@ -508,21 +515,7 @@ function LabDetailPane({
               </div>
             )}
 
-            {order.resultProgress && (
-              <div className="dp-sec">
-                <div className="dp-sec-title">Results so far</div>
-                <ResultProgressPanel
-                  progress={order.resultProgress}
-                  patient={order}
-                  unsaved={unsaved.byForm[order.orderId]}
-                  busy={finishing}
-                  onReview={onReviewValues}
-                  onFinish={
-                    canEnterResults ? (done) => onFinish({ orderId: order.orderId }, done) : null
-                  }
-                />
-              </div>
-            )}
+            {!canEnterResults && <ResultSummary progress={order.resultProgress} />}
 
             {order.visitId && <LabSiteControl visitId={order.visitId} />}
             {order.visitId && order.homeCollection && onBill ? (
@@ -554,7 +547,7 @@ function LabDetailPane({
                 </button>
                 <LabFileActions
                   target={orderLabTarget(order)}
-                  count={order.reportCount}
+                  count={(order.reportCount || 0) + (order.savedCopyCount || 0)}
                   canAttach={atLeast(order.sampleStatus, "collected")}
                   onReports={onReports}
                   onSwitch={onSwitchLab}
@@ -716,7 +709,7 @@ function LabDetailPane({
                 docs/gini-flow/32-LAB-TYPED-RESULTS-PLAN.md */}
             {canEnterResults && (
               <div className="dp-sec">
-                <div className="dp-sec-title">Enter results — values the doctor can trend</div>
+                <div className="dp-sec-title">Enter results</div>
                 <LabResultsForm
                   // Keyed on the order: the detail pane is reused when the
                   // technician clicks straight from one patient's card to the
@@ -724,9 +717,15 @@ function LabDetailPane({
                   // typed values and would save them onto the second's record.
                   key={order.orderId}
                   orderId={order.orderId}
+                  dock={dock}
                   patient={order}
+                  progress={order.resultProgress}
+                  finishing={finishing}
+                  onFinish={(done) => onFinish({ orderId: order.orderId }, done)}
                   onUnsaved={unsaved.onUnsaved}
                   onSaved={(r) => onResultsSaved?.(order, r)}
+                  onApproved={(r) => onResultsApproved?.(order, r)}
+                  onToast={onToast}
                   onFailed={(e) => onResultsFailed?.(e)}
                 />
               </div>
@@ -735,6 +734,7 @@ function LabDetailPane({
             {unsaved.leaveDialog}
           </div>
         </div>
+        <div className="lr-dock" ref={setDock} />
       </div>
     </div>
   );
@@ -746,10 +746,10 @@ function HealthrayCasePane({
   onAction,
   onUploadCase,
   onFinish,
-  onReviewValues,
   finishing,
   onViewReport,
   onResultsSaved,
+  onResultsApproved,
   onResultsFailed,
   canFileReport,
   onCancelCase,
@@ -777,6 +777,8 @@ function HealthrayCasePane({
   const atTheBench = room !== "collection";
   const paneRef = useRef(null);
   const [undoing, setUndoing] = useState(null);
+  const [dock, setDock] = useState(null);
+  const dockOne = row?.caseList.filter((c) => c.canEnterValues).length === 1;
   const unsaved = useUnsavedResults(onClose, row);
   useDismiss(!!row, unsaved.requestClose, paneRef, { holdFocus: true });
   if (!row) return null;
@@ -871,21 +873,8 @@ function HealthrayCasePane({
                       )}
                     </CaseSection>
                   )}
-                  {c.resultProgress && (
-                    <CaseSection id={`case-${c.caseNo}-so-far`} title="Results so far">
-                      <ResultProgressPanel
-                        progress={c.resultProgress}
-                        patient={row}
-                        unsaved={unsaved.byForm[c.caseNo]}
-                        busy={finishing}
-                        onReview={onReviewValues}
-                        onFinish={
-                          atTheBench && c.canEnterValues && canFileReport
-                            ? (done) => onFinish({ caseNo: c.caseNo }, done)
-                            : null
-                        }
-                      />
-                    </CaseSection>
+                  {!(atTheBench && c.canEnterValues) && (
+                    <ResultSummary progress={c.resultProgress} />
                   )}
                   <CaseSection id={`case-${c.caseNo}-tests`} title="Tests">
                     {c.tests.map((t) => (
@@ -1068,7 +1057,7 @@ function HealthrayCasePane({
                     <div className="hr-acts">
                       <LabFileActions
                         target={caseLabTarget(c, row, date)}
-                        count={c.reportCount}
+                        count={(c.reportCount || 0) + (c.savedCopyCount || 0)}
                         canAttach={c.collected && !!row.patientId}
                         onReports={onReports}
                         onSwitch={onSwitchLab}
@@ -1169,9 +1158,17 @@ function HealthrayCasePane({
                         // typed values onto the second's record.
                         key={c.caseNo}
                         caseNo={c.caseNo}
+                        dock={dockOne ? dock : null}
                         patient={row}
+                        progress={c.resultProgress}
+                        finishing={finishing}
+                        onFinish={
+                          canFileReport ? (done) => onFinish({ caseNo: c.caseNo }, done) : null
+                        }
                         onUnsaved={unsaved.onUnsaved}
                         onSaved={(r) => onResultsSaved?.(row, r)}
+                        onApproved={(r) => onResultsApproved?.(row, r)}
+                        onToast={onToast}
                         onFailed={(e) => onResultsFailed?.(e)}
                       />
                     </CaseSection>
@@ -1255,6 +1252,7 @@ function HealthrayCasePane({
             {unsaved.leaveDialog}
           </div>
         </div>
+        <div className="lr-dock" ref={setDock} />
       </div>
     </div>
   );
@@ -1622,15 +1620,18 @@ export default function LabRoom({ room = null }) {
 
   const onResultsSaved = (order, r) =>
     showToast(
-      // A value the lab already has from another source is not saved, and a
-      // toast that counted it would send the technician away believing a number
-      // is on the record that is not.
-      r.skipped?.length
-        ? `${r.saved} saved · ${r.skipped.join(", ")} already reported today from another source — not overwritten`
-        : r.waitingFor?.length
-          ? `${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — still waiting for ${r.waitingFor.join(", ")}`
-          : `${r.saved} result${r.saved === 1 ? "" : "s"} saved for ${order.name} — the doctor sees them as labs now`,
+      `${countOf(r.saved, "value")} saved in the lab for ${order.name} — not shown to the doctor until approved`,
     );
+
+  const onResultsApproved = (order, r) => {
+    const outcome = r.reportError
+      ? "values approved, but the report was not issued"
+      : r.issued
+        ? "approved, and the report is issued"
+        : "approved — the doctor sees the values now";
+    const waiting = r.waitingFor?.length ? `. Still waiting for ${r.waitingFor.join(", ")}` : "";
+    showToast(`${order.name}: ${outcome}${waiting}`);
+  };
 
   const onResultsFailed = (e) =>
     showToast(e?.response?.data?.error || "Could not save those results — nothing was written");
@@ -1860,14 +1861,6 @@ export default function LabRoom({ room = null }) {
     const { progress, name } = caseOf(caseNo);
     return askIfDue(progress, { kind: "advance", name }, run);
   };
-
-  const reviewValues = canReviewAnalyzers
-    ? () => {
-        closePane();
-        closeCasePane();
-        setView("analyzer");
-      }
-    : null;
 
   const roomIcons = ROOM_ICONS[inRoom] || ROOM_ICONS.all;
   const waiting = isLoading || isPlaceholderData;
@@ -2276,13 +2269,13 @@ export default function LabRoom({ room = null }) {
         room={inRoom}
         onViewReport={setViewingDoc}
         onResultsSaved={onResultsSaved}
+        onResultsApproved={onResultsApproved}
         onResultsFailed={onResultsFailed}
         row={openCaseRow}
         onClose={closeCasePane}
         onAction={onCaseAction}
         onUploadCase={onUploadCase}
         onFinish={onFinish}
-        onReviewValues={reviewValues}
         finishing={finishWithoutRest.isPending}
         canFileReport={canFileReport}
         onCancelCase={onCancelCase}
@@ -2312,9 +2305,9 @@ export default function LabRoom({ room = null }) {
         onCancelStart={onCancelStart}
         onUpload={onUpload}
         onFinish={onFinish}
-        onReviewValues={reviewValues}
         finishing={finishWithoutRest.isPending}
         onResultsSaved={onResultsSaved}
+        onResultsApproved={onResultsApproved}
         onResultsFailed={onResultsFailed}
         onCancelTest={onCancelTest}
         onCancelAll={onCancelAll}

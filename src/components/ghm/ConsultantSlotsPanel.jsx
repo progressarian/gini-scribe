@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, PanelLeft, PanelRight, X } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { availabilityQuery, SLOT_REASON } from "../../lib/slotAvailability";
@@ -305,7 +306,7 @@ export default function ConsultantSlotsPanel({ doctors, defaultDoctor, defaultDa
           {!doctor ? (
             <p className="cslots__empty">Choose a consultant to see their slots for the day.</p>
           ) : day.isLoading ? (
-            <p className="cslots__empty">Loading…</p>
+            <LoadingRows label="Loading the slots…" type="table" rows={6} />
           ) : day.isError ? (
             <p className="cslots__empty" role="alert">
               Could not load the slots. Try again.{" "}

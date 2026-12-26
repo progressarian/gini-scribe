@@ -1,7 +1,8 @@
 import express from "express";
 import { requireCapability } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
-import { labReportLayoutSchema } from "../schemas/index.js";
+import { labPrintSettingsSchema, labReportLayoutSchema } from "../schemas/index.js";
+import { getPrintDefaults, savePrintDefaults } from "../services/lab/labPrintDefaults.js";
 import { labReportPreviewPdf } from "../services/lab/labReportPreview.js";
 import {
   LAB_REPORT_IMAGES,
@@ -42,6 +43,19 @@ router.delete(
   BASE,
   gate,
   run("Reset lab report layout", (req) => resetLabReportLayout(actor(req))),
+);
+
+router.get(
+  `${BASE}/print-defaults`,
+  gate,
+  run("Lab print defaults", () => getPrintDefaults()),
+);
+
+router.put(
+  `${BASE}/print-defaults`,
+  gate,
+  validate(labPrintSettingsSchema),
+  run("Save lab print defaults", (req) => savePrintDefaults(req.body, actor(req))),
 );
 
 router.post(`${BASE}/preview.pdf`, gate, validate(labReportLayoutSchema), async (req, res) => {

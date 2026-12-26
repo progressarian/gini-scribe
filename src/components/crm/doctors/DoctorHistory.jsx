@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../../giniflow/LoadingRows";
 import api from "../../../services/api.js";
 import { errorText } from "../import/importText.js";
 
@@ -45,7 +46,9 @@ export default function DoctorHistory({ doctorId, refreshKey }) {
           </button>
         </p>
       )}
-      {!err && entries === null && <p className="rep__hint">Loading…</p>}
+      {!err && entries === null && (
+        <LoadingRows label="Loading the changes…" type="lines" rows={4} />
+      )}
       {entries?.length === 0 && <p className="rep__hint">No changes recorded yet.</p>}
       {entries?.length > 0 && (
         <ol className="dfm__changes">

@@ -1,4 +1,5 @@
 import { FileBadge, Printer } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
@@ -82,7 +83,7 @@ export default function CertificateSection({ visitId, patientId, onToast, onUnsa
         <span className="cs-sub">printed on the letterhead · sign and stamp by hand</span>
       </div>
 
-      {isLoading && <div className="cn-empty">Loading certificates…</div>}
+      {isLoading && <LoadingRows label="Loading certificates…" type="lines" rows={2} />}
       {isError && (
         <div className="cn-empty" role="alert">
           {error?.response?.data?.error || "Certificates could not be loaded."}{" "}

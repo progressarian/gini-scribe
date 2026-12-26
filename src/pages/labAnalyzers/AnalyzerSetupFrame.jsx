@@ -1,3 +1,4 @@
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import { useAnalyzerSetup } from "../../queries/hooks/useLabAnalyzers";
 import "../../styles/flow.css";
 import "../flow/FlowSettings.css";
@@ -21,7 +22,9 @@ export default function AnalyzerSetupFrame({ children }) {
           </button>
         </div>
       ) : isLoading || !data ? (
-        <div className="flow-card fset__cardsub">Loading…</div>
+        <div className="flow-card">
+          <LoadingRows label="Loading the machines…" type="table" rows={6} />
+        </div>
       ) : (
         <div className="lan-stack">{children(data)}</div>
       )}

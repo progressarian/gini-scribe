@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  ChevronRight,
+  CircleAlert,
+  Info,
+  TriangleAlert,
+} from "lucide-react";
+import LoadingRows from "./giniflow/LoadingRows";
 import AnchoredPopover from "./ui/AnchoredPopover";
 import { useMarkNotificationsRead, useNotifications } from "../queries/hooks/useNotifications";
 import "./NotificationBell.css";
 
-const SEVERITY_LABEL = { critical: "Urgent", warning: "Attention", info: "Info" };
+const SEVERITY = {
+  critical: { label: "Urgent", icon: TriangleAlert },
+  warning: { label: "Attention", icon: CircleAlert },
+  info: { label: "Info", icon: Info },
+};
 
 const ago = (value) => {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
@@ -72,17 +85,19 @@ export default function NotificationBell() {
         ) : null}
       </button>
       {open ? (
-        <AnchoredPopover anchorRef={buttonRef} popoverRef={panelRef} align="right" width={360}>
+        <AnchoredPopover anchorRef={buttonRef} popoverRef={panelRef} align="right" width={400}>
           <div className="notif-panel" role="dialog" aria-label="Notifications">
             <div className="notif-panel__head">
               <h2 className="notif-panel__title">Notifications</h2>
+              {unread ? <span className="notif-panel__count">{unread} new</span> : null}
               <button
                 type="button"
                 className="notif-panel__all"
                 disabled={!unread || markRead.isPending}
                 onClick={() => markRead.mutate({ all: true })}
               >
-                Mark all read
+                <CheckCheck size={14} aria-hidden="true" />
+                {markRead.isPending ? "Marking…" : "Mark all read"}
               </button>
             </div>
             {query.isError ? (
@@ -93,32 +108,42 @@ export default function NotificationBell() {
                 </button>
               </p>
             ) : query.isLoading ? (
-              <p className="notif-panel__empty" role="status">
-                Loading…
-              </p>
+              <LoadingRows label="Loading notifications…" type="list" rows={4} />
             ) : !rows.length ? (
-              <p className="notif-panel__empty">Nothing needs your attention.</p>
+              <div className="notif-panel__empty">
+                <BellOff size={22} aria-hidden="true" />
+                <p>Nothing needs your attention.</p>
+              </div>
             ) : (
               <ul className="notif-panel__list">
-                {rows.map((n) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      className={`notif-item notif-item--${n.severity}${n.read ? "" : " is-unread"}`}
-                      onClick={() => openItem(n)}
-                    >
-                      <span className="notif-item__meta">
-                        <span className={`notif-item__sev notif-item__sev--${n.severity}`}>
-                          {SEVERITY_LABEL[n.severity]}
+                {rows.map((n) => {
+                  const { label, icon: Icon } = SEVERITY[n.severity] ?? SEVERITY.info;
+                  return (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        className={`notif-item notif-item--${n.severity}${n.read ? "" : " is-unread"}`}
+                        onClick={() => openItem(n)}
+                      >
+                        <span className="notif-item__icon">
+                          <Icon size={18} aria-hidden="true" />
                         </span>
-                        <span>{ago(n.updated_at)}</span>
-                        {n.read ? null : <span className="notif-item__new">New</span>}
-                      </span>
-                      <span className="notif-item__title">{n.title}</span>
-                      {n.body ? <span className="notif-item__body">{n.body}</span> : null}
-                    </button>
-                  </li>
-                ))}
+                        <span className="notif-item__main">
+                          <span className="notif-item__meta">
+                            <span className="notif-item__sev">{label}</span>
+                            <span>{ago(n.updated_at)}</span>
+                            {n.read ? null : <span className="notif-item__new">New</span>}
+                          </span>
+                          <span className="notif-item__title">{n.title}</span>
+                          {n.body ? <span className="notif-item__body">{n.body}</span> : null}
+                        </span>
+                        {n.link ? (
+                          <ChevronRight size={16} className="notif-item__go" aria-hidden="true" />
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

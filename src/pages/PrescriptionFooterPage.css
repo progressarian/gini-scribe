@@ -59,10 +59,6 @@
     max-width: 560px;
   }
 }
-.rxf__loading {
-  font-size: 13px;
-  color: #6b7d90;
-}
 .rxf__part {
   display: flex;
   flex-direction: column;

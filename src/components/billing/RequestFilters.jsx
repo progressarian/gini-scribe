@@ -66,6 +66,7 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
       >
         <Choice
           label="Status"
+          listClassName="doc-dd-soft"
           value={statusShown}
           onChange={(next) => change({ status: next })}
           options={statuses.map(([key, label]) => ({ value: key, label }))}
@@ -73,6 +74,7 @@ export default function RequestFilters({ filters, statuses, kinds, searchPlaceho
         {kinds ? (
           <Choice
             label="Kind"
+            listClassName="doc-dd-soft"
             value={value.kind}
             onChange={(kind) => change({ kind })}
             options={kinds.map(([key, label]) => ({ value: key, label }))}

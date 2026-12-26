@@ -225,7 +225,7 @@ function BlockHistory({ id, patientId }) {
         Block history
       </h3>
       {isPending ? (
-        <p role="status">Loading history…</p>
+        <LoadingRows label="Loading history…" type="lines" rows={3} />
       ) : isError ? (
         <p role="alert">
           Unable to load the history.{" "}

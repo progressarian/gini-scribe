@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Archive, ArchiveRestore, Droplet, HeartPulse } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import api from "../services/api.js";
 import { toast } from "../stores/uiStore.js";
 import useAuthStore from "../stores/authStore";
@@ -389,7 +390,7 @@ export default function TestCatalogPage() {
         </div>
 
         {isLoading ? (
-          <div className="tcat__empty">Loading the catalogue…</div>
+          <LoadingRows label="Loading the catalogue…" type="table" rows={10} />
         ) : isError ? (
           <div className="tcat__empty" role="alert">
             Unable to load the test catalogue.{" "}

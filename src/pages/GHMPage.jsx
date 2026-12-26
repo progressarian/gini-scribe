@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import AppDateFlag from "../components/requests/AppDateFlag";
 import { setFromApp, useAppDateRequests } from "../queries/hooks/useDateRequests";
 import {
@@ -2120,7 +2121,7 @@ function CallHistoryPanel({ row, ccAgents, colSpan, details, actions, lockTitle 
           )}
 
           {history === null ? (
-            <div className="hist-loading">Loading history…</div>
+            <LoadingRows label="Loading history…" type="list" rows={3} />
           ) : history.length === 0 ? (
             <div className="hist-empty">No calls logged yet. Add the first attempt below.</div>
           ) : (
@@ -2587,10 +2588,7 @@ function ReassignNeededView({ search }) {
       )}
 
       {loading ? (
-        <div className="ghm__loading">
-          <div className="spinner" />
-          Loading…
-        </div>
+        <LoadingRows label="Loading the patients who need reassigning…" type="table" rows={6} />
       ) : conflictsQuery.isError ? (
         <div className="ghm__empty" role="alert">
           <div className="ghm__empty-title">Could not load the patients who need reassigning.</div>
@@ -3991,10 +3989,11 @@ export default function GHMPage() {
 
             {/* ── Loading ── */}
             {coldLoading && (
-              <div className="ghm__loading">
-                <div className="spinner" />
-                {searching ? "Searching…" : "Loading…"}
-              </div>
+              <LoadingRows
+                label={searching ? "Searching patients…" : "Loading patients…"}
+                type="table"
+                rows={10}
+              />
             )}
 
             {/* ── Empty ── */}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import SearchBox from "../ui/SearchBox";
 import InfoTip from "../ui/InfoTip.jsx";
 import { toast } from "../../stores/uiStore";
@@ -123,7 +124,7 @@ export default function LinkMatrix({
         </label>
       </div>
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the links…" type="table" rows={6} />
       ) : isError ? (
         <div className="fset__cardsub">
           Could not load the {noun}s.{" "}

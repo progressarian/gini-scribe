@@ -6,6 +6,7 @@ import {
   useBillingImportTemplate,
   useCreateBillingImportSession,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import ImportSession from "../../components/billing/ImportSession";
 import InfoTip from "../../components/ui/InfoTip.jsx";
@@ -45,7 +46,7 @@ function History() {
       {isError ? (
         <div className="fset__cardsub">Could not load the import history.</div>
       ) : isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the import history…" type="table" rows={4} />
       ) : !imports.length ? (
         <div className="fset__cardsub">No file has been imported yet.</div>
       ) : (

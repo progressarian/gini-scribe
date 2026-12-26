@@ -11,6 +11,7 @@ import {
 } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "./labReportData.js";
 import { renderLabReportPdf } from "./labReportLayout.js";
+import { sortByMachine } from "./labMachineOrder.js";
 import { labReportDesign } from "./labReportSettings.js";
 
 const TITLE_MAX = 200;
@@ -41,6 +42,9 @@ async function latestReport(target, db) {
 
 const isCurrent = (report, fingerprint) =>
   !!report?.document_id && !report.qr_stopped && report.fingerprint === fingerprint;
+
+export const liveQrOf = async (target, db = pool) =>
+  (await latestReport(target, db))?.qr_token ?? null;
 
 export async function currentIssuedReport(target, fingerprint, db = pool) {
   const report = await latestReport(target, db);
@@ -103,14 +107,14 @@ async function saveDocument(client, { data, documentId, title, file }) {
   return rows[0].id;
 }
 
-const audit = (client, { actorId, action, reportId, details }) =>
+export const auditLabReport = (client, { actorId, action, reportId, details }) =>
   client.query(
     `INSERT INTO audit_log (doctor_id, action, entity_type, entity_id, details)
      VALUES ($1, $2, 'lab_report', $3, $4::jsonb)`,
     [actorId, action, reportId, JSON.stringify(details)],
   );
 
-async function lockedTransaction(target, db, work) {
+export async function lockedTransaction(target, db, work) {
   const { column, ref } = sourceOf(target);
   const client = await db.connect();
   try {
@@ -167,6 +171,7 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
   const pdf = await renderLabReportPdf({
     ...snapshot,
     ...design,
+    sections: await sortByMachine(snapshot.sections, (section) => section.groupName, db),
     qrUrl: token && reportLinkUrl(token),
     signed: true,
   });
@@ -218,7 +223,7 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
         client,
       );
     }
-    await audit(client, {
+    await auditLabReport(client, {
       actorId,
       action: "verify_lab_report",
       reportId: rows[0].id,
@@ -236,7 +241,7 @@ export async function stopLabReportQr(target, { reason, actorId = null }, db = p
     const report = await latestReport(target, client);
     if (!report?.qr_token) throw bad("This report has no working QR");
     await revokeQr(report.document_id, client);
-    await audit(client, {
+    await auditLabReport(client, {
       actorId,
       action: "stop_lab_report_qr",
       reportId: report.id,
@@ -244,4 +249,20 @@ export async function stopLabReportQr(target, { reason, actorId = null }, db = p
     });
   });
   return labReportState(target, db);
+}
+
+export async function renewLabReportQr(target, { reason, actorId = null }, db = pool) {
+  const [data, { layout }] = await Promise.all([reportDataFor(target, db), labReportDesign(db)]);
+  await assertIssuable(target, data, db);
+  if (!layout.qr.show) throw bad("Turn on the QR in Lab settings, Report layout, first");
+  await stopLabReportQr(target, { reason, actorId }, db);
+  try {
+    return await issueLabReport(target, { fingerprint: data.fingerprint, actorId }, db);
+  } catch (e) {
+    console.error("Lab report QR renewal failed after the old QR was stopped:", e.message);
+    throw bad(
+      "The old QR is stopped, but the new one could not be made. Close this and press Issue report",
+      502,
+    );
+  }
 }

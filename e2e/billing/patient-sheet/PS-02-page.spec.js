@@ -24,12 +24,9 @@ test.describe.serial("PS-02 OPD master sheet page", () => {
     await expect(table(page).locator("tbody tr")).toHaveCount(3);
     await expect(table(page).locator("tfoot")).toContainText("Grand Total");
     await expect(table(page).locator("tfoot")).toContainText("3 patient visits");
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name: /Billing/ })
-      .click();
-    await expect(page.getByRole("menuitem", { name: /OPD master sheet/ })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await page.locator(".tabs").hover();
+    await expect(page.getByRole("link", { name: /OPD master sheet/ })).toBeVisible();
+    await page.mouse.move(900, 400);
     await page.screenshot({ path: info.outputPath("sheet.png") });
     const region = page.getByRole("region", { name: "OPD master sheet table" });
     await region.evaluate((el) => el.scrollTo({ left: 1500 }));
@@ -109,6 +106,6 @@ test.describe.serial("PS-02 OPD master sheet page", () => {
     await gotoReady(page, "/billing/patient-sheet", () => page.locator(".tabs"));
     await expect(page).not.toHaveURL(/patient-sheet/);
     await expect(table(page)).toHaveCount(0);
-    await expect(page.getByRole("menuitem", { name: /OPD master sheet/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /OPD master sheet/ })).toHaveCount(0);
   });
 });

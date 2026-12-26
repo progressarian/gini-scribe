@@ -3,6 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import Ico from "./Ico";
 import LiveBadge from "./LiveBadge";
 import InfoTip from "../ui/InfoTip";
+import { usePageChrome } from "../header/pageChrome";
+import useTightBar from "../../hooks/useTightBar";
 import "./StationBar.css";
 
 export default function StationBar({
@@ -16,9 +18,12 @@ export default function StationBar({
   showStations = true,
   children,
 }) {
+  const chrome = usePageChrome();
+  const barRef = useTightBar();
   return (
-    <header className="station-bar">
+    <header className="station-bar" ref={barRef}>
       <div className="station-bar-id">
+        {chrome?.menu}
         <span className="station-bar-icon">{icon}</span>
         <div className="station-bar-text">
           <h1 className="station-bar-title">{title}</h1>
@@ -36,6 +41,7 @@ export default function StationBar({
           </Link>
         )}
       </div>
+      {chrome?.actions}
     </header>
   );
 }

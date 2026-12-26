@@ -11,6 +11,7 @@ import {
   labAnalyzerModelSaveSchema,
   labAnalyzerSaveSchema,
   labBridgeSaveSchema,
+  labMachineOrderSchema,
   labTestMachinesSchema,
 } from "../schemas/labBridge.js";
 import {
@@ -50,6 +51,7 @@ import {
   startImport,
   updateCode,
 } from "../services/labBridge/admin/codes.js";
+import { getMachineOrder, saveMachineOrder } from "../services/lab/labMachineOrder.js";
 import { listTestMachines, setTestMachines } from "../services/labBridge/machines.js";
 import { parseCodesCsv } from "../services/labBridge/admin/codesCsv.js";
 import { httpError } from "../services/billing/transaction.js";
@@ -89,6 +91,18 @@ router.get(
     ]);
     return { bridges, models, analyzers, drivers };
   }),
+);
+
+router.get(
+  `${BASE}/machine-order`,
+  gate,
+  route("Lab machine order", () => getMachineOrder()),
+);
+router.put(
+  `${BASE}/machine-order`,
+  gate,
+  validate(labMachineOrderSchema),
+  route("Save lab machine order", (req) => saveMachineOrder(req.body.modelIds, actor(req))),
 );
 
 router.post(

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
 import Checkbox from "../ui/Checkbox.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
@@ -57,7 +58,7 @@ export default function MachineSettings({ step, onClose }) {
     }
   };
 
-  if (isLoading) return <div className="fset__hint">Loading machine options…</div>;
+  if (isLoading) return <LoadingRows label="Loading machine options…" type="lines" rows={4} />;
 
   return (
     <form

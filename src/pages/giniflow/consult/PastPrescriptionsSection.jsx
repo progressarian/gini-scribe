@@ -1,4 +1,5 @@
 import { Eye, History, Printer } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ export default function PastPrescriptionsSection({ visitId, patientName, onToast
         {data && <span className="cs-sub">{list.length} before this visit</span>}
       </div>
 
-      {isLoading && <p className="cn-empty">Loading previous prescriptions…</p>}
+      {isLoading && <LoadingRows label="Loading previous prescriptions…" type="list" rows={3} />}
       {isError && (
         <p className="cn-empty" role="alert">
           Previous prescriptions could not be loaded.{" "}

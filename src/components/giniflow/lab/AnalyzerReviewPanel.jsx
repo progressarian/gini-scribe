@@ -619,6 +619,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
     const skipped = [];
     let verified = 0;
     let completed = 0;
+    const oldReports = [];
     for (const [index, group] of groups.entries()) {
       setProgress(index + 1);
       try {
@@ -629,6 +630,7 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
         verified += out.verified;
         completed += out.completed?.length ? 1 : 0;
         skipped.push(...out.skipped);
+        if (out.reportError) oldReports.push(group.tube.patient.name);
       } catch (err) {
         failed.push({ group, why: errorOf(err, "That did not go through. Try again.") });
       }
@@ -639,12 +641,17 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
       const finished = completed
         ? " Every test on the order has a result — report marked complete."
         : " Other tests on the order are still waiting for results.";
+      const stale = oldReports.length
+        ? ` The QR still shows the old report for ${oldReports.join(", ")} — open the order and use QR options to update it.`
+        : "";
       onToast?.(
-        skipped.length
-          ? `${verified} verified. ${skipped.length} not saved: ${skipped[0].reason}`
-          : groups.length === 1
-            ? `${plural(verified, "result")} verified for ${first.tube.patient.name}.${finished}`
-            : `${plural(verified, "result")} verified on ${plural(groups.length - failed.length, "tube")}. ${plural(completed, "report")} complete.`,
+        `${
+          skipped.length
+            ? `${verified} verified. ${skipped.length} not saved: ${skipped[0].reason}`
+            : groups.length === 1
+              ? `${plural(verified, "result")} verified for ${first.tube.patient.name}.${finished}`
+              : `${plural(verified, "result")} verified on ${plural(groups.length - failed.length, "tube")}. ${plural(completed, "report")} complete.`
+        }${stale}`,
       );
     }
     if (!failed.length) return true;

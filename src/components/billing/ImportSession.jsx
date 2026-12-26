@@ -7,6 +7,7 @@ import {
   useCommitBillingImportSession,
   useDecideBillingImportRows,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import useAuthStore from "../../stores/authStore";
 import { toast } from "../../stores/uiStore";
 import useDebounced from "../../hooks/useDebounced";
@@ -218,9 +219,7 @@ export default function ImportSession({ id, filters, setFilters, onClose, onUplo
   if (!session) {
     return (
       <section className="flow-card" aria-label="Import">
-        <p className="fset__cardsub" role="status">
-          Loading the import…
-        </p>
+        <LoadingRows label="Loading the import…" type="table" rows={5} />
       </section>
     );
   }
@@ -541,7 +540,7 @@ export default function ImportSession({ id, filters, setFilters, onClose, onUplo
           ) : null}
         </div>
       ) : !data ? (
-        <p className="fset__cardsub">Loading rows…</p>
+        <LoadingRows label="Loading rows…" type="table" rows={5} />
       ) : data.rows.length ? (
         <>
           <ImportRows

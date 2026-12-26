@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { apiAs } from "../helpers/auth.mjs";
+import { approveTyped } from "../helpers/labResults.mjs";
 import { buildCatalogTest, unique } from "../helpers/builders.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
@@ -69,13 +70,12 @@ test.describe.serial("G172 an order closes only when every test on it is done", 
     const { orderId } = await order(visit, labTests);
     await moveTo(orderId, "processing");
 
-    const first = await save("lab_admin", orderId, labTests[0]);
-    expect(first.status(), await first.text()).toBe(200);
-    expect((await first.json()).waitingFor).toEqual([labTests[1]]);
+    const approve = (testName) => approveTyped(orderId, [{ testName, value: "5" }]);
+    saved.push(orderId);
+    expect((await approve(labTests[0])).waitingFor).toEqual([labTests[1]]);
     expect(await statusOf(orderId)).toBe("processing");
 
-    const second = await save("lab_admin", orderId, labTests[1]);
-    expect((await second.json()).waitingFor).toEqual([]);
+    expect((await approve(labTests[1])).waitingFor).toEqual([]);
     expect(await statusOf(orderId)).toBe("uploaded");
   });
 

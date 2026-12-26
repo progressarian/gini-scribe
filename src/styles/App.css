@@ -39,7 +39,9 @@
      standard app-shell chrome bar. Inner horizontal padding re-aligns the
      header content with the page content below. */
   margin: calc(-1 * var(--pad-y)) calc(-1 * var(--pad-x)) 4px;
-  padding: 5px var(--gutter-x);
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 6px 14px;
   background: #ffffff;
   border-bottom: 1px solid #e8edf3;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
@@ -48,14 +50,6 @@
   /* The full-bleed pages make .app a 100vh flex column, where the bar is a
      flex item and would otherwise be squashed by a tall page below it. */
   flex-shrink: 0;
-}
-
-.header__brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  flex-shrink: 1;
 }
 
 .header__logo {
@@ -74,22 +68,25 @@
 }
 
 .header__title {
-  font-size: 14px;
-  font-weight: 800;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #0f172a;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
 }
 
-.header__doctor {
-  font-size: 10px;
-  color: #64748b;
-  font-weight: 500;
-  margin-top: 0;
-}
-
-.header__spacer {
-  flex: 1;
+.header__icon {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--gini);
 }
 
 .header__draft {
@@ -108,102 +105,6 @@
 
 .header__save-status--pending {
   color: #f59e0b;
-}
-
-.header__actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-  overflow-x: auto;
-  max-width: 100%;
-  scrollbar-width: none;
-}
-.header__actions::-webkit-scrollbar {
-  display: none;
-}
-.header__actions > * {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-/* Shared base for all header action buttons — keeps them the same height,
-   radius, and typography so the cluster reads as one consistent control group. */
-.header__find-btn,
-.header__save-btn,
-.header__new-btn,
-.header__logout-btn {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease,
-    background 0.12s ease,
-    border-color 0.12s ease;
-}
-.header__find-btn:active,
-.header__save-btn:active,
-.header__new-btn:active,
-.header__logout-btn:active {
-  transform: translateY(1px);
-}
-
-.header__find-btn {
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-}
-.header__find-btn--active {
-  background: #0f172a;
-  color: white;
-  border-color: #0f172a;
-}
-.header__find-btn--inactive {
-  background: #f1f5f9;
-  color: #1e293b;
-}
-.header__find-btn--inactive:hover {
-  background: #e2e8f0;
-  border-color: #94a3b8;
-}
-
-.header__save-btn {
-  background: #2563eb;
-  color: white;
-  border: 1px solid transparent;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
-}
-.header__save-btn:hover {
-  background: #1d4ed8;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
-}
-
-.header__new-btn {
-  background: #059669;
-  color: white;
-  border: 1px solid transparent;
-  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
-}
-.header__new-btn:hover {
-  background: #047857;
-  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
-}
-
-.header__logout-btn {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  padding: 0 12px;
-}
-.header__logout-btn:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
 }
 
 /* ============ DUPLICATE WARNING BANNER ============ */
@@ -913,115 +814,6 @@
   margin-top: 4px;
 }
 
-/* ============ TABS ============ */
-/* Horizontal scroll — 19 tabs never fit on narrow screens. Natural width per
-   tab + overflow-x:auto keeps each label readable and lets the user swipe
-   to reach off-screen tabs instead of wrapping onto a second row (which
-   stole vertical space and hid the content below). */
-.tabs {
-  display: flex;
-  gap: 0;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  flex-wrap: nowrap;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tab-btn__icon {
-  flex-shrink: 0;
-  margin-right: 5px;
-}
-.tab-menu-item > span:first-child {
-  display: inline-flex;
-  align-items: center;
-}
-
-.tab-btn {
-  flex: 0 0 auto;
-  padding: 8px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  border: none;
-  position: relative;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-}
-
-.tab-btn--active {
-  background: #1e293b;
-  color: white;
-}
-
-.tab-btn--inactive {
-  background: white;
-  color: #64748b;
-}
-
-@media (pointer: coarse) {
-  .tab-btn {
-    min-height: 44px;
-  }
-}
-
-.tab-section-sep {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  margin: 0 4px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: #64748b;
-  background: #f1f5f9;
-  border-radius: 4px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  border-left: 2px solid #e2e8f0;
-}
-
-.tab-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f59e0b;
-  border: 1px solid white;
-}
-
-.tab-count {
-  display: inline-block;
-  margin-left: 6px;
-  min-width: 16px;
-  padding: 0 5px;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 16px;
-  text-align: center;
-  color: #fff;
-  background: #f59e0b;
-  border-radius: 999px;
-  vertical-align: middle;
-}
-
-.tab-count--alert {
-  background: #d94f4f;
-}
-
 /* ============ DUPLICATE BLOCKER ============ */
 .dup-blocker {
   background: white;
@@ -1151,31 +943,13 @@
   padding: 4px 8px;
 }
 
-/* ============ RESPONSIVE — header, patient chip, tabs ============ */
-/* The header is one non-wrapping row at every width. The flex spacers
-   (.header__spacer) auto-collapse to 0 when space is tight — keeping the
-   action buttons right-aligned when there's room — and the actions/tabs rows
-   scroll horizontally instead of wrapping onto a second line (which stole
-   vertical height). Each breakpoint tightens spacing, then drops the least
-   essential element first: doctor name → patient phone → file-no → brand
-   wordmark, so the core controls stay usable from wide desktop to small phone. */
+/* ============ RESPONSIVE — header, patient chip ============ */
 
 /* ---- Tablet / small laptop (≤1024px) ---- */
 @media (max-width: 1024px) {
   .app {
     --gutter-x: 24px;
     --gutter-y: 20px;
-  }
-  .header {
-    gap: 7px;
-  }
-  .header__find-btn,
-  .header__save-btn,
-  .header__new-btn,
-  .header__logout-btn {
-    height: 28px;
-    padding: 0 11px;
-    font-size: 12px;
   }
   .patient-bar--inline {
     max-width: 280px;
@@ -1188,32 +962,8 @@
     --gutter-x: 18px;
     --gutter-y: 16px;
   }
-  .header {
-    gap: 6px;
-  }
-  .header__title {
-    font-size: 14px;
-  }
-  .header__doctor {
-    font-size: 9px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 160px;
-  }
   .patient-bar--inline {
     max-width: 220px;
-  }
-  .header__find-btn,
-  .header__save-btn,
-  .header__new-btn,
-  .header__logout-btn {
-    height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
-  }
-  .tab-btn {
-    padding: 7px 9px;
   }
 }
 
@@ -1222,17 +972,6 @@
   .app {
     --gutter-x: 12px;
     --gutter-y: 12px;
-  }
-  .header {
-    gap: 5px;
-  }
-  .header__logo {
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
-  }
-  .header__doctor {
-    display: none;
   }
   .patient-bar__phone {
     display: none;
@@ -1250,18 +989,6 @@
     height: 18px;
     font-size: 11px;
   }
-  .header__find-btn,
-  .header__save-btn,
-  .header__new-btn,
-  .header__logout-btn {
-    height: 28px;
-    padding: 0 9px;
-    font-size: 11px;
-  }
-  .tab-btn {
-    padding: 6px 8px;
-    font-size: 10px;
-  }
 }
 
 /* ---- Small phone (≤400px) ---- */
@@ -1270,86 +997,10 @@
     --gutter-x: 10px;
     --gutter-y: 10px;
   }
-  /* Keep the logo as the brand; drop the wordmark + patient file-no to free
-     width for the action buttons. */
-  .header__title {
-    display: none;
-  }
   .patient-bar__fileno {
     display: none;
   }
   .patient-bar--inline {
     max-width: 120px;
-  }
-  .header__find-btn,
-  .header__save-btn,
-  .header__new-btn,
-  .header__logout-btn {
-    height: 26px;
-    padding: 0 8px;
-    font-size: 10px;
-  }
-}
-
-.tab-menu-btn {
-  font-family: inherit;
-  gap: 4px;
-}
-.tab-menu-caret {
-  font-size: 9px;
-  opacity: 0.7;
-}
-.tab-menu {
-  position: fixed;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  padding: 4px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.tab-menu-item {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #334155;
-  text-decoration: none;
-}
-.tab-menu-item:hover,
-.tab-menu-item:focus-visible {
-  background: #f1f5f9;
-  outline: none;
-}
-.tab-menu-item--active {
-  background: #1e293b;
-  color: #fff;
-}
-.tab-menu-item--active:hover,
-.tab-menu-item--active:focus-visible {
-  background: #334155;
-}
-.tab-menu-btn:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: -2px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tab-menu {
-    animation: tab-menu-in 120ms ease-out;
-  }
-}
-@keyframes tab-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
   }
 }

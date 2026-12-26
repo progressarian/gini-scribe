@@ -110,12 +110,6 @@
   white-space: nowrap;
 }
 
-.find__toolbar .fpop__foot {
-  position: sticky;
-  bottom: 0;
-  background: #fff;
-}
-
 @media (min-width: 701px) {
   .find__toolbar .fpop {
     max-height: max(300px, calc(100dvh - 250px));

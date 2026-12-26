@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { OPD_SETTINGS_SERIES, STACKING_MODES } from "../../../shared/billingVocab.js";
 import {
   useBillingSettings,
@@ -700,7 +701,7 @@ function TaxCodesCard({ onBlocked }) {
         <span className="fset__count">{taxes.length}</span>
       </div>
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the tax codes…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">Could not load the tax codes.</div>
       ) : taxes.length ? (
@@ -759,7 +760,9 @@ export default function BillingSettingsPage() {
       {isError ? (
         <div className="flow-card fset__cardsub">Could not load the billing settings.</div>
       ) : isLoading || !settings ? (
-        <div className="flow-card fset__cardsub">Loading…</div>
+        <div className="flow-card">
+          <LoadingRows label="Loading the billing settings…" type="lines" rows={8} />
+        </div>
       ) : (
         <div className="bill-settings">
           <GeneralCard settings={settings} />

@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows";
 import Ico from "../../../components/giniflow/Ico";
 import { useEffect } from "react";
 import { useTrend } from "../../../queries/hooks/useGiniflowDoctor";
@@ -48,7 +49,7 @@ export default function TrendModal({ visitId, marker, onClose }) {
           </button>
         </div>
         <div className="tb-body">
-          {isLoading && <div className="cn-empty">Loading…</div>}
+          {isLoading && <LoadingRows label="Loading the trend…" type="lines" rows={5} />}
           {!isLoading && series.length < 2 && (
             <div className="cn-empty">
               Not enough readings to draw a trend — one point is a value, not a direction.

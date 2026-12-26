@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import api from "../services/api.js";
 import { toast } from "../stores/uiStore.js";
 import InfoTip from "../components/ui/InfoTip.jsx";
@@ -192,7 +193,8 @@ function LayoutEditor({ layout }) {
 
 export default function PrescriptionFooterPage() {
   const { data, isLoading, isError, refetch } = useLayout();
-  if (isLoading) return <p className="rxf__loading">Loading…</p>;
+  if (isLoading)
+    return <LoadingRows label="Loading the prescription layout…" type="lines" rows={6} />;
   if (isError && !data)
     return (
       <p className="rxf__hint" role="alert">

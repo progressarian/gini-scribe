@@ -126,6 +126,9 @@ import {
   giniflowPaymentSchemaChecked,
   giniflowCheckinSchema,
   giniflowLabResultsSchema,
+  labApproveSchema,
+  labPrintCopySchema,
+  labPrintSchema,
   labReportIssueSchema,
   labReportQrStopSchema,
   giniflowJourneyStepSchema,
@@ -399,16 +402,9 @@ import { LAB_ROOMS } from "../../shared/labStages.js";
 import { LAB_SIDE } from "../../shared/labRoute.js";
 import { machineCaseListOnly } from "../../shared/manualFloor.js";
 import {
-  suggestedRows,
-  orderPatientValues,
-  casePatientValues,
   searchTestNames,
-  getResults,
-  getCaseResults,
   removeCaseReportAndReopen,
   removeReportAndReopen,
-  saveCaseResults,
-  suggestedCaseRows,
   saveResults,
   finishCaseWithoutRest,
   finishOrderWithoutRest,
@@ -416,7 +412,14 @@ import {
 import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
-import { issueLabReport, labReportState, stopLabReportQr } from "../services/lab/labReportIssue.js";
+import { savePrintCopy } from "../services/giniflow/labPrintCopy.js";
+import { approveLabResults, saveLabDraft } from "../services/giniflow/labApprove.js";
+import { isMachineOrder, resultsForm } from "../services/giniflow/labResultsForm.js";
+import {
+  issueLabReport,
+  renewLabReportQr,
+  stopLabReportQr,
+} from "../services/lab/labReportIssue.js";
 import {
   GINIFLOW_LAUNCHER_CAPABILITY,
   hasCapability,
@@ -2521,13 +2524,12 @@ const assertOwnsOrder = async (req, orderId) => {
 router.get("/giniflow/lab/:orderId/results", resultsGate, async (req, res) => {
   try {
     await assertOwnsOrder(req, req.params.orderId);
-    const [results, suggestions, patientValues, report] = await Promise.all([
-      getResults(req.params.orderId),
-      suggestedRows(req.params.orderId),
-      orderPatientValues(req.params.orderId),
-      labReportState({ orderId: req.params.orderId }),
-    ]);
-    res.json({ results, suggestions, patientValues, report });
+    res.json(
+      await resultsForm(
+        { orderId: req.params.orderId },
+        { withDrafts: hasCapability(req.doctor, CAP.GINIFLOW_STATION_LAB_PROCESS) },
+      ),
+    );
   } catch (e) {
     handleError(res, e, "Gini Flow lab results");
   }
@@ -2538,13 +2540,12 @@ router.get("/giniflow/lab/:orderId/results", resultsGate, async (req, res) => {
 // the `/giniflow/lab/:orderId/results` pattern above.
 router.get("/giniflow/lab/case/:caseNo/results", labGate, async (req, res) => {
   try {
-    const [results, suggestions, patientValues, report] = await Promise.all([
-      getCaseResults(req.params.caseNo),
-      suggestedCaseRows(req.params.caseNo),
-      casePatientValues(req.params.caseNo),
-      labReportState({ caseNo: req.params.caseNo }),
-    ]);
-    res.json({ results, suggestions, patientValues, report });
+    res.json(
+      await resultsForm(
+        { caseNo: req.params.caseNo },
+        { withDrafts: hasCapability(req.doctor, CAP.GINIFLOW_STATION_LAB_PROCESS) },
+      ),
+    );
   } catch (e) {
     handleError(res, e, "Gini Flow lab case results");
   }
@@ -2557,13 +2558,10 @@ router.post(
   async (req, res) => {
     try {
       res.json(
-        await saveCaseResults(req.params.caseNo, {
-          rows: req.body.rows,
-          cleared: req.body.cleared,
-          panelName: req.body.panelName,
-          actorId: req.doctor?.doctor_id ?? null,
-          actorRole: req.doctor?.role || "lab",
-        }),
+        await saveLabDraft(
+          { caseNo: req.params.caseNo },
+          { ...req.body, actorId: req.doctor?.doctor_id ?? null },
+        ),
       );
     } catch (e) {
       handleError(res, e, "Gini Flow save lab case results");
@@ -2600,11 +2598,61 @@ router.get(
 );
 
 const verifyGate = requireCapability(CAP.LAB_REPORT_VERIFY);
+const reviewGate = requireCapability(CAP.LAB_ANALYZER_REVIEW);
 
 for (const [path, targetOf] of [
   ["/giniflow/lab/case/:caseNo/results", (req) => ({ caseNo: req.params.caseNo })],
   ["/giniflow/lab/:orderId/results", (req) => ({ orderId: req.params.orderId })],
 ]) {
+  router.post(
+    `${path}/print.pdf`,
+    benchGate,
+    validate(labPrintSchema),
+    sendReportPdf("Print lab report", async (req) => {
+      const { orderId, caseNo } = targetOf(req);
+      const options = { ...req.body, printedBy: req.doctor?.doctor_name ?? null };
+      if (caseNo) return typedCaseReport(caseNo, options);
+      await assertOwnsOrder(req, orderId);
+      return typedOrderReport(orderId, options);
+    }),
+  );
+  router.post(`${path}/print-copy`, benchGate, validate(labPrintCopySchema), async (req, res) => {
+    try {
+      const target = targetOf(req);
+      if (target.orderId) await assertOwnsOrder(req, target.orderId);
+      res.status(201).json(
+        await savePrintCopy(target, {
+          ...req.body,
+          printedBy: req.doctor?.doctor_name ?? null,
+          actorId: req.doctor?.doctor_id ?? null,
+        }),
+      );
+    } catch (e) {
+      handleError(res, e, "Save lab report copy");
+    }
+  });
+  router.post(
+    `${path}/approve`,
+    benchGate,
+    reviewGate,
+    verifyGate,
+    validate(labApproveSchema),
+    async (req, res) => {
+      try {
+        const target = targetOf(req);
+        if (target.orderId) await assertOwnsOrder(req, target.orderId);
+        res.json(
+          await approveLabResults(target, {
+            ...req.body,
+            actorId: req.doctor?.doctor_id ?? null,
+            actorRole: req.doctor?.role || "lab",
+          }),
+        );
+      } catch (e) {
+        handleError(res, e, "Approve lab results");
+      }
+    },
+  );
   router.post(`${path}/issue`, verifyGate, validate(labReportIssueSchema), async (req, res) => {
     try {
       const actorId = req.doctor?.doctor_id ?? null;
@@ -2616,7 +2664,9 @@ for (const [path, targetOf] of [
   router.post(`${path}/stop-qr`, verifyGate, validate(labReportQrStopSchema), async (req, res) => {
     try {
       const actorId = req.doctor?.doctor_id ?? null;
-      res.json(await stopLabReportQr(targetOf(req), { ...req.body, actorId }));
+      const { reason, renew } = req.body;
+      const change = renew ? renewLabReportQr : stopLabReportQr;
+      res.json(await change(targetOf(req), { reason, actorId }));
     } catch (e) {
       handleError(res, e, "Stop lab report QR");
     }
@@ -2638,10 +2688,20 @@ router.post(
   async (req, res) => {
     try {
       await assertOwnsOrder(req, req.params.orderId);
+      if (!(await isMachineOrder(req.params.orderId))) {
+        res.json(
+          await saveLabDraft(
+            { orderId: req.params.orderId },
+            { ...req.body, actorId: req.doctor?.doctor_id ?? null },
+          ),
+        );
+        return;
+      }
       res.json(
         await saveResults(req.params.orderId, {
           rows: req.body.rows,
           cleared: req.body.cleared,
+          clearedIds: req.body.clearedIds,
           panelName: req.body.panelName,
           actorId: req.doctor?.doctor_id ?? null,
         }),

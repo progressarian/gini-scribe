@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronRight, Download, History } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import DatePicker from "../DatePicker.jsx";
 import Dropdown from "../ui/Dropdown.jsx";
 import SearchBox from "../ui/SearchBox.jsx";
@@ -237,10 +238,7 @@ export default function StatusChangesView({ doctors = [], renderHistory }) {
       </div>
 
       {listQuery.isPending ? (
-        <div className="ghm__loading">
-          <div className="spinner" />
-          Loading…
-        </div>
+        <LoadingRows label="Loading status changes…" type="table" rows={6} />
       ) : listQuery.isError ? (
         <div className="ghm__empty">
           <div className="ghm__empty-title">Could not load the changes</div>

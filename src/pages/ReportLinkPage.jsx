@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import LoadingRows from "../components/giniflow/LoadingRows";
 import { API_URL } from "../services/api";
 import ReportAppBanner from "../components/reports/ReportAppBanner";
+import ReportSheet, { flagText } from "../components/reports/ReportSheet";
 import "./ReportLinkPage.css";
 
 async function fetchReport(token) {
@@ -20,8 +22,6 @@ const formatDate = (iso) =>
       })
     : null;
 
-const FLAG_TEXT = { HIGH: "High", LOW: "Low", H: "High", L: "Low", CRITICAL: "Critical" };
-
 export default function ReportLinkPage() {
   const { token } = useParams();
   const { data, isLoading, error } = useQuery({
@@ -34,7 +34,7 @@ export default function ReportLinkPage() {
   if (isLoading) {
     return (
       <main className="rl-page" aria-busy="true">
-        <p className="rl-muted">Loading your report…</p>
+        <LoadingRows label="Loading your report…" type="lines" rows={5} />
       </main>
     );
   }
@@ -56,74 +56,35 @@ export default function ReportLinkPage() {
   }
 
   const fileUrl = `${API_URL}${data.file_url}`;
-  const flagged = data.values.filter((v) => v.flag && FLAG_TEXT[String(v.flag).toUpperCase()]);
+  const flagged = data.values.filter((value) => flagText(value.flag));
 
   return (
     <main className="rl-page">
-      <ReportAppBanner token={token} />
-      <section className="rl-card" aria-labelledby="rl-heading">
-        <p className="rl-eyebrow">Gini Advanced Care Hospital</p>
-        <h1 id="rl-heading" className="rl-title">
-          {data.first_name ? `${data.first_name}, your report is ready` : "Your report is ready"}
-        </h1>
-        <p className="rl-muted">
-          {data.title || "Lab report"}
-          {data.doc_date ? ` · ${formatDate(data.doc_date)}` : ""}
+      <div className="rl-bar">
+        <p>
+          <strong>
+            {data.first_name ? `${data.first_name}, your report is ready` : "Your report is ready"}
+          </strong>
+          {data.amended ? "Corrected report. It replaces the one printed earlier." : null}
         </p>
-        {data.amended ? (
-          <p className="rl-note">Corrected report. It replaces the one printed earlier.</p>
-        ) : null}
-        <div className="rl-actions">
-          <a
-            className="rl-btn rl-btn--primary"
-            href={fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            View full report
-          </a>
-        </div>
-        {flagged.length ? (
-          <p className="rl-note" role="note">
-            {flagged.length} value{flagged.length > 1 ? "s are" : " is"} outside the usual range.
-            Your doctor will go through them with you — please don&apos;t change any medicine on
-            your own.
-          </p>
-        ) : null}
-      </section>
-
-      {data.values.length ? (
-        <section className="rl-card" aria-labelledby="rl-values">
-          <h2 id="rl-values" className="rl-subtitle">
-            Results
-          </h2>
-          <table className="rl-table">
-            <thead>
-              <tr>
-                <th scope="col">Test</th>
-                <th scope="col">Result</th>
-                <th scope="col">Normal range</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.values.map((v, i) => {
-                const flag = FLAG_TEXT[String(v.flag || "").toUpperCase()];
-                return (
-                  <tr key={`${v.test_name}-${i}`} className={flag ? "rl-row--flag" : undefined}>
-                    <th scope="row">{v.test_name}</th>
-                    <td>
-                      {v.value ?? "—"} {v.unit ?? ""}
-                      {flag ? <span className="rl-flag">{flag}</span> : null}
-                    </td>
-                    <td>{v.ref_range ?? "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
+        <a
+          className="rl-btn rl-btn--primary"
+          href={fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open PDF report
+        </a>
+      </div>
+      <ReportSheet data={data} />
+      {flagged.length ? (
+        <p className="rl-note" role="note">
+          {flagged.length} value{flagged.length > 1 ? "s are" : " is"} outside the usual range. Your
+          doctor will go through {flagged.length > 1 ? "them" : "it"} with you. Please don&apos;t
+          change any medicine on your own.
+        </p>
       ) : null}
-
+      <ReportAppBanner token={token} />
       <p className="rl-footer rl-muted">
         This link is private to you
         {data.expires_at ? ` and expires on ${formatDate(String(data.expires_at))}` : ""}. Please

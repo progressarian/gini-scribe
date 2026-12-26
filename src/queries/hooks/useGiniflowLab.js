@@ -1,5 +1,5 @@
 import { HOME_COLLECTION_LOAD_KEY } from "./useHomeCollectionLoad";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api, { API_URL } from "../../services/api";
 import { pollInterval } from "./giniflowPolling";
 
@@ -219,6 +219,22 @@ export const labReportHref = (target) =>
     localStorage.getItem("gini_auth_token") || "",
   )}`;
 
+export const useLabReportPrint = (target, bodyKey, { enabled, signed }) =>
+  useQuery({
+    queryKey: ["lab-report-print", resultsKey(target), bodyKey, signed],
+    queryFn: async () =>
+      (
+        await api.post(`${resultsPath(target)}/print.pdf`, JSON.parse(bodyKey), {
+          responseType: "blob",
+          silentError: true,
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+
 const resultsKey = ({ orderId, caseNo } = {}) => (caseNo ? `case:${caseNo}` : orderId);
 
 export function useLabResults(target) {
@@ -244,9 +260,9 @@ export function useTestNameSearch(term) {
 export function useSaveLabResults() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ orderId, caseNo, rows, cleared, panelName }) =>
-      (await api.post(resultsPath({ orderId, caseNo }), { rows, cleared, panelName })).data,
-    onSuccess: () => {
+    mutationFn: async ({ orderId, caseNo, ...body }) =>
+      (await api.post(resultsPath({ orderId, caseNo }), body)).data,
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
     },
@@ -259,11 +275,19 @@ function useLabReportAction(action) {
     mutationFn: async ({ orderId, caseNo, ...body }) =>
       (await api.post(`${resultsPath({ orderId, caseNo })}/${action}`, body, { silentError: true }))
         .data,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
+      queryClient.invalidateQueries({ queryKey: ["lab-analyzer-review"] });
+    },
   });
 }
 
+export const useApproveLabResults = () => useLabReportAction("approve");
+
 export const useIssueLabReport = () => useLabReportAction("issue");
+
+export const useSaveReportCopy = () => useLabReportAction("print-copy");
 
 export const useStopLabReportQr = () => useLabReportAction("stop-qr");
 

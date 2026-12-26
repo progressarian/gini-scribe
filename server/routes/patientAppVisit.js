@@ -44,6 +44,7 @@ import { acceptOffer } from "../services/patientApp/serviceOffers.js";
 import { bookSelf, daysFor, selfBookingFor, slotsFor } from "../services/patientApp/selfBooking.js";
 import { catalogFor as serviceCatalogFor } from "../services/patientApp/serviceOptions.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
+import { publicReport } from "../services/patientApp/publicReport.js";
 import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
 import pool from "../config/db.js";
@@ -475,19 +476,11 @@ router.get("/patient/app/report-link/:token", async (req, res) => {
 
 router.get("/public/report/:token", async (req, res) => {
   try {
-    const link = await resolveShareLink(req.params.token);
-    if (!link) return res.status(404).json({ error: "This link has expired or is invalid" });
+    const report = await publicReport(req.params.token);
+    if (!report) return res.status(404).json({ error: "This link has expired or is invalid" });
     res.set("Cache-Control", "no-store");
     res.set("X-Robots-Tag", "noindex");
-    res.json({
-      first_name: link.firstName,
-      title: link.document.title,
-      doc_date: link.document.doc_date,
-      values: link.values,
-      amended: link.amended,
-      expires_at: link.expiresAt,
-      file_url: `/api/public/report/${req.params.token}/file`,
-    });
+    res.json(report);
   } catch (e) {
     handleError(res, e, "Public report");
   }

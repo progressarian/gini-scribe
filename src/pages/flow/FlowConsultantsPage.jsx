@@ -1,6 +1,7 @@
 import useAuthStore from "../../stores/authStore";
 import { useFlowVisits } from "../../queries/hooks/useFlow";
 import StationSwitcher from "../../components/flow/StationSwitcher";
+import LoadingRows, { LoadingCount } from "../../components/giniflow/LoadingRows";
 import ConsultantLoadBoard from "../../components/flow/ConsultantLoadBoard";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
 import "../../styles/flow.css";
@@ -8,7 +9,7 @@ import "../../styles/flow.css";
 export default function FlowConsultantsPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canManage = hasCapability(role, CAP.FLOW_COORDINATOR);
-  const { data: visits = [] } = useFlowVisits();
+  const { data: visits = [], isLoading } = useFlowVisits();
 
   return (
     <div className="flow-root">
@@ -28,7 +29,7 @@ export default function FlowConsultantsPage() {
           <div className="flow-header-right">
             <div className="flow-stat" style={{ padding: "6px 12px", minWidth: 0 }}>
               <div className="flow-stat-val" style={{ fontSize: 20, color: "var(--fsk)" }}>
-                {visits.length}
+                {isLoading ? <LoadingCount /> : visits.length}
               </div>
               <div className="flow-stat-lbl">Checked in today</div>
             </div>
@@ -40,7 +41,11 @@ export default function FlowConsultantsPage() {
         {canManage ? (
           <div className="flow-card" style={{ marginBottom: 12 }}>
             <div className="flow-sec-title">Consultants — load &amp; hand-over</div>
-            <ConsultantLoadBoard visits={visits} />
+            {isLoading ? (
+              <LoadingRows label="Loading consultants…" type="table" rows={5} />
+            ) : (
+              <ConsultantLoadBoard visits={visits} />
+            )}
           </div>
         ) : (
           <div className="flow-card flow-empty">

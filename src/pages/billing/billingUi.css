@@ -24,6 +24,14 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
+.fset.bill-ui .bill-ui__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
 .fset.bill-ui .fset__cardhead {
   align-items: center;
   gap: 8px;

@@ -143,44 +143,97 @@
 }
 
 .fpop__foot {
+  position: sticky;
+  bottom: 0;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  border-top: 1.5px solid #f1f5f9;
+  padding: 12px;
+  border-top: 1px solid #e2e8f0;
+  border-radius: 0 0 12px 12px;
+  background: #fff;
 }
 
 .fpop__reset,
 .fpop__apply {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 7px;
-  border: 1.5px solid transparent;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   font-family: inherit;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
 }
 
 .fpop__reset {
+  border-color: #e2e8f0;
   background: #fff;
   color: #475569;
-  border-color: #d1d9e0;
 }
 
 .fpop__reset:hover {
+  border-color: #cbd5e1;
   background: #f8fafc;
+  color: #1e293b;
+}
+
+.fpop__reset svg {
+  transition: transform 0.2s;
+}
+
+.fpop__reset:hover svg {
+  transform: rotate(-45deg);
 }
 
 .fpop__apply {
+  flex: 1;
   background: var(--dd-accent, #2563eb);
   color: #fff;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .fpop__apply:hover {
   background: var(--dd-accent-d, #1d4ed8);
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.fpop__reset:active,
+.fpop__apply:active {
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+
+.fpop__reset:focus-visible,
+.fpop__apply:focus-visible {
+  outline: 2px solid var(--dd-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fpop__reset,
+  .fpop__apply,
+  .fpop__reset svg {
+    transition: none;
+  }
+
+  .fpop__reset:hover svg {
+    transform: none;
+  }
 }
 
 /* Tall filter sets (the GHM sheet has five) outgrow a short viewport, and the

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import useAuthStore from "../stores/authStore.js";
 import usePatientStore from "../stores/patientStore.js";
 import useVitalsStore from "../stores/vitalsStore.js";
@@ -95,9 +96,7 @@ export default function FULoadPage() {
 
       {/* Patient Concerns from Mobile App */}
       {patientAlertsLoading ? (
-        <div style={{ padding: "8px 16px", color: "#64748b", fontSize: 13 }}>
-          Loading patient alerts...
-        </div>
+        <LoadingRows label="Loading patient alerts…" type="lines" rows={2} />
       ) : (
         patientAlerts.length > 0 && (
           <div

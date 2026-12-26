@@ -129,6 +129,10 @@ function drawLetterhead(doc, ctx) {
   );
   const bodyHeight = Math.max(textHeight, logo || accreditation ? LOGO_HEIGHT : 0, qr?.box ?? 0);
   const bottom = HEADER_TOP + bodyHeight + 8;
+  if (!ctx.letterhead) {
+    if (qr) drawQr(doc, qr, qrX, HEADER_TOP);
+    return bottom + 12;
+  }
 
   if (header.color !== DEFAULT_LAB_BAND_COLOR) {
     doc.rect(0, 0, PAGE.width, bottom).fill(header.color);
@@ -316,19 +320,36 @@ function drawFooters(doc, ctx) {
   }
 }
 
+function approverBlock({ approver, signatureImage, signatureText }) {
+  return {
+    x: SIGNATURE_X[1],
+    image: null,
+    signLine: signatureImage,
+    lines: signatureText
+      ? [
+          { text: approver, font: "Helvetica-Bold", size: 9 },
+          { text: "Approved this report", size: 8 },
+        ]
+      : [],
+  };
+}
+
 function signatureBlocks(ctx) {
   if (!ctx.signed || !ctx.layout.showSignatures) return [];
+  if (ctx.approver && !ctx.layout.signatories.some((person) => person.name))
+    return [approverBlock(ctx)];
   return ctx.layout.signatories
     .map((person, index) => ({
       x: SIGNATURE_X[index],
-      image: ctx.signatures[index],
+      image: ctx.signatureImage ? ctx.signatures[index] : null,
       lines: [
         { text: person.name, font: "Helvetica-Bold", size: 9 },
         { text: person.qualification, size: 8 },
         { text: person.registration && `Reg. No. ${person.registration}`, size: 8 },
       ].filter((line) => line.text),
     }))
-    .filter((block) => block.lines.length);
+    .filter((block) => block.lines.length)
+    .map((block) => ({ ...block, lines: ctx.signatureText ? block.lines : [] }));
 }
 
 function closingPlan(doc, ctx) {
@@ -389,6 +410,14 @@ function drawClosing(doc, ctx, plan, top) {
         valign: "bottom",
       });
     }
+    if (block.signLine) {
+      const lineAt = y + SIGNATURE_HEIGHT;
+      doc.strokeColor(MUTED).lineWidth(0.5);
+      doc
+        .moveTo(x, lineAt)
+        .lineTo(x + SIGNATURE_WIDTH, lineAt)
+        .stroke();
+    }
     let lineY = y + SIGNATURE_HEIGHT + 4;
     for (const { text, ...style } of block.lines) {
       lineY = write(doc, text, x, lineY, {
@@ -422,6 +451,11 @@ export async function renderLabReportPdf({
   amended = false,
   watermark = null,
   footerNote = null,
+  letterhead = true,
+  signatureImage = true,
+  signatureText = true,
+  sectionLines = false,
+  approver = null,
 }) {
   const doc = new PDFDocument({
     size: "A4",
@@ -443,6 +477,10 @@ export async function renderLabReportPdf({
     signed,
     amended,
     footerNote,
+    letterhead,
+    signatureImage,
+    signatureText,
+    approver,
     columns: columnsFor(layout.results),
     qr: await qrFor(layout, qrUrl),
     logo: opened(doc, images.logo),
@@ -477,6 +515,10 @@ export async function renderLabReportPdf({
       }
       drawRow(doc, row, ctx, y);
       y += height;
+    }
+    if (sectionLines) {
+      rule(doc, y, "#999999", 0.5);
+      y += 4;
     }
   });
 

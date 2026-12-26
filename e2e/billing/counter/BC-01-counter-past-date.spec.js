@@ -247,7 +247,7 @@ test.describe.serial("BC-01 the billing counter on a past date", () => {
         shownDate(ids.day),
       );
       await expect(page.getByRole("status").filter({ hasText: "not today" })).toHaveCount(0);
-      await expect(list(page).getByText("Loading…")).toHaveCount(0);
+      await expect(list(page).getByText("Loading patients…")).toHaveCount(0);
     }
   });
 });

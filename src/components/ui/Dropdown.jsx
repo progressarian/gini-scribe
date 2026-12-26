@@ -42,6 +42,7 @@ export default function Dropdown({
   disabled = false,
   title,
   className = "",
+  listClassName = "",
   id,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
@@ -202,7 +203,13 @@ export default function Dropdown({
         <ChevronDown className={`doc-dd__arrow ${open ? "doc-dd__arrow--up" : ""}`} size={13} />
       </button>
       {open && (
-        <AnchoredPopover anchorRef={anchorRef} popoverRef={listRef} minWidth gap={4}>
+        <AnchoredPopover
+          anchorRef={anchorRef}
+          popoverRef={listRef}
+          className={listClassName}
+          minWidth
+          gap={4}
+        >
           <div className="doc-dd__list" role="listbox">
             {groupedOptions(options).map(({ group, items }) =>
               group ? (

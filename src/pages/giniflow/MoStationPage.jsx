@@ -90,7 +90,9 @@ import {
 } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
+import StationTilesToggle from "../../components/giniflow/StationTilesToggle";
 import LoadingRows from "../../components/giniflow/LoadingRows";
+import MoPatientLoading from "../../components/giniflow/MoPatientLoading";
 import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import LabStepTrack from "../../components/giniflow/lab/LabStepTrack";
 import { ageSex, avatarColour, initials } from "../../components/giniflow/lab/labDisplay";
@@ -428,6 +430,7 @@ export default function MoStationPage() {
   const anyHistoryUnsaved = Object.values(historyDrafts).some(isUnsavedHistory);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [filter, setFilter] = useState("all");
+  const [tilesShown, setTilesShown] = useState(false);
   const [listShown, setListShown] = useState(false);
   const [listWidth, setListWidth] = useListWidth(LIST_WIDTH);
   const [search, setSearch] = useState("");
@@ -1027,6 +1030,10 @@ export default function MoStationPage() {
   const groupCounts = Object.fromEntries(
     MO_GROUPS.map((g) => [g.key, (queue?.[g.key] || []).length]),
   );
+  const toggleTiles = () => {
+    if (tilesShown) setFilter("all");
+    setTilesShown(!tilesShown);
+  };
   const totalShown =
     Object.values(groupCounts).reduce((sum, count) => sum + count, 0) + otherConsultants.length;
   const picksGroup = filter !== "all";
@@ -1061,22 +1068,26 @@ export default function MoStationPage() {
             <StationDateFilter date={date} today={today} onDate={setDate} inline />
           </>
         }
-      />
+      >
+        <StationTilesToggle open={tilesShown} onToggle={toggleTiles} controls="mo-tiles" />
+      </StationBar>
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
 
-      <div className="lab-queue mo-tiles">
-        <MoStatTiles
-          ready={!!queue}
-          loading={isLoading}
-          counts={groupCounts}
-          total={totalShown}
-          filter={filter}
-          onFilter={(key) => {
-            setFilter(key);
-            setListShown(true);
-          }}
-        />
-      </div>
+      {tilesShown && (
+        <div id="mo-tiles" className="lab-queue mo-tiles">
+          <MoStatTiles
+            ready={!!queue}
+            loading={isLoading}
+            counts={groupCounts}
+            total={totalShown}
+            filter={filter}
+            onFilter={(key) => {
+              setFilter(key);
+              setListShown(true);
+            }}
+          />
+        </div>
+      )}
 
       <div
         className={`station-layout ld-layout${activeId && !listShown ? " is-detail" : ""}`}
@@ -1199,9 +1210,7 @@ export default function MoStationPage() {
               <Ico as={List} /> Patient list
             </button>
           </div>
-          {!patient && patientLoading && (
-            <LoadingRows label="Loading the patient" rows={6} className="mo-loading" />
-          )}
+          {!patient && patientLoading && <MoPatientLoading />}
           {!patient && !patientLoading && patientFailed && (
             <LabEmpty
               icon={TriangleAlert}

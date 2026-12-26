@@ -3,6 +3,7 @@ import { one, query } from "../helpers/db.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { API_URL } from "../setup/testEnv.mjs";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
+import { approveOnScreen, approveTyped } from "../helpers/labResults.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 
@@ -113,8 +114,6 @@ async function openPane(page, order) {
   return page.getByRole("dialog", { name: "Lab order" });
 }
 
-const testLine = (pane, name) => pane.locator(".lab-result").filter({ hasText: name });
-
 test.describe.serial("G179 results show as each machine sends them", () => {
   test.beforeAll(async () => {
     floor = await setUp(tag);
@@ -196,13 +195,13 @@ test.describe.serial("G179 results show as each machine sends them", () => {
     await expect(pane).toContainText("0 of 2 results in");
     await machineSends("cobas-c311", order.accession, { chol: 180, trig: 120, salt: 4 });
     await expect(pane).toContainText("3 to approve", { timeout: 25_000 });
-    await expect(testLine(pane, LIPID)).toContainText("Needs approval");
-    await expect(testLine(pane, MIXED)).toContainText("Partly in");
-    await expect(testLine(pane, MIXED)).toContainText(`Still to come: ${PARAMS.hormone.name}`);
+    await expect(pane.getByLabel(`${PARAMS.salt.name} result`)).toHaveValue("4");
+    await expect(pane.getByText(`Not approved · ${CHEMISTRY}`)).toHaveCount(3);
+    await expect(pane.getByLabel(`${PARAMS.hormone.name} result`)).toHaveValue("");
 
     await approve(order.id);
-    await expect(testLine(pane, LIPID)).toContainText("Result in", { timeout: 25_000 });
-    await expect(pane).toContainText("1 of 2 results in · 3 of 4 values");
+    await expect(pane).toContainText("1 of 2 results in · 3 of 4 values", { timeout: 25_000 });
+    await expect(pane.getByText(`Not approved · ${CHEMISTRY}`)).toHaveCount(0);
     expect(await statusOf(order.id)).toBe("processing");
     await shot(page, "progress-pane");
     await page.keyboard.press("Escape");
@@ -231,25 +230,20 @@ test.describe.serial("G179 results show as each machine sends them", () => {
   test("3. a typed value for part of a panel does not complete the order", async () => {
     const order = await paidOrder("Q3");
     ids.typed = order;
-    const api = await apiAs("lab_admin");
-    const type = async (keys) =>
-      (
-        await api.post(`/api/giniflow/lab/${order.id}/results`, {
-          data: {
-            rows: keys.map((key) => ({
-              testId: String(ids.params[key]),
-              testName: PARAMS[key].name,
-              value: "5",
-              panelName: PARAMS[key].report,
-            })),
-          },
-        })
-      ).json();
+    const type = (keys) =>
+      approveTyped(
+        order.id,
+        keys.map((key) => ({
+          testId: String(ids.params[key]),
+          testName: PARAMS[key].name,
+          value: "5",
+          panelName: PARAMS[key].report,
+        })),
+      );
     expect((await type(["chol", "salt", "hormone"])).waitingFor).toEqual([LIPID]);
     expect(await statusOf(order.id)).toBe("processing");
     expect((await type(["trig"])).waitingFor).toEqual([]);
     expect(await statusOf(order.id)).toBe("uploaded");
-    await api.dispose();
   });
 
   test("4. a value that arrives while someone is typing is kept, and so is what they typed", async ({
@@ -258,7 +252,6 @@ test.describe.serial("G179 results show as each machine sends them", () => {
     test.setTimeout(90_000);
     const order = await paidOrder("Q4");
     const pane = await openPane(page, order);
-    await pane.getByRole("button", { name: "Open all" }).click();
     const typed = pane.getByLabel(`${PARAMS.hormone.name} result`);
     await typed.fill("9");
     await machineSends("cobas-c311", order.accession, { chol: 150, trig: 90 });
@@ -268,8 +261,8 @@ test.describe.serial("G179 results show as each machine sends them", () => {
     });
     await expect(typed).toHaveValue("9");
     await expect(pane.getByText(/Saving removes/)).toHaveCount(0);
-    await pane.getByRole("button", { name: /^Save \d+ results/ }).click();
-    await expect(page.locator(".toast.show")).toContainText(`still waiting for ${MIXED}`);
+    await approveOnScreen(page);
+    await expect(page.locator(".toast.show")).toContainText(`Still waiting for ${MIXED}`);
     const { rows } = await query(
       `SELECT test_name FROM lab_results WHERE lab_order_id = $1 ORDER BY test_name`,
       [order.id],
@@ -330,7 +323,7 @@ test.describe.serial("G179 results show as each machine sends them", () => {
       ).names;
     expect(await missing()).toEqual([PARAMS.salt.name]);
     await pane.getByLabel(`${PARAMS.salt.name} result`).fill("5");
-    await pane.getByRole("button", { name: /^Save \d+ results/ }).click();
+    await approveOnScreen(page);
     await expect.poll(missing).toEqual([]);
   });
 

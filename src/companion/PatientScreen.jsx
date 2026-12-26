@@ -1,6 +1,7 @@
 import "./PatientScreen.css";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import RouteFallback from "../components/RouteFallback";
 import { makeNavClick } from "../lib/navClick";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { docCategories, fDate } from "./constants";
@@ -54,11 +55,7 @@ export default function PatientScreen() {
         : null;
 
   if (!patient && !loading) {
-    return (
-      <div className="patient__loading">
-        <div className="patient__loading-spinner" />
-      </div>
-    );
+    return <RouteFallback label="Loading the patient…" />;
   }
 
   return (
@@ -113,11 +110,7 @@ export default function PatientScreen() {
         </div>
       </div>
 
-      {loading && (
-        <div className="patient__loading">
-          <div className="patient__loading-spinner" />
-        </div>
-      )}
+      {loading && <RouteFallback label="Loading the patient…" />}
 
       {!loading && patientData && (
         <div className="patient__body">

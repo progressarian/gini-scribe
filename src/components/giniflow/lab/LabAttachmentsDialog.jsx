@@ -13,6 +13,7 @@ import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
 import DialogPatient from "./DialogPatient";
 import ReasonField from "./ReasonField";
+import { SavedReportList } from "./SavedReports";
 import ReportDropZone from "./ReportDropZone";
 import { countOf, reportTitle, uploadedText } from "./labDisplay";
 import "./labDialogs.css";
@@ -301,15 +302,26 @@ export default function LabAttachmentsDialog({ target, onClose, onToast }) {
               </button>
             </p>
           ) : (
-            data.sides.map((section) => (
-              <SideSection
-                key={section.side}
-                section={section}
-                onPick={pick}
-                onView={setViewing}
-                onDelete={(from, file) => setStep({ kind: "delete", section: from, file })}
-              />
-            ))
+            <>
+              {data.savedCopies.length > 0 && (
+                <section className="lab-dlg__side" aria-labelledby="lab-files-saved">
+                  <h3 id="lab-files-saved">
+                    Saved reports{" "}
+                    <span className="badge b-pu">{countOf(data.savedCopies.length, "report")}</span>
+                  </h3>
+                  <SavedReportList files={data.savedCopies} onView={setViewing} />
+                </section>
+              )}
+              {data.sides.map((section) => (
+                <SideSection
+                  key={section.side}
+                  section={section}
+                  onPick={pick}
+                  onView={setViewing}
+                  onDelete={(from, file) => setStep({ kind: "delete", section: from, file })}
+                />
+              ))}
+            </>
           )}
         </div>
       }

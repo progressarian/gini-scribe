@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import { useBillingCategories, useCreateBillingCategory } from "../queries/hooks/useBillingMaster";
 import { toast } from "../stores/uiStore";
 import AddDialog from "../components/billing/AddDialog";
@@ -159,7 +160,7 @@ export default function SchemesSettingsPage() {
             </button>
           </div>
           {isLoading ? (
-            <div className="fset__cardsub">Loading…</div>
+            <LoadingRows label="Loading the categories…" type="table" rows={5} />
           ) : isError ? (
             <div className="fset__cardsub">Could not load the categories.</div>
           ) : (

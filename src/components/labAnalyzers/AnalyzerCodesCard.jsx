@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Archive, Pencil, X } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import SearchBox from "../ui/SearchBox";
 import ConfirmModal from "../ui/ConfirmModal";
 import InfoTip from "../ui/InfoTip.jsx";
@@ -252,7 +253,7 @@ function CodeList({ model }) {
         </section>
       ) : null}
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the codes…" type="table" rows={6} />
       ) : isError ? (
         <div className="fset__cardsub">
           Could not load the codes.{" "}

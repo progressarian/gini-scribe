@@ -8,6 +8,7 @@ import {
 } from "../../queries/hooks/useBillingMaster";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import useAuthStore from "../../stores/authStore";
 import DeleteDoctorModal from "../../components/doctors/DeleteDoctorModal";
 import { toast } from "../../stores/uiStore";
@@ -425,7 +426,9 @@ export default function ConsultantFeesPage() {
       {view === "not-priced" ? null : isError ? (
         <div className="flow-card fset__cardsub">Could not load the consultant fees.</div>
       ) : isLoading || !grid ? (
-        <div className="flow-card fset__cardsub">Loading…</div>
+        <div className="flow-card">
+          <LoadingRows label="Loading the consultant fees…" type="table" rows={8} />
+        </div>
       ) : (
         <div className="flow-card cf-fees">
           <div className="fset__cardhead">

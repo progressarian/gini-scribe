@@ -52,11 +52,14 @@ test.describe.serial("G197 MO station screen", () => {
     await openPage(page);
     await page.screenshot({ path: info.outputPath("list.png") });
     await expect(row(page, "MoEarly")).toHaveAttribute("href", /visit=/);
+    await expect(tile(page, /In pipeline/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Show counts" }).click();
     await tile(page, /In pipeline/).click();
     await expect(tile(page, /In pipeline/)).toHaveAttribute("aria-pressed", "true");
     await expect(row(page, "MoReady")).toHaveCount(0);
     await expect(row(page, "MoEarly")).toBeVisible();
-    await tile(page, /All patients/).click();
+    await page.getByRole("button", { name: "Hide counts" }).click();
+    await expect(tile(page, /In pipeline/)).toHaveCount(0);
     await expect(row(page, "MoReady")).toBeVisible();
   });
 

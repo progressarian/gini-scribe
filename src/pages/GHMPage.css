@@ -454,25 +454,6 @@ body:has(.ghm) {
 }
 
 /* ── Loading / empty ── */
-.ghm__loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 60px;
-  color: #64748b;
-  font-size: 14px;
-}
-
-.spinner {
-  width: 22px;
-  height: 22px;
-  border: 3px solid #e2e8f0;
-  border-top-color: var(--gini);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -1659,7 +1640,6 @@ a.pcell__ph:hover {
   color: #1a2332;
   margin-bottom: 10px;
 }
-.hist-loading,
 .hist-empty {
   font-size: 13px;
   color: #64748b;

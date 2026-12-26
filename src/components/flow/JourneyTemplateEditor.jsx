@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import { X } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
@@ -204,7 +205,7 @@ export default function JourneyTemplateEditor({ types }) {
       </div>
 
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the steps…" type="table" rows={5} />
       ) : (
         <>
           {steps.length === 0 && (

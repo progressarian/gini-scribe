@@ -1,0 +1,193 @@
+import pool from "../../config/db.js";
+import { verifyResults } from "../labBridge/review.js";
+import { reportDataFor } from "../lab/labReportData.js";
+import { issueLabReport, labReportState } from "../lab/labReportIssue.js";
+import { assertDraftVersion, dropDraft, saveDraft } from "./labDraftStore.js";
+import { changesFrom, machineResults, recordedResults, sameField } from "./labResultDrafts.js";
+import { checkedEntries, saveCaseResults, saveResults } from "./labResults.js";
+
+const bad = (message, status = 409, code = undefined) =>
+  Object.assign(new Error(message), { status, code });
+
+const valueOf = (text) => {
+  const raw = String(text ?? "").trim();
+  return raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw || null;
+};
+
+const withMachineValues = (rows, machine) =>
+  rows.map((row) => {
+    const result = machine.find((item) => sameField(row, item));
+    return result ? { ...row, value: valueOf(result.text), valueText: null } : row;
+  });
+
+export async function saveLabDraft(
+  target,
+  { rows, clearedIds = [], draftVersion = null, actorId = null },
+  db = pool,
+) {
+  const draft = await assertDraftVersion(target, draftVersion, db);
+  const [machine, recorded] = await Promise.all([
+    machineResults(target, db),
+    recordedResults(target, db),
+  ]);
+  const isWord = (result) => typeof valueOf(result.text) !== "number";
+  const words = machine.filter(isWord);
+  const usable = rows.filter((row) => !words.some((result) => sameField(row, result)));
+  const entries = await checkedEntries(target, withMachineValues(usable, machine), db);
+  const changes = changesFrom(entries, recorded).filter(
+    (entry) => !machine.some((result) => sameField(entry, result)),
+  );
+  const cleared = recorded.filter((result) => clearedIds.includes(result.id)).map((r) => r.id);
+  if (changes.length || cleared.length) {
+    await saveDraft(
+      target,
+      { rows: changes, clearedIds: cleared, version: draftVersion, actorId },
+      db,
+    );
+  } else {
+    await dropDraft(target, draft?.version, db);
+  }
+  return { saved: changes.length, cleared: cleared.length };
+}
+
+const assertSeen = (machine, machineIds) => {
+  const current = new Set(machine.map((result) => result.id));
+  if (machineIds.some((id) => !current.has(id)))
+    throw bad(
+      "A machine value changed since you opened this. Check the values shown now, then approve",
+      409,
+      "stale_results",
+    );
+};
+
+const assertUsable = (results, reason) => {
+  const blocked = results.find((result) => result.blocked);
+  if (blocked) throw bad(`${blocked.testName}: ${blocked.blocked}`);
+  const alarmed = results.find((result) => result.alarm);
+  if (alarmed && !reason) throw bad(`${alarmed.testName}: ${alarmed.alarm}`, 409, "needs_reason");
+};
+
+async function publish(target, { rows, machine, chosen, cleared, actorId, actorRole, reason }, db) {
+  const entries = await checkedEntries(target, withMachineValues(rows, chosen), db);
+  const changes = changesFrom(entries, await recordedResults(target, db));
+  const skipped = [];
+  let waitingFor = [];
+  if (chosen.length) {
+    const done = await verifyResults(
+      chosen.map((result) => result.id),
+      actorId,
+      { overrideReason: reason },
+      db,
+    );
+    skipped.push(...done.skipped.map((item) => item.testName));
+  }
+  if (changes.length || cleared.length) {
+    const left = machine.filter((result) => !chosen.includes(result));
+    const body = {
+      rows: withMachineValues(rows, chosen).filter(
+        (row) => !left.some((result) => sameField(row, result)),
+      ),
+      clearedIds: cleared,
+      actorId,
+      actorRole,
+    };
+    const saved = target.caseNo
+      ? await saveCaseResults(target.caseNo, body, db)
+      : await saveResults(target.orderId, body, db);
+    skipped.push(...saved.skipped);
+    waitingFor = saved.waitingFor || [];
+  }
+  return { approved: changes.length, skipped: [...new Set(skipped)], waitingFor };
+}
+
+async function issueIfDue(target, actorId, db) {
+  const state = await labReportState(target, db);
+  if (!state.issuable || !state.fingerprint || state.status === "verified") {
+    return { issued: false, reportError: null };
+  }
+  try {
+    await issueLabReport(target, { fingerprint: state.fingerprint, actorId }, db);
+    return { issued: true, reportError: null };
+  } catch (e) {
+    console.error("Lab report issue after approval failed:", e.message);
+    return {
+      issued: false,
+      reportError: e.status ? e.message : "The report could not be made. Please try again",
+    };
+  }
+}
+
+export async function approveLabResults(
+  target,
+  {
+    rows,
+    clearedIds = [],
+    machineIds = [],
+    draftVersion = null,
+    fingerprint = null,
+    overrideReason = null,
+    actorId = null,
+    actorRole = "lab",
+  },
+  db = pool,
+) {
+  const draft = await assertDraftVersion(target, draftVersion, db);
+  const seen = await reportDataFor(target, db);
+  if ((seen.fingerprint ?? null) !== fingerprint)
+    throw bad(
+      "The results changed since you opened them. Check the values shown now, then approve",
+      409,
+      "stale_results",
+    );
+  const machine = await machineResults(target, db);
+  assertSeen(machine, machineIds);
+  const chosen = machine.filter((result) => machineIds.includes(result.id));
+  assertUsable(chosen, overrideReason);
+  const recorded = await recordedResults(target, db);
+  const cleared = recorded.filter((r) => clearedIds.includes(r.id)).map((r) => r.id);
+  const done = await publish(
+    target,
+    { rows, machine, chosen, cleared, actorId, actorRole, reason: overrideReason },
+    db,
+  );
+  await dropDraft(target, draft?.version, db);
+  return { ...done, cleared: cleared.length, ...(await issueIfDue(target, actorId, db)) };
+}
+
+async function targetsOf(ids, db) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT r.lab_order_id::text AS "orderId", c.case_no AS "caseNo"
+       FROM lab_analyzer_results r
+       LEFT JOIN LATERAL (
+         SELECT case_no FROM lab_cases
+          WHERE r.lab_order_id IS NULL AND patient_case_no = r.lab_case_no
+          ORDER BY case_date DESC LIMIT 1
+       ) c ON TRUE
+      WHERE r.id = ANY($1::bigint[])`,
+    [ids],
+  );
+  return rows
+    .filter(({ orderId, caseNo }) => orderId || caseNo)
+    .map(({ orderId, caseNo }) => (orderId ? { orderId } : { caseNo }));
+}
+
+export async function verifyAndUpdateReports(
+  ids,
+  actorId,
+  { overrideReason = null, mayIssue = false } = {},
+  db = pool,
+) {
+  const done = await verifyResults(ids, actorId, { overrideReason }, db);
+  if (!mayIssue || !done.verified) return done;
+  try {
+    for (const target of await targetsOf(ids, db)) {
+      if (!(await labReportState(target, db)).qrActive) continue;
+      const { reportError } = await issueIfDue(target, actorId, db);
+      if (reportError) return { ...done, reportError };
+    }
+  } catch (e) {
+    console.error("Lab report update after verifying failed:", e.message);
+    return { ...done, reportError: "The report could not be updated" };
+  }
+  return done;
+}

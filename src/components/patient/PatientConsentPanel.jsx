@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
 import ConsentDialog from "./ConsentDialog.jsx";
 import { usePatientConsents, useSaveConsents } from "../../queries/hooks/usePatientConsents.js";
@@ -61,7 +62,7 @@ export default function PatientConsentPanel({ patientId, name, fileNo }) {
           </button>
         )}
       </div>
-      {isPending && <p className="consent-panel__meta">Loading…</p>}
+      {isPending && <LoadingRows label="Loading the consent record…" type="lines" rows={3} />}
       {isError && (
         <p className="consent-panel__error" role="alert">
           Unable to load the consent record.{" "}

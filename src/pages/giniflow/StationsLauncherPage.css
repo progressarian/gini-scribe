@@ -1,0 +1,122 @@
+.gf.gf-land {
+  padding: 20px 24px 32px;
+  overflow-y: auto;
+}
+.gf .land-date {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+.gf .land-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--red-b);
+  border-radius: var(--r);
+  background: var(--red-l);
+  color: var(--red);
+  font-size: 13px;
+}
+.gf .land-alert > svg {
+  flex-shrink: 0;
+}
+.gf .land-empty {
+  margin: 0;
+  padding: 32px 16px;
+  border: 1px dashed var(--bd2);
+  border-radius: var(--r);
+  background: var(--white);
+  color: var(--ink3);
+  font-size: 14px;
+  text-align: center;
+}
+.gf .role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf .role-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-content: start;
+  column-gap: 12px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+}
+.gf .role-card > * {
+  grid-column: 2;
+}
+.gf a.role-card:hover {
+  border-color: var(--bd2);
+  box-shadow: var(--sh);
+}
+.gf a.role-card:focus-visible {
+  outline: 2px solid var(--blu);
+  outline-offset: 2px;
+}
+.gf .role-card.is-disabled {
+  opacity: 0.6;
+}
+.gf .role-card > .rc-ico {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--ink2);
+}
+.gf .rc-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gf .rc-desc,
+.gf .rc-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf .rc-count {
+  justify-self: start;
+  margin-top: 10px;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.gf .rc-count--red {
+  background: var(--red-l);
+  color: var(--red);
+}
+.gf .rc-count--blue {
+  background: var(--blu-l);
+  color: #1d4ed8;
+}
+.gf .rc-count--teal {
+  background: var(--tl-l);
+  color: var(--tl);
+}
+.gf .rc-soon,
+.gf .rc-loading {
+  background: var(--bg);
+  color: var(--ink3);
+}
+@media (max-width: 600px) {
+  .gf.gf-land {
+    padding: 16px 12px 24px;
+  }
+}

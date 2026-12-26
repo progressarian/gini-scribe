@@ -1,4 +1,5 @@
 import { History } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import SectionTitle from "../giniflow/SectionTitle";
 import { useEffect, useId, useRef } from "react";
 import useAuthStore from "../../stores/authStore";
@@ -144,7 +145,7 @@ export default function PatientHistorySection({
             </button>
           </p>
         ) : (
-          <p className="pat-history__note">Loading history…</p>
+          <LoadingRows label="Loading history…" type="lines" rows={4} />
         )}
       </Shell>
     );

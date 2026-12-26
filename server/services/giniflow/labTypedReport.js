@@ -1,31 +1,211 @@
 import pool from "../../config/db.js";
+import { labPrintSettings, layoutForPrint } from "../../../shared/labReportLayout.js";
+import { reportLinkUrl } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "../lab/labReportData.js";
-import { currentIssuedReport, issuedReportFile } from "../lab/labReportIssue.js";
+import { currentIssuedReport, issuedReportFile, liveQrOf } from "../lab/labReportIssue.js";
 import { renderLabReportPdf } from "../lab/labReportLayout.js";
-import { labReportDesign } from "../lab/labReportSettings.js";
+import { sortByMachine } from "../lab/labMachineOrder.js";
+import { getPrintDefaults } from "../lab/labPrintDefaults.js";
+import { getLabReportLayout, labReportDesign } from "../lab/labReportSettings.js";
+import { orderedGroups, sameField, testIdFinder, unapprovedValues } from "./labResultDrafts.js";
 
 const WATERMARK = "Provisional Report";
+const PREVIEW_MARK = "Preview";
+const PREVIEW_LINK = "preview";
+const PART_NOTE = "Selected tests only. This is not the full report.";
+const OTHER_VALUES = "Other values";
 
-async function typedReport(target, db) {
-  const data = await reportDataFor(target, db);
-  if (!data.sections.length) {
-    throw Object.assign(
-      new Error("No values have been saved yet — save the results before generating a report"),
-      { status: 409 },
-    );
+const bad = (message, status) => Object.assign(new Error(message), { status });
+
+const FLAG_LETTER = { H: "H", HH: "H", L: "L", LL: "L" };
+
+const titleOf = (section) => section.groupName || OTHER_VALUES;
+
+function withWaiting(sections, { draft, waiting, groups }) {
+  const testIdOf = testIdFinder(groups);
+  const panelOf = (value) =>
+    value.panelName ||
+    groups.find((group) =>
+      group.params.some((param) =>
+        sameField(param, { testId: value.testId, testName: value.testName }),
+      ),
+    )?.test ||
+    "";
+  const cleared = new Set(draft?.clearedIds || []);
+  const byPanel = new Map(
+    sections.map(({ groupName, rows }) => [groupName, rows.filter((row) => !cleared.has(row.id))]),
+  );
+  for (const value of waiting) {
+    const panelName = panelOf(value);
+    const row = {
+      name: value.testName,
+      result: value.text ?? String(value.value ?? value.valueText ?? ""),
+      unit: value.unit || "",
+      refRange: value.refRange || "",
+      flag: FLAG_LETTER[value.flag] || "",
+    };
+    let placed = false;
+    for (const [panel, rows] of byPanel) {
+      const at = rows.findIndex((item) =>
+        sameField(
+          { testId: testIdOf(item.name, panel), testName: item.name, panelName: panel },
+          { testId: value.testId, testName: row.name, panelName },
+        ),
+      );
+      if (at < 0) continue;
+      rows[at] = row;
+      placed = true;
+      break;
+    }
+    if (!placed) byPanel.set(panelName, [...(byPanel.get(panelName) || []), row]);
   }
-  const filename = reportFileName(data.patient);
-  const issued = await currentIssuedReport(target, data.fingerprint, db);
-  if (issued) return { pdf: await issuedReportFile(issued), filename };
-  const pdf = await renderLabReportPdf({
-    ...data,
-    ...(await labReportDesign(db)),
-    watermark: WATERMARK,
-    footerNote: `Generated ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} from values entered at the lab. Not valid until verified and signed.`,
-  });
-  return { pdf, filename };
+  return [...byPanel.entries()]
+    .filter(([, rows]) => rows.length)
+    .map(([groupName, rows]) => ({ groupName, rows }));
 }
 
-export const typedOrderReport = (orderId, db = pool) => typedReport({ orderId }, db);
+async function reportVersions(target, db) {
+  const data = await reportDataFor(target, db);
+  const [issued, { draft, machine, typed }, groups] = await Promise.all([
+    data.fingerprint ? currentIssuedReport(target, data.fingerprint, db) : null,
+    unapprovedValues(target, db),
+    orderedGroups(target, db),
+  ]);
+  const waiting = [...machine, ...typed];
+  const pending = { draft, waiting, groups };
+  const sorted = (sections) => sortByMachine(sections, (section) => section.groupName, db);
+  const approved = {
+    issued,
+    issuable: Boolean(data.issuable && data.fingerprint),
+    sections: await sorted(issued ? issued.snapshot.sections : data.sections),
+  };
+  const all =
+    waiting.length || draft?.clearedIds.length
+      ? { issued: null, sections: await sorted(withWaiting(data.sections, pending)) }
+      : approved;
+  return {
+    data,
+    all,
+    approved,
+    waiting: { issued: null, sections: await sorted(withWaiting([], pending)) },
+  };
+}
 
-export const typedCaseReport = (caseNo, db = pool) => typedReport({ caseNo }, db);
+const pickedFrom = (sections, tests) => {
+  if (!tests) return sections;
+  const picked = [...new Set(tests)]
+    .map((test) => sections.find((section) => titleOf(section) === test))
+    .filter(Boolean);
+  if (!picked.length) throw bad("Pick at least one test to print", 400);
+  return picked;
+};
+
+const nowText = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+
+const footerNoteFor = ({ part, issued, finalBy, signed, settings, printedBy }) =>
+  [
+    part && PART_NOTE,
+    signed && settings.finalBy && finalBy && `Final by: ${finalBy}`,
+    settings.printedBy && printedBy && `Printed by: ${printedBy}, ${nowText()}`,
+    !issued &&
+      !signed &&
+      `Generated ${nowText()} from values entered at the lab. Not valid until verified and signed.`,
+  ]
+    .filter(Boolean)
+    .join("  |  ") || null;
+
+const isStoredCopy = (picked, sections, settings, defaults) =>
+  picked.length === sections.length &&
+  picked.every((section, index) => section === sections[index]) &&
+  JSON.stringify(settings) === JSON.stringify(defaults);
+
+async function typedReport(
+  target,
+  { tests = null, settings = null, printedBy = null, values = null },
+  db,
+) {
+  const versions = await reportVersions(target, db);
+  const { data } = versions;
+  const { issued, issuable, sections } =
+    versions[values || (versions.approved.issued ? "approved" : "all")];
+  if (!sections.length)
+    throw bad("No values have been saved yet — save the results before printing", 409);
+  const filename = reportFileName(data.patient);
+  const final = Boolean(issued);
+  const picked = pickedFrom(sections, tests);
+  if (issued && !tests && !settings)
+    return { pdf: await issuedReportFile(issued), filename, final };
+  const { layout, images } = await labReportDesign(db);
+  const defaults = labPrintSettings(layout);
+  const chosen = { ...defaults, ...settings };
+  const hasSignatory = layout.signatories.some((person) => person.name);
+  const addsSignature = !hasSignatory && (chosen.signature || chosen.signedBy);
+  if (issued && !addsSignature && isStoredCopy(picked, sections, chosen, defaults)) {
+    const pdf = await issuedReportFile(issued).catch(() => null);
+    if (pdf) return { pdf, filename, final };
+  }
+  const previewing = !issued && issuable && Boolean(settings);
+  const signed = Boolean(issued) || previewing;
+  const qrToken = previewing
+    ? (await liveQrOf(target, db)) || PREVIEW_LINK
+    : (issued?.qr_token ?? null);
+  const approver = issued ? issued.verified_by_name : printedBy;
+  const pdf = await renderLabReportPdf({
+    ...(issued ? issued.snapshot : data),
+    layout: layoutForPrint(layout, chosen),
+    images,
+    sections: picked,
+    qrUrl: qrToken ? reportLinkUrl(qrToken) : null,
+    signed,
+    watermark: issued ? null : signed ? PREVIEW_MARK : WATERMARK,
+    letterhead: chosen.letterhead,
+    signatureImage: chosen.signature,
+    signatureText: chosen.signedBy,
+    sectionLines: chosen.sectionLines,
+    approver,
+    footerNote: footerNoteFor({
+      part: picked.length < sections.length || values === "waiting",
+      issued,
+      finalBy: approver,
+      signed,
+      settings: chosen,
+      printedBy,
+    }),
+  });
+  return { pdf, filename, final };
+}
+
+export const typedOrderReport = (orderId, options = {}, db = pool) =>
+  typedReport({ orderId }, options, db);
+
+export const typedCaseReport = (caseNo, options = {}, db = pool) =>
+  typedReport({ caseNo }, options, db);
+
+export async function printChoices(target, db = pool) {
+  const [{ data, ...versions }, layout] = await Promise.all([
+    reportVersions(target, db),
+    getLabReportLayout(db),
+  ]);
+  const [settings, { rows }] = await Promise.all([
+    getPrintDefaults(db, layout),
+    db.query(`SELECT phone FROM patients WHERE id = $1`, [data.patientId]),
+  ]);
+  const { issued } = versions.approved;
+  return {
+    values: Object.fromEntries(
+      Object.entries(versions).map(([key, version]) => [
+        key,
+        {
+          tests: version.sections.map(titleOf),
+          signed: Boolean(version.issued),
+          issuable: Boolean(version.issuable),
+        },
+      ]),
+    ),
+    settings,
+    hasSignatory: layout.signatories.some((person) => person.name),
+    hasQr: issued ? Boolean(issued.qr_token) : layout.qr.show,
+    documentId: issued?.document_id ?? null,
+    phone: rows[0]?.phone ?? null,
+  };
+}

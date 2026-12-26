@@ -1,4 +1,5 @@
 import { Eye, NotebookPen, Printer } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows";
 import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import useAuthStore from "../../stores/authStore";
@@ -227,11 +228,7 @@ export default function VisitNotesSection({
 
   const body = (
     <>
-      {query.isLoading && (
-        <p className="vnote-state" role="status">
-          Loading notes…
-        </p>
-      )}
+      {query.isLoading && <LoadingRows label="Loading notes…" type="list" rows={3} />}
       {query.isError && (
         <div className="vnote-state" role="alert">
           <p>

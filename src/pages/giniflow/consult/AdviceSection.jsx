@@ -1,4 +1,5 @@
 import { MessageSquareText } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { clearDraftField, writeDraftField } from "../../../lib/consultDraft";
@@ -100,7 +101,7 @@ export default function AdviceSection({
         </span>
       </div>
 
-      {isLoading && <div className="cn-empty">Loading advice…</div>}
+      {isLoading && <LoadingRows label="Loading advice…" type="lines" rows={3} />}
       {isError && <div className="cn-empty">Advice could not be loaded.</div>}
 
       {!isLoading && !isError && (

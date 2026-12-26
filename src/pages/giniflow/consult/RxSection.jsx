@@ -14,6 +14,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
@@ -1053,7 +1054,12 @@ export default function RxSection({
     canReorder && !move.isPending,
   );
 
-  if (isLoading) return <section className="csec">Loading the prescription…</section>;
+  if (isLoading)
+    return (
+      <section className="csec">
+        <LoadingRows label="Loading the prescription…" type="table" rows={5} />
+      </section>
+    );
 
   return (
     <section className="csec" id="s-rx">

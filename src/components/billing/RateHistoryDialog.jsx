@@ -3,6 +3,7 @@ import {
   useBillingRateHistory,
   useDeleteBillingCategoryRate,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../giniflow/LoadingRows";
 import { toast } from "../../stores/uiStore";
 import { errorOf, rupees } from "./format";
 import useDialog from "./useDialog";
@@ -61,7 +62,7 @@ export default function RateHistoryDialog({ item, code, categoryName, onClose })
             </button>
           </div>
           {isLoading ? (
-            <p className="flow-muted">Loading…</p>
+            <LoadingRows label="Loading the rates…" type="table" rows={3} />
           ) : isError ? (
             <p className="flow-muted">Could not load the rates.</p>
           ) : !rates.length ? (

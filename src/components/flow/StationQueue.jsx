@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import {
   useFlowQueue,
@@ -601,7 +602,12 @@ export default function StationQueue({ role, form, freeMove = false }) {
     }
   };
 
-  if (isLoading) return <div className="flow-card flow-empty">Loading…</div>;
+  if (isLoading)
+    return (
+      <div className="flow-card">
+        <LoadingRows label="Loading the queue…" type="list" rows={5} />
+      </div>
+    );
 
   return (
     <>

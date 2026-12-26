@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
 import SortableList from "./SortableList.jsx";
 
@@ -52,7 +53,7 @@ export default function RxParameterDefaults({ query, parameters, onChange }) {
         station.
       </InfoTip>
       {query.isLoading ? (
-        <p className="rxf__loading">Loading…</p>
+        <LoadingRows label="Loading the parameters…" type="table" rows={5} />
       ) : query.isError ? (
         <p className="rxf__hint" role="alert">
           Couldn&apos;t load the list.{" "}

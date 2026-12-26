@@ -1,7 +1,7 @@
 import express from "express";
 import { requireCapability } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
-import { CAPABILITIES as CAP } from "../../shared/permissions.js";
+import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js";
 import { handleError } from "../utils/errorHandler.js";
 import {
   labReviewFixSchema,
@@ -21,8 +21,8 @@ import {
   rejectResults,
   resultHistory,
   retryUnmatched,
-  verifyResults,
 } from "../services/labBridge/review.js";
+import { verifyAndUpdateReports } from "../services/giniflow/labApprove.js";
 import { listOrderRequests } from "../services/labBridge/orderRequests.js";
 import { listOrderSends, sendAgain } from "../services/labBridge/orderSends.js";
 import { editValue } from "../services/labBridge/valueEdit.js";
@@ -74,7 +74,10 @@ router.post(
   `${BASE}/verify`,
   validate(labReviewVerifySchema),
   route("Analyzer verify", (req) =>
-    verifyResults(req.body.ids, actor(req), { overrideReason: req.body.overrideReason ?? null }),
+    verifyAndUpdateReports(req.body.ids, actor(req), {
+      overrideReason: req.body.overrideReason ?? null,
+      mayIssue: hasCapability(req.doctor, CAP.LAB_REPORT_VERIFY),
+    }),
   ),
 );
 

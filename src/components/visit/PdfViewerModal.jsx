@@ -45,7 +45,7 @@ const PDF_ZOOM_STEP = 0.25;
 // also gets stuck (about:blank inner frame, no bytes) on some cross-origin
 // signed URLs. Rendering via pdf.js sidesteps the plugin entirely — works
 // for Supabase URLs, blob URLs, and same-origin streams alike.
-function PdfFrame({ src }) {
+export function PdfFrame({ src }) {
   const containerRef = useRef(null);
   const pdfRef = useRef(null);
   const renderTokenRef = useRef(0);

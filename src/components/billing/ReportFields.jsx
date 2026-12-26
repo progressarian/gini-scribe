@@ -11,7 +11,7 @@ export const DATE_FIELD_STYLE = {
   color: "var(--ui-ink)",
 };
 
-export function Choice({ label, value, onChange, options, anyLabel }) {
+export function Choice({ label, value, onChange, options, anyLabel, listClassName }) {
   const id = useId();
   const listed = options.map((option) => ({ ...option, value: String(option.value) }));
   const choices = anyLabel == null ? listed : [{ value: "", label: anyLabel }, ...listed];
@@ -20,7 +20,13 @@ export function Choice({ label, value, onChange, options, anyLabel }) {
       <label id={`${id}-label`} htmlFor={id}>
         {label}
       </label>
-      <Dropdown id={id} value={String(value ?? "")} options={choices} onChange={onChange} />
+      <Dropdown
+        id={id}
+        value={String(value ?? "")}
+        options={choices}
+        onChange={onChange}
+        listClassName={listClassName}
+      />
     </div>
   );
 }

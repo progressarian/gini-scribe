@@ -8,6 +8,32 @@ export const flattenName = (name) =>
 export const canonicalOf = (name, unit) =>
   getLabCanonical(name, unit) || name.toLowerCase().replace(/\s+/g, "_");
 
+export function canonicalPicker(savedRows, entries) {
+  const names = entries.map((entry) => flattenName(entry.testName));
+  const owners = new Map(
+    savedRows
+      .filter((row) => row.canonical_name)
+      .map((row) => [
+        row.canonical_name,
+        { name: flattenName(row.test_name), panel: flattenName(row.panel_name) },
+      ]),
+  );
+  return (entry) => {
+    const name = flattenName(entry.testName);
+    const panel = flattenName(entry.panelName);
+    const repeated = names.filter((other) => other === name).length > 1;
+    const own = [...owners].find(
+      ([, owner]) => owner.name === name && (!repeated || owner.panel === panel),
+    );
+    if (own) return own[0];
+    const plain = entry.testName.toLowerCase().replace(/\s+/g, "_");
+    const choices = [canonicalOf(entry.testName, entry.unit), plain, `${plain}_(${panel})`];
+    const canonical = choices.find((choice) => !owners.has(choice)) ?? choices[0];
+    owners.set(canonical, { name, panel });
+    return canonical;
+  };
+}
+
 const plainName = (name) =>
   String(name || "")
     .trim()

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, X } from "lucide-react";
 import Ico from "./Ico";
 import LoadingRows from "./LoadingRows";
 import {
@@ -7,7 +7,27 @@ import {
   useTestNameSearch,
   useSaveLabResults,
 } from "../../queries/hooks/useGiniflowLab";
-import LabReportPanel from "./lab/LabReportPanel";
+import useAuthStore from "../../stores/authStore";
+import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
+import EditValueDialog from "./lab/EditValueDialog";
+import LabResultsFooter from "./lab/LabResultsFooter";
+import { FinishWithoutRest, ResultSummary } from "./lab/ResultProgress";
+import {
+  WAITING,
+  fieldKey,
+  fillSaved,
+  inPlace,
+  matchSaved,
+  mergeArrived,
+  nameKey,
+  savedValue,
+  setField,
+  typedValue,
+  uniqueFields,
+  valuesInLab,
+  withTypedTwin,
+} from "./lab/labResultRows";
+import { countOf } from "./lab/labDisplay";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
 import "./LabResultsForm.css";
@@ -61,17 +81,8 @@ const flagFromText = (value, refRange) => {
   return null;
 };
 
-const nameKey = (name) =>
-  String(name || "")
-    .trim()
-    .toLowerCase();
-
-const savedValue = (r) => (r.value != null ? String(r.value) : r.valueText || "");
-
-const valuesByName = (results) =>
-  new Map((results || []).map((r) => [nameKey(r.testName), savedValue(r)]));
-
 const rowFromResult = (r) => ({
+  testId: r.testId || null,
   testName: r.testName,
   value: savedValue(r),
   valueText: "",
@@ -90,8 +101,6 @@ const sameValue = (a, b) => {
   const y = String(b ?? "").trim();
   return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
 };
-
-const typedValue = (row) => String(row.value ?? "").trim() || (row.valueText || "").trim();
 
 const valueError = (row, saved) => {
   if (!needsNumber(row)) return null;
@@ -181,70 +190,33 @@ function AddRow({ onAdd }) {
   );
 }
 
-// A CBC with a KFT and an LFT prefills thirty-six rows, and a form that long is
-// one nobody reads to the bottom. The first ten are on the screen; the rest of
-// the order's own parameters are one pick away, which is also the honest shape —
-// the lab types the handful it has values for, not every line it might.
-const VISIBLE_ROWS = 10;
-
-function splitCatalogRows(rows) {
-  const required = [];
-  const optional = [];
-  let i = 0;
-  while (i < rows.length) {
-    const row = rows[i];
-    if (row.depth > 0) {
-      optional.push(row);
-      i++;
-      continue;
-    }
-    let j = i + 1;
-    while (j < rows.length && rows[j].depth > 0) j++;
-    const children = rows.slice(i + 1, j);
-    if (row.isGroup) {
-      const requiredChildren = children.filter((c) => c.required);
-      if (requiredChildren.length) {
-        required.push(row, ...requiredChildren);
-      }
-      optional.push(...children.filter((c) => !c.required));
-    } else if (row.required) {
-      required.push(row, ...children);
-    } else {
-      optional.push(row, ...children);
-    }
-    i = j;
-  }
-  return [required, optional];
-}
-
 export default function LabResultsForm({
+  dock,
   orderId,
   caseNo,
   patient: owner,
+  progress,
+  finishing,
+  onFinish,
   onSaved,
+  onApproved,
   onFailed,
   onUnsaved,
+  onToast,
 }) {
   const { data, isLoading, error: loadError, refetch } = useLabResults({ orderId, caseNo });
   const save = useSaveLabResults();
   const [rows, setRows] = useState(null);
-  // The order's remaining suggested parameters, offered in the picker below.
   const [rest, setRest] = useState([]);
-  const seen = useRef(new Map());
+  const seen = useRef([]);
 
   // Whatever has already been entered comes back for correcting; an order with
   // nothing on it yet opens on the suggested rows.
   useEffect(() => {
     if (!data || rows !== null) return;
-    const saved = new Map((data.results || []).map((r) => [nameKey(r.testName), r]));
-    const withSaved = (row) => {
-      const hit = saved.get(nameKey(row.testName));
-      if (!hit) return row;
-      saved.delete(nameKey(row.testName));
-      return { ...row, value: savedValue(hit), valueText: "" };
-    };
-    const suggested = (data.suggestions || [])
-      .flatMap((group) =>
+    const entered = valuesInLab(data);
+    const { rows: suggested, leftover } = fillSaved(
+      (data.suggestions || []).flatMap((group) =>
         group.params.map((p) => ({
           testId: p.testId || null,
           testName: p.testName,
@@ -264,58 +236,41 @@ export default function LabResultsForm({
           required: p.required !== false,
           panelName: group.test,
         })),
-      )
-      .map(withSaved);
-    const shownRows = [];
-    const extraRows = [];
-    for (const test of (data.suggestions || []).map((g) => g.test)) {
-      const own = suggested.filter((r) => r.panelName === test);
-      if (own.some((r) => r.locked)) {
-        const [required, optional] = splitCatalogRows(own.filter((r) => r.locked));
-        shownRows.push(...required);
-        extraRows.push(...optional);
-      } else {
-        shownRows.push(...own.slice(0, VISIBLE_ROWS));
-        extraRows.push(...own.slice(VISIBLE_ROWS));
-      }
-    }
-    const hasValue = (r) => String(r.value ?? "").trim() !== "";
-    const leftover = [...saved.values()].map(rowFromResult);
-    seen.current = valuesByName(data.results);
-    setRows([...shownRows, ...extraRows.filter(hasValue), ...leftover]);
-    setRest(extraRows.filter((r) => !hasValue(r)));
+      ),
+      entered,
+    );
+    seen.current = entered;
+    setRows([
+      ...suggested.map((row, place) => ({ ...row, place })),
+      ...leftover.map(rowFromResult),
+    ]);
   }, [data, rows]);
 
   useEffect(() => {
     if (!data || rows === null) return;
     const before = seen.current;
-    seen.current = valuesByName(data.results);
-    const arrived = new Map(
-      (data.results || [])
-        .filter((r) => before.get(nameKey(r.testName)) !== savedValue(r))
-        .map((r) => [nameKey(r.testName), r]),
-    );
-    if (!arrived.size) return;
-    const merged = rows.map((row) => {
-      const key = nameKey(row.testName);
-      const result = arrived.get(key);
-      if (!result || row.isGroup) return row;
-      arrived.delete(key);
-      const typed = String(row.value ?? "").trim() || (row.valueText || "").trim();
-      const untouched = !typed || typed === before.get(key);
-      return untouched ? { ...row, value: savedValue(result), valueText: "" } : row;
-    });
-    const optional = rest.filter((row) => arrived.has(nameKey(row.testName)));
-    const added = [...arrived.values()].map((result) => {
-      const known = optional.find((row) => nameKey(row.testName) === nameKey(result.testName));
-      return known ? { ...known, value: savedValue(result), valueText: "" } : rowFromResult(result);
-    });
-    setRows([...merged, ...added]);
-    if (optional.length) setRest(rest.filter((row) => !optional.includes(row)));
+    const after = valuesInLab(data);
+    seen.current = after;
+    const next = mergeArrived({ rows, rest, before, after, toRow: rowFromResult });
+    setRows(next.rows);
+    setRest(next.rest);
   }, [data]);
 
-  const [open, setOpen] = useState(null);
+  const progressKey = JSON.stringify((progress?.tests || []).map((test) => test.values));
+  const lastProgress = useRef(progressKey);
+  useEffect(() => {
+    if (lastProgress.current === progressKey) return;
+    lastProgress.current = progressKey;
+    refetch();
+  }, [progressKey, refetch]);
+
+  const [closed, setClosed] = useState(() => new Set());
+  const [editing, setEditing] = useState(null);
+  const doctor = useAuthStore((s) => s.currentDoctor);
+  const canChangeMachine = hasCapability(doctor, CAP.LAB_ANALYZER_REVIEW);
+  const [alreadyOn, setAlreadyOn] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [printNext, setPrintNext] = useState(false);
 
   const list = rows || [];
   const calculated = computeFormulas(
@@ -337,52 +292,76 @@ export default function LabResultsForm({
       : null,
   ].filter(Boolean);
   const shown = list.map((r) => (r.formula ? { ...r, value: calculated[r.testId] ?? "" } : r));
-  const filled = shown.filter(
-    (r) => !r.isGroup && (String(r.value).trim() !== "" || r.valueText.trim() !== ""),
-  );
-  const patch = (i, next) => setRows(list.map((r, idx) => (idx === i ? { ...r, ...next } : r)));
+  const filled = uniqueFields(shown.filter((r) => !r.isGroup && typedValue(r) !== ""));
+  const patch = (i, next) => setRows(setField(list, list[i], next));
 
-  const filledKeys = new Set(filled.map((r) => nameKey(r.testName)));
-  const toClear = (data?.results || [])
-    .filter((r) => !filledKeys.has(nameKey(r.testName)))
-    .map((r) => r.testName);
+  const lab = data?.lab || null;
+  const published = data?.results || [];
+  const savedResults = data ? valuesInLab(data) : [];
+  const { matched } = matchSaved(shown, savedResults);
+  const itemOf = (row) => (row.isGroup ? null : matched.get(fieldKey(row)));
+  const fromMachine = (row) => itemOf(row)?.waiting === WAITING.machine;
+  const kept = new Set(filled.map((r) => itemOf(r)?.id));
+  const machineOff = savedResults.filter((r) => r.waiting === WAITING.machine && !kept.has(r.id));
+  const cleared = savedResults.filter((r) => r.waiting !== WAITING.machine && !kept.has(r.id));
+  const toClear = cleared.map((r) => r.testName);
+
+  const publishedFor = matchSaved(shown, published).matched;
+  const publishedOf = (row) => publishedFor.get(fieldKey(row));
+  const stillFilled = new Set(filled.map((r) => publishedOf(r)?.id));
+  const underMachine = new Set(
+    savedResults.filter((r) => r.waiting === WAITING.machine).map((r) => r.replaces),
+  );
+  const clearing = published.filter((r) => !stillFilled.has(r.id) && !underMachine.has(r.id));
+
+  const body = {
+    clearedIds: clearing.map((r) => r.id),
+    draftVersion: lab?.draftVersion ?? null,
+    rows: filled.map((r) => ({
+      testId: r.testId,
+      testName: r.testName,
+      value: r.value,
+      valueText: r.valueText,
+      unit: r.unit,
+      refRange: r.refRange,
+      panelName: r.panelName,
+    })),
+  };
+  const machineIds = [
+    ...new Set(filled.filter(fromMachine).map((r) => itemOf(r).machineResult.id)),
+  ];
 
   const submit = () =>
     save.mutate(
+      { orderId, caseNo, ...body },
       {
-        orderId,
-        caseNo,
-        cleared: toClear,
-        rows: filled.map((r) => ({
-          testId: r.testId,
-          testName: r.testName,
-          value: r.value,
-          valueText: r.valueText,
-          unit: r.unit,
-          refRange: r.refRange,
-          panelName: r.panelName,
-        })),
+        onSuccess: (r) => onSaved?.(r),
+        onError: (e) => {
+          setPrintNext(false);
+          onFailed?.(e);
+        },
       },
-      { onSuccess: (r) => onSaved?.(r), onError: (e) => onFailed?.(e) },
     );
 
-  const savedResults = data?.results || [];
-  const savedByName = valuesByName(savedResults);
-  const savedOf = (row) => savedByName.get(nameKey(row.testName));
-  const wrongValue = (row) => valueError(row, savedOf(row));
+  const savedOf = (row) => {
+    const result = itemOf(row);
+    return result ? savedValue(result) : undefined;
+  };
+  const wrongValue = (row) => (fromMachine(row) ? null : valueError(row, savedOf(row)));
   const changed = filled.filter((r) => !sameValue(savedOf(r), typedValue(r)));
-  const unsavedChanges = toClear.length > 0 || changed.length > 0;
   const toCheck = changed.filter((r) => !wrongValue(r) && farOff(r));
+
+  const startSave = () => (toCheck.length ? setChecking(true) : submit());
 
   const calculatedKeys = new Set(
     list.filter((r) => r.calculated || r.formula).map((r) => nameKey(r.testName)),
   );
+  const isTyped = (name) => !calculatedKeys.has(nameKey(name));
+  const unsavedChanges =
+    changed.some((r) => !lab || isTyped(r.testName)) ||
+    toClear.some((name) => !lab || isTyped(name));
   const unsavedNames =
-    rows === null
-      ? []
-      : [...changed.map((r) => r.testName), ...toClear].filter(
-          (name) => !calculatedKeys.has(nameKey(name)),
-        );
+    rows === null ? [] : [...changed.map((r) => r.testName), ...toClear].filter(isTyped);
   const unsavedKey = JSON.stringify(unsavedNames);
   const formKey = orderId || caseNo;
   useEffect(() => {
@@ -390,22 +369,45 @@ export default function LabResultsForm({
   }, [onUnsaved, formKey, unsavedKey]);
   useEffect(() => () => onUnsaved?.(formKey, []), [onUnsaved, formKey]);
 
-  const waitingFor = (data?.suggestions || [])
-    .filter(
-      (g) =>
-        !g.asFile && g.params.length && !g.params.some((p) => savedByName.has(nameKey(p.testName))),
-    )
-    .map((g) => g.test);
+  const filledNames = new Set(filled.map((r) => nameKey(r.testName)));
+  const isMissing = (param) => !filledNames.has(nameKey(param.testName));
+  const missing = (data?.suggestions || []).flatMap((group) => {
+    if (group.asFile) return [];
+    const params = group.params.filter((p) => !p.isGroup);
+    if (params.length && params.every(isMissing)) return [group.test];
+    const due = params.filter((p) => p.required !== false && !p.calculated && isMissing(p));
+    return due.length ? [`${group.test} (${due.map((p) => p.testName).join(", ")})`] : [];
+  });
+  const toApprove = lab
+    ? filled
+        .filter(
+          (r) => fromMachine(r) || !sameValue(savedValue(publishedOf(r) || {}), typedValue(r)),
+        )
+        .map((r) => ({
+          key: fieldKey(r),
+          name: r.testName,
+          text: typedValue(r),
+          unit: r.unit || "",
+          flag: flagOf(r),
+          check: farOff(r),
+          blocked: fromMachine(r) ? itemOf(r).machineResult.blocked : null,
+          alarm: fromMachine(r) ? itemOf(r).machineResult.alarm : null,
+        }))
+    : [];
   const fileTests = (data?.suggestions || []).filter((g) => g.asFile).map((g) => g.test);
   const onlyFiles =
     fileTests.length > 0 &&
     fileTests.length === (data?.suggestions || []).length &&
-    !(data?.results || []).length;
+    !savedResults.length;
 
   const renderRow = (row, i) => {
     const wrong = wrongValue(row);
     const flag = wrong ? null : flagOf(row);
     const check = !wrong && farOff(row);
+    const item = itemOf(row);
+    const machine = fromMachine(row) ? item.machineResult : null;
+    const notApproved = item?.waiting && sameValue(savedOf(row), typedValue(row));
+    const problem = machine ? machine.blocked || machine.alarm : null;
     const errorId = `lr-err-${i}`;
     if (row.isGroup) {
       return (
@@ -423,9 +425,12 @@ export default function LabResultsForm({
               auto
             </span>
           )}
+          {notApproved ? (
+            <span className="lr-wait">Not approved{machine ? ` · ${machine.machine}` : ""}</span>
+          ) : null}
         </span>
         <span className="lr-val">
-          {row.inputType === "select" && row.options?.length ? (
+          {!machine && row.inputType === "select" && row.options?.length ? (
             <select
               className="ar-reason-input"
               value={row.value}
@@ -445,7 +450,7 @@ export default function LabResultsForm({
               inputMode={row.inputType === "text" ? "text" : "decimal"}
               placeholder={row.calculated ? "worked out" : "—"}
               value={row.value}
-              readOnly={row.calculated}
+              readOnly={row.calculated || Boolean(machine)}
               aria-label={`${row.testName} result`}
               aria-invalid={wrong ? true : undefined}
               aria-describedby={wrong ? errorId : undefined}
@@ -456,7 +461,17 @@ export default function LabResultsForm({
               }}
             />
           )}
-          {!row.calculated && String(row.value ?? "").trim() !== "" ? (
+          {machine && canChangeMachine ? (
+            <button
+              type="button"
+              className="lr-clear"
+              aria-label={`Change ${row.testName} value`}
+              onClick={() => setEditing(machine)}
+            >
+              <Ico as={Pencil} size={12} /> Change
+            </button>
+          ) : null}
+          {!machine && !row.calculated && String(row.value ?? "").trim() !== "" ? (
             <button
               type="button"
               className="lr-clear"
@@ -470,6 +485,11 @@ export default function LabResultsForm({
           {check ? (
             <span className="lr-err lr-err--check" role="status">
               Check this value — far outside the usual range
+            </span>
+          ) : null}
+          {problem ? (
+            <span className="lr-err lr-err--check" role="status">
+              {problem}
             </span>
           ) : null}
           {wrong ? (
@@ -518,8 +538,9 @@ export default function LabResultsForm({
           aria-label={`Remove ${row.testName}`}
           onClick={() => {
             setRows(list.filter((_, idx) => idx !== i));
-            if (row.panelName && !rest.some((r) => r.testName === row.testName)) {
-              setRest([...rest, { ...row, value: "", valueText: "" }]);
+            if (row.panelName) {
+              const back = machine ? row : { ...row, value: "", valueText: "" };
+              setRest([...rest, back]);
             }
           }}
         >
@@ -559,18 +580,31 @@ export default function LabResultsForm({
       (sec) =>
         sec.asFile || sec.indexes.length || sec.rest.length || orderedTests.includes(sec.title),
     );
-  const wrongCount = sections.reduce((n, sec) => n + sec.wrong, 0);
-  const firstOpen = sections.find((sec) => !sec.asFile && sec.filled < sec.total) || sections[0];
-  const openSet = open ?? new Set(firstOpen ? [firstOpen.key] : []);
-  const firstOpenKey = firstOpen?.key ?? null;
-  useEffect(() => {
-    if (open === null && rows !== null && firstOpenKey) setOpen(new Set([firstOpenKey]));
-  }, [open, rows, firstOpenKey]);
+  const wrongCount = uniqueFields(shown).filter(
+    (r) => !r.isGroup && (wrongValue(r) || wrongRange(r)),
+  ).length;
+  const allOpen = !sections.some((sec) => closed.has(sec.key));
+  const addRow = (added) => {
+    const sameName = (r) => !r.isGroup && nameKey(r.testName) === nameKey(added.testName);
+    const onForm = list.find(sameName);
+    const optional = onForm ? null : rest.find(sameName);
+    if (optional) {
+      setRows(inPlace([...list, withTypedTwin(optional, list)]));
+      setRest(rest.filter((r) => r !== optional));
+    } else if (!onForm) {
+      setRows([...list, { ...added, valueText: "", panelName: "" }]);
+    }
+    const home = onForm || optional || { panelName: "" };
+    setClosed(new Set([...closed].filter((key) => key !== (home.panelName || "other"))));
+    setAlreadyOn(
+      onForm ? `${onForm.testName} is already under ${onForm.panelName || "Other values"}.` : null,
+    );
+  };
   const toggleSection = (key) => {
-    const next = new Set(openSet);
+    const next = new Set(closed);
     if (next.has(key)) next.delete(key);
     else next.add(key);
-    setOpen(next);
+    setClosed(next);
   };
 
   if (isLoading) return <LoadingRows type="table" label="Loading the results form" />;
@@ -591,31 +625,53 @@ export default function LabResultsForm({
 
   if (onlyFiles)
     return (
-      <p className="lr-asfile">
-        {fileTests.join(", ")}: the result comes as a report file — upload it here. No values to
-        type.
-      </p>
+      <div className="lr">
+        <ResultSummary progress={progress} />
+        <p className="lr-asfile">
+          {fileTests.join(", ")}: the result comes as a report file — upload it here. No values to
+          type.
+        </p>
+        {onFinish ? (
+          <FinishWithoutRest
+            progress={progress}
+            patient={owner}
+            busy={finishing}
+            onFinish={onFinish}
+          />
+        ) : null}
+      </div>
     );
+
+  const saveLabel = save.isPending
+    ? "Saving…"
+    : wrongCount
+      ? `Fix ${countOf(wrongCount, "value")} before saving`
+      : !unsavedChanges
+        ? savedResults.length
+          ? "All values saved"
+          : "Type a value to save — or upload the report"
+        : lab
+          ? "Save"
+          : filled.length
+            ? `Save ${countOf(filled.length, "result")}${
+                toClear.length ? ` · clear ${toClear.length}` : ""
+              }`
+            : `Clear ${countOf(toClear.length, "saved value")}`;
 
   return (
     <div className="lr">
+      <ResultSummary progress={progress} />
       {sections.length > 1 ? (
         <div className="lr-secbar">
           <span>
-            {sections.length} tests · {filled.length} value{filled.length === 1 ? "" : "s"} typed
+            {sections.length} tests · {countOf(filled.length, "value")} filled
           </span>
           <button
             type="button"
             className="lr-secbar__btn"
-            onClick={() =>
-              setOpen(
-                openSet.size === sections.length
-                  ? new Set()
-                  : new Set(sections.map((sec) => sec.key)),
-              )
-            }
+            onClick={() => setClosed(allOpen ? new Set(sections.map((sec) => sec.key)) : new Set())}
           >
-            {openSet.size === sections.length ? "Close all" : "Open all"}
+            {allOpen ? "Close all" : "Open all"}
           </button>
         </div>
       ) : null}
@@ -629,7 +685,7 @@ export default function LabResultsForm({
         </p>
       ) : null}
       {sections.map((section) => {
-        const isOpen = openSet.has(section.key);
+        const isOpen = !closed.has(section.key);
         const panelId = `lr-sec-${section.key.replace(/[^a-z0-9]/gi, "-")}`;
         return (
           <section className={`lr-sec${isOpen ? " is-open" : ""}`} key={section.key}>
@@ -685,8 +741,8 @@ export default function LabResultsForm({
                   <Dropdown
                     className="lr-more"
                     value=""
-                    ariaLabel={`More fields from ${section.title}`}
-                    placeholder={`+ More from ${section.title} (${section.rest.length})`}
+                    ariaLabel={`Add back a field of ${section.title}`}
+                    placeholder={`+ Add back (${section.rest.length})`}
                     options={section.rest.map((r) => ({
                       value: r.testName,
                       label: `${r.testName}${r.unit ? ` (${r.unit})` : ""}`,
@@ -694,7 +750,7 @@ export default function LabResultsForm({
                     onChange={(name) => {
                       const picked = section.rest.find((r) => r.testName === name);
                       if (!picked) return;
-                      setRows([...list, picked]);
+                      setRows(inPlace([...list, withTypedTwin(picked, list)]));
                       setRest(rest.filter((r) => r !== picked));
                     }}
                   />
@@ -705,52 +761,61 @@ export default function LabResultsForm({
         );
       })}
 
-      <AddRow onAdd={(row) => setRows([...list, { ...row, valueText: "", panelName: "" }])} />
-
-      <div className="lr-foot">
-        <button
-          className="st-btn st-btn-grn btn-full"
-          disabled={save.isPending || !unsavedChanges || wrongCount > 0}
-          onClick={() => (toCheck.length ? setChecking(true) : submit())}
-        >
-          {!save.isPending && !wrongCount && (filled.length > 0 || savedResults.length > 0) && (
-            <Ico as={Check} />
-          )}
-          {save.isPending
-            ? "Saving…"
-            : wrongCount
-              ? `Fix ${wrongCount} value${wrongCount === 1 ? "" : "s"} before saving`
-              : !unsavedChanges
-                ? savedResults.length
-                  ? "All values saved"
-                  : "Type a value to save — or upload the report"
-                : filled.length
-                  ? `Save ${filled.length} result${filled.length === 1 ? "" : "s"}${
-                      toClear.length ? ` · clear ${toClear.length}` : ""
-                    }`
-                  : `Clear ${toClear.length} saved value${toClear.length === 1 ? "" : "s"}`}
-        </button>
-        {toClear.length > 0 && !save.isPending ? (
-          <span className="lr-foot__note lr-foot__note--warn" role="status">
-            Saving removes {toClear.join(", ")} from this patient's results.
-          </span>
-        ) : null}
-        <span className="lr-foot__note">
-          Empty rows are skipped. The MO is notified once every test has a result, or when the
-          report is uploaded.
+      <AddRow onAdd={addRow} />
+      {alreadyOn ? (
+        <span className="lr-foot__note" role="status">
+          {alreadyOn}
         </span>
-        {savedResults.length > 0 && data?.report && (
-          <LabReportPanel
-            orderId={orderId}
-            caseNo={caseNo}
-            patient={owner}
-            report={data.report}
-            results={savedResults}
-            waitingFor={waitingFor}
-            unsaved={unsavedChanges}
-          />
-        )}
-      </div>
+      ) : null}
+
+      {toClear.length > 0 && !save.isPending ? (
+        <span className="lr-foot__note lr-foot__note--warn" role="status">
+          Saving removes {toClear.join(", ")} from {lab ? "these" : "this patient's"} results.
+        </span>
+      ) : null}
+      {machineOff.length > 0 ? (
+        <span className="lr-foot__note lr-foot__note--warn" role="status">
+          Will not be approved: {machineOff.map((r) => r.testName).join(", ")}.
+        </span>
+      ) : null}
+      {save.data?.skipped?.length && !save.isPending ? (
+        <span className="lr-foot__note lr-foot__note--warn" role="alert">
+          Not saved: {save.data.skipped.join(", ")} — already reported today from another source, so
+          it was not overwritten.
+        </span>
+      ) : null}
+      <LabResultsFooter
+        dock={dock}
+        target={{ orderId, caseNo }}
+        patient={owner}
+        data={data}
+        saveLabel={saveLabel}
+        saving={save.isPending}
+        canSave={!save.isPending && unsavedChanges && wrongCount === 0}
+        onSave={startSave}
+        printNext={printNext}
+        onPrintNext={setPrintNext}
+        wrongCount={wrongCount}
+        unsaved={unsavedChanges}
+        unsavedNames={unsavedNames}
+        toApprove={toApprove}
+        approveBody={{ ...body, machineIds, fingerprint: data?.report?.fingerprint ?? null }}
+        clearing={lab ? clearing.map((r) => r.testName) : []}
+        missing={missing}
+        progress={progress}
+        finishing={finishing}
+        onFinish={onFinish}
+        onApproved={onApproved}
+      />
+
+      {editing ? (
+        <EditValueDialog
+          tube={{ patient: owner || {}, accession: editing.accession || "—" }}
+          result={editing}
+          onClose={() => setEditing(null)}
+          onToast={onToast}
+        />
+      ) : null}
 
       <ConfirmModal
         open={checking && toCheck.length > 0}
@@ -784,7 +849,10 @@ export default function LabResultsForm({
         confirmLabel={
           toCheck.length === 1 ? "Value is correct — save" : "Values are correct — save"
         }
-        onCancel={() => setChecking(false)}
+        onCancel={() => {
+          setChecking(false);
+          setPrintNext(false);
+        }}
         onConfirm={() => {
           setChecking(false);
           submit();

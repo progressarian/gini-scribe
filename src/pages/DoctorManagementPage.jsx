@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MoreHorizontal } from "lucide-react";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import api from "../services/api";
 import useAuthStore from "../stores/authStore";
 import { toast } from "../stores/uiStore";
@@ -1210,7 +1211,7 @@ function RemovedDoctors({ refresh, onRestored }) {
           {list === null && (
             <tr>
               <td colSpan="5" className="docmgmt-empty">
-                Loading…
+                <LoadingRows label="Loading removed staff…" type="table" rows={4} />
               </td>
             </tr>
           )}
@@ -1606,7 +1607,7 @@ function TimeOffTab({ doctorId, doctor, refresh, onChange, openSignal }) {
           {list === null && (
             <tr>
               <td colSpan="5" className="docmgmt-empty">
-                Loading…
+                <LoadingRows label="Loading time off…" type="table" rows={4} />
               </td>
             </tr>
           )}

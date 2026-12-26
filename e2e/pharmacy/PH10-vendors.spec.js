@@ -278,9 +278,10 @@ test.describe("PH10 pharmacy vendors", () => {
   const pharmacyMenu = (page) => page.getByRole("button", { name: "Pharmacy", exact: true });
 
   const topEntries = (page) => page.locator(".tabs > .tab-btn, .tabs .tab-menu-btn");
+  const subLinks = (page) => page.locator(".tab-group__list").getByRole("link");
   const menu = (page, name) => page.getByRole("button", { name, exact: true });
 
-  test("the pharmacist sees daily pages as tabs and stock pages under Inventory, without vendors", async ({
+  test("the pharmacist sees daily pages in the sidebar and stock pages under Inventory, without vendors", async ({
     page,
   }) => {
     await loginAs(page, "pharmacy");
@@ -288,14 +289,14 @@ test.describe("PH10 pharmacy vendors", () => {
     await gotoReady(page, "/pharmacy/billing", bills);
     await expect(bills()).toBeVisible();
     await menu(page, "Inventory").click();
-    await expect(page.getByRole("menuitem", { name: "Stock", exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Expiry", exact: true })).toBeVisible();
+    await expect(subLinks(page).filter({ hasText: /^Stock$/ })).toBeVisible();
+    await expect(subLinks(page).filter({ hasText: /^Expiry$/ })).toBeVisible();
     await expect(page.getByText("Vendors", { exact: true })).toHaveCount(0);
     await expect(menu(page, "Setup")).toHaveCount(0);
     await expect(pharmacyMenu(page)).toHaveCount(0);
   });
 
-  test("the pharmacy admin gets nine top-bar entries with related pages grouped", async ({
+  test("the pharmacy admin gets nine sidebar entries with related pages grouped", async ({
     page,
   }) => {
     await loginAs(page, "pharmacy_admin");
@@ -317,21 +318,21 @@ test.describe("PH10 pharmacy vendors", () => {
     await expect(pharmacyMenu(page)).toHaveCount(0);
 
     await menu(page, "Setup").click();
-    await expect(page.getByRole("menuitem")).toHaveText([
+    await expect(subLinks(page)).toHaveText([
       "Vendors",
       "Medicines",
       "Departments",
       "Pharmacy Settings",
     ]);
-    await page.getByRole("menuitem", { name: "Vendors", exact: true }).click();
+    await subLinks(page)
+      .filter({ hasText: /^Vendors$/ })
+      .click();
     await expect(page).toHaveURL(/\/pharmacy\/vendors$/);
-    await expect(page.locator(".tab-btn--active")).toHaveText([/^Setup/]);
+    await expect(page.locator(".tab-btn--active")).toHaveText([/^Setup/, "Vendors"]);
 
     await menu(page, "Reports").click();
-    await page.getByRole("menuitem", { name: "Top Selling Items", exact: true }).click();
-    await expect(page.locator(".tab-btn--active")).toHaveText([/^Reports/]);
-    await menu(page, "Reports").click();
-    await expect(page.locator(".tab-menu-item--active")).toHaveText(["Top Selling Items"]);
+    await subLinks(page).filter({ hasText: "Top Selling Items" }).click();
+    await expect(page.locator(".tab-btn--active")).toHaveText([/^Reports/, "Top Selling Items"]);
   });
 
   test("the main admin still gets the pharmacy pages folded under one menu", async ({ page }) => {
@@ -339,6 +340,6 @@ test.describe("PH10 pharmacy vendors", () => {
     await gotoReady(page, "/pharmacy/vendors", () => pharmacyMenu(page).first());
     await expect(page.getByRole("link", { name: "Vendors", exact: true })).toHaveCount(0);
     await pharmacyMenu(page).first().click();
-    await expect(page.getByRole("menuitem", { name: "Vendors", exact: true })).toBeVisible();
+    await expect(subLinks(page).filter({ hasText: /^Vendors$/ })).toBeVisible();
   });
 });

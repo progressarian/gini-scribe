@@ -9,6 +9,7 @@ import {
   useResetLabReportLayout,
   useSaveLabReportLayout,
 } from "../../queries/hooks/useLabReportLayout";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore.js";
 import ConfirmModal from "../ui/ConfirmModal.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
@@ -177,7 +178,7 @@ function LayoutEditor({ saved }) {
 
 export default function LabReportLayoutCard() {
   const { data, isLoading, refetch } = useLabReportLayout();
-  if (isLoading) return <p className="rxf__loading">Loading…</p>;
+  if (isLoading) return <LoadingRows label="Loading the report layout…" type="lines" rows={6} />;
   if (!data)
     return (
       <p className="rxf__hint" role="alert">

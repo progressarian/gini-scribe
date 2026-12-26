@@ -10,6 +10,7 @@ import {
   Upload,
   Wallet,
 } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions";
 import { rupees, requestErrorOf } from "../../components/billing/format";
@@ -78,7 +79,7 @@ function History({ data, isLoading, isError, isFetching, onReview, paging }) {
       {isError ? (
         <p className="fset__cardsub">Could not load the upload history.</p>
       ) : isLoading ? (
-        <p className="fset__cardsub">Loading…</p>
+        <LoadingRows label="Loading the upload history…" type="table" rows={4} />
       ) : !uploads.length ? (
         <p className="fset__cardsub">No stock report has been uploaded yet.</p>
       ) : (

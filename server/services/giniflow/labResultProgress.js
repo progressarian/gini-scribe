@@ -3,6 +3,7 @@ import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { LAB_RUNGS } from "../../../shared/labStages.js";
 import { machineRouter } from "../labBridge/machines.js";
 import { catalogRowsFor } from "./labCatalog.js";
+import { draftsReady } from "./labDraftStore.js";
 import { fileOnlyTests } from "./labResults.js";
 import { missingValues, resultsForTest, valueCount } from "./labResultRules.js";
 
@@ -104,6 +105,39 @@ async function arrivedValues(orderIds, caseByLabNo, db) {
     (row) => row.owner,
   );
 }
+
+async function draftValues(orderIds, caseNos, db) {
+  if (!(await draftsReady(db))) return new Map();
+  const { rows } = await db.query(
+    `SELECT lab_order_id, lab_case_no, rows FROM lab_result_drafts
+      WHERE lab_order_id = ANY($1::uuid[]) OR lab_case_no = ANY($2::text[])`,
+    [orderIds, caseNos],
+  );
+  return new Map(
+    rows.map((row) => [
+      row.lab_order_id ?? caseKey(row.lab_case_no),
+      row.rows.map((value) => ({
+        testName: value.testName,
+        panelName: value.panelName,
+        value: String(value.value ?? value.valueText ?? ""),
+        unit: value.unit,
+        flag: value.flag ?? null,
+        critical: value.isCritical === true,
+        needsApproval: true,
+      })),
+    ]),
+  );
+}
+
+const withDrafts = (arrived, drafts) => {
+  const all = new Map(arrived);
+  for (const [owner, values] of drafts) {
+    const machine = arrived.get(owner) || [];
+    const names = new Set(machine.map((value) => value.testName));
+    all.set(owner, [...machine, ...values.filter((value) => !names.has(value.testName))]);
+  }
+  return all;
+};
 
 const TEST_STATE = { IN: "in", REVIEW: "review", PARTIAL: "partial", WAITING: "waiting" };
 
@@ -225,7 +259,14 @@ export async function withResultProgress(queue, db = pool) {
     cases.map((job) => job.target.caseNo),
     db,
   );
-  const arrived = await arrivedValues(orderIds, caseByLabNo, db);
+  const arrived = withDrafts(
+    await arrivedValues(orderIds, caseByLabNo, db),
+    await draftValues(
+      orderIds,
+      cases.map((job) => job.target.caseNo),
+      db,
+    ),
+  );
   const shown = jobs.filter((job) => job.running || saved.has(job.owner) || arrived.has(job.owner));
   if (!shown.length) return queue;
   const names = [...new Set(shown.flatMap((job) => job.tests))];

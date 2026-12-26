@@ -1,0 +1,90 @@
+import pool from "../../config/db.js";
+import { LAB_PRINT_COPY_SOURCE } from "../../../shared/labReportLayout.js";
+import { reportDataFor } from "../lab/labReportData.js";
+import { auditLabReport, currentIssuedReport, lockedTransaction } from "../lab/labReportIssue.js";
+import { printCopyFolder } from "./labPrintCopyFiles.js";
+import { storeReportObject } from "./labStation.js";
+import { typedCaseReport, typedOrderReport } from "./labTypedReport.js";
+
+const TITLE_MAX = 200;
+
+const bad = (message, code = undefined) => Object.assign(new Error(message), { status: 409, code });
+
+const savedAtText = (at) =>
+  new Date(at).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+async function assertNotSaved(target, patientId, db) {
+  const { rows } = await db.query(
+    `SELECT created_at FROM documents
+      WHERE patient_id = $1 AND source = $2 AND starts_with(storage_path, $3)
+      ORDER BY id DESC LIMIT 1`,
+    [patientId, LAB_PRINT_COPY_SOURCE, `${printCopyFolder(target)}/`],
+  );
+  if (rows[0])
+    throw bad(
+      `This report was already saved as a file on ${savedAtText(rows[0].created_at)}.`,
+      "already_saved",
+    );
+}
+
+async function finalReport(target, db) {
+  const data = await reportDataFor(target, db);
+  const issued = data.fingerprint && (await currentIssuedReport(target, data.fingerprint, db));
+  if (!issued) throw bad("Issue the report first. Only a final report is saved as a file");
+  return { data, issued };
+}
+
+export async function savePrintCopy(
+  target,
+  { tests, settings, again = false, printedBy = null, actorId = null },
+  db = pool,
+) {
+  const { data, issued } = await finalReport(target, db);
+  if (!again) await assertNotSaved(target, data.patientId, db);
+  const options = { tests, settings, printedBy, values: "all" };
+  const { pdf, filename, final } = target.caseNo
+    ? await typedCaseReport(target.caseNo, options, db)
+    : await typedOrderReport(target.orderId, options, db);
+  if (!final) throw bad("Some values are not approved yet. Approve them, then save the file");
+  const file = await storeReportObject({
+    base64: pdf.toString("base64"),
+    fileName: filename,
+    mediaType: "application/pdf",
+    kind: "lab",
+    patientId: data.patientId,
+    folder: printCopyFolder(target),
+  });
+  return lockedTransaction(target, db, async (client) => {
+    if (!again) await assertNotSaved(target, data.patientId, client);
+    const { rows } = await client.query(
+      `INSERT INTO documents
+         (patient_id, doc_type, title, file_name, storage_path, mime_type, doc_date, source)
+       VALUES ($1, 'lab_report', $2, $3, $4, 'application/pdf', $5::date, $6)
+       RETURNING id`,
+      [
+        data.patientId,
+        `Lab report (printed copy) — ${tests.join(", ")}`.slice(0, TITLE_MAX),
+        file.safeName,
+        file.storagePath,
+        data.reportDate,
+        LAB_PRINT_COPY_SOURCE,
+      ],
+    );
+    await auditLabReport(client, {
+      actorId,
+      action: "save_lab_report_copy",
+      reportId: issued.id,
+      details: {
+        source: target.caseNo || target.orderId,
+        version: issued.version,
+        documentId: rows[0].id,
+        again,
+      },
+    });
+    return { documentId: rows[0].id };
+  });
+}

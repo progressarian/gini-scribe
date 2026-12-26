@@ -99,7 +99,7 @@ test.describe.serial("P5-12 reports routes and page", () => {
         .locator(".tabs")
         .getByRole("button", { name: /Billing/ })
         .click();
-      await page.getByRole("menuitem", { name: new RegExp(NAV) }).click();
+      await page.getByRole("link", { name: new RegExp(NAV) }).click();
       await expect(page).toHaveURL(/\/billing\/reports/);
       const tabs = page.getByRole("tablist", { name: "Billing reports" }).getByRole("tab");
       await expect(tabs).toHaveText(reports.REPORT_KEYS.map((key) => reports.REPORTS[key].title));

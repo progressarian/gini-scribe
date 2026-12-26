@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows";
 import FormField from "../ui/FormField";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
@@ -56,7 +57,7 @@ export default function IgnoredCodes({ model }) {
   return (
     <div className="bill-stack">
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the ignored codes…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">
           Could not load the ignored codes.{" "}
