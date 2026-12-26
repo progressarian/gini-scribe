@@ -10,8 +10,6 @@ import { REFERRAL_ANSWER_TYPE_VALUES } from "../../shared/crmVocab.js";
 // Both calls run as crm_registration, which can execute the picker and insert
 // an answer and nothing else. See 2026-10-01_crm_registration.sql.
 
-const HOSPITAL_CODE = "GACH";
-
 const crmUserIdOf = async (doctorId) => {
   try {
     return (await resolveCrmUser(doctorId))?.id ?? null;

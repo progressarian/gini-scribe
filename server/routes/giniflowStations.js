@@ -109,7 +109,6 @@ import {
   giniflowSuggestionDecisionSchema,
   giniflowSuggestionSaveSchema,
   giniflowDateQuerySchema,
-  giniflowStationGroupQuerySchema,
   giniflowStationSearchGroupQuerySchema,
   giniflowStationQuerySchema,
   labPatientSearchSchema,

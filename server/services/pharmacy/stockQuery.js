@@ -1,7 +1,5 @@
 import pool from "../../config/db.js";
 
-export const STOCK_FILTERS = ["all", "in_stock", "out_of_stock", "not_linked"];
-
 const FILTER_SQL = {
   all: "TRUE",
   in_stock: "i.qty > 0",

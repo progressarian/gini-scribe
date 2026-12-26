@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { oneDoctorFinish, oneDoctorPrep } from "../services/giniflow/consultGuard.js";
 import { privateDocumentList } from "../services/giniflow/consultPrivacy.js";
@@ -52,7 +51,6 @@ const apptInvalidateMw = (req, res, next) => {
   next();
 };
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const noop = () => Promise.resolve();
 const syncVitalsRowToGenie = noop;

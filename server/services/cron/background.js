@@ -1,5 +1,4 @@
 import { startCronJobs, stopCronJobs } from "./index.js";
-import { startGenieSyncCron, stopGenieSyncCron } from "./genieSync.js";
 import { startStaleVisitSweepCron, stopStaleVisitSweepCron } from "./staleVisitSweep.js";
 import { startAnalyticsSnapshotCron, stopAnalyticsSnapshotCron } from "./analyticsSnapshot.js";
 import {
@@ -18,7 +17,6 @@ import { startJobWorkers, stopJobWorkers } from "../jobs/workers.js";
 
 const JOBS = Object.freeze([
   ["cron", startCronJobs, stopCronJobs],
-  ["genie", startGenieSyncCron, stopGenieSyncCron],
   ["analytics snapshot", startAnalyticsSnapshotCron, stopAnalyticsSnapshotCron],
   ["stale visits", startStaleVisitSweepCron, stopStaleVisitSweepCron],
   ["read-only guard", startReadOnlyGuardCron, stopReadOnlyGuardCron],

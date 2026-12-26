@@ -180,18 +180,6 @@ export async function getWindowedOutcomes(
   return rows;
 }
 
-export async function getLatestMarkerValues(db, { markers, asOf, dropCopies = false } = {}) {
-  const params = [];
-  const cte = dedupedCte(markers, params, asOf, { dropCopies });
-  const sql = `
-    WITH ${cte}
-    SELECT DISTINCT ON (patient_id, marker) patient_id, marker, d AS test_date, val
-      FROM dedup
-     ORDER BY patient_id, marker, d DESC`;
-  const { rows } = await db.query(sql, params);
-  return rows;
-}
-
 export async function getMarkerReadings(
   db,
   { markers, asOf, patientIds, dropCopies = false } = {},

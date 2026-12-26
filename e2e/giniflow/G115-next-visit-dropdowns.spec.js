@@ -9,6 +9,7 @@ import {
   followUpIntervalLabel,
   parseFollowUpInterval,
 } from "../../shared/followUp.js";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -96,8 +97,10 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
     await loginAs(page, "admin");
     const picker = page.getByRole("group", { name: "Next visit after" });
     await gotoReady(page, `/giniflow/station/doctor/${made.visit}`, () => picker);
-    await picker.getByRole("combobox", { name: "Number" }).selectOption(String(toSunday));
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("days");
+    const unit = picker.getByRole("button", { name: /^Days, weeks or months/ });
+    await expect(unit).toHaveText("Weeks");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), String(toSunday));
+    await chooseOption(picker.getByRole("button", { name: /^Days, weeks or months/ }), "Days");
     const shown = page.locator(".cp-next-date");
     await expect(shown).toContainText("Monday");
     await expect(shown).toContainText("moved from Sunday");
@@ -105,14 +108,14 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
       .poll(savedPlan, { timeout: 10000 })
       .toEqual({ date: monday, interval: `${toSunday} day${toSunday === 1 ? "" : "s"}` });
 
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("4");
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("months");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "4");
+    await chooseOption(picker.getByRole("button", { name: /^Days, weeks or months/ }), "Months");
     await expect(page.getByText("More than 3 months away")).toBeVisible();
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("3");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "3");
     await expect(page.getByText("More than 3 months away")).toHaveCount(0);
 
-    await picker.getByRole("combobox", { name: "Number" }).selectOption("2");
-    await picker.getByRole("combobox", { name: "Days, weeks or months" }).selectOption("weeks");
+    await chooseOption(picker.getByRole("button", { name: /^Number/ }), "2");
+    await chooseOption(picker.getByRole("button", { name: /^Days, weeks or months/ }), "Weeks");
     await expect(shown).not.toContainText("moved from Sunday");
     await expect
       .poll(savedPlan, { timeout: 10000 })
@@ -120,7 +123,8 @@ test.describe.serial("G115 the next visit is picked as a number and days, weeks 
 
     await page.getByRole("button", { name: "Clear the next visit" }).click();
     await expect(shown).toHaveText("Not set");
-    await expect(picker.getByRole("combobox", { name: "Number" })).toHaveValue("");
+    await expect(picker.getByRole("button", { name: /^Number/ })).toHaveText("—");
+    await expect(unit).toHaveText("Weeks");
     await expect.poll(async () => (await savedPlan()).date, { timeout: 10000 }).toBeNull();
   });
 

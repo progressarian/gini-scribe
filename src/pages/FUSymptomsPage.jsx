@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useVisitStore from "../stores/visitStore.js";
-import useUiStore from "../stores/uiStore.js";
 import { COMPLAINT_CHIPS } from "../config/chips.js";
 import "./FUSymptomsPage.css";
 import TextArea from "../components/ui/TextArea.jsx";

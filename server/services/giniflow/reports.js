@@ -7,7 +7,6 @@ import {
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { budgetMap } from "./board.js";
 
-export const MAX_REPORT_DAYS = 92;
 const NO_BOOKING = "Walk-in (no booking)";
 
 export const median = (values) => {

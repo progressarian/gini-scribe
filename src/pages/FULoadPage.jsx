@@ -7,7 +7,6 @@ import useVitalsStore from "../stores/vitalsStore.js";
 import useLabStore from "../stores/labStore.js";
 import useClinicalStore from "../stores/clinicalStore.js";
 import useVisitStore from "../stores/visitStore.js";
-import useUiStore from "../stores/uiStore.js";
 import useAlertStore from "../stores/alertStore.js";
 import { extractLab, extractImaging } from "../services/extraction.js";
 import AudioInput from "../components/AudioInput.jsx";

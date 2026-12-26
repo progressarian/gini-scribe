@@ -52,12 +52,7 @@ import LabResultsForm from "../../components/giniflow/LabResultsForm";
 import MachineReportPanel from "../../components/giniflow/MachineReportPanel";
 import PdfViewerModal from "../../components/visit/PdfViewerModal";
 import CancelledTestsPanel from "../../components/giniflow/CancelledTestsPanel";
-import {
-  machineHandsOver,
-  MACHINE_RUNGS,
-  MACHINE_RAIL,
-  machineFor,
-} from "../../../shared/machineStages.js";
+import { machineHandsOver, MACHINE_RUNGS, machineFor } from "../../../shared/machineStages.js";
 import "../../styles/giniflow-station.css";
 import StationDateFilter, {
   StationPastDayBanner,

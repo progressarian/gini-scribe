@@ -6,7 +6,6 @@ import {
 } from "../services/giniflow/consultGuard.js";
 import { privateConsultation } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { n, num, int, safeJson, t } from "../utils/helpers.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -30,7 +29,6 @@ import { fetchBlockRow } from "../services/patientBlockGuard.js";
 import { blockDetail } from "../services/patientBlockView.js";
 import { hasCapability, CAPABILITIES } from "../../shared/permissions.js";
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const syncVisitToGenie = null;
 const syncPatientLogsFromGenie = null;

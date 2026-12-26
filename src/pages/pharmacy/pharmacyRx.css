@@ -10,8 +10,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
 }
 .prx-detail {
   display: flex;
@@ -53,11 +51,9 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
 }
 .prx-filters .ph-pills::-webkit-scrollbar {
-  height: 6px;
+  height: 4px;
 }
 .prx-filters .ph-pills::-webkit-scrollbar-thumb {
   background: #cbd5e1;

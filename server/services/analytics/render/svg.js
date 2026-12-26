@@ -250,49 +250,6 @@ export function columnChart(
   </svg>`;
 }
 
-export function groupedBarChart(
-  groups,
-  series,
-  { width = 900, rowHeight = 26, label = "comparison", valueFormat } = {},
-) {
-  if (!groups.length) return "";
-  const labelWidth = 190;
-  const valueWidth = 70;
-  const plotWidth = width - labelWidth - valueWidth;
-  const barH = Math.max(9, (rowHeight - 6) / series.length);
-  const height = groups.length * (rowHeight + 12) + 10;
-  const values = groups.flatMap((g) => series.map((s) => Math.abs(Number(g[s.key]) || 0)));
-  const max = niceMax(Math.max(...values));
-  const fmt = valueFormat || ((v) => v);
-
-  const rows = groups
-    .map((g, i) => {
-      const top = 6 + i * (rowHeight + 12);
-      const bars = series
-        .map((s, j) => {
-          const v = Number(g[s.key]);
-          if (v == null || isNaN(v)) return "";
-          const w = max ? Math.max(2, (Math.abs(v) / max) * plotWidth) : 2;
-          const y = top + j * (barH + 2);
-          return `<g class="mark" ${tip(`${g.label} — ${s.label}`, [String(fmt(v))])}>
-          <rect x="${labelWidth}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${barH.toFixed(1)}" rx="3" fill="${s.color}"/>
-          <text x="${labelWidth + w + 8}" y="${(y + barH / 2).toFixed(1)}" dominant-baseline="central" font-size="11" fill="var(--ink-secondary)">${esc(fmt(v))}</text>
-        </g>`;
-        })
-        .join("");
-      return `<g>
-      <text x="${labelWidth - 10}" y="${(top + (rowHeight - 6) / 2).toFixed(1)}" text-anchor="end" dominant-baseline="central" font-size="12.5" fill="var(--ink-secondary)">${esc(g.label)}</text>
-      ${bars}
-    </g>`;
-    })
-    .join("");
-
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(label)}">
-    <line x1="${labelWidth}" y1="0" x2="${labelWidth}" y2="${height}" stroke="var(--axis)" stroke-width="1"/>
-    ${rows}
-  </svg>`;
-}
-
 export function funnelChart(steps, { width = 900, label = "funnel", labelWidth = 300 } = {}) {
   if (!steps.length) return "";
   const rowH = 40;

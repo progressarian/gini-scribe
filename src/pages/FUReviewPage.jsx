@@ -5,7 +5,6 @@ import usePatientStore from "../stores/patientStore.js";
 import useLabStore from "../stores/labStore.js";
 import useClinicalStore from "../stores/clinicalStore.js";
 import useVisitStore from "../stores/visitStore.js";
-import useUiStore from "../stores/uiStore.js";
 import "./FUReviewPage.css";
 
 export default function FUReviewPage() {

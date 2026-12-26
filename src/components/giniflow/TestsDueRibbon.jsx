@@ -3,7 +3,10 @@ import { requestErrorOf } from "../billing/format";
 import { useDecideTestsDue, useTestsDue } from "../../queries/hooks/useTestsDue";
 import { TEST_URGENCY, testUrgencyLabel } from "../../pages/giniflow/consult/testSearch";
 import { agoLabel, lastDoneText } from "../../lib/testsDueText.js";
+import StationSelect from "./StationSelect";
 import "./testsDue.css";
+
+const URGENCY_OPTIONS = TEST_URGENCY.map(({ key, label }) => ({ value: key, label }));
 
 export default function TestsDueRibbon({ visitId, station, enabled, onToast }) {
   const { data } = useTestsDue(visitId, station, enabled);
@@ -80,19 +83,17 @@ function Ribbon({ visitId, station, due, visitDate, onToast }) {
         })}
       </ul>
       <span className="tdue-ribbon__acts">
-        <label htmlFor={urgencyId}>For</label>
-        <select
+        <label htmlFor={urgencyId} id={`${urgencyId}-label`}>
+          For
+        </label>
+        <StationSelect
           id={urgencyId}
+          className="st-dd--urgency"
           value={urgency}
           disabled={busy}
-          onChange={(e) => setUrgency(e.target.value)}
-        >
-          {TEST_URGENCY.map((u) => (
-            <option key={u.key} value={u.key}>
-              {u.label}
-            </option>
-          ))}
-        </select>
+          options={URGENCY_OPTIONS}
+          onChange={setUrgency}
+        />
         {due.length > 1 && (
           <button
             type="button"

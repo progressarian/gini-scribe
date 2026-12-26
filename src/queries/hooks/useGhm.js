@@ -161,15 +161,6 @@ export function useObtTeam() {
   });
 }
 
-export function useObtAssignments(patientIds) {
-  return useIdBatch(
-    qk.ghm.obtAssignments,
-    "/api/obt-assignments/lookup",
-    patientIds,
-    "patient_ids",
-  );
-}
-
 export async function fetchObtAssignments(patientIds) {
   const ids = [...new Set((patientIds || []).filter((id) => Number.isInteger(id)))];
   const out = {};
@@ -180,19 +171,6 @@ export async function fetchObtAssignments(patientIds) {
     Object.assign(out, data || {});
   }
   return out;
-}
-
-export function useAssignCalls() {
-  return useGhmMutation(
-    async ({ patientIds, memberId }) =>
-      (
-        await api.post("/api/obt-assignments/assign", {
-          patient_ids: patientIds,
-          assigned_to_id: memberId || null,
-        })
-      ).data,
-    [qk.ghm.any.obtAssignments, qk.ghm.any.list, qk.ghm.any.changes],
-  );
 }
 
 export function useDivideCalls() {

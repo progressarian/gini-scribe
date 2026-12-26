@@ -33,21 +33,3 @@ export function useSaveDoctorSummary(patientId) {
     },
   });
 }
-
-// Generate (or regenerate) the visit summary via AI. Body is the visit data
-// payload (same shape used by the prescription PDF endpoint).
-export function useGenerateDoctorSummary(patientId) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (visitPayload) => {
-      const { data } = await api.post(
-        `/api/visit/${patientId}/doctor-summary/generate`,
-        visitPayload,
-      );
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: key(patientId) });
-    },
-  });
-}

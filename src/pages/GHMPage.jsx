@@ -438,8 +438,6 @@ function fmtDateTime(ts) {
 
 const APPOINTMENT_MODES = ["Physical", "Online"];
 
-const showColor = (v) => SHOW_STATUSES.find((s) => s.value === v)?.color || "gray";
-
 // ─── Custom dropdown — shows max 7 items then scrolls ────────────────────
 const doctorOptions = (doctors) => [
   { value: "All", label: "All Doctors" },
@@ -2632,8 +2630,8 @@ function ReassignNeededView({ search }) {
                 <th style={{ width: 180 }}>Previous Doctor</th>
                 <th style={{ width: 130 }}>Why unavailable</th>
                 <th style={{ width: 100 }}>Visit Type</th>
-                <th style={{ width: 140 }}>Booking Status</th>
-                <th style={{ width: 165 }}>Category</th>
+                <th className="tbl__fit">Booking Status</th>
+                <th className="tbl__fit">Category</th>
                 <th style={{ width: 110 }}>Mode</th>
                 <th style={{ minWidth: 230, whiteSpace: "nowrap" }}>Last Visit</th>
                 <th style={{ minWidth: 175, whiteSpace: "nowrap" }}>Call Status</th>
@@ -2695,14 +2693,14 @@ function ReassignNeededView({ search }) {
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className="tbl__fit">
                     <ColorSelect
                       value={c.booking_status || ""}
                       options={bookingStatusOptions(c)}
                       onChange={(v) => patch(c, "booking_status", v)}
                     />
                   </td>
-                  <td>
+                  <td className="tbl__fit">
                     <ColorSelect
                       value={c.patient_category || ""}
                       options={PATIENT_CATEGORIES}
@@ -4117,9 +4115,9 @@ export default function GHMPage() {
                       <th className="tl" style={{ width: 155 }}>
                         Biomarkers (auto)
                       </th>
-                      <th style={{ width: 140 }}>Booking Status</th>
+                      <th className="tbl__fit">Booking Status</th>
                       <th style={{ width: 100 }}>Visit Type</th>
-                      <th style={{ width: 165 }}>Category</th>
+                      <th className="tbl__fit">Category</th>
                       <th style={{ width: 110 }}>Mode</th>
                       <th style={{ width: 220 }}>Doctor</th>
                       <th style={{ minWidth: 230, whiteSpace: "nowrap" }}>Last Visit</th>
@@ -4434,7 +4432,7 @@ export default function GHMPage() {
                             </td>
 
                             {/* Booking status — OBT marks a cancellation from the call */}
-                            <td>
+                            <td className="tbl__fit">
                               <ColorSelect
                                 value={
                                   isMissed && STALE_ON_MISSED.includes(row.booking_status)
@@ -4481,7 +4479,7 @@ export default function GHMPage() {
                             </td>
 
                             {/* Discount category — editable */}
-                            <td>
+                            <td className="tbl__fit">
                               <ColorSelect
                                 value={row.patient_category || ""}
                                 options={categoryOptions}

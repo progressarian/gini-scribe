@@ -6,7 +6,6 @@ import {
 } from "../services/giniflow/consultGuard.js";
 import { privateChart } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { LIVE_LAB_CASE_SQL } from "../services/giniflow/testsHold.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -19,11 +18,7 @@ import { getCanonical } from "../utils/labCanonical.js";
 import { computeCarePhase, deriveBiomarkerPriorityStatus } from "../utils/carePhase.js";
 import { LAB_MAP } from "./opd.js";
 import { parsePrescriptionWithAi } from "../services/healthray/parser.js";
-import { buildPrescriptionPdf } from "../services/prescriptionPdf.js";
-import {
-  generatePrescriptionPdf,
-  buildPrescriptionFileName,
-} from "../services/prescriptionHtmlPdf.js";
+import { generatePrescriptionPdf } from "../services/prescriptionHtmlPdf.js";
 import {
   savePrescriptionForVisit,
   buildVisitPayloadFromDb,
@@ -40,12 +35,7 @@ import {
 } from "../services/healthray/db.js";
 import { sortDiagnoses } from "../utils/diagnosisSort.js";
 import { invalidatePatientSummaries } from "../services/summaryCache.js";
-import {
-  sortMedications,
-  groupMedications,
-  detectMedGroup,
-  detectDrugClass,
-} from "../utils/medicationSort.js";
+import { sortMedications, detectMedGroup, detectDrugClass } from "../utils/medicationSort.js";
 import {
   stripFormPrefix,
   canonicalMedKey,
@@ -63,20 +53,17 @@ import { syncReferralHold } from "../services/giniflow/coordinatorHold.js";
 import { asViewableUpload } from "../services/officeToPdf.js";
 import { HEALTHRAY_NOTES_SQL } from "../services/healthray/notesRead.js";
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 // Stubs preserve the call sites below as harmless no-ops; remove the calls
 // next time we touch each handler.
 const noop = () => Promise.resolve();
 const noopOk = () => Promise.resolve({ ok: true });
-const syncPatientLogsFromGenie = noop;
 const syncPatientLogsFromGenieThrottled = noop;
 const syncDiagnosesToGenie = noop;
 const syncMedicationsToGenie = noop;
 const syncLabsToGenie = noop;
 const syncDocumentsToGenie = noop;
 const syncAppointmentToGenie = noop;
-const syncCareTeamToGenie = noop;
 const syncVitalsRowToGenie = noop;
 const updateGenieVitalsByGenieId = noopOk;
 const updateGenieLabByGenieId = noopOk;

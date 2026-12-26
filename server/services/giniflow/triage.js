@@ -125,14 +125,16 @@ const REQUIRED_REPORTS = [
   { key: "uacr", label: "UACR", markers: ["uacr"] },
 ];
 
-function reportStatusFor(biomarkers) {
+function reportStatusFor(biomarkers, received = false) {
   const bio = biomarkers || {};
   const present = [];
   const missing = [];
   for (const req of REQUIRED_REPORTS) {
     (req.markers.some((m) => num(bio[m]) !== null) ? present : missing).push(req.label);
   }
-  const state = missing.length === 0 ? "ok" : present.length === 0 ? "missing" : "partial";
+  const nothing = present.length === 0 && !received;
+  const state = missing.length === 0 ? "ok" : nothing ? "missing" : "partial";
+  const got = present.length ? `${present.join(" · ")} present` : "Report received";
   return {
     state,
     present,
@@ -141,7 +143,7 @@ function reportStatusFor(biomarkers) {
       state === "ok"
         ? `${present.join(" · ")} — all present`
         : state === "partial"
-          ? `${present.join(" · ")} present — ${missing.join(", ")} missing`
+          ? `${got} — ${missing.join(", ")} missing`
           : "No reports received yet",
   };
 }
@@ -152,7 +154,18 @@ function reportStatusFor(biomarkers) {
 // halves of the question the chip asks — did it move, and is it at goal — and a
 // private copy here would let the card and the consult screen disagree about
 // the same number (§4.3).
-const CHIP_MARKERS = ["hba1c", "fg", "ldl", "tg", "uacr", "egfr"];
+const CHIP_MARKERS = [
+  "hba1c",
+  "fg",
+  "ppbs",
+  "ldl",
+  "tg",
+  "uacr",
+  "egfr",
+  "creatinine",
+  "tsh",
+  "hb",
+];
 
 const chipTone = (marker) => {
   if (!marker) return "n";
@@ -241,7 +254,13 @@ const hasArrived = (status) => isChainStatus(status) && chainIndex(status) >= IN
 //
 // Written as a list rather than `source = 'lab'`, which was the obvious guess
 // and matched 215 rows out of 160,000: the lab feed writes `lab_healthray`.
-const AUTO_SOURCES = ["lab", "healthray", "lab_healthray"];
+const AUTO_SOURCES = ["lab", "healthray", "lab_healthray", "giniflow_lab"];
+const FROM_LAB_SQL = `(COALESCE(l.source, '') = ANY($2::text[])
+                OR l.lab_order_id IS NOT NULL
+                OR l.lab_case_no IS NOT NULL
+                OR EXISTS (SELECT 1 FROM documents ld
+                            WHERE ld.id = l.document_id AND ld.source = ANY($2::text[])))`;
+const REPORT_WINDOW_SQL = `INTERVAL '${STABILITY_RECENT_MONTHS} months'`;
 
 // ── The day ─────────────────────────────────────────────────────────────────
 // One query for the whole day. Everything the card shows that is not on the
@@ -278,13 +297,13 @@ const DAY_SQL = `
          a.pre_visit_symptoms,
          a.pre_visit_notes,
          seq.visit_number,
-         prev.biomarkers                          AS prev_biomarkers,
          prev.appointment_date::text              AS prev_report_date,
          last_visit.appointment_date::text        AS last_visit_date,
          rep.lab_at,
          rep.upload_at,
          rep.latest_test_date,
          docs.uploaded_at                         AS doc_uploaded_at,
+         docs.lab_filed_at,
          dx.labels                                AS diagnoses
     FROM giniflow_visits v
     JOIN patients p ON p.id = v.patient_id
@@ -297,7 +316,7 @@ const DAY_SQL = `
     LEFT JOIN LATERAL (
       -- The previous reading the "rising / improving" test needs. The same
       -- lookup the consult screen does, so both compare against the same visit.
-      SELECT pa.biomarkers, pa.appointment_date
+      SELECT pa.appointment_date
         FROM appointments pa
        WHERE pa.patient_id = v.patient_id
          AND pa.biomarkers IS NOT NULL
@@ -315,20 +334,20 @@ const DAY_SQL = `
     LEFT JOIN LATERAL (
       -- Where this patient's numbers came from, and when. 'lab' is the feed the
       -- lab sync writes; anything else was typed or extracted from an upload.
-      SELECT MAX(l.created_at) FILTER (WHERE l.source = ANY($2::text[]))     AS lab_at,
-             MAX(l.created_at) FILTER (WHERE NOT (l.source = ANY($2::text[]))) AS upload_at,
+      SELECT MAX(l.created_at) FILTER (WHERE ${FROM_LAB_SQL}) AS lab_at,
+             MAX(l.created_at) FILTER (WHERE NOT ${FROM_LAB_SQL}) AS upload_at,
              MAX(l.test_date)::text                                            AS latest_test_date
         FROM lab_results l
        WHERE l.patient_id = v.patient_id
-         AND l.test_date >= v.visit_date - INTERVAL '120 days'
+         AND l.test_date >= v.visit_date - ${REPORT_WINDOW_SQL}
          AND l.test_date <= v.visit_date
     ) rep ON TRUE
     LEFT JOIN LATERAL (
-      SELECT MAX(d.created_at) AS uploaded_at
+      SELECT MAX(d.created_at) FILTER (WHERE NOT (COALESCE(d.source, '') = ANY($2::text[]))) AS uploaded_at,
+             MAX(d.created_at) FILTER (WHERE d.source = 'giniflow_lab')                      AS lab_filed_at
         FROM documents d
        WHERE d.patient_id = v.patient_id
-         AND NOT (COALESCE(d.source, '') = ANY($2::text[]))
-         AND COALESCE(d.doc_date, d.created_at::date) >= v.visit_date - INTERVAL '120 days'
+         AND COALESCE(d.doc_date, d.created_at::date) >= v.visit_date - ${REPORT_WINDOW_SQL}
          AND COALESCE(d.doc_date, d.created_at::date) <= v.visit_date
     ) docs ON TRUE
     LEFT JOIN LATERAL (
@@ -358,14 +377,17 @@ const dayLabel = (date) =>
 function buildCard(row) {
   const biomarkers = row.biomarkers || {};
   const previous = row.prev_biomarkers || {};
-  const report = reportStatusFor(biomarkers);
+  const { stability, reasons } = stabilityOf(row);
   const pct = compliancePct(row.pre_visit_compliance);
   const arrived = hasArrived(row.current_status);
   const symptoms = (row.pre_visit_symptoms || []).filter(Boolean);
 
   // Which of the two feeds delivered the numbers. The lab's own feed is the
   // "auto-received" case the notes name; anything else came in by hand.
-  const labAt = row.lab_at ? new Date(row.lab_at) : null;
+  const labAt = [row.lab_at, row.lab_filed_at]
+    .filter(Boolean)
+    .map((t) => new Date(t))
+    .sort((a, b) => b - a)[0];
   const uploadAt = [row.upload_at, row.doc_uploaded_at]
     .filter(Boolean)
     .map((t) => new Date(t))
@@ -373,6 +395,7 @@ function buildCard(row) {
   const fromLab = !!labAt && (!uploadAt || labAt >= uploadAt);
   const reportAddedAt =
     labAt && uploadAt ? (labAt > uploadAt ? labAt : uploadAt) : labAt || uploadAt;
+  const report = reportStatusFor(biomarkers, !!(labAt || row.upload_at));
 
   return {
     visitId: row.id,
@@ -389,9 +412,7 @@ function buildCard(row) {
     appointmentStatus: row.appointment_status,
     arrived,
     category: row.category,
-    stability: row.stability
-      ? { state: row.stability, reasons: row.stability_reasons || [] }
-      : null,
+    stability: { state: stability, reasons },
     recentConsult: row.recent_consult ?? null,
     categorySource: row.category_source,
     categorySetAt: iso(row.category_set_at),
@@ -493,7 +514,7 @@ export async function getTriageDay(
     LAB_ONLY_DOCTOR,
     await hideLabOnlyPatients(db),
   ]);
-  const cards = rows.map(buildCard);
+  const cards = (await withLabReadings(rows, visitDate, db)).map(buildCard);
   const pipeline = pipelineCounts(cards);
 
   const test = filter && PIPELINE_TESTS[filter] ? PIPELINE_TESTS[filter] : null;
@@ -544,22 +565,16 @@ export async function getTriageDay(
 // every later run, including the one a 6pm lab result triggers.
 export async function autoCategoriseDay(visitDate, { db = pool } = {}) {
   const { rows } = await db.query(
-    `SELECT v.id, v.category, a.biomarkers, prev.biomarkers AS prev_biomarkers
+    `SELECT v.id, v.patient_id, v.category, a.biomarkers
        FROM giniflow_visits v
        LEFT JOIN appointments a ON a.id = v.appointment_id
-       LEFT JOIN LATERAL (
-         SELECT pa.biomarkers FROM appointments pa
-          WHERE pa.patient_id = v.patient_id
-            AND pa.biomarkers IS NOT NULL
-            AND pa.appointment_date < v.visit_date
-          ORDER BY pa.appointment_date DESC NULLS LAST LIMIT 1
-       ) prev ON TRUE
       WHERE v.visit_date = $1::date
         AND (v.category_source IS NULL OR v.category_source = 'auto')`,
     [visitDate],
   );
+  const readings = await withLabReadings(rows, visitDate, db);
 
-  const changed = rows
+  const changed = readings
     .map((r) => ({
       id: r.id,
       from: r.category,
@@ -604,6 +619,24 @@ function dropStaleReadings(row, original, vitals, since) {
   }
 }
 
+async function withLabReadings(rows, visitDate, db) {
+  const patients = [...new Set(rows.map((r) => r.patient_id).filter(Boolean))];
+  if (!patients.length) return rows;
+  const sources = await loadTrendSources(patients, visitDate, db, { labsUntil: visitDate });
+  const since = new Date(`${visitDate}T00:00:00Z`);
+  since.setUTCMonth(since.getUTCMonth() - STABILITY_RECENT_MONTHS);
+  return rows.map((r) => {
+    const original = r.biomarkers || {};
+    const row = {
+      ...r,
+      biomarkers: { ...original, _lab_dates: { ...(original._lab_dates || {}) } },
+    };
+    applyTrendBiomarkers(row, sources);
+    dropStaleReadings(row, original, sources.vitalsByPt[r.patient_id], since);
+    return row;
+  });
+}
+
 export async function assessStabilityDay(visitDate, { db = pool, force = false } = {}) {
   const last = stabilityAssessedAt.get(visitDate) ?? 0;
   if (!force && Date.now() - last < STABILITY_REST_MS) return 0;
@@ -616,20 +649,9 @@ export async function assessStabilityDay(visitDate, { db = pool, force = false }
     [visitDate],
   );
   if (!rows.length) return 0;
-  const sources = await loadTrendSources(
-    [...new Set(rows.map((r) => r.patient_id))],
-    visitDate,
-    db,
-  );
-  const since = new Date(`${visitDate}T00:00:00Z`);
-  since.setUTCMonth(since.getUTCMonth() - STABILITY_RECENT_MONTHS);
-  const changed = rows
+  const changed = (await withLabReadings(rows, visitDate, db))
     .map((r) => {
-      const original = r.biomarkers || {};
-      const row = { patient_id: r.patient_id, biomarkers: { ...original } };
-      applyTrendBiomarkers(row, sources);
-      dropStaleReadings(row, original, sources.vitalsByPt[r.patient_id], since);
-      const { stability, reasons } = stabilityOf(row);
+      const { stability, reasons } = stabilityOf(r);
       return { id: r.id, before: r, stability, reasons };
     })
     .filter(

@@ -5,6 +5,7 @@ import { USERS } from "../fixtures/data.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { db, dropShifts, openDeskShift, prepareCategory } from "../billing/phase4b/p4b-refunds.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 await import("../../server/services/giniflow/board.js");
@@ -126,7 +127,7 @@ test.describe.serial("G104 lab station: cancel one test of a HealthRay case", ()
     await page.getByText(made.name).first().click();
     await page.getByRole("button", { name: `✕ Cancel ${ids.hba1cName}` }).click();
     const form = page.getByRole("form", { name: `Cancel ${ids.hba1cName}` });
-    await form.getByLabel("Reason").selectOption("patient_declined");
+    await chooseOption(form.getByRole("button", { name: /^Reason/ }), "Patient declined");
     await form.getByLabel("Note").fill("Fasting not done");
     await form.getByRole("button", { name: `Cancel ${ids.hba1cName}` }).click();
     await expect(

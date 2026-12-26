@@ -109,16 +109,6 @@ export async function listSuggestions(visitId, db = pool) {
     .sort((a, b) => SUGGESTION_FIELDS.indexOf(a.field) - SUGGESTION_FIELDS.indexOf(b.field));
 }
 
-export async function pendingSuggestionCount(visitId, db = pool) {
-  const key = await consultKey(db, visitId);
-  const { rows } = await db.query(
-    `SELECT count(*)::int AS n FROM giniflow_plan_suggestions
-      WHERE visit_id = $1${key.only()} AND status = 'proposed'`,
-    [visitId],
-  );
-  return rows[0].n;
-}
-
 async function inTransaction(db, work) {
   const client = await db.connect();
   try {

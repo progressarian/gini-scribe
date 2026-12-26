@@ -91,11 +91,11 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
-}
-.side--rail .tabs {
   scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar,
+.tab-menu::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-btn {
@@ -241,6 +241,7 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .tab-menu__title {
   flex-shrink: 0;

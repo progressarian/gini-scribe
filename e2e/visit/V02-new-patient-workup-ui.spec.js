@@ -4,6 +4,7 @@ import { loginAs } from "../helpers/auth.mjs";
 import { gotoReady } from "../helpers/browser.mjs";
 import { buildPatient } from "../helpers/builders.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 const flagged = CONSULTANTS.banshali;
 const patients = [];
@@ -55,7 +56,7 @@ test.describe.serial("V02 new-patient History & Examination — on /visit", () =
     const headNeck = region(page, "Head & Neck");
     await headNeck.getByRole("radiogroup", { name: "Pallor" }).getByLabel("Present").check();
     await headNeck.getByLabel("Pallor note").fill("mild");
-    await headNeck.getByLabel("Acanthosis").selectOption("2");
+    await chooseOption(headNeck.getByRole("button", { name: /^Acanthosis/ }), "Grade 2");
     await region(page, "Lower limbs").getByRole("button", { name: "Mark rest normal" }).click();
     await expect(page.getByText(/^Saved \d/)).toBeVisible();
     await expect(headNeck.getByText("2 abnormal · 0 normal")).toBeVisible();

@@ -108,7 +108,7 @@ gini-scribe/
 │   ├── config/                # clinical constants: lab ranges, drug DB, prompts, route map
 │   ├── medmatch.js            # fuzzy medicine matcher
 │   ├── medicine_db.json       # Gini pharmacy formulary (~6,900 brands)
-│   ├── OPD.jsx, Companion.jsx # the two remaining large legacy screens
+│   ├── Companion.jsx          # the remaining large legacy screen
 │   └── styles/, hooks/, utils/, lib/
 │
 ├── server/                    # API and background jobs (its own package.json / node_modules)

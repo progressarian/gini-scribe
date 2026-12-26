@@ -205,28 +205,3 @@ export function transactionsToBilling(rows, { appointmentId, date, wholeDay = fa
     },
   };
 }
-export function billingToStepSuggestions(billing) {
-  if (!billing?.items?.length) return { steps: [], billing: null };
-
-  const labs = billing.items.filter((i) => i.category === "lab").map((i) => i.desc);
-  const steps = [];
-  if (labs.length) {
-    steps.push({ step_catalog_id: "blood_sample", step_name: "Blood Sample", tests: labs });
-  }
-  for (const i of billing.items.filter(
-    (i) => i.category === "imaging" || i.category === "procedure",
-  )) {
-    steps.push({ step_catalog_id: null, step_name: i.desc });
-  }
-
-  return {
-    steps, // removable suggestions to add to the journey at check-in
-    billing: {
-      bill_no: billing.bill_no,
-      total: billing.total,
-      paid_amount: billing.paid_amount,
-      net_payable: billing.net_payable,
-      payment_status: billing.payment_status,
-    },
-  };
-}

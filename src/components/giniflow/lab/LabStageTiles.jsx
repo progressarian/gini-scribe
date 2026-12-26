@@ -17,7 +17,7 @@ export function Tile({ ready, loading, icon, tone, value, label, sub, pressed, o
       </span>
       <span className="lab-tile__text">
         <span className="sl">{label}</span>
-        <span className="ss">{sub}</span>
+        {sub ? <span className="ss">{sub}</span> : null}
       </span>
       <span className="sv">
         {ready ? (

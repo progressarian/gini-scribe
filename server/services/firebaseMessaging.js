@@ -25,8 +25,6 @@ function serviceAccount() {
   }
 }
 
-export const firebaseConfigured = () => serviceAccount() !== null;
-
 async function accessTokenFor(account) {
   if (access.account === account.client_email && Date.now() < access.expiresAt) return access.token;
   const assertion = jwt.sign({ scope: SCOPE }, account.private_key, {

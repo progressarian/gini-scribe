@@ -39,11 +39,6 @@ export function useFollowUpLoad({ from, to, visitId, patientId, doctor, mode, en
   });
 }
 
-export function useInvalidateFollowUpLoad() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: FOLLOW_UP_LOAD_KEY });
-}
-
 export function useFollowUpLimits() {
   return useQuery({
     queryKey: LIMITS_KEY,

@@ -9,6 +9,3 @@ export const cleanAmount = (raw, max = Infinity) => {
   const cap = Math.max(0, Math.round(Number(max) * 100) / 100);
   return Number(text) > cap ? String(cap) : text;
 };
-
-export const amountLeft = (max, used) =>
-  Math.max(0, Math.round((Number(max) - (Number(used) || 0)) * 100) / 100);

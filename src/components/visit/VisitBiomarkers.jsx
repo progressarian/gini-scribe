@@ -1,7 +1,6 @@
 import { memo, useMemo } from "react";
 import {
   BiomarkerCard,
-  getLabVal,
   getLabValFromLatest,
   getLabHist,
   getMergedFbsHist,

@@ -56,7 +56,6 @@ import VisitDoseChangeRequests from "../components/visit/VisitDoseChangeRequests
 import DoctorSummarySection from "../components/visit/DoctorSummarySection";
 import PatientSummarySection from "../components/visit/PatientSummarySection";
 import RxPdfModal from "../components/visit/RxPdfModal";
-import VisitCoordPrep from "../components/visit/VisitCoordPrep";
 import SyncStatusBanner from "../components/visit/SyncStatusBanner";
 import {
   AddLabModal,

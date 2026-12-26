@@ -353,8 +353,6 @@ function remember(key, ttl, build, { fresh = false } = {}) {
   return promise;
 }
 
-export const clearClinicalReportCache = () => cache.clear();
-
 const reportFor = ({ period = "today", doctor = "", fresh = false }, db) =>
   remember(`report|${period}|${doctor}`, REPORT_CACHE_MS, () => buildReport(period, doctor, db), {
     fresh,

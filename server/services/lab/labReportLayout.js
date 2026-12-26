@@ -8,7 +8,6 @@ import { rxBandColors } from "../../../shared/rxLetterhead.js";
 import {
   BODY,
   BOLD,
-  INK,
   MUTED,
   PAGE,
   barcodePng,

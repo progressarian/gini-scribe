@@ -222,7 +222,3 @@ export function getTimeSlots(med) {
 export function getTimeSlot(med) {
   return getTimeSlots(med)[0];
 }
-
-export function isValidPill(value) {
-  return typeof value === "string" && PILL_SET.has(value.toLowerCase());
-}

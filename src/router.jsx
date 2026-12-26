@@ -124,8 +124,6 @@ const BillingImportPage = lazyWithRetry(() => import("./pages/billing/BillingImp
 const BillingCounterPage = lazyWithRetry(() => import("./pages/billing/BillingCounterPage"));
 const BillingReportsPage = lazyWithRetry(() => import("./pages/billing/BillingReportsPage"));
 const BillingDashboardPage = lazyWithRetry(() => import("./pages/billing/BillingDashboardPage"));
-const StaffDashboardPage = lazyWithRetry(() => import("./pages/billing/StaffDashboardPage"));
-const StaffShiftPage = lazyWithRetry(() => import("./pages/billing/StaffShiftPage"));
 const ShiftSlipPage = lazyWithRetry(() => import("./pages/billing/ShiftSlipPage"));
 const CghsRegisterPage = lazyWithRetry(() => import("./pages/billing/CghsRegisterPage"));
 const DuesRegisterPage = lazyWithRetry(() => import("./pages/billing/DuesRegisterPage"));
@@ -185,6 +183,7 @@ const REMOVED_PATHS = [
   "/reports/*",
   "/analytics",
   "/ci",
+  "/billing/staff/*",
 ];
 
 const lazyEl = (Component) => (
@@ -398,8 +397,6 @@ const router = createBrowserRouter([
               { path: "/giniflow/station/billing", element: lazyEl(BillingCounterPage) },
               { path: "/billing/reports", element: lazyEl(BillingReportsPage) },
               { path: "/billing/dashboard", element: lazyEl(BillingDashboardPage) },
-              { path: "/billing/staff", element: lazyEl(StaffDashboardPage) },
-              { path: "/billing/staff/shifts/:id", element: lazyEl(StaffShiftPage) },
               { path: "/billing/cghs-register", element: lazyEl(CghsRegisterPage) },
               { path: "/billing/dues", element: lazyEl(DuesRegisterPage) },
               { path: "/billing/memberships", element: lazyEl(MembershipRegisterPage) },

@@ -12,7 +12,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
   border-bottom: 1px solid #e2e8f0;
 }
 .dri .dri__tabs.st-tabs .dri__tab {

@@ -73,11 +73,6 @@ export const useToggleReferralChip = () =>
 export const useRemoveReferral = () =>
   useReferralAction(async (id) => (await api.delete(`${base}/${id}`)).data);
 
-export const useGenerateLetter = () =>
-  useReferralAction(
-    async ({ id, force = false }) => (await api.post(`${base}/${id}/letter`, { force })).data,
-  );
-
 export const useSendLetter = () =>
   useReferralAction(
     async ({ id, to = "patient", force = false }) =>

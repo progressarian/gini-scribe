@@ -20,7 +20,6 @@ export const HOME_REPORT_SORTS = {
   collected_desc: "h.collected_at DESC NULLS LAST, h.name",
   collected_asc: "h.collected_at ASC NULLS LAST, h.name",
 };
-export const HOME_REPORT_SITES = ["home", "ghm", "pending"];
 export const HOME_REPORT_PAGE_MAX = 100;
 const EXPORT_ROW_CAP = 5000;
 

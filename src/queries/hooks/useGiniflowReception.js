@@ -14,21 +14,6 @@ export function useReceptionTestCatalog() {
   });
 }
 
-export function useReceptionQueue(date, q = "") {
-  return useQuery({
-    queryKey: ["giniflow", "reception", "queue", date || "today", q],
-    queryFn: async () =>
-      (
-        await api.get("/api/giniflow/stations/reception/queue", {
-          params: { ...(date ? { date } : {}), ...(q ? { q } : {}) },
-        })
-      ).data,
-    refetchInterval: pollInterval,
-    refetchIntervalInBackground: false,
-    placeholderData: (prev) => prev,
-  });
-}
-
 export function useCancelReceptionTest() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -37,46 +22,6 @@ export function useCancelReceptionTest() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["giniflow"] });
       queryClient.invalidateQueries({ queryKey: ["billing"] });
-    },
-  });
-}
-
-export function useCancelReceptionCase() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body) =>
-      (await api.post(`/api/giniflow/stations/reception/case/cancel-test`, body)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["giniflow"] }),
-  });
-}
-
-export function useCancelCharge() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ chargeId, ...body }) =>
-      (await api.post(`/api/giniflow/stations/reception/charges/${chargeId}/cancel`, body)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["giniflow"] }),
-  });
-}
-
-export function useClearCharge() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ chargeId }) =>
-      (await api.post(`/api/giniflow/stations/reception/charges/${chargeId}/clear`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] }),
-  });
-}
-
-export function useClearPayment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ orderId, ...body }) =>
-      (await api.post(`/api/giniflow/stations/reception/${orderId}/clear`, body)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "reception"] });
-      // Clearing a payment is what makes the sample task appear for the lab.
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
     },
   });
 }

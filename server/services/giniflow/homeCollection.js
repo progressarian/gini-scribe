@@ -47,13 +47,6 @@ export const ORDER_HOME_COLLECTED_SQL = (o) => `EXISTS (
 
 const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
 
-export function cleanSite(value) {
-  if (value === undefined || value === null || value === "") return null;
-  if (!SITES.includes(value))
-    throw badRequest("Choose where the sample was collected: home or GHM");
-  return value;
-}
-
 const istDate = (at) => new Date(at.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
 export function cleanCollectedAt(value, visitDate, now = new Date()) {

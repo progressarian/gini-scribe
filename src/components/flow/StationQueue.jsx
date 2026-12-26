@@ -1376,24 +1376,6 @@ function AddMoreTests({ visit, steps, busy, onAdd }) {
   );
 }
 
-function RemoveStepBtn({ step, busy, heldBy, onPick }) {
-  return (
-    <button
-      className="flow-btn flow-btn-ghost"
-      style={{ color: "var(--fre)", borderColor: "var(--fre)" }}
-      disabled={busy || !!heldBy}
-      title={
-        heldBy
-          ? `${heldBy} is working this patient — they must release it first`
-          : "Remove this step from the patient's journey"
-      }
-      onClick={() => onPick(step)}
-    >
-      ✕ Remove
-    </button>
-  );
-}
-
 // Shared confirm-with-reason modal for skipping and for removing a step.
 const fmtDay = (d) =>
   d ? new Date(`${d}T00:00:00`).toLocaleDateString([], { day: "numeric", month: "short" }) : "";

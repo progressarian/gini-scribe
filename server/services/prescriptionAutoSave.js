@@ -1,5 +1,4 @@
 import { patientAgeSql } from "./patientAgeSql.js";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { t } from "../utils/helpers.js";
 import { SUPABASE_URL, SUPABASE_SERVICE_KEY, STORAGE_BUCKET } from "../config/storage.js";
@@ -27,7 +26,6 @@ import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
 import { refreshScribeCaseSheet } from "./caseSheet/scribeCaseSheet.js";
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const syncDocumentsToGenie = null;
 

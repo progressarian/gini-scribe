@@ -377,7 +377,6 @@ export function billQuery(f, { bills = [], days = () => [] } = {}) {
 }
 
 const money = (value) => paise(value ?? 0);
-const moneyOrNone = (value) => (value === null || value === undefined ? null : paise(value));
 
 const shapeBillOfDay = (bill) => ({
   id: bill.id,

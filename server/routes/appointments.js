@@ -1,6 +1,5 @@
 import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
-import { createRequire } from "module";
 import pool from "../config/db.js";
 import { withNewFileNo } from "../services/patientFileNo.js";
 import { isWithin3VisitType, patientTypeSql } from "../../shared/slotCapacity.js";
@@ -42,7 +41,6 @@ import { resolveStaffFilter, appointmentStaffSql } from "../services/staffFilter
 const NOT_BLOCKED = (a = "a") =>
   ` AND NOT EXISTS (SELECT 1 FROM patients bp WHERE bp.id = ${a}.patient_id AND bp.is_blocked)`;
 
-const require = createRequire(import.meta.url);
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const noop = () => Promise.resolve();
 const syncAppointmentToGenie = noop;

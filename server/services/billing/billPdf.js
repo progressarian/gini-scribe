@@ -39,11 +39,6 @@ export const signedAmountText = (amount) => {
 
 export const money = (amount) => `₹${amountText(amount)}`;
 
-export const signedMoney = (amount) => {
-  const value = Math.round(Number(amount) || 0);
-  return value < 0 ? `-${money(-value)}` : money(value);
-};
-
 export const percentText = (rate) => {
   if (rate === null || rate === undefined || rate === "") return "&mdash;";
   const value = Number(rate);

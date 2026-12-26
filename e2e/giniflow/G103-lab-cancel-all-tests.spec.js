@@ -5,6 +5,7 @@ import { USERS } from "../fixtures/data.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { desk, extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
 import { db, dropShifts, openDeskShift, prepareCategory } from "../billing/phase4b/p4b-refunds.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 await import("../../server/services/giniflow/board.js");
@@ -119,7 +120,7 @@ test.describe.serial("G103 lab station: cancel all tests on a blood order", () =
     const form = page.getByRole("form", { name: "Cancel all 2 tests" });
     await expect(form).toContainText(`Cancels ${ids.hba1cName}, ${ids.lipidName}`);
     await expect(form).toContainText("₹600 to refund · ₹600 comes off the bill");
-    await form.getByLabel("Reason").selectOption("patient_declined");
+    await chooseOption(form.getByRole("button", { name: /^Reason/ }), "Patient declined");
     await form.getByRole("button", { name: "Cancel all 2 tests" }).click();
     await expect(page.getByText(`✕ All 2 tests cancelled for ${o.name}`)).toBeVisible();
 

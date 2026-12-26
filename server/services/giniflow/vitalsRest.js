@@ -19,8 +19,6 @@ export const ON_VITALS_LEG_SQL = (v) => `NOT (
      WHERE ps.visit_id = ${v}.id AND ps.chain_status = 'with_vitals' AND ps.status <> 'skipped'
   ))`;
 
-export const VITALS_STAGE_STATUSES = ["checked_in", "vitals_pending", "with_vitals"];
-
 export const VITALS_FROM_SQL = (v) => `CASE
   WHEN ${v}.current_status IN ('checked_in', 'vitals_pending', 'with_vitals')
    AND ${ON_VITALS_LEG_SQL(v)}

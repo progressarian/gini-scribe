@@ -30,7 +30,7 @@ import { REST_SKIPPED_SQL, VITALS_FROM_SQL, wholeVitalsBudget } from "./vitalsRe
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { hideLabOnlyPatients } from "./floorSettings.js";
 import { BEHIND_STATION_LABEL, healthrayChainStatus } from "./observation.js";
-import { IST_TODAY, budgetColour } from "./statusEngine.js";
+import { budgetColour } from "./statusEngine.js";
 import {
   TESTS_HOLD_SQL,
   LIVE_LAB_CASE_SQL,

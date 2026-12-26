@@ -26,21 +26,6 @@ const BG_MAP = {
   discharge: "ri-o",
 };
 
-const parseExt = (raw) => {
-  if (!raw) return null;
-  if (typeof raw === "string") {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  return raw;
-};
-
-const isMismatchReview = (doc) =>
-  parseExt(doc.extracted_data)?.extraction_status === "mismatch_review";
-
 const staleFollowUp = (doc) => {
   const printed = doc.rx_follow_up_date;
   const current = doc.current_follow_up_date;

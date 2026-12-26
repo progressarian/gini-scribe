@@ -3,10 +3,14 @@ import { FlaskConical, Inbox, RefreshCw, Users } from "lucide-react";
 import api from "../services/api.js";
 import useAuthStore from "../stores/authStore.js";
 import { toast } from "../stores/uiStore.js";
-import { CAPABILITIES as CAP, hasAnyCapability } from "../../shared/permissions.js";
+import {
+  CAPABILITIES as CAP,
+  canWorkStationRole,
+  hasAnyCapability,
+} from "../../shared/permissions.js";
 import { useLabRequestCounts, useLabRequests } from "../queries/hooks/useLabRequests";
 import LoadFailed from "../components/billing/reportView/LoadFailed";
-import StationQueue from "../components/flow/StationQueue.jsx";
+import StationQueue, { LAB_ROLE } from "../components/flow/StationQueue.jsx";
 import Ico from "../components/giniflow/Ico";
 import LoadingRows from "../components/giniflow/LoadingRows";
 import StationBar from "../components/giniflow/StationBar";
@@ -39,7 +43,7 @@ function LiveQueue() {
   return (
     <LabSection icon={Users} tone="received" title="Patients at the lab today">
       <div className="flow-root labreq-live">
-        <StationQueue role="lab_tech" form="lab" />
+        <StationQueue role={LAB_ROLE} form="lab" />
       </div>
     </LabSection>
   );
@@ -136,6 +140,8 @@ function Approvals() {
 }
 
 export default function LabRequestsPage() {
+  const role = useAuthStore((s) => s.currentDoctor?.role);
+  const canSeeQueue = canWorkStationRole(role, LAB_ROLE);
   const [view, setView] = useState("requests");
   const panelId = useId();
   return (
@@ -155,16 +161,26 @@ export default function LabRequestsPage() {
       />
       <div className="scroll">
         <div className="inner">
-          <LabViewTabs
-            tabs={VIEWS}
-            view={view}
-            onView={setView}
-            label="Lab requests view"
-            panelId={panelId}
-          />
-          <div id={panelId} role="tabpanel" aria-label={VIEWS.find((v) => v.key === view).label}>
-            {view === "requests" ? <Approvals /> : <LiveQueue />}
-          </div>
+          {canSeeQueue ? (
+            <>
+              <LabViewTabs
+                tabs={VIEWS}
+                view={view}
+                onView={setView}
+                label="Lab requests view"
+                panelId={panelId}
+              />
+              <div
+                id={panelId}
+                role="tabpanel"
+                aria-label={VIEWS.find((v) => v.key === view).label}
+              >
+                {view === "requests" ? <Approvals /> : <LiveQueue />}
+              </div>
+            </>
+          ) : (
+            <Approvals />
+          )}
         </div>
       </div>
     </div>

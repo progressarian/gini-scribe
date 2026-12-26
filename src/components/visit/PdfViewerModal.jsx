@@ -19,7 +19,6 @@ import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { fmtDate } from "./helpers";
 import api from "../../services/api";
-import { toast } from "../../stores/uiStore";
 import "./PdfViewerModal.css";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;

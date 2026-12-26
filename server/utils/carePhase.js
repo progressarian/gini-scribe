@@ -162,8 +162,6 @@ function consecutiveControlledStreak(def, series, bands) {
   return n;
 }
 
-const STATUS_RANK = { controlled: 0, borderline: 1, uncontrolled: 2 };
-
 function trendForParam(def, latest, prev, bands) {
   if (!latest || !prev || !Number.isFinite(latest.val) || !Number.isFinite(prev.val)) return null;
   // BMI: "better" = closer to the healthy band centre (≈ 22).

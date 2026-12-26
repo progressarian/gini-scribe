@@ -11,8 +11,7 @@ body:has(.ghm) {
 
 .ghm {
   padding: var(--ghm-pad);
-  max-width: 1600px;
-  margin: 0 auto;
+  width: 100%;
   font-family: inherit;
   display: flex;
   flex-direction: column;
@@ -234,11 +233,13 @@ body:has(.ghm) {
   border-radius: 8px;
   padding: 4px 10px;
   margin-bottom: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  overflow-x: auto;
 }
 
 .summary__group {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
 }
@@ -255,10 +256,10 @@ body:has(.ghm) {
 .summary__pills {
   display: flex;
   gap: 4px;
-  flex-wrap: wrap;
 }
 
 .summary__sep {
+  flex-shrink: 0;
   width: 1px;
   height: 16px;
   background: #e2e8f0;
@@ -494,12 +495,11 @@ body:has(.ghm) {
    set context — page title and day tabs — go away. The pills stay: they are
    filters now, not decoration. */
 .ghm--full {
+  --ghm-pad: 6px;
   position: fixed;
   inset: 0;
   z-index: 200;
-  max-width: none;
   height: 100% !important;
-  margin: 0;
   background: #fff;
   overflow: hidden;
 }
@@ -666,6 +666,20 @@ body:has(.ghm) {
 
 .tbl td .doc-dd__label {
   text-align: center;
+}
+
+.tbl .tbl__fit {
+  width: 1px;
+  padding-inline: 6px;
+}
+
+.tbl th.tbl__fit {
+  white-space: normal;
+}
+
+.tbl__fit .csel {
+  width: auto;
+  min-width: 100%;
 }
 
 .tbl tbody tr:last-child td {

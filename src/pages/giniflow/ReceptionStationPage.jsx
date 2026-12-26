@@ -64,8 +64,6 @@ import "../../components/giniflow/StationBar.css";
 import useAuthStore from "../../stores/authStore";
 import useDebounced from "../../hooks/useDebounced";
 import { CAPABILITIES as CAPS, hasCapability } from "../../../shared/permissions.js";
-import CancelTestControl from "../../components/giniflow/CancelTestControl";
-import UrgentCancelControl from "../../components/giniflow/UrgentCancelControl";
 import LabOnlyDialog from "../../components/giniflow/LabOnlyDialog";
 import HomeSampleDialog, {
   HomeSampleFields,

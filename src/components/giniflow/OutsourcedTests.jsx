@@ -9,12 +9,6 @@ export function OutsourcedTag({ label = "Outsourced" }) {
   );
 }
 
-export function OutsourcedNote({ names = [], total = 0 }) {
-  if (!names.length) return null;
-  const label = names.length === total ? "Outsourced" : `Outsourced: ${names.join(", ")}`;
-  return <OutsourcedTag label={label} />;
-}
-
 export function TestNames({ names, outsourced = [], separator = " · " }) {
   const marked = new Set(outsourced);
   return (names || []).map((name, index) => (

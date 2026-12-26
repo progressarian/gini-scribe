@@ -20,10 +20,15 @@ export default function ProtectedRoute() {
   const dbPatientId = usePatientStore((s) => s.dbPatientId);
   const restoreVisit = useVisitStore((s) => s.restoreVisit);
   const restored = useRef(false);
+  const wasSignedIn = useRef(false);
 
   useEffect(() => {
     if (!authReady) initAuth();
   }, [authReady, initAuth]);
+
+  useEffect(() => {
+    if (currentDoctor) wasSignedIn.current = true;
+  }, [currentDoctor]);
 
   // Restore active patient + visit once after auth is ready
   useEffect(() => {
@@ -52,6 +57,9 @@ export default function ProtectedRoute() {
   }, [authReady, currentDoctor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!authReady) return <RouteFallback />;
-  if (!currentDoctor) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (!currentDoctor) {
+    const state = wasSignedIn.current ? null : { from: location.pathname };
+    return <Navigate to="/login" state={state} replace />;
+  }
   return <Outlet />;
 }

@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import api from "../services/api.js";
-import { normalizeTestName } from "../config/labNormalization.js";
 import { extractLab, extractImaging, convertHeicToJpeg, isHeic } from "../services/extraction.js";
 import useAuthStore from "./authStore.js";
 import { toast } from "./uiStore.js";

@@ -15,15 +15,7 @@ import { receptionBillHref } from "../counter/billHref";
 import CardIcon from "./CardIcon";
 import { AXIS_TICK, GRID_COLOR, HOVER_BAND } from "./chartTheme";
 import ReportLink from "./ReportLink";
-import {
-  bucketLabel,
-  compactMoney,
-  count,
-  fullDayLabel,
-  money,
-  niceAxis,
-  PERIOD_LABELS,
-} from "./dashboardText";
+import { bucketLabel, count, fullDayLabel, money, niceAxis, PERIOD_LABELS } from "./dashboardText";
 
 const pctText = (pct) => (pct === null || pct === undefined ? "—" : `${pct}%`);
 

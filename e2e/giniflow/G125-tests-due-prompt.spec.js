@@ -5,6 +5,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { assertTestDatabase } from "../setup/guard.mjs";
 import { CONSULTANTS } from "../fixtures/data.mjs";
 import { extraVisit, newTag, setUp, tearDown } from "../billing/phase4/p4-bills-fixture.mjs";
+import { chooseOption } from "../helpers/pickers.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 
@@ -253,7 +254,7 @@ test.describe.serial("G125 tests-due prompt for ABI, VPT, Fundus and Echo", () =
     await expect(ribbon).toContainText("Echo");
     await expect(ribbon).not.toContainText("VPT");
 
-    await ribbon.getByLabel("For").selectOption("next_visit");
+    await chooseOption(ribbon.getByRole("button", { name: /^For/ }), "Next visit");
     await ribbon.getByRole("button", { name: "Add ABI to tests" }).click();
     await expect(page.locator(".toast")).toContainText("ABI");
     await expect(ribbon).not.toContainText("ABI");

@@ -1,0 +1,52 @@
+.bc-dd.st-dd,
+.bc-dd.st-dd .doc-dd__btn {
+  width: 100%;
+  min-width: 0;
+}
+.bc-dd.st-dd.st-dd .doc-dd__btn {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink, #0f172a);
+  background: var(--white, #fff);
+  border: 1px solid var(--bd2, #cbd5e1);
+  border-radius: var(--r, 6px);
+}
+.bc-dd.st-dd.st-dd .doc-dd__btn:disabled {
+  background: var(--bg, #f8fafc);
+}
+.bc-dd.st-dd.st-dd .doc-dd__btn:focus-visible,
+.bc-dd.st-dd.st-dd .doc-dd__btn[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--gini, #2563eb);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini, #2563eb) 16%, transparent);
+}
+.bc-dd.st-dd.st-dd .doc-dd__btn[aria-invalid="true"] {
+  border-color: var(--red, #dc2626);
+}
+.bc-dd.st-dd.st-dd--count {
+  width: 72px;
+}
+.bc-dd.st-dd.st-dd--unit {
+  width: 104px;
+}
+.bc-dd.st-dd.st-dd--hold {
+  width: 150px;
+}
+.bc-dd.st-dd.st-dd--param {
+  width: min(260px, 100%);
+}
+.bc-dd.st-dd.st-dd--urgency {
+  width: 150px;
+}
+.bc-dd.st-dd.st-dd--grade {
+  width: 150px;
+}
+.bc-dd.st-dd.st-dd--reason {
+  flex: 1 1 180px;
+}

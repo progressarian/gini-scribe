@@ -5,8 +5,6 @@ import { getPurchase, updatePurchase } from "./purchases.js";
 import { applyRows, previewRows, problemRows, readSheet, sheetFile } from "./sheetImport.js";
 import { asNumber, asText, isoDate, nameKey } from "./sheetValues.js";
 
-export const MAX_RECEIPT_UPLOAD_BYTES = 5 * 1024 * 1024;
-
 const COLUMNS = [
   { field: "code", header: "Medicine code", width: 14, required: true },
   { field: "name", header: "Medicine name", width: 40 },

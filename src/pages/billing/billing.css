@@ -9,8 +9,6 @@
     max-height: calc(100vh - 150px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--fbd2) transparent;
   }
   .bill-services--split > .bill-cat__side {
     padding-right: 4px;

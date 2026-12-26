@@ -753,12 +753,6 @@ async function withSinceContext(pool, patientId, args) {
   return args;
 }
 
-function pushIfVal(params, value) {
-  if (value === null || value === undefined) return null;
-  params.push(value);
-  return params.length;
-}
-
 function buildQuery(baseSql, args, dateCol, params, patientId) {
   let sql = baseSql + ` WHERE patient_id = $${params.push(patientId)}`;
   const r = rangeClause(args, dateCol);

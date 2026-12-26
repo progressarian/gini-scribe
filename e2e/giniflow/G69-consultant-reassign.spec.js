@@ -279,8 +279,8 @@ test.describe.serial("G69 reassigning the consultant moves the bill with them", 
     await loginAs(page, "admin");
     await gotoReady(page, "/giniflow/triage", () => page.getByLabel("Search this day's patients"));
     await page.getByLabel("Search this day's patients").fill(`Menu ${tag}`);
-    const card = page.locator("article.pt-card", { hasText: `P4 Menu ${tag}` });
-    await card.getByRole("button", { name: "↺ Change" }).click();
+    const card = page.locator("article.tri-card", { hasText: `P4 Menu ${tag}` });
+    await card.getByRole("button", { name: "Change", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: `Triage P4 Menu ${tag}` });
     await dialog.getByRole("button", { name: /Dr Banshali/ }).click();
     await dialog.getByRole("option", { name: /Dr Rahul/ }).click();

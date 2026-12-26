@@ -62,10 +62,6 @@ export function countBy(items, keyFn) {
   return out;
 }
 
-export function mapToRows(map, keyName = "key", valueName = "count") {
-  return [...map.entries()].map(([k, v]) => ({ [keyName]: k, [valueName]: v }));
-}
-
 export function histogram(values, { min, max, bins = 20 }) {
   const xs = values.filter((v) => v != null && !isNaN(v));
   if (!xs.length) return [];
