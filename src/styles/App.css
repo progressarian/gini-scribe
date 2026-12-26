@@ -89,24 +89,6 @@
   background: var(--gini);
 }
 
-.header__draft {
-  font-size: 9px;
-  color: #64748b;
-}
-
-.header__save-status {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.header__save-status--success {
-  color: #059669;
-}
-
-.header__save-status--pending {
-  color: #f59e0b;
-}
-
 /* ============ DUPLICATE WARNING BANNER ============ */
 .dup-banner {
   position: fixed;
@@ -170,133 +152,6 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-}
-
-/* ============ PATIENT BAR ============ */
-.patient-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  margin-bottom: 8px;
-  background: linear-gradient(135deg, #eff6ff, #f0fdf4);
-  border-radius: 8px;
-  border: 1px solid #bfdbfe;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-/* Inline variant: lives inside the header row instead of its own strip, so
-   it reclaims the ~40px the standalone bar used to take. */
-.patient-bar--inline {
-  gap: 6px;
-  padding: 3px 8px 3px 4px;
-  margin-bottom: 0;
-  max-width: 340px;
-  flex: 0 1 auto;
-}
-.patient-bar--inline .patient-bar__avatar {
-  width: 22px;
-  height: 22px;
-  font-size: 10px;
-}
-
-.patient-bar__avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6, #1e40af);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-weight: 800;
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-.patient-bar__info {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
-}
-.patient-bar__info::-webkit-scrollbar {
-  display: none;
-}
-
-.patient-bar__name {
-  font-size: 13px;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.patient-bar__age {
-  font-size: 11px;
-  color: #64748b;
-  margin-left: 6px;
-}
-
-.patient-bar__fileno {
-  font-size: 10px;
-  color: #2563eb;
-  font-weight: 600;
-  margin-left: 6px;
-  background: #dbeafe;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
-.patient-bar__phone {
-  font-size: 10px;
-  color: #64748b;
-  margin-left: 6px;
-}
-
-.patient-bar__db-id {
-  font-size: 9px;
-  color: #059669;
-  font-weight: 600;
-  background: #dcfce7;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-/* Deselect the loaded patient. flex-shrink:0 keeps it from being squeezed out
-   when the info strip overflows — it is the bar's only affordance for clearing
-   the selection, so it has to survive every breakpoint below. */
-.patient-bar__clear {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 2px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease,
-    border-color 0.12s ease;
-}
-
-.patient-bar__clear:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
-}
-
-.patient-bar__clear:focus-visible {
-  outline: 2px solid #94a3b8;
-  outline-offset: 1px;
 }
 
 /* ============ SEARCH OVERLAY ============ */
@@ -943,16 +798,13 @@
   padding: 4px 8px;
 }
 
-/* ============ RESPONSIVE — header, patient chip ============ */
+/* ============ RESPONSIVE — page gutters ============ */
 
 /* ---- Tablet / small laptop (≤1024px) ---- */
 @media (max-width: 1024px) {
   .app {
     --gutter-x: 24px;
     --gutter-y: 20px;
-  }
-  .patient-bar--inline {
-    max-width: 280px;
   }
 }
 
@@ -962,9 +814,6 @@
     --gutter-x: 18px;
     --gutter-y: 16px;
   }
-  .patient-bar--inline {
-    max-width: 220px;
-  }
 }
 
 /* ---- Large phone (≤600px) ---- */
@@ -973,22 +822,6 @@
     --gutter-x: 12px;
     --gutter-y: 12px;
   }
-  .patient-bar__phone {
-    display: none;
-  }
-  .patient-bar--inline {
-    max-width: 170px;
-    padding: 3px 6px 3px 3px;
-  }
-  .patient-bar--inline .patient-bar__avatar {
-    width: 20px;
-    height: 20px;
-  }
-  .patient-bar__clear {
-    width: 18px;
-    height: 18px;
-    font-size: 11px;
-  }
 }
 
 /* ---- Small phone (≤400px) ---- */
@@ -996,11 +829,5 @@
   .app {
     --gutter-x: 10px;
     --gutter-y: 10px;
-  }
-  .patient-bar__fileno {
-    display: none;
-  }
-  .patient-bar--inline {
-    max-width: 120px;
   }
 }

@@ -328,7 +328,7 @@ Whitelisted tables (use $1 for patient_id wherever a table below has patient_id)
  - patient_reported_side_effects(id, patient_id, medication_id, name, severity, status, patient_note, reported_at)
  - medication_dose_change_requests(id, patient_id, medication_id, requested_dose, status, doctor_note, created_at)
  - medication_refill_requests(id, patient_id, status, created_at)
- - appointments(id, patient_id, appointment_date, time_slot, doctor_name, visit_type, status, notes, follow_up_with, pre_visit_symptoms, pre_visit_compliance, ai_summary, biomarkers jsonb, healthray_id, healthray_diagnoses jsonb, healthray_medications jsonb, healthray_advice text, healthray_investigations jsonb, healthray_follow_up jsonb)
+ - appointments(id, patient_id, appointment_date, time_slot, doctor_name, visit_type, status, notes, follow_up_with, pre_visit_symptoms, pre_visit_compliance, biomarkers jsonb, healthray_id, healthray_diagnoses jsonb, healthray_medications jsonb, healthray_advice text, healthray_investigations jsonb, healthray_follow_up jsonb)
 Join-only lookup tables (no patient_id; reach via a join from a patient-scoped table):
  - medication_refill_request_items(id, refill_request_id, medication_name, quantity, status)
  - doctors(id, name, short_name, specialty)

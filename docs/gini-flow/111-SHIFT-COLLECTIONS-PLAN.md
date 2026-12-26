@@ -24,6 +24,9 @@ Status: built (2026-12-24). Needs migration `2027-03-31_cash_shift_card_upi_coun
 - Totals cover the dates and login, and do not change with search or method. The table footer does.
 - Voided receipts are listed but not counted. Deposit money used on a bill is not new money.
 - Pharmacy payments taken by the same login are included, and count in expected card and UPI.
+- The Excel file's Patients sheet has the discount code (or the automatic rule's name, or "Manual
+  discount") and the discount amount. A bill paid over several days counts once, on its first day in
+  the file; cancelled bills, voided-only payments and credit notes are left out.
 - HealthRay and prepaid payments are left out of this page.
 - Expected card / UPI = taken − paid back on the shift. A payment-mode correction or a deposit void
   after closing recalculates them; the handover snapshot keeps the figures as handed over.

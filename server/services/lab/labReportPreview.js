@@ -11,11 +11,18 @@ const SAMPLE = {
     uhid: "SAMPLE-0001",
     healthId: "SAMPLE-HID-1",
   },
+  details: {
+    caseNo: "SAMPLE01",
+    bloodGroup: "B+",
+    phone: "00000 00000",
+    address: "Sample address, Mohali",
+  },
   dates: {
     registered: "2026-01-15T03:30:00Z",
     collected: "2026-01-15T03:45:00Z",
     received: "2026-01-15T04:05:00Z",
     reported: "2026-01-15T06:30:00Z",
+    saved: "2026-01-15T06:20:00Z",
   },
   sections: [
     {

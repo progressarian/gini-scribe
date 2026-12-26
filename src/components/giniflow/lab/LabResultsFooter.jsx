@@ -85,6 +85,18 @@ export default function LabResultsFooter({
     issue.reset();
   };
 
+  const approveNow = (overrideReason = null) =>
+    approve.mutate(
+      { ...target, ...approveBody, overrideReason },
+      {
+        onSuccess: (done) => {
+          setDialog(null);
+          onApproved?.(done);
+        },
+      },
+    );
+  const needsReason = toApprove.some((value) => value.alarm);
+
   const openPdf = () =>
     setPdf({
       href: labReportHref(target),
@@ -128,13 +140,15 @@ export default function LabResultsFooter({
           <button
             type="button"
             className="st-btn st-btn-grn"
-            disabled={saving || wrongCount > 0 || blocked.length > 0}
-            onClick={() => setDialog("approve")}
+            disabled={saving || approve.isPending || wrongCount > 0 || blocked.length > 0}
+            onClick={() => (needsReason ? setDialog("approve") : approveNow())}
           >
             <Ico as={BadgeCheck} />{" "}
-            {toApprove.length
-              ? `Approve all ${countOf(toApprove.length, "value")}`
-              : `Approve ${countOf(clearing.length, "removal")}`}
+            {approve.isPending
+              ? "Approving…"
+              : toApprove.length
+                ? `Approve all ${countOf(toApprove.length, "value")}`
+                : `Approve ${countOf(clearing.length, "removal")}`}
           </button>
         ) : null}
         {canIssue ? (
@@ -177,6 +191,14 @@ export default function LabResultsFooter({
           Before approving, change or remove: {blocked.map((value) => value.name).join(", ")}.
         </span>
       ) : null}
+      {approve.isError && dialog !== "approve" ? (
+        <span className="lr-foot__note lr-foot__note--warn" role="alert">
+          {errorOf(approve.error, "Could not approve. Try again")}
+        </span>
+      ) : null}
+      {canApprove && waiting > 0 && missing.length ? (
+        <span className="lr-foot__note">No values yet for: {missing.join(", ")}</span>
+      ) : null}
       {approve.data?.reportError ? (
         <span className="lr-foot__note lr-foot__note--warn" role="alert">
           Values approved, but the report was not issued: {approve.data.reportError}
@@ -209,17 +231,7 @@ export default function LabResultsFooter({
           busy={approve.isPending}
           error={approve.isError ? errorOf(approve.error, "Could not approve. Try again") : null}
           onCancel={close}
-          onApprove={(overrideReason) =>
-            approve.mutate(
-              { ...target, ...approveBody, overrideReason },
-              {
-                onSuccess: (done) => {
-                  setDialog(null);
-                  onApproved?.(done);
-                },
-              },
-            )
-          }
+          onApprove={approveNow}
         />
       ) : null}
       {dialog === "issue" ? (

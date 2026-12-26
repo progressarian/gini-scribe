@@ -18,7 +18,6 @@ import { hasAnyCapability } from "../../shared/permissions";
 import { useIsMobile } from "../hooks/useIsMobile";
 import HeaderActions from "./header/HeaderActions";
 import PageBar from "./header/PageBar";
-import PatientContextBar from "./header/PatientContextBar";
 import { PageChromeContext, usePageHeaderOwner } from "./header/pageChrome";
 import { hydrateCategories } from "../../shared/patientCategories.js";
 
@@ -167,7 +166,6 @@ export default function AppLayout() {
       <div className="app" inert={drawerShown ? "" : undefined}>
         <SavingBar />
         {pageHeader.owner ? null : <PageBar menu={menu} actions={actions} />}
-        <PatientContextBar />
         {duplicateWarning && (
           <div className="dup-banner">
             <span className="dup-banner__icon">⚠️</span>

@@ -2,9 +2,28 @@ import { RX_COLOR_PATTERN } from "./rxLetterhead.js";
 
 export const LAB_REPORT_COLOR_PATTERN = RX_COLOR_PATTERN;
 export const DEFAULT_LAB_BAND_COLOR = "#FFFFFF";
-export const DEFAULT_LAB_ACCENT_COLOR = "#D4A017";
+export const DEFAULT_LAB_ACCENT_COLOR = "#000000";
+
+export const DEFAULT_LAB_RESULT_COLOR = "#000000";
+
+export const LAB_FONT_FAMILIES = ["roboto", "helvetica"];
+export const LAB_PATIENT_BORDERS = ["lines", "above", "below", "box", "none"];
+export const LAB_SIGNATURE_PLACEMENTS = ["everyPage", "lastPage"];
+
+export const LAB_QR_POSITIONS = ["footer", "header"];
+
+const QR_SIZE_MM = { min: 10, max: 40 };
+const FONT_SIZE = { min: 8, max: 12 };
+const GAP = { min: 0, max: 40 };
+const MARGIN_INCHES = { min: 0, max: 3 };
 
 export const LAB_REPORT_LIMITS = {
+  margins: {
+    left: { min: 0, max: 1.5 },
+    right: { min: 0, max: 1.5 },
+    top: MARGIN_INCHES,
+    bottom: MARGIN_INCHES,
+  },
   header: {
     name: 120,
     tagline: 120,
@@ -13,13 +32,34 @@ export const LAB_REPORT_LIMITS = {
     email: 120,
     website: 120,
     registration: 160,
+    logoHeight: { min: 15, max: 60 },
+    logoWidth: { min: 30, max: 120 },
   },
-  results: { title: 60, testLabel: 30, resultLabel: 30, unitLabel: 30, rangeLabel: 30 },
+  patientBlock: {
+    border: LAB_PATIENT_BORDERS,
+    marginTop: { min: 0, max: 1 },
+    marginBottom: { min: 0, max: 1 },
+  },
+  results: {
+    title: 60,
+    testLabel: 30,
+    resultLabel: 30,
+    unitLabel: 30,
+    rangeLabel: 30,
+    watermark: 40,
+    fontFamily: LAB_FONT_FAMILIES,
+    fontSize: FONT_SIZE,
+    nameTop: GAP,
+    nameBottom: GAP,
+    rowTop: GAP,
+    rowBottom: GAP,
+    rowLeft: GAP,
+  },
   signatory: { name: 80, qualification: 120, registration: 80 },
-  qr: { caption: 120 },
+  qr: { caption: 120, position: LAB_QR_POSITIONS, sizeMm: QR_SIZE_MM },
   footer: { note: 300, appLine: 120, storeLine: 120, endText: 60 },
-  FONT_SIZE: { min: 8, max: 12 },
-  QR_SIZE_MM: { min: 22, max: 40 },
+  FONT_SIZE,
+  QR_SIZE_MM,
 };
 
 export const SIGNATORY_COUNT = 2;
@@ -34,17 +74,29 @@ export const LAB_PATIENT_FIELDS = [
   { key: "received", label: "Sample received time", print: "Received On:" },
   { key: "reported", label: "Reported time", print: "Reported On:" },
   { key: "healthId", label: "Health ID", print: "Health ID:", hidden: true },
+  { key: "caseNo", label: "Case number", print: "Case No:", hidden: true },
+  { key: "bloodGroup", label: "Blood group", print: "Blood Group:", hidden: true },
+  { key: "phone", label: "Mobile number", print: "Mobile:", hidden: true },
+  { key: "address", label: "Address", print: "Address:", hidden: true },
+  { key: "saved", label: "Result saved time", print: "Result Saved On:", hidden: true },
+  { key: "printed", label: "Printed time", print: "Printed On:", hidden: true },
 ];
 
 export const LAB_PATIENT_FIELD_KEYS = LAB_PATIENT_FIELDS.map((field) => field.key);
 export const LAB_REQUIRED_PATIENT_FIELD = "name";
-export const LAB_QR_POSITIONS = ["header", "end"];
 
 export const labPatientField = (key) => LAB_PATIENT_FIELDS.find((field) => field.key === key);
 
 const EMPTY_SIGNATORY = { name: "", qualification: "", registration: "" };
 
+const DEFAULT_MARGINS = { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25 };
+
 export const DEFAULT_LAB_REPORT_LAYOUT = {
+  margins: {
+    withLetterhead: DEFAULT_MARGINS,
+    withoutLetterhead: DEFAULT_MARGINS,
+    keepHeaderSpace: true,
+  },
   header: {
     showLogo: true,
     showName: true,
@@ -57,7 +109,17 @@ export const DEFAULT_LAB_REPORT_LAYOUT = {
     email: "",
     website: "",
     registration: "",
+    logoHeight: 30,
+    logoWidth: 70,
     color: DEFAULT_LAB_BAND_COLOR,
+  },
+  patientBlock: {
+    border: "lines",
+    marginTop: 0,
+    marginBottom: 0,
+    showOnEveryPage: true,
+    showBarcode: true,
+    showTime: true,
   },
   patientFields: LAB_PATIENT_FIELDS.map(({ key, hidden }) => ({ key, show: !hidden })),
   results: {
@@ -70,15 +132,28 @@ export const DEFAULT_LAB_REPORT_LAYOUT = {
     showRange: true,
     highlightAbnormal: true,
     newPagePerPanel: false,
-    fontSize: 9,
+    centerName: true,
+    lineBelowReport: true,
+    boldAbnormalName: false,
+    watermark: "",
+    fontFamily: "roboto",
+    fontSize: 10,
+    nameTop: 0,
+    nameBottom: 1,
+    rowTop: 0,
+    rowBottom: 0,
+    rowLeft: 6,
+    highColor: DEFAULT_LAB_RESULT_COLOR,
+    lowColor: DEFAULT_LAB_RESULT_COLOR,
     accentColor: DEFAULT_LAB_ACCENT_COLOR,
   },
   showSignatures: true,
+  signaturePlacement: "everyPage",
   signatories: Array.from({ length: SIGNATORY_COUNT }, () => ({ ...EMPTY_SIGNATORY })),
   qr: {
     show: true,
-    position: "end",
-    sizeMm: 26,
+    position: "footer",
+    sizeMm: 20,
     caption: "Scan to see this report in the My Gini app",
   },
   footer: {
@@ -87,6 +162,7 @@ export const DEFAULT_LAB_REPORT_LAYOUT = {
     storeLine: "",
     endText: "~ End Of Report ~",
     showPageNumbers: true,
+    showLine: true,
     color: DEFAULT_LAB_BAND_COLOR,
   },
 };
@@ -104,6 +180,8 @@ const normalizeColor = (raw, fallback) => {
   return LAB_REPORT_COLOR_PATTERN.test(color) ? color : fallback;
 };
 
+const oneOf = (choices, value, fallback) => (choices.includes(value) ? value : fallback);
+
 const clampNumber = (raw, { min, max }, fallback) => {
   const n = Number(raw);
   if (raw === null || raw === "" || !Number.isFinite(n)) return fallback;
@@ -120,7 +198,8 @@ function normalizePart(defaults, limits, raw) {
       if (typeof fallback === "boolean")
         return [key, typeof value === "boolean" ? value : fallback];
       if (/color$/i.test(key)) return [key, normalizeColor(value, fallback)];
-      if (typeof fallback === "number") return [key, fallback];
+      if (typeof fallback === "number") return [key, clampNumber(value, limits[key], fallback)];
+      if (Array.isArray(limits[key])) return [key, oneOf(limits[key], value, fallback)];
       if (value === undefined || value === null) return [key, fallback];
       return [key, String(value).trim().slice(0, limits[key])];
     }),
@@ -149,7 +228,18 @@ export function normalizeLabReportLayout(raw) {
   const results = normalizePart(defaults.results, LAB_REPORT_LIMITS.results, given.results);
   const qr = normalizePart(defaults.qr, LAB_REPORT_LIMITS.qr, given.qr);
   const signatories = Array.isArray(given.signatories) ? given.signatories : [];
+  const margins = objectOf(given.margins);
+  const marginsOf = (key) =>
+    normalizePart(defaults.margins[key], LAB_REPORT_LIMITS.margins, margins[key]);
   return {
+    margins: {
+      withLetterhead: marginsOf("withLetterhead"),
+      withoutLetterhead: marginsOf("withoutLetterhead"),
+      keepHeaderSpace:
+        typeof margins.keepHeaderSpace === "boolean"
+          ? margins.keepHeaderSpace
+          : defaults.margins.keepHeaderSpace,
+    },
     header: {
       ...header,
       name: header.name || defaults.header.name,
@@ -157,28 +247,24 @@ export function normalizeLabReportLayout(raw) {
       phone: header.phone || defaults.header.phone,
       showName: header.showName || !header.showLogo,
     },
+    patientBlock: normalizePart(
+      defaults.patientBlock,
+      LAB_REPORT_LIMITS.patientBlock,
+      given.patientBlock,
+    ),
     patientFields: normalizePatientFields(given.patientFields),
-    results: {
-      ...results,
-      title: results.title || defaults.results.title,
-      fontSize: clampNumber(
-        given.results?.fontSize,
-        LAB_REPORT_LIMITS.FONT_SIZE,
-        defaults.results.fontSize,
-      ),
-    },
+    results: { ...results, title: results.title || defaults.results.title },
     showSignatures:
       typeof given.showSignatures === "boolean" ? given.showSignatures : defaults.showSignatures,
+    signaturePlacement: oneOf(
+      LAB_SIGNATURE_PLACEMENTS,
+      given.signaturePlacement,
+      defaults.signaturePlacement,
+    ),
     signatories: Array.from({ length: SIGNATORY_COUNT }, (_, index) =>
       normalizePart(EMPTY_SIGNATORY, LAB_REPORT_LIMITS.signatory, signatories[index]),
     ),
-    qr: {
-      ...qr,
-      position: LAB_QR_POSITIONS.includes(given.qr?.position)
-        ? given.qr.position
-        : defaults.qr.position,
-      sizeMm: clampNumber(given.qr?.sizeMm, LAB_REPORT_LIMITS.QR_SIZE_MM, defaults.qr.sizeMm),
-    },
+    qr,
     footer: normalizePart(defaults.footer, LAB_REPORT_LIMITS.footer, given.footer),
   };
 }
@@ -189,7 +275,7 @@ export const labPrintSettings = (layout) => ({
   pageNumbers: layout.footer.showPageNumbers,
   finalBy: false,
   printedBy: false,
-  sectionLines: false,
+  sectionLines: layout.results.lineBelowReport,
   qr: layout.qr.show,
   signature: layout.showSignatures,
   signedBy: layout.showSignatures,
@@ -202,6 +288,7 @@ export const layoutForPrint = (layout, settings) => ({
     ...layout.results,
     fontSize: settings.fontSize,
     newPagePerPanel: settings.newPagePerTest,
+    lineBelowReport: settings.sectionLines,
   },
   qr: { ...layout.qr, show: settings.qr },
   footer: { ...layout.footer, showPageNumbers: settings.pageNumbers },

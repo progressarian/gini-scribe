@@ -156,7 +156,6 @@ const ROUTE_CAPABILITIES = [
   ["/api/consultations", CAP.CLINICAL_WRITE],
   ["/api/clinical", CAP.CLINICAL_WRITE],
   ["/api/reasoning", CAP.CLINICAL_WRITE],
-  ["/api/summary", CAP.CLINICAL_WRITE],
   ["/api/post-visit-summary", CAP.CLINICAL_WRITE],
   ["/api/visit", CAP.CLINICAL_WRITE],
   ["/api/visit-notes", CAP.PATIENT_CHART],

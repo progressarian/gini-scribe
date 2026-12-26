@@ -5,7 +5,7 @@ import { tokensFor } from "../../helpers/auth.mjs";
 import { USERS } from "../../fixtures/data.mjs";
 import { assertTestDatabase } from "../../setup/guard.mjs";
 import { API_URL } from "../../setup/testEnv.mjs";
-import { desk, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
+import { desk, discountCode, newTag, setUp, tearDown } from "../phase4/p4-bills-fixture.mjs";
 import {
   admin,
   db,
@@ -18,6 +18,7 @@ import {
 } from "../phase4b/p4b-refunds.mjs";
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
+const bills = await import("../../../server/services/billing/bills.js");
 const payments = await import("../../../server/services/billing/payments.js");
 const deposits = await import("../../../server/services/billing/deposits.js");
 const shifts = await import("../../../server/services/billing/cashShifts.js");
@@ -308,7 +309,58 @@ test.describe.serial("SD-04 shift collections", () => {
     ).rejects.toMatchObject({ status: 400, message: /Choose fewer days/ });
   });
 
-  test("11. the download follows the same access rules as the screen", async () => {
+  test("11. the Excel file names each discount and counts a bill paid twice only once", async () => {
+    const options = { today: ids.day };
+    const range = { from: "2026-01-05", to: ids.day };
+    const code = `SC10-${tag}`;
+    await discountCode(ids, code);
+    const { bill: coded } = await draftWith(ids, "ScCode", [{ item: ids.brace }], {
+      codes: [code],
+    });
+    const bill = await bills.setBillDiscount(
+      coded.id,
+      { kind: "flat", value: 20, version: coded.version },
+      desk,
+      db,
+    );
+    expect(coded.totals.discount).toBeGreaterThan(0);
+    const ready = await bills.readBill(bill.id ?? coded.id, db);
+    expect(ready.totals.discount).toBe(coded.totals.discount + 2000);
+    const pay = async (amount) =>
+      payments.takePayments(
+        ready.id,
+        {
+          version: (await bills.readBill(ready.id, db)).version,
+          payments: [{ mode: "cash", amount }],
+        },
+        desk,
+        db,
+      );
+    const rowsNow = async (filters = range) => {
+      const file = await collectionsWorkbook({ ...filters, q: `ScCode` }, desk, db, options);
+      return sheetRows(await readBook(file.buffer), "Patients");
+    };
+    await pay(10);
+    const [row, total] = await rowsNow();
+    expect(row["Discount code / name"]).toContain(code);
+    expect(row["Discount code / name"]).toContain("Manual discount (₹20.00)");
+    expect(Math.round(row.Discount * 100)).toBe(ready.totals.discount);
+    expect(total.Discount).toBe(row.Discount);
+
+    await query(`UPDATE payments SET received_at = '2026-01-05T06:00:00Z' WHERE bill_id = $1`, [
+      ready.id,
+    ]);
+    await pay(5);
+    const [later, first, both] = await rowsNow();
+    expect(later["Discount code / name"]).toBe("Counted on an earlier day");
+    expect(later.Discount).toBe(0);
+    expect(Math.round(first.Discount * 100)).toBe(ready.totals.discount);
+    expect(both.Discount).toBe(first.Discount);
+    const [today] = await rowsNow({ from: ids.day, to: ids.day });
+    expect(Math.round(today.Discount * 100)).toBe(ready.totals.discount);
+  });
+
+  test("12. the download follows the same access rules as the screen", async () => {
     const range = `from=${ids.day}&to=${ids.day}`;
     const own = await get(`/export?${range}`, "reception");
     expect(own.status).toBe(200);

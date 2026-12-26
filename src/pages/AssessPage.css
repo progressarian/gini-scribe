@@ -213,9 +213,6 @@
   font-weight: 700;
   cursor: pointer;
 }
-.assess__lab-ordered-btn--save {
-  background: #059669;
-}
 .assess__lab-ordered-btn--print {
   background: #1e40af;
 }

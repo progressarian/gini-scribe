@@ -439,7 +439,7 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     const copies = async () =>
       (
         await query(
-          `SELECT id, title, storage_path FROM documents
+          `SELECT id, title, file_name, doc_date::text AS day FROM documents
             WHERE patient_id = $1 AND source = 'scribe_lab_print' ORDER BY id`,
           [patient.id],
         )
@@ -492,6 +492,18 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     expect(calls[0].settings.printedBy).toBe(true);
     expect(await copies()).toHaveLength(1);
     expect(await pdfText(uploads.at(-1))).toContain("Printed by: E2E Lab Admin");
+    const [copy] = await copies();
+    const [year, month, date] = copy.day.split("-");
+    const months = "Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec".split(" ");
+    const named = `GTWOSIX PATIENT (${patient.file_no}) - Other values - ${date} ${months[month - 1]} ${year}`;
+    expect(copy).toMatchObject({ title: named, file_name: `${named}.pdf` });
+    const { printCopyName } = await import("../../server/services/giniflow/labPrintCopy.js");
+    const long = printCopyName(
+      { patient: { name: "AJIT SINGH", uhid: "P_182959" }, reportDate: "2026-12-26" },
+      Array.from({ length: 40 }, (_, i) => `Test ${i}`),
+    );
+    expect(long).toMatch(/^AJIT SINGH \(P_182959\) - Test 0, .*\.\.\. - 26 Dec 2026$/);
+    expect(long.length).toBeLessThanOrEqual(196);
 
     await main.click();
     const ask = page
@@ -520,6 +532,7 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     await print.getByRole("button", { name: "Close", exact: true }).click();
     const saved = pane.getByRole("list", { name: "Saved reports" });
     await expect(saved.getByRole("listitem")).toHaveCount(2);
+    await expect(saved.getByRole("listitem").first()).toContainText(named);
     await expect(saved.getByRole("button", { name: /^View saved/ })).toHaveCount(2);
     await expect(saved.getByRole("button", { name: /Delete/ })).toHaveCount(0);
     const reports = pane.getByRole("button", { name: "Reports (2)" });

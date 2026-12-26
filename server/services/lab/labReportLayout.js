@@ -1,4 +1,3 @@
-import bwipjs from "bwip-js";
 import PDFDocument from "pdfkit";
 import {
   DEFAULT_LAB_BAND_COLOR,
@@ -6,27 +5,36 @@ import {
   labPatientField,
 } from "../../../shared/labReportLayout.js";
 import { rxBandColors } from "../../../shared/rxLetterhead.js";
+import {
+  BODY,
+  BOLD,
+  INK,
+  MUTED,
+  PAGE,
+  barcodePng,
+  heightOf,
+  openImage,
+  qrPng,
+  rule,
+  useFontFamily,
+  widthOf,
+  write,
+} from "./labReportDraw.js";
 
-const PAGE = { width: 595.28, height: 841.89 };
-const M_LEFT = 36;
-const M_RIGHT = PAGE.width - 36;
-const WIDTH = M_RIGHT - M_LEFT;
 const POINTS_PER_MM = 72 / 25.4;
-const INK = "#1a1a1a";
-const MUTED = "#555555";
-const LOGO_HEIGHT = 46;
-const LOGO_MAX_WIDTH = 110;
-const HEADER_TOP = 30;
-const FOOTER_BOTTOM = 24;
+const POINTS_PER_INCH = 72;
+const POINTS_PER_LOGO_UNIT = 4 / 3;
+const PAD = 5;
+const HEADER_GAP = 3;
+const PATIENT_SIZE = 9;
+const PATIENT_ROW = 12.4;
+const BARCODE = { width: 100, height: 20 };
 const SIGNATURE_HEIGHT = 40;
 const SIGNATURE_WIDTH = 140;
-const SIGNATURE_X = [M_LEFT, M_RIGHT - SIGNATURE_WIDTH];
 const QR_QUIET = 6;
 const QR_CAPTION_WIDTH = 150;
-const DATE_FIELDS = ["registered", "collected", "received", "reported"];
-
-const REPLACED = { "≥": ">=", "≤": "<=", μ: "µ", "−": "-", "\u00a0": " ", "\u202f": " " };
-const printable = (text) => String(text ?? "").replace(/[≥≤μ−\u00a0\u202f]/g, (c) => REPLACED[c]);
+const WATERMARK = { size: 54, width: 560, angle: -50, opacity: 0.12 };
+const DATE_FIELDS = ["registered", "collected", "received", "reported", "saved", "printed"];
 
 const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
@@ -38,34 +46,14 @@ const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
   hour12: true,
 });
 
-export function istDateTime(raw) {
+export function istDateTime(raw, showTime = true) {
   if (!raw) return "";
   const d = raw instanceof Date ? raw : new Date(raw);
-  if (Number.isNaN(d.getTime())) return String(raw).slice(0, 16);
+  if (Number.isNaN(d.getTime())) return String(raw).slice(0, showTime ? 16 : 10);
   const p = Object.fromEntries(IST_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
-}
-
-const imageBuffer = (dataUri) => {
-  const [, base64] = String(dataUri || "").split(";base64,");
-  return base64 ? Buffer.from(base64, "base64") : null;
-};
-
-const qrPng = (text) =>
-  bwipjs.toBuffer({ bcid: "qrcode", text, eclevel: "M", scale: 6, paddingwidth: 0 });
-
-function write(doc, text, x, y, { font = "Helvetica", size = 9, color = INK, ...options } = {}) {
-  doc.font(font).fontSize(size).fillColor(color).text(printable(text), x, y, options);
-  return doc.y;
-}
-
-function heightOf(doc, text, { font = "Helvetica", size = 9, ...options }) {
-  if (!text) return 0;
-  return doc.font(font).fontSize(size).heightOfString(printable(text), options);
-}
-
-function rule(doc, y, color, width) {
-  doc.strokeColor(color).lineWidth(width).moveTo(M_LEFT, y).lineTo(M_RIGHT, y).stroke();
+  const day = `${p.day}/${p.month}/${p.year}`;
+  if (!showTime) return day;
+  return `${day} ${p.hour}:${p.minute} ${String(p.dayPeriod).toUpperCase()}`;
 }
 
 function headerLines(header, band) {
@@ -73,14 +61,14 @@ function headerLines(header, band) {
   return [
     header.showName && {
       text: header.name,
-      font: "Helvetica-Bold",
-      size: 16,
+      font: BOLD,
+      size: 17.5,
       color: band.ink,
     },
-    header.tagline && { text: header.tagline, size: 9.5, color: band.ink },
-    ...header.address.split("\n").map((text) => ({ text, size: 8.5, color: band.soft })),
-    { text: contact, size: 8.5, color: band.soft },
-    header.registration && { text: header.registration, size: 8, color: band.soft },
+    header.tagline && { text: header.tagline, size: 10, color: band.ink },
+    ...header.address.split("\n").map((text) => ({ text, size: 10, color: band.soft })),
+    { text: contact, size: 10, color: band.soft },
+    header.registration && { text: header.registration, size: 9, color: band.soft },
   ].filter((line) => line && line.text.trim());
 }
 
@@ -104,21 +92,27 @@ function drawQr(doc, qr, x, y) {
   doc.image(qr.png, x + QR_QUIET, y + QR_QUIET, { width: qr.size, height: qr.size });
 }
 
+const fitted = (image, box) => Math.min(box.width, (image.width / image.height) * box.height);
+
 function drawLetterhead(doc, ctx) {
-  const { header, results } = ctx.layout;
+  const { frame } = ctx;
+  const { header, margins, patientBlock, results } = ctx.layout;
   const lines = headerLines(header, bandInk(header.color));
   const logo = header.showLogo ? ctx.logo : null;
   const accreditation = header.showAccreditation ? ctx.accreditation : null;
   const qr = ctx.layout.qr.position === "header" ? ctx.qr : null;
+  const box = {
+    width: header.logoWidth * POINTS_PER_LOGO_UNIT,
+    height: header.logoHeight * POINTS_PER_LOGO_UNIT,
+  };
+  const top = frame.top + HEADER_GAP;
 
-  let left = M_LEFT;
-  if (logo) left += Math.min(LOGO_MAX_WIDTH, (logo.width / logo.height) * LOGO_HEIGHT) + 10;
-  let right = M_RIGHT;
+  const logoX = frame.left + PAD;
+  const left = logo ? logoX + box.width + 9 : logoX;
+  let right = frame.right - PAD;
   const qrX = right - (qr?.box ?? 0);
   if (qr) right = qrX - 10;
-  const accreditationWidth = accreditation
-    ? Math.min(LOGO_MAX_WIDTH, (accreditation.width / accreditation.height) * LOGO_HEIGHT)
-    : 0;
+  const accreditationWidth = accreditation ? fitted(accreditation, box) : 0;
   const accreditationX = right - accreditationWidth;
   if (accreditation) right = accreditationX - 10;
 
@@ -127,71 +121,117 @@ function drawLetterhead(doc, ctx) {
     (sum, line) => sum + heightOf(doc, line.text, { ...line, width }),
     0,
   );
-  const bodyHeight = Math.max(textHeight, logo || accreditation ? LOGO_HEIGHT : 0, qr?.box ?? 0);
-  const bottom = HEADER_TOP + bodyHeight + 8;
+  const bodyHeight = Math.max(textHeight, logo || accreditation ? box.height : 0, qr?.box ?? 0);
+  const bottom = top + bodyHeight + 8;
   if (!ctx.letterhead) {
-    if (qr) drawQr(doc, qr, qrX, HEADER_TOP);
-    return bottom + 12;
+    if (qr) drawQr(doc, qr, qrX, top);
+    if (margins.keepHeaderSpace) return bottom + 4;
+    return qr ? top + qr.box + 4 : frame.top;
   }
 
   if (header.color !== DEFAULT_LAB_BAND_COLOR) {
     doc.rect(0, 0, PAGE.width, bottom).fill(header.color);
   }
-  if (logo) doc.image(logo, M_LEFT, HEADER_TOP, { fit: [LOGO_MAX_WIDTH, LOGO_HEIGHT] });
+  if (logo) {
+    doc.image(logo, logoX, top, { fit: [box.width, box.height], align: "center" });
+  }
   if (accreditation) {
-    doc.image(accreditation, accreditationX, HEADER_TOP, {
-      fit: [accreditationWidth, LOGO_HEIGHT],
-    });
+    doc.image(accreditation, accreditationX, top, { fit: [accreditationWidth, box.height] });
   }
-  if (qr) drawQr(doc, qr, qrX, HEADER_TOP);
-  let y = HEADER_TOP;
-  for (const { text, ...style } of lines) y = write(doc, text, left, y, { ...style, width });
-  rule(doc, bottom, results.accentColor, 1.5);
-  return bottom + 12;
-}
-
-function drawPatientBlock(doc, ctx, top) {
-  const cells = ctx.layout.patientFields
-    .filter((field) => field.show)
-    .map(({ key }) => ({
-      label: labPatientField(key).print,
-      value: DATE_FIELDS.includes(key) ? istDateTime(ctx.dates[key]) : ctx.patient[key],
-      font: key === "name" || key === "referrer" ? "Helvetica-Bold" : "Helvetica",
-    }));
-  const half = Math.ceil(cells.length / 2);
-  const columns = [
-    { x: M_LEFT, labelWidth: 72, width: 240 },
-    { x: 362, labelWidth: 78, width: M_RIGHT - 362 - 78 },
-  ];
+  if (qr) drawQr(doc, qr, qrX, top);
   let y = top;
-  for (let row = 0; row < half; row++) {
-    let height = 13;
-    [cells[row], cells[half + row]].forEach((cell, index) => {
-      if (!cell) return;
-      const { x, labelWidth, width } = columns[index];
-      const value = cell.value || "—";
-      write(doc, cell.label, x, y, { font: "Helvetica-Bold", size: 8.5, lineBreak: false });
-      write(doc, value, x + labelWidth, y, { font: cell.font, size: 8.5, width });
-      height = Math.max(height, heightOf(doc, value, { font: cell.font, size: 8.5, width }) + 3);
-    });
-    y += height;
+  for (const { text, ...style } of lines) y = write(doc, text, left, y, { ...style, width });
+  if (["none", "below"].includes(patientBlock.border)) {
+    rule(doc, frame, bottom, results.accentColor);
   }
-  return y + 6;
+  return bottom + 4;
 }
 
-function columnsFor({ showUnit, showRange }) {
+const patientValue = (key, ctx) => {
+  if (!DATE_FIELDS.includes(key)) return ctx.patient[key];
+  const at = key === "printed" ? ctx.printedAt : ctx.dates[key];
+  return istDateTime(at, ctx.layout.patientBlock.showTime);
+};
+
+const patientCells = (ctx, keys) =>
+  keys.map((key) => ({
+    label: labPatientField(key).print,
+    value: patientValue(key, ctx) || "—",
+    font: key === "name" || key === "referrer" ? BOLD : BODY,
+  }));
+
+function drawPatientColumn(doc, cells, { x, width }) {
+  const labelStyle = { font: BOLD, size: PATIENT_SIZE };
+  const labelWidth = Math.max(0, ...cells.map(({ label }) => widthOf(doc, label, labelStyle))) + 8;
+  return cells.map(({ label, value, font }) => {
+    const style = { font, size: PATIENT_SIZE, width: width - labelWidth };
+    return {
+      height: Math.max(PATIENT_ROW, heightOf(doc, value, style) + 1.9),
+      draw: (y) => {
+        write(doc, label, x, y, { ...labelStyle, lineBreak: false });
+        write(doc, value, x + labelWidth, y, style);
+      },
+    };
+  });
+}
+
+function drawPatientBorder(doc, { frame, layout }, top, bottom) {
+  const { border } = layout.patientBlock;
+  const color = layout.results.accentColor;
+  if (border === "box") {
+    doc.strokeColor(color).lineWidth(1);
+    doc.rect(frame.left, top, frame.width, bottom - top).stroke();
+  }
+  if (border === "lines" || border === "above") rule(doc, frame, top, color);
+  if (border === "lines" || border === "below") rule(doc, frame, bottom, color);
+}
+
+function drawPatientBlock(doc, ctx, start, firstPage) {
+  const { frame } = ctx;
+  const { patientBlock, patientFields } = ctx.layout;
+  const full = firstPage || patientBlock.showOnEveryPage;
+  const shown = full
+    ? patientFields.filter((field) => field.show).map((field) => field.key)
+    : ["name", "uhid"];
+  const cells = patientCells(ctx, shown);
+  const half = Math.ceil(cells.length / 2);
+  const split = frame.left + frame.width * 0.66;
+  const columns = [
+    drawPatientColumn(doc, cells.slice(0, half), {
+      x: frame.left + PAD,
+      width: split - frame.left - PAD - 10,
+    }),
+    drawPatientColumn(doc, cells.slice(half), { x: split, width: frame.right - PAD - split }),
+  ];
+  const top = start + patientBlock.marginTop * POINTS_PER_INCH;
+  let y = top + 4;
+  if (full && ctx.barcode) {
+    doc.image(ctx.barcode, frame.right - PAD - BARCODE.width, y, BARCODE);
+    y += BARCODE.height + 2;
+  }
+  for (let row = 0; row < half; row++) {
+    const pair = columns.map((column) => column[row]).filter(Boolean);
+    pair.forEach((cell) => cell.draw(y));
+    y += Math.max(...pair.map((cell) => cell.height));
+  }
+  const bottom = y + 2;
+  drawPatientBorder(doc, ctx, top, bottom);
+  return bottom + patientBlock.marginBottom * POINTS_PER_INCH + 10;
+}
+
+function columnsFor({ showUnit, showRange }, frame) {
   const shown = [
-    { key: "test", share: 205 },
-    { key: "result", share: 110 },
-    showUnit && { key: "unit", share: 88 },
-    showRange && { key: "range", share: 120 },
+    { key: "test", share: 40 },
+    { key: "result", share: 20 },
+    showUnit && { key: "unit", share: 20 },
+    showRange && { key: "range", share: 20 },
   ].filter(Boolean);
   const total = shown.reduce((sum, column) => sum + column.share, 0);
-  let x = M_LEFT + 6;
+  let x = frame.left + PAD;
   return Object.fromEntries(
     shown.map(({ key, share }) => {
-      const span = ((WIDTH - 6) * share) / total;
-      const column = { x, width: span - 10 };
+      const span = ((frame.width - PAD) * share) / total;
+      const column = { x, width: span - PAD * 2 };
       x += span;
       return [key, column];
     }),
@@ -199,118 +239,154 @@ function columnsFor({ showUnit, showRange }) {
 }
 
 function drawTableHead(doc, ctx, top) {
+  const { frame } = ctx;
   const { results } = ctx.layout;
   const title = ctx.amended ? `${results.title} (Amended)` : results.title;
-  let y = write(doc, title, M_LEFT, top, {
-    font: "Helvetica-Bold",
+  let y = write(doc, title, frame.left, top, {
+    font: BOLD,
     size: 12,
-    width: WIDTH,
+    width: frame.width,
     align: "center",
   });
-  y += 6;
-  rule(doc, y, "#333333", 1);
-  y += 5;
+  y += 7;
+  rule(doc, frame, y);
+  y += 3;
   const labels = {
     test: results.testLabel,
     result: results.resultLabel,
     unit: results.unitLabel,
     range: results.rangeLabel,
   };
-  let bottom = y + 10;
+  let bottom = y + 11;
   for (const [key, column] of Object.entries(ctx.columns)) {
     if (!labels[key]) continue;
     const end = write(doc, labels[key], column.x, y, {
-      font: "Helvetica-Bold",
-      size: 8.5,
-      width: column.width,
+      font: BOLD,
+      size: results.fontSize,
+      width: column.width + PAD * 2,
     });
     bottom = Math.max(bottom, end);
   }
-  rule(doc, bottom + 3, "#333333", 0.5);
-  return bottom + 10;
+  rule(doc, frame, bottom + 2);
+  return bottom + 5;
 }
 
-const groupStyle = (ctx) => ({
-  font: "Helvetica-Bold",
-  size: ctx.layout.results.fontSize + 0.5,
-  width: WIDTH,
-  align: "center",
+const groupStyle = ({ layout, frame }) => ({
+  font: BOLD,
+  size: layout.results.fontSize,
+  width: frame.width - PAD * 2,
+  align: layout.results.centerName ? "center" : "left",
 });
 
-const rowCells = (row, ctx) => {
-  const size = ctx.layout.results.fontSize;
-  const flagged = ctx.layout.results.highlightAbnormal && (row.flag === "H" || row.flag === "L");
+const flagStyle = (row, { highlightAbnormal, highColor, lowColor }) => {
+  if (!highlightAbnormal || (row.flag !== "H" && row.flag !== "L")) return null;
+  return { font: BOLD, color: row.flag === "H" ? highColor : lowColor };
+};
+
+const rowCells = (row, { layout, columns }) => {
+  const { results } = layout;
+  const size = results.fontSize;
+  const flagged = flagStyle(row, results);
+  const test = {
+    x: columns.test.x + results.rowLeft,
+    width: columns.test.width - results.rowLeft,
+  };
   return [
-    { key: "test", text: row.name, size },
-    { key: "result", text: row.result, size, font: flagged ? "Helvetica-Bold" : "Helvetica" },
+    {
+      key: "test",
+      text: row.name,
+      size,
+      ...test,
+      font: flagged && results.boldAbnormalName ? BOLD : BODY,
+    },
+    { key: "result", text: row.result, size, ...flagged },
     { key: "unit", text: row.unit, size },
-    { key: "range", text: row.refRange, size: size - 0.5 },
-  ].filter((cell) => ctx.columns[cell.key] && cell.text);
+    { key: "range", text: row.refRange, size },
+  ]
+    .filter((cell) => columns[cell.key] && cell.text)
+    .map(({ key, ...cell }) => ({ ...columns[key], ...cell }));
 };
 
 function rowHeight(doc, row, ctx) {
-  const heights = rowCells(row, ctx).map(({ key, text, ...style }) =>
-    heightOf(doc, text, { ...style, width: ctx.columns[key].width }),
-  );
-  return Math.max(ctx.layout.results.fontSize + 7, Math.max(0, ...heights) + 6);
+  const { fontSize, rowTop, rowBottom } = ctx.layout.results;
+  const heights = rowCells(row, ctx).map(({ text, x: _x, ...style }) => heightOf(doc, text, style));
+  return Math.max(fontSize * 1.17, ...heights) + 5 + rowTop + rowBottom;
 }
 
-function drawRow(doc, row, ctx, y) {
-  for (const { key, text, ...style } of rowCells(row, ctx)) {
-    write(doc, text, ctx.columns[key].x, y, { ...style, width: ctx.columns[key].width });
-  }
-  if (ctx.layout.results.highlightAbnormal && row.flag) {
-    write(doc, row.flag, ctx.columns.result.x - ctx.layout.results.fontSize - 3, y, {
-      font: "Helvetica-Bold",
-      size: ctx.layout.results.fontSize,
-      lineBreak: false,
-    });
-  }
+function drawRow(doc, row, ctx, top) {
+  const { results } = ctx.layout;
+  const y = top + results.rowTop;
+  for (const { text, x, ...style } of rowCells(row, ctx)) write(doc, text, x, y, style);
+  const flagged = flagStyle(row, results);
+  if (!flagged) return;
+  write(doc, row.flag, ctx.columns.result.x - results.fontSize - 1, y, {
+    ...flagged,
+    size: results.fontSize,
+    lineBreak: false,
+  });
 }
 
 function drawWatermark(doc, text) {
+  const wanted = widthOf(doc, text, { font: BOLD, size: WATERMARK.size });
+  const size = WATERMARK.size * Math.min(1, WATERMARK.width / wanted);
+  const width = widthOf(doc, text, { font: BOLD, size });
   doc.save();
-  doc.rotate(-40, { origin: [PAGE.width / 2, PAGE.height / 2] });
-  doc.font("Helvetica-Bold").fontSize(54).fillColor("#000000").fillOpacity(0.07);
-  doc.text(text, 0, PAGE.height / 2 - 30, { width: PAGE.width, align: "center", lineBreak: false });
+  doc.rotate(WATERMARK.angle, { origin: [PAGE.width / 2, PAGE.height / 2] });
+  doc.fillColor("#000000").fillOpacity(WATERMARK.opacity);
+  doc.text(text, (PAGE.width - width) / 2, (PAGE.height - size) / 2, { lineBreak: false });
   doc.restore();
   doc.fillOpacity(1);
 }
 
 function footerPlan(doc, ctx) {
   const { footer } = ctx.layout;
-  const width = WIDTH - 90;
+  const width = ctx.frame.width - PAD * 2 - 80;
   const lines = [
     footer.note,
     [footer.appLine, footer.storeLine].filter(Boolean).join("  |  "),
     ctx.footerNote,
   ]
     .filter(Boolean)
-    .map((text) => ({ text, size: 7.5, width }));
+    .map((text) => ({ text, size: 8, width }));
   const height = Math.max(
-    12,
+    footer.showPageNumbers ? 12 : 0,
     lines.reduce((sum, { text, ...style }) => sum + heightOf(doc, text, style) + 2, 0),
   );
-  return { lines, top: PAGE.height - FOOTER_BOTTOM - height - 6 };
+  const blocks = signatureBlocks(ctx);
+  const qr = ctx.layout.qr.position === "footer" ? ctx.qr : null;
+  const besideHeight = Math.max(signatureHeight(doc, blocks), qrHeight(doc, ctx, qr));
+  const approvalHeight = besideHeight ? besideHeight + 6 : 0;
+  return {
+    lines,
+    blocks,
+    qr,
+    approvalHeight,
+    top: ctx.frame.bottom - height - approvalHeight - 6,
+  };
 }
 
 function drawFooters(doc, ctx) {
-  const { footer, results } = ctx.layout;
+  const { frame } = ctx;
+  const { footer, results, signaturePlacement } = ctx.layout;
   const banded = footer.color !== DEFAULT_LAB_BAND_COLOR;
   const color = banded ? bandInk(footer.color).ink : MUTED;
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    const { top, lines } = ctx.footerPlan;
-    if (banded) doc.rect(0, top, PAGE.width, PAGE.height - top).fill(footer.color);
-    rule(doc, top, results.accentColor, 1);
-    let y = top + 6;
+    const { top, lines, blocks, qr, approvalHeight } = ctx.footerPlan;
+    const textTop = top + approvalHeight + 6;
+    if (banded) doc.rect(0, textTop - 3, PAGE.width, PAGE.height - textTop + 3).fill(footer.color);
+    if (footer.showLine) rule(doc, frame, top, results.accentColor);
+    const lastPage = i === range.start + range.count - 1;
+    if (lastPage || signaturePlacement === "everyPage") drawSignatures(doc, blocks, top + 4);
+    drawCenteredQr(doc, ctx, qr, top + 4);
+    let y = textTop;
     for (const { text, ...style } of lines) {
-      y = write(doc, text, M_LEFT, y, { ...style, color }) + 2;
+      y = write(doc, text, frame.left + PAD, y, { ...style, color }) + 2;
     }
     if (footer.showPageNumbers) {
-      write(doc, `Page ${i - range.start + 1} of ${range.count}`, M_RIGHT - 80, top + 6, {
-        size: 7.5,
+      write(doc, `Page ${i - range.start + 1} of ${range.count}`, frame.right - PAD - 80, textTop, {
+        size: 8,
         color,
         width: 80,
         align: "right",
@@ -320,14 +396,16 @@ function drawFooters(doc, ctx) {
   }
 }
 
-function approverBlock({ approver, signatureImage, signatureText }) {
+const signatureX = ({ left, right }) => [left + PAD, right - PAD - SIGNATURE_WIDTH];
+
+function approverBlock({ approver, signatureImage, signatureText, frame }) {
   return {
-    x: SIGNATURE_X[1],
+    x: signatureX(frame)[1],
     image: null,
     signLine: signatureImage,
     lines: signatureText
       ? [
-          { text: approver, font: "Helvetica-Bold", size: 9 },
+          { text: approver, font: BOLD, size: 9 },
           { text: "Approved this report", size: 8 },
         ]
       : [],
@@ -340,10 +418,10 @@ function signatureBlocks(ctx) {
     return [approverBlock(ctx)];
   return ctx.layout.signatories
     .map((person, index) => ({
-      x: SIGNATURE_X[index],
+      x: signatureX(ctx.frame)[index],
       image: ctx.signatureImage ? ctx.signatures[index] : null,
       lines: [
-        { text: person.name, font: "Helvetica-Bold", size: 9 },
+        { text: person.name, font: BOLD, size: 9 },
         { text: person.qualification, size: 8 },
         { text: person.registration && `Reg. No. ${person.registration}`, size: 8 },
       ].filter((line) => line.text),
@@ -352,18 +430,8 @@ function signatureBlocks(ctx) {
     .map((block) => ({ ...block, lines: ctx.signatureText ? block.lines : [] }));
 }
 
-function closingPlan(doc, ctx) {
-  const blocks = signatureBlocks(ctx);
-  const qr = ctx.layout.qr.position === "end" ? ctx.qr : null;
-  const caption = {
-    text: ctx.layout.qr.caption,
-    size: 8,
-    color: MUTED,
-    width: QR_CAPTION_WIDTH,
-    align: "center",
-  };
-  const qrHeight = qr ? qr.box + heightOf(doc, caption.text, caption) : 0;
-  const signatureHeight = Math.max(
+const signatureHeight = (doc, blocks) =>
+  Math.max(
     0,
     ...blocks.map(({ lines }) =>
       lines.reduce(
@@ -373,66 +441,71 @@ function closingPlan(doc, ctx) {
       ),
     ),
   );
-  const besideHeight = Math.max(signatureHeight, qrHeight);
-  const endHeight = ctx.layout.footer.endText ? 28 : 0;
-  return {
-    blocks,
-    qr,
-    caption,
-    height: endHeight + (besideHeight ? besideHeight + 14 : 0),
-    endHeight,
-  };
-}
 
-function drawClosing(doc, ctx, plan, top) {
-  let y = top;
-  if (plan.endHeight) {
-    write(doc, ctx.layout.footer.endText, M_LEFT, y + 10, {
-      font: "Helvetica-Bold",
-      size: 9.5,
-      width: WIDTH,
-      align: "center",
-    });
-    y += plan.endHeight;
-  }
-  y += 10;
-  if (plan.qr) {
-    const { text, ...style } = plan.caption;
-    drawQr(doc, plan.qr, (PAGE.width - plan.qr.box) / 2, y);
-    write(doc, text, (PAGE.width - QR_CAPTION_WIDTH) / 2, y + plan.qr.box, style);
-  }
-  plan.blocks.forEach((block) => {
-    const { x } = block;
-    if (block.image) {
-      doc.image(block.image, x, y, {
+function drawSignatures(doc, blocks, y) {
+  for (const { x, image, signLine, lines } of blocks) {
+    if (image) {
+      doc.image(image, x, y, {
         fit: [SIGNATURE_WIDTH, SIGNATURE_HEIGHT],
         align: "center",
         valign: "bottom",
       });
     }
-    if (block.signLine) {
-      const lineAt = y + SIGNATURE_HEIGHT;
-      doc.strokeColor(MUTED).lineWidth(0.5);
-      doc
-        .moveTo(x, lineAt)
-        .lineTo(x + SIGNATURE_WIDTH, lineAt)
-        .stroke();
+    if (signLine) {
+      rule(doc, { left: x, right: x + SIGNATURE_WIDTH }, y + SIGNATURE_HEIGHT, MUTED, 0.5);
     }
     let lineY = y + SIGNATURE_HEIGHT + 4;
-    for (const { text, ...style } of block.lines) {
-      lineY = write(doc, text, x, lineY, {
-        ...style,
-        width: SIGNATURE_WIDTH,
-        align: "center",
-      });
+    for (const { text, ...style } of lines) {
+      lineY = write(doc, text, x, lineY, { ...style, width: SIGNATURE_WIDTH, align: "center" });
     }
+  }
+}
+
+const qrCaption = ({ layout }) => ({
+  text: layout.qr.caption,
+  size: 8,
+  color: MUTED,
+  width: QR_CAPTION_WIDTH,
+  align: "center",
+});
+
+function qrHeight(doc, ctx, qr) {
+  if (!qr) return 0;
+  const { text, ...style } = qrCaption(ctx);
+  return qr.box + heightOf(doc, text, style);
+}
+
+function drawCenteredQr(doc, ctx, qr, y) {
+  if (!qr) return;
+  const { text, ...style } = qrCaption(ctx);
+  const center = (ctx.frame.left + ctx.frame.right) / 2;
+  drawQr(doc, qr, center - qr.box / 2, y);
+  if (text) write(doc, text, center - QR_CAPTION_WIDTH / 2, y + qr.box, style);
+}
+
+const END_TEXT_HEIGHT = 28;
+
+function drawEndText(doc, { layout, frame }, top) {
+  write(doc, layout.footer.endText, frame.left, top + 10, {
+    font: BOLD,
+    size: 11,
+    width: frame.width,
+    align: "center",
   });
 }
 
-const opened = (doc, dataUri) => {
-  const buffer = imageBuffer(dataUri);
-  return buffer ? doc.openImage(buffer) : null;
-};
+function frameFor({ margins }, letterhead) {
+  const set = letterhead ? margins.withLetterhead : margins.withoutLetterhead;
+  const left = set.left * POINTS_PER_INCH;
+  const right = PAGE.width - set.right * POINTS_PER_INCH;
+  return {
+    left,
+    right,
+    width: right - left,
+    top: set.top * POINTS_PER_INCH,
+    bottom: PAGE.height - set.bottom * POINTS_PER_INCH,
+  };
+}
 
 async function qrFor(layout, url) {
   if (!url || !layout.qr.show) return null;
@@ -442,6 +515,7 @@ async function qrFor(layout, url) {
 
 export async function renderLabReportPdf({
   patient,
+  details = {},
   dates = {},
   sections,
   layout = DEFAULT_LAB_REPORT_LAYOUT,
@@ -454,12 +528,11 @@ export async function renderLabReportPdf({
   letterhead = true,
   signatureImage = true,
   signatureText = true,
-  sectionLines = false,
   approver = null,
 }) {
   const doc = new PDFDocument({
     size: "A4",
-    margins: { top: 0, bottom: 0, left: M_LEFT, right: PAGE.width - M_RIGHT },
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
     bufferPages: true,
     info: { Title: `${patient.name || "Patient"} - Lab report`, Author: layout.header.name },
   });
@@ -470,8 +543,12 @@ export async function renderLabReportPdf({
     doc.on("error", reject);
   });
 
+  useFontFamily(doc, layout.results.fontFamily);
+  const frame = frameFor(layout, letterhead);
   const ctx = {
-    patient,
+    frame,
+    patient: { ...details, ...patient },
+    printedAt: new Date(),
     dates,
     layout,
     signed,
@@ -481,26 +558,36 @@ export async function renderLabReportPdf({
     signatureImage,
     signatureText,
     approver,
-    columns: columnsFor(layout.results),
+    columns: columnsFor(layout.results, frame),
     qr: await qrFor(layout, qrUrl),
-    logo: opened(doc, images.logo),
-    accreditation: opened(doc, images.accreditation),
-    signatures: (images.signatures || []).map((signature) => opened(doc, signature)),
+    barcode:
+      layout.patientBlock.showBarcode && details.caseNo
+        ? doc.openImage(await barcodePng(details.caseNo))
+        : null,
+    logo: openImage(doc, images.logo),
+    accreditation: openImage(doc, images.accreditation),
+    signatures: (images.signatures || []).map((signature) => openImage(doc, signature)),
   };
   ctx.footerPlan = footerPlan(doc, ctx);
   const contentBottom = ctx.footerPlan.top - 8;
 
-  const startPage = () => {
-    if (watermark) drawWatermark(doc, watermark);
-    return drawTableHead(doc, ctx, drawPatientBlock(doc, ctx, drawLetterhead(doc, ctx)));
-  };
-  const drawGroup = (name, y) => (name ? write(doc, name, M_LEFT, y, groupStyle(ctx)) + 5 : y);
-  const groupHeight = (name) => (name ? heightOf(doc, name, groupStyle(ctx)) + 5 : 0);
+  const { newPagePerPanel, lineBelowReport, nameTop, nameBottom } = layout.results;
+  const mark = watermark || layout.results.watermark;
 
-  let y = startPage();
+  const startPage = (firstPage = false) => {
+    if (mark) drawWatermark(doc, mark);
+    const header = drawLetterhead(doc, ctx);
+    return drawTableHead(doc, ctx, drawPatientBlock(doc, ctx, header, firstPage));
+  };
+  const drawGroup = (name, y) =>
+    name ? write(doc, name, frame.left + PAD, y + nameTop, groupStyle(ctx)) + 6 + nameBottom : y;
+  const groupHeight = (name) =>
+    name ? heightOf(doc, name, groupStyle(ctx)) + 6 + nameTop + nameBottom : 0;
+
+  let y = startPage(true);
   sections.forEach(({ groupName, rows }, index) => {
     const opening = groupHeight(groupName) + (rows[0] ? rowHeight(doc, rows[0], ctx) : 0);
-    if (index > 0 && (layout.results.newPagePerPanel || y + 8 + opening > contentBottom)) {
+    if (index > 0 && (newPagePerPanel || y + 8 + opening > contentBottom)) {
       doc.addPage();
       y = startPage();
     } else if (index > 0) {
@@ -516,18 +603,19 @@ export async function renderLabReportPdf({
       drawRow(doc, row, ctx, y);
       y += height;
     }
-    if (sectionLines) {
-      rule(doc, y, "#999999", 0.5);
+    if (lineBelowReport) {
       y += 4;
+      rule(doc, frame, y);
     }
   });
 
-  const closing = closingPlan(doc, ctx);
-  if (y + closing.height > contentBottom) {
-    doc.addPage();
-    y = startPage();
+  if (layout.footer.endText) {
+    if (y + END_TEXT_HEIGHT > contentBottom) {
+      doc.addPage();
+      y = startPage();
+    }
+    drawEndText(doc, ctx, y);
   }
-  drawClosing(doc, ctx, closing, y);
 
   drawFooters(doc, ctx);
   doc.end();

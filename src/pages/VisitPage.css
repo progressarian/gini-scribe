@@ -2269,14 +2269,11 @@ textarea.nf:focus {
   .jnav,
   /* Global AppLayout elements */
   .header,
-  .patient-bar,
   .tabs,
   .visit-banner,
   /* Visit-page-specific UI */
   .topbar,
   .summary-strip,
-  .sp-panel,
-  .sp-panel-collapsed,
   /* Other UI chrome */
   .mo,
   .aip,

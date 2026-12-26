@@ -20,7 +20,7 @@ export default function FindPatientRow({ patient, block, canBlock, onOpen, onBlo
     <PatientRow
       row={{ patientId: patient.id, name: patient.name, fileNo: patient.file_no }}
       opensDialog={false}
-      onOpen={() => onOpen(patient)}
+      onOpen={onOpen && (() => onOpen(patient))}
       tags={
         <span className="find__tag">
           <BlockedBadge block={block} size="sm" />

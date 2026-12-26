@@ -55,7 +55,6 @@ import patientMoHistoryRoutes from "./routes/patientMoHistory.js";
 import patientDiagnosisTextRoutes from "./routes/patientDiagnosisText.js";
 import syncRoutes from "./routes/sync.js";
 import extractRoutes from "./routes/extract.js";
-import summaryRoutes from "./routes/summary.js";
 import postVisitSummaryRoutes from "./routes/postVisitSummary.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import ghmAppointmentRoutes from "./routes/ghm-appointments.js";
@@ -234,7 +233,6 @@ app.use("/api", medicalCertificateRoutes);
 app.use("/api", patientMoHistoryRoutes);
 app.use("/api", patientDiagnosisTextRoutes);
 app.use("/api", visitRoutes);
-app.use("/api", summaryRoutes);
 app.use("/api", postVisitSummaryRoutes);
 app.use("/api", dashboardRoutes);
 // GHM + CC system routes

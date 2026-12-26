@@ -4,6 +4,7 @@ import RxColorField from "../rxLayout/RxColorField.jsx";
 import RxField from "../rxLayout/RxField.jsx";
 import RxLogoField from "../rxLayout/RxLogoField.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
+import LabReportNumbers from "./LabReportNumbers.jsx";
 import LabReportToggles from "./LabReportToggles.jsx";
 
 const LIMITS = LAB_REPORT_LIMITS.header;
@@ -18,6 +19,11 @@ const CONTACT_FIELDS = [
     label: "Registration line",
     placeholder: "e.g. Clinical Establishment Reg. No. …",
   },
+];
+
+const LOGO_SIZE = [
+  { key: "logoHeight", label: "Logo height" },
+  { key: "logoWidth", label: "Logo width" },
 ];
 
 export default function LabReportHeaderForm({ header, saved, onChange }) {
@@ -89,6 +95,13 @@ export default function LabReportHeaderForm({ header, saved, onChange }) {
             { key: "showName", label: "Name", disabled: !header.showLogo, hint: KEEP_ONE },
             { key: "showAccreditation", label: "Accreditation logo" },
           ]}
+        />
+        <LabReportNumbers
+          fields={LOGO_SIZE}
+          values={header}
+          limits={LIMITS}
+          step={1}
+          onChange={onChange}
         />
       </fieldset>
     </>

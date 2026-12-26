@@ -1,18 +1,16 @@
 import { z } from "zod";
 import {
+  DEFAULT_LAB_REPORT_LAYOUT as DEFAULTS,
   LAB_PATIENT_FIELD_KEYS,
-  LAB_QR_POSITIONS,
   LAB_REPORT_COLOR_PATTERN,
   LAB_REPORT_LIMITS as LIMITS,
+  LAB_SIGNATURE_PLACEMENTS,
   LAB_TEXT_HINT,
   SIGNATORY_COUNT,
   isPrintableLabText,
 } from "../../shared/labReportLayout.js";
 
 const text = (max) => z.string().trim().max(max).refine(isPrintableLabText, LAB_TEXT_HINT);
-
-const textFields = (limits) =>
-  Object.fromEntries(Object.entries(limits).map(([key, max]) => [key, text(max)]));
 
 const color = z
   .string()
@@ -22,35 +20,39 @@ const color = z
 
 const inRange = ({ min, max }) => z.number().min(min).max(max);
 
+const fieldFor = (key, sample, limit) => {
+  if (typeof sample === "boolean") return z.boolean();
+  if (/color$/i.test(key)) return color;
+  if (typeof sample === "number") return inRange(limit);
+  return Array.isArray(limit) ? z.enum(limit) : text(limit);
+};
+
+const partSchema = (sample, limits = {}) =>
+  z.object(
+    Object.fromEntries(
+      Object.entries(sample).map(([key, value]) => [key, fieldFor(key, value, limits[key])]),
+    ),
+  );
+
+const margins = partSchema(DEFAULTS.margins.withLetterhead, LIMITS.margins);
+
 export const labReportLayoutSchema = z.object({
-  header: z.object({
-    ...textFields(LIMITS.header),
-    showLogo: z.boolean(),
-    showName: z.boolean(),
-    showAccreditation: z.boolean(),
-    color,
+  margins: z.object({
+    withLetterhead: margins,
+    withoutLetterhead: margins,
+    keepHeaderSpace: z.boolean(),
   }),
+  header: partSchema(DEFAULTS.header, LIMITS.header),
+  patientBlock: partSchema(DEFAULTS.patientBlock, LIMITS.patientBlock),
   patientFields: z
     .array(z.object({ key: z.enum(LAB_PATIENT_FIELD_KEYS), show: z.boolean() }))
     .max(LAB_PATIENT_FIELD_KEYS.length),
-  results: z.object({
-    ...textFields(LIMITS.results),
-    showUnit: z.boolean(),
-    showRange: z.boolean(),
-    highlightAbnormal: z.boolean(),
-    newPagePerPanel: z.boolean(),
-    fontSize: inRange(LIMITS.FONT_SIZE),
-    accentColor: color,
-  }),
+  results: partSchema(DEFAULTS.results, LIMITS.results),
   showSignatures: z.boolean(),
-  signatories: z.array(z.object(textFields(LIMITS.signatory))).max(SIGNATORY_COUNT),
-  qr: z.object({
-    ...textFields(LIMITS.qr),
-    show: z.boolean(),
-    position: z.enum(LAB_QR_POSITIONS),
-    sizeMm: inRange(LIMITS.QR_SIZE_MM),
-  }),
-  footer: z.object({ ...textFields(LIMITS.footer), showPageNumbers: z.boolean(), color }),
+  signaturePlacement: z.enum(LAB_SIGNATURE_PLACEMENTS),
+  signatories: z.array(partSchema(DEFAULTS.signatories[0], LIMITS.signatory)).max(SIGNATORY_COUNT),
+  qr: partSchema(DEFAULTS.qr, LIMITS.qr),
+  footer: partSchema(DEFAULTS.footer, LIMITS.footer),
 });
 
 export const labReportIssueSchema = z.object({

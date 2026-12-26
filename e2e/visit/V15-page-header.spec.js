@@ -24,7 +24,6 @@ const WITH_PAGE_BAR = [
   "/giniflow/stations",
   "/crm/home",
   "/messages",
-  "/dashboard",
 ];
 
 const logout = (page) => page.locator(".hdr-logout");
@@ -98,7 +97,7 @@ test.describe("V15 one header on every page", () => {
     await expect(search(page)).toHaveCount(0);
   });
 
-  test("5. a loaded patient keeps draft, save and deselect", async ({ page }) => {
+  test("5. a loaded patient adds no bar, and the old patient page goes home", async ({ page }) => {
     await loginAs(page, "admin");
     await gotoReady(page, "/ghm", () => logout(page));
     await page.evaluate(async () => {
@@ -106,11 +105,23 @@ test.describe("V15 one header on every page", () => {
       const { patient } = store.getState();
       store.setState({ patient: { ...patient, name: "E2E Loaded", age: 40, sex: "Male" } });
     });
-    const strip = page.getByRole("region", { name: "Loaded patient" });
-    await expect(strip.getByRole("button", { name: "Draft" })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "Save & New" })).toBeVisible();
-    await shot(page, "patient");
-    await strip.getByRole("button", { name: "Deselect E2E Loaded" }).click();
-    await expect(strip).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Visit", exact: true }).first()).toBeAttached();
+    await expect(page.getByRole("region", { name: "Loaded patient" })).toHaveCount(0);
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+  });
+
+  test("6. a failed consultation save is announced", async ({ page }) => {
+    await page.route("**/api/consultations", (route) => route.fulfill({ status: 500, json: {} }));
+    await loginAs(page, "admin");
+    await gotoReady(page, "/ghm", () => logout(page));
+    await page.evaluate(async () => {
+      const { default: patients } = await import("/src/stores/patientStore.js");
+      const { default: ui } = await import("/src/stores/uiStore.js");
+      const { patient } = patients.getState();
+      patients.setState({ patient: { ...patient, name: "E2E Loaded" }, dbPatientId: 1 });
+      await ui.getState().saveConsultation();
+    });
+    await expect(page.getByText("The consultation could not be saved.")).toBeVisible();
   });
 });

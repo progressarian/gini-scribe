@@ -3,7 +3,7 @@ import { useLabAttachments } from "../../../queries/hooks/useGiniflowLab";
 import ReportShareButtons from "../../reports/ReportShareButtons";
 import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
-import { reportTitle, uploadedText } from "./labDisplay";
+import { uploadedText } from "./labDisplay";
 import "./labDialogs.css";
 
 export function SavedReportList({ files, onView }) {
@@ -14,22 +14,20 @@ export function SavedReportList({ files, onView }) {
           <div className="lab-files__name">
             <Ico as={FileText} size={16} />
             <div>
-              <strong>{file.fileName}</strong>
-              <small>
-                {file.title} · Saved {uploadedText(file)}
-              </small>
+              <strong>{file.title}</strong>
+              <small>Saved {uploadedText(file)}</small>
             </div>
           </div>
           <div className="lab-files__acts">
             <button
               type="button"
               className="st-btn st-btn-g"
-              aria-label={`View saved ${file.fileName}, ${uploadedText(file)}`}
+              aria-label={`View saved ${file.title}, ${uploadedText(file)}`}
               onClick={() => onView(file)}
             >
               <Ico as={Eye} /> View
             </button>
-            <ReportShareButtons documentId={file.docId} label={`Share saved ${file.fileName}`} />
+            <ReportShareButtons documentId={file.docId} label={`Share saved ${file.title}`} />
           </div>
         </li>
       ))}
@@ -57,7 +55,7 @@ export default function SavedReports({ target, onView }) {
           onView={(file) =>
             onView({
               id: file.docId,
-              title: reportTitle(file.fileName, target.patient),
+              title: file.title,
               doc_type: "lab_report",
             })
           }

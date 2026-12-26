@@ -59,12 +59,12 @@ export const setToastFn = (fn) => {
   _toastFn = fn;
 };
 
+const SAVE_FAILED = "The consultation could not be saved.";
+
 const useUiStore = create((set, get) => ({
   // ── state ──
   loading: {},
   errors: {},
-  saveStatus: "",
-  draftSaved: "",
   showSearch: false,
   searchQuery: "",
   searchFilters: EMPTY_PATIENT_FILTERS,
@@ -91,8 +91,6 @@ const useUiStore = create((set, get) => ({
       set({ errors: valOrFn });
     }
   },
-  setSaveStatus: (val) => set({ saveStatus: val }),
-  setDraftSaved: (val) => set({ draftSaved: val }),
   setShowSearch: (val) => set({ showSearch: val }),
   setSearchPageSize: (val) => set({ searchPageSize: val }),
   setSearchQuery: (val) => set({ searchQuery: val }),
@@ -164,12 +162,9 @@ const useUiStore = create((set, get) => ({
       ? labPlanProblem({ ...labPlan, fromDate: new Date().toISOString().split("T")[0] })
       : null;
     if (labProblem) {
-      set({ saveStatus: `⚠ ${LAB_PLAN_MESSAGES[labProblem]} in Follow Up before saving` });
-      setTimeout(() => set({ saveStatus: "" }), 5000);
+      toast(`${LAB_PLAN_MESSAGES[labProblem]} in Follow Up before saving`, "error");
       return;
     }
-
-    set({ saveStatus: "Saving..." });
 
     try {
       // 1. Ensure patient is saved in DB
@@ -177,8 +172,7 @@ const useUiStore = create((set, get) => ({
       if (!patientId) {
         const result = await savePatient();
         if (result.error) {
-          set({ saveStatus: "Save failed" });
-          setTimeout(() => set({ saveStatus: "" }), 3000);
+          toast(SAVE_FAILED, "error");
           return;
         }
         patientId = result.data?.id;
@@ -262,12 +256,10 @@ const useUiStore = create((set, get) => ({
         /* non-critical */
       }
 
-      set({ saveStatus: "Saved", draftSaved: "" });
-      setTimeout(() => set({ saveStatus: "" }), 3000);
+      toast("Consultation saved");
     } catch (e) {
       console.error("Save consultation failed:", e);
-      set({ saveStatus: "Save failed" });
-      setTimeout(() => set({ saveStatus: "" }), 3000);
+      toast(SAVE_FAILED, "error");
     }
   },
 }));

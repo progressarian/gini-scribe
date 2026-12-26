@@ -16,6 +16,7 @@ import InfoTip from "../ui/InfoTip.jsx";
 import LabReportBodyForm from "./LabReportBodyForm.jsx";
 import { LabReportEndForm, LabReportFooterForm } from "./LabReportFooterForm.jsx";
 import LabReportHeaderForm from "./LabReportHeaderForm.jsx";
+import LabReportPageForm from "./LabReportPageForm.jsx";
 import LabReportPreview from "./LabReportPreview.jsx";
 import "../../pages/PrescriptionFooterPage.css";
 import "./LabReportLayout.css";
@@ -95,6 +96,9 @@ function LayoutEditor({ saved }) {
   return (
     <div className="rxf lrl">
       <form className="rxf__main" onSubmit={submit}>
+        <Part id="lrl-page" title="Page">
+          <LabReportPageForm margins={form.margins} onChange={changePart("margins")} />
+        </Part>
         <Part id="lrl-header" title="Header">
           <LabReportHeaderForm
             header={form.header}
@@ -104,6 +108,8 @@ function LayoutEditor({ saved }) {
         </Part>
         <Part id="lrl-body" title="Body">
           <LabReportBodyForm
+            patientBlock={form.patientBlock}
+            onPatientBlock={changePart("patientBlock")}
             patientFields={form.patientFields}
             results={form.results}
             onPatientFields={(patientFields) => change({ patientFields })}
@@ -116,6 +122,8 @@ function LayoutEditor({ saved }) {
             onQr={changePart("qr")}
             showSignatures={form.showSignatures}
             signatories={form.signatories}
+            signaturePlacement={form.signaturePlacement}
+            onSignaturePlacement={(signaturePlacement) => change({ signaturePlacement })}
             onShowSignatures={(showSignatures) => change({ showSignatures })}
             onSignatories={(signatories) => change({ signatories })}
           />
