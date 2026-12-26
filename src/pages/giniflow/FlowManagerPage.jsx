@@ -69,6 +69,7 @@ import TokenQueue from "../../components/giniflow/TokenQueue";
 import CardPopover from "../../components/giniflow/manager/CardPopover";
 import CategoryIcon from "../../components/giniflow/manager/CategoryIcon";
 import DrawerHead from "../../components/giniflow/manager/DrawerHead";
+import VisitReports from "../../components/giniflow/manager/VisitReports";
 import StationAverages from "../../components/giniflow/manager/StationAverages";
 import StationBar from "../../components/giniflow/StationBar";
 import LoadingRows from "../../components/giniflow/LoadingRows";
@@ -1916,6 +1917,9 @@ function TimelineModal({ visitId, card, canEditJourney, onClose, slaConfig }) {
                     : ""}
               </span>
             </div>
+          )}
+          {visit && (
+            <VisitReports visitId={visitId} patient={{ name: visit.name, fileNo: visit.file_no }} />
           )}
           {journey.data && !journey.data.finished && (
             <ConsultChoiceControl

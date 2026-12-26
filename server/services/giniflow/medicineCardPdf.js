@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { consultKey } from "./consultScope.js";
 import { consultsOf } from "./visitConsults.js";
@@ -258,7 +259,7 @@ export async function generateMedicineCardPdf(visitId, db = pool) {
   const key = await consultKey(db, visitId);
   const consult = (await consultsOf(db, visitId))?.[key.side];
   const { rows } = await db.query(
-    `SELECT p.id, p.name, p.age, p.sex, p.file_no, a.doctor_name,
+    `SELECT p.id, p.name, ${patientAgeSql("p")} AS age, p.sex, p.file_no, a.doctor_name,
             CASE WHEN ${ownFu("a")} > v.visit_date THEN ${ownFu("a")}::text END AS next_visit
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id

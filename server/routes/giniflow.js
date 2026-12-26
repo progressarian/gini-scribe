@@ -36,6 +36,7 @@ import { listTokenQueue, setToken, TokenError } from "../services/giniflow/token
 import { seedDemoDay, cleanDemoDay, demoAllowed } from "../services/giniflow/demo.js";
 import { addClient, removeClient, hubStatus } from "../services/giniflow/eventHub.js";
 import { trackByToken } from "../services/giniflow/journey.js";
+import { visitReports, visitSignedReport } from "../services/giniflow/visitReports.js";
 import { getVisitTimeline } from "../services/giniflow/visitTimeline.js";
 import { getFlowReport } from "../services/giniflow/reports.js";
 import { getDayTestsDue } from "../services/giniflow/testsDue.js";
@@ -281,6 +282,40 @@ router.get("/giniflow/visits/:id/timeline", async (req, res) => {
     handleError(res, e, "Gini Flow timeline");
   }
 });
+
+const visitReportGate = [
+  requireCapability(CAP.GINIFLOW_BOARD),
+  requireCapability(CAP.PATIENT_CHART),
+];
+const requireVisitIds = (req, res, next) =>
+  [req.params.id, req.params.orderId ?? req.params.id].every(isUuid)
+    ? next()
+    : res.status(404).json({ error: "Report not found" });
+
+router.get("/giniflow/visits/:id/reports", visitReportGate, requireVisitIds, async (req, res) => {
+  try {
+    res.json(await visitReports(req.params.id));
+  } catch (e) {
+    handleError(res, e, "Gini Flow visit reports");
+  }
+});
+
+router.get(
+  "/giniflow/visits/:id/reports/:orderId/report.pdf",
+  visitReportGate,
+  requireVisitIds,
+  async (req, res) => {
+    try {
+      const { pdf, filename } = await visitSignedReport(req.params.id, req.params.orderId);
+      res.set("Content-Type", "application/pdf");
+      res.set("Content-Disposition", `inline; filename="${filename}"`);
+      res.set("Cache-Control", "no-store");
+      res.send(pdf);
+    } catch (e) {
+      handleError(res, e, "Gini Flow visit report print");
+    }
+  },
+);
 
 // Search is server-side: the floor can hold 100+ patients and the answer must
 // not depend on which cards happen to be rendered.

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { toLocal10 } from "../../../shared/phone.js";
 import { patientSearchCondition } from "../patientSearch.js";
@@ -33,7 +34,7 @@ export async function searchCounterPatients(q, db = pool, { byBillNumber = false
     ? `(${match.sql} OR p.id IN (SELECT b.patient_id FROM bills b WHERE b.bill_no ILIKE $${params.length}))`
     : match.sql;
   const { rows } = await db.query(
-    `SELECT p.id, p.name, p.file_no, p.ref_no, p.phone, p.age, p.sex,
+    `SELECT p.id, p.name, p.file_no, p.ref_no, p.phone, ${patientAgeSql("p")} AS age, p.sex,
             (SELECT MAX(v.visit_date)::text FROM giniflow_visits v WHERE v.patient_id = p.id)
               AS last_visit
        FROM patients p
@@ -56,7 +57,7 @@ export async function patientBills(patientId, db = pool) {
     throw httpError(400, "That patient could not be found");
   }
   const { rows } = await db.query(
-    `SELECT id, name, file_no, ref_no, phone, age, sex FROM patients WHERE id = $1`,
+    `SELECT id, name, file_no, ref_no, phone, ${patientAgeSql("patients")} AS age, sex FROM patients WHERE id = $1`,
     [id],
   );
   if (!rows.length) throw httpError(404, "That patient could not be found");

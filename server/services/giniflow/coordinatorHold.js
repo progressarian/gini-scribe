@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { referralsFromNote } from "../healthray/noteSections.js";
 import { HEALTHRAY_NOTES_SQL } from "../healthray/notesRead.js";
@@ -247,7 +248,7 @@ const ON_FLOOR_SQL = `
   SELECT h.visit_id, h.patient_id, h.status, h.decision, h.note, h.sources,
          h.opened_at, h.done_at, h.skip_reason,
          COALESCE(dd.short_name, dd.name) AS done_by_name,
-         v.current_status, p.name, p.file_no, p.age, p.sex, p.phone,
+         v.current_status, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
          COALESCE(doc.short_name, doc.name) AS doctor_name,
          COALESCE((SELECT json_agg(json_build_object('specialty', r.specialty,
                                                      'doctor', r.to_doctor,

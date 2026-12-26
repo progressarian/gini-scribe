@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import {
   MODELS,
@@ -542,7 +543,7 @@ router.get("/patients/:id/post-visit-summary", async (req, res) => {
       apptPlanR,
       followupApptR,
     ] = await Promise.all([
-      pool.query("SELECT * FROM patients WHERE id=$1", [pid]),
+      pool.query(`SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`, [pid]),
       pool.query(
         `SELECT DISTINCT ON (diagnosis_id) * FROM diagnoses
            WHERE patient_id=$1 AND removed_at IS NULL

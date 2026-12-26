@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { privateChart } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import crypto from "crypto";
@@ -182,14 +183,14 @@ router.get("/patients/check-duplicate", async (req, res) => {
     if (file_no)
       match = (
         await pool.query(
-          "SELECT id, name, phone, file_no, age, sex FROM patients WHERE file_no=$1 LIMIT 1",
+          `SELECT id, name, phone, file_no, ${patientAgeSql("patients")} AS age, sex FROM patients WHERE file_no=$1 LIMIT 1`,
           [file_no],
         )
       ).rows[0];
     if (!match && name && age && sex)
       match = (
         await pool.query(
-          "SELECT id, name, phone, file_no, age, sex FROM patients WHERE LOWER(name)=LOWER($1) AND age=$2 AND sex=$3 LIMIT 1",
+          `SELECT id, name, phone, file_no, ${patientAgeSql("patients")} AS age, sex FROM patients WHERE LOWER(name)=LOWER($1) AND age=$2 AND sex=$3 LIMIT 1`,
           [name, parseInt(age), sex],
         )
       ).rows[0];
@@ -259,7 +260,10 @@ router.get("/patients/:id", privateChart("id"), async (req, res) => {
   cleanOrphanDocsForPatient(req.params.id).catch(() => {});
   try {
     const { id } = req.params;
-    const patient = await pool.query("SELECT * FROM patients WHERE id=$1", [id]);
+    const patient = await pool.query(
+      `SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`,
+      [id],
+    );
     if (!patient.rows[0]) return res.status(404).json({ error: "Not found" });
 
     const [

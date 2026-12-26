@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import {
   oneDoctorHistory,
   twoDoctorVisit,
@@ -591,7 +592,7 @@ router.post("/consultations", validate(consultationCreateSchema), async (req, re
 router.get("/consultations/:id", privateConsultation, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT c.*, p.name as patient_name, p.age, p.sex, p.phone, p.file_no
+      `SELECT c.*, p.name as patient_name, ${patientAgeSql("p")} AS age, p.sex, p.phone, p.file_no
        FROM consultations c JOIN patients p ON p.id = c.patient_id WHERE c.id=$1`,
       [req.params.id],
     );

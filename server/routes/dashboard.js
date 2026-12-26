@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -323,7 +324,7 @@ router.get("/dashboard", async (req, res) => {
     const apptR = await pool.query(
       `SELECT DISTINCT ON (COALESCE(a.patient_id, p.id))
               COALESCE(a.patient_id, p.id) AS patient_id,
-              p.name, p.file_no, p.phone, p.age, p.sex,
+              p.name, p.file_no, p.phone, ${patientAgeSql("p")} AS age, p.sex,
               a.id AS appointment_id, a.appointment_date, a.status, a.category,
               a.doctor_name, a.time_slot, a.biomarkers, a.compliance,
               a.visit_type

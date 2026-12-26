@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { RX_NOTES_WAIT_COLUMNS, RX_NOTES_WAIT_JOIN, notesWaitOf } from "../healthray/notesRead.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
@@ -45,7 +46,7 @@ const NOT_TAKEN_SQL = `
              (NOW() AT TIME ZONE 'Asia/Kolkata')::date) AS d
   )
   SELECT v.id AS visit_id, v.patient_id, v.visit_date::text AS visit_date, v.current_status,
-         p.name, p.file_no, p.age, p.sex, p.phone,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
          doc.short_name AS doctor_name,
          ${EXPLAINED_SQL("v")} AS explained,
          fu.not_taken_at, last_fu.action AS last_action, last_fu.remark AS last_remark,

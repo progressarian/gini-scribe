@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { toLocal10 } from "../../../shared/phone.js";
 import { LAB_RUNGS, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
@@ -231,7 +232,7 @@ const BOARD_SQL = `
          v.appointment_time::text                  AS appointment_time,
          p.name                                    AS patient_name,
          p.file_no,
-         p.age,
+         ${patientAgeSql("p")} AS age,
          p.sex,
          v.assigned_doctor_id,
          sd.short_name                             AS sd_name,
@@ -1486,7 +1487,7 @@ export async function searchDayVisits(visitDate, query, db = pool) {
   const numericLike = numeric ? `%${numeric}%` : null;
 
   const { rows } = await db.query(
-    `SELECT v.id, v.current_status, p.name, p.file_no, p.age, p.sex
+    `SELECT v.id, v.current_status, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
       WHERE v.visit_date = $1::date

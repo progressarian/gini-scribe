@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { nextPatientFileNo } from "../patientFileNo.js";
 import pool from "../../config/db.js";
 import { writeAudit } from "../billing/audit.js";
@@ -9,7 +10,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kol
 
 const PHONE10 = `right(regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g'), 10)`;
 
-const PATIENT_COLUMNS = `p.id, p.name, p.file_no, p.phone, p.age, p.sex, p.health_id,
+const PATIENT_COLUMNS = `p.id, p.name, p.file_no, p.phone, ${patientAgeSql("p")} AS age, p.sex, p.health_id,
   p.registration_source, ${PATIENT_DUE_SQL("p.id")} AS pharmacy_due,
   (SELECT v.id FROM giniflow_visits v
     WHERE v.patient_id = p.id AND v.visit_date = $1::date AND v.merged_into_visit_id IS NULL

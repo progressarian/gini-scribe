@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -75,7 +76,7 @@ router.get(
 router.get("/reports/query-data", async (req, res) => {
   try {
     const [patients, meds, labs, diagnoses, vitals] = await Promise.all([
-      pool.query(`SELECT p.id, p.name, p.age, p.sex, p.file_no,
+      pool.query(`SELECT p.id, p.name, ${patientAgeSql("p")} AS age, p.sex, p.file_no,
         (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id=p.id) as last_visit,
         (SELECT con_name FROM consultations c WHERE c.patient_id=p.id ORDER BY visit_date DESC LIMIT 1) as doctor
         FROM patients p ORDER BY (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id=p.id) DESC NULLS LAST LIMIT 200`),

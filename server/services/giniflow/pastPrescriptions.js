@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { currentSide } from "./consultScope.js";
 import { hiddenFromDoctor, isHiddenDocument } from "./consultPrivacy.js";
@@ -13,7 +14,7 @@ const PAST_PRESCRIPTIONS_SQL = `
     FROM (
       SELECT DISTINCT ON (v.patient_id)
              v.id AS visit_id, v.visit_date::text AS visit_date,
-             p.name, p.file_no, p.age, p.sex,
+             p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
              COALESCE(doc.short_name, doc.name) AS doctor_name
         FROM giniflow_visits v
         JOIN patients p ON p.id = v.patient_id

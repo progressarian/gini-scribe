@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { messagesRefused } from "../compliance/consents.js";
 import { MESSAGES_DECLINED } from "../../../shared/privacyConsent.js";
 import pool from "../../config/db.js";
@@ -84,7 +85,7 @@ const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.visit_date::text AS visit_date, v.card_sent_at, v.category,
          v.priority, v.priority_reason, v.queue_position, v.queue_column,
          v.appointment_time::text AS appointment_time,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex, p.phone,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          COALESCE(doc.short_name, sd.short_name) AS doctor_name,
          fin.occurred_at  AS finalized_at,
@@ -291,7 +292,7 @@ export async function getPharmacyQueue(
 
 async function getPendingHandover(visitDate, db = pool, search = null) {
   const { rows } = await db.query(
-    `SELECT p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+    `SELECT p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status, bool_or(${SEARCH_MATCH_SQL("$4")}) AS matches,
             count(*)::int AS medicines,
             array_agg(m.name ORDER BY m.name) AS names,
@@ -344,7 +345,7 @@ async function loadVisit(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.current_status,
             v.appointment_id, v.card_sent_at,
-            p.name, p.file_no, p.age, p.sex, p.phone,
+            p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             COALESCE(doc.short_name, sd.short_name) AS doctor_name,
             fin.occurred_at AS finalized_at,
@@ -777,7 +778,7 @@ const HANDOVER_MEDS_SQL = `
 
 export async function getHandoverPatient(patientId, visitDate, db = pool) {
   const { rows: who } = await db.query(
-    `SELECT p.id, p.name, p.file_no, p.age, p.sex, v.id AS visit_id, v.current_status
+    `SELECT p.id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, v.id AS visit_id, v.current_status
        FROM patients p
        LEFT JOIN giniflow_visits v ON v.patient_id = p.id AND v.visit_date = $2::date
       WHERE p.id = $1`,

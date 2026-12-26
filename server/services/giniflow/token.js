@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import {
@@ -43,7 +44,7 @@ const TOKEN_QUEUE_SQL = `
          v.appointment_time::text AS appointment_time,
          p.name,
          p.file_no,
-         p.age,
+         ${patientAgeSql("p")} AS age,
          p.sex,
          doc.id         AS doctor_id,
          doc.short_name AS doctor_short_name,

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { toLocal10 } from "../../../shared/phone.js";
 import {
@@ -69,7 +70,7 @@ const shapeItem = (r) => ({
 });
 
 const ITEM_SQL = `
-  SELECT cf.*, p.name, p.file_no, p.phone, p.age, p.sex,
+  SELECT cf.*, p.name, p.file_no, p.phone, ${patientAgeSql("p")} AS age, p.sex,
          COALESCE(md.short_name, md.name) AS matched_doctor_name, md.name AS matched_doctor_full,
          ba.appointment_date::text AS booked_day, ba.time_slot AS booked_slot,
          ba.doctor_name AS booked_doctor, ba.status AS booked_status,

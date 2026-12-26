@@ -1,3 +1,4 @@
+import { ageSex } from "../../components/giniflow/lab/labDisplay";
 import { ExternalLink, Phone } from "lucide-react";
 import {
   ACTIVE_STATUSES,
@@ -30,9 +31,7 @@ export function PatientCell({ name, phone, fileNo, age, sex, extra }) {
     <>
       <strong className="cfu-name">{name}</strong>
       <div className="dreq__muted">
-        {[fileNo || "No file no", age ? `${age}${(sex || "")[0] || ""}` : null, extra]
-          .filter(Boolean)
-          .join(" · ")}
+        {[fileNo || "No file no", ageSex({ age, sex }), extra].filter(Boolean).join(" · ")}
       </div>
       <PhoneLink phone={phone} title={`Call ${name}`} />
     </>

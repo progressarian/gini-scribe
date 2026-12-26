@@ -1,3 +1,4 @@
+import { ageSex } from "../../../components/giniflow/lab/labDisplay";
 import { useState } from "react";
 import { letterHref } from "../../../queries/hooks/useGiniflowReferrals";
 import { MED_SLOTS } from "../../../../shared/giniflowMedTiming";
@@ -52,11 +53,7 @@ const fmtDate = (value) =>
     : "";
 
 const patientLine = (r) =>
-  [
-    r.age ? `${r.age}${(r.sex || "").slice(0, 1).toUpperCase()}` : null,
-    r.fileNo,
-    r.appointmentDate ? `Appt ${fmtDate(r.appointmentDate)}` : null,
-  ]
+  [ageSex(r), r.fileNo, r.appointmentDate ? `Appt ${fmtDate(r.appointmentDate)}` : null]
     .filter(Boolean)
     .join(" · ");
 

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import {
   CATEGORY_META,
@@ -260,7 +261,7 @@ const DAY_SQL = `
          v.appointment_time::text                 AS appointment_time,
          p.name                                   AS patient_name,
          p.file_no,
-         p.age,
+         ${patientAgeSql("p")} AS age,
          p.sex,
          ${RECENT_CONSULT_SQL("v")}               AS recent_consult,
          sd.short_name                            AS sd_name,

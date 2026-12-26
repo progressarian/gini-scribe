@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { ORDER_RESULTS_AT_SQL } from "./labTimes.js";
 import { PRINT_COPY_COUNT_SQL } from "./labPrintCopyFiles.js";
 import { toLocal10 } from "../../../shared/phone.js";
@@ -270,7 +271,7 @@ const tubeMatchesSql = (link, search) => `EXISTS (
 async function awaitingRegistration(visitDate, search, db) {
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.current_status,
-            p.id AS patient_id, p.name, p.file_no, p.health_id, p.age, p.sex,
+            p.id AS patient_id, p.name, p.file_no, p.health_id, ${patientAgeSql("p")} AS age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             first_ev.occurred_at AS checked_in_at
        FROM giniflow_visits v
@@ -377,7 +378,7 @@ export async function getLabQueue(
             o.id, o.case_no AS lab_no, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url, o.is_outsourced,
-            p.id AS patient_id, p.name, p.file_no, p.health_id, p.age, p.sex,
+            p.id AS patient_id, p.name, p.file_no, p.health_id, ${patientAgeSql("p")} AS age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
@@ -785,7 +786,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
             c.pid AS patient_id,
             COALESCE(p.name, max(c.raw_list_json->'patient'->>'patient_name')) AS name,
             COALESCE(p.file_no, max(c.raw_list_json->'patient'->>'healthray_uid')) AS file_no,
-            p.health_id, p.age, p.sex,
+            p.health_id, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status, v.results_status, v.id IS NOT NULL AS on_floor,
             v.id AS visit_id,
             ${ROOM_SOURCE_SQL("v")} AS room_source,

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { patientsWithoutConsent } from "../compliance/consents.js";
 import pool from "../../config/db.js";
 import { draftAtCheckIn, refuseOrderOnBill } from "../billing/visitLines.js";
@@ -89,7 +90,7 @@ const ORDER_SELECT = `
   SELECT o.id, o.visit_id, o.urgency, o.payment_status, o.sample_status, o.kind, o.scheme_code,
          o.amount_total, o.amount_paid, o.amount_claimed, o.created_at, o.updated_at,
          o.insurer, o.policy_no, o.claim_no, o.claim_state, o.claim_note, o.version,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          d.short_name AS ordered_by,
          claim_ev.actor_id AS claim_submitted_by,
          COALESCE(cs.short_name, cs.name) AS claim_submitted_by_name,
@@ -238,7 +239,7 @@ const paymentCounts = (orders, charges = [], healthrayLab = []) => {
 
 const CHARGE_SELECT = `
   SELECT c.id, c.visit_id, c.item_name, c.amount, c.payment_status, c.paid_at, c.created_at,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          COALESCE(d.short_name, d.name) AS paid_by_name
     FROM giniflow_bill_charges c
     JOIN giniflow_visits v ON v.id = c.visit_id
@@ -268,7 +269,7 @@ const shapeCharge = (r) => ({
 const HEALTHRAY_LAB_SELECT = (stepStatuses) => `
   SELECT v.id AS visit_id, v.visit_date::text AS visit_date,
          lb.completed_at AS cleared_at,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          lb.id AS lab_billing_step_id,
          bs.id AS billing_step_id, bs.status AS billing_status,
          (SELECT b.items FROM giniflow_patient_bills b
@@ -902,7 +903,7 @@ export const ARRIVAL_SELECT = `
          opd_fee.rate AS scheme_opd_fee,
          (v.visit_date + COALESCE(v.appointment_time, '00:00'::time))
            AT TIME ZONE 'Asia/Kolkata' AS slot_at,
-         p.name, p.file_no, p.age, p.sex, p.phone, p.id_pending,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone, p.id_pending,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          checkin_ev.occurred_at AS checked_in_at,
          last_ev.occurred_at    AS status_since,
@@ -1398,7 +1399,7 @@ export async function searchWalkInPatients(visitDate, q, role, db = pool) {
   const idOnly = /[a-z_]/i.test(raw) && (/\d/.test(raw) || raw.includes("_"));
   const digits = idOnly ? "" : raw.replace(/\D/g, "");
   const { rows } = await db.query(
-    `SELECT p.id, p.is_blocked, p.blocked_reason_code, p.name, p.file_no, p.ref_no, p.age, p.sex, p.phone,
+    `SELECT p.id, p.is_blocked, p.blocked_reason_code, p.name, p.file_no, p.ref_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
             v.id AS visit_id, v.current_status,
             a.id AS appointment_id,
             EXISTS (

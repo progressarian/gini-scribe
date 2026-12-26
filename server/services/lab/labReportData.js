@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
+import { REFERRER_NAME_SQL } from "./labReferrer.js";
 import { flagForRange } from "../../utils/labFlag.js";
 import { doctorLabel, LAB_ONLY_LABEL } from "../../../shared/labOnly.js";
 
@@ -97,7 +98,7 @@ export async function orderReportData(orderId, db = pool) {
               AND o.sample_status <> 'cancelled' AS issuable,
             v.visit_date::text AS report_date,
             o.created_at AS registered_at,
-            COALESCE(od.name, vd.name) AS doctor_name,
+            ${REFERRER_NAME_SQL("o", "v")} AS doctor_name,
             (SELECT min(e.occurred_at) FROM giniflow_lab_order_events e
               WHERE e.lab_order_id = o.id AND e.status = 'sample_collected') AS collected_at,
             (SELECT min(e.occurred_at) FROM giniflow_lab_order_events e
@@ -106,8 +107,6 @@ export async function orderReportData(orderId, db = pool) {
        FROM giniflow_lab_orders o
        JOIN giniflow_visits v ON v.id = o.visit_id
        JOIN patients p ON p.id = v.patient_id
-       LEFT JOIN doctors od ON od.id = o.ordered_by
-       LEFT JOIN doctors vd ON vd.id = COALESCE(v.assigned_doctor_id, v.assigned_sd_id)
       WHERE o.id = $1`,
     [orderId],
   );

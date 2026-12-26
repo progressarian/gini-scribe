@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { CANCELLABLE_ORDER_STATUSES } from "../../../shared/testCancelReasons.js";
 import pool from "../../config/db.js";
 import { linesForOrder } from "../billing/visitLines.js";
@@ -245,7 +246,7 @@ async function loadDayMachineOrders(visitDate, search, db) {
             o.id, o.visit_id, o.sample_status, o.payment_status, o.urgency,
             o.amount_total, o.amount_paid, o.amount_claimed, o.claim_state,
             o.created_at, o.updated_at, o.uploaded_at, o.report_file_url,
-            p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+            p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             v.current_status,
             ${ROOM_SOURCE_SQL("v")} AS room_source,
@@ -645,7 +646,7 @@ export async function assertOrderInStation(orderId, station, db = pool) {
 export async function machineCandidates(visitDate, q = null, db = pool) {
   const search = q && String(q).trim().length >= 2 ? String(q).trim() : null;
   const { rows } = await db.query(
-    `SELECT v.id AS visit_id, p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+    `SELECT v.id AS visit_id, p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id

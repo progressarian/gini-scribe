@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { patientAgeSql } from "./patientAgeSql.js";
 import { DEFAULT_PATIENT_SORT, NO_SCHEME } from "../../shared/patientListFilters.js";
 import { patientSearchCondition } from "./patientSearch.js";
 import { consultationStaffSql, resolveStaffFilter } from "./staffFilter.js";
@@ -38,6 +39,7 @@ const VISIT_COUNT_FILTER_SQL = {
 };
 
 const LIST_SQL = `SELECT p.*,
+  ${patientAgeSql()} AS age,
   ${AGE_SQL} AS current_age,
   ${VISIT_COUNT_SQL} AS visit_count,
   (SELECT MAX(visit_date) FROM consultations c WHERE c.patient_id = p.id) AS last_visit,

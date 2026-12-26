@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import { createRequire } from "module";
 import pool from "../config/db.js";
@@ -83,7 +84,7 @@ router.get("/appointments", async (req, res) => {
     const [countResult, dataResult] = await Promise.all([
       pool.query(`SELECT COUNT(*)::int AS total FROM appointments a ${where}`, params),
       pool.query(
-        `SELECT a.*, COALESCE(p.id, a.patient_id) AS patient_id, p.age, p.sex
+        `SELECT a.*, COALESCE(p.id, a.patient_id) AS patient_id, ${patientAgeSql("p")} AS age, p.sex
          FROM appointments a
          LEFT JOIN patients p
            ON (a.file_no IS NOT NULL AND p.file_no = a.file_no)
@@ -112,7 +113,7 @@ router.get("/appointments", async (req, res) => {
 // MUST be declared before "/appointments/:id" so "conflicts" isn't read as an id.
 const CONFLICT_ROW_COLUMNS = `a.alt_phone, a.visit_type, a.booking_status, a.patient_category,
               a.appointment_type, a.call_status, a.call_made_by, a.call_date, a.call_notes,
-              COALESCE(a.age, p.age) AS disp_age, COALESCE(a.sex, p.sex) AS disp_sex`;
+              COALESCE(a.age, ${patientAgeSql("p")}) AS disp_age, COALESCE(a.sex, p.sex) AS disp_sex`;
 
 router.get("/appointments/conflicts", async (req, res) => {
   try {
@@ -434,7 +435,8 @@ router.post("/appointments", validate(appointmentCreateSchema), async (req, res)
 router.get("/appointments/:id", async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT a.*, COALESCE(p.id, a.patient_id) AS patient_id
+      `SELECT a.*, COALESCE(p.id, a.patient_id) AS patient_id,
+              COALESCE(a.age, ${patientAgeSql("p")}) AS age, COALESCE(a.sex, p.sex) AS sex
        FROM appointments a
        LEFT JOIN patients p
          ON (a.file_no IS NOT NULL AND p.file_no = a.file_no)

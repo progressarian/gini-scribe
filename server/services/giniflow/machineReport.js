@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
 import { getMachines } from "./machineCatalog.js";
@@ -50,7 +51,7 @@ const DONE_TESTS_SQL = `
     SELECT patient_id, day, machine, NULL FROM report_tests
   ),
   rows AS (
-    SELECT d.day, p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+    SELECT d.day, p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
            array_agg(DISTINCT d.machine) AS machines,
            string_agg(DISTINCT d.ordered_by, ', ') AS ordered_by
       FROM done d

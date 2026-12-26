@@ -135,7 +135,11 @@ async function typedReport(
   const filename = reportFileName(data.patient);
   const final = Boolean(issued);
   const picked = pickedFrom(sections, tests);
-  const storedIsFull = issued && rowCount(issued.snapshot.sections) === rowCount(sections);
+  const { referrer } = data.patient;
+  const storedIsFull =
+    issued &&
+    rowCount(issued.snapshot.sections) === rowCount(sections) &&
+    (issued.snapshot.patient.referrer || "") === referrer;
   if (storedIsFull && !tests && !settings)
     return { pdf: await issuedReportFile(issued), filename, final };
   const { layout, images } = await labReportDesign(db);
@@ -155,6 +159,7 @@ async function typedReport(
   const approver = issued ? issued.verified_by_name : printedBy;
   const pdf = await renderLabReportPdf({
     ...(issued ? issued.snapshot : data),
+    ...(issued ? { patient: { ...issued.snapshot.patient, referrer } } : {}),
     details: data.details,
     layout: layoutForPrint(layout, chosen),
     images,

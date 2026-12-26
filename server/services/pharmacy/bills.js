@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { writeAudit } from "../billing/audit.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
@@ -40,7 +41,7 @@ const HEADER = `b.id, b.bill_no, b.bill_type, b.original_bill_id, b.sale_type, b
            (SELECT bill_footer FROM billing_settings LIMIT 1)) AS standard_note, b.version,
   b.created_at, b.updated_at, b.finalised_at, b.cancelled_at, b.cancel_reason,
   p.name AS patient_name, p.file_no AS patient_file_no, p.phone AS patient_phone,
-  ${PATIENT_DUE_SQL("p.id")} AS patient_due, ${BALANCE_SQL("p.id")} AS patient_balance, p.age AS patient_age, p.sex AS patient_sex, p.registration_source AS patient_source,
+  ${PATIENT_DUE_SQL("p.id")} AS patient_due, ${BALANCE_SQL("p.id")} AS patient_balance, ${patientAgeSql("p")} AS patient_age, p.sex AS patient_sex, p.registration_source AS patient_source,
   (SELECT o.bill_no FROM pharmacy_bills o WHERE o.id = b.original_bill_id) AS original_bill_no,
   (SELECT name FROM doctors d WHERE d.id = b.created_by) AS created_by_name,
   (SELECT name FROM doctors d WHERE d.id = b.finalised_by) AS finalised_by_name`;

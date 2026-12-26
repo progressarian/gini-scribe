@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { getCanonical } from "../../utils/labCanonical.js";
 import { normalizeWhenToTake } from "../../schemas/index.js";
@@ -204,7 +205,7 @@ async function insertMedicines(db, ids, visit) {
 async function writeVisit(db, visit, actorId) {
   const patient = (
     await db.query(
-      `SELECT id, name, file_no, phone, age, sex, scheme_code FROM patients
+      `SELECT id, name, file_no, phone, ${patientAgeSql("patients")} AS age, sex, scheme_code FROM patients
         WHERE id = $1 FOR NO KEY UPDATE`,
       [visit.patient_id],
     )

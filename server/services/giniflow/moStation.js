@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { hiddenFromDoctor, withoutHidden } from "./consultPrivacy.js";
 import { atSide, consultKey, consultKeyToWrite } from "./consultScope.js";
 import pool from "../../config/db.js";
@@ -131,7 +132,7 @@ const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.results_status, v.category, v.stability, v.stability_reasons, v.assigned_sd_id, v.assigned_doctor_id,
          (to_jsonb(v)->>'rx_mo_id')::int AS rx_mo_id,
          v.appointment_time::text AS appointment_time, v.blocked_reason, v.paused_at,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          sd.short_name AS sd_name,
          seq.visit_number,
@@ -375,7 +376,7 @@ export async function getMoPatient(visitId, db = pool) {
             v.appointment_id,
             v.visit_date::text AS visit_date,
             v.assigned_sd_id, v.blocked_reason,
-            p.name, p.file_no, p.age, p.sex, p.notes,
+            p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.notes,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             p.allergy_status, p.allergy_note,
             a.biomarkers, a.compliance, a.pre_visit_compliance,

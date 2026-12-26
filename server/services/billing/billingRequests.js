@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { ROLES } from "../../../shared/permissions.js";
 import { writeAudit } from "./audit.js";
@@ -161,6 +162,7 @@ const shape = (row) =>
           name: row.patient_name ?? null,
           file_no: row.patient_file_no ?? null,
           age: row.patient_age ?? null,
+          sex: row.patient_sex ?? null,
         }
       : null,
     item: row.service_item_id
@@ -236,7 +238,8 @@ const shape = (row) =>
 
 const LIST_SQL = `
   SELECT ${COLUMNS.map((c) => `r.${c}`).join(", ")},
-         p.name AS patient_name, p.file_no AS patient_file_no, p.age AS patient_age,
+         p.name AS patient_name, p.file_no AS patient_file_no, ${patientAgeSql("p")} AS patient_age,
+         p.sex AS patient_sex,
          i.code AS item_code, i.name AS item_name,
          ci.code AS created_item_code, ci.name AS created_item_name,
          b.bill_no, cn.bill_no AS credit_note_no, cn.patient_payable AS credit_note_payable,

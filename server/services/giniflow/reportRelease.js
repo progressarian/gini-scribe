@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { httpError, inTransaction } from "../billing/transaction.js";
 import { writeAudit } from "../billing/audit.js";
@@ -133,7 +134,7 @@ async function billDue(db, visitId) {
 const LIST_SQL = `
   SELECT r.id, r.status, r.reason, r.visit_id, r.requested_at, r.decided_at, r.decision_note,
          r.requested_by, r.decided_by,
-         p.id AS patient_id, p.name AS patient_name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name AS patient_name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          v.visit_date::text AS visit_date,
          rq.name AS requested_by_name, dq.name AS decided_by_name,
          (r.requested_at AT TIME ZONE 'Asia/Kolkata')::date::text AS asked_day,

@@ -236,3 +236,12 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+.gf .lr-wait--pending {
+  background: var(--amb-l);
+}
+
+.gf.lab-room .lr-row--pending .lr-val .ar-reason-input {
+  border-color: var(--amb);
+  background: var(--amb-l);
+}

@@ -84,6 +84,7 @@ import {
   ROOM_ICONS,
   STAGE_ICONS,
   actionIcon,
+  ageSex,
   clock,
   countOf,
   plainLabel,
@@ -354,14 +355,13 @@ function CaseSection({ id, title, children }) {
   );
 }
 
-function PatientIdentity({ name, age, sex, fileNo, healthId, recentConsult }) {
-  const ageSex = age ? `${age}${(sex || "")[0] || ""}` : "";
+function PatientIdentity({ name, age, sex, fileNo, recentConsult }) {
+  const ageSexLabel = ageSex({ age, sex });
   return (
     <div className="dp-ident">
       <span className="dp-name">{name}</span>
-      {ageSex && <span className="dp-ident-meta">({ageSex})</span>}
+      {ageSexLabel && <span className="dp-ident-meta">({ageSexLabel})</span>}
       {fileNo && <span className="dp-ident-meta">· {fileNo}</span>}
-      {healthId && <span className="dp-ident-meta">· Health ID {healthId}</span>}
       <RecentConsultChip recent={recentConsult} detail />
     </div>
   );
@@ -447,7 +447,6 @@ function LabDetailPane({
               age={order.age}
               sex={order.sex}
               fileNo={order.fileNo}
-              healthId={order.healthId}
               recentConsult={order.recentConsult}
             />
             <OrderPill order={order} group={group} />
@@ -797,13 +796,7 @@ function HealthrayCasePane({
             <button type="button" className="st-btn st-btn-g" onClick={unsaved.requestClose}>
               <Ico as={ArrowLeft} /> Back
             </button>
-            <PatientIdentity
-              name={row.name}
-              age={row.age}
-              sex={row.sex}
-              fileNo={row.fileNo}
-              healthId={row.healthId}
-            />
+            <PatientIdentity name={row.name} age={row.age} sex={row.sex} fileNo={row.fileNo} />
             <span className={`sp ${pill.cls}`}>{pill.text}</span>
           </div>
           <div className="dp-meta">

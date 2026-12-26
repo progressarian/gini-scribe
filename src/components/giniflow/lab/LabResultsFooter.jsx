@@ -28,8 +28,18 @@ const timeText = (at) =>
     minute: "2-digit",
   });
 
-const statusText = (report, waiting) => {
-  if (waiting) return `${countOf(waiting, "value")} not approved — only the lab can see them`;
+const statusText = (report, toApprove, clearing) => {
+  if (toApprove.length || clearing.length)
+    return [
+      toApprove.length &&
+        `${countOf(toApprove.length, "value")} not approved — only the lab can see ${
+          toApprove.length === 1 ? "it" : "them"
+        }`,
+      clearing.length &&
+        `${countOf(clearing.length, "removal")} not approved (${clearing.join(", ")}) — still on the patient's record`,
+    ]
+      .filter(Boolean)
+      .join(". ");
   if (report.status === "verified")
     return `Approved by ${report.verifiedBy || "the lab"}, ${timeText(report.verifiedAt)}`;
   if (report.status === "qr_stopped") return "QR stopped — issue the report again for a new one";
@@ -123,7 +133,8 @@ export default function LabResultsFooter({
           className={`lrp__status lrp__status--${waiting ? "provisional" : report.status}`}
           role="status"
         >
-          {verified && !waiting ? <Ico as={BadgeCheck} /> : null} {statusText(report, waiting)}
+          {verified && !waiting ? <Ico as={BadgeCheck} /> : null}{" "}
+          {statusText(report, toApprove, clearing)}
         </p>
       ) : null}
       <div className="lrp__acts lrp__acts--main">
@@ -141,7 +152,7 @@ export default function LabResultsFooter({
             type="button"
             className="st-btn st-btn-grn"
             disabled={saving || approve.isPending || wrongCount > 0 || blocked.length > 0}
-            onClick={() => (needsReason ? setDialog("approve") : approveNow())}
+            onClick={() => (needsReason || clearing.length ? setDialog("approve") : approveNow())}
           >
             <Ico as={BadgeCheck} />{" "}
             {approve.isPending
@@ -206,7 +217,9 @@ export default function LabResultsFooter({
       ) : null}
       {approve.data?.skipped?.length ? (
         <span className="lr-foot__note lr-foot__note--warn" role="alert">
-          Not approved: {approve.data.skipped.join(", ")}. Check each value and try again.
+          Not approved: {approve.data.skipped.join(", ")}. The patient already has a result for this
+          date from another report, so approving again will not change it. Clear the value here to
+          print the signed report.
         </span>
       ) : null}
       <span className="lr-foot__note">
@@ -241,7 +254,7 @@ export default function LabResultsFooter({
           clearing={[]}
           missing={missing}
           report={report}
-          waiting={waiting}
+          waiting={toApprove.length}
           busy={issue.isPending}
           error={issue.isError ? errorOf(issue.error, "Could not issue. Try again") : null}
           onCancel={close}
@@ -269,7 +282,7 @@ export default function LabResultsFooter({
           target={target}
           patient={patient}
           report={report}
-          waiting={waiting}
+          waiting={toApprove.length}
           missing={missing}
           onClose={close}
         />

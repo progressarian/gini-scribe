@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
 import { SENT_OUTSIDE, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
@@ -43,7 +44,7 @@ const PENDING_CTE = `
            CASE o.sample_status WHEN '${SENT_OUTSIDE}' THEN 'sent'
                                 WHEN 'uploaded' THEN 'uploaded'
                                 ELSE 'collected' END AS status,
-           p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+           p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
            (SELECT array_agg(t.test_name ORDER BY t.test_name)
               FROM giniflow_lab_order_tests t WHERE t.lab_order_id = o.id) AS tests,
            (SELECT max(e.occurred_at) FROM giniflow_lab_order_events e
@@ -83,7 +84,7 @@ const PENDING_CTE = `
            CASE WHEN part.uploaded_at IS NOT NULL THEN 'uploaded'
                 WHEN part.sent_at IS NOT NULL THEN 'sent'
                 ELSE 'collected' END,
-           p.id, p.name, p.file_no, p.age, p.sex, part.tests,
+           p.id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, part.tests,
            (SELECT max(e.occurred_at) FROM giniflow_lab_order_events e
              WHERE e.lab_order_id = o.id AND e.track = 'sample'
                AND e.status = 'sample_collected'),
@@ -122,7 +123,7 @@ const PENDING_CTE = `
     SELECT 'case', lc.case_no, lc.case_date, lc.outside_stage,
            pt.id, COALESCE(pt.name, lc.raw_list_json->'patient'->>'patient_name'),
            COALESCE(pt.file_no, lc.raw_list_json->'patient'->>'healthray_uid'),
-           pt.age, pt.sex,
+           ${patientAgeSql("pt")} AS age, pt.sex,
            COALESCE(lc.test_names, ARRAY[]::text[]),
            COALESCE(taken.created_at,
                     (COALESCE(lc.raw_detail_json, lc.raw_list_json)->>'collected_on')::timestamptz),

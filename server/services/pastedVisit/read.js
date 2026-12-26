@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { resolveDoctorIdByName } from "../bookingGuard.js";
 import { sharesGivenName } from "../healthray/db.js";
@@ -14,7 +15,7 @@ const lastTen = (phone) =>
 async function matchPatient(header, db) {
   if (!header.file_no) return { patient: null, mismatch: null };
   const { rows } = await db.query(
-    `SELECT id, name, file_no, health_id, phone, alt_phone, age, sex FROM patients
+    `SELECT id, name, file_no, health_id, phone, alt_phone, ${patientAgeSql("patients")} AS age, sex FROM patients
       WHERE upper(file_no) = $1 LIMIT 2`,
     [header.file_no],
   );

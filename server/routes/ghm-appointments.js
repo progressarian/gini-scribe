@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { visitTypeName } from "../../shared/visitTypeName.js";
 import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
@@ -1441,7 +1442,7 @@ router.get("/ghm-appointments", async (req, res) => {
                 p.id AS patient_id, p.address, p.email,
                 COALESCE(p.is_blocked, FALSE) AS is_blocked,
                 p.dob AS disp_dob,
-                COALESCE(a.age, p.age) AS disp_age,
+                COALESCE(a.age, ${patientAgeSql("p")}) AS disp_age,
                 COALESCE(a.sex, p.sex) AS disp_sex,
                 a.healthray_follow_up,
                 ${ONLINE_CONSULT_COL("a")} AS online_consult,
@@ -1663,7 +1664,7 @@ router.get("/ghm-appointments", async (req, res) => {
         pool.query(
           `SELECT p.id AS patient_id, p.name AS patient_name, p.file_no, p.phone,
                   p.alt_phone, p.address, p.email, p.dob AS disp_dob,
-                  p.age AS disp_age, p.sex AS disp_sex,
+                  ${patientAgeSql("p")} AS disp_age, p.sex AS disp_sex,
                   COALESCE(p.is_blocked, FALSE) AS is_blocked,
                   (SELECT c.con_name FROM consultations c
                     WHERE c.patient_id = p.id

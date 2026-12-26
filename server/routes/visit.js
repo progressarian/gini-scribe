@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import {
   oneDoctorImport,
   oneDoctorVisit,
@@ -162,7 +163,7 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
       labStatusR,
     ] = await Promise.all([
       // 1. Patient
-      pool.query("SELECT * FROM patients WHERE id=$1", [pid]),
+      pool.query(`SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`, [pid]),
 
       // 2. Vitals (for history/trends) — cap at the most recent 500 to bound memory;
       //    frontend charts down-sample anyway.

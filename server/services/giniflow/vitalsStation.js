@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { skipsChiefStop } from "./journey.js";
 import {
   AUTO_LAB_BILLING_SQL,
@@ -63,7 +64,7 @@ const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.category, v.stability, v.stability_reasons, v.appointment_time::text AS appointment_time,
          v.priority, v.priority_reason, v.blocked_reason,
          v.queue_position, v.queue_column, v.paused_at, v.paused_reason,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          first_ev.occurred_at AS checked_in_at,
          CASE WHEN ${REST_SKIPPED_SQL("v")} THEN NULL ELSE arrived.occurred_at END AS arrived_at,
@@ -150,7 +151,7 @@ const DONE_SQL = (visits) => `
          (gv.id IS NULL) AS from_healthray,
          CASE WHEN gv.id IS NULL AND hv.recorded_at IS NULL THEN done_ev.not_taken_reason END AS not_taken_reason,
          v.id AS visit_id, v.current_status,
-         p.name, p.file_no, p.age, p.sex
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex
     FROM ${visits} v
     JOIN patients p ON p.id = v.patient_id
     LEFT JOIN LATERAL (
@@ -358,7 +359,7 @@ function bioChips(biomarkers) {
 export async function getVitalsPatient(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id, v.current_status, v.category, v.stability, v.stability_reasons, v.patient_id,
-            p.name, p.file_no, p.age, p.sex, p.notes,
+            p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.notes,
             p.allergy_status, p.allergy_note,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             first_ev.occurred_at AS checked_in_at,
