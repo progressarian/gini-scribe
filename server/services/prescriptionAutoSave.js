@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import { createRequire } from "module";
 import pool from "../config/db.js";
 import { t } from "../utils/helpers.js";
@@ -376,7 +377,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId, visitId } = 
     goalsR,
     followupApptR,
   ] = await Promise.all([
-    pool.query("SELECT * FROM patients WHERE id=$1", [pid]),
+    pool.query(`SELECT *, ${patientAgeSql("patients")} AS age FROM patients WHERE id=$1`, [pid]),
     appointmentId
       ? pool.query(
           `SELECT id, doctor_name, appointment_date, post_visit_summary

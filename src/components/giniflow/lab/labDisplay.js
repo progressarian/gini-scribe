@@ -135,7 +135,8 @@ export const casesTurnaround = (cases) => {
 
 export const countOf = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-export const ageSex = ({ age, sex }) => (age ? `${age}${(sex || "")[0] || "y"}` : "");
+export const ageSex = ({ age, sex }) =>
+  [age == null || age === "" ? null : `${age}y`, sex].filter(Boolean).join(" / ");
 
 const AVATAR_COLOURS = ["#374151", "#1e3a5f", "#14532d", "#7c2d12", "#7f1d1d", "#b45309"];
 

@@ -27,7 +27,7 @@ import {
 } from "../../../shared/labFormula.js";
 import { assertNotHeld } from "./cancelHold.js";
 import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
-import { NOTE_LAB_SOURCES } from "../lab/labSources.js";
+import { NOTE_LAB_SOURCES, OWN_REPORT_VALUE_SQL } from "../lab/labSources.js";
 import {
   canonicalPicker,
   everyValueIn,
@@ -408,9 +408,11 @@ async function writeEntries(db, ctx, entries, column) {
         `UPDATE lab_results
             SET test_name = $4, result = $5, result_text = $6, unit = $7,
                 ref_range = $8, flag = $9, panel_name = COALESCE($10, panel_name),
-                ${column} = $11, source = $12, is_critical = $13
+                ${column} = $11, source = $12, is_critical = $13,
+                document_id = CASE WHEN source = 'report_extract' THEN NULL ELSE document_id END
           WHERE patient_id = $1 AND canonical_name = $2 AND test_date::date = $3::date
-            AND (source = $12 OR ${column} = $11 OR source = ANY($14::text[]))`,
+            AND (source = $12 OR ${column} = $11 OR source = ANY($14::text[])
+                 OR (${OWN_REPORT_VALUE_SQL(column, "$11")}))`,
         [
           ctx.patient_id,
           canonical,

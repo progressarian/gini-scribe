@@ -1,3 +1,4 @@
+import { ageSex } from "./lab/labDisplay";
 import { useRef, useState } from "react";
 import { Ban, Layers, TriangleAlert, Undo2 } from "lucide-react";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -27,12 +28,7 @@ const paidText = (row) =>
   row.amountPaid > 0 ? `${rupees(row.amountPaid)} paid` : `${rupees(row.price)} · Not paid`;
 
 const patientMeta = ({ patient, visitDate }) =>
-  [
-    patient.age && patient.sex ? `${patient.age}${patient.sex[0]}` : patient.age,
-    visitDate === todayIso() ? "Today" : visitDate,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  [ageSex(patient), visitDate === todayIso() ? "Today" : visitDate].filter(Boolean).join(" · ");
 
 const cancelledBy = (row) => row.cancelledBy || (row.source === "healthray" ? "HealthRay" : null);
 

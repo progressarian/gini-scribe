@@ -17,9 +17,11 @@ import {
   fieldKey,
   fillSaved,
   inPlace,
+  keepWorkedOut,
   matchSaved,
   mergeArrived,
   nameKey,
+  sameValue,
   savedValue,
   setField,
   typedValue,
@@ -95,12 +97,6 @@ const needsNumber = (row) =>
   row.locked && !row.calculated && !row.isGroup && (row.inputType || "numeric") === "numeric";
 
 const NUMBER_CHARS = /^[\d.,\s<>=-]*$/;
-
-const sameValue = (a, b) => {
-  const x = String(a ?? "").trim();
-  const y = String(b ?? "").trim();
-  return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
-};
 
 const valueError = (row, saved) => {
   if (!needsNumber(row)) return null;
@@ -291,13 +287,16 @@ export default function LabResultsForm({
       ? "today's weight"
       : null,
   ].filter(Boolean);
-  const shown = list.map((r) => (r.formula ? { ...r, value: calculated[r.testId] ?? "" } : r));
+  const savedResults = data ? valuesInLab(data) : [];
+  const shown = keepWorkedOut(
+    list.map((r) => (r.formula ? { ...r, value: calculated[r.testId] ?? "" } : r)),
+    savedResults,
+  );
   const filled = uniqueFields(shown.filter((r) => !r.isGroup && typedValue(r) !== ""));
   const patch = (i, next) => setRows(setField(list, list[i], next));
 
   const lab = data?.lab || null;
   const published = data?.results || [];
-  const savedResults = data ? valuesInLab(data) : [];
   const { matched } = matchSaved(shown, savedResults);
   const itemOf = (row) => (row.isGroup ? null : matched.get(fieldKey(row)));
   const fromMachine = (row) => itemOf(row)?.waiting === WAITING.machine;
@@ -400,6 +399,14 @@ export default function LabResultsForm({
     fileTests.length === (data?.suggestions || []).length &&
     !savedResults.length;
 
+  const isPending = (row) =>
+    Boolean(lab) &&
+    filled.length > 0 &&
+    !row.isGroup &&
+    !row.calculated &&
+    row.required !== false &&
+    typedValue(row) === "";
+
   const renderRow = (row, i) => {
     const wrong = wrongValue(row);
     const flag = wrong ? null : flagOf(row);
@@ -417,7 +424,10 @@ export default function LabResultsForm({
       );
     }
     return (
-      <div className="lr-row" key={`${row.testName}-${i}`}>
+      <div
+        className={`lr-row${isPending(row) ? " lr-row--pending" : ""}`}
+        key={`${row.testName}-${i}`}
+      >
         <span className="lr-name" style={row.depth ? { paddingLeft: 12 } : undefined}>
           {row.testName}
           {row.calculated && (
@@ -425,6 +435,7 @@ export default function LabResultsForm({
               auto
             </span>
           )}
+          {isPending(row) ? <span className="lr-wait lr-wait--pending">Pending</span> : null}
           {notApproved ? (
             <span className="lr-wait">Not approved{machine ? ` · ${machine.machine}` : ""}</span>
           ) : null}
@@ -571,6 +582,7 @@ export default function LabResultsForm({
         filled: valueRows.filter(
           (r) => String(r.value).trim() !== "" || (r.valueText || "").trim() !== "",
         ).length,
+        pending: valueRows.filter(isPending).length,
         flags: valueRows.filter((r) => !wrongValue(r) && flagOf(r)).length,
         wrong: valueRows.filter((r) => wrongValue(r) || wrongRange(r)).length,
         check: valueRows.filter((r) => !wrongValue(r) && farOff(r)).length,
@@ -709,6 +721,9 @@ export default function LabResultsForm({
                     ? `${section.filled} of ${section.total} filled`
                     : "no fields"}
               </span>
+              {section.pending ? (
+                <span className="lr-wait lr-wait--pending">{section.pending} pending</span>
+              ) : null}
               {section.wrong ? <span className="lr-sec__wrong">{section.wrong} to fix</span> : null}
               {section.check ? (
                 <span className="lr-sec__check">{section.check} to check</span>

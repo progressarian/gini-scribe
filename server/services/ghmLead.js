@@ -1,3 +1,4 @@
+import { patientAgeSql } from "./patientAgeSql.js";
 import pool from "../config/db.js";
 
 export const LEAD_STATUS = "lead";
@@ -17,7 +18,7 @@ export async function createLead(patientId, db = pool) {
     `INSERT INTO appointments
        (patient_id, patient_name, file_no, phone, alt_phone, age, sex,
         appointment_date, status, booking_source, booking_date)
-     SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, p.age, p.sex,
+     SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, ${patientAgeSql("p")} AS age, p.sex,
             NULL, $2, 'OBT', CURRENT_DATE
        FROM patients p
       WHERE p.id=$1 AND NOT COALESCE(p.is_blocked, FALSE)

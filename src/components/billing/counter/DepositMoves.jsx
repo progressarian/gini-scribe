@@ -1,3 +1,4 @@
+import { ageSex } from "../audit/auditText";
 import { useEffect, useState } from "react";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
@@ -177,9 +178,7 @@ function ToPatient({ patient, available, onDone }) {
                     <strong>{row.name}</strong>
                     <span className="bc-hint">
                       {idLine(row)}
-                      {row.age
-                        ? ` · ${row.age}${row.sex ? `/${String(row.sex).charAt(0)}` : ""}`
-                        : ""}
+                      {ageSex(row) ? ` · ${ageSex(row)}` : ""}
                     </span>
                   </button>
                 </li>

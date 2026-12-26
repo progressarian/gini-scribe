@@ -1,3 +1,4 @@
+import { ageSex } from "../audit/auditText";
 import { useEffect, useId, useState } from "react";
 import { IdCard } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
@@ -96,7 +97,7 @@ function PatientPicker({ id, onPick }) {
                 <strong>{row.name}</strong>
                 <span className="bc-hint">
                   {idLine(row) || "—"}
-                  {row.age ? ` · ${row.age}${row.sex ? `/${String(row.sex).charAt(0)}` : ""}` : ""}
+                  {ageSex(row) ? ` · ${ageSex(row)}` : ""}
                 </span>
               </button>
             </li>

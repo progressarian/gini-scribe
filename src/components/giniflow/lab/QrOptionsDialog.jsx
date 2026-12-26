@@ -5,6 +5,7 @@ import ConfirmModal from "../../ui/ConfirmModal";
 import OptionCards from "../../ui/OptionCards";
 import { countOf } from "./labDisplay";
 import ReasonField from "./ReasonField";
+import PatientMeta from "./PatientMeta";
 
 const REASON_MIN = 3;
 const CHOICE = { update: "update", renew: "renew", stop: "stop" };
@@ -67,7 +68,7 @@ export default function QrOptionsDialog({ target, patient, report, waiting, miss
           {patient?.name ? (
             <p className="lrp__patient">
               <strong>{patient.name}</strong>
-              {patient.fileNo ? ` · ${patient.fileNo}` : ""}
+              <PatientMeta patient={patient} />
             </p>
           ) : null}
           <OptionCards

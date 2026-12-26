@@ -1,3 +1,4 @@
+import { ageSex } from "../../../components/giniflow/lab/labDisplay";
 import { useEffect, useRef, useState } from "react";
 import { SPECIALTIES, URGENCIES } from "../../../../shared/giniflowReferrals";
 import { useReferralPatientSearch } from "../../../queries/hooks/useGiniflowReferrals";
@@ -218,7 +219,7 @@ export default function ReferralForm({ open, date, busy, onCreate, onCancel }) {
           <div className="rf-picked">
             <span>
               <strong>{patient.name}</strong> · {patient.fileNo}
-              {patient.age ? ` · ${patient.age}${(patient.sex || "").slice(0, 1)}` : ""}
+              {ageSex(patient) ? ` · ${ageSex(patient)}` : ""}
             </span>
             <button type="button" onClick={() => setPatient(null)} aria-label="Change patient">
               ✕
@@ -257,7 +258,7 @@ export default function ReferralForm({ open, date, busy, onCreate, onCancel }) {
                     <strong>{m.name}</strong>
                     <span>
                       {m.fileNo}
-                      {m.age ? ` · ${m.age}${(m.sex || "").slice(0, 1)}` : ""}
+                      {ageSex(m) ? ` · ${ageSex(m)}` : ""}
                     </span>
                   </button>
                 ))}

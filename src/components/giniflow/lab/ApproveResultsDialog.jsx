@@ -2,6 +2,7 @@ import { useState } from "react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import { countOf } from "./labDisplay";
 import ReasonField from "./ReasonField";
+import PatientMeta from "./PatientMeta";
 
 const REASON_MIN = 3;
 
@@ -35,7 +36,7 @@ export default function ApproveResultsDialog({
           {patient?.name ? (
             <p className="lrp__patient">
               <strong>{patient.name}</strong>
-              {patient.fileNo ? ` · ${patient.fileNo}` : ""}
+              <PatientMeta patient={patient} />
             </p>
           ) : null}
           {values.length ? (

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { PLAN_CHANGED_SINCE_RX_SQL } from "./rxFreshness.js";
 import pool from "../../config/db.js";
 import { ONLINE_CONSULT_SQL, onlineConsultView } from "./visitDates.js";
@@ -36,7 +37,7 @@ const DONE_STATUSES = ["pharmacy_pending", "dispensed", "exited"];
 
 const QUEUE_SQL = (visits) => `
   SELECT v.id AS visit_id, v.patient_id, v.current_status, v.category, v.visit_date::text AS visit_date,
-         p.name, p.file_no, p.age, p.sex,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          doc.short_name AS doctor_name,
          last_ev.occurred_at AS status_since,
@@ -217,7 +218,7 @@ export async function getRxPatient(visitId, db = pool) {
   const key = await consultKey(db, visitId);
   const { rows } = await db.query(
     `SELECT v.id AS visit_id, v.patient_id, v.current_status, v.visit_date::text AS visit_date,
-            p.name, p.file_no, p.age, p.sex, p.phone,
+            p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
             ${RECENT_CONSULT_SQL("v")} AS recent_consult,
             doc.short_name AS doctor_name,
             cons.id AS consultation_id,

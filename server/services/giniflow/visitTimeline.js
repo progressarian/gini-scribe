@@ -1,6 +1,7 @@
 // The status timeline the Flow Manager modal shows — every stop the patient
 // stood at, with its wait, station time and budget. Shared by the staff route
 // (/giniflow/visits/:id/timeline) and the patient app, so both read one clock.
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { STATUS_LABEL } from "../../../shared/giniflowStatus.js";
 import { getStationTimes } from "./statusEngine.js";
@@ -41,7 +42,7 @@ export async function getVisitTimeline(visitId) {
   const visit = await pool.query(
     `SELECT v.id, v.patient_id, v.current_status, v.category, v.blocked_reason,
             v.paused_at, v.visit_date::text AS visit_date,
-            p.name, p.age, p.sex, p.file_no,
+            p.name, ${patientAgeSql("p")} AS age, p.sex, p.file_no,
             COALESCE(vt.for_online, FALSE) AS online, vt.max_time_min AS journey_max_minutes,
             ${labOnlyPredicate("v", "$2")} AS lab_only,
             ${REST_SKIPPED_SQL("v")} AS rest_skipped,

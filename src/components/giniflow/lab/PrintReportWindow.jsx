@@ -18,6 +18,7 @@ import Ico from "../Ico";
 import { countOf } from "./labDisplay";
 import PrintSettingsFields, { PageBreakField, PrintSelect } from "./PrintSettingsFields";
 import SaveCopyDialog from "./SaveCopyDialog";
+import PatientMeta from "./PatientMeta";
 import "./labRoom.css";
 import "./PrintReportWindow.css";
 
@@ -39,17 +40,29 @@ const offReasons = ({ signed, hasApproved, hasQr }) => {
   };
 };
 
-const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing }) => {
-  if (signed) return "Signed report with approved values.";
+const openingValues = ({ all, approved }) =>
+  !all.signed && !all.issuable && approved.tests.length && (approved.signed || approved.issuable)
+    ? "approved"
+    : "all";
+
+const leftOutNote = ({ missing, leavesOut }) =>
+  [
+    leavesOut && " Values not approved yet are left out.",
+    missing.length > 0 && ` Still pending: ${missing.join(", ")}.`,
+  ]
+    .filter(Boolean)
+    .join("");
+
+const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing, leavesOut }) => {
+  const leftOut = leftOutNote({ missing, leavesOut });
+  if (signed) return `Signed report with approved values.${leftOut}`;
   if (!needsIssue)
     return "Some values are not approved yet, so the paper is marked “Provisional Report”.";
   if (!mayIssue) return "Ask a lab admin to issue the report first.";
   const first = qrActive
     ? "Print first updates the report on the same QR and tells the patient."
     : "Print first issues the report and tells the patient.";
-  return `${first} The “Preview” mark is then removed.${
-    missing.length ? ` No values yet for: ${missing.join(", ")}.` : ""
-  }`;
+  return `${first} The “Preview” mark is then removed.${leftOut}`;
 };
 
 function Section({ icon, title, children }) {
@@ -98,7 +111,7 @@ export default function PrintReportWindow({
 }) {
   const id = useId();
   const closeRef = useRef(null);
-  const [values, setValues] = useState("all");
+  const [values, setValues] = useState(() => openingValues(printing.values));
   const { signed, issuable } = printing.values[values];
   const needsIssue = !signed && issuable;
   const issue = useIssueLabReport();
@@ -108,7 +121,7 @@ export default function PrintReportWindow({
   const [savedBefore, setSavedBefore] = useState(null);
   const canSave =
     values !== "waiting" && (printing.values.all.signed || printing.values.all.issuable);
-  const [tests, setTests] = useState(() => ticked(printing.values.all.tests));
+  const [tests, setTests] = useState(() => ticked(printing.values[values].tests));
   const [settings, setSettings] = useState(printing.settings);
   const picked = tests.filter((test) => test.on).map((test) => test.name);
   const all = picked.length === tests.length;
@@ -213,7 +226,7 @@ export default function PrintReportWindow({
           </h2>
           <p>
             <strong>{patient?.name}</strong>
-            {patient?.fileNo ? ` · ${patient.fileNo}` : ""}
+            <PatientMeta patient={patient} />
           </p>
           <button
             type="button"
@@ -308,6 +321,7 @@ export default function PrintReportWindow({
                     needsIssue,
                     mayIssue,
                     missing,
+                    leavesOut: values === "approved" && printing.values.waiting.tests.length > 0,
                     qrActive: report.qrActive,
                   })}
           </p>

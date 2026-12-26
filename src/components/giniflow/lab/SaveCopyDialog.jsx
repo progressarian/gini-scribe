@@ -1,4 +1,5 @@
 import ConfirmModal from "../../ui/ConfirmModal";
+import PatientMeta from "./PatientMeta";
 
 export default function SaveCopyDialog({
   patient,
@@ -18,7 +19,7 @@ export default function SaveCopyDialog({
         <>
           <p>
             <strong>{patient?.name}</strong>
-            {patient?.fileNo ? ` · ${patient.fileNo}` : ""}
+            <PatientMeta patient={patient} />
           </p>
           <p>{message} Saving again adds a second file. The earlier file stays.</p>
         </>

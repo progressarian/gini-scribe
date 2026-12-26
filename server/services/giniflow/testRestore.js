@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { linesForOrder } from "../billing/visitLines.js";
 import { writeAudit } from "../billing/audit.js";
@@ -68,7 +69,7 @@ export async function listCancelled(station, db = pool) {
             min(c.cancelled_at) AS cancelled_at, min(cd.name) AS cancelled_by,
             min(c.actor_role) AS cancelled_role,
             min(c.restored_at) AS restored_at, min(rd.name) AS restored_by,
-            p.id AS patient_id, p.name AS patient_name, p.file_no, p.age, p.sex,
+            p.id AS patient_id, p.name AS patient_name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             v.current_status,
             min(${WHY_NOT_SQL}) AS why_not,
             EXISTS (SELECT 1 FROM giniflow_lab_orders lo WHERE lo.id = c.order_id

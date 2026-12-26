@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -77,7 +78,7 @@ router.get("/patient-blocks", requireCapability(CAPABILITIES.ADMIN), async (req,
     const [countR, dataR] = await Promise.all([
       pool.query(`SELECT COUNT(*)::int AS total FROM patients p ${where}`, params),
       pool.query(
-        `SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, p.age, p.sex, p.dob,
+        `SELECT p.id, p.name, p.file_no, p.phone, p.alt_phone, ${patientAgeSql("p")} AS age, p.sex, p.dob,
                 p.address, p.email, p.blood_group, p.abha_id,
                 p.blocked_reason_code, p.blocked_note, p.blocked_at, p.blocked_by, p.blocked_by_id,
                 (SELECT MAX(a.appointment_date) FROM appointments a WHERE a.patient_id = p.id)

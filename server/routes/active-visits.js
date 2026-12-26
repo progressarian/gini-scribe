@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -18,7 +19,7 @@ router.get("/active-visit", async (req, res) => {
     const { patient_id } = req.query;
     if (!doctorId && !doctorName) return res.json(null);
 
-    const select = `SELECT av.*, p.name AS patient_name, p.phone, p.file_no, p.age, p.sex,
+    const select = `SELECT av.*, p.name AS patient_name, p.phone, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             p.dob, p.abha_id, p.health_id, p.aadhaar, p.govt_id, p.govt_id_type, p.address
      FROM active_visits av
      LEFT JOIN patients p ON p.id = av.patient_id`;
@@ -59,7 +60,7 @@ router.get("/active-visits", async (req, res) => {
     const doctorName = req.doctor?.doctor_name;
     const { patient_id } = req.query;
 
-    let query = `SELECT av.*, p.name AS patient_name, p.phone, p.file_no, p.age, p.sex
+    let query = `SELECT av.*, p.name AS patient_name, p.phone, p.file_no, ${patientAgeSql("p")} AS age, p.sex
        FROM active_visits av
        LEFT JOIN patients p ON p.id = av.patient_id
        WHERE (av.doctor_id = $1 OR av.doctor_name = $2) AND av.status = 'in-progress'`;

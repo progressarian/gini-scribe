@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { pairPrescription } from "../services/giniflow/consultGuard.js";
 import { privateConsultation, privateDocument } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
@@ -791,7 +792,7 @@ router.get("/consultations/:id/prescription", privateConsultation, async (req, r
     if (doc.rows[0]) return res.json(doc.rows[0]);
 
     const con = await pool.query(
-      `SELECT c.*, p.name as patient_name, p.age, p.sex, p.phone, p.file_no, p.dob
+      `SELECT c.*, p.name as patient_name, ${patientAgeSql("p")} AS age, p.sex, p.phone, p.file_no, p.dob
        FROM consultations c JOIN patients p ON p.id=c.patient_id WHERE c.id=$1`,
       [req.params.id],
     );

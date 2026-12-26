@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
 import {
@@ -630,7 +631,7 @@ export async function listCancelRequests(filters = {}, db = pool) {
     `SELECT r.id, r.status, r.reason, r.cancel_reason_code, r.cancel_target, r.requested_at,
             r.decided_at, r.decision_note, r.paid_amount, r.charge_type, r.charge_value,
             r.charge_amount, r.visit_id, r.requested_by, r.decided_by,
-            p.id AS patient_id, p.name AS patient_name, p.file_no, p.age, p.sex,
+            p.id AS patient_id, p.name AS patient_name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
             rq.name AS requested_by_name, dq.name AS decided_by_name,
             b.bill_no, cn.bill_no AS credit_note_no, cn.patient_payable AS credit_note_payable,
             (r.requested_at AT TIME ZONE 'Asia/Kolkata')::date::text AS asked_day,

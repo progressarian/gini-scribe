@@ -1,0 +1,43 @@
+.vrep {
+  margin-bottom: 12px;
+}
+
+.vrep__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vrep__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+
+.vrep__what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.vrep__what span {
+  color: var(--ink3);
+  font-size: 12px;
+}
+
+.vrep__what .vrep__pending {
+  color: var(--amb);
+  font-weight: 600;
+}
+
+.vrep__row .mgr-btn {
+  flex-shrink: 0;
+}

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
@@ -14,7 +15,7 @@ router.get(`${BASE}/:patientId`, async (req, res) => {
     if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid patient id" });
 
     const patientQ = await pool.query(
-      `SELECT id, name, file_no, phone, age, sex, address, email FROM patients WHERE id=$1`,
+      `SELECT id, name, file_no, phone, ${patientAgeSql("patients")} AS age, sex, address, email FROM patients WHERE id=$1`,
       [id],
     );
     if (!patientQ.rows.length) return res.status(404).json({ error: "Patient not found" });

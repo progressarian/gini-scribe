@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -361,7 +362,7 @@ const CATEGORY_SQL = `
     LEFT JOIN patient_schemes p ON p.code = s.parent_code
    WHERE s.code = $1`;
 
-export const PATIENT_SQL = `SELECT id, name, file_no, health_id, age, sex, phone, address FROM patients WHERE id = $1`;
+export const PATIENT_SQL = `SELECT id, name, file_no, health_id, ${patientAgeSql("patients")} AS age, sex, phone, address FROM patients WHERE id = $1`;
 
 const VISIT_SQL = `
   SELECT (SELECT a.visit_type FROM giniflow_visits v

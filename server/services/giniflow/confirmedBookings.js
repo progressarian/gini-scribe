@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { slotStartTime } from "../../../shared/slotHour.js";
 import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { NOT_A_MARKER_SQL } from "../../../shared/giniflowStatus.js";
@@ -130,7 +131,7 @@ const AWAITED_SQL = `
          c.id AS appointment_id, c.patient_id, c.on_day, c.slot, c.doctor_name, c.visit_type,
          c.patient_category, c.home_collection, doc.id AS doctor_id,
          COALESCE(doc.short_name, doc.name) AS consultant_name,
-         p.name, p.file_no, p.age, p.sex, p.phone, p.id_pending,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone, p.id_pending,
          ${RECENT_CONSULT_SQL("c")} AS recent_consult
     FROM (SELECT a.id, a.id AS appointment_id, a.patient_id, a.visit_type, a.patient_category,
                  a.home_collection, a.status, $1::date AS visit_date,

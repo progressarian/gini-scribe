@@ -1,3 +1,4 @@
+import { ageSex } from "../../components/billing/audit/auditText";
 import { useState } from "react";
 import { Check, LockOpen, X } from "lucide-react";
 import {
@@ -170,13 +171,7 @@ export default function ReportReleasesPage({ live = true, filters: shared, canDe
           <td data-label="Patient">
             <strong>{row.patient.name}</strong>
             <div className="dreq__muted">
-              {[
-                row.patient.file_no,
-                row.patient.age ? `${row.patient.age}y` : null,
-                row.patient.sex ? String(row.patient.sex)[0] : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {[row.patient.file_no, ageSex(row.patient)].filter(Boolean).join(" · ")}
             </div>
             <div className="dreq__muted">Visit {row.visit_date}</div>
           </td>

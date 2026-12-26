@@ -1,3 +1,5 @@
+import { formulaInputs } from "../../../../shared/labFormula";
+
 export const nameKey = (name) =>
   String(name || "")
     .trim()
@@ -10,6 +12,33 @@ export const savedValue = (r) => (r.value != null ? String(r.value) : r.valueTex
 
 export const typedValue = (row) =>
   String(row.value ?? "").trim() || String(row.valueText ?? "").trim();
+
+export const sameValue = (a, b) => {
+  const x = String(a ?? "").trim();
+  const y = String(b ?? "").trim();
+  return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
+};
+
+export function keepWorkedOut(rows, savedResults) {
+  const rowOf = new Map(rows.filter((row) => row.testId).map((row) => [String(row.testId), row]));
+  const savedOf = new Map(
+    savedResults
+      .filter((result) => result.testId)
+      .map((result) => [String(result.testId), savedValue(result)]),
+  );
+  const isUntouched = (id, seen = new Set()) => {
+    if (seen.has(id)) return true;
+    seen.add(id);
+    const row = rowOf.get(id);
+    if (row?.formula)
+      return formulaInputs(row.formula).every((input) => isUntouched(String(input), seen));
+    return sameValue(row ? typedValue(row) : "", savedOf.get(id));
+  };
+  return rows.map((row) => {
+    const saved = row.formula && typedValue(row) === "" ? savedOf.get(String(row.testId)) : null;
+    return saved && isUntouched(String(row.testId)) ? { ...row, value: saved } : row;
+  });
+}
 
 export const WAITING = { machine: "machine", typed: "typed" };
 

@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { BILL_CONSULTANT_SQL, billConsultantOf, HOSPITAL_ADMIN_ID_SQL } from "./billConsultant.js";
 import { paise } from "../../../shared/labPayment.js";
@@ -774,7 +775,7 @@ async function billManualOf(client, row) {
 
 async function billPatient(db, patientId) {
   const { rows } = await db.query(
-    `SELECT name, file_no AS "fileNo", age, sex FROM patients WHERE id = $1`,
+    `SELECT name, file_no AS "fileNo", ${patientAgeSql("patients")} AS age, sex FROM patients WHERE id = $1`,
     [patientId],
   );
   return rows[0] ?? null;

@@ -1,3 +1,4 @@
+import { ageSex } from "../../components/giniflow/lab/labDisplay";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -164,7 +165,7 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
             )}
             {[
               !machine && order.tests.join(" · "),
-              order.age && order.sex ? `${order.age}${order.sex[0]}` : order.age,
+              ageSex(order),
               order.orderedBy && `by ${order.orderedBy}`,
               clock(order.orderedAt),
             ]
@@ -237,7 +238,7 @@ function DoneRow({ row, catalogue, onOpenOrder, onOpenDoc }) {
         </div>
         <div className="pc-meta">
           {[
-            row.age && row.sex ? `${row.age}${row.sex[0]}` : row.age,
+            ageSex(row),
             row.filedBy && `Uploaded by Dr. ${row.filedBy}`,
             row.orderedBy && `Ordered by ${row.orderedBy}`,
           ]

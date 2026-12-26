@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { sortDiagnoses } from "../../utils/diagnosisSort.js";
 
@@ -237,7 +238,7 @@ function scoreOf(bio) {
 async function buildReport(period, doctor, db) {
   const doctorParams = doctor ? [`%${doctor}%`] : [];
   const { rows: patients } = await db.query(
-    `SELECT DISTINCT ON (p.id) p.id, p.name, p.age, p.sex, p.file_no, p.phone,
+    `SELECT DISTINCT ON (p.id) p.id, p.name, ${patientAgeSql("p")} AS age, p.sex, p.file_no, p.phone,
             c.visit_date, c.con_name
        FROM patients p
        JOIN consultations c ON c.patient_id = p.id

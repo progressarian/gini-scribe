@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { escapeHtml } from "../../templates/prescriptionTemplate.js";
 import { paise } from "../../../shared/labPayment.js";
@@ -34,7 +35,7 @@ export async function depositReceiptView(paymentId, db = pool) {
             p.voided_at, p.void_reason, COALESCE(vd.short_name, vd.name) AS voided_by_name,
             e.balance_after, e.note,
             COALESCE(d.short_name, d.name) AS received_by_name,
-            pt.id AS patient_id, pt.name, pt.age, pt.sex, pt.file_no, pt.health_id
+            pt.id AS patient_id, pt.name, ${patientAgeSql("pt")} AS age, pt.sex, pt.file_no, pt.health_id
        FROM payments p
        JOIN deposit_entries e ON e.payment_id = p.id AND e.kind = 'received'
        JOIN patients pt ON pt.id = p.deposit_patient_id
@@ -141,7 +142,7 @@ export async function depositSlipView(entryId, db = pool) {
     `SELECT e.id, e.kind, e.amount, e.balance_after, e.note, e.created_at, e.slip_no,
             e.relationship, e.ipd_number, e.consent_document_id,
             COALESCE(d.short_name, d.name) AS created_by_name,
-            pt.id AS patient_id, pt.name, pt.age, pt.sex, pt.file_no, pt.health_id,
+            pt.id AS patient_id, pt.name, ${patientAgeSql("pt")} AS age, pt.sex, pt.file_no, pt.health_id,
             op.name AS other_name, op.file_no AS other_file_no, op.health_id AS other_health_id,
             other.balance_after AS other_balance_after,
             p.mode, p.reference, r.reason AS request_reason

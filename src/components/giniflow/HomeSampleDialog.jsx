@@ -1,3 +1,4 @@
+import { ageSex } from "./lab/labDisplay";
 import { useEffect, useId, useRef, useState } from "react";
 import { House } from "lucide-react";
 import {
@@ -262,7 +263,7 @@ export default function HomeSampleDialog({ arrival, onClose, onSaved }) {
   const who = [
     arrival.name,
     arrival.fileNo || "no file no",
-    arrival.age ? `${arrival.age}${(arrival.sex || "")[0] || ""}` : "",
+    ageSex(arrival),
     arrival.slot ? `Booked ${arrival.slot}` : "No slot",
   ]
     .filter(Boolean)

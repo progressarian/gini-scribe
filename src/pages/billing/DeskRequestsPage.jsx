@@ -1,3 +1,4 @@
+import { ageSex } from "../../components/billing/audit/auditText";
 import { useState } from "react";
 import useDebounced from "../../hooks/useDebounced";
 import { Check, ReceiptText, X } from "lucide-react";
@@ -31,9 +32,7 @@ function Patient({ request }) {
     <>
       <strong>{request.patient.name}</strong>
       <div className="dreq__muted">
-        {[request.patient.file_no, request.patient.age ? `${request.patient.age}y` : null]
-          .filter(Boolean)
-          .join(" · ")}
+        {[request.patient.file_no, ageSex(request.patient)].filter(Boolean).join(" · ")}
       </div>
       {request.visit_date ? <div className="dreq__muted">Visit {request.visit_date}</div> : null}
     </>

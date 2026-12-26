@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import pool from "../../config/db.js";
 import { hiddenFromDoctor, withoutHidden } from "./consultPrivacy.js";
 import { consultKey, consultKeyToWrite } from "./consultScope.js";
@@ -124,7 +125,7 @@ const QUEUE_SQL = (visits) => `
   SELECT v.id, v.current_status, v.results_status, v.category, v.stability, v.stability_reasons, v.blocked_reason, v.paused_at,
          v.priority, v.priority_reason, v.assigned_doctor_id, v.assigned_sd_id,
          v.appointment_time::text AS appointment_time,
-         p.id AS patient_id, p.name, p.file_no, p.age, p.sex,
+         p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          ${RECENT_CONSULT_SQL("v")} AS recent_consult,
          COALESCE(doc.short_name, doc.name) AS doctor_name,
          sd.short_name  AS sd_name,
@@ -190,7 +191,7 @@ const EARLIER_SQL = `
   SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.current_status, v.category,
          v.priority, v.priority_reason, v.assigned_doctor_id,
          (to_jsonb(v)->>'editing_by')::int AS editing_by,
-         p.name, p.file_no, p.age, p.sex,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex,
          COALESCE(doc.short_name, doc.name) AS doctor_name,
          tests.pending, tests.new_reports
     FROM giniflow_visits v
@@ -279,7 +280,9 @@ const keyNumbersFor = (biomarkers) => {
 
 const SECOND_CONSULT_SQL = `
   SELECT a.id AS appointment_id, a.patient_id, COALESCE(p.name, a.patient_name) AS name,
-         COALESCE(p.file_no, a.file_no) AS file_no, a.age, a.sex, a.time_slot, a.status,
+         COALESCE(p.file_no, a.file_no) AS file_no,
+         COALESCE(a.age, ${patientAgeSql("p")}) AS age, COALESCE(a.sex, p.sex) AS sex,
+         a.time_slot, a.status,
          a.visit_type,
          (SELECT COALESCE(od.short_name, od.name)
             FROM giniflow_visits fv JOIN doctors od ON od.id = fv.assigned_doctor_id
@@ -576,7 +579,7 @@ export async function getConsult(visitId, db = pool) {
             EXISTS (SELECT 1 FROM giniflow_visit_events e
                      WHERE e.visit_id = v.id AND e.meta->>'source' = 'consult_finalize'
                        AND e.meta ? 'consultation_id') AS scribe_rx,
-            p.name, p.file_no, p.age, p.sex, p.notes,
+            p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.notes,
             COALESCE(doc.short_name, doc.name) AS doctor_name,
             sd.short_name  AS sd_name,
             seq.visit_number,

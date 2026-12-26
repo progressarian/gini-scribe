@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import api from "../../services/api";
+import api, { API_URL } from "../../services/api";
 import { pollInterval } from "./giniflowPolling";
 
 // The board polls; the second-by-second timers are computed client-side from
@@ -60,6 +60,22 @@ export function useGiniflowTimeline(visitId) {
     enabled: !!visitId,
   });
 }
+
+export function useVisitReports(visitId) {
+  return useQuery({
+    queryKey: ["giniflow", "visit-reports", visitId],
+    queryFn: async () =>
+      (await api.get(`/api/giniflow/visits/${visitId}/reports`, { silentError: true })).data,
+    enabled: !!visitId,
+  });
+}
+
+export const visitReportHref = (visitId, { orderId, documentId }) =>
+  `${API_URL}${
+    documentId
+      ? `/api/documents/${documentId}/stream`
+      : `/api/giniflow/visits/${visitId}/reports/${orderId}/report.pdf`
+  }?token=${encodeURIComponent(localStorage.getItem("gini_auth_token") || "")}`;
 
 export function useGiniflowReports(start, end) {
   return useQuery({

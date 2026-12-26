@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { LAB_MAP } from "../../routes/opd.js";
 import { getCanonical } from "../../utils/labCanonical.js";
 import { sortDiagnoses } from "../../utils/diagnosisSort.js";
@@ -774,7 +775,7 @@ function buildQuery(baseSql, args, dateCol, params, patientId) {
 
 async function qProfile(pool, patientId) {
   const { rows } = await pool.query(
-    `SELECT id, name, age, sex, file_no, dob, phone
+    `SELECT id, name, ${patientAgeSql("patients")} AS age, sex, file_no, dob, phone
        FROM patients WHERE id = $1`,
     [patientId],
   );

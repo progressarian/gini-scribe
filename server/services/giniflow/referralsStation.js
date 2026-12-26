@@ -1,3 +1,4 @@
+import { patientAgeSql } from "../patientAgeSql.js";
 import { messagesRefused } from "../compliance/consents.js";
 import { MESSAGES_DECLINED } from "../../../shared/privacyConsent.js";
 import pool from "../../config/db.js";
@@ -38,7 +39,7 @@ const SELECT_SQL = `
          cf.last_call_status AS followup_last_call, cf.last_call_at AS followup_last_call_at,
          cf.outcome_reason AS followup_reason,
          v.visit_date::text AS visit_date,
-         p.name, p.file_no, p.age, p.sex, p.phone, p.dob::text AS dob,
+         p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone, p.dob::text AS dob,
          COALESCE(ref.short_name, ref.name) AS referred_by,
          COALESCE(doc.short_name, doc.name, sd.short_name, sd.name) AS visit_doctor
     FROM giniflow_referrals r
@@ -155,7 +156,7 @@ export async function searchReferralPatients(visitDate, q, db = pool) {
   const raw = String(q || "").trim();
   if (raw.length < 2) return [];
   const { rows } = await db.query(
-    `SELECT v.id AS visit_id, p.id AS patient_id, p.name, p.file_no, p.age, p.sex, p.phone,
+    `SELECT v.id AS visit_id, p.id AS patient_id, p.name, p.file_no, ${patientAgeSql("p")} AS age, p.sex, p.phone,
             v.current_status
        FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id

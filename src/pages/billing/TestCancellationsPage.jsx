@@ -1,3 +1,4 @@
+import { ageSex } from "../../components/billing/audit/auditText";
 import { useEffect, useState } from "react";
 import { Check, TestTubeDiagonal, X } from "lucide-react";
 import {
@@ -165,9 +166,7 @@ export default function TestCancellationsPage({ live = true, filters: shared }) 
           <td data-label="Patient">
             <strong>{row.patient.name}</strong>
             <div className="dreq__muted">
-              {row.patient.file_no}
-              {row.patient.age ? ` · ${row.patient.age}` : ""}
-              {row.patient.sex ? `${String(row.patient.sex)[0]}` : ""}
+              {[row.patient.file_no, ageSex(row.patient)].filter(Boolean).join(" · ")}
             </div>
           </td>
           <td data-label="Test">
