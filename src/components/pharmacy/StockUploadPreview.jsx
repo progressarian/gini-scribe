@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows";
 import { rupees, requestErrorOf } from "../billing/format";
 import { when, plural } from "../billing/importText";
 import { toast } from "../../stores/uiStore";
@@ -68,8 +69,8 @@ export default function StockUploadPreview({ id, onDone }) {
 
   if (isLoading) {
     return (
-      <section className="flow-card" role="status">
-        Loading the upload…
+      <section className="flow-card">
+        <LoadingRows label="Loading the upload…" type="table" rows={6} />
       </section>
     );
   }

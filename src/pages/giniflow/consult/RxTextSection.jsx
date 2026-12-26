@@ -1,4 +1,5 @@
 import { NotebookPen, Send } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { useRxText, useSaveRxText } from "../../../queries/hooks/useRxText";
@@ -123,7 +124,7 @@ export default function RxTextSection({
         <span className="cs-sub">{sub}</span>
       </div>
 
-      {isLoading && <div className="cn-empty">Loading…</div>}
+      {isLoading && <LoadingRows label="Loading the section…" type="lines" rows={3} />}
       {isError && (
         <div className="cn-empty" role="alert">
           This section could not be loaded.{" "}

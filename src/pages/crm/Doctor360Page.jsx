@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import api from "../../services/api.js";
 import ReferralStatusControl from "../../components/crm/ReferralStatusControl.jsx";
 import RemovalDialog from "../../components/crm/doctors/RemovalDialog.jsx";
@@ -112,7 +113,7 @@ export default function Doctor360Page() {
   if (!data)
     return (
       <div className="rep">
-        <div className="rep__loading">Loading…</div>
+        <LoadingRows label="Loading the doctor…" type="cards" rows={4} />
       </div>
     );
 

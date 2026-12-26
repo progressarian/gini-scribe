@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { CATEGORY_RULE_MODES, GENDERS } from "../../../shared/billingVocab.js";
 import {
   useBillingCategoryRules,
@@ -359,7 +360,7 @@ export default function CategoryRules({ category }) {
         an empty priority counts as 100.
       </p>
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the rules…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">Could not load the rules.</div>
       ) : children.length ? (

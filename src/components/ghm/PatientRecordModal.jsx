@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, History, Paperclip, X } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api, { API_URL } from "../../services/api.js";
 import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
 import "./PatientRecordModal.css";
@@ -137,7 +138,7 @@ export default function PatientRecordModal({ patientId, patientName, onClose }) 
 
         <div className="prm__body">
           {error && <div className="prm-empty">{error}</div>}
-          {!error && !record && <div className="prm-empty">Loading record…</div>}
+          {!error && !record && <LoadingRows label="Loading record…" type="cards" rows={3} />}
 
           {record && tab === "documents" && (
             <>

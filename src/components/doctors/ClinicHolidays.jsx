@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../giniflow/LoadingRows";
 import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { toast } from "../../stores/uiStore";
@@ -266,7 +267,7 @@ export default function ClinicHolidays() {
           {isLoading && (
             <tr>
               <td colSpan="5" className="docmgmt-empty">
-                Loading…
+                <LoadingRows label="Loading holidays…" type="table" rows={4} />
               </td>
             </tr>
           )}

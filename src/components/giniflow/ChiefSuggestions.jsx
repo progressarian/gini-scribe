@@ -4,6 +4,7 @@ import {
   useMoSuggestions,
   useSaveSuggestion,
 } from "../../queries/hooks/useGiniflowMo";
+import LoadingRows from "./LoadingRows";
 import NextVisitPicker from "./NextVisitPicker";
 import TextArea from "../ui/TextArea.jsx";
 
@@ -124,8 +125,10 @@ export default function ChiefSuggestions({
   };
 
   if (isLoading || values === null) {
-    return (
-      <div className="dp-hint">{isError ? "Suggestions could not be loaded." : "Loading…"}</div>
+    return isError ? (
+      <div className="dp-hint">Suggestions could not be loaded.</div>
+    ) : (
+      <LoadingRows label="Loading suggestions…" type="lines" rows={3} />
     );
   }
 

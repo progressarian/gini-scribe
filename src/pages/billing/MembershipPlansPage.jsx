@@ -7,6 +7,7 @@ import {
   useSaveMembershipSettings,
   useSetMembershipPlanActive,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import InfoTip from "../../components/ui/InfoTip.jsx";
 import Dropdown from "../../components/ui/Dropdown.jsx";
@@ -182,9 +183,7 @@ export default function MembershipPlansPage() {
           </button>
         </div>
         {isLoading ? (
-          <div className="fset__cardsub" role="status">
-            Loading plans…
-          </div>
+          <LoadingRows label="Loading plans…" type="table" rows={4} />
         ) : isError ? (
           <div className="fset__cardsub" role="alert">
             Could not load the plans.{" "}

@@ -11,6 +11,7 @@ import {
   useSetBillingItemActive,
   useUpdateBillingItem,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import { toast } from "../../stores/uiStore";
 import GroupPanel from "../../components/billing/GroupPanel";
 import ConfirmDeleteDialog from "../../components/billing/ConfirmDeleteDialog";
@@ -344,7 +345,9 @@ export default function ServicesSettingsPage() {
       ) : (
         <div className="bill-services bill-services--split">
           {groups.isLoading ? (
-            <div className="flow-card fset__cardsub">Loading…</div>
+            <div className="flow-card">
+              <LoadingRows label="Loading services…" type="lines" rows={8} />
+            </div>
           ) : groups.isError ? (
             <div className="flow-card fset__cardsub">Could not load the services.</div>
           ) : (
@@ -417,7 +420,7 @@ export default function ServicesSettingsPage() {
             {items.isError ? (
               <div className="fset__cardsub">Could not load the items.</div>
             ) : items.isLoading ? (
-              <div className="fset__cardsub">Loading…</div>
+              <LoadingRows label="Loading items…" type="table" rows={6} />
             ) : !rows.length ? (
               <div className="fset__cardsub">No items here yet.</div>
             ) : (

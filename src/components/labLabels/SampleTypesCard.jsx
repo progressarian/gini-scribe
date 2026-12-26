@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, Power, PowerOff } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import FormField from "../ui/FormField";
 import InfoTip from "../ui/InfoTip.jsx";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -299,7 +300,7 @@ export default function SampleTypesCard() {
         <span className="fset__count">{types.filter((t) => t.isActive).length}</span>
       </div>
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the sample types…" type="table" rows={5} />
       ) : isError ? (
         <div className="fset__cardsub">
           Could not load the sample types.{" "}

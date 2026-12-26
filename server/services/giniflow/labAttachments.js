@@ -24,6 +24,7 @@ import {
   storeReportObject,
   uploadLabCaseReport,
 } from "./labStation.js";
+import { listPrintCopies } from "./labPrintCopyFiles.js";
 import { forgetOutsidePending } from "./outsidePending.js";
 import { refreshOutsideStage } from "./outsideStage.js";
 import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
@@ -120,10 +121,12 @@ export async function listAttachments({ kind, ref, can }, db = pool) {
       WHERE l.kind = $1 AND l.ref = $2 AND l.action = 'report_added'`,
     [kind, ref],
   );
+  const savedCopies = await listPrintCopies({ kind, ref }, db);
   const adder = new Map(added.map((row) => [row.document_id, row.by]));
   return {
     kind,
     ref,
+    savedCopies,
     sides: Object.values(LAB_SIDE).map((side) => ({
       side,
       tests: tests[side],

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import api from "../../services/api.js";
 import { downloadFile } from "../../lib/downloadBlob.js";
 import { errorText } from "../../components/crm/import/importText.js";
@@ -342,7 +343,7 @@ export default function VisitSheetPage() {
 }
 
 function MyUploads({ uploads, onOpen, busy, onRetry }) {
-  if (uploads === null) return <p className="dimp__muted">Loading your uploads…</p>;
+  if (uploads === null) return <LoadingRows label="Loading your uploads…" type="table" rows={4} />;
   if (uploads === false) {
     return (
       <p className="dimp__muted">

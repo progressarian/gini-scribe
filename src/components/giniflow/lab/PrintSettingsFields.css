@@ -1,0 +1,25 @@
+.psf__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.psf__checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.psf__checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
+.psf__checks .ui-check {
+  flex: none;
+}
+.psf__checks .is-off {
+  color: #64748b;
+  cursor: not-allowed;
+}

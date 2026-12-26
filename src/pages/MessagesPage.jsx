@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import api from "../services/api.js";
 import useAuthStore from "../stores/authStore.js";
 import { genieSupabase, hasGenieRealtime } from "../lib/genieSupabase.js";
@@ -210,10 +211,7 @@ export default function MessagesPage() {
           </div>
 
           {convQuery.isLoading ? (
-            <div className="messages__loading-center">
-              <div className="messages__spinner" />
-              <div className="messages__loading-text">Loading conversations…</div>
-            </div>
+            <LoadingRows label="Loading conversations…" type="list" rows={8} />
           ) : conversations.length === 0 ? (
             <div className="messages__empty">
               <div className="messages__empty-icon">📭</div>
@@ -312,10 +310,7 @@ export default function MessagesPage() {
               <div className="messages__older-end">— Start of conversation —</div>
             )}
             {threadLoading && threadMessages.length === 0 ? (
-              <div className="messages__loading-center">
-                <div className="messages__spinner" />
-                <div className="messages__loading-text">Loading conversation…</div>
-              </div>
+              <LoadingRows label="Loading conversation…" type="lines" rows={8} />
             ) : threadMessages.length === 0 ? (
               <div className="messages__thread-empty">No messages in this thread yet</div>
             ) : (

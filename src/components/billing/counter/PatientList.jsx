@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import LoadingRows from "../../giniflow/LoadingRows";
 import { COUNTER_BILL_STATE as STATE } from "../../../../shared/billingVocab.js";
 import { fromPaise } from "../format";
 import { initialsOf } from "./PatientHeader";
@@ -159,7 +160,7 @@ function Group({
         <span className="bc-count">{rows.length}</span>
       </button>
       <div id={id} hidden={!open}>
-        {isLoading && <div className="bc-list__empty">Loading…</div>}
+        {isLoading && <LoadingRows label="Loading patients…" type="list" rows={4} />}
         {!isLoading && !rows.length && <div className="bc-list__empty">{empty}</div>}
         {children ?? <Rows rows={rows} visitId={visitId} onPick={onPick} />}
       </div>

@@ -180,12 +180,9 @@ test.describe.serial("P5-05 CGHS register routes and page", () => {
     await loginAs(page, "reception_admin");
     await forwardClaims(page, "reception_admin");
     await gotoReady(page, PAGE, () => page.getByRole("heading", { name: "CGHS register" }));
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name: /Billing/ })
-      .click();
-    await expect(page.getByRole("menuitem", { name: /CGHS register/ })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await page.locator(".tabs").hover();
+    await expect(page.getByRole("link", { name: /CGHS register/ })).toBeVisible();
+    await page.mouse.move(900, 400);
     await pickPayer(page, `CGHS ${tag}`);
     await expect(page.locator(".cghs-totals")).toContainText("3 bills · ₹1,750 pending");
 

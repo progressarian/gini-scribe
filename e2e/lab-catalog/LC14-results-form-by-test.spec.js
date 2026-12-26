@@ -49,7 +49,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await removeLabCatalog(query);
   });
 
-  test("one section per ordered test, the first open, the rest one line each", async ({ page }) => {
+  test("every ordered test starts open and the save bar never scrolls away", async ({ page }) => {
     await loginAs(page, "admin");
     await page.goto("/giniflow/station/lab/processing");
     await page.getByText(PATIENTS.general.name).first().click();
@@ -59,26 +59,37 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await expect(unknown).toHaveAttribute("aria-expanded", "true");
     await expect(unknown).toContainText("0 of 1 filled");
     await expect(page.getByLabel("LC14 Unknown Test result")).toBeVisible();
-    await expect(lipid).toHaveAttribute("aria-expanded", "false");
-    await expect(rft).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText("3 tests · 0 values typed")).toBeVisible();
-    await expect(lipid).toContainText("0 of 4 filled");
-    await expect(page.getByLabel("Total Cholesterol result")).toHaveCount(0);
+    await expect(lipid).toHaveAttribute("aria-expanded", "true");
+    await expect(rft).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText("3 tests · 0 values filled")).toBeVisible();
+    await expect(lipid).toContainText("0 of 8 filled");
 
-    await lipid.click();
+    const save = page.locator(".lr-dock").getByRole("button", { name: /^Type a value to save/ });
+    const body = page.locator(".lab-pane .dp-scroll");
+    for (const end of ["top", "bottom"]) {
+      await body.evaluate((el, to) => (el.scrollTop = to === "top" ? 0 : el.scrollHeight), end);
+      await expect(save).toBeInViewport({ ratio: 1 });
+    }
+
     await page.getByLabel("Total Cholesterol result").fill("250");
-    await expect(lipid).toContainText("1 of 4 filled");
+    await expect(lipid).toContainText("1 of 8 filled");
     await expect(lipid).toContainText("1 abnormal");
 
-    await rft.click();
     await expect(page.getByLabel("Creatinine, Serum result")).toBeVisible();
-    await expect(page.getByRole("button", { name: "More fields from RFT" })).toBeVisible();
+    await expect(page.getByText(/^\+ (More|Add back)/)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Close all" }).click();
     await expect(page.getByLabel("Total Cholesterol result")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Save 1 result/ })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Open all" }).click();
     await expect(page.getByLabel("Total Cholesterol result")).toHaveValue("250");
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const toast = page.locator(".gf .toast.show");
+    await expect(toast).toBeVisible();
+    const message = await toast.boundingBox();
+    const dock = await page.locator(".lr-dock").boundingBox();
+    expect(message.y + message.height).toBeLessThan(dock.y);
   });
 
   test("a number field keeps every digit typed, blocks a wrong value, and the server refuses words", async ({
@@ -87,8 +98,6 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await loginAs(page, "admin");
     await page.goto("/giniflow/station/lab/processing");
     await page.getByText(PATIENTS.general.name).first().click();
-    const lipid = page.getByRole("button", { name: /^Lipid Profile \d/ });
-    await lipid.click();
     const box = page.getByLabel("Triglycerides result");
     const type = async (text) => {
       await box.fill("");
@@ -113,7 +122,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await type("2000");
     await expect(box).toHaveValue("2000");
     await expect(box.locator("xpath=..")).toContainText("Check this value");
-    await page.getByRole("button", { name: /^Save \d+ result/ }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     const check = page.getByRole("dialog").filter({ hasText: "Is this value correct?" });
     await expect(check).toContainText(PATIENTS.general.name);
     await expect(check).toContainText("2000");
@@ -165,6 +174,6 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await range.fill("");
     await range.pressSequentially("<5");
     await expect(range).toHaveValue("<5");
-    await expect(page.getByRole("button", { name: /Save \d+ result/ })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   });
 });

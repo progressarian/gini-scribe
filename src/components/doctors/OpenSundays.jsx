@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api from "../../services/api";
 import { qk } from "../../queries/keys";
 import { FOLLOW_UP_LOAD_KEY } from "../../queries/hooks/useFollowUpLoad";
@@ -143,7 +144,7 @@ export default function OpenSundays({ doctorId, doctor, onEditSchedule }) {
           {isLoading && (
             <tr>
               <td colSpan="5" className="docmgmt-empty">
-                Loading…
+                <LoadingRows label="Loading Sundays…" type="table" rows={4} />
               </td>
             </tr>
           )}

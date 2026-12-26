@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import FormField from "../../components/ui/FormField";
 import Dropdown from "../../components/ui/Dropdown";
@@ -119,7 +120,7 @@ export default function RequestDialog({ id, onClose }) {
         ) : isError ? (
           <p role="alert">Unable to load this request. Close it and try again.</p>
         ) : (
-          <p>Loading…</p>
+          <LoadingRows label="Loading the request…" type="lines" rows={4} />
         )
       }
       cancelLabel="Close"

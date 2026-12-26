@@ -4,6 +4,7 @@ import {
   useBillingItemAliases,
   useRemoveBillingItemAlias,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import InfoTip from "../ui/InfoTip.jsx";
 import { errorOf } from "./format";
 
@@ -49,7 +50,7 @@ export default function AlsoBilledAs({ item }) {
         </span>
       </h3>
       {aliases.isLoading ? (
-        <p className="flow-muted">Loading…</p>
+        <LoadingRows label="Loading other names…" type="lines" rows={2} />
       ) : rows.length ? (
         <ul className="bill-aliases" aria-label="Also billed as names">
           {rows.map((alias) => (

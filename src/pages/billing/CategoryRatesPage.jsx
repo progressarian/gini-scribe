@@ -7,6 +7,7 @@ import {
   useDeleteBillingCategoryRate,
   useSaveBillingCategoryRate,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import RateHistoryDialog from "../../components/billing/RateHistoryDialog";
 import Pagination from "../../components/ui/Pagination";
@@ -378,7 +379,9 @@ export default function CategoryRatesPage() {
       ) : isError ? (
         <div className="flow-card fset__cardsub">Could not load the rates.</div>
       ) : isLoading || !grid ? (
-        <div className="flow-card fset__cardsub">Loading…</div>
+        <div className="flow-card">
+          <LoadingRows label="Loading the rates…" type="table" rows={8} />
+        </div>
       ) : (
         <div className="flow-card bill-rates bill-stack">
           <div className="fset__cardhead">

@@ -1,4 +1,5 @@
 import { ORDER_RESULTS_AT_SQL } from "./labTimes.js";
+import { PRINT_COPY_COUNT_SQL } from "./labPrintCopyFiles.js";
 import { toLocal10 } from "../../../shared/phone.js";
 import { reportTypeOf } from "../../../shared/reportFiles.js";
 import pool from "../../config/db.js";
@@ -389,6 +390,7 @@ export async function getLabQueue(
             (SELECT COUNT(*)::int FROM documents doc
               WHERE doc.giniflow_lab_order_id = o.id OR doc.giniflow_extra_report_of = o.id)
               AS report_count,
+            ${PRINT_COPY_COUNT_SQL("v.patient_id", "o.id")} AS saved_copy_count,
             ${ORDER_CANCELLABLE_SQL("o", orderStatuses)} AS can_cancel,
             ${ORDER_OUTPUT_SQL("o")} AS has_output,
             ${HELD_ORDER_SQL("o")} AS cancel_held,
@@ -579,6 +581,7 @@ export async function getLabQueue(
       reportUrl: r.report_file_url || null,
       reportDocId: r.report_doc_id || null,
       reportCount: r.report_count,
+      savedCopyCount: r.saved_copy_count,
       visitDate: r.visit_date,
       finished,
       station: FINISHED.includes(r.current_status)
@@ -826,6 +829,7 @@ async function getHealthrayCases(visitDate, q = null, db = pool, room = null) {
                 'labNo', c.patient_case_no,
                 'caseSource', c.case_source,
                 'labRoute', c.lab_route,
+                'savedCopyCount', ${PRINT_COPY_COUNT_SQL("c.pid", "c.case_no")},
                 'reportCount', (SELECT COUNT(*)::int FROM documents d
                                  WHERE d.patient_id = c.pid
                                    AND (d.storage_path = c.pdf_storage_path

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows";
 import DialogTitle from "./DialogTitle";
 import useDialog from "../billing/useDialog";
 import BillDialogLayer from "../billing/BillDialogLayer";
@@ -72,9 +73,7 @@ export default function StockLinkDialog({ itemKey, onClose }) {
               Could not load the links. Close and try again.
             </p>
           ) : isLoading ? (
-            <p className="flow-muted" role="status">
-              Loading…
-            </p>
+            <LoadingRows label="Loading the links…" type="table" rows={4} />
           ) : (
             <>
               <h3 className="phs-dialog__sub">Linked</h3>

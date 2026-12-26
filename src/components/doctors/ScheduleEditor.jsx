@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import queryClient from "../../queries/client";
@@ -591,7 +592,7 @@ export default function ScheduleEditor({
     }
   };
 
-  if (loading && !data) return <p className="docmgmt-empty">Loading…</p>;
+  if (loading && !data) return <LoadingRows label="Loading the schedule…" type="table" rows={7} />;
 
   if (loadFailed)
     return (

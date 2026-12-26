@@ -1,0 +1,149 @@
+export const nameKey = (name) =>
+  String(name || "")
+    .trim()
+    .toLowerCase();
+
+export const fieldKey = (row) =>
+  row.testId ? `id:${row.testId}` : `name:${nameKey(row.testName)}|${nameKey(row.panelName)}`;
+
+export const savedValue = (r) => (r.value != null ? String(r.value) : r.valueText || "");
+
+export const typedValue = (row) =>
+  String(row.value ?? "").trim() || String(row.valueText ?? "").trim();
+
+export const WAITING = { machine: "machine", typed: "typed" };
+
+const sameField = (a, b) =>
+  a.testId && b.testId
+    ? String(a.testId) === String(b.testId)
+    : nameKey(a.testName) === nameKey(b.testName) &&
+      (!a.panelName || !b.panelName || nameKey(a.panelName) === nameKey(b.panelName));
+
+export function valuesInLab({ results = [], lab }) {
+  if (!lab) return results;
+  const waiting = [
+    ...lab.typed.map((row) => ({ ...row, id: `typed:${fieldKey(row)}`, waiting: WAITING.typed })),
+    ...lab.machine.map((result) => ({
+      ...result,
+      id: `machine:${result.id}`,
+      value: result.text,
+      waiting: WAITING.machine,
+      machineResult: result,
+    })),
+  ];
+  const kept = [...results];
+  const replaced = waiting.map((item) => {
+    const at = kept.findIndex((result) => sameField(item, result));
+    if (at < 0) return item;
+    const [old] = kept.splice(at, 1);
+    return { ...item, replaces: old.id, panelName: item.panelName || old.panelName };
+  });
+  return [...kept.filter((result) => !lab.clearedIds.includes(result.id)), ...replaced];
+}
+
+export function matchSaved(rows, results = []) {
+  const byName = new Map();
+  for (const row of rows) {
+    if (row.isGroup) continue;
+    const name = nameKey(row.testName);
+    const fields = byName.get(name) || byName.set(name, new Map()).get(name);
+    const key = fieldKey(row);
+    const panels = fields.get(key) || fields.set(key, new Set()).get(key);
+    panels.add(nameKey(row.panelName));
+  }
+  const matched = new Map();
+  const unmatched = [];
+  const testIds = new Set(rows.filter((row) => row.testId).map(fieldKey));
+  for (const result of results || []) {
+    const byId = result.testId ? `id:${result.testId}` : null;
+    if (byId && testIds.has(byId) && !matched.has(byId)) {
+      matched.set(byId, result);
+      continue;
+    }
+    const fields = byName.get(nameKey(result.testName));
+    const own = [...(fields || [])].find(
+      ([key, panels]) => !matched.has(key) && panels.has(nameKey(result.panelName)),
+    );
+    if (own) matched.set(own[0], result);
+    else unmatched.push(result);
+  }
+  const leftover = unmatched.filter((result) => {
+    const fields = [...(byName.get(nameKey(result.testName)) || [])];
+    const elsewhere = fields.some(([, panels]) => panels.has(nameKey(result.panelName)));
+    const free = elsewhere ? null : fields.find(([key]) => !matched.has(key));
+    if (free) matched.set(free[0], result);
+    return !free;
+  });
+  return { matched, leftover };
+}
+
+export const setField = (rows, target, next) => {
+  const shared = target.testId ? fieldKey(target) : null;
+  return rows.map((row) =>
+    row === target || (shared && !row.isGroup && fieldKey(row) === shared)
+      ? { ...row, ...next }
+      : row,
+  );
+};
+
+export const withTypedTwin = (row, rows) => {
+  const twin = row.testId && rows.find((other) => fieldKey(other) === fieldKey(row));
+  return twin ? { ...row, value: twin.value, valueText: twin.valueText } : row;
+};
+
+export function uniqueFields(rows) {
+  const seen = new Set();
+  return rows.filter((row) => {
+    if (!row.testId) return true;
+    const key = fieldKey(row);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+const withResult = (row, result) => ({ ...row, value: savedValue(result), valueText: "" });
+
+export const fillSaved = (rows, results) => {
+  const { matched, leftover } = matchSaved(rows, results);
+  return {
+    rows: rows.map((row) => {
+      const result = row.isGroup ? null : matched.get(fieldKey(row));
+      return result ? withResult(row, result) : row;
+    }),
+    leftover,
+  };
+};
+
+export const inPlace = (rows) =>
+  [...rows].sort(
+    (a, b) => (a.place ?? Number.MAX_SAFE_INTEGER) - (b.place ?? Number.MAX_SAFE_INTEGER),
+  );
+
+export function mergeArrived({ rows, rest, before, after, toRow }) {
+  const was = matchSaved(rows, before).matched;
+  const { matched, leftover } = matchSaved(rows, after);
+  const merged = rows.map((row) => {
+    const result = row.isGroup ? null : matched.get(fieldKey(row));
+    const previous = row.isGroup ? null : was.get(fieldKey(row));
+    if (!result)
+      return previous?.waiting === WAITING.machine ? { ...row, value: "", valueText: "" } : row;
+    if (result.waiting === WAITING.machine) return withResult(row, result);
+    const old = previous ? savedValue(previous) : "";
+    if (old === savedValue(result)) return row;
+    const typed = typedValue(row);
+    return !typed || typed === old ? withResult(row, result) : row;
+  });
+  const known = new Map((before || []).map((r) => [r.id, savedValue(r)]));
+  const fresh = leftover.filter((r) => known.get(r.id) !== savedValue(r));
+  const optional = matchSaved(rest, fresh);
+  const picked = rest.filter((row) => !row.isGroup && optional.matched.has(fieldKey(row)));
+  return {
+    rows: inPlace([
+      ...merged,
+      ...picked.map((row) => withResult(row, optional.matched.get(fieldKey(row)))),
+      ...optional.leftover.map(toRow),
+    ]),
+    rest: rest.filter((row) => !picked.includes(row)),
+  };
+}

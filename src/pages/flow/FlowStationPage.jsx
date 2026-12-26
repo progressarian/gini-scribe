@@ -3,6 +3,7 @@ import useAuthStore from "../../stores/authStore";
 import { useFlowQueue } from "../../queries/hooks/useFlow";
 import StationQueue, { ROLES } from "../../components/flow/StationQueue";
 import StationSwitcher from "../../components/flow/StationSwitcher";
+import { LoadingCount } from "../../components/giniflow/LoadingRows";
 import { STATION_CAPABILITY, hasCapability, hasOwnConsultQueue } from "../../../shared/permissions";
 import "../../styles/flow.css";
 
@@ -13,7 +14,7 @@ export default function FlowStationPage() {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const myStations = Object.keys(ROLES).filter((k) => hasCapability(role, STATION_CAPABILITY[k]));
   const cfg = ROLES[slug];
-  const { data } = useFlowQueue(cfg?.role); // header counts (shares cache with StationQueue)
+  const { data, isLoading } = useFlowQueue(cfg?.role); // header counts (shares cache with StationQueue)
   const inQueue =
     (data?.ready?.length || 0) +
     (data?.pending?.length || 0) +
@@ -49,7 +50,7 @@ export default function FlowStationPage() {
           <div className="flow-header-right">
             <div className="flow-stat" style={{ padding: "6px 12px", minWidth: 0 }}>
               <div className="flow-stat-val" style={{ fontSize: 20, color: "var(--fsk)" }}>
-                {inQueue}
+                {isLoading ? <LoadingCount /> : inQueue}
               </div>
               <div className="flow-stat-lbl">In my queue</div>
             </div>
@@ -58,7 +59,7 @@ export default function FlowStationPage() {
               style={{ padding: "6px 12px", minWidth: 0, borderColor: "var(--fgn)" }}
             >
               <div className="flow-stat-val f-grn" style={{ fontSize: 20 }}>
-                {data?.done_today ?? 0}
+                {isLoading ? <LoadingCount /> : (data?.done_today ?? 0)}
               </div>
               <div className="flow-stat-lbl">Done today</div>
             </div>

@@ -78,6 +78,8 @@ test.describe.serial("G194 the consultant list uses the lab station layout", () 
     const card = (label) => page.getByRole("link", { name: new RegExp(`P4 ${label} ${tag}`) });
     await gotoReady(page, "/giniflow/station/doctor", () => page.locator(".doc-list"));
     await expect(card("DrDone")).toBeVisible();
+    await expect(tiles).toHaveCount(0);
+    await page.getByRole("button", { name: "Show counts" }).click();
     await expectGroupsOpen(page);
 
     const pipeline = page.locator(".doc-list").getByRole("button", { name: /^In pipeline/ });

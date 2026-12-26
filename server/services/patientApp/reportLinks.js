@@ -141,17 +141,29 @@ export async function notifySyncedReport({ documentId, caseNo }, db = pool) {
   }
 }
 
-const snapshotValues = ({ sections }, testDate) =>
-  sections.flatMap(({ rows }) =>
-    rows.map((row) => ({
-      test_name: row.name,
-      value: row.result,
-      unit: row.unit,
-      flag: row.flag || null,
-      ref_range: row.refRange || null,
-      test_date: testDate,
-    })),
-  );
+const reportRow = (testDate) => (row) => ({
+  test_name: row.name,
+  value: row.result,
+  unit: row.unit,
+  flag: row.flag || null,
+  ref_range: row.refRange || null,
+  test_date: testDate,
+});
+
+const snapshotSections = ({ sections }, testDate) =>
+  sections.map(({ groupName, rows }) => ({
+    name: groupName || null,
+    rows: rows.map(reportRow(testDate)),
+  }));
+
+const storedSections = (values) => {
+  const panels = new Map();
+  for (const { panel_name: panel, result, result_text: text, ...value } of values) {
+    const row = { ...value, value: result ?? text };
+    panels.set(panel || null, [...(panels.get(panel || null) || []), row]);
+  }
+  return [...panels].map(([name, rows]) => ({ name, rows }));
+};
 
 export async function resolveShareLink(token, db = pool) {
   if (!TOKEN_RE.test(String(token || ""))) return null;
@@ -173,7 +185,7 @@ export async function resolveShareLink(token, db = pool) {
       ),
       db.query(`SELECT name FROM patients WHERE id = $1`, [link.patient_id]),
       db.query(
-        `SELECT test_name, result, result_text, unit, flag, ref_range, test_date::text AS test_date
+        `SELECT panel_name, test_name, result, result_text, unit, flag, ref_range, test_date::text AS test_date
          FROM lab_results WHERE document_id = $1 AND patient_id = $2
         ORDER BY panel_name NULLS LAST, test_name`,
         [link.document_id, link.patient_id],
@@ -186,6 +198,7 @@ export async function resolveShareLink(token, db = pool) {
     ]);
   if (!docs.length) return null;
   const snapshot = issued[0]?.snapshot ?? null;
+  const sections = snapshot ? snapshotSections(snapshot, docs[0].doc_date) : storedSections(values);
   return {
     patientId: link.patient_id,
     document: docs[0],
@@ -194,16 +207,11 @@ export async function resolveShareLink(token, db = pool) {
         .trim()
         .split(/\s+/)[0] || null,
     amended: snapshot?.amended === true,
-    values: snapshot
-      ? snapshotValues(snapshot, docs[0].doc_date)
-      : values.map((v) => ({
-          test_name: v.test_name,
-          value: v.result ?? v.result_text,
-          unit: v.unit,
-          flag: v.flag,
-          ref_range: v.ref_range,
-          test_date: v.test_date,
-        })),
+    referrer: snapshot?.patient?.referrer || null,
+    collected: snapshot?.dates?.collected ?? null,
+    reported: snapshot?.dates?.reported ?? null,
+    sections,
+    values: sections.flatMap(({ rows }) => rows),
     expiresAt: link.expires_at,
   };
 }

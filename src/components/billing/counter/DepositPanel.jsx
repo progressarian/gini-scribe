@@ -7,6 +7,7 @@ import {
   useDeposit,
   useReceiveDeposit,
 } from "../../../queries/hooks/useBilling";
+import LoadingRows from "../../giniflow/LoadingRows";
 import { errorOf, fromPaise } from "../format";
 import { when } from "../importText";
 import { needsUpiApp, PAYMENT_MODE_LABEL, TAKE_MODE_LABEL, takenModeText } from "./lineText";
@@ -298,7 +299,7 @@ export default function DepositPanel({ patientId, patientName, patientFileNo, op
           <div className="bc-deposit__history">
             <div className="bc-field__lbl">History</div>
             {isLoading ? (
-              <div className="bc-hint">Loading…</div>
+              <LoadingRows label="Loading the deposit history…" type="table" rows={3} />
             ) : !entries.length ? (
               <div className="bc-hint">No deposit has been taken for this patient yet.</div>
             ) : (

@@ -130,24 +130,9 @@
   color: #1e293b;
 }
 
-.patient__loading {
-  text-align: center;
-  padding: 30px;
-}
-
 .patient__loading-icon {
   font-size: 24px;
   animation: companion-pulse 1s infinite;
-}
-
-.patient__loading-spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid #e2e8f0;
-  border-top-color: #2563eb;
-  border-radius: 50%;
-  margin: 0 auto;
-  animation: spin 0.7s linear infinite;
 }
 
 .patient__body {

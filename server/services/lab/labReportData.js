@@ -34,7 +34,7 @@ const flagLetter = (row) => {
 };
 
 const RESULT_ROWS = (column) => `
-  SELECT test_name, panel_name, result, result_text, unit, ref_range, flag, created_at
+  SELECT id, test_name, panel_name, result, result_text, unit, ref_range, flag, created_at
     FROM lab_results
    WHERE ${column} = $1
      AND (result IS NOT NULL OR NULLIF(btrim(result_text), '') IS NOT NULL)
@@ -46,6 +46,7 @@ function sectionsFrom(rows) {
     const key = (r.panel_name || "").trim();
     if (!byPanel.has(key)) byPanel.set(key, []);
     byPanel.get(key).push({
+      id: r.id,
       name: r.test_name,
       result: resultText(r),
       unit: r.unit || "",
@@ -56,8 +57,17 @@ function sectionsFrom(rows) {
   return [...byPanel.entries()].map(([groupName, list]) => ({ groupName, rows: list }));
 }
 
+const withoutIds = (sections) =>
+  sections.map(({ groupName, rows }) => ({
+    groupName,
+    rows: rows.map(({ id: _id, ...row }) => row),
+  }));
+
 const fingerprintOf = (sections) =>
-  crypto.createHash("sha256").update(JSON.stringify(sections)).digest("hex");
+  crypto
+    .createHash("sha256")
+    .update(JSON.stringify(withoutIds(sections)))
+    .digest("hex");
 
 const latest = (rows) =>
   rows.reduce((max, r) => (!max || r.created_at > max ? r.created_at : max), null);

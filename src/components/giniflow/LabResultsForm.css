@@ -225,3 +225,14 @@
   outline: 2px solid var(--gini);
   outline-offset: -2px;
 }
+
+.gf .lr-wait {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--amb);
+  border-radius: 999px;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+}

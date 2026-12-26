@@ -4,6 +4,7 @@ import {
   useDeleteBillingPaymentRule,
   useSetBillingPaymentRuleActive,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import PaymentRuleForm from "./PaymentRuleForm";
 import InfoTip from "../ui/InfoTip.jsx";
@@ -191,7 +192,7 @@ export default function PaymentRules({ category, parent }) {
         <span className="fset__count">{own.length}</span>
       </div>
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the payment rules…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">Could not load the payment rules.</div>
       ) : (

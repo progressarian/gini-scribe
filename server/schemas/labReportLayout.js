@@ -59,4 +59,5 @@ export const labReportIssueSchema = z.object({
 
 export const labReportQrStopSchema = z.object({
   reason: z.string().trim().min(3, "Say why the QR is being stopped").max(300),
+  renew: z.boolean().default(false),
 });

@@ -451,13 +451,6 @@
   background: #f1f5f9;
 }
 
-.patient-dialog__loading {
-  margin: 0;
-  padding: 32px 0;
-  text-align: center;
-  color: var(--pd-muted);
-}
-
 .patient-dialog .refsrc__input:focus {
   border-color: var(--pd-accent);
 }

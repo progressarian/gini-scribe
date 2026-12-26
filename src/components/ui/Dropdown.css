@@ -174,3 +174,26 @@
 .doc-dd__group .doc-dd__item {
   padding-left: 24px;
 }
+
+.doc-dd-soft {
+  --dd-accent: var(--gini);
+}
+
+.doc-dd-soft .doc-dd__list {
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.doc-dd-soft .doc-dd__item {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+}
+
+.doc-dd-soft .doc-dd__item--active,
+.doc-dd-soft .doc-dd__item--active:hover,
+.doc-dd-soft .doc-dd__item--active:focus-visible {
+  background: var(--gini-l);
+  color: var(--gini-d);
+}

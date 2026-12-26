@@ -1,4 +1,5 @@
 import { MessageCircleQuestionMark, X } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -127,7 +128,7 @@ export default function ComplaintsSection({
         </span>
       </div>
 
-      {isLoading && <div className="cn-empty">Loading complaints…</div>}
+      {isLoading && <LoadingRows label="Loading complaints…" type="lines" rows={3} />}
       {isError && <div className="cn-empty">Complaints could not be loaded.</div>}
 
       {!isLoading && !isError && (

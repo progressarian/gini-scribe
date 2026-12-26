@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
+import LoadingRows, { LoadingCount } from "../../components/giniflow/LoadingRows";
 import useAuthStore from "../../stores/authStore";
 import usePatientStore from "../../stores/patientStore";
 import { toast } from "../../stores/uiStore";
@@ -475,11 +476,13 @@ export default function FlowMyPatientsPage() {
               <div className="q-sec-head">
                 <span className="flow-sec-title" style={{ margin: 0 }}>
                   My queue
-                  <span className="q-count">{mine.length}</span>
+                  <span className="q-count">{isLoading ? <LoadingCount /> : mine.length}</span>
                 </span>
               </div>
               {isLoading ? (
-                <div className="flow-card flow-empty">Loading…</div>
+                <div className="flow-card">
+                  <LoadingRows label="Loading your patients…" type="list" rows={5} />
+                </div>
               ) : mine.length === 0 ? (
                 <div className="flow-card flow-empty">
                   No patients assigned to you in the building right now.

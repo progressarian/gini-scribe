@@ -1,3 +1,4 @@
+import LoadingRows from "../../giniflow/LoadingRows";
 import { useDuesToday } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import { dueAgeText } from "./lineText";
@@ -16,7 +17,7 @@ export default function DuesList({ onTakePayment }) {
           today
         </p>
       )}
-      {isLoading && <div className="empty-note">Loading…</div>}
+      {isLoading && <LoadingRows label="Loading the dues…" type="list" rows={4} />}
       {error && <div className="bc-err">{errorOf(error, "The dues could not be read")}</div>}
       {!isLoading && !error && !rows.length && (
         <div className="empty-note">Nothing is left to collect from today&apos;s bills.</div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -254,7 +255,7 @@ export default function BookingAvailability({ doctorId, doctor, refresh, onChang
       )}
 
       {loading ? (
-        <p className="docmgmt-empty">Loading…</p>
+        <LoadingRows label="Loading the day…" type="table" rows={5} />
       ) : slots.length === 0 ? (
         <p className="docmgmt-empty">Could not load the day.</p>
       ) : dayOff ? (

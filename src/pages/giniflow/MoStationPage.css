@@ -148,12 +148,8 @@
   border-radius: var(--r-lg);
   background: var(--white);
 }
-.gf.mo-room .mo-detail > .lab-empty,
-.mo-loading {
+.gf.mo-room .mo-detail > .lab-empty {
   margin: auto 0;
-}
-.mo-loading {
-  padding: 20px;
 }
 .gf.mo-room .sd-header {
   padding: 12px 16px;

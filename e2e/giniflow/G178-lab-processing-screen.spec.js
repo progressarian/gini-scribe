@@ -273,7 +273,7 @@ test.describe.serial("G178 the lab processing screen", () => {
     await expect(pane.locator(".dp-head")).toContainText(`Lab no. ${labNo}`);
     await expect(pane.locator(".dp-sec-title").first()).toContainText("Upload report");
     await expect(pane.getByRole("button", { name: /Tap or drop/ })).toBeInViewport();
-    await expect(pane.getByText("Enter results — values the doctor can trend")).toBeVisible();
+    await expect(pane.getByText("Enter results", { exact: true })).toBeVisible();
     await shot(page, "pane-upload");
   });
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { useAnalyzerCoverage } from "../../queries/hooks/useLabAnalyzers";
 import InfoTip from "../ui/InfoTip.jsx";
 import { plural } from "./display";
@@ -24,7 +25,7 @@ export default function CoverageCard() {
         </button>
       </div>
       {!open ? null : isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the coverage list…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">
           Could not load the list.{" "}

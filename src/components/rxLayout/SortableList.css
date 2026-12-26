@@ -28,10 +28,12 @@
 }
 .sortl__row.is-lifted {
   z-index: 2;
-  box-shadow: 0 0 0 2px var(--ftl, #009e8c);
+  box-shadow: 0 0 0 2px var(--gini);
   transition: none;
 }
 .sortl__grip {
+  display: grid;
+  place-items: center;
   flex: 0 0 auto;
   padding: 8px 4px;
   font-size: 15px;
@@ -41,7 +43,7 @@
 }
 .sortl__row:hover .sortl__grip,
 .sortl__row.is-held .sortl__grip {
-  color: var(--ftl, #009e8c);
+  color: var(--gini);
 }
 .sortl__content {
   display: flex;
@@ -55,7 +57,10 @@
   color: #0e2240;
 }
 .sortl__move {
+  display: grid;
+  place-items: center;
   flex: 0 0 auto;
+  padding: 0;
   width: 32px;
   height: 32px;
   font: inherit;
@@ -67,8 +72,8 @@
   cursor: pointer;
 }
 .sortl__move:hover:not(:disabled) {
-  background: var(--ftll, #e6f6f4);
-  color: var(--ftl, #009e8c);
+  background: var(--gini-l);
+  color: var(--gini);
 }
 .sortl__move:disabled {
   color: #c4cdd8;
@@ -76,7 +81,7 @@
 }
 .sortl__move:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftl, #009e8c) 35%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 35%, transparent);
 }
 body.is-sorting-rows,
 body.is-sorting-rows * {

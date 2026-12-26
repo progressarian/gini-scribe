@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
 import StationBar from "../../components/giniflow/StationBar";
+import StationTilesToggle from "../../components/giniflow/StationTilesToggle";
 import StationNotice from "../../components/giniflow/StationNotice";
 import StationDateFilter, {
   StationPastDayBanner,
@@ -60,8 +61,14 @@ export default function DoctorStationPage() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [toast, setToast] = useState("");
+  const [tilesShown, setTilesShown] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const toastTimer = useRef(null);
+
+  const toggleTiles = () => {
+    if (tilesShown) setFilter("all");
+    setTilesShown(!tilesShown);
+  };
 
   const toggleGroup = (key) =>
     setCollapsed((prev) => {
@@ -214,6 +221,7 @@ export default function DoctorStationPage() {
           </>
         }
       >
+        <StationTilesToggle open={tilesShown} onToggle={toggleTiles} controls="doctor-tiles" />
         {canOpenBoard && (
           <Link
             className="station-bar-btn"
@@ -230,15 +238,17 @@ export default function DoctorStationPage() {
       </StationBar>
 
       <StationPastDayBanner date={date} onToday={() => setDate("")} />
-      <div className={`lab-queue doc-tiles${activeId ? " is-detail" : ""}`}>
-        <DoctorStatTiles
-          ready={!!data}
-          loading={isLoading}
-          counts={data?.counts || {}}
-          filter={filter}
-          onFilter={setFilter}
-        />
-      </div>
+      {tilesShown && (
+        <div id="doctor-tiles" className={`lab-queue doc-tiles${activeId ? " is-detail" : ""}`}>
+          <DoctorStatTiles
+            ready={!!data}
+            loading={isLoading}
+            counts={data?.counts || {}}
+            filter={filter}
+            onFilter={setFilter}
+          />
+        </div>
+      )}
 
       <div
         className={`station-layout ld-layout${activeId ? " is-detail" : ""}`}

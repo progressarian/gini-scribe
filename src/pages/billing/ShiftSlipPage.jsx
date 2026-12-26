@@ -2,13 +2,20 @@ import { Link, useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { useShiftHandover } from "../../queries/hooks/useStaffDashboard";
 import { errorOf } from "../../components/billing/format";
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import HandoverSlip from "../../components/billing/staff/HandoverSlip";
 import "./shiftSlip.css";
 
 export default function ShiftSlipPage() {
   const { id } = useParams();
   const { data, isLoading, isError, error } = useShiftHandover(id);
-  if (isLoading) return <main className="slip slip--status">Loading the handover…</main>;
+  if (isLoading) {
+    return (
+      <main className="slip">
+        <LoadingRows label="Loading the handover…" type="table" rows={8} />
+      </main>
+    );
+  }
   if (isError) {
     return (
       <main className="slip slip--status" role="alert">

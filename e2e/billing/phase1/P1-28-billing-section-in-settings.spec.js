@@ -243,7 +243,7 @@ test.describe("P1-28 billing section in settings — screens", () => {
       },
     );
     await picker.selectOption(OTHER_CATEGORY.code);
-    await expect(page.getByText("Loading…")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Loading the rates…" })).toBeVisible();
     await expect(gridOf(page, CATEGORY)).toHaveCount(0);
     release();
     await expect(gridOf(page, OTHER_CATEGORY)).toBeVisible();

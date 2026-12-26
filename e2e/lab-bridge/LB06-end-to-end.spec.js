@@ -1,5 +1,6 @@
 import { test, expect, request } from "@playwright/test";
 import { apiAs, loginAs } from "../helpers/auth.mjs";
+import { approveTyped } from "../helpers/labResults.mjs";
 import { one, query } from "../helpers/db.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 import { API_URL } from "../setup/testEnv.mjs";
@@ -414,10 +415,9 @@ test.describe
   });
 
   test("5. the order is complete only once the test with no analyzer code is typed in by hand", async () => {
-    const typed = await call("lab_admin", "post", `/api/giniflow/lab/${ids.order}/results`, {
-      rows: [{ testId: ids.tests["LB06 Vitamin D"], testName: "LB06 Vitamin D", value: 32 }],
-    });
-    expect(typed.status, JSON.stringify(typed.body)).toBe(200);
+    await approveTyped(ids.order, [
+      { testId: ids.tests["LB06 Vitamin D"], testName: "LB06 Vitamin D", value: 32 },
+    ]);
     const order = await one(`SELECT sample_status FROM giniflow_lab_orders WHERE id = $1`, [
       ids.order,
     ]);

@@ -1,6 +1,7 @@
 import "../loadEnv.js";
 import express from "express";
 import router from "../routes/home-stats.js";
+import { getArrivals } from "../services/giniflow/receptionStation.js";
 import pool from "../config/db.js";
 
 const date = process.argv[2] || new Date().toISOString().split("T")[0];
@@ -25,12 +26,11 @@ const get = async (session) => {
 };
 
 try {
-  const { rows } = await pool.query(
-    `SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE status='completed')::int seen
-       FROM appointments WHERE appointment_date = $1`,
-    [date],
-  );
-  const truth = rows[0];
+  const { counts } = await getArrivals(date);
+  const truth = {
+    total: counts.expected + counts.onFloor + counts.notComing,
+    done: counts.onFloorLeft,
+  };
 
   const admin = await get({ doctor_id: 1, doctor_name: "Dr. Anil Bhansali", role: "admin" });
   console.log(`date ${date}`);
@@ -38,17 +38,17 @@ try {
   if (admin.scope !== "all") throw new Error(`admin scope ${admin.scope}, want all`);
   if (admin.stats.total !== truth.total)
     throw new Error(`total ${admin.stats.total} != ${truth.total}`);
-  if (admin.stats.seen !== truth.seen) throw new Error(`seen ${admin.stats.seen} != ${truth.seen}`);
+  if (admin.stats.done !== truth.done) throw new Error(`done ${admin.stats.done} != ${truth.done}`);
 
   const s = admin.stats;
-  const summed = s.seen + s.waiting + s.upcoming + s.no_show + s.cancelled;
+  const summed = s.done + s.onFloor + s.expected + s.notComing;
   if (summed !== s.total) throw new Error(`buckets ${summed} != total ${s.total}`);
 
   const doc = await pool.query(
     `SELECT d.id, d.name, d.short_name FROM doctors d
       WHERE d.role='consultant' AND EXISTS (
-        SELECT 1 FROM appointments a
-         WHERE a.appointment_date=$1 AND (a.doctor_id=d.id OR a.doctor_name ILIKE d.name)
+        SELECT 1 FROM giniflow_visits v
+         WHERE v.visit_date=$1 AND v.assigned_doctor_id=d.id AND v.merged_into_visit_id IS NULL
       ) LIMIT 1`,
     [date],
   );

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import LoadingRows from "../../giniflow/LoadingRows";
 import MasterFormDialog from "../../pharmacy/MasterFormDialog";
 import BillPayments, { paymentProblems, paymentsForApi } from "../../pharmacy/BillPayments";
 import Pagination from "../../ui/Pagination";
@@ -144,9 +145,7 @@ export default function PharmacyBillsPanel() {
           </button>
         </div>
       ) : query.isLoading ? (
-        <p className="phs-empty" role="status">
-          Loading pharmacy bills…
-        </p>
+        <LoadingRows label="Loading pharmacy bills…" type="table" rows={4} />
       ) : !rows.length ? (
         <p className="phs-empty">
           {q ? "No pharmacy bills match the search." : "No pharmacy bills are waiting for payment."}

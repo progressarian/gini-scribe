@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { catalogRowsFor } from "./labCatalog.js";
 import { resultsForTest } from "./labResultRules.js";
+import { keepDraftRows } from "./labDraftStore.js";
 import { sideOfTest } from "../../../shared/labRoute.js";
 
 const REJECTED_REASON = "Test cancelled";
@@ -130,10 +131,27 @@ async function archive(client, target, found, input) {
   return { any: true, resultIds, documentIds };
 }
 
+const draftRowsStaying = (client, going, staying) => async (rows) => {
+  const listed = rows.map((row, index) => ({
+    id: index,
+    test_name: row.testName,
+    canonical_name: null,
+    panel_name: row.panelName,
+  }));
+  const dropped = new Set(
+    (await valuesOnlyOf(client, listed, going, staying)).map((row) => row.id),
+  );
+  return rows.filter((_, index) => !dropped.has(index));
+};
+
+const dropCancelledDrafts = (client, target, going, staying) =>
+  keepDraftRows(client, target, staying.length ? draftRowsStaying(client, going, staying) : null);
+
 const pendingOnly = (rows) => rows.filter((row) => row.status !== "superseded");
 
 export async function archiveOrderOutputs(client, { visit, order, going, staying, input }) {
   const whole = !staying.length;
+  await dropCancelledDrafts(client, { orderId: order.id }, going, staying);
   const { rows: reports } = await client.query(
     `SELECT d.id, d.lab_side, d.giniflow_lab_order_id, to_jsonb(d) AS copy FROM documents d
       WHERE d.giniflow_lab_order_id = $1 OR d.giniflow_extra_report_of = $1
@@ -202,6 +220,7 @@ export async function archiveCaseOutputs(client, { visitId, patientId, caseNo, g
   if (!found) return NOTHING_HIDDEN;
   const staying = (found.test_names || []).filter((name) => !going.includes(name));
   const whole = !staying.length;
+  await dropCancelledDrafts(client, { caseNo }, going, staying);
   const { rows: reports } = await client.query(
     `SELECT d.id, to_jsonb(d) AS copy FROM documents d
       WHERE d.patient_id = $1 AND (d.storage_path = $2 OR d.notes = 'lab_case:' || $3::text)

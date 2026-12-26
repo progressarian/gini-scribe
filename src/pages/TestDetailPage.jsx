@@ -1,6 +1,7 @@
 import { Fragment, useId, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
+import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import useAuthStore from "../stores/authStore";
 import InfoTip from "../components/ui/InfoTip.jsx";
 import { CAPABILITIES, hasAnyCapability, hasCapability } from "../../shared/permissions.js";
@@ -434,7 +435,7 @@ function DetailsTab({ test, canSeeBilling }) {
 
 function HistoryTab({ catalogId }) {
   const history = useLabCatalogHistory(catalogId);
-  if (history.isLoading) return <div className="tcat__empty">Loading the history…</div>;
+  if (history.isLoading) return <LoadingRows label="Loading the history…" type="table" rows={4} />;
   if (history.isError) {
     return (
       <div className="tcat__empty" role="alert">
@@ -497,7 +498,7 @@ export default function TestDetailPage() {
       <div className="flow-root fset bill-ui tcat">
         <div className="flow-card bill-stack">
           {back}
-          <div className="tcat__empty">Loading the test…</div>
+          <LoadingRows label="Loading the test…" type="lines" rows={8} />
         </div>
       </div>
     );

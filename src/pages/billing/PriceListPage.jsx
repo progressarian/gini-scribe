@@ -5,6 +5,7 @@ import {
   useRenewBillingPriceList,
   useSaveBillingPriceList,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import Pagination from "../../components/ui/Pagination";
 import ConfirmModal from "../../components/ui/ConfirmModal";
@@ -391,8 +392,8 @@ export default function PriceListPage() {
           </button>
         </div>
       ) : list.isLoading || !data ? (
-        <div className="flow-card fset__cardsub" role="status">
-          Loading the price list…
+        <div className="flow-card">
+          <LoadingRows label="Loading the price list…" type="table" rows={10} />
         </div>
       ) : (
         <div className="flow-card bill-rates bill-pl__main">

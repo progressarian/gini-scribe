@@ -566,12 +566,6 @@ a.dimp__btn {
   color: #991b1b;
   font-size: 13px;
 }
-.rep__loading {
-  padding: 40px 0;
-  text-align: center;
-  color: #64748b;
-}
-
 .rep__stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

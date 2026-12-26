@@ -29,7 +29,7 @@ import { assertNotHeld } from "./cancelHold.js";
 import { ORDER_RESULT_DATE_SQL } from "./testsHold.js";
 import { NOTE_LAB_SOURCES } from "../lab/labSources.js";
 import {
-  canonicalOf,
+  canonicalPicker,
   everyValueIn,
   flattenName,
   isMeasured,
@@ -372,15 +372,15 @@ async function applyCatalog(entries, patientId, db, onDate = null) {
     .filter(Boolean);
 }
 
-async function clearEntries(db, column, link, names) {
+async function clearEntries(db, column, link, names, ids = []) {
   const list = [...new Set((names || []).map((n) => trimmed(n, 120)).filter(Boolean))];
-  if (!list.length) return 0;
+  if (!list.length && !ids.length) return 0;
   const { rowCount } = await db.query(
     `DELETE FROM lab_results
       WHERE ${column === "lab_case_no" ? "lab_case_no" : "lab_order_id"} = $1
         AND source = $2
-        AND lower(test_name) = ANY($3::text[])`,
-    [link, SOURCE, list.map((n) => n.toLowerCase())],
+        AND (lower(test_name) = ANY($3::text[]) OR id = ANY($4::int[]))`,
+    [link, SOURCE, list.map((n) => n.toLowerCase()), ids],
   );
   return rowCount;
 }
@@ -392,8 +392,15 @@ async function writeEntries(db, ctx, entries, column) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    const { rows: saved } = await client.query(
+      `SELECT test_name, canonical_name, panel_name FROM lab_results
+        WHERE ${column} = $1 AND patient_id = $2 AND test_date::date = $3::date
+        ORDER BY id`,
+      [link, ctx.patient_id, ctx.visit_date],
+    );
+    const pickCanonical = canonicalPicker(saved, entries);
     for (const e of entries) {
-      const canonical = canonicalOf(e.testName, e.unit);
+      const canonical = pickCanonical(e);
       const flag =
         e.flag !== undefined ? e.flag : e.value === null ? null : flagForRange(e.value, e.refRange);
 
@@ -656,11 +663,11 @@ export async function finishCaseWithoutRest(
 
 export async function saveResults(
   orderId,
-  { rows = [], cleared = [], actorId = null, panelName = null, complete = true },
+  { rows = [], cleared = [], clearedIds = [], actorId = null, panelName = null, complete = true },
   db = pool,
 ) {
   const entries = normalise(rows, panelName);
-  if (!entries.length && !cleared.length) {
+  if (!entries.length && !cleared.length && !clearedIds.length) {
     throw bad("Nothing to save — every row needs a test and a value");
   }
 
@@ -668,7 +675,8 @@ export async function saveResults(
   await assertNotHeld(db, { orderId });
   assertResultsAllowed(order);
 
-  const removed = await clearEntries(db, "lab_order_id", orderId, cleared);
+  const checked = await applyCatalog(entries, order.patient_id, db, order.visit_date);
+  const removed = await clearEntries(db, "lab_order_id", orderId, cleared, clearedIds);
   if (!entries.length) {
     if (removed) {
       await syncBiomarkers(order.patient_id, order.appointment_id);
@@ -685,7 +693,7 @@ export async function saveResults(
   const { written, skipped } = await writeEntries(
     db,
     { ...order, id: orderId },
-    await applyCatalog(entries, order.patient_id, db, order.visit_date),
+    checked,
     "lab_order_id",
   );
   const waitingFor = complete ? await orderTestsWithoutResults(orderId, db, skipped) : [];
@@ -705,16 +713,25 @@ export async function saveResults(
 
 export async function saveCaseResults(
   caseNo,
-  { rows = [], cleared = [], actorId = null, actorRole = "lab", panelName = null, complete = true },
+  {
+    rows = [],
+    cleared = [],
+    clearedIds = [],
+    actorId = null,
+    actorRole = "lab",
+    panelName = null,
+    complete = true,
+  },
   db = pool,
 ) {
   const entries = normalise(rows, panelName);
-  if (!entries.length && !cleared.length) {
+  if (!entries.length && !cleared.length && !clearedIds.length) {
     throw bad("Nothing to save — every row needs a test and a value");
   }
 
   const c = await caseContext(caseNo, db);
-  const removed = await clearEntries(db, "lab_case_no", caseNo, cleared);
+  const checked = await applyCatalog(entries, c.patient_id, db, c.visit_date);
+  const removed = await clearEntries(db, "lab_case_no", caseNo, cleared, clearedIds);
   if (!entries.length) {
     if (removed) {
       await syncBiomarkers(c.patient_id, c.appointment_id);
@@ -730,12 +747,7 @@ export async function saveCaseResults(
       results: await getCaseResults(caseNo, db),
     };
   }
-  const { written, skipped } = await writeEntries(
-    db,
-    c,
-    await applyCatalog(entries, c.patient_id, db, c.visit_date),
-    "lab_case_no",
-  );
+  const { written, skipped } = await writeEntries(db, c, checked, "lab_case_no");
 
   const waitingFor = complete
     ? waitingTests(await suggestedCaseRows(caseNo, db), [
@@ -776,4 +788,11 @@ export async function orderPatientValues(orderId, db = pool) {
 export async function casePatientValues(caseNo, db = pool) {
   const c = await caseContext(caseNo, db);
   return patientValues(c.patient_id, c.visit_date, db);
+}
+
+export async function checkedEntries({ orderId, caseNo }, rows, db = pool) {
+  const context = caseNo ? await caseContext(caseNo, db) : await orderContext(orderId, db);
+  await assertNotHeld(db, caseNo ? { caseNo } : { orderId });
+  if (!caseNo) assertResultsAllowed(context);
+  return applyCatalog(normalise(rows, null), context.patient_id, db, context.visit_date);
 }

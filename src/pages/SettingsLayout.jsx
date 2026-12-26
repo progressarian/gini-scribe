@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import useAuthStore from "../stores/authStore";
 import { PAGE_CAPABILITIES } from "../config/routes";
 import { hasAnyCapability } from "../../shared/permissions";
+import { PageChromeContext } from "../components/header/pageChrome";
 import "./SettingsLayout.css";
 
 // One place for the clinic's settings instead of a page per setting. The tabs
@@ -116,7 +117,9 @@ export default function SettingsLayout() {
       </nav>
 
       <div className="set__panel">
-        <Outlet />
+        <PageChromeContext.Provider value={null}>
+          <Outlet />
+        </PageChromeContext.Provider>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ export default function TokenQueuePage() {
       <StationBar
         icon={<Ico as={Ticket} size={16} />}
         title="Tokens"
+        sub="The Chief Endocrinologist column and station follow this order"
         live={live}
         showStations={false}
       >
@@ -22,13 +23,6 @@ export default function TokenQueuePage() {
         </Link>
       </StationBar>
       <main className="tq-page">
-        <header>
-          <h1 className="tq-page__title">Chief Endocrinologist tokens</h1>
-          <p className="tq-page__sub">
-            Give each patient a token number. The Chief Endocrinologist column and station follow
-            this order.
-          </p>
-        </header>
         <TokenQueue />
       </main>
     </div>

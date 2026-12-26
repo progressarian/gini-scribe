@@ -163,6 +163,60 @@
   color: var(--dm-primary-ink);
 }
 
+.dcr .fpop__body {
+  padding: 14px 12px;
+}
+
+.dcr .fpop__grid {
+  gap: 14px;
+}
+
+.dcr .fpop__fld {
+  gap: 6px;
+}
+
+.dcr .fpop__fld > span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #475569;
+}
+
+.dcr .fpop__fld .doc-dd__btn {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  color: #1e293b;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.dcr .fpop__fld .doc-dd__btn:hover {
+  border-color: #cbd5e1;
+}
+
+.dcr .fpop__fld .doc-dd__btn:focus-visible,
+.dcr .fpop__fld .doc-dd__btn[aria-expanded="true"] {
+  border-color: var(--gini);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 15%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dcr .fpop__fld .doc-dd__btn {
+    transition: none;
+  }
+}
+
+.dcr .fpop__foot {
+  --dd-accent: var(--dm-primary);
+}
+
 .dcr .fpop__badge,
 .dcr .fpop__apply {
   background: var(--dm-primary);

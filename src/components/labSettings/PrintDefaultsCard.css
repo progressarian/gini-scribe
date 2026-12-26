@@ -1,0 +1,7 @@
+.lab-print-defaults {
+  display: grid;
+  gap: 16px;
+  max-width: 520px;
+  margin: 16px 0;
+  font-size: 13px;
+}

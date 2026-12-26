@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import Dropdown from "../ui/Dropdown.jsx";
 import InfoTip from "../ui/InfoTip";
@@ -156,7 +157,7 @@ export default function SeriesCard({
         </div>
       ) : null}
       {isLoading ? (
-        <div className="fset__cardsub">Loading…</div>
+        <LoadingRows label="Loading the number series…" type="table" rows={4} />
       ) : isError ? (
         <div className="fset__cardsub">Could not load the number series.</div>
       ) : (

@@ -13,6 +13,7 @@ import {
   Undo2,
   Wallet,
 } from "lucide-react";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import ReturnDialog from "../../components/pharmacy/ReturnDialog";
 import { AskCreditDialog, CollectDueDialog } from "../../components/pharmacy/CreditDialogs";
 import useAuthStore from "../../stores/authStore";
@@ -578,11 +579,7 @@ function PrescriptionPanel({ billId, busy, onAdd }) {
   const query = useBillPrescription(billId);
   const items = query.data?.items ?? [];
   if (query.isLoading) {
-    return (
-      <p className="phs-meta" role="status">
-        Loading today's prescription…
-      </p>
-    );
+    return <LoadingRows label="Loading today's prescription…" type="table" rows={3} />;
   }
   if (query.isError) {
     return (
@@ -969,11 +966,7 @@ function DraftBill({ bill, renderPrescription, onDiscarded }) {
             {notice}
           </p>
         ) : null}
-        {loadingMedicine ? (
-          <p className="phs-meta" role="status">
-            Loading batches…
-          </p>
-        ) : null}
+        {loadingMedicine ? <LoadingRows label="Loading batches…" type="lines" rows={2} /> : null}
         {save.isPending ? (
           <p className="phs-meta" role="status">
             Updating the bill…

@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import api from "../../services/api.js";
 import ConfirmModal from "../../components/ui/ConfirmModal.jsx";
 import { errorText } from "../../components/crm/import/importText.js";
@@ -241,7 +242,7 @@ export default function DoctorFormPage() {
   if (!options) {
     return (
       <div className="rep dfm">
-        <div className="rep__loading">Loading…</div>
+        <LoadingRows label="Loading the form…" type="lines" rows={8} />
       </div>
     );
   }

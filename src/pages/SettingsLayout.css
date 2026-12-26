@@ -110,8 +110,7 @@ body:has(.set) .fpop__btn--on {
   border-color: var(--gini);
   color: var(--gini-d);
 }
-body:has(.set) .fpop__badge,
-body:has(.set) .fpop__apply {
+body:has(.set) .fpop__badge {
   background: var(--gini);
 }
 @media (prefers-reduced-motion: reduce) {

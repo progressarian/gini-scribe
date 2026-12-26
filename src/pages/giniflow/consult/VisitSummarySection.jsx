@@ -1,4 +1,5 @@
 import { ScrollText } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect } from "react";
 import { useGenerateVisitSummary, useVisitSummary } from "../../../queries/hooks/useRxParameters";
@@ -42,7 +43,7 @@ export default function VisitSummarySection({
         </div>
       </div>
       {isLoading ? (
-        <p className="cn-empty">Loading…</p>
+        <LoadingRows label="Loading the visit summary…" type="lines" rows={4} />
       ) : isError ? (
         <p className="cn-empty" role="alert">
           Couldn&apos;t load the visit summary.{" "}

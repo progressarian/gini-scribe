@@ -263,7 +263,7 @@ test.describe.serial("P1-29 services page — screen", () => {
       .getByRole("button", { name: new RegExp(`^${S2.name}`) })
       .click();
     const items = page.getByRole("region", { name: "Items" });
-    await expect(items.getByText("Loading…")).toBeVisible();
+    await expect(items.getByRole("status").filter({ hasText: "Loading items…" })).toBeVisible();
     await expect(page.getByRole("table", { name: "Items" })).toHaveCount(0);
     release();
     await expect(items.getByText("No items here yet.")).toBeVisible();

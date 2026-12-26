@@ -30,3 +30,22 @@ export const useLabReportPreview = (layoutKey, enabled) =>
     placeholderData: keepPreviousData,
     enabled,
   });
+
+const PRINT_DEFAULTS_KEY = ["lab-print-defaults"];
+
+export const usePrintDefaults = () =>
+  useQuery({
+    queryKey: PRINT_DEFAULTS_KEY,
+    queryFn: async () => (await api.get(`${BASE}/print-defaults`)).data,
+  });
+
+export function useSavePrintDefaults() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (settings) => (await api.put(`${BASE}/print-defaults`, settings)).data,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(PRINT_DEFAULTS_KEY, saved);
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
+    },
+  });
+}

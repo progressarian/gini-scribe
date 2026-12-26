@@ -1,0 +1,44 @@
+.machine-order .sortl {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin: 16px 0 0;
+  border: 0;
+}
+.machine-order .sortl__row {
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-line);
+  box-shadow: none;
+}
+.machine-order .sortl__row:hover {
+  border-color: var(--gini-b);
+}
+.machine-order .sortl__row.is-lifted {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px var(--gini),
+    0 8px 20px rgba(15, 23, 42, 0.14);
+}
+.machine-order .sortl__content {
+  flex-wrap: nowrap;
+  gap: 12px;
+  font-size: 14px;
+}
+.machine-order__no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gini-d);
+  background: var(--gini-l);
+}
+.machine-order__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

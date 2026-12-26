@@ -167,23 +167,23 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
     }
   });
 
-  test("2. the top menu shows the item with the number waiting, only to approvers", async ({
+  test("2. the sidebar shows the item with the number waiting, only to approvers", async ({
     page,
   }) => {
     const inDb = await pendingInDb();
     await loginAs(page, "admin");
     await gotoReady(page, "/settings/billing", () => menuItem(page));
-    await expect(menuItem(page)).toHaveText(`📥 Desk requests${inDb.desk + inDb.tests}`);
+    await expect(menuItem(page)).toHaveText(`Desk requests${inDb.desk + inDb.tests}`);
     await expect(menuItem(page)).toHaveAccessibleName(
-      `📥 Desk requests ${inDb.desk + inDb.tests} waiting for you`,
+      `Desk requests ${inDb.desk + inDb.tests} waiting for you`,
     );
-    const items = await page.locator(".tabs a").allTextContents();
-    const at = items.findIndex((t) => t.startsWith("📥 Desk requests"));
-    expect(items[at + 1]).toMatch(/^🕐 Gini Flow/);
+    const items = await page.locator(".tabs > .tab-btn, .tabs .tab-menu-btn").allTextContents();
+    const at = items.findIndex((t) => t.startsWith("Desk requests"));
+    expect(items[at + 1]).toMatch(/^GHM/);
 
     await loginAs(page, "reception_admin");
     await gotoReady(page, "/settings/services", () => menuItem(page));
-    await expect(menuItem(page)).toHaveText(`📥 Desk requests${inDb.desk}`);
+    await expect(menuItem(page)).toHaveText(`Desk requests${inDb.desk}`);
 
     await loginAs(page, "reception");
     await gotoReady(page, RECEPTION, () => page.locator(".tabs"));
@@ -373,7 +373,7 @@ test.describe.serial("P4B-22 desk requests move out of Settings", () => {
     );
     await loginAs(page, "admin");
     await gotoReady(page, `${RECEPTION}?tab=requests`, () => deskHeading(page));
-    await expect(menuItem(page)).toHaveText("📥 Desk requests");
+    await expect(menuItem(page)).toHaveText("Desk requests");
     await expect(requestsTab(page).locator(".st-tab-n")).toHaveText("0");
     await expect(requestsTab(page).locator(".st-tab-n")).not.toHaveClass(/st-tab-n--alert/);
     await expect(subTab(page, /^Billing requests/).locator(".dri__zero")).toHaveText("0");

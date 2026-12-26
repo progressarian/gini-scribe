@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Undo2 } from "lucide-react";
+import LoadingRows from "../../giniflow/LoadingRows.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
   useMembershipCard,
@@ -339,11 +340,7 @@ export function CardDetail({ cardId, onBack, startEditing = false }) {
   const [editing, setEditing] = useState(startEditing && canEdit);
   const [saved, setSaved] = useState(false);
   if (isLoading) {
-    return (
-      <div className="bc-hint" role="status">
-        Loading the card…
-      </div>
-    );
+    return <LoadingRows label="Loading the card…" type="lines" rows={3} />;
   }
   if (isError || !card) {
     return (

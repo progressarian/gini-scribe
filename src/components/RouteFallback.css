@@ -1,0 +1,8 @@
+.route-fallback {
+  padding: 24px;
+}
+@media (max-width: 640px) {
+  .route-fallback {
+    padding: 16px;
+  }
+}

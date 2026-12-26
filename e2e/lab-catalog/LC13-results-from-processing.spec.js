@@ -1,3 +1,4 @@
+import { approveOnScreen } from "../helpers/labResults.mjs";
 import { test, expect } from "@playwright/test";
 import { loginAs } from "../helpers/auth.mjs";
 import { one, query } from "../helpers/db.mjs";
@@ -58,7 +59,7 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
 
   test("1. just received: no result boxes yet", async ({ page }) => {
     await openOrder(page);
-    await expect(page.getByText("Enter results — values the doctor can trend")).toHaveCount(0);
+    await expect(page.getByText("Enter results", { exact: true })).toHaveCount(0);
   });
 
   test("2. processing: the boxes are there, and the last value finishes the order", async ({
@@ -66,13 +67,13 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
   }) => {
     await setStatus("processing");
     await openOrder(page);
-    await expect(page.getByText("Enter results — values the doctor can trend")).toBeVisible();
+    await expect(page.getByText("Enter results", { exact: true })).toBeVisible();
     await page
       .getByLabel(/Total Cholesterol/)
       .first()
       .fill("250");
-    await page.getByRole("button", { name: /Save 1 result/ }).click();
-    await expect(page.locator(".toast.show")).toContainText("still waiting for Lipid Profile");
+    await approveOnScreen(page);
+    await expect(page.locator(".toast.show")).toContainText("Still waiting for Lipid Profile");
     expect(
       (await one(`SELECT sample_status FROM giniflow_lab_orders WHERE id = $1`, [ids.order]))
         .sample_status,
@@ -80,7 +81,7 @@ test.describe.serial("LC13 result boxes open from the processing stage", () => {
     for (const name of ["Triglycerides", "HDL Cholesterol", "LDL Cholesterol"]) {
       await page.getByLabel(`${name} result`, { exact: true }).fill("50");
     }
-    await page.getByRole("button", { name: /^Save \d+ results/ }).click();
+    await approveOnScreen(page);
     await expect
       .poll(
         async () =>

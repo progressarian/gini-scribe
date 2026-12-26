@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import api from "../../services/api";
 import ReferralSourcePicker, {
   referralSourcePayload,
@@ -107,9 +108,7 @@ function EditPatient({ patientId, onClose, ...props }) {
           </div>
         </div>
       ) : (
-        <p className="patient-dialog__loading" role="status">
-          Loading patient details…
-        </p>
+        <LoadingRows label="Loading patient details…" type="lines" rows={6} />
       )}
     </PatientDialogShell>
   );

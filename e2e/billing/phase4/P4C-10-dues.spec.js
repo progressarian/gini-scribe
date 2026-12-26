@@ -420,6 +420,6 @@ test.describe.serial("P4C-10 dues", () => {
       .locator(".tabs")
       .getByRole("button", { name: /Billing/ })
       .click();
-    await expect(page.getByRole("menuitem", { name: "💰 Dues" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Dues", exact: true })).toBeVisible();
   });
 });

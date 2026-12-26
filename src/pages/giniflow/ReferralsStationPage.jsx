@@ -9,6 +9,7 @@ import {
   useCompleteReferral,
   useRecordResponse,
 } from "../../queries/hooks/useGiniflowReferrals";
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import { ArrowUpRight, Plus, X } from "lucide-react";
 import Ico from "../../components/giniflow/Ico";
@@ -224,7 +225,7 @@ export default function ReferralsStationPage() {
             onCancel={() => setFormOpen(false)}
           />
 
-          {isLoading && <div className="empty-note">Loading referrals…</div>}
+          {isLoading && <LoadingRows label="Loading referrals…" type="list" rows={5} />}
 
           {!isLoading && (
             <>

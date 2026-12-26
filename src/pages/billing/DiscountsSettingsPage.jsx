@@ -5,6 +5,7 @@ import {
   useDeleteBillingDiscount,
   useSetBillingDiscountActive,
 } from "../../queries/hooks/useBillingMaster";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import { toast } from "../../stores/uiStore";
 import Pagination from "../../components/ui/Pagination";
 import InfoTip from "../../components/ui/InfoTip.jsx";
@@ -239,7 +240,7 @@ export default function DiscountsSettingsPage() {
           </label>
         </div>
         {isLoading ? (
-          <div className="fset__cardsub">Loading…</div>
+          <LoadingRows label="Loading the discounts…" type="table" rows={6} />
         ) : isError ? (
           <div className="fset__cardsub">Could not load the discounts.</div>
         ) : shown.length ? (

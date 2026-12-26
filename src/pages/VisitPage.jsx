@@ -2,6 +2,7 @@ import "./VisitPage.css";
 import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import RouteFallback from "../components/RouteFallback.jsx";
 import { makeNavClick } from "../lib/navClick";
 import { useQueryClient } from "@tanstack/react-query";
 import api from "../services/api";
@@ -1462,9 +1463,7 @@ export default function VisitPage() {
   if (loading) {
     return (
       <div className="visit-page">
-        <div className="vp-loading">
-          <div className="vp-spin" /> Loading visit data...
-        </div>
+        <RouteFallback label="Loading the visit…" />
       </div>
     );
   }

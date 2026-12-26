@@ -103,6 +103,7 @@ export default function RequestToolbar({
               <span>{field.label}</span>
               <Dropdown
                 ariaLabel={field.label}
+                listClassName="doc-dd-soft"
                 value={draft[field.key]}
                 options={field.options}
                 onChange={setDraftKey(field.key)}

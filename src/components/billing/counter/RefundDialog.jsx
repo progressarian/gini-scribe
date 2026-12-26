@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import LoadingRows from "../../giniflow/LoadingRows.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
   useCreditableLines,
@@ -201,7 +202,7 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
 
   const message = (
     <div className="bc-refund">
-      {isLoading && <div className="bc-hint">Loading the bill…</div>}
+      {isLoading && <LoadingRows label="Loading the bill…" type="table" rows={3} />}
       {loadError && (
         <div className="bc-err">{errorOf(loadError, "The bill could not be read")}</div>
       )}

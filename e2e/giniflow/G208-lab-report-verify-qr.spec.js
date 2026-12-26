@@ -2,6 +2,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
 import { anonymousApi, apiAs, loginAs } from "../helpers/auth.mjs";
+import { approveTyped } from "../helpers/labResults.mjs";
 import { buildPatient } from "../helpers/builders.mjs";
 import { USERS } from "../fixtures/data.mjs";
 import { pdfText } from "../helpers/pdf.mjs";
@@ -9,7 +10,7 @@ import { pdfText } from "../helpers/pdf.mjs";
 process.env.SUPABASE_URL ||= "http://storage.invalid";
 process.env.SUPABASE_SERVICE_KEY ||= "e2e";
 
-const { issueLabReport, labReportState, stopLabReportQr } =
+const { issueLabReport, labReportState, renewLabReportQr, stopLabReportQr } =
   await import("../../server/services/lab/labReportIssue.js");
 const { createShareLink, resolveShareLink } =
   await import("../../server/services/patientApp/reportLinks.js");
@@ -73,12 +74,11 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       orderId,
       "HbA1c",
     ]);
-    const api = await apiAs("lab_admin");
-    const saved = await api.post(resultsUrl(), {
-      data: { rows: [{ testName: "HbA1c", value: 7.4, unit: "%", refRange: "4.0 - 5.6" }] },
-    });
-    expect(saved.status(), await saved.text()).toBe(200);
-    await api.dispose();
+    const saved = await approveTyped(orderId, [
+      { testName: "HbA1c", value: 7.4, unit: "%", refRange: "4.0 - 5.6" },
+    ]);
+    expect(saved).toMatchObject({ approved: 1, issued: false });
+    expect(saved.reportError).toBeTruthy();
   });
 
   test.afterAll(async () => {
@@ -204,6 +204,13 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       } else {
         await expect(open).toHaveCount(0);
       }
+      const sheet = page.getByRole("article", { name: /Laboratory Report \(Amended\)/ });
+      await expect(sheet).toContainText("GINI ADVANCED CARE HOSPITAL");
+      await expect(sheet).toContainText("Reported on");
+      await expect(page.getByRole("link", { name: "Open PDF report" })).toHaveAttribute(
+        "href",
+        new RegExp(`/api/public/report/${token}/file$`),
+      );
       await expect(page.getByText("Corrected report")).toBeVisible();
       await expect(page.getByText(/expires/)).toHaveCount(0);
       const wide = await page.evaluate(
@@ -211,8 +218,85 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       );
       expect(wide, `${name} scrolls sideways`).toBe(false);
       if (process.env.E2E_SHOTS)
-        await page.screenshot({ path: `${process.env.E2E_SHOTS}/landing-${name}.png` });
+        await page.screenshot({
+          path: `${process.env.E2E_SHOTS}/landing-${name}.png`,
+          fullPage: true,
+        });
       await context.close();
+    }
+  });
+
+  test("9c. a report of many tests is one continuous sheet that fits a phone", async ({ page }) => {
+    const [{ token }] = await links();
+    const row = (test_name, value, unit, ref_range, flag = null) => ({
+      test_name,
+      value,
+      unit,
+      ref_range,
+      flag,
+    });
+    const sections = [
+      {
+        name: "Blood Glucose",
+        rows: [row("Glucose - Fasting", "216.4", "mg/dl", "70 - 100", "H")],
+      },
+      {
+        name: "Creatinine",
+        rows: [
+          row("Creatinine, Serum", "0.8", "mg/dl", "0.7 - 1.3"),
+          row("GLOMERULAR FILTRATION RATE", "104", "mL/min/1.73m", "Normal: > 90, Mild: 60 - 89"),
+        ],
+      },
+      { name: "HOMA-IR", rows: [row("HOMA - IR", "9.09", null, null)] },
+      {
+        name: "Complete Blood Count",
+        rows: Array.from({ length: 30 }, (_, i) =>
+          row(
+            `Mean corpuscular haemoglobin ${i + 1}`,
+            `${20 + i}`,
+            "pg",
+            "27 - 32",
+            i % 9 ? null : "L",
+          ),
+        ),
+      },
+    ];
+    await page.route(`**/api/public/report/${token}`, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        json: {
+          ...body,
+          values: sections.flatMap(({ rows }) => rows),
+          report: { ...body.report, sections },
+        },
+      });
+    });
+    for (const [name, width] of [
+      ["phone", 360],
+      ["desktop", 1280],
+    ]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/r/${token}`);
+      const sheet = page.getByRole("article");
+      await expect(sheet).toHaveCount(1);
+      await expect(sheet.getByRole("table")).toHaveCount(1);
+      for (const { name: panel } of sections)
+        await expect(sheet.getByRole("rowheader", { name: panel, exact: true })).toBeVisible();
+      await expect(sheet.locator("tbody tr")).toHaveCount(38);
+      const right = (locator) => locator.evaluate((node) => node.getBoundingClientRect().right);
+      const edge = await right(sheet.getByRole("table"));
+      const lastColumn = await right(sheet.getByRole("columnheader").last());
+      expect(Math.abs(edge - lastColumn), `${name} table is full width`).toBeLessThan(2);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+      ).toBe(false);
+      if (process.env.E2E_SHOTS)
+        await page.screenshot({
+          path: `${process.env.E2E_SHOTS}/long-${name}.png`,
+          fullPage: true,
+          clip: { x: 0, y: 0, width, height: 1000 },
+        });
     }
   });
 
@@ -225,30 +309,33 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     expect(html).toContain("noindex");
   });
 
-  test("10. the lab screen verifies with a check of patient and values", async ({ page }) => {
+  test("10. the lab screen issues the changed report after a check of the patient", async ({
+    page,
+  }) => {
     await setResult(8.1);
     let sent = null;
     await page.route(/results\/issue$/, async (route) => {
       sent = route.request().postDataJSON();
-      await route.fulfill({ json: await issue() });
+      await issue();
+      await route.fulfill({ json: { status: "verified" } });
     });
     await loginAs(page, "lab_admin");
     const row = page.getByRole("button", { name: patient.name, exact: true });
     await gotoReady(page, "/giniflow/station/lab/processing", () => row, { timeout: 90000 });
     await row.click();
     const pane = page.getByRole("dialog", { name: "Lab order" });
-    await expect(pane.getByText("Values changed after verifying")).toBeVisible();
-    await pane.getByRole("button", { name: "Verify & issue report" }).click();
-    const check = page.getByRole("dialog").filter({ hasText: "Verify this lab report?" });
+    await expect(pane.getByText("Values changed after the report")).toBeVisible();
+    await expect(pane.getByRole("button", { name: /QR|Issue report/ })).toHaveCount(1);
+    await pane.getByRole("button", { name: "QR options" }).click();
+    const check = page.getByRole("dialog").filter({ hasText: "QR on this report" });
+    await expect(check.getByLabel("Update report on same QR")).toBeChecked();
     await expect(check).toContainText(patient.name);
     await expect(check).toContainText(patient.file_no);
-    await expect(check).toContainText("8.1");
-    await expect(check).toContainText("High");
     if (process.env.E2E_SHOTS)
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/verify.png` });
-    await check.getByRole("button", { name: "Verify & issue", exact: true }).click();
-    await expect(pane.getByText("Verified by E2E Lab Admin")).toBeVisible();
-    await expect(pane.getByRole("button", { name: "Print report" })).toBeEnabled();
+    await check.getByRole("button", { name: "Update report", exact: true }).click();
+    await expect(pane.getByText("Approved by E2E Lab Admin")).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
     expect(sent.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     if (process.env.E2E_SHOTS)
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/verified.png` });
@@ -276,6 +363,228 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
       [orderId],
     );
     expect(rows.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("11b. new values keep the QR until it is replaced, then only the new one works", async () => {
+    const working = async () => (await links()).filter((link) => !link.revoked_at);
+    const [first] = await working();
+    await setResult(8.4);
+    await issue();
+    expect((await working()).map((link) => link.token)).toEqual([first.token]);
+    const renewed = await renewLabReportQr(target(), { reason: "Wrong person" });
+    expect(renewed).toMatchObject({ status: "verified", qrActive: true });
+    const now = await working();
+    expect(now).toHaveLength(1);
+    expect(now[0].token).not.toBe(first.token);
+    const anonymous = await anonymousApi();
+    expect((await anonymous.get(`/api/public/report/${first.token}`)).status()).toBe(404);
+    expect((await anonymous.get(`/api/public/report/${now[0].token}`)).status()).toBe(200);
+    await anonymous.dispose();
+    await setResult(8.5);
+    await issue();
+    expect((await working()).map((link) => link.token)).toEqual([now[0].token]);
+  });
+
+  test("11d. approved values changed since the report: every option is on, and printing updates the QR first", async ({
+    page,
+  }) => {
+    await setResult(8.6);
+    let issued = 0;
+    await page.route(/results\/issue$/, async (route) => {
+      issued += 1;
+      await route.fulfill({ json: await issue() });
+    });
+    await page.addInitScript(() => {
+      window.print = () => {};
+    });
+    await loginAs(page, "lab_admin");
+    const row = page.getByRole("button", { name: patient.name, exact: true });
+    await gotoReady(page, "/giniflow/station/lab/processing", () => row, { timeout: 90000 });
+    await row.click();
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    await pane.getByRole("button", { name: "Print", exact: true }).click();
+    const print = page.getByRole("dialog", { name: "Print report" });
+    await print.getByRole("button", { name: "Values", exact: true }).click();
+    await page.getByRole("option", { name: "Approved only", exact: true }).click();
+    for (const name of [
+      "Letter head",
+      "Page no.",
+      "Final by",
+      "Printed by",
+      "Line below report",
+      "QR code",
+      "Signature",
+      "Signed by name and text",
+    ])
+      await expect(print.getByLabel(name, { exact: true })).toBeEnabled();
+    await print.getByLabel("Final by").check();
+    const main = print.getByRole("button", { name: "Update report and print 1 test" });
+    await expect(main).toBeEnabled();
+    await expect(print).toContainText("tells the patient");
+    expect(issued).toBe(0);
+    await expect(print.locator("canvas.pdf-js-page").first()).toBeVisible();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/print-approved.png` });
+    const [{ token }] = (await links()).filter((link) => !link.revoked_at);
+    await main.click();
+    await expect(page.locator("iframe.pdf-print-frame")).toHaveCount(1);
+    await expect(print.getByRole("button", { name: "Print 1 test" })).toBeEnabled();
+    expect(issued).toBe(1);
+    expect((await labReportState(target())).status).toBe("verified");
+    expect((await links()).filter((link) => !link.revoked_at).map((l) => l.token)).toEqual([token]);
+  });
+
+  test("11e. the print can be saved as a file, and saving twice asks first", async ({ page }) => {
+    const { savePrintCopy } = await import("../../server/services/giniflow/labPrintCopy.js");
+    const copies = async () =>
+      (
+        await query(
+          `SELECT id, title, storage_path FROM documents
+            WHERE patient_id = $1 AND source = 'scribe_lab_print' ORDER BY id`,
+          [patient.id],
+        )
+      ).rows;
+    const officialBefore = await links();
+    const calls = [];
+    await page.route(/results\/print-copy$/, async (route) => {
+      const body = route.request().postDataJSON();
+      calls.push(body);
+      try {
+        const json = await savePrintCopy(target(), { ...body, printedBy: "E2E Lab Admin" });
+        await route.fulfill({ status: 201, json });
+      } catch (e) {
+        await route.fulfill({ status: e.status, json: { error: e.message, code: e.code } });
+      }
+    });
+    await page.addInitScript(() => {
+      window.print = () => {};
+    });
+    await loginAs(page, "lab_admin");
+    const row = page.getByRole("button", { name: patient.name, exact: true });
+    await gotoReady(page, "/giniflow/station/lab/processing", () => row, { timeout: 90000 });
+    await row.click();
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    await pane.getByRole("button", { name: "Print", exact: true }).click();
+    const print = page.getByRole("dialog", { name: "Print report" });
+    const main = print.getByRole("button", { name: "Print 1 test" });
+    const paper = page.locator("iframe.pdf-print-frame");
+    const printed = async (action) => {
+      const before = await paper
+        .first()
+        .getAttribute("src", { timeout: 1000 })
+        .catch(() => null);
+      await action();
+      await expect.poll(() => paper.first().getAttribute("src")).not.toBe(before);
+    };
+    const box = print.getByLabel("Save as file in patient record");
+    await expect(box).not.toBeChecked();
+    await expect(main).toBeEnabled();
+    await printed(() => main.click());
+    expect(calls).toEqual([]);
+
+    await print.getByLabel("Printed by").check();
+    await box.check();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/save-file.png` });
+    await expect(main).toBeEnabled();
+    await printed(() => main.click());
+    expect(calls).toHaveLength(1);
+    expect(calls[0].settings.printedBy).toBe(true);
+    expect(await copies()).toHaveLength(1);
+    expect(await pdfText(uploads.at(-1))).toContain("Printed by: E2E Lab Admin");
+
+    await main.click();
+    const ask = page
+      .getByRole("dialog")
+      .filter({ hasText: "Already saved. Save it again?" })
+      .last();
+    await expect(ask).toContainText("already saved as a file on");
+    await expect(ask).toContainText(patient.name);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/save-again.png` });
+    await page.keyboard.press("Escape");
+    await expect(ask).toHaveCount(0);
+    await expect(print).toBeVisible();
+    expect(await copies()).toHaveLength(1);
+
+    await main.click();
+    await ask.getByRole("button", { name: "Skip and print" }).click();
+    await expect(ask).toHaveCount(0);
+    expect(await copies()).toHaveLength(1);
+    await main.click();
+    await ask.getByRole("button", { name: "Save again and print" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect.poll(async () => (await copies()).length).toBe(2);
+    expect(await links()).toEqual(officialBefore);
+
+    await print.getByRole("button", { name: "Close", exact: true }).click();
+    const saved = pane.getByRole("list", { name: "Saved reports" });
+    await expect(saved.getByRole("listitem")).toHaveCount(2);
+    await expect(saved.getByRole("button", { name: /^View saved/ })).toHaveCount(2);
+    await expect(saved.getByRole("button", { name: /Delete/ })).toHaveCount(0);
+    const reports = pane.getByRole("button", { name: "Reports (2)" });
+    await expect(reports).toBeVisible();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/saved-pane.png` });
+    await reports.click();
+    const files = page.getByRole("dialog").filter({ hasText: "Lab reports" }).last();
+    await expect(files.getByRole("list", { name: "Saved reports" })).toBeVisible();
+    await expect(files.getByRole("button", { name: /^View saved/ })).toHaveCount(2);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/saved-dialog.png` });
+  });
+
+  test("11f. only a final report is saved, through the real route too", async () => {
+    const { savePrintCopy } = await import("../../server/services/giniflow/labPrintCopy.js");
+    const api = await apiAs("lab_admin");
+    const form = await (await api.get(resultsUrl())).json();
+    const data = {
+      tests: form.printing.values.all.tests,
+      settings: form.printing.settings,
+    };
+    const again = await api.post(`${resultsUrl()}/print-copy`, { data });
+    expect(again.status()).toBe(409);
+    expect(await again.json()).toMatchObject({ code: "already_saved" });
+    await api.dispose();
+    const nurse = await apiAs("nurse");
+    expect((await nurse.post(`${resultsUrl()}/print-copy`, { data })).status()).toBe(403);
+    await nurse.dispose();
+    await setResult(8.7);
+    await expect(savePrintCopy(target(), { ...data, again: true })).rejects.toThrow(/Issue the/);
+    await issue();
+  });
+
+  test("11c. the lab screen asks: make a new QR, or only stop it", async ({ page }) => {
+    const sent = [];
+    await page.route(/results\/stop-qr$/, async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({ json: { status: "verified" } });
+    });
+    await loginAs(page, "lab_admin");
+    const row = page.getByRole("button", { name: patient.name, exact: true });
+    await gotoReady(page, "/giniflow/station/lab/processing", () => row, { timeout: 90000 });
+    await row.click();
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    const ask = async (pick, confirm) => {
+      await pane.getByRole("button", { name: "QR options" }).click();
+      const box = page.getByRole("dialog").filter({ hasText: "QR on this report" });
+      await expect(box).toContainText(patient.name);
+      await expect(box.getByLabel("Update report on same QR")).toBeDisabled();
+      await box.getByLabel(pick).check();
+      const button = box.getByRole("button", { name: confirm, exact: true });
+      await expect(button).toBeDisabled();
+      await box.getByLabel("Reason").fill("Paper lost");
+      if (process.env.E2E_SHOTS)
+        await page.screenshot({ path: `${process.env.E2E_SHOTS}/qr-${sent.length}.png` });
+      await button.click();
+      await expect(box).toHaveCount(0);
+    };
+    await ask("Stop and make a new QR", "Make new QR");
+    await ask("Only stop the QR", "Stop QR");
+    expect(sent).toEqual([
+      { reason: "Paper lost", renew: true },
+      { reason: "Paper lost", renew: false },
+    ]);
   });
 
   test("12. machine orders cannot be verified", async () => {

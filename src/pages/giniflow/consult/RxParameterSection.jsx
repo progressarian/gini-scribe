@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, GripVertical, Table2, X } from "lucide-react";
+import LoadingRows from "../../../components/giniflow/LoadingRows";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -295,7 +296,7 @@ export default function RxParameterSection({
       )}
 
       {isLoading ? (
-        <p className="cn-empty">Loading…</p>
+        <LoadingRows label="Loading the parameters…" type="table" rows={5} />
       ) : isError ? (
         <p className="cn-empty" role="alert">
           Couldn&apos;t load the parameter table.{" "}

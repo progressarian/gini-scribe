@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
+import LoadingRows from "../../components/giniflow/LoadingRows.jsx";
 import api from "../../services/api.js";
 import { downloadFile } from "../../lib/downloadBlob.js";
 import { errorText } from "../../components/crm/import/importText.js";
@@ -184,7 +185,7 @@ export default function RepHomePage() {
   if (!data)
     return (
       <div className="rep rep--wide">
-        <div className="rep__loading">Loading…</div>
+        <LoadingRows label="Loading your home…" type="cards" rows={4} />
       </div>
     );
 

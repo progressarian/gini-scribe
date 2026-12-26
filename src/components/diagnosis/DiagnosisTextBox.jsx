@@ -1,4 +1,5 @@
 import { useId } from "react";
+import LoadingRows from "../giniflow/LoadingRows.jsx";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
 import { DIAGNOSIS_TEXT_MAX } from "../../../shared/diagnosisText.js";
@@ -31,7 +32,7 @@ export default function DiagnosisTextBox({ editor, editable = false, onToast }) 
         </button>
       </p>
     ) : (
-      <p className="dx-text__note">Loading diagnoses…</p>
+      <LoadingRows label="Loading diagnoses…" type="lines" rows={3} />
     );
   }
 

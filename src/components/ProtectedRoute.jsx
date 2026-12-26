@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Navigate, Outlet, useNavigate, useLocation } from "react-router-dom";
+import RouteFallback from "./RouteFallback";
 import useAuthStore from "../stores/authStore";
 import usePatientStore from "../stores/patientStore";
 import useVisitStore from "../stores/visitStore";
@@ -50,7 +51,7 @@ export default function ProtectedRoute() {
     }
   }, [authReady, currentDoctor]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!authReady) return null;
+  if (!authReady) return <RouteFallback />;
   if (!currentDoctor) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   return <Outlet />;
 }

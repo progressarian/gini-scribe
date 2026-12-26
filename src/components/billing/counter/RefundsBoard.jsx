@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import LoadingRows from "../../giniflow/LoadingRows";
 import { DEPOSIT_MODE } from "../../../../shared/billingVocab.js";
 import {
   depositSlipPdfHref,
@@ -421,7 +422,7 @@ export default function RefundsBoard({ onOpen }) {
             </div>
           </div>
         </div>
-        {isLoading && <div className="empty-note">Loading…</div>}
+        {isLoading && <LoadingRows label="Loading refunds…" type="table" rows={5} />}
         {error && <div className="bc-err">{errorOf(error, "The refunds could not be read")}</div>}
       </section>
       {data &&

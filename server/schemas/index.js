@@ -1,3 +1,4 @@
+import { LAB_PRINT_VALUES, LAB_REPORT_LIMITS } from "../../shared/labReportLayout.js";
 import { RX_COLOR_PATTERN, RX_FOOTER_LIMITS, RX_HEADER_LIMITS } from "../../shared/rxLetterhead.js";
 import { DEFAULT_RX_SECTION_ORDER } from "../../shared/rxSections.js";
 import { isValidRefNo, normalizeRefNo, REF_NO_HINT } from "../../shared/patientRefNo.js";
@@ -1105,43 +1106,86 @@ export const giniflowHealthrayBillQuerySchema = z.object({
 // Results the lab types in. A value is a number or a word ("Positive"), and a
 // row with neither is not a result — the service drops those rather than writing
 // an empty line onto a patient's record.
+const labResultRows = z
+  .array(
+    z.object({
+      testId: z.union([z.string().regex(/^\d{1,18}$/), z.number().int().positive()]).nullish(),
+      testName: z.string().trim().min(1).max(120),
+      // One box on the form, two kinds of result. A number is a number; a
+      // blank is nothing; anything else is a word ("Positive", "Non-reactive")
+      // and belongs in result_text — where it can be read but not trended.
+      // Coercing first would turn both a blank and a word into 0, which is a
+      // real value on a patient's record and would be flagged LOW.
+      value: z
+        .preprocess(
+          (v) => {
+            if (v === null || v === undefined) return null;
+            const raw = String(v).trim();
+            if (raw === "") return null;
+            return Number.isFinite(Number(raw)) ? Number(raw) : raw;
+          },
+          z.union([z.number(), z.string().max(120), z.null()]),
+        )
+        .optional(),
+      valueText: z.string().trim().max(120).nullish(),
+      unit: z.string().trim().max(40).nullish(),
+      refRange: z.string().trim().max(500).nullish(),
+      panelName: z.string().trim().max(120).nullish(),
+    }),
+  )
+  .max(120);
+
+const labResultIds = z.array(z.number().int().positive()).max(120);
+
 export const giniflowLabResultsSchema = z
   .object({
     panelName: z.string().trim().max(120).optional(),
-    rows: z
-      .array(
-        z.object({
-          testId: z.union([z.string().regex(/^\d{1,18}$/), z.number().int().positive()]).nullish(),
-          testName: z.string().trim().min(1).max(120),
-          // One box on the form, two kinds of result. A number is a number; a
-          // blank is nothing; anything else is a word ("Positive", "Non-reactive")
-          // and belongs in result_text — where it can be read but not trended.
-          // Coercing first would turn both a blank and a word into 0, which is a
-          // real value on a patient's record and would be flagged LOW.
-          value: z
-            .preprocess(
-              (v) => {
-                if (v === null || v === undefined) return null;
-                const raw = String(v).trim();
-                if (raw === "") return null;
-                return Number.isFinite(Number(raw)) ? Number(raw) : raw;
-              },
-              z.union([z.number(), z.string().max(120), z.null()]),
-            )
-            .optional(),
-          valueText: z.string().trim().max(120).nullish(),
-          unit: z.string().trim().max(40).nullish(),
-          refRange: z.string().trim().max(500).nullish(),
-          panelName: z.string().trim().max(120).nullish(),
-        }),
-      )
-      .max(120),
+    rows: labResultRows,
     cleared: z.array(z.string().trim().min(1).max(120)).max(120).optional(),
+    clearedIds: labResultIds.optional(),
+    draftVersion: z.string().uuid().nullish(),
   })
-  .refine((b) => b.rows.length > 0 || (b.cleared?.length ?? 0) > 0, {
+  .refine((b) => b.rows.length + (b.cleared?.length ?? 0) + (b.clearedIds?.length ?? 0) > 0, {
     message: "Nothing to save — type a value or clear one",
     path: ["rows"],
   });
+
+export const labPrintSettingsSchema = z.strictObject({
+  fontSize: z.number().min(LAB_REPORT_LIMITS.FONT_SIZE.min).max(LAB_REPORT_LIMITS.FONT_SIZE.max),
+  letterhead: z.boolean(),
+  pageNumbers: z.boolean(),
+  finalBy: z.boolean(),
+  printedBy: z.boolean(),
+  sectionLines: z.boolean(),
+  qr: z.boolean(),
+  signature: z.boolean(),
+  signedBy: z.boolean(),
+  newPagePerTest: z.boolean(),
+});
+
+export const labPrintSchema = z.strictObject({
+  tests: z.array(z.string().trim().min(1).max(200)).min(1, "Pick at least one test").max(120),
+  values: z.enum(LAB_PRINT_VALUES).default("all"),
+  settings: labPrintSettingsSchema,
+});
+
+export const labPrintCopySchema = labPrintSchema
+  .omit({ values: true })
+  .extend({ again: z.boolean().default(false) });
+
+export const labApproveSchema = z.object({
+  rows: labResultRows,
+  clearedIds: labResultIds.default([]),
+  machineIds: labResultIds.default([]),
+  draftVersion: z.string().uuid().nullish(),
+  fingerprint: z.string().trim().max(80).nullish(),
+  overrideReason: z
+    .string()
+    .trim()
+    .min(3, "Say why these alarmed values are safe to approve")
+    .max(300)
+    .nullish(),
+});
 
 export const giniflowCheckinSchema = z.object({
   visitTypeId: z.string().trim().max(60).nullish(),

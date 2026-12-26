@@ -1,23 +1,8 @@
 import { useState } from "react";
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  FileUp,
-  Hourglass,
-  ListChecks,
-  UserCheck,
-} from "lucide-react";
+import { FileUp, ListChecks } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import Ico from "../Ico";
 import { countOf } from "./labDisplay";
-
-const STATES = {
-  in: { icon: CircleCheck, label: "Result in", badge: "b-grn" },
-  review: { icon: UserCheck, label: "Needs approval", badge: "b-amb" },
-  partial: { icon: CircleDot, label: "Partly in", badge: "b-amb" },
-  waiting: { icon: CircleDashed, label: "Pending", badge: "b-ink" },
-};
 
 export const resultsStillDue = (progress) =>
   progress?.started && !progress.complete ? progress : null;
@@ -92,96 +77,29 @@ export function ResultProgressLine({ progresses, awaitingReport = false }) {
   );
 }
 
-function ValueRow({ value }) {
-  return (
-    <li className="lab-value">
-      <span className="lab-value__name">{value.testName}</span>
-      <span className={`lab-value__result${value.critical ? " is-critical" : ""}`}>
-        <strong>{value.value || "—"}</strong> {value.unit}
-      </span>
-      {value.flag && <span className="badge b-red">{value.flag}</span>}
-      {value.critical && <span className="badge b-red">Critical</span>}
-      {value.needsApproval && (
-        <span className="badge b-amb">
-          Not approved{value.machine ? ` · ${value.machine}` : ""}
-        </span>
-      )}
-    </li>
-  );
-}
-
-function TestResult({ test }) {
-  const state = STATES[test.state];
-  const showsMissing = test.state === "partial" || test.asFile;
-  return (
-    <li className={`lab-result is-${test.state}`}>
-      <div className="lab-result__head">
-        <Ico as={state.icon} />
-        <span className="lab-result__name">{test.name}</span>
-        {test.state !== "in" && test.machines.length > 0 && (
-          <span className="lab-result__machine">{test.machines.join(" + ")}</span>
-        )}
-        {test.total > 1 && (
-          <span className="lab-result__count">
-            {test.got} of {test.total}
-          </span>
-        )}
-        <span className={`badge ${state.badge}`}>{state.label}</span>
-      </div>
-      {test.values.length > 0 && (
-        <ul className="lab-result__values">
-          {test.values.map((value) => (
-            <ValueRow key={value.testName} value={value} />
-          ))}
-        </ul>
-      )}
-      {showsMissing && test.missing.length > 0 && (
-        <p className="lab-result__missing">
-          <Ico as={Hourglass} size={13} /> Still to come: {test.missing.join(", ")}
-        </p>
-      )}
-    </li>
-  );
-}
-
-export function ResultProgressPanel({ progress, patient, unsaved = [], onFinish, onReview, busy }) {
-  const [asking, setAsking] = useState(false);
+export function ResultSummary({ progress }) {
   if (!progress) return null;
-  const canFinish = onFinish && progress.done + progress.valuesIn > 0 && !progress.complete;
   return (
-    <div className="lab-results" aria-live="polite">
-      <div className="lab-results__sum">
-        <Summary progress={progress} />
-        <Meter progress={progress} />
-      </div>
-      <ul className="lab-results__list">
-        {progress.tests.map((test) => (
-          <TestResult key={test.name} test={test} />
-        ))}
-      </ul>
-      {!progress.complete && (
-        <p className="dp-hint">
-          The order is marked complete by itself when the last result is saved. Values that are in
-          are already on the patient&apos;s chart; values not approved yet are not.
-        </p>
-      )}
-      <div className="lab-results__acts">
-        {onReview && progress.toApprove > 0 && (
-          <button type="button" className="st-btn st-btn-tl" onClick={onReview}>
-            <Ico as={UserCheck} /> Approve {countOf(progress.toApprove, "value")}
-          </button>
-        )}
-        {canFinish && (
-          <button
-            type="button"
-            className="st-btn st-btn-g"
-            disabled={busy}
-            onClick={() => setAsking(true)}
-          >
-            Complete without the rest
-          </button>
-        )}
-      </div>
+    <div className="lab-results__sum" aria-live="polite">
+      <Summary progress={progress} />
+      <Meter progress={progress} />
+    </div>
+  );
+}
+
+export function FinishWithoutRest({ progress, patient, unsaved = [], onFinish, busy }) {
+  const [asking, setAsking] = useState(false);
+  if (!progress || progress.complete || progress.done + progress.valuesIn <= 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="st-btn st-btn-g"
+        disabled={busy}
+        onClick={() => setAsking(true)}
+      >
+        Complete without the rest
+      </button>
       <ConfirmModal
         open={asking && unsaved.length > 0}
         title="Save the typed values first"
@@ -194,7 +112,7 @@ export function ResultProgressPanel({ progress, patient, unsaved = [], onFinish,
             Changed but not saved: <strong>{unsaved.join(", ")}</strong>
             <br />
             <br />
-            Save them below, then complete the order.
+            Save them first, then complete the order.
           </>
         }
         cancelLabel="Go back and save"
@@ -209,7 +127,7 @@ export function ResultProgressPanel({ progress, patient, unsaved = [], onFinish,
             {patient.fileNo ? ` (${patient.fileNo})` : ""}
             <br />
             <br />
-            Not in yet: <strong>{dueText(progress)}</strong>
+            Not in or not approved: <strong>{dueText(progress)}</strong>
             <br />
             <br />
             The MO and doctor will stop waiting, and will see that these values are missing. A
@@ -221,6 +139,6 @@ export function ResultProgressPanel({ progress, patient, unsaved = [], onFinish,
         onCancel={() => setAsking(false)}
         onConfirm={() => onFinish(() => setAsking(false))}
       />
-    </div>
+    </>
   );
 }

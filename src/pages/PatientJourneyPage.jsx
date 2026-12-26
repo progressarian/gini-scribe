@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import LoadingRows from "../components/giniflow/LoadingRows";
 import { API_URL } from "../services/api";
 import "../styles/flow.css";
 
@@ -75,7 +76,11 @@ export default function PatientJourneyPage() {
           <div className="flow-muted">Sector 69, Mohali · Live visit tracker</div>
         </div>
 
-        {isLoading && <div className="flow-card flow-empty">Loading your visit…</div>}
+        {isLoading && (
+          <div className="flow-card">
+            <LoadingRows label="Loading your visit…" type="list" rows={5} />
+          </div>
+        )}
 
         {error && (
           <div className="flow-card flow-empty">

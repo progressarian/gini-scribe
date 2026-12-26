@@ -1,3 +1,4 @@
+import LoadingRows from "../../components/giniflow/LoadingRows";
 import Pagination from "../../components/ui/Pagination";
 
 export default function PrivacyTable({
@@ -15,7 +16,7 @@ export default function PrivacyTable({
   children,
 }) {
   const { data, isPending, isError, isFetching, refetch } = query;
-  if (isPending) return <p className="priv__note">Loading…</p>;
+  if (isPending) return <LoadingRows label="Loading the list…" type="table" rows={6} />;
   if (isError) {
     return (
       <div className="priv__note" role="alert">

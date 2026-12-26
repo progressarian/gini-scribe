@@ -83,6 +83,16 @@ export function useTestMachines() {
 export const useSetTestMachines = () =>
   useAnalyzersWrite(({ id, modelIds }) => api.put(`${BASE}/test-machines/${id}`, { modelIds }));
 
+export function useMachineOrder() {
+  return useQuery({
+    queryKey: [...LAB_ANALYZERS_KEY, "machine-order"],
+    queryFn: async () => (await api.get(`${BASE}/machine-order`)).data,
+  });
+}
+
+export const useSaveMachineOrder = () =>
+  useAnalyzersWrite((modelIds) => api.put(`${BASE}/machine-order`, { modelIds }));
+
 export const useCreateBridge = () => useAnalyzersWrite((body) => api.post(`${BASE}/bridges`, body));
 export const useUpdateBridge = () =>
   useAnalyzersWrite(({ id, ...body }) => api.put(`${BASE}/bridges/${id}`, body));
