@@ -53,6 +53,20 @@ export async function currentIssuedReport(target, fingerprint, db = pool) {
   return isCurrent(report, fingerprint) ? report : null;
 }
 
+export async function issuedReportDoc(target, db = pool) {
+  const report = await latestReport(target, db);
+  if (!report?.document_id) return null;
+  const { rows } = await db.query(`SELECT title FROM documents WHERE id = $1`, [
+    report.document_id,
+  ]);
+  return {
+    reportId: report.id,
+    docId: report.document_id,
+    title: rows[0].title,
+    uploadedAt: report.verified_at,
+  };
+}
+
 export async function issuedReportFile(report) {
   const { resolveDocumentUrl } = await import("../../routes/documents.js");
   const file = await resolveDocumentUrl(report.document_id);
@@ -67,11 +81,13 @@ export async function labReportState(target, db = pool) {
   const [data, report] = await Promise.all([reportDataFor(target, db), latestReport(target, db)]);
   const status = !report
     ? "provisional"
-    : isCurrent(report, data.fingerprint)
-      ? "verified"
-      : report.qr_stopped && report.fingerprint === data.fingerprint
-        ? "qr_stopped"
-        : "changed";
+    : !report.document_id
+      ? "removed"
+      : isCurrent(report, data.fingerprint)
+        ? "verified"
+        : report.qr_stopped && report.fingerprint === data.fingerprint
+          ? "qr_stopped"
+          : "changed";
   return {
     status,
     issuable: data.issuable,
@@ -80,6 +96,7 @@ export async function labReportState(target, db = pool) {
     verifiedBy: report?.verified_by_name ?? null,
     verifiedAt: report?.verified_at ?? null,
     qrActive: !!report?.qr_token,
+    hasPdf: !!report?.document_id,
   };
 }
 

@@ -165,6 +165,10 @@
   font-weight: 600;
   cursor: pointer;
 }
+.prw__save.is-off {
+  color: var(--ink3);
+  cursor: not-allowed;
+}
 .prw__note--warn {
   font-weight: 600;
   color: #92400e;

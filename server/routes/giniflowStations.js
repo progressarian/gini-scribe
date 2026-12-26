@@ -130,6 +130,7 @@ import {
   labPrintCopySchema,
   labPrintSchema,
   labReportIssueSchema,
+  labReportPdfRemoveSchema,
   labReportQrStopSchema,
   giniflowJourneyStepSchema,
   giniflowStepStatusSchema,
@@ -412,7 +413,8 @@ import {
 import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
-import { savePrintCopy } from "../services/giniflow/labPrintCopy.js";
+import { saveCompleteReport, savePrintCopy } from "../services/giniflow/labPrintCopy.js";
+import { removeReportPdfs } from "../services/giniflow/labReportRemoval.js";
 import { approveLabResults, saveLabDraft } from "../services/giniflow/labApprove.js";
 import { isMachineOrder, resultsForm } from "../services/giniflow/labResultsForm.js";
 import {
@@ -2646,6 +2648,7 @@ for (const [path, targetOf] of [
             ...req.body,
             actorId: req.doctor?.doctor_id ?? null,
             actorRole: req.doctor?.role || "lab",
+            printedBy: req.doctor?.doctor_name ?? null,
           }),
         );
       } catch (e) {
@@ -2655,18 +2658,48 @@ for (const [path, targetOf] of [
   );
   router.post(`${path}/issue`, verifyGate, validate(labReportIssueSchema), async (req, res) => {
     try {
+      const target = targetOf(req);
       const actorId = req.doctor?.doctor_id ?? null;
-      res.json(await issueLabReport(targetOf(req), { ...req.body, actorId }));
+      const printedBy = req.doctor?.doctor_name ?? null;
+      const { fingerprint, saveFile } = req.body;
+      const issued = await issueLabReport(target, { fingerprint, actorId });
+      const filed = saveFile ? await saveCompleteReport(target, { actorId, printedBy }) : {};
+      res.json({ ...issued, ...filed });
     } catch (e) {
       handleError(res, e, "Verify lab report");
     }
   });
+  router.post(
+    `${path}/remove-pdf`,
+    verifyGate,
+    validate(labReportPdfRemoveSchema),
+    async (req, res) => {
+      try {
+        const target = targetOf(req);
+        if (target.orderId) await assertOwnsOrder(req, target.orderId);
+        res.json(
+          await removeReportPdfs(target, {
+            ...req.body,
+            actorId: req.doctor?.doctor_id ?? null,
+          }),
+        );
+      } catch (e) {
+        handleError(res, e, "Remove lab report PDF");
+      }
+    },
+  );
   router.post(`${path}/stop-qr`, verifyGate, validate(labReportQrStopSchema), async (req, res) => {
     try {
       const actorId = req.doctor?.doctor_id ?? null;
       const { reason, renew } = req.body;
-      const change = renew ? renewLabReportQr : stopLabReportQr;
-      res.json(await change(targetOf(req), { reason, actorId }));
+      const target = targetOf(req);
+      if (!renew) {
+        res.json(await stopLabReportQr(target, { reason, actorId }));
+        return;
+      }
+      const printedBy = req.doctor?.doctor_name ?? null;
+      const renewed = await renewLabReportQr(target, { reason, actorId });
+      res.json({ ...renewed, ...(await saveCompleteReport(target, { actorId, printedBy })) });
     } catch (e) {
       handleError(res, e, "Stop lab report QR");
     }

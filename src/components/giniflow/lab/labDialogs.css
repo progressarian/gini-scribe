@@ -144,6 +144,14 @@
     flex-basis: calc(100% - 32px);
   }
 }
+.lab-dlg__pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+}
 .lab-files {
   display: grid;
   margin: 0;

@@ -77,6 +77,7 @@ router.post(
     verifyAndUpdateReports(req.body.ids, actor(req), {
       overrideReason: req.body.overrideReason ?? null,
       mayIssue: hasCapability(req.doctor, CAP.LAB_REPORT_VERIFY),
+      printedBy: req.doctor?.doctor_name ?? null,
     }),
   ),
 );

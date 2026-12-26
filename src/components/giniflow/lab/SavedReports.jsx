@@ -1,12 +1,18 @@
-import { Eye, FileText } from "lucide-react";
+import { useState } from "react";
+import { Eye, FileText, Trash2 } from "lucide-react";
+import useAuthStore from "../../../stores/authStore";
+import { CAPABILITIES as CAP, hasCapability } from "../../../../shared/permissions";
 import { useLabAttachments } from "../../../queries/hooks/useGiniflowLab";
 import ReportShareButtons from "../../reports/ReportShareButtons";
 import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
+import RemoveReportPdfDialog from "./RemoveReportPdfDialog";
 import { uploadedText } from "./labDisplay";
 import "./labDialogs.css";
 
-export function SavedReportList({ files, onView }) {
+export function SavedReportList({ files, onView, onRemove }) {
+  const doctor = useAuthStore((s) => s.currentDoctor);
+  const canRemove = hasCapability(doctor, CAP.LAB_REPORT_VERIFY);
   return (
     <ul className="lab-files" aria-label="Saved reports">
       {files.map((file) => (
@@ -28,6 +34,16 @@ export function SavedReportList({ files, onView }) {
               <Ico as={Eye} /> View
             </button>
             <ReportShareButtons documentId={file.docId} label={`Share saved ${file.title}`} />
+            {canRemove ? (
+              <button
+                type="button"
+                className="st-btn st-btn-red"
+                aria-label={`Remove saved ${file.title}, ${uploadedText(file)}`}
+                onClick={() => onRemove(file)}
+              >
+                <Ico as={Trash2} /> Remove
+              </button>
+            ) : null}
           </div>
         </li>
       ))}
@@ -35,7 +51,8 @@ export function SavedReportList({ files, onView }) {
   );
 }
 
-export default function SavedReports({ target, onView }) {
+export default function SavedReports({ target, onView, onToast }) {
+  const [removing, setRemoving] = useState(null);
   const { data, isLoading, isError, refetch } = useLabAttachments(target);
   return (
     <div className="dp-sec">
@@ -52,6 +69,7 @@ export default function SavedReports({ target, onView }) {
       ) : (
         <SavedReportList
           files={data.savedCopies}
+          onRemove={setRemoving}
           onView={(file) =>
             onView({
               id: file.docId,
@@ -61,6 +79,19 @@ export default function SavedReports({ target, onView }) {
           }
         />
       )}
+      {removing ? (
+        <RemoveReportPdfDialog
+          target={target}
+          patient={target.patient}
+          visitDate={target.visitDate}
+          docId={removing.docId}
+          onClose={() => setRemoving(null)}
+          onDone={(message) => {
+            setRemoving(null);
+            onToast(message);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -289,6 +289,8 @@ export const useIssueLabReport = () => useLabReportAction("issue");
 
 export const useSaveReportCopy = () => useLabReportAction("print-copy");
 
+export const useRemoveReportPdfs = () => useLabReportAction("remove-pdf");
+
 export const useStopLabReportQr = () => useLabReportAction("stop-qr");
 
 export function useFinishWithoutRest() {

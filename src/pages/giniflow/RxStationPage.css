@@ -372,10 +372,6 @@ body:has(.gf.rx-room) .bill-dialog-layer {
   min-height: 42px;
   font-size: 13.5px;
 }
-.gf.rx-room .toast {
-  font-size: 13px;
-  white-space: normal;
-}
 
 @media (max-width: 1100px) {
   .gf.rx-room .rx-split {

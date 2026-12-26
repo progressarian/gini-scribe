@@ -3,8 +3,10 @@ import { LAB_PRINT_COPY_SOURCE } from "../../../shared/labReportLayout.js";
 import { reportDataFor } from "../lab/labReportData.js";
 import { auditLabReport, currentIssuedReport, lockedTransaction } from "../lab/labReportIssue.js";
 import { printCopyFolder } from "./labPrintCopyFiles.js";
+import { orderedGroups, recordedResults } from "./labResultDrafts.js";
+import { waitingTests } from "./labResultRules.js";
 import { storeReportObject } from "./labStation.js";
-import { typedCaseReport, typedOrderReport } from "./labTypedReport.js";
+import { printChoices, typedCaseReport, typedOrderReport } from "./labTypedReport.js";
 
 const NAME_MAX = 190;
 
@@ -34,12 +36,13 @@ const savedAtText = (at) =>
     timeStyle: "short",
   });
 
-async function assertNotSaved(target, patientId, db) {
+async function assertNotSaved(target, patientId, since, db) {
   const { rows } = await db.query(
     `SELECT created_at FROM documents
       WHERE patient_id = $1 AND source = $2 AND starts_with(storage_path, $3)
+        AND created_at >= $4
       ORDER BY id DESC LIMIT 1`,
-    [patientId, LAB_PRINT_COPY_SOURCE, `${printCopyFolder(target)}/`],
+    [patientId, LAB_PRINT_COPY_SOURCE, `${printCopyFolder(target)}/`, since],
   );
   if (rows[0])
     throw bad(
@@ -61,7 +64,7 @@ export async function savePrintCopy(
   db = pool,
 ) {
   const { data, issued } = await finalReport(target, db);
-  if (!again) await assertNotSaved(target, data.patientId, db);
+  if (!again) await assertNotSaved(target, data.patientId, issued.verified_at, db);
   const options = { tests, settings, printedBy, values: "all" };
   const { pdf, filename, final } = target.caseNo
     ? await typedCaseReport(target.caseNo, options, db)
@@ -77,7 +80,7 @@ export async function savePrintCopy(
     folder: printCopyFolder(target),
   });
   return lockedTransaction(target, db, async (client) => {
-    if (!again) await assertNotSaved(target, data.patientId, client);
+    if (!again) await assertNotSaved(target, data.patientId, issued.verified_at, client);
     const { rows } = await client.query(
       `INSERT INTO documents
          (patient_id, doc_type, title, file_name, storage_path, mime_type, doc_date, source)
@@ -105,4 +108,34 @@ export async function savePrintCopy(
     });
     return { documentId: rows[0].id };
   });
+}
+
+async function hasEveryValue(target, db) {
+  const groups = (await orderedGroups(target, db)).filter((group) => !group.asFile);
+  return !waitingTests(groups, await recordedResults(target, db, groups)).length;
+}
+
+export async function saveCompleteReport(
+  target,
+  { actorId = null, printedBy = null } = {},
+  db = pool,
+) {
+  try {
+    const { values, settings } = await printChoices(target, db);
+    if (!values.all.signed || !(await hasEveryValue(target, db)))
+      return { fileSaved: false, fileError: null };
+    await savePrintCopy(
+      target,
+      { tests: values.all.tests, settings, again: true, printedBy, actorId },
+      db,
+    );
+    return { fileSaved: true, fileError: null };
+  } catch (e) {
+    console.error("Lab report file save after issue failed:", e.message);
+    return {
+      fileSaved: false,
+      fileError:
+        "The file could not be saved. Open Print and tick “Save as file in patient record”",
+    };
+  }
 }

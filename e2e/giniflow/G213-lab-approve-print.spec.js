@@ -351,7 +351,13 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
         actorId: USERS.lab_admin.id,
       },
     );
-    expect(done).toMatchObject({ issued: true, reportError: null, skipped: [] });
+    expect(done).toMatchObject({
+      issued: true,
+      reportError: null,
+      skipped: [],
+      fileSaved: false,
+      fileError: null,
+    });
     expect(await published(ids.first.id)).toEqual(
       named4({ chol: "180", trig: "120", sum: "300", salt: "4" }),
     );
@@ -535,9 +541,20 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
         actorId: USERS.lab_admin.id,
       },
     );
-    expect(done).toMatchObject({ issued: true });
+    expect(done).toMatchObject({ issued: true, fileSaved: true, fileError: null });
     expect((await form(ids.first.id)).report.version).toBe(3);
-    expect(await paperTrail(ids.first.id)).toMatchObject({ documents: 1, links: 1 });
+    expect(await paperTrail(ids.first.id)).toMatchObject({ documents: 2, links: 1 });
+    const { rows: copies } = await query(
+      `SELECT d.title FROM documents d JOIN giniflow_visits v ON v.patient_id = d.patient_id
+         JOIN giniflow_lab_orders o ON o.visit_id = v.id
+        WHERE o.id = $1 AND d.source = 'scribe_lab_print'`,
+      [ids.first.id],
+    );
+    expect(copies).toHaveLength(1);
+    expect(copies[0].title).toContain(MIXED);
+    const copyText = await pdfText(uploads.at(-1));
+    expect(copyText).toContain(PARAMS.hormone.name);
+    expect(copyText).toContain(PARAMS.chol.name);
     expect(await statusOf(ids.first.id)).toBe("uploaded");
   });
 

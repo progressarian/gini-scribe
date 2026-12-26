@@ -1561,20 +1561,6 @@
   font-weight: 500;
 }
 
-.gf.mgr-room .toast {
-  align-items: center;
-  gap: 8px;
-  padding: 11px 16px;
-  font-size: 13px;
-  white-space: normal;
-}
-.gf.mgr-room .toast.show {
-  display: flex;
-}
-.gf.mgr-room .toast .gf-ico {
-  color: color-mix(in srgb, var(--gini) 45%, white);
-}
-
 @media (max-width: 900px) {
   .gf.mgr-room {
     overflow-y: auto;
