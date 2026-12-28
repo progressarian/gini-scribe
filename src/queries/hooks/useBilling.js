@@ -497,18 +497,34 @@ export function useStartBillEdit() {
   );
 }
 
-export function useBillEditPreview(billId, version, { enabled = true } = {}) {
+export function useBillEditPreview(
+  billId,
+  version,
+  { enabled = true, refundLines = [], refundMode } = {},
+) {
+  const refundIds = refundLines.join(",");
   return useQuery({
-    queryKey: ["billing", "bills", billId, "edit-preview", version],
-    queryFn: () => read(`${DESK}/bills/${billId}/edit/preview`),
+    queryKey: ["billing", "bills", billId, "edit-preview", version, refundIds, refundMode],
+    queryFn: () =>
+      read(
+        `${DESK}/bills/${billId}/edit/preview`,
+        refundIds ? { refund_lines: refundIds, refund_mode: refundMode } : undefined,
+      ),
     enabled: Boolean(billId) && enabled,
   });
 }
 
 export function useSaveBillEdit() {
   return useVisitMutation(
-    async ({ billId, version, reason }) =>
-      (await api.post(`${DESK}/bills/${billId}/edit/save`, { version, reason })).data,
+    async ({ billId, version, reason, refund_lines, refund_mode }) =>
+      (
+        await api.post(`${DESK}/bills/${billId}/edit/save`, {
+          version,
+          reason,
+          refund_lines,
+          refund_mode,
+        })
+      ).data,
   );
 }
 

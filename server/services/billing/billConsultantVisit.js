@@ -5,6 +5,7 @@ import { moveVisitToConsultantIn } from "../giniflow/reassign.js";
 import { syncConsultsSafely } from "../giniflow/visitConsults.js";
 import { hospitalAdmin } from "./billConsultant.js";
 import { saveEdit } from "./billEdit.js";
+import { announceRequest } from "./billingRequests.js";
 import {
   addLine,
   consultantFromLines,
@@ -129,5 +130,6 @@ export async function saveBillEdit(billId, input, ctx, db = pool) {
     const both = saved.visit_id ? await visitSeesBoth(client, saved, ctx) : false;
     return { ...saved, ...visit, visit_both: both };
   }, db);
+  await announceRequest("created", bill.refund_request?.id, db);
   return syncMoved(bill, db);
 }

@@ -9,7 +9,7 @@ import {
 import useAuthStore from "../../../stores/authStore";
 import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import BillEditBar from "./BillEditBar";
-import { errorOf } from "../format";
+import { errorOf, fromPaise } from "../format";
 import { claimBadgeText } from "./lineText";
 import { balanceOf, finaliseBlockers } from "./finaliseChecks";
 import { useOnPaid } from "./paidSignal";
@@ -159,6 +159,7 @@ export default function BillActions({
       {editing && (
         <BillEditBar
           bill={bill}
+          form={form}
           categoryPending={form.value.chosen !== null}
           consultantPending={
             form.value.consultant !== null &&
@@ -169,6 +170,12 @@ export default function BillActions({
             onBill(saved);
             if (!saved.editing && saved.revision_no !== bill.revision_no) {
               setNote(`Bill ${saved.bill_no} updated — revision ${saved.revision_no}.`);
+            }
+            if (saved.refund_request) {
+              setNote(
+                `Bill ${saved.bill_no} saved. A refund of ${fromPaise(saved.refund_request.pay_back)} is waiting for admin approval — don't collect anything for this change.`,
+              );
+              onRefunded?.();
             }
           }}
           onPrint={setReprint}

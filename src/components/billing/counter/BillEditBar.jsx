@@ -9,6 +9,9 @@ import {
 import { doctorLabel } from "../../../../shared/labOnly.js";
 import { errorOf, fromPaise } from "../format";
 import TextArea from "../../ui/TextArea.jsx";
+import { CounterSelectField } from "./CounterSelect";
+import { REFUND_BY } from "./RefundDialog";
+import { refundLegsText } from "./lineText";
 
 function ChangeList({ title, lines }) {
   if (!lines.length) return null;
@@ -45,6 +48,12 @@ function ChangeSummary({ preview }) {
           text: `${after.name}: ${fromPaise(before.payable)} → ${fromPaise(after.payable)}`,
         }))}
       />
+      {preview.refund && (
+        <ChangeList
+          title="Wrong items to refund"
+          lines={preview.refund.lines.map((line) => ({ key: line.id, text: lineText(line) }))}
+        />
+      )}
       {preview.category && (
         <p>
           Category: {preview.category.before} → <strong>{preview.category.after}</strong>
@@ -70,11 +79,30 @@ function ChangeSummary({ preview }) {
         </dd>
         <dt>Already collected</dt>
         <dd>{fromPaise(preview.paid)}</dd>
-        <dt>Due after saving</dt>
+        {preview.refund && (
+          <>
+            <dt>Refunded items</dt>
+            <dd>−{fromPaise(preview.refund.credited)}</dd>
+            <dt>Goes back to the patient</dt>
+            <dd>
+              <strong>{fromPaise(preview.refund.pay_back)}</strong>
+            </dd>
+          </>
+        )}
+        <dt>{preview.refund ? "Due after the refund" : "Due after saving"}</dt>
         <dd>
           <strong>{fromPaise(preview.due)}</strong>
         </dd>
       </dl>
+      {preview.refund && (
+        <p>
+          {preview.refund.pay_back > 0 &&
+            `Paid back: ${refundLegsText(preview.refund.legs, fromPaise)}. `}
+          An admin must approve the refund before any money goes back.
+          {preview.refund.tests_done.length > 0 &&
+            ` ${preview.refund.tests_done.join(", ")} already done — the admin must write a reason.`}
+        </p>
+      )}
     </div>
   );
 }
@@ -84,16 +112,22 @@ export default function BillEditBar({
   patientName,
   onBill,
   onPrint,
+  form,
   categoryPending = false,
   consultantPending = false,
 }) {
   const [reason, setReason] = useState("");
+  const refundLines = form.value.swapping.filter((id) => bill.lines.some((line) => line.id === id));
   const [confirming, setConfirming] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [error, setError] = useState(null);
   const save = useSaveBillEdit();
   const discard = useDiscardBillEdit();
-  const preview = useBillEditPreview(bill.id, bill.version, { enabled: confirming });
+  const preview = useBillEditPreview(bill.id, bill.version, {
+    enabled: confirming,
+    refundLines,
+    refundMode: form.value.swapMode,
+  });
   const busy = save.isPending || discard.isPending;
 
   const submit = async () => {
@@ -104,8 +138,12 @@ export default function BillEditBar({
         visitId: bill.visit_id,
         version: bill.version,
         reason: reason.trim(),
+        ...(refundLines.length
+          ? { refund_lines: refundLines, refund_mode: form.value.swapMode }
+          : {}),
       });
       setConfirming(false);
+      form.drop("swapping", "swapMode");
       setReason("");
       onBill(saved);
       onPrint({
@@ -129,6 +167,7 @@ export default function BillEditBar({
         }),
       );
       setDiscarding(false);
+      form.drop("swapping", "swapMode");
       setReason("");
     } catch (e) {
       setError(errorOf(e, "The edit could not be discarded"));
@@ -156,6 +195,14 @@ export default function BillEditBar({
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
+      {refundLines.length > 0 && (
+        <CounterSelectField
+          label="Pay the difference back by"
+          value={form.value.swapMode}
+          options={REFUND_BY}
+          onChange={(next) => form.set("swapMode", next)}
+        />
+      )}
       {categoryPending && (
         <p role="status">You picked a new category. Confirm it above before saving.</p>
       )}
@@ -207,7 +254,9 @@ export default function BillEditBar({
             </p>
             {preview.isLoading && <p role="status">Checking the changes…</p>}
             {preview.isError && (
-              <p className="bc-err">The changes could not be checked. Close and try again.</p>
+              <p className="bc-err">
+                {errorOf(preview.error, "The changes could not be checked. Close and try again.")}
+              </p>
             )}
             {preview.data && <ChangeSummary preview={preview.data} />}
             <p>

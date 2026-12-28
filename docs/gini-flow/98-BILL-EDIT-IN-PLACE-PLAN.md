@@ -56,6 +56,22 @@ closed and **Discount on this final bill** opens with the same discount filled i
   - **Pay back the way they paid**, later, from Refunds.
 - Bill summary: Total ₹3,060 · Credited ₹340 · Refunded ₹340 · Net charged ₹2,720.
 
+## Swapping a wrong item on a paid bill
+
+Built 28 Dec 2026. When a paid item was billed by mistake, reception corrects it on the same bill.
+
+- In an open edit, removing an item that would take the total below what was collected offers
+  **Refund when saved**. The item stays listed with that mark, and **Keep on bill** undoes it.
+- On save the item is removed outright when the replacement covers what was collected. Otherwise the
+  bill gets a revision and a refund request for the item (`billEdit.js` `takeOffLines`, `saveEdit`).
+- Only the difference goes back. A ₹500 item swapped for a ₹100 one on a ₹1,450 bill: the bill becomes
+  ₹1,550, the credit note is ₹500, and ₹400 is paid back.
+- An admin still approves the refund, and reception pays it out from Refunds. Until it is approved the
+  bill can show the replacement's price as due; it should not be collected.
+- Consultations use **Change consultant**. Whole packages and quantity cuts still use **Refund**.
+
+Tests: `e2e/billing/edit/E8-swap-wrong-item-same-bill.spec.js`.
+
 ## Correcting a wrong category
 
 **Change category** beside the category badge opens the edit (or, on a draft, moves to the picker).

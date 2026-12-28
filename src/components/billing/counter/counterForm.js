@@ -1,6 +1,8 @@
 import {
+  AS_PAID,
   DEFAULT_UPI_APP,
   DEPOSIT_MODE,
+  REFUND_MODES,
   UPI_APPS,
   UPI_MODE,
 } from "../../../../shared/billingVocab.js";
@@ -74,5 +76,10 @@ export const BILL_FORM = {
     valid: (value) =>
       value === null || (isObject(value) && isId(value.lineId) && isReason(value.reason)),
   },
+  swapping: {
+    blank: [],
+    valid: (value) => Array.isArray(value) && value.length <= 100 && value.every(isId),
+  },
+  swapMode: { blank: AS_PAID, valid: (value) => REFUND_MODES.includes(value) },
   cancelReason: { blank: null, valid: (value) => value === null || isReason(value) },
 };

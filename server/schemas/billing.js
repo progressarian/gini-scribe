@@ -1210,8 +1210,6 @@ export const billingCancelSchema = deskObject({ reason });
 
 export const billingEditVersionSchema = deskObject({ version: whole });
 
-export const billingEditSaveSchema = deskObject({ version: whole, reason });
-
 const paymentAmount = z.union([
   z
     .number()
@@ -1654,6 +1652,16 @@ export const billingRefundRequestSchema = z
     (body) => body.reason_code !== NOTE_REQUIRED_REFUND_REASON || Boolean(body.note?.trim()),
     { message: "write the reason when you choose Other", path: ["note"] },
   );
+
+export const billingEditSaveSchema = deskObject({
+  version: whole,
+  reason,
+  refund_lines: z
+    .array(uuid, { error: "must be a list of lines" })
+    .max(REFUND_LINES_MAX, `can be at most ${REFUND_LINES_MAX} at once`)
+    .optional(),
+  refund_mode: refundMode.optional(),
+});
 
 export const billingPayOutSchema = z.strictObject(
   {

@@ -13,7 +13,7 @@ import { PAYMENT_MODE_LABEL, refundLegsText } from "./lineText";
 import { CounterSelectField } from "./CounterSelect";
 import TextArea from "../../ui/TextArea.jsx";
 
-const REFUND_BY = [
+export const REFUND_BY = [
   { value: DEPOSIT_MODE, label: "Keep as deposit for the patient" },
   { value: AS_PAID, label: "As paid" },
   ...Object.entries(PAYMENT_MODE_LABEL).map(([value, label]) => ({ value, label })),

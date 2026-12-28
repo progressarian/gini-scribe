@@ -1,8 +1,12 @@
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
+import { AS_PAID } from "../../../shared/billingVocab.js";
 import { writeAudit } from "./audit.js";
+import { announceRequest, createRefundRequest } from "./billingRequests.js";
+import { cleanRefundMode, previewCredit } from "./creditNotes.js";
 import {
   BILL_COLUMNS,
+  TAKEN_ABOVE_BILL,
   billCodes,
   assertCategoryPapers,
   billLabel,
@@ -13,6 +17,7 @@ import {
   liveLines,
   lockBill,
   rememberOnProfile,
+  removeLine,
   reprice,
   resettleTestOrders,
   takenOn,
@@ -22,7 +27,7 @@ import { billConsultantOf } from "./billConsultant.js";
 import { auditFields, wholeNumber } from "./common.js";
 import { syncMemberships } from "./membershipCards.js";
 import { addBilledConsult } from "./billedConsult.js";
-import { settleTestOrders, syncLabSteps } from "./payments.js";
+import { moneyOn, settleTestOrders, syncLabSteps } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
 
 const RESTORED_BILL_COLUMNS = [
@@ -200,86 +205,188 @@ async function closeSession(client, bill, ctx, revised) {
   return rows[0];
 }
 
-export async function previewEdit(billId, db = pool) {
+const REFUND_INSTEAD = [TAKEN_ABOVE_BILL, "line_credited"];
+
+async function assertNoConsultation(client, bill, lineIds) {
+  const { rows } = await client.query(
+    `SELECT l.bill_name FROM bill_lines l JOIN service_items i ON i.id = l.service_item_id
+      WHERE l.bill_id = $1 AND l.id::text = ANY($2::text[]) AND i.kind = 'consultation' LIMIT 1`,
+    [bill.id, lineIds],
+  );
+  if (!rows.length) return;
+  throw httpError(
+    409,
+    `${rows[0].bill_name} is a consultation, so it can't be swapped here — use Refund for it`,
+    { code: "consultation_swap" },
+  );
+}
+
+async function takeOffLines(client, bill, lineIds, reason, ctx) {
+  if (!lineIds.length) return { bill, refundLines: [] };
+  await assertNoConsultation(client, bill, lineIds);
+  const refundLines = [];
+  for (const lineId of lineIds) {
+    try {
+      await removeLine(bill.id, lineId, { reason }, ctx, client);
+    } catch (error) {
+      if (!REFUND_INSTEAD.includes(error.code)) throw error;
+      refundLines.push({ line_id: lineId });
+    }
+  }
+  return { bill: await reread(client, bill.id), refundLines };
+}
+
+async function refundOutlook(client, bill, refundLines, mode, ctx) {
+  await closeSession(client, bill, ctx, false);
+  const credit = await previewCredit(bill.id, { lines: refundLines, mode }, client);
+  const money = await moneyOn(client, bill.id);
+  return {
+    due: Math.max(0, money.owed - credit.totals.payable - money.held),
+    refund: {
+      lines: credit.lines.map((line) => ({
+        id: line.line_id,
+        name: line.bill_name,
+        quantity: line.quantity,
+        payable: line.patient_payable,
+      })),
+      credited: credit.totals.payable,
+      pay_back: credit.refund.due,
+      legs: credit.refund.legs,
+      tests_done: credit.tests_done,
+    },
+  };
+}
+
+async function editOutcome(client, open, { lineIds, mode, ctx }) {
+  const { bill, refundLines } = await takeOffLines(client, open, lineIds, "Preview", ctx);
+  const changes = changesOf(
+    await storedSnapshot(client, bill.id),
+    await snapshotOf(client, bill.id),
+  );
+  const paid = await takenOn(client, bill.id);
+  const outcome = {
+    ...changes,
+    paid,
+    due: Math.max(0, changes.payable_after - paid),
+    refund: null,
+  };
+  if (!refundLines.length) return outcome;
+  return { ...outcome, ...(await refundOutlook(client, bill, refundLines, mode, ctx)) };
+}
+
+export async function previewEdit(
+  billId,
+  db = pool,
+  { refundLines = [], refundMode = AS_PAID, ctx } = {},
+) {
+  const lineIds = [...new Set(refundLines)];
+  const mode = cleanRefundMode(refundMode);
   return inTransaction(async (client) => {
     const bill = await lockBill(client, billId);
     if (!isEditing(bill)) throw httpError(409, `${billLabel(bill)} isn't being edited`);
-    const changes = changesOf(
-      await storedSnapshot(client, bill.id),
-      await snapshotOf(client, bill.id),
-    );
-    const paid = await takenOn(client, bill.id);
-    return { ...changes, paid, due: Math.max(0, changes.payable_after - paid) };
+    await client.query("SAVEPOINT bill_edit_preview");
+    try {
+      return await editOutcome(client, bill, { lineIds, mode, ctx });
+    } finally {
+      await client.query("ROLLBACK TO SAVEPOINT bill_edit_preview");
+    }
   }, db);
 }
 
 export async function saveEdit(billId, input, ctx, db = pool) {
   const version = cleanVersion(input);
   const reason = cleanReason(input?.reason, "Say why this bill is being changed");
-  return inTransaction(async (client) => {
-    const bill = assertOpenEdit(await lockBill(client, billId), version);
-    const lines = await liveLines(client, bill.id);
-    if (!lines.length) {
-      throw httpError(409, "A bill needs at least one item — cancel the bill instead");
-    }
-    const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
-    const unpriced = saved.priced?.lines?.find((line) => line.price_missing);
-    if (unpriced) {
-      throw httpError(409, `Enter this patient's price for ${unpriced.item_name}`, {
-        code: "price_needed",
-      });
-    }
-    const before = await storedSnapshot(client, bill.id);
-    const after = await snapshotOf(client, bill.id);
-    const changes = changesOf(before, after);
-    if (nothingChanged(changes)) return show(client, await closeSession(client, bill, ctx, false));
-    if (changes.category) {
-      assertCategoryPapers(await categoryRules(client, saved.bill.scheme_code), saved.bill);
-      await rememberOnProfile(client, bill.patient_id, saved.bill.scheme_code, ctx, {
-        replacing: before.bill.scheme_code,
-      });
-    }
-    await syncMemberships(client, bill.id, ctx);
-    await settleTestOrders(client, saved.bill, ctx);
-    await syncLabSteps(client, saved.bill.visit_id);
-    await addBilledConsult(client, saved.bill, ctx, { lineIds: changes.added.map((l) => l.id) });
-    const revisionNo = bill.revision_no + 1;
-    await client.query(
-      `INSERT INTO bill_revisions (bill_id, revision_no, reason, before, after, revised_by)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [bill.id, revisionNo, reason, before, after, ctx?.actorId ?? null],
+  const lineIds = [...new Set(input?.refund_lines ?? [])];
+  const mode = cleanRefundMode(input?.refund_mode);
+  const result = await inTransaction(async (client) => {
+    const open = assertOpenEdit(await lockBill(client, billId), version);
+    const { bill, refundLines } = await takeOffLines(client, open, lineIds, reason, ctx);
+    const saved = await saveChanges(client, bill, reason, ctx);
+    if (!refundLines.length) return saved;
+    const { refund } = await previewCredit(bill.id, { lines: refundLines, mode }, client);
+    const request = await createRefundRequest(
+      {
+        bill_id: bill.id,
+        lines: refundLines,
+        reason_code: "billed_by_mistake",
+        note: reason,
+        requested_mode: mode,
+      },
+      ctx,
+      client,
     );
-    const closed = await closeSession(client, saved.bill, ctx, true);
-    const paid = await takenOn(client, bill.id);
-    await writeAudit(client, {
-      entity: "bills",
-      entityId: bill.id,
-      action: "update",
-      before: {
-        bill_no: bill.bill_no,
-        revision_no: bill.revision_no,
-        patient_payable: rupees(changes.payable_before),
-        lines: before.lines.filter((l) => l.is_live).map(LINE_SUMMARY),
-      },
-      after: {
-        bill_no: bill.bill_no,
-        revision_no: revisionNo,
-        patient_payable: rupees(changes.payable_after),
-        due: rupees(Math.max(0, changes.payable_after - paid)),
-        added: changes.added.map((line) => line.name),
-        removed: changes.removed.map((line) => line.name),
-        changed: changes.changed.map((entry) => entry.after.name),
-        ...(changes.category ? { category: changes.category } : {}),
-        ...(changes.consultant ? { consultant: changes.consultant } : {}),
-        reason,
-      },
-      ...auditFields(ctx),
-    });
     return {
-      ...(await show(client, closed)),
-      consultant_changed_to: changes.consultant?.to ?? null,
+      ...saved,
+      ...(await show(client, await reread(client, bill.id))),
+      refund_request: { id: request.id, pay_back: refund.due },
     };
   }, db);
+  await announceRequest("created", result.refund_request?.id, db);
+  return result;
+}
+
+async function saveChanges(client, bill, reason, ctx) {
+  const lines = await liveLines(client, bill.id);
+  if (!lines.length) {
+    throw httpError(409, "A bill needs at least one item — cancel the bill instead");
+  }
+  const saved = await reprice(client, bill, await billCodes(client, bill.id), ctx);
+  const unpriced = saved.priced?.lines?.find((line) => line.price_missing);
+  if (unpriced) {
+    throw httpError(409, `Enter this patient's price for ${unpriced.item_name}`, {
+      code: "price_needed",
+    });
+  }
+  const before = await storedSnapshot(client, bill.id);
+  const after = await snapshotOf(client, bill.id);
+  const changes = changesOf(before, after);
+  if (nothingChanged(changes)) return show(client, await closeSession(client, bill, ctx, false));
+  if (changes.category) {
+    assertCategoryPapers(await categoryRules(client, saved.bill.scheme_code), saved.bill);
+    await rememberOnProfile(client, bill.patient_id, saved.bill.scheme_code, ctx, {
+      replacing: before.bill.scheme_code,
+    });
+  }
+  await syncMemberships(client, bill.id, ctx);
+  await settleTestOrders(client, saved.bill, ctx);
+  await syncLabSteps(client, saved.bill.visit_id);
+  await addBilledConsult(client, saved.bill, ctx, { lineIds: changes.added.map((l) => l.id) });
+  const revisionNo = bill.revision_no + 1;
+  await client.query(
+    `INSERT INTO bill_revisions (bill_id, revision_no, reason, before, after, revised_by)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+    [bill.id, revisionNo, reason, before, after, ctx?.actorId ?? null],
+  );
+  const closed = await closeSession(client, saved.bill, ctx, true);
+  const paid = await takenOn(client, bill.id);
+  await writeAudit(client, {
+    entity: "bills",
+    entityId: bill.id,
+    action: "update",
+    before: {
+      bill_no: bill.bill_no,
+      revision_no: bill.revision_no,
+      patient_payable: rupees(changes.payable_before),
+      lines: before.lines.filter((l) => l.is_live).map(LINE_SUMMARY),
+    },
+    after: {
+      bill_no: bill.bill_no,
+      revision_no: revisionNo,
+      patient_payable: rupees(changes.payable_after),
+      due: rupees(Math.max(0, changes.payable_after - paid)),
+      added: changes.added.map((line) => line.name),
+      removed: changes.removed.map((line) => line.name),
+      changed: changes.changed.map((entry) => entry.after.name),
+      ...(changes.category ? { category: changes.category } : {}),
+      ...(changes.consultant ? { consultant: changes.consultant } : {}),
+      reason,
+    },
+    ...auditFields(ctx),
+  });
+  return {
+    ...(await show(client, closed)),
+    consultant_changed_to: changes.consultant?.to ?? null,
+  };
 }
 
 const lineColumns = (lines) => Object.keys(lines[0]).filter((key) => key !== "id");

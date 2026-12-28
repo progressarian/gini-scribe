@@ -147,6 +147,8 @@ const router = Router();
 const BASE = "/billing";
 const desk = requireCapability(CAP.BILLING_DESK);
 const refundDesk = [desk, requireCapability(REFUND_CAPABILITY)];
+const refundWithEdit = (req, res, next) =>
+  req.body?.refund_lines?.length ? requireCapability(REFUND_CAPABILITY)(req, res, next) : next();
 const master = requireCapability(CAP.BILLING_MASTER);
 const editFinal = requireCapability(CAP.BILLING_EDIT_FINAL);
 const membershipRegisterGate = requireCapability(CAP.BILLING_MEMBERSHIP_REGISTER);
@@ -653,12 +655,21 @@ router.post(
 router.get(
   `${BASE}/bills/:billId/edit/preview`,
   editFinal,
-  run("Preview a bill edit", 200, (req) => billEdit.previewEdit(req.params.billId)),
+  run("Preview a bill edit", 200, (req) =>
+    billEdit.previewEdit(req.params.billId, undefined, {
+      refundLines: String(req.query.refund_lines ?? "")
+        .split(",")
+        .filter(Boolean),
+      refundMode: req.query.refund_mode,
+      ctx: ctx(req),
+    }),
+  ),
 );
 
 router.post(
   `${BASE}/bills/:billId/edit/save`,
   editFinal,
+  refundWithEdit,
   validate(billingEditSaveSchema, BILLING_DESK_LABELS),
   run("Save a bill edit", 200, (req) => saveBillEdit(req.params.billId, req.body, ctx(req))),
 );

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
   useChangeLineQuantity,
@@ -10,7 +10,7 @@ import {
   useSetPackageDiscount,
 } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
-import { CAPABILITIES, hasCapability } from "../../../../shared/permissions.js";
+import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions.js";
 import {
   NOTE_REQUIRED_CANCEL_REASON,
   ORDERING_CANCEL_REASONS,
@@ -22,6 +22,8 @@ import { discountNote } from "./ManualDiscountFields";
 import TeamNote from "../../giniflow/TeamNote";
 import CounterSelect, { CounterSelectField } from "./CounterSelect";
 import TextArea from "../../ui/TextArea.jsx";
+
+const REFUND_INSTEAD = ["taken_above_bill", "line_credited"];
 
 const LINE_DISCOUNT_KINDS = [
   { value: "percent", label: "%" },
@@ -380,6 +382,20 @@ export default function BillLinesTable({ bill, onBill, form }) {
   const reasonRequired =
     ordered(going) || (cancelsOrder && cancelReason === NOTE_REQUIRED_CANCEL_REASON);
   const [error, setError] = useState(null);
+  const [paidLine, setPaidLine] = useState(null);
+  const swapping = bill.editing ? form.value.swapping : [];
+  const swapsOut = (line) => swapping.includes(line.id);
+  const refundsInstead = Boolean(going) && !goingPackage && paidLine === going.id;
+  const maySwap = (line) =>
+    Boolean(bill.editing) &&
+    line.item_kind !== "consultation" &&
+    hasCapability(me?.role, REFUND_CAPABILITY);
+  const swapOut = () => {
+    form.set("swapping", (was) => [...new Set([...was, going.id])]);
+    form.drop("removing");
+    setPaidLine(null);
+  };
+  const keepLine = (line) => form.set("swapping", (was) => was.filter((id) => id !== line.id));
   const final = bill.status !== "draft";
   const atReception = final ? bill.lines.filter((line) => line.order_state) : [];
   const toggle = (id) =>
@@ -429,6 +445,10 @@ export default function BillLinesTable({ bill, onBill, form }) {
       );
       form.drop("removing");
     } catch (e) {
+      if (!goingPackage && maySwap(going) && REFUND_INSTEAD.includes(e?.response?.data?.code)) {
+        setPaidLine(going.id);
+        return;
+      }
       setError(errorOf(e, "That line could not be removed"));
     }
   };
@@ -452,33 +472,42 @@ export default function BillLinesTable({ bill, onBill, form }) {
   const actionsFor = (line, { inPackage = false } = {}) =>
     !bill.editable
       ? []
-      : [
-          !inPackage &&
-            (line.price_per_patient || line.agreed_rate !== null) &&
-            mayChangePrice(line) && {
-              label: "Change price",
-              Icon: Pencil,
-              aria: `Change price of ${line.bill_name}`,
+      : swapsOut(line)
+        ? [
+            {
+              label: "Keep on bill",
+              Icon: Undo2,
+              aria: `Keep ${line.bill_name} on the bill`,
+              run: () => keepLine(line),
+            },
+          ]
+        : [
+            !inPackage &&
+              (line.price_per_patient || line.agreed_rate !== null) &&
+              mayChangePrice(line) && {
+                label: "Change price",
+                Icon: Pencil,
+                aria: `Change price of ${line.bill_name}`,
+                run: () => {
+                  setError(null);
+                  setPricing({
+                    line,
+                    rate: line.agreed_rate === null ? "" : String(line.agreed_rate / 100),
+                    reason: "",
+                  });
+                },
+              },
+            mayRemove(line) && {
+              label: "Remove",
+              Icon: Trash2,
+              aria: `Remove ${line.bill_name}`,
+              danger: true,
               run: () => {
                 setError(null);
-                setPricing({
-                  line,
-                  rate: line.agreed_rate === null ? "" : String(line.agreed_rate / 100),
-                  reason: "",
-                });
+                form.set("removing", { lineId: line.id, reason: "" });
               },
             },
-          mayRemove(line) && {
-            label: "Remove",
-            Icon: Trash2,
-            aria: `Remove ${line.bill_name}`,
-            danger: true,
-            run: () => {
-              setError(null);
-              form.set("removing", { lineId: line.id, reason: "" });
-            },
-          },
-        ].filter(Boolean);
+          ].filter(Boolean);
 
   return (
     <section className="bc-card bc-items" aria-label="Bill lines">
@@ -560,6 +589,12 @@ export default function BillLinesTable({ bill, onBill, form }) {
                                   .filter(Boolean)
                                   .join(" · ")}
                           </div>
+                          {lines.filter(swapsOut).map((part) => (
+                            <span className="badge b-amb" key={`swap-${part.id}`}>
+                              {entry.pkg ? `${part.bill_name}: ` : ""}
+                              Wrong item — refund when saved
+                            </span>
+                          ))}
                           {line.is_outsourced && <span className="badge b-pu">Outsourced</span>}
                           {line.membership_benefit && (
                             <span className="badge b-grn">
@@ -698,12 +733,25 @@ export default function BillLinesTable({ bill, onBill, form }) {
         open={!!going}
         title={going ? `Remove ${going.bill_name}?` : ""}
         confirmLabel={
-          goingPackage ? "Remove package" : cancelsOrder ? "Remove and cancel test" : "Remove line"
+          refundsInstead
+            ? "Refund when saved"
+            : goingPackage
+              ? "Remove package"
+              : cancelsOrder
+                ? "Remove and cancel test"
+                : "Remove line"
         }
         busy={remove.isPending || removeGroup.isPending}
         error={error}
         message={
           <>
+            {refundsInstead && (
+              <p className="bc-hint" role="status">
+                {going.bill_name} ({fromPaise(going.patient_payable)}) is already paid. It can be
+                refunded on this same bill: add the correct item, then save. Only the difference
+                goes back to the patient.
+              </p>
+            )}
             {cancelsOrder && (
               <>
                 <p className="bc-hint" role="note">
@@ -738,8 +786,11 @@ export default function BillLinesTable({ bill, onBill, form }) {
           </>
         }
         confirmDisabled={(reasonRequired && !reason.trim()) || (cancelsOrder && !cancelReason)}
-        onConfirm={drop}
-        onCancel={() => form.drop("removing")}
+        onConfirm={refundsInstead ? swapOut : drop}
+        onCancel={() => {
+          setPaidLine(null);
+          form.drop("removing");
+        }}
       />
 
       <ConfirmModal
