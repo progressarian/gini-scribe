@@ -1,3 +1,5 @@
+import { Pill } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useState, useMemo } from "react";
 import { MED_COLORS, fmtDate, fmtDateShort, isSameDate } from "./helpers";
 import { findDrug } from "../../config/drugDatabase";
@@ -235,14 +237,14 @@ function MedHistoryPanel({ history, current }) {
   return (
     <div
       style={{
-        background: "#fafafa",
+        background: "var(--bg)",
         borderBottom: "1px solid var(--border)",
         padding: "8px 10px 10px 40px",
       }}
     >
       <div
         style={{
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 700,
           color: "var(--t4)",
           textTransform: "uppercase",
@@ -261,7 +263,7 @@ function MedHistoryPanel({ history, current }) {
               alignItems: "flex-start",
               gap: 10,
               padding: "6px 8px",
-              background: i === 0 ? "#ecfdf5" : "#ffffff",
+              background: i === 0 ? "var(--grn-lt)" : "#ffffff",
               border: "1px solid var(--border)",
               borderRadius: 6,
               fontSize: 12,
@@ -269,9 +271,9 @@ function MedHistoryPanel({ history, current }) {
           >
             <span
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
-                color: i === 0 ? "#047857" : "var(--t3)",
+                color: i === 0 ? "var(--green)" : "var(--t3)",
                 minWidth: 64,
                 paddingTop: 2,
               }}
@@ -285,7 +287,7 @@ function MedHistoryPanel({ history, current }) {
                   Changed → {v.change}
                 </div>
               )}
-              <div style={{ fontSize: 10, color: "var(--t4)", marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 2 }}>
                 {v.at ? fmtDate(v.at) : "In use now"}
                 {v.reason ? ` · ${v.reason}` : ""}
               </div>
@@ -420,16 +422,16 @@ const VisitMedications = memo(function VisitMedications({
   // pill. `isPrev` softens the accent; `isStopped` switches it to grey and
   // swaps the action buttons for a single Restart? button.
   const SubMedRow = ({ child, parent, isPrev = false, isStopped = false }) => {
-    let accent = "#818CF8"; // current visit (indigo-400)
-    let accentBg = "#F5F3FF";
-    let connector = "#C7D2FE";
+    let accent = "var(--primary)";
+    let accentBg = "var(--pri-lt)";
+    let connector = "var(--pri-bd)";
     if (isStopped) {
-      accent = "#CBD5E1"; // slate-300
-      accentBg = "#F8FAFC";
-      connector = "#E2E8F0";
+      accent = "var(--border2)"; // slate-300
+      accentBg = "var(--bg)";
+      connector = "var(--border)";
     } else if (isPrev) {
-      accent = "#A5B4FC";
-      accentBg = "#F8FAFF";
+      accent = "var(--pri-bd)";
+      accentBg = "var(--bg)";
     }
     return (
       <div
@@ -480,9 +482,9 @@ const VisitMedications = memo(function VisitMedications({
                 <span
                   style={{
                     display: "inline-block",
-                    background: "var(--bg2, #eef2f7)",
+                    background: "var(--bg)",
                     color: "var(--t2)",
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 700,
                     padding: "1px 5px",
                     marginRight: 6,
@@ -504,9 +506,9 @@ const VisitMedications = memo(function VisitMedications({
                 gap: 4,
                 marginTop: 3,
                 padding: "2px 7px",
-                background: isStopped ? "#F1F5F9" : "#EEF2FF",
-                color: isStopped ? "#475569" : "#4338CA",
-                fontSize: 10,
+                background: isStopped ? "var(--bg)" : "var(--pri-lt)",
+                color: isStopped ? "var(--t2)" : "var(--primary)",
+                fontSize: 11,
                 fontWeight: 600,
                 borderRadius: 10,
                 lineHeight: 1.5,
@@ -532,7 +534,7 @@ const VisitMedications = memo(function VisitMedications({
           {child.timing && (
             <>
               <br />
-              <span style={{ fontSize: 10, color: "var(--t3)" }}>{child.timing}</span>
+              <span style={{ fontSize: 11, color: "var(--t3)" }}>{child.timing}</span>
             </>
           )}
         </div>
@@ -541,12 +543,12 @@ const VisitMedications = memo(function VisitMedications({
             <>
               <span className="stoptag">Stopped</span>
               {child.stopped_date && (
-                <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 2 }}>
                   {fmtDate(child.stopped_date)}
                 </div>
               )}
               {child.stop_reason && (
-                <div style={{ fontSize: 9, color: "var(--t3)", marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2 }}>
                   {cleanStopReason(child.stop_reason)}
                 </div>
               )}
@@ -596,9 +598,9 @@ const VisitMedications = memo(function VisitMedications({
                   disabled={movingId === child.id}
                   title="Re-prescribe today — moves this medicine into the current visit list"
                   style={{
-                    color: "#047857",
-                    borderColor: "#A7F3D0",
-                    background: "#ECFDF5",
+                    color: "var(--green)",
+                    borderColor: "var(--grn-bd)",
+                    background: "var(--grn-lt)",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 4,
@@ -613,7 +615,7 @@ const VisitMedications = memo(function VisitMedications({
                         width: 9,
                         height: 9,
                         border: "2px solid rgba(4,120,87,0.3)",
-                        borderTopColor: "#047857",
+                        borderTopColor: "var(--green)",
                         borderRadius: "50%",
                         display: "inline-block",
                         animation: "spin 0.7s linear infinite",
@@ -775,7 +777,10 @@ const VisitMedications = memo(function VisitMedications({
     <div className="sc" id="medications">
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-g">💊</div>Medications
+          <div className="sci ic-g">
+            <Ico as={Pill} size={15} />
+          </div>
+          Medications
           {medSummary && (
             <ChangesPopover
               date={medSummary.date}
@@ -827,8 +832,8 @@ const VisitMedications = memo(function VisitMedications({
                   alignItems: "center",
                   gap: 8,
                   padding: "8px 10px",
-                  background: isExternal ? "#fef2f2" : "#f8fafc",
-                  borderBottom: `1px solid ${isExternal ? "#fecaca" : "var(--border)"}`,
+                  background: isExternal ? "var(--red-lt)" : "var(--bg)",
+                  borderBottom: `1px solid ${isExternal ? "var(--red-bd)" : "var(--border)"}`,
                   marginTop: group === groupOrder[0] ? 0 : 8,
                 }}
               >
@@ -836,14 +841,14 @@ const VisitMedications = memo(function VisitMedications({
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
-                    color: isExternal ? "#dc2626" : "var(--t2)",
+                    color: isExternal ? "var(--red)" : "var(--t2)",
                   }}
                 >
                   {getGroupLabel(group)}
                 </span>
-                <span style={{ fontSize: 10, color: "var(--t4)" }}>({meds.length})</span>
+                <span style={{ fontSize: 11, color: "var(--t4)" }}>({meds.length})</span>
                 {isExternal && (
-                  <span style={{ fontSize: 10, color: "#dc2626", marginLeft: "auto" }}>
+                  <span style={{ fontSize: 11, color: "var(--red)", marginLeft: "auto" }}>
                     Do not modify without consent
                   </span>
                 )}
@@ -896,9 +901,9 @@ const VisitMedications = memo(function VisitMedications({
                               <span
                                 style={{
                                   display: "inline-block",
-                                  background: "var(--bg2, #eef2f7)",
+                                  background: "var(--bg)",
                                   color: "var(--t2)",
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   fontWeight: 700,
                                   padding: "1px 5px",
                                   marginRight: 6,
@@ -915,9 +920,9 @@ const VisitMedications = memo(function VisitMedications({
                               <span
                                 style={{
                                   display: "inline-block",
-                                  background: "#EEF2FF",
-                                  color: "#4338CA",
-                                  fontSize: 9,
+                                  background: "var(--pri-lt)",
+                                  color: "var(--primary)",
+                                  fontSize: 11,
                                   fontWeight: 700,
                                   padding: "1px 5px",
                                   marginLeft: 6,
@@ -945,7 +950,7 @@ const VisitMedications = memo(function VisitMedications({
                                 style={{
                                   display: "block",
                                   marginTop: 2,
-                                  color: "#9A3412",
+                                  color: "var(--amber)",
                                   fontWeight: 500,
                                 }}
                                 title="Administration instructions"
@@ -962,13 +967,13 @@ const VisitMedications = memo(function VisitMedications({
                         {nv(m.timing) && (
                           <>
                             <br />
-                            <span style={{ fontSize: 10, color: "var(--t3)" }}>{nv(m.timing)}</span>
+                            <span style={{ fontSize: 11, color: "var(--t3)" }}>{nv(m.timing)}</span>
                           </>
                         )}
                         {timesOfItem(m).length > 0 && (
                           <>
                             <br />
-                            <span style={{ fontSize: 10, color: "var(--t3)" }}>
+                            <span style={{ fontSize: 11, color: "var(--t3)" }}>
                               {timesOfItem(m).map(timeText).join(", ")}
                             </span>
                           </>
@@ -979,7 +984,7 @@ const VisitMedications = memo(function VisitMedications({
                           <span className="mfor">{m.for_diagnosis[0]}</span>
                         )}
                         {m.prescribed_date && (
-                          <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 3 }}>
+                          <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 3 }}>
                             Since {fmtDate(m.prescribed_date)}
                             {m.prescriber ? ` · ${doctorLabel(m.prescriber)}` : ""}
                             {m.external_doctor && (
@@ -1036,9 +1041,9 @@ const VisitMedications = memo(function VisitMedications({
                           marginBottom: 4,
                           padding: "2px 8px",
                           fontSize: 11,
-                          color: "#4338CA",
+                          color: "var(--primary)",
                           background: "transparent",
-                          border: "1px dashed #C7D2FE",
+                          border: "1px dashed var(--pri-bd)",
                           borderRadius: 4,
                           cursor: "pointer",
                         }}
@@ -1079,7 +1084,7 @@ const VisitMedications = memo(function VisitMedications({
                   <div>
                     <span className="stoptag">Prev Visit</span>
                     {m.prescribed_date && (
-                      <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 2 }}>
                         {fmtDate(m.prescribed_date)}
                       </div>
                     )}
@@ -1094,9 +1099,9 @@ const VisitMedications = memo(function VisitMedications({
                         disabled={movingId === m.id}
                         title="Re-prescribe today — moves this medicine into the current visit list"
                         style={{
-                          color: "#047857",
-                          borderColor: "#A7F3D0",
-                          background: "#ECFDF5",
+                          color: "var(--green)",
+                          borderColor: "var(--grn-bd)",
+                          background: "var(--grn-lt)",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 4,
@@ -1111,7 +1116,7 @@ const VisitMedications = memo(function VisitMedications({
                               width: 9,
                               height: 9,
                               border: "2px solid rgba(4,120,87,0.3)",
-                              borderTopColor: "#047857",
+                              borderTopColor: "var(--green)",
                               borderRadius: "50%",
                               display: "inline-block",
                               animation: "spin 0.7s linear infinite",
@@ -1164,12 +1169,12 @@ const VisitMedications = memo(function VisitMedications({
                   <div>
                     <span className="stoptag">Stopped</span>
                     {m.stopped_date && (
-                      <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 2 }}>
                         {fmtDate(m.stopped_date)}
                       </div>
                     )}
                     {m.stop_reason && (
-                      <div style={{ fontSize: 9, color: "var(--t3)", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2 }}>
                         {cleanStopReason(m.stop_reason)}
                       </div>
                     )}
@@ -1230,12 +1235,12 @@ const VisitMedications = memo(function VisitMedications({
                 <div>
                   <span className="stoptag">Stopped</span>
                   {m.stopped_date && (
-                    <div style={{ fontSize: 9, color: "var(--t4)", marginTop: 2 }}>
+                    <div style={{ fontSize: 11, color: "var(--t4)", marginTop: 2 }}>
                       {fmtDate(m.stopped_date)}
                     </div>
                   )}
                   {m.stop_reason && (
-                    <div style={{ fontSize: 9, color: "var(--t3)", marginTop: 2 }}>
+                    <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2 }}>
                       {cleanStopReason(m.stop_reason)}
                     </div>
                   )}

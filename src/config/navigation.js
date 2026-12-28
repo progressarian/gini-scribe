@@ -18,6 +18,7 @@ import {
   Eye,
   Factory,
   FileBarChart,
+  FileClock,
   FilePenLine,
   FileSearch,
   FlaskConical,
@@ -91,6 +92,13 @@ const NAV_GROUPS = {
 const NAV_ITEMS = [
   { path: "/", label: "Home", icon: House, show: (s) => !homeForRole(s.role) },
   { path: "/find", label: "Find", icon: Search, cap: C["/find"], show: () => true },
+  {
+    path: "/patient-history",
+    label: "Patient history",
+    icon: FileClock,
+    cap: C["/patient-history"],
+    show: () => true,
+  },
   { path: "/visit", label: "Visit", icon: Eye, cap: C["/visit"], show: (s) => s.hasPatient },
   {
     path: "/fu-load",
@@ -489,6 +497,14 @@ const NAV_ITEMS = [
     label: "Billing Reports",
     icon: FileBarChart,
     cap: C["/billing/reports"],
+    show: () => true,
+  },
+  {
+    path: "/lab-reports",
+    group: "billing",
+    label: "Lab Report",
+    icon: FileBarChart,
+    cap: C["/lab-reports"],
     show: () => true,
   },
   {

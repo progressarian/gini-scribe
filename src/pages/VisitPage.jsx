@@ -1,3 +1,25 @@
+import {
+  Bandage,
+  CalendarDays,
+  ChartColumn,
+  CircleCheck,
+  ClipboardList,
+  FlaskConical,
+  HeartPulse,
+  Folder,
+  Footprints,
+  MessageCircle,
+  NotebookPen,
+  PersonStanding,
+  Pill,
+  Ruler,
+  Stethoscope,
+  TriangleAlert,
+  Wind,
+} from "lucide-react";
+import Ico from "../components/giniflow/Ico";
+import "../components/giniflow/lab/labRoom.css";
+import "../components/giniflow/reception/reception.css";
 import "./VisitPage.css";
 import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -30,6 +52,7 @@ import VisitNewPatientWorkup, {
   WorkupExamSummary,
 } from "../components/visit/VisitNewPatientWorkup.jsx";
 import { useNewPatientWorkup } from "../queries/hooks/useNewPatientWorkup";
+import PatientRecordsPanel from "../components/patientRecords/PatientRecordsPanel";
 import VisitTopbar from "../components/visit/VisitTopbar";
 import VisitStrip from "../components/visit/VisitStrip";
 import VisitSidebar from "../components/visit/VisitSidebar";
@@ -255,8 +278,8 @@ function deriveBiomarkerStatus({ activeDx, labResults, labHistory, vitals }) {
     label === "Controlled" || label === "Continuous"
       ? { fg: "var(--green)", bg: "var(--grn-lt)", bd: "var(--grn-bd)" }
       : label === "Stabilize"
-        ? { fg: "var(--amber)", bg: "var(--amb-lt, #fff7ed)", bd: "var(--amb-bd, #fed7aa)" }
-        : { fg: "var(--red)", bg: "var(--red-lt, #fdecec)", bd: "var(--red-bd, #f5c6cb)" };
+        ? { fg: "var(--amber)", bg: "var(--amb-lt)", bd: "var(--amb-bd)" }
+        : { fg: "var(--red)", bg: "var(--red-lt)", bd: "var(--red-bd)" };
 
   const target =
     marker === "HbA1c"
@@ -309,12 +332,12 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
           : null;
   const paletteFor = (word) =>
     word === "Uncontrolled"
-      ? { fg: "var(--red)", bg: "var(--red-lt, #fdecec)", bd: "var(--red-bd, #f5c6cb)" }
+      ? { fg: "var(--red)", bg: "var(--red-lt)", bd: "var(--red-bd)" }
       : word === "Stabilize"
-        ? { fg: "var(--amber)", bg: "var(--amb-lt, #fff7ed)", bd: "var(--amb-bd, #fed7aa)" }
+        ? { fg: "var(--amber)", bg: "var(--amb-lt)", bd: "var(--amb-bd)" }
         : word === "Controlled" || word === "Continuous"
           ? { fg: "var(--green)", bg: "var(--grn-lt)", bd: "var(--grn-bd)" }
-          : { fg: "var(--t2)", bg: "var(--bg2, #f4f4f5)", bd: "var(--bd, #e5e7eb)" };
+          : { fg: "var(--t2)", bg: "var(--bg)", bd: "var(--border)" };
 
   // Biomarker priority read (HbA1c → TSH → FBS → BP) overrides the
   // server-side care-phase whenever a relevant value is on file.
@@ -367,7 +390,7 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
         onBlur={() => setOpen(false)}
         tabIndex={0}
         style={{
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: 700,
           color: palette.fg,
           background: palette.bg,
@@ -393,8 +416,8 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
               minWidth: 320,
               maxWidth: 380,
               padding: "10px 12px",
-              background: "var(--bg1, #fff)",
-              border: "1px solid var(--bd, #e5e7eb)",
+              background: "var(--bg1)",
+              border: "1px solid var(--border)",
               borderRadius: 8,
               boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
               fontSize: 11,
@@ -418,7 +441,7 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
               >
                 <span
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 700,
                     color: palette.fg,
                     background: palette.bg,
@@ -436,9 +459,9 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
                 style={{
                   marginBottom: 6,
                   padding: "6px 8px",
-                  background: "var(--bg2, #f4f4f5)",
+                  background: "var(--bg)",
                   borderRadius: 6,
-                  fontSize: 10,
+                  fontSize: 11,
                   color: "var(--t2)",
                 }}
               >
@@ -467,7 +490,7 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
                   rowGap: 4,
                   marginTop: 6,
                   paddingTop: 6,
-                  borderTop: "1px solid var(--bd, #eee)",
+                  borderTop: "1px solid var(--border)",
                 }}
               >
                 <div style={{ fontWeight: 700, color: "var(--t3)" }}>Parameter</div>
@@ -516,9 +539,9 @@ function CarePhasePill({ summary, activeDx, labResults, labHistory, vitals }) {
               style={{
                 marginTop: 8,
                 paddingTop: 6,
-                borderTop: "1px solid var(--bd, #eee)",
+                borderTop: "1px solid var(--border)",
                 color: "var(--t3)",
-                fontSize: 10,
+                fontSize: 11,
               }}
             >
               Worst-controlled parameter sets the phase. Trend = net direction across all parameters
@@ -585,7 +608,10 @@ function VisitSymptomsSection({ symptoms = [], onAddSymptom, onStatusChange }) {
     <div className="sc" id="symptoms">
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-a">🩹</div>Symptoms &amp; Concerns
+          <div className="sci ic-a">
+            <Ico as={Bandage} size={15} />
+          </div>
+          Symptoms &amp; Concerns
           {symptomSummary && (
             <ChangesPopover
               date={symptomSummary.date}
@@ -645,25 +671,24 @@ function VisitSymptomsSection({ symptoms = [], onAddSymptom, onStatusChange }) {
 }
 
 const TABS = [
-  { id: "visit", label: "📋 Visit" },
-  { id: "labs", label: "🧪 Labs", badgeKey: "labs" },
-  { id: "exam", label: "🩺 Exam" },
-  { id: "history", label: "📅 History" },
-  // { id: "messages", label: "💬 Messages", badgeKey: "messages", badgeCls: "am" },
-  { id: "docs", label: "📁 Docs", badgeKey: "docs" },
-  { id: "medcard", label: "💊 Med Card" },
-  { id: "logdata", label: "📊 Logged Data" },
-  { id: "notes", label: "📝 Notes" },
+  { id: "visit", label: "Visit", icon: ClipboardList },
+  { id: "labs", label: "Labs", icon: FlaskConical, badgeKey: "labs" },
+  { id: "exam", label: "Exam", icon: Stethoscope },
+  { id: "history", label: "History", icon: CalendarDays },
+  { id: "docs", label: "Docs", icon: Folder, badgeKey: "docs" },
+  { id: "medcard", label: "Med Card", icon: Pill },
+  { id: "logdata", label: "Logged Data", icon: ChartColumn },
+  { id: "notes", label: "Notes", icon: NotebookPen },
 ];
 
 const JUMP_SECTIONS = [
-  { id: "biomarkers", label: "📊 Biomarkers" },
-  { id: "symptoms", label: "🩹 Symptoms" },
-  { id: "diagnoses", label: "🏷 Diagnoses" },
-  { id: "medications", label: "💊 Medications" },
-  { id: "plan", label: "📝 Plan" },
-  { id: "summary", label: "📄 Summary" },
-  { id: "summary-doctor", label: "📝 Doctor Summary" },
+  { id: "biomarkers", label: "Biomarkers" },
+  { id: "symptoms", label: "Symptoms" },
+  { id: "diagnoses", label: "Diagnoses" },
+  { id: "medications", label: "Medications" },
+  { id: "plan", label: "Plan" },
+  { id: "summary", label: "Summary" },
+  { id: "summary-doctor", label: "Doctor Summary" },
 ];
 
 // Transform raw exam_data from DB into display-ready array
@@ -763,6 +788,9 @@ export default function VisitPage() {
   };
   const [jumpTarget, setJumpTarget] = useState("biomarkers");
   const [aiOpen, setAiOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const openHistory = useCallback(() => setHistoryOpen(true), []);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
   const [showEndModal, setShowEndModal] = useState(false);
   const [doctorNote, setDoctorNote] = useState("");
   const [modal, setModal] = useState(null); // { type, data? }
@@ -1527,8 +1555,8 @@ export default function VisitPage() {
         onPrintRx={handlePrint}
         onPrintMedCard={handlePrintMedCard}
         onPrintBoth={handlePrintBoth}
+        onOpenHistory={openHistory}
         visitStart={visitStart}
-        hasActiveVisit={hasActiveVisit}
       />
 
       <VisitStrip
@@ -1565,22 +1593,22 @@ export default function VisitPage() {
             border: "1px solid",
             background:
               bulkSaveStatus.phase === "failed"
-                ? "#fee2e2"
+                ? "var(--red-lt)"
                 : bulkSaveStatus.phase === "saved"
-                  ? "#dcfce7"
-                  : "#fff7ed",
+                  ? "var(--grn-lt)"
+                  : "var(--amb-lt)",
             borderColor:
               bulkSaveStatus.phase === "failed"
-                ? "#fca5a5"
+                ? "var(--red-bd)"
                 : bulkSaveStatus.phase === "saved"
-                  ? "#86efac"
-                  : "#fed7aa",
+                  ? "var(--grn-bd)"
+                  : "var(--amb-bd)",
             color:
               bulkSaveStatus.phase === "failed"
-                ? "#7f1d1d"
+                ? "var(--red)"
                 : bulkSaveStatus.phase === "saved"
-                  ? "#14532d"
-                  : "#7c2d12",
+                  ? "var(--green)"
+                  : "var(--amber)",
             maxWidth: 420,
           }}
         >
@@ -1591,15 +1619,23 @@ export default function VisitPage() {
                 display: "inline-block",
                 width: 14,
                 height: 14,
-                border: "2px solid #fb923c",
+                border: "2px solid var(--amber)",
                 borderTopColor: "transparent",
                 borderRadius: "50%",
                 animation: "visit-save-spin 0.8s linear infinite",
               }}
             />
           )}
-          {bulkSaveStatus.phase === "saved" && <span aria-hidden>✅</span>}
-          {bulkSaveStatus.phase === "failed" && <span aria-hidden>⚠️</span>}
+          {bulkSaveStatus.phase === "saved" && (
+            <span aria-hidden>
+              <Ico as={CircleCheck} size={14} />
+            </span>
+          )}
+          {bulkSaveStatus.phase === "failed" && (
+            <span aria-hidden>
+              <Ico as={TriangleAlert} size={14} />
+            </span>
+          )}
           <span style={{ flex: 1, lineHeight: 1.35 }}>{bulkSaveStatus.label}</span>
           {bulkSaveStatus.phase !== "saving" && (
             <button
@@ -1652,10 +1688,10 @@ export default function VisitPage() {
             <div style={{ fontSize: 48, marginBottom: 16, animation: "spin 2s linear infinite" }}>
               ⏳
             </div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: "#1a1f2e", marginBottom: 8 }}>
+            <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>
               Extracting Lab Values
             </div>
-            <div style={{ fontSize: 13, color: "#6b7280" }}>
+            <div style={{ fontSize: 13, color: "var(--t3)" }}>
               Please wait while we extract the lab results from your report...
             </div>
           </div>
@@ -1677,14 +1713,16 @@ export default function VisitPage() {
 
         <div className="main">
           {/* ── Tabs ── */}
-          <div className="stabs">
+          <div className="stabs" role="group" aria-label="Visit sections">
             {TABS.map((t) => (
               <button
                 key={t.id}
+                type="button"
                 className={`stab ${tab === t.id ? "on" : ""}`}
+                aria-pressed={tab === t.id}
                 onClick={() => setTab(t.id)}
               >
-                {t.label}
+                <Ico as={t.icon} size={15} /> {t.label}
                 {t.badgeKey && tabBadges[t.badgeKey] > 0 && (
                   <span className={`tbadge${t.badgeCls ? ` ${t.badgeCls}` : ""}`}>
                     {tabBadges[t.badgeKey]}
@@ -1721,7 +1759,7 @@ export default function VisitPage() {
                   className={`jbtn ${jumpTarget === "workup" ? "on" : ""}`}
                   onClick={() => handleJump("workup")}
                 >
-                  🩺 History & Exam
+                  History & Exam
                 </button>
               )}
               <div className="jdiv" />
@@ -1730,10 +1768,7 @@ export default function VisitPage() {
                 onClick={() => handleJump("changes")}
                 style={{ color: "var(--green)" }}
               >
-                ✏️ This Visit
-              </button>
-              <button className="ai-btn" onClick={toggleAI}>
-                ✦ Gini AI
+                This Visit
               </button>
             </div>
             <div className="scrl" ref={scrollRef}>
@@ -1861,7 +1896,10 @@ export default function VisitPage() {
               <div className="sc">
                 <div className="sch">
                   <div className="sct">
-                    <div className="sci ic-g">🩺</div>Physical Exam · Visit #{summary.totalVisits}
+                    <div className="sci ic-g">
+                      <Ico as={Stethoscope} size={15} />
+                    </div>
+                    Physical Exam · Visit #{summary.totalVisits}
                   </div>
                   <button className="bx bx-p" onClick={navClick("/exam")}>
                     + Record Exam
@@ -1914,7 +1952,7 @@ export default function VisitPage() {
                             marginBottom: 8,
                           }}
                         >
-                          ❤️ Cardiovascular
+                          <Ico as={HeartPulse} size={14} /> Cardiovascular
                         </div>
                         <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 2 }}>
                           No exam recorded
@@ -1935,7 +1973,7 @@ export default function VisitPage() {
                             marginBottom: 8,
                           }}
                         >
-                          🫁 Respiratory
+                          <Ico as={Wind} size={14} /> Respiratory
                         </div>
                         <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 2 }}>
                           No exam recorded
@@ -1956,7 +1994,7 @@ export default function VisitPage() {
                             marginBottom: 8,
                           }}
                         >
-                          🫃 Abdomen
+                          <Ico as={PersonStanding} size={14} /> Abdomen
                         </div>
                         <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 2 }}>
                           No exam recorded
@@ -1977,7 +2015,7 @@ export default function VisitPage() {
                             marginBottom: 8,
                           }}
                         >
-                          🦶 Diabetic Foot
+                          <Ico as={Footprints} size={14} /> Diabetic Foot
                         </div>
                         <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 2 }}>
                           No exam recorded
@@ -1992,7 +2030,10 @@ export default function VisitPage() {
                 <div className="sc">
                   <div className="sch">
                     <div className="sct">
-                      <div className="sci ic-a">📏</div>Anthropometry History
+                      <div className="sci ic-a">
+                        <Ico as={Ruler} size={15} />
+                      </div>
+                      Anthropometry History
                     </div>
                   </div>
                   <div className="scb">
@@ -2014,7 +2055,7 @@ export default function VisitPage() {
                                 style={{
                                   padding: "7px 12px",
                                   textAlign: h === "Date" ? "left" : "center",
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   fontWeight: 700,
                                   color: "var(--t4)",
                                   textTransform: "uppercase",
@@ -2091,7 +2132,10 @@ export default function VisitPage() {
               <div className="sc">
                 <div className="sch">
                   <div className="sct">
-                    <div className="sci ic-p">💬</div>Messages &amp; WhatsApp Logs
+                    <div className="sci ic-p">
+                      <Ico as={MessageCircle} size={15} />
+                    </div>
+                    Messages &amp; WhatsApp Logs
                   </div>
                   <button className="bx bx-p">Log Call</button>
                 </div>
@@ -2106,7 +2150,7 @@ export default function VisitPage() {
                             {(i === 0 || msg.date_label) && (
                               <div
                                 style={{
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: 700,
                                   color: "var(--t4)",
                                   letterSpacing: ".5px",
@@ -2115,7 +2159,7 @@ export default function VisitPage() {
                                 }}
                               >
                                 {msg.date_label || fmtDate(msg.sent_at)}
-                                {isUnread ? " — UNREAD ⚠" : ""}
+                                {isUnread ? " — Unread" : ""}
                               </div>
                             )}
                             <div
@@ -2198,6 +2242,23 @@ export default function VisitPage() {
           </div>
         </div>
       </div>
+
+      {historyOpen && (
+        <div className="gf gf-layer rec-room">
+          <PatientRecordsPanel
+            key={patient.id}
+            patient={{
+              patientId: patient.id,
+              name: patient.name,
+              fileNo: patient.file_no,
+              phone: patient.phone,
+              age: patient.age,
+              sex: patient.sex,
+            }}
+            onClose={closeHistory}
+          />
+        </div>
+      )}
 
       {/* ── AI Panel ── */}
       <VisitAIPanel

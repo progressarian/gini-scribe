@@ -1,3 +1,20 @@
+import {
+  Activity,
+  CalendarDays,
+  ClipboardList,
+  Droplet,
+  FileText,
+  FlaskConical,
+  Footprints,
+  NotebookPen,
+  Pencil,
+  Pill,
+  Salad,
+  Send,
+  Syringe,
+  Trash2,
+} from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useCallback, useState, useEffect, useMemo } from "react";
 import { fmtDate, fmtDateLong, fmtDateShort, getLabVal } from "./helpers";
 import ChangesPopover from "./ChangesPopover";
@@ -25,7 +42,7 @@ const DX_STATUS_ICON = (status) => {
   const s = status.toLowerCase();
   if (s === "controlled" || s === "improving" || s === "resolved")
     return { icon: "✓", color: "var(--green)" };
-  if (s === "review" || s === "uncontrolled") return { icon: "⚠", color: "var(--amber)" };
+  if (s === "review" || s === "uncontrolled") return { icon: "!", color: "var(--amber)" };
   return { icon: "·", color: "var(--t3)" };
 };
 
@@ -232,7 +249,10 @@ const VisitPlan = memo(function VisitPlan({
       <div className="sc" id="plan">
         <div className="sch">
           <div className="sct">
-            <div className="sci ic-b">📝</div>Plan for This Visit
+            <div className="sci ic-b">
+              <Ico as={NotebookPen} size={15} />
+            </div>
+            Plan for This Visit
             {planSummary && (
               <ChangesPopover
                 date={planSummary.date}
@@ -244,7 +264,7 @@ const VisitPlan = memo(function VisitPlan({
           </div>
           <div style={{ display: "flex", gap: 6 }}>
             <button className="btn" onClick={() => onOpenTemplate(null)}>
-              📋 Templates
+              <Ico as={ClipboardList} size={14} /> Templates
             </button>
             <button className="bx bx-p" onClick={onAddReferral}>
               + Referral
@@ -254,7 +274,9 @@ const VisitPlan = memo(function VisitPlan({
         <div className="scb">
           <div className="plg">
             <div className="plc">
-              <div className="plct">🧪 Tests Ordered</div>
+              <div className="plct">
+                <Ico as={FlaskConical} size={14} /> Tests Ordered
+              </div>
               {tests.length > 0 ? (
                 tests.map((t, i) => (
                   <div key={i} className="ti">
@@ -269,7 +291,9 @@ const VisitPlan = memo(function VisitPlan({
               )}
             </div>
             <div className="plc">
-              <div className="plct">🗓 Tests for Next Appointment</div>
+              <div className="plct">
+                <Ico as={CalendarDays} size={14} /> Tests for Next Appointment
+              </div>
               {activeConData && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {/* Test Chips */}
@@ -297,9 +321,11 @@ const VisitPlan = memo(function VisitPlan({
                           style={{
                             padding: "4px 10px",
                             borderRadius: 16,
-                            border: isSelected ? "2px solid #3b82f6" : "1px solid #d1d5db",
-                            background: isSelected ? "#dbeafe" : "white",
-                            color: isSelected ? "#1e40af" : "#374151",
+                            border: isSelected
+                              ? "1px solid var(--primary)"
+                              : "1px solid var(--border2)",
+                            background: isSelected ? "var(--pri-lt)" : "white",
+                            color: isSelected ? "var(--primary)" : "var(--t2)",
                             fontWeight: isSelected ? 600 : 500,
                             fontSize: 11,
                             cursor: "pointer",
@@ -317,13 +343,13 @@ const VisitPlan = memo(function VisitPlan({
                     <div
                       style={{
                         padding: 8,
-                        background: "#f0f9ff",
+                        background: "var(--pri-lt)",
                         borderRadius: 4,
-                        border: "1px solid #bfdbfe",
+                        border: "1px solid var(--pri-bd)",
                         fontSize: 11,
                       }}
                     >
-                      <div style={{ fontWeight: 600, color: "#1e40af", marginBottom: 4 }}>
+                      <div style={{ fontWeight: 600, color: "var(--primary)", marginBottom: 4 }}>
                         Selected ({(activeConData?.follow_up?.tests_to_bring || []).length}):
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
@@ -331,8 +357,8 @@ const VisitPlan = memo(function VisitPlan({
                           <span
                             key={t}
                             style={{
-                              fontSize: 10,
-                              background: "#3b82f6",
+                              fontSize: 11,
+                              background: "var(--primary)",
                               color: "white",
                               padding: "2px 6px",
                               borderRadius: 2,
@@ -347,7 +373,7 @@ const VisitPlan = memo(function VisitPlan({
 
                   {/* Date Input */}
                   <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11 }}>
-                    <label style={{ fontWeight: 600, color: "#475569", flexShrink: 0 }}>
+                    <label style={{ fontWeight: 600, color: "var(--t2)", flexShrink: 0 }}>
                       Due date:
                     </label>
                     <input
@@ -365,12 +391,12 @@ const VisitPlan = memo(function VisitPlan({
                       style={{
                         padding: "4px 8px",
                         borderRadius: 4,
-                        border: "1px solid #d1d5db",
+                        border: "1px solid var(--border2)",
                         fontSize: 11,
                       }}
                     />
                     {activeConData?.follow_up?.tests_due_date && (
-                      <span style={{ fontSize: 10, color: "#059669", fontWeight: 600 }}>
+                      <span style={{ fontSize: 11, color: "var(--green)", fontWeight: 600 }}>
                         {new Date(activeConData.follow_up.tests_due_date).toLocaleDateString(
                           "en-IN",
                           {
@@ -400,8 +426,8 @@ const VisitPlan = memo(function VisitPlan({
                         alignItems: "flex-start",
                         gap: 12,
                         padding: "12px",
-                        background: "var(--bg, #ffffff)",
-                        border: "1px solid var(--border, #e5e7eb)",
+                        background: "var(--bg)",
+                        border: "1px solid var(--border)",
                         borderRadius: 8,
                         marginBottom: 8,
                       }}
@@ -411,7 +437,7 @@ const VisitPlan = memo(function VisitPlan({
                           minWidth: 40,
                           height: 40,
                           borderRadius: 8,
-                          backgroundColor: "var(--primary, #5c59f5)",
+                          backgroundColor: "var(--primary)",
                           color: "#ffffff",
                           display: "flex",
                           alignItems: "center",
@@ -424,22 +450,18 @@ const VisitPlan = memo(function VisitPlan({
                       </div>
 
                       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text, #111)" }}>
+                        <div style={{ fontWeight: 600, fontSize: 14, color: "var(--text)" }}>
                           {ref.doctor_name}
                         </div>
-                        <div style={{ fontSize: 13, color: "var(--t3, #6b7280)" }}>
-                          {ref.speciality}
-                        </div>
+                        <div style={{ fontSize: 13, color: "var(--t3)" }}>{ref.speciality}</div>
                         {ref.reason && (
-                          <div style={{ fontSize: 13, color: "var(--primary, #5c59f5)" }}>
-                            {ref.reason}
-                          </div>
+                          <div style={{ fontSize: 13, color: "var(--primary)" }}>{ref.reason}</div>
                         )}
 
                         {/* Status Badge (Commented Out)
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 11,
                             padding: "2px 8px",
                             borderRadius: 10,
                             background: ref.status === "pending" ? "var(--amb-lt)" : "var(--grn-lt)",
@@ -467,7 +489,7 @@ const VisitPlan = memo(function VisitPlan({
                   marginTop: 8,
                   marginBottom: 16,
                   padding: "10px",
-                  border: "1px dashed var(--border, #cbd5e1)",
+                  border: "1px dashed var(--border)",
                   borderRadius: 8,
                   display: "flex",
                   alignItems: "center",
@@ -475,10 +497,10 @@ const VisitPlan = memo(function VisitPlan({
                   cursor: "pointer",
                 }}
               >
-                <span style={{ fontSize: 18, color: "var(--t3, #6b7280)", lineHeight: 1 }}>+</span>
+                <span style={{ fontSize: 18, color: "var(--t3)", lineHeight: 1 }}>+</span>
                 <span
                   className="addr-lbl"
-                  style={{ fontSize: 13, color: "var(--primary, #5c59f5)", fontWeight: 500 }}
+                  style={{ fontSize: 13, color: "var(--primary)", fontWeight: 500 }}
                 >
                   Add referral
                 </span>
@@ -487,7 +509,7 @@ const VisitPlan = memo(function VisitPlan({
               <div className="m-5" style={{ height: 16 }}></div>
 
               <div className="plct" style={{ fontWeight: 600, marginBottom: 12 }}>
-                🏃 Lifestyle Instructions
+                <Ico as={Activity} size={14} /> Lifestyle Instructions
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -506,17 +528,19 @@ const VisitPlan = memo(function VisitPlan({
                           alignItems: "flex-start",
                           gap: 8,
                           fontSize: 13,
-                          color: "var(--t2, #374151)",
+                          color: "var(--t2)",
                           lineHeight: 1.6,
                         }}
                       >
                         <span>
                           {d.icon ||
-                            (text.toLowerCase().includes("diet")
-                              ? "🍽️"
-                              : text.toLowerCase().includes("step")
-                                ? "👣"
-                                : "💉")}
+                            (text.toLowerCase().includes("diet") ? (
+                              <Ico as={Salad} size={15} />
+                            ) : text.toLowerCase().includes("step") ? (
+                              <Ico as={Footprints} size={15} />
+                            ) : (
+                              <Ico as={Syringe} size={15} />
+                            ))}
                         </span>
 
                         <div dangerouslySetInnerHTML={{ __html: text }} />
@@ -524,7 +548,7 @@ const VisitPlan = memo(function VisitPlan({
                     );
                   })
                 ) : (
-                  <div style={{ fontSize: 13, color: "var(--t3, #6b7280)" }}>
+                  <div style={{ fontSize: 13, color: "var(--t3)" }}>
                     No lifestyle instructions recorded
                   </div>
                 )}
@@ -543,19 +567,19 @@ const VisitPlan = memo(function VisitPlan({
           <div className="subsec">Templates &amp; Patient Instructions</div>
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 12 }}>
             <button className="btn" onClick={() => onOpenTemplate("insulin_titration")}>
-              📌 Insulin Titration Guide
+              <Ico as={Syringe} size={14} /> Insulin Titration Guide
             </button>
             <button className="btn" onClick={() => onOpenTemplate("diet_1000kcal")}>
-              🥗 1000 kcal Diet Plan
+              <Ico as={Salad} size={14} /> 1000 kcal Diet Plan
             </button>
             <button className="btn" onClick={() => onOpenTemplate("mounjaro_guide")}>
-              💉 Mounjaro Injection Guide
+              <Ico as={Syringe} size={14} /> Mounjaro Injection Guide
             </button>
             <button className="btn" onClick={() => onOpenTemplate("blood_sugar_log")}>
-              🩸 Blood Sugar Log Sheet
+              <Ico as={Droplet} size={14} /> Blood Sugar Log Sheet
             </button>
             <button className="btn" onClick={() => onOpenTemplate("fasting_lab")}>
-              📋 Fasting Lab Instructions
+              <Ico as={ClipboardList} size={14} /> Fasting Lab Instructions
             </button>
           </div>
           <div className="subsec">Doctor's Note</div>
@@ -573,7 +597,7 @@ const VisitPlan = memo(function VisitPlan({
             {!fuwEditing && followUpWith && (
               <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
                 <button className="btn" onClick={() => setFuwEditing(true)} title="Edit">
-                  ✏️ Edit
+                  <Ico as={Pencil} size={14} /> Edit
                 </button>
                 <button
                   className="btn"
@@ -584,7 +608,7 @@ const VisitPlan = memo(function VisitPlan({
                   }}
                   title="Delete"
                 >
-                  🗑️ Delete
+                  <Ico as={Trash2} size={14} /> Delete
                 </button>
               </span>
             )}
@@ -646,11 +670,11 @@ const VisitPlan = memo(function VisitPlan({
               style={{
                 marginBottom: 12,
                 padding: "10px 14px",
-                background: "#fff7ed",
-                border: "1px solid #fed7aa",
+                background: "var(--amb-lt)",
+                border: "1px solid var(--amb-bd)",
                 borderRadius: 8,
                 fontSize: 13,
-                color: "#7c2d12",
+                color: "var(--amber)",
                 whiteSpace: "pre-line",
               }}
             >
@@ -673,11 +697,11 @@ const VisitPlan = memo(function VisitPlan({
               style={{
                 marginBottom: 12,
                 padding: "10px 14px",
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
+                background: "var(--pri-lt)",
+                border: "1px solid var(--pri-bd)",
                 borderRadius: 8,
                 fontSize: 13,
-                color: "#1e3a8a",
+                color: "var(--primary)",
                 whiteSpace: "pre-line",
               }}
             >
@@ -688,11 +712,11 @@ const VisitPlan = memo(function VisitPlan({
               style={{
                 marginBottom: 12,
                 padding: "10px 14px",
-                background: "#f9fafb",
-                border: "1px dashed #e5e7eb",
+                background: "var(--bg)",
+                border: "1px dashed var(--border)",
                 borderRadius: 8,
                 fontSize: 12,
-                color: "#9ca3af",
+                color: "var(--t3)",
                 fontStyle: "italic",
               }}
             >
@@ -705,9 +729,9 @@ const VisitPlan = memo(function VisitPlan({
             <div>
               <div
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
-                  color: "#065f46",
+                  color: "var(--green)",
                   textTransform: "uppercase",
                   letterSpacing: ".5px",
                 }}
@@ -715,7 +739,7 @@ const VisitPlan = memo(function VisitPlan({
                 Next Visit Scheduled
               </div>
               <div className="nv-date">{fmtDateLong(followUp?.date) || "No follow-up date"}</div>
-              <div style={{ fontSize: 12, color: "#065f46", marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: "var(--green)", marginTop: 2 }}>
                 Lab tests at Gini:{" "}
                 {latestCon?.follow_up?.lab_at_gini === true
                   ? `Yes · ${fmtDateLong(latestCon.follow_up.tests_due_date) || "date not set"}`
@@ -750,11 +774,11 @@ const VisitPlan = memo(function VisitPlan({
         );
 
         return (
-          <div className="sc" id="changes" style={{ border: "2px solid var(--pri-lt)" }}>
+          <div className="sc" id="changes" style={{ borderColor: "var(--pri-bd)" }}>
             <div className="sch" style={{ background: "var(--pri-lt)" }}>
               <div className="sct" style={{ color: "var(--primary)" }}>
                 <div className="sci" style={{ background: "var(--primary)", color: "white" }}>
-                  ✏️
+                  <Ico as={Pencil} size={14} />
                 </div>
                 Changes Made This Visit
               </div>
@@ -910,7 +934,10 @@ const VisitPlan = memo(function VisitPlan({
       <div className="sc" id="summary">
         <div className="sch">
           <div className="sct">
-            <div className="sci ic-b">📄</div>Visit Summary &amp; Print
+            <div className="sci ic-b">
+              <Ico as={FileText} size={15} />
+            </div>
+            Visit Summary &amp; Print
             <span
               style={{
                 fontSize: 11,
@@ -930,13 +957,13 @@ const VisitPlan = memo(function VisitPlan({
               disabled={printingRx}
               style={printingRx ? { opacity: 0.6, cursor: "wait" } : undefined}
             >
-              {printingRx ? "⏳ Generating…" : "🖨 Print Rx"}
+              {printingRx ? "⏳ Generating…" : "Print Rx"}
             </button>
             <button className="btn" onClick={onMedCardTab}>
-              💊 Print Med Card
+              <Ico as={Pill} size={14} /> Print Med Card
             </button>
             <button className="btn" onClick={handleSendWhatsApp}>
-              📱 Send via WhatsApp
+              <Ico as={Send} size={14} /> Send via WhatsApp
             </button>
           </div>
         </div>

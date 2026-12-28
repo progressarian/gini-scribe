@@ -1,5 +1,6 @@
 import { memo, useState, useCallback } from "react";
 import {
+  fmtDate,
   MED_COLORS,
   DX_STATUS_STYLE,
   DX_STATUS_DEFAULT,
@@ -160,7 +161,7 @@ const VisitSidebar = memo(function VisitSidebar({
               className="sbsec-title"
               style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
             >
-              <span>{v ? new Date(v.recorded_at).toLocaleDateString() : "New Vitals"}</span>
+              <span>{v ? fmtDate(v.recorded_at) : "New Vitals"}</span>
               {!editing ? (
                 <button
                   onClick={startEdit}
@@ -168,14 +169,14 @@ const VisitSidebar = memo(function VisitSidebar({
                     fontSize: 11,
                     padding: "1px 7px",
                     cursor: "pointer",
-                    background: "#eff6ff",
-                    border: "1px solid #bfdbfe",
+                    background: "var(--pri-lt)",
+                    border: "1px solid var(--pri-bd)",
                     borderRadius: 4,
-                    color: "#2563eb",
+                    color: "var(--primary)",
                     fontWeight: 600,
                   }}
                 >
-                  ✎ Edit
+                  Edit
                 </button>
               ) : (
                 <div style={{ display: "flex", gap: 4 }}>
@@ -234,7 +235,7 @@ const VisitSidebar = memo(function VisitSidebar({
                             width: 64,
                             fontSize: 13,
                             fontWeight: 700,
-                            color: "#e2e8f0",
+                            color: "var(--sbtext)",
                             textAlign: "right",
                             display: "block",
                           }}
@@ -253,13 +254,13 @@ const VisitSidebar = memo(function VisitSidebar({
                             background: "var(--bg)",
                             border: "1px solid var(--sbb)",
                             borderRadius: 4,
-                            color: "var(--t1)",
+                            color: "var(--text)",
                             textAlign: "right",
                           }}
                         />
                       )}
                       {unit && (
-                        <span style={{ fontSize: 10, color: "var(--sbmuted)", minWidth: 20 }}>
+                        <span style={{ fontSize: 11, color: "var(--sbmuted)", minWidth: 20 }}>
                           {unit}
                         </span>
                       )}
@@ -290,7 +291,7 @@ const VisitSidebar = memo(function VisitSidebar({
                       <div className="vval">
                         {displayVal}
                         {unit && unit !== "" && (
-                          <span style={{ fontSize: 9, color: "var(--sbmuted)", marginLeft: 2 }}>
+                          <span style={{ fontSize: 11, color: "var(--sbmuted)", marginLeft: 2 }}>
                             {unit}
                           </span>
                         )}
@@ -338,14 +339,14 @@ const VisitSidebar = memo(function VisitSidebar({
                   fontSize: 11,
                   padding: "1px 7px",
                   cursor: "pointer",
-                  background: "#eff6ff",
-                  border: "1px solid #bfdbfe",
+                  background: "var(--pri-lt)",
+                  border: "1px solid var(--pri-bd)",
                   borderRadius: 4,
-                  color: "#2563eb",
+                  color: "var(--primary)",
                   fontWeight: 600,
                 }}
               >
-                ✎ Edit
+                Edit
               </button>
             ) : (
               <div style={{ display: "flex", gap: 4 }}>
@@ -392,7 +393,11 @@ const VisitSidebar = memo(function VisitSidebar({
               const val = parseFloat(lab?.result);
               const status = lab && !isNaN(val) ? flag(val) : "ok";
               const color =
-                status === "high" ? "#dc2626" : status === "low" ? "#d97706" : "#e2e8f0"; // light text for dark UI
+                status === "high"
+                  ? "var(--red)"
+                  : status === "low"
+                    ? "var(--amber)"
+                    : "var(--sbtext)";
 
               return (
                 <div
@@ -419,12 +424,12 @@ const VisitSidebar = memo(function VisitSidebar({
                           background: "var(--bg)",
                           border: "1px solid var(--sbb)",
                           borderRadius: 4,
-                          color: "var(--t1)",
+                          color: "var(--text)",
                           textAlign: "right",
                         }}
                       />
                       {unit && (
-                        <span style={{ fontSize: 9, color: "var(--sbmuted)", minWidth: 20 }}>
+                        <span style={{ fontSize: 11, color: "var(--sbmuted)", minWidth: 20 }}>
                           {unit}
                         </span>
                       )}
@@ -438,23 +443,25 @@ const VisitSidebar = memo(function VisitSidebar({
                         borderRadius: 10,
                         background:
                           status === "high"
-                            ? "#fef2f2"
+                            ? "var(--red-lt)"
                             : status === "low"
-                              ? "#fffbeb"
+                              ? "var(--amb-lt)"
                               : "var(--sb2)",
                         color,
                         border: `1px solid ${
                           status === "high"
-                            ? "#fecaca"
+                            ? "var(--red-bd)"
                             : status === "low"
-                              ? "#fde68a"
+                              ? "var(--amb-bd)"
                               : "var(--sbb)"
                         }`,
                       }}
                     >
                       {fmtLabVal(lab.result_text, lab.result)}
                       {unit && (
-                        <span style={{ fontSize: 9, fontWeight: 400, marginLeft: 2, opacity: 0.7 }}>
+                        <span
+                          style={{ fontSize: 11, fontWeight: 400, marginLeft: 2, opacity: 0.7 }}
+                        >
                           {unit}
                         </span>
                       )}
@@ -496,7 +503,7 @@ const VisitSidebar = memo(function VisitSidebar({
                   </div>
                   <span
                     style={{
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: 600,
                       padding: "2px 7px",
                       borderRadius: 10,
@@ -543,13 +550,13 @@ const VisitSidebar = memo(function VisitSidebar({
                           alignItems: "center",
                           gap: 6,
                           padding: "6px 0 4px",
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: 700,
                           color: isExternal ? "rgb(220, 38, 38)" : "var(--t2)",
                         }}
                       >
                         <span>{getGroupLabel(gKey)}</span>
-                        <span style={{ fontSize: 9, color: "var(--t4)", fontWeight: 500 }}>
+                        <span style={{ fontSize: 11, color: "var(--t4)", fontWeight: 500 }}>
                           ({groups[gKey].length})
                         </span>
                       </div>

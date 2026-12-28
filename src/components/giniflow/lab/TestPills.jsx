@@ -1,6 +1,6 @@
 import { Check, CircleDashed, CircleMinus, Clock, Microscope, UserCheck } from "lucide-react";
 import Ico from "../Ico";
-import { TEST_PILL } from "./testStates";
+import { TEST_PILL } from "../../../../shared/labTestStates.js";
 import "./TestPills.css";
 
 const PILLS = {

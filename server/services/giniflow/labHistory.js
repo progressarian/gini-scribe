@@ -63,7 +63,7 @@ const ORDERS_SQL = `
     FROM giniflow_lab_orders o JOIN giniflow_visits v ON v.id = o.visit_id
    WHERE v.patient_id = $1 AND o.kind = 'lab' AND o.sample_status <> 'cancelled'
    ORDER BY v.visit_date DESC, o.created_at DESC
-   LIMIT ${HISTORY_MAX + 1}`;
+   LIMIT $2`;
 
 const CASES_SQL = `
   SELECT c.case_no, c.patient_case_no AS lab_no, c.case_date::text AS day,
@@ -73,14 +73,15 @@ const CASES_SQL = `
            WHERE d.storage_path = c.pdf_storage_path AND d.patient_id = c.patient_id
            ORDER BY d.id DESC LIMIT 1) AS doc_id,
          EXISTS (SELECT 1 FROM lab_results r WHERE r.lab_case_no = c.case_no) AS has_values
-    FROM lab_cases c
-   WHERE c.patient_id = $1
+    FROM lab_cases c WHERE c.patient_id = $1
    ORDER BY c.case_date DESC NULLS LAST, c.id DESC
-   LIMIT ${HISTORY_MAX + 1}`;
+   LIMIT $2`;
 
 const DOCUMENTS_SQL = `
   SELECT d.id, COALESCE(NULLIF(btrim(d.title), ''), d.file_name) AS title,
-         COALESCE(d.doc_date, d.created_at::date)::text AS day
+         COALESCE(d.doc_date, d.created_at::date)::text AS day,
+         (SELECT o.id FROM giniflow_lab_orders o
+           WHERE o.id = d.giniflow_extra_report_of) AS extra_of
     FROM documents d
    WHERE d.patient_id = $1 AND d.doc_type = 'lab_report' AND d.giniflow_lab_order_id IS NULL
      AND d.source IS DISTINCT FROM '${LAB_PRINT_COPY_SOURCE}'
@@ -89,7 +90,7 @@ const DOCUMENTS_SQL = `
      AND NOT EXISTS (SELECT 1 FROM lab_cases lc
                       WHERE lc.patient_id = d.patient_id AND lc.pdf_storage_path = d.storage_path)
    ORDER BY COALESCE(d.doc_date, d.created_at::date) DESC, d.id DESC
-   LIMIT ${HISTORY_MAX + 1}`;
+   LIMIT $2`;
 
 const caseStatus = (row) => {
   if (row.reported || row.doc_id) return "Reported";
@@ -139,23 +140,24 @@ const documentRecord = (row) => ({
   status: "Report on file",
   done: true,
   docId: row.id,
+  extraOf: row.extra_of,
   hasReport: true,
   hasValues: false,
 });
 
-export async function labHistory(patientId, db = pool) {
+export async function labHistory(patientId, db = pool, { limit = HISTORY_MAX } = {}) {
   const { rows: found } = await db.query(
     `SELECT 1 FROM patients WHERE id = $1 AND NOT COALESCE(is_blocked, FALSE)`,
     [patientId],
   );
   if (!found.length) throw httpError(404, "That patient could not be found");
   const [orders, cases, documents] = await Promise.all(
-    [ORDERS_SQL, CASES_SQL, DOCUMENTS_SQL].map((sql) => db.query(sql, [patientId])),
+    [ORDERS_SQL, CASES_SQL, DOCUMENTS_SQL].map((sql) => db.query(sql, [patientId, limit + 1])),
   );
   const records = [
     ...orders.rows.map(orderRecord),
     ...cases.rows.map(caseRecord),
     ...documents.rows.map(documentRecord),
   ].sort((a, b) => (b.day || "").localeCompare(a.day || ""));
-  return { records: records.slice(0, HISTORY_MAX), more: records.length > HISTORY_MAX };
+  return { records: records.slice(0, limit), more: records.length > limit };
 }

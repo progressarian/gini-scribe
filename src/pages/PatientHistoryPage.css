@@ -1,0 +1,15 @@
+.gf.pt-history .station-bar .sbox {
+  width: 360px;
+}
+
+.pt-history__more {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+
+@media (max-width: 640px) {
+  .gf.pt-history .station-bar .sbox {
+    width: 100%;
+  }
+}

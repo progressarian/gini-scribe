@@ -72,3 +72,11 @@ export const caseTestPills = (row) => {
 };
 
 export const untrackedTestPills = (names) => names.map((name) => ({ name, state: TEST_PILL.idle }));
+
+export const testsDoneCount = (orders, caseRows) => {
+  const pills = [...orders.flatMap(orderTestPills), ...caseRows.flatMap(caseTestPills)];
+  return {
+    done: pills.filter((pill) => pill.state === TEST_PILL.in).length,
+    total: pills.length,
+  };
+};

@@ -23,6 +23,23 @@ const can = (role, required) => {
 
 // [path, role, expected]
 const ROUTE_CASES = [
+  ["/api/patient-history/1", "admin", true],
+  ["/api/patient-history/1", "reception", true],
+  ["/api/patient-history/1/bills", "reception_admin", true],
+  ["/api/patient-history/search", "coordinator", true],
+  ["/api/patient-history/1", "consultant", true],
+  ["/api/patient-history/1/prescriptions", "mo", true],
+  ["/api/patient-history/1/lab-reports", "rx_mo", true],
+  ["/api/patient-history/1", "nurse", false],
+  ["/api/patient-history/1", "lab", false],
+  ["/api/patient-history/1", "pharmacy", false],
+  ["/api/patient-history/1", "obt", false],
+  ["/api/lab-reports/tests", "admin", true],
+  ["/api/lab-reports/tests", "lab_admin", true],
+  ["/api/lab-reports/export.xlsx", "lab_admin", true],
+  ["/api/lab-reports/tests", "lab", false],
+  ["/api/lab-reports/tests", "reception", false],
+  ["/api/lab-reports/tests", "nurse", false],
   ["/api/lab-report-layout", "admin", true],
   ["/api/lab-report-layout", "lab_admin", true],
   ["/api/lab-report-layout", "lab", false],
@@ -346,6 +363,7 @@ const AUTH_CASES = [
   ["/api/health", undefined, "allow"],
   ["/api/doctors", undefined, "allow"], // login picker stays public
   ["/api/billing/bills", undefined, 403],
+  ["/api/patient-history/1", undefined, 403],
   ["/api/billing/master/items", undefined, 403],
   ["/api/billing/preview", undefined, 403],
   ["/api/billing/master/test-rule", undefined, 403],

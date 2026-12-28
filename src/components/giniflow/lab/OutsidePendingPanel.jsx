@@ -31,7 +31,7 @@ import LabSection, { LabEmpty } from "./LabSection";
 import { FilterTiles } from "./LabStageTiles";
 import { PatientRow, Tests, WaitLine } from "./LabCards";
 import { countOf } from "./labDisplay";
-import { TEST_PILL } from "./testStates";
+import { TEST_PILL } from "../../../../shared/labTestStates.js";
 import TextArea from "../../ui/TextArea.jsx";
 
 const STATUS_TEXT = {

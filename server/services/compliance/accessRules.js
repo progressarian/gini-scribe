@@ -15,6 +15,14 @@ const PATIENT_SECTIONS = {
   "genie-chat": "messages",
 };
 
+const HISTORY_SECTIONS = {
+  bills: "billing",
+  "pharmacy-bills": "billing",
+  prescriptions: "medicines",
+  "lab-reports": "labs",
+  "other-reports": "documents",
+};
+
 const rule = (kind, section, path) => ({
   kind,
   section,
@@ -23,6 +31,7 @@ const rule = (kind, section, path) => ({
 
 const RULES = [
   rule("patient", (sub) => PATIENT_SECTIONS[sub] || "chart", `patients/${INT}`),
+  rule("patient", (sub) => HISTORY_SECTIONS[sub] || "chart", `patient-history/${INT}`),
   rule("patient", "visit", `visit/${INT}`),
   rule("patient", "visit", `visit-notes/${INT}`),
   rule("patient", "documents", `registration-documents/${INT}`),
@@ -59,7 +68,8 @@ export function accessTarget(path) {
 }
 
 const EXPORT_PATH = /^\/api\/((?:[\w-]+\/)*(?:[\w-]*export[\w-]*|(?!template)[\w-]+)(?:\.xlsx)?)$/i;
-const PATIENT_SEARCH_PATH = /^\/api\/(?:patients|giniflow\/stations\/lab\/history\/search)\/?$/i;
+const PATIENT_SEARCH_PATH =
+  /^\/api\/(?:patients|patient-history\/search|giniflow\/stations\/lab\/history\/search)\/?$/i;
 const IS_EXPORT = /export|\.xlsx$/i;
 
 export function listTarget(path, query) {

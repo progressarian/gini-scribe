@@ -1,3 +1,5 @@
+import { CircleCheck, Microscope } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo } from "react";
 import { fmtDate } from "./helpers";
 
@@ -15,14 +17,18 @@ const SyncStatusBanner = memo(function SyncStatusBanner({ syncStatus }) {
     <div className="sync-banner">
       {hasHealthraySync && (
         <div className="sync-item">
-          <span className="sync-icon">✅</span>
+          <span className="sync-icon">
+            <Ico as={CircleCheck} size={14} />
+          </span>
           <span className="sync-label">HealthRay synced</span>
           <span className="sync-date">{fmtDate(healthray.appointment_date)}</span>
         </div>
       )}
       {hasLabSync && (
         <div className="sync-item">
-          <span className="sync-icon">🔬</span>
+          <span className="sync-icon">
+            <Ico as={Microscope} size={14} />
+          </span>
           <span className="sync-label">Lab reports synced</span>
           <span className="sync-date">
             {labs.length} case{labs.length !== 1 ? "s" : ""}

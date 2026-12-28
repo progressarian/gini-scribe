@@ -2030,6 +2030,8 @@ export default function LabRoom({ room = null }) {
                   counts={filterCounts}
                   cases={counts}
                   total={visibleTotal}
+                  showTests={inRoom !== "collection"}
+                  tests={data?.testCounts}
                   filter={filter}
                   onFilter={pickFilter}
                   home={showHome ? homeCounts : null}

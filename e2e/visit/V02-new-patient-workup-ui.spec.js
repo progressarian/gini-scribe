@@ -107,13 +107,13 @@ test.describe.serial("V02 new-patient History & Examination — on /visit", () =
       page.getByRole("button", { name: /History/ }).first(),
     );
     await expect(heading(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "📅 History" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
     await expect(page.getByText("First-visit History & Examination")).toBeVisible();
     await expect(page.getByText("Old complaint")).toBeVisible();
-    await page.getByRole("button", { name: "🩺 Exam" }).click();
+    await page.getByRole("button", { name: "Exam", exact: true }).click();
     await expect(page.getByText("Xanthelasma").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "📅 History" }).click();
+    await page.getByRole("button", { name: "History", exact: true }).click();
     const earlier = page.locator("#workup-earlier");
     await earlier.getByRole("button", { name: "Correct" }).click();
     const complaints = earlier.getByLabel("C/O (chief complaints)");

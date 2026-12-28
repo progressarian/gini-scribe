@@ -1,10 +1,14 @@
+import { CircleCheck } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo } from "react";
 
 const VisitEndModal = memo(function VisitEndModal({ patient, summary, onClose, onConfirm }) {
   return (
     <div className="mo open" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="mbox" style={{ width: 430 }}>
-        <div className="mttl">✅ Complete &amp; Save Visit #{summary.totalVisits}</div>
+        <div className="mttl">
+          <Ico as={CircleCheck} size={14} /> Complete &amp; Save Visit #{summary.totalVisits}
+        </div>
         <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 14, lineHeight: 1.6 }}>
           Finalise Visit #{summary.totalVisits} for <strong>{patient.name}</strong>.
         </div>

@@ -1,25 +1,10 @@
 import pool from "../../config/db.js";
-import { reportDataFor } from "../lab/labReportData.js";
-import { currentIssuedReport } from "../lab/labReportIssue.js";
-import { assertOrderReportable, orderTestsWithoutResults } from "./labResults.js";
+import { REPORTED_LAB_STATUSES } from "../../../shared/labStages.js";
+import { orderTestsWithoutResults } from "./labResults.js";
+import { assertReportable, reportHoldReason, signedReportOf } from "./reportAccess.js";
 import { typedOrderReport } from "./labTypedReport.js";
 
 const bad = (message, status = 409) => Object.assign(new Error(message), { status });
-
-async function holdReason(orderId, db) {
-  try {
-    await assertOrderReportable(orderId, db);
-    return null;
-  } catch (e) {
-    if (e.status === 409) return e.message;
-    throw e;
-  }
-}
-
-async function signedReport(orderId, db) {
-  const { fingerprint } = await reportDataFor({ orderId }, db);
-  return fingerprint ? currentIssuedReport({ orderId }, fingerprint, db) : null;
-}
 
 async function ordersOf(visitId, db) {
   const { rows } = await db.query(
@@ -58,12 +43,12 @@ export async function visitReports(visitId, db = pool) {
   const reports = [];
   const notReady = [];
   for (const order of orders) {
-    const held = await holdReason(order.id, db);
+    const held = await reportHoldReason({ orderId: order.id }, db);
     if (held) {
       notReady.push({ orderId: order.id, tests: order.tests, reason: held });
       continue;
     }
-    const signed = order.kind === "lab" ? await signedReport(order.id, db) : null;
+    const signed = order.kind === "lab" ? await signedReportOf({ orderId: order.id }, db) : null;
     if (signed) {
       reports.push({
         key: `signed:${order.id}`,
@@ -93,8 +78,20 @@ export async function visitReports(visitId, db = pool) {
 export async function visitSignedReport(visitId, orderId, db = pool) {
   const order = (await ordersOf(visitId, db)).find((item) => item.id === orderId);
   if (!order || order.kind !== "lab") throw bad("Report not found for this visit", 404);
-  await assertOrderReportable(orderId, db);
-  if (!(await signedReport(orderId, db)))
+  await assertReportable({ orderId }, db);
+  if (!(await signedReportOf({ orderId }, db)))
     throw bad("The lab has not issued this report yet. Ask the lab to approve it first");
+  return typedOrderReport(orderId, { values: "approved" }, db);
+}
+
+export async function finishedOrderReport(orderId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT sample_status FROM giniflow_lab_orders WHERE id = $1 AND kind = 'lab'`,
+    [orderId],
+  );
+  if (!rows.length) throw bad("Order not found", 404);
+  if (!REPORTED_LAB_STATUSES.includes(rows[0].sample_status))
+    throw bad("The lab has not finished this report yet");
+  await assertReportable({ orderId }, db);
   return typedOrderReport(orderId, { values: "approved" }, db);
 }

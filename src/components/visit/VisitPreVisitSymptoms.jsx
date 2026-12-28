@@ -1,3 +1,5 @@
+import { NotebookPen } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 
@@ -62,8 +64,8 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
       style={{
         margin: "10px 0",
         padding: 14,
-        background: "var(--violet-light, #f5f0ff)",
-        border: "1px solid var(--violet-border, #d9c8ff)",
+        background: "var(--violet-light)",
+        border: "1px solid var(--violet-border)",
         borderRadius: 12,
       }}
     >
@@ -76,13 +78,11 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
           marginBottom: 8,
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--violet, #6d4ef5)" }}>
-          📝 Patient logged before this visit
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--violet)" }}>
+          <Ico as={NotebookPen} size={14} /> Patient logged before this visit
         </div>
         {submittedLabel ? (
-          <div style={{ fontSize: 11, color: "var(--t3, #6c6c80)" }}>
-            Submitted {submittedLabel}
-          </div>
+          <div style={{ fontSize: 11, color: "var(--t3)" }}>Submitted {submittedLabel}</div>
         ) : null}
       </div>
 
@@ -94,9 +94,9 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
               style={{
                 fontSize: 12,
                 fontWeight: 600,
-                color: "var(--red-dark, #b22222)",
-                background: "var(--red-light, #fde8e8)",
-                border: "1px solid var(--red, #e53e3e)",
+                color: "var(--red-dark)",
+                background: "var(--red-light)",
+                border: "1px solid var(--red)",
                 borderRadius: 20,
                 padding: "5px 11px",
               }}
@@ -111,9 +111,9 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
         <div
           style={{
             fontSize: 13,
-            color: "var(--text, #1a1a2e)",
+            color: "var(--text)",
             background: "rgba(255,255,255,0.7)",
-            border: "1px solid var(--violet-border, #d9c8ff)",
+            border: "1px solid var(--violet-border)",
             borderRadius: 8,
             padding: "8px 10px",
             lineHeight: 1.45,
@@ -121,9 +121,9 @@ export default function VisitPreVisitSymptoms({ appointmentId }) {
         >
           <div
             style={{
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 700,
-              color: "var(--violet, #6d4ef5)",
+              color: "var(--violet)",
               textTransform: "uppercase",
               letterSpacing: 0.4,
               marginBottom: 6,

@@ -18,10 +18,9 @@ host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id
 691,691,Creatinine (Urine Spot Test),,1,,,154842
 691,691,Creatinine (Urine Spot Test),,1,,,900000052
 220,220,Gamma Glutamyl Transferase (GGT),,1,,,142968
-717,717,Glucose - Random Blood,,1,,,900000049
+717,717,Glucose - Fasting,,1,,,900000049
 717,717,Fasting Blood Sugar .,,1,,,142936
 717,717,Fasting Blood Sugar,,1,,,900000058
-717,717,Blood Glucose Fasting,,1,,,154821
 717,717,Blood Glucose,,1,,,213398
 717,717,1hr. after glucose administration,,1,,,142938
 717,717,1hr. after glucose administration,,1,,,900000059
@@ -41,3 +40,11 @@ host_code,machine_code,test_name,unit,value_factor,qualitative,loinc,test_id
 700,700,Uric Acid,,1,,,142983
 779,779,UIBC,,1,,,143227
 963,963,VLDL Cholesterol,,1,,,143035
+421,421,Blood Urea Nitrogen,,1,,,154820
+421,421,Blood Urea Nitrogen (BUN),,1,,,900000067
+80,80,LDH (Lactate Dehydrogenase),,1,,,
+701,701,Magnesium,,1,,,
+704,704,Magnesium Urine,,1,,,
+716,716,Phosphorus Urine,,1,,,
+708,708,Total Protein Urine,,1,,,
+702,702,Uric Acid Urine,,1,,,

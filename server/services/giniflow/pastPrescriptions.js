@@ -52,23 +52,28 @@ export async function findPastPrescriptions(q, { doctorId, isAdmin = false }, db
 
 export const RX_DAY = `COALESCE(d.doc_date, (d.created_at AT TIME ZONE 'Asia/Kolkata')::date)`;
 
-const VISIT_PRESCRIPTIONS_SQL = `
-  SELECT d.id, d.patient_id, d.doc_type, d.notes, d.consultation_id, ${RX_DAY}::text AS rx_date, d.source, d.title,
-         COALESCE(
+export const RX_DOCTOR_NAME = `COALESCE(
            NULLIF(btrim(d.extracted_data->'doctor'->>'name'), ''),
            NULLIF(btrim(c.con_name), ''),
            appt.doctor_name
-         ) AS doctor_name
-    FROM giniflow_visits v
-    JOIN documents d ON d.patient_id = v.patient_id
-    LEFT JOIN consultations c ON c.id = d.consultation_id AND c.patient_id = v.patient_id
+         )`;
+
+export const RX_DOCTOR_JOINS = `
+    LEFT JOIN consultations c ON c.id = d.consultation_id AND c.patient_id = d.patient_id
     LEFT JOIN LATERAL (
       SELECT min(btrim(a.doctor_name)) AS doctor_name
         FROM appointments a
-       WHERE a.patient_id = v.patient_id AND a.appointment_date = d.doc_date
+       WHERE a.patient_id = d.patient_id AND a.appointment_date = d.doc_date
          AND NULLIF(btrim(a.doctor_name), '') IS NOT NULL
       HAVING count(DISTINCT btrim(a.doctor_name)) = 1
-    ) appt ON TRUE
+    ) appt ON TRUE`;
+
+const VISIT_PRESCRIPTIONS_SQL = `
+  SELECT d.id, d.patient_id, d.doc_type, d.notes, d.consultation_id, ${RX_DAY}::text AS rx_date, d.source, d.title,
+         ${RX_DOCTOR_NAME} AS doctor_name
+    FROM giniflow_visits v
+    JOIN documents d ON d.patient_id = v.patient_id
+    ${RX_DOCTOR_JOINS}
    WHERE v.id = $1
      AND d.doc_type = 'prescription'
      AND d.source = ANY($2)

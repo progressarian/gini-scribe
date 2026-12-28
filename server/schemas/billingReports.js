@@ -42,6 +42,8 @@ export const billingReportQuerySchema = z.strictObject({
   user: optional(id),
 });
 
+export const labReportQuerySchema = billingReportQuerySchema.omit({ user: true });
+
 export const BILLING_REPORT_LABELS = FILTER_LABELS;
 
 const dashboardFields = {

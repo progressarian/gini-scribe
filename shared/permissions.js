@@ -179,6 +179,7 @@ export const CAPABILITIES = {
   GINIFLOW_TEST_CANCEL_ANY: "GINIFLOW_TEST_CANCEL_ANY",
   GINIFLOW_TEST_CANCEL_DECIDE: "GINIFLOW_TEST_CANCEL_DECIDE",
   LAB_REPORT_VERIFY: "LAB_REPORT_VERIFY",
+  LAB_REPORTS: "LAB_REPORTS",
   LAB_REPORT_RELEASE_REQUEST: "LAB_REPORT_RELEASE_REQUEST",
   LAB_REPORT_RELEASE_DECIDE: "LAB_REPORT_RELEASE_DECIDE",
   // Date changes patients ask for in the app: a visit moves the preferred date
@@ -441,6 +442,7 @@ export const ROLE_CAPABILITIES = {
     C.GINIFLOW_OUTSIDE_REMOVE,
     C.GINIFLOW_LAB_ROUTE_SWITCH,
     C.LAB_REPORT_VERIFY,
+    C.LAB_REPORTS,
     C.LAB_REPORT_RELEASE_REQUEST,
     C.LAB_REPORT_RELEASE_DECIDE,
     C.APP_DATE_LAB_DECIDE,
@@ -715,6 +717,11 @@ export function hasAnyCapability(who, capabilities) {
   const list = Array.isArray(capabilities) ? capabilities : [capabilities];
   return list.some((c) => hasCapability(who, c));
 }
+
+export const PATIENT_RECORDS_CAPABILITIES = [C.GINIFLOW_STATION_RECEPTION, C.CLINICAL_WRITE];
+
+export const canSeePatientBills = (who) =>
+  hasCapability(who, C.GINIFLOW_STATION_RECEPTION) && hasCapability(who, C.BILLING_DESK);
 
 // ── Flow stations ───────────────────────────────────────────────────────────
 // Each of the six station desks has its own capability, so a role only reaches

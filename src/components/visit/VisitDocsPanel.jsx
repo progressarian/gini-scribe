@@ -1,3 +1,13 @@
+import {
+  ClipboardList,
+  FileText,
+  FlaskConical,
+  Folder,
+  HeartPulse,
+  ScanLine,
+  TriangleAlert,
+} from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useCallback, useState } from "react";
 import { fmtDate } from "./helpers";
 import ReportShareButtons from "../reports/ReportShareButtons";
@@ -12,11 +22,11 @@ import usePatientStore from "../../stores/patientStore";
 import ConfirmModal from "../ui/ConfirmModal";
 
 const ICON_MAP = {
-  lab_report: "🧪",
-  prescription: "📄",
-  imaging: "🫀",
-  discharge: "📋",
-  radiology: "🫁",
+  lab_report: FlaskConical,
+  prescription: FileText,
+  imaging: HeartPulse,
+  discharge: ClipboardList,
+  radiology: ScanLine,
 };
 const BG_MAP = {
   lab_report: "ri-g",
@@ -136,46 +146,41 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
         style={{
           cursor: "pointer",
           border: needsReview
-            ? "1px solid #fecaca"
+            ? "1px solid var(--red-bd)"
             : isPending
-              ? "1px solid #c4b5fd"
+              ? "1px solid var(--pri-bd)"
               : stale
-                ? "1px solid #fde68a"
+                ? "1px solid var(--amb-bd)"
                 : undefined,
           background: needsReview
-            ? "#fef2f2"
+            ? "var(--red-lt)"
             : isPending
-              ? "#f5f3ff"
+              ? "var(--pri-lt)"
               : stale
-                ? "#fffbeb"
+                ? "var(--amb-lt)"
                 : undefined,
         }}
         onClick={() => openDoc(doc)}
       >
-        <div
-          className={`report-icon ${BG_MAP[doc.doc_type] || "ri-b"}`}
-          style={
-            doc.doc_type === "imaging" || doc.doc_type === "radiology"
-              ? { background: "#fff0f5" }
-              : undefined
-          }
-        >
-          {ICON_MAP[doc.doc_type] || "📄"}
+        <div className={`report-icon ${BG_MAP[doc.doc_type] || "ri-b"}`}>
+          <Ico as={ICON_MAP[doc.doc_type] || FileText} size={18} />
         </div>
         <div style={{ flex: 1 }}>
           <div className="report-nm" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span>{doc.title || doc.file_name || doc.doc_type}</span>
+            <button type="button" className="report-open">
+              {doc.title || doc.file_name || doc.doc_type}
+            </button>
             {doc.uploaded_by_patient ? (
               <span
                 title="Uploaded by patient from the myhealthgenie app"
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
                   letterSpacing: 0.3,
                   textTransform: "uppercase",
-                  color: "#5b21b6",
-                  background: "#ede9fe",
-                  border: "1px solid #ddd6fe",
+                  color: "var(--primary)",
+                  background: "var(--pri-lt)",
+                  border: "1px solid var(--pri-bd)",
                   borderRadius: 999,
                   padding: "1px 6px",
                 }}
@@ -187,13 +192,13 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
               <span
                 title={`This PDF printed ${fmtDate(stale.printed)} as the next visit. HealthRay now says ${fmtDate(stale.current)}. Regenerate to correct it.`}
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
                   letterSpacing: 0.3,
                   textTransform: "uppercase",
-                  color: "#92400e",
-                  background: "#fef3c7",
-                  border: "1px solid #fde68a",
+                  color: "var(--amber)",
+                  background: "var(--amb-lt)",
+                  border: "1px solid var(--amb-bd)",
                   borderRadius: 999,
                   padding: "1px 6px",
                 }}
@@ -216,13 +221,13 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
               <div
                 style={{
                   fontSize: 11,
-                  color: "#b91c1c",
+                  color: "var(--red)",
                   fontWeight: 600,
                   marginTop: 3,
                 }}
                 title="Extraction not applied — patient name on doc doesn't match."
               >
-                ⚠️ Name mismatch — extraction not applied
+                <Ico as={TriangleAlert} size={14} /> Name mismatch — extraction not applied
               </div>
               <MismatchActions
                 doc={{ ...doc, patient_id: doc.patient_id || patientId }}
@@ -271,7 +276,7 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
                 setConfirmDoc(doc);
               }}
               title="Delete this document"
-              style={{ color: "#dc2626", borderColor: "#fecaca" }}
+              style={{ color: "var(--red)", borderColor: "var(--red-bd)" }}
             >
               {deleting === doc.id ? "…" : "✕"}
             </button>
@@ -296,7 +301,10 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
         <div className="sc">
           <div className="sch">
             <div className="sct">
-              <div className="sci ic-b">📁</div>Documents &amp; Files
+              <div className="sci ic-b">
+                <Ico as={Folder} size={15} />
+              </div>
+              Documents &amp; Files
             </div>
             <button className="bx bx-p" onClick={onUploadReport}>
               + Upload Document

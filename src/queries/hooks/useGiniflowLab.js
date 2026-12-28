@@ -105,28 +105,59 @@ const attachmentsPath = ({ kind, ref }) =>
 const fetchAttachments = async ({ kind, ref }) =>
   (await api.get(attachmentsPath({ kind, ref }), { silentError: true })).data;
 
-const latestOf = (reports) =>
-  reports.reduce(
-    (latest, report) =>
-      !latest || new Date(report.at).getTime() > new Date(latest.at).getTime() ? report : latest,
-    null,
-  );
+const newestFirst = (reports) =>
+  [...reports].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
-const printableReports = (target, { sides, issued, valuesAt }) => [
-  ...sides.flatMap(({ files }) => files).map((file) => ({ target, file, at: file.uploadedAt })),
-  ...(valuesAt
-    ? [valuesAt, issued?.uploadedAt].filter(Boolean).map((at) => ({ target, file: null, at }))
-    : []),
+const timeOf = (at) => new Date(at).getTime();
+
+const isIssuedCurrent = ({ issued, valuesAt }) =>
+  !!issued && !!valuesAt && timeOf(issued.uploadedAt) >= timeOf(valuesAt);
+
+const enteredReport = (target, found) =>
+  isIssuedCurrent(found)
+    ? { target, file: null, at: found.issued.uploadedAt, title: found.issued.title }
+    : { target, file: null, at: found.valuesAt };
+
+const printableReports = (target, found) => [
+  ...found.sides
+    .flatMap(({ files }) => files)
+    .map((file) => ({ target, file, at: file.uploadedAt })),
+  ...(found.valuesAt ? [enteredReport(target, found)] : []),
 ];
+
+const savedReports = (target, found) => {
+  const issuedAt = found.issued ? timeOf(found.issued.uploadedAt) : null;
+  return found.savedCopies
+    .map((file) => ({
+      target,
+      file,
+      at: file.uploadedAt,
+      saved: true,
+      earlier: issuedAt !== null && timeOf(file.uploadedAt) < issuedAt,
+    }))
+    .filter((copy) => copy.earlier || !isIssuedCurrent(found));
+};
+
+const reportsOf = async (targets, pick) => {
+  const lists = await Promise.all(
+    targets.map(async (target) => pick(target, await fetchAttachments(target))),
+  );
+  return newestFirst(lists.flat());
+};
 
 export const useLatestLabReport = () =>
   useMutation({
-    mutationFn: async (targets) => {
-      const lists = await Promise.all(
-        targets.map(async (target) => printableReports(target, await fetchAttachments(target))),
-      );
-      return latestOf(lists.flat());
-    },
+    mutationFn: async (targets) => (await reportsOf(targets, printableReports))[0] ?? null,
+  });
+
+export const useAllLabReports = (targets) =>
+  useQuery({
+    queryKey: ["giniflow", "lab", "all-reports", targets],
+    queryFn: () =>
+      reportsOf(targets, (target, found) => [
+        ...printableReports(target, found),
+        ...savedReports(target, found),
+      ]),
   });
 
 export function useLabAttachments({ kind, ref }) {

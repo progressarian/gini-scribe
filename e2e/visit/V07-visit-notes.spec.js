@@ -194,7 +194,7 @@ test.describe.serial("V07 visit notes tab — list and per-visit prescription pr
   test("5. the Notes tab shows each note and prints its prescription", async ({ page }) => {
     await holdPrintFrames(page);
     await loginAs(page, "banshali");
-    const tab = () => page.getByRole("button", { name: "📝 Notes" });
+    const tab = () => page.getByRole("button", { name: "Notes", exact: true });
     await gotoReady(page, `/visit?patient=${fx.patient.id}&tab=notes`, tab);
     await expect(tab()).toHaveClass(/\bon\b/);
 

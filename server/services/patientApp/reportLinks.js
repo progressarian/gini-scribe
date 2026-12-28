@@ -15,6 +15,7 @@
 import crypto from "node:crypto";
 import pool from "../../config/db.js";
 import { assertNotHeld } from "../giniflow/cancelHold.js";
+import { patientTitleOf } from "../lab/labReportName.js";
 import { notifyPatient } from "./notifications.js";
 
 const LINK_TTL_DAYS = 30;
@@ -67,7 +68,10 @@ export async function closeReportLinks(documentId, db = pool) {
 
 async function documentFor({ documentId, labOrderId }, db) {
   const { rows } = await db.query(
-    `SELECT d.id, d.patient_id, d.title, d.doc_date::text AS doc_date, d.giniflow_lab_order_id
+    `SELECT d.id, d.patient_id, d.title, d.source, d.doc_date::text AS doc_date,
+            d.giniflow_lab_order_id,
+            (SELECT r.snapshot FROM lab_reports r WHERE r.document_id = d.id
+              ORDER BY r.version DESC LIMIT 1) AS snapshot
        FROM documents d
       WHERE ($1::int IS NOT NULL AND d.id = $1::int)
          OR ($2::uuid IS NOT NULL AND d.giniflow_lab_order_id = $2::uuid)
@@ -75,7 +79,9 @@ async function documentFor({ documentId, labOrderId }, db) {
       LIMIT 1`,
     [documentId ?? null, labOrderId ?? null],
   );
-  return rows[0] ?? null;
+  if (!rows.length) return null;
+  const { snapshot, source, ...doc } = rows[0];
+  return { ...doc, title: patientTitleOf({ title: doc.title, source, snapshot }) };
 }
 
 export async function createShareLink(
@@ -192,7 +198,7 @@ export async function resolveShareLink(token, db = pool) {
   const [{ rows: docs }, { rows: patients }, { rows: values }, { rows: issued }] =
     await Promise.all([
       db.query(
-        `SELECT id, title, doc_type, doc_date::text AS doc_date, file_name
+        `SELECT id, title, source, doc_type, doc_date::text AS doc_date, file_name
          FROM documents WHERE id = $1 AND patient_id = $2`,
         [link.document_id, link.patient_id],
       ),
@@ -214,7 +220,7 @@ export async function resolveShareLink(token, db = pool) {
   const sections = snapshot ? snapshotSections(snapshot, docs[0].doc_date) : storedSections(values);
   return {
     patientId: link.patient_id,
-    document: docs[0],
+    document: { ...docs[0], title: patientTitleOf({ ...docs[0], snapshot }) },
     firstName:
       String(patients[0]?.name || "")
         .trim()

@@ -163,6 +163,21 @@ test.describe.serial("V03 MO — prescriptions works only the patients assigned 
     }
   });
 
+  test("3e. patient history opens without bills for an assigned patient only", async () => {
+    const mine = await booking(assisted, { rxMo: RX_MO });
+    const unassigned = await booking(assisted);
+    const own = await mo.get(`/api/patient-history/${mine.patient}`);
+    expect(own.status(), await own.text()).toBe(200);
+    const summary = await own.json();
+    expect(summary.money).toBeNull();
+    expect(summary.counts).not.toHaveProperty("bills");
+    expect((await mo.get(`/api/patient-history/${mine.patient}/lab-reports`)).status()).toBe(200);
+    expect((await mo.get(`/api/patient-history/${mine.patient}/bills`)).status()).toBe(403);
+    await expectRefused(await mo.get(`/api/patient-history/${unassigned.patient}`));
+    await expectRefused(await mo.get(`/api/patient-history/${unassigned.patient}/lab-reports`));
+    expect((await mo.get("/api/patient-history/search?q=E2E")).status()).toBe(403);
+  });
+
   test("3c. the coordinator assigns and unassigns an MO on the triage board", async () => {
     const coordinator = await apiAs("care_coordinator");
     const v = await booking(assisted);

@@ -529,7 +529,10 @@ function BiomarkerSparkline({ data, color, unit, target }) {
           </text>
         </>
       )}
-      <polygon points={`0,${H} ${points} ${W},${H}`} fill={`${color}15`} />
+      <polygon
+        points={`0,${H} ${points} ${W},${H}`}
+        fill={`color-mix(in srgb, ${color} 8%, transparent)`}
+      />
       {values.length > 1 && (
         <polyline
           points={points}
@@ -573,7 +576,7 @@ function BiomarkerSparkline({ data, color, unit, target }) {
                 fontSize="8.5"
                 fontWeight="700"
                 textAnchor={anchor}
-                fontFamily="DM Sans,sans-serif"
+                fontFamily="Inter,sans-serif"
                 style={{ paintOrder: "stroke", stroke: "white", strokeWidth: 2.5 }}
               >
                 {labelText}
@@ -627,7 +630,7 @@ function BiomarkerSparkline({ data, color, unit, target }) {
                 fontSize="11"
                 fontWeight="800"
                 textAnchor="middle"
-                fontFamily="DM Sans,sans-serif"
+                fontFamily="Inter,sans-serif"
               >
                 {values[hoverIdx]} {unit}
               </text>
@@ -639,7 +642,7 @@ function BiomarkerSparkline({ data, color, unit, target }) {
                 fontSize="8.5"
                 fontWeight="500"
                 textAnchor="middle"
-                fontFamily="DM Sans,sans-serif"
+                fontFamily="Inter,sans-serif"
               >
                 {shortDate(dates[hoverIdx])}
               </text>
@@ -754,7 +757,7 @@ export const BiomarkerCard = memo(function BiomarkerCard({
           }}
         >
           <span>{shortDate(firstDate)}</span>
-          {totalReadings > 1 && <span style={{ color: "#cbd5e1" }}>{totalReadings} readings</span>}
+          {totalReadings > 1 && <span style={{ color: "#64748b" }}>{totalReadings} readings</span>}
           <span>{shortDate(lastDate)}</span>
         </div>
       )}

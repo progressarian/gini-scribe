@@ -1,3 +1,5 @@
+import { MessageCircle, NotebookPen, Pill } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 
@@ -22,9 +24,11 @@ function fmtSubmitted(iso) {
 }
 
 function pctTone(pct) {
-  if (pct >= 90) return { fg: "#047857", bg: "#ecfdf5", border: "#a7f3d0", label: "Good" };
-  if (pct >= 70) return { fg: "#b45309", bg: "#fffbeb", border: "#fde68a", label: "Partial" };
-  return { fg: "#b91c1c", bg: "#fef2f2", border: "#fecaca", label: "Low" };
+  if (pct >= 90)
+    return { fg: "var(--green)", bg: "var(--grn-lt)", border: "var(--grn-bd)", label: "Good" };
+  if (pct >= 70)
+    return { fg: "var(--amber)", bg: "var(--amb-lt)", border: "var(--amb-bd)", label: "Partial" };
+  return { fg: "var(--red)", bg: "var(--red-lt)", border: "var(--red-bd)", label: "Low" };
 }
 
 export default function VisitPreVisitCompliance({ appointmentId }) {
@@ -92,8 +96,8 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
       style={{
         margin: "8px 0",
         padding: "10px 12px",
-        background: "var(--violet-light, #f5f0ff)",
-        border: "1px solid var(--violet-border, #d9c8ff)",
+        background: "var(--violet-light)",
+        border: "1px solid var(--violet-border)",
         borderRadius: 10,
       }}
     >
@@ -106,8 +110,8 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
           flexWrap: "wrap",
         }}
       >
-        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--violet, #6d4ef5)" }}>
-          💊 Medication compliance
+        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--violet)" }}>
+          <Ico as={Pill} size={14} /> Medication compliance
         </div>
         {pct != null && tone ? (
           <span
@@ -126,7 +130,7 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
           </span>
         ) : null}
         {submittedLabel ? (
-          <span style={{ fontSize: 10.5, color: "var(--t3, #6c6c80)", marginLeft: "auto" }}>
+          <span style={{ fontSize: 11, color: "var(--t3)", marginLeft: "auto" }}>
             patient logged {submittedLabel}
           </span>
         ) : null}
@@ -135,18 +139,20 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
         <div
           style={{
             fontSize: 11.5,
-            color: "var(--text, #1a1a2e)",
+            color: "var(--text)",
             lineHeight: 1.45,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
             background: "#fff",
-            border: "1px solid var(--violet-border, #d9c8ff)",
+            border: "1px solid var(--violet-border)",
             borderRadius: 8,
             padding: "6px 9px",
             marginBottom: lifestyleChips.length || extra ? 6 : 0,
           }}
         >
-          <span style={{ color: "var(--t3, #6c6c80)", fontSize: 10, marginRight: 3 }}>📝</span>
+          <span style={{ color: "var(--t3)", fontSize: 11, marginRight: 3 }}>
+            <Ico as={NotebookPen} size={14} />
+          </span>
           {notes}
         </div>
       ) : null}
@@ -163,16 +169,16 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
             <span
               key={c.label}
               style={{
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: 600,
-                color: "var(--text, #1a1a2e)",
+                color: "var(--text)",
                 background: "#fff",
-                border: "1px solid var(--violet-border, #d9c8ff)",
+                border: "1px solid var(--violet-border)",
                 borderRadius: 10,
                 padding: "2px 8px",
               }}
             >
-              <span style={{ color: "var(--t3, #6c6c80)", marginRight: 4 }}>{c.label}:</span>
+              <span style={{ color: "var(--t3)", marginRight: 4 }}>{c.label}:</span>
               {c.value}
             </span>
           ))}
@@ -182,20 +188,20 @@ export default function VisitPreVisitCompliance({ appointmentId }) {
         <div
           style={{
             fontSize: 11.5,
-            color: "var(--text, #1a1a2e)",
+            color: "var(--text)",
             lineHeight: 1.45,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
             background: "#fff",
-            border: "1px solid var(--violet-border, #d9c8ff)",
+            border: "1px solid var(--violet-border)",
             borderRadius: 8,
             padding: "6px 9px",
           }}
         >
-          <span style={{ color: "var(--t3, #6c6c80)", fontSize: 10, marginRight: 3 }}>💬</span>
-          <span style={{ color: "var(--t3, #6c6c80)", fontSize: 10, marginRight: 4 }}>
-            Patient added:
+          <span style={{ color: "var(--t3)", fontSize: 11, marginRight: 3 }}>
+            <Ico as={MessageCircle} size={14} />
           </span>
+          <span style={{ color: "var(--t3)", fontSize: 11, marginRight: 4 }}>Patient added:</span>
           {extra}
         </div>
       ) : null}

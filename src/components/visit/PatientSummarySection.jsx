@@ -1,3 +1,5 @@
+import { ClipboardList, History, MessageCircle, Pencil } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import React, { useEffect, useState } from "react";
 import {
   usePatientSummary,
@@ -110,7 +112,7 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
       id="summary-patient"
       style={{
         background: "#fff",
-        border: "1px solid #e2e8f0",
+        border: "1px solid var(--border)",
         borderRadius: 10,
         padding: 14,
         marginBottom: 14,
@@ -133,23 +135,25 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
             style={{
               fontWeight: 700,
               fontSize: 14,
-              color: "#0f172a",
+              color: "var(--text)",
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
               flexWrap: "wrap",
             }}
           >
-            <span>💬 Patient Summary</span>
+            <span>
+              <Ico as={MessageCircle} size={14} /> Patient Summary
+            </span>
             <span
               title="This is what prints on the prescription — written for the patient in plain language"
               style={{
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: ".06em",
                 textTransform: "uppercase",
-                color: "#0d9488",
-                background: "#ccfbf1",
+                color: "var(--primary)",
+                background: "var(--pri-lt)",
                 padding: "1px 6px",
                 borderRadius: 4,
                 whiteSpace: "nowrap",
@@ -158,7 +162,7 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               Prints on Rx
             </span>
           </div>
-          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2, lineHeight: 1.3 }}>
+          <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2, lineHeight: 1.3 }}>
             {current
               ? `v${current.version} · ${fmtDateTime(current.created_at)}${
                   current.author_name ? ` · ${current.author_name}` : ""
@@ -174,15 +178,15 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               style={{
                 padding: "6px 12px",
                 borderRadius: 6,
-                border: "1px solid #cbd5e1",
-                background: showPrevious ? "#eef2ff" : "#fff",
+                border: "1px solid var(--border2)",
+                background: showPrevious ? "var(--pri-lt)" : "#fff",
                 fontSize: 11,
                 fontWeight: 600,
                 cursor: "pointer",
-                color: "#334155",
+                color: "var(--t2)",
               }}
             >
-              📋 Previous visits ({previousVersions.length})
+              <Ico as={ClipboardList} size={14} /> Previous visits ({previousVersions.length})
             </button>
           )}
           {versions.length > 1 && (
@@ -191,15 +195,15 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               style={{
                 padding: "6px 12px",
                 borderRadius: 6,
-                border: "1px solid #cbd5e1",
-                background: showHistory ? "#eef2ff" : "#fff",
+                border: "1px solid var(--border2)",
+                background: showHistory ? "var(--pri-lt)" : "#fff",
                 fontSize: 11,
                 fontWeight: 600,
                 cursor: "pointer",
-                color: "#334155",
+                color: "var(--t2)",
               }}
             >
-              🕘 History ({versions.length})
+              <Ico as={History} size={14} /> History ({versions.length})
             </button>
           )}
           {!editing && (
@@ -210,15 +214,15 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               style={{
                 padding: "6px 14px",
                 borderRadius: 6,
-                border: "1px solid #6d28d9",
-                background: genM.isPending ? "#a78bfa" : "#7c3aed",
+                border: "1px solid var(--primary)",
+                background: genM.isPending ? "var(--t3)" : "var(--primary)",
                 color: "#fff",
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: genM.isPending ? "wait" : "pointer",
               }}
             >
-              {genM.isPending ? "✨ Generating…" : current ? "🔄 Update with AI" : "✨ Generate"}
+              {genM.isPending ? "Generating…" : current ? "Update with AI" : "Generate"}
             </button>
           )}
           {!editing && current && (
@@ -227,15 +231,15 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               style={{
                 padding: "6px 14px",
                 borderRadius: 6,
-                border: "1px solid #009e8c",
+                border: "1px solid var(--primary)",
                 background: "#fff",
-                color: "#009e8c",
+                color: "var(--primary)",
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: "pointer",
               }}
             >
-              ✏️ Edit
+              <Ico as={Pencil} size={14} /> Edit
             </button>
           )}
         </div>
@@ -244,9 +248,9 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
       {q.isError && (
         <div
           style={{
-            background: "#fef2f2",
-            border: "1px solid #fecaca",
-            color: "#b91c1c",
+            background: "var(--red-lt)",
+            border: "1px solid var(--red-bd)",
+            color: "var(--red)",
             padding: 8,
             borderRadius: 6,
             fontSize: 12,
@@ -268,7 +272,7 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               width: "100%",
               padding: 10,
               borderRadius: 6,
-              border: "1px solid #cbd5e1",
+              border: "1px solid var(--border2)",
               fontSize: 13,
               fontFamily: "inherit",
               lineHeight: 1.5,
@@ -284,7 +288,8 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
                 padding: "7px 16px",
                 borderRadius: 6,
                 border: "none",
-                background: saveM.isPending || !(draft || "").trim() ? "#94a3b8" : "#009e8c",
+                background:
+                  saveM.isPending || !(draft || "").trim() ? "var(--t3)" : "var(--primary)",
                 color: "#fff",
                 fontSize: 12,
                 fontWeight: 700,
@@ -306,12 +311,12 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               style={{
                 padding: "7px 14px",
                 borderRadius: 6,
-                border: "1px solid #cbd5e1",
+                border: "1px solid var(--border2)",
                 background: "#fff",
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: "pointer",
-                color: "#475569",
+                color: "var(--t2)",
               }}
             >
               Cancel
@@ -321,17 +326,17 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
       ) : current ? (
         <div
           style={{
-            background: "#fafbfc",
+            background: "var(--bg)",
             padding: 10,
             borderRadius: 6,
-            border: "1px solid #eef2f6",
+            border: "1px solid var(--border)",
           }}
         >
           <div
             style={{
               whiteSpace: "pre-wrap",
               fontSize: 13,
-              color: "#1e293b",
+              color: "var(--text)",
               lineHeight: 1.6,
             }}
           >
@@ -342,11 +347,11 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
         <div
           style={{
             fontSize: 13,
-            color: "#64748b",
+            color: "var(--t3)",
             fontStyle: "italic",
             padding: "8px 10px",
-            background: "#fafbfc",
-            border: "1px dashed #e2e8f0",
+            background: "var(--bg)",
+            border: "1px dashed var(--border)",
             borderRadius: 6,
           }}
         >
@@ -356,8 +361,8 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
       )}
 
       {showPrevious && previousVersions.length > 0 && (
-        <div style={{ marginTop: 12, borderTop: "1px solid #e2e8f0", paddingTop: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 12, color: "#334155", marginBottom: 8 }}>
+        <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 12, color: "var(--t2)", marginBottom: 8 }}>
             Summaries from previous visits
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -365,19 +370,19 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               <div
                 key={v.id}
                 style={{
-                  border: "1px solid #e2e8f0",
+                  border: "1px solid var(--border)",
                   borderRadius: 6,
                   background: "#fff",
                   padding: "8px 10px",
                 }}
               >
-                <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>
+                <div style={{ fontSize: 11, color: "var(--t3)", marginBottom: 4 }}>
                   {fmtDate(v.appointment_date || v.created_at)}
                 </div>
                 <div
                   style={{
                     fontSize: 12,
-                    color: "#1f2937",
+                    color: "var(--text)",
                     whiteSpace: "pre-wrap",
                     lineHeight: 1.55,
                   }}
@@ -391,8 +396,8 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
       )}
 
       {showHistory && versions.length > 1 && (
-        <div style={{ marginTop: 12, borderTop: "1px solid #e2e8f0", paddingTop: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 12, color: "#334155", marginBottom: 8 }}>
+        <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 12, color: "var(--t2)", marginBottom: 8 }}>
             Earlier versions
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -400,13 +405,13 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
               <div
                 key={v.id}
                 style={{
-                  border: "1px solid #e2e8f0",
+                  border: "1px solid var(--border)",
                   borderRadius: 6,
                   background: "#fff",
                   padding: "8px 10px",
                 }}
               >
-                <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>
+                <div style={{ fontSize: 11, color: "var(--t3)", marginBottom: 4 }}>
                   v{v.version} · {fmtDateTime(v.created_at)}
                   {v.author_name ? ` · ${v.author_name}` : ""}
                   {v.source ? ` · ${v.source}` : ""}
@@ -414,7 +419,7 @@ export default function PatientSummarySection({ patientId, appointmentId, visitP
                 <div
                   style={{
                     fontSize: 12,
-                    color: "#1f2937",
+                    color: "var(--text)",
                     whiteSpace: "pre-wrap",
                     lineHeight: 1.55,
                   }}

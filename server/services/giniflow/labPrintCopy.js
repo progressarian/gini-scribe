@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { LAB_PRINT_COPY_SOURCE } from "../../../shared/labReportLayout.js";
 import { reportDataFor } from "../lab/labReportData.js";
+import { pdfNameOf, printCopyName } from "../lab/labReportName.js";
 import { auditLabReport, currentIssuedReport, lockedTransaction } from "../lab/labReportIssue.js";
 import { printCopyFolder } from "./labPrintCopyFiles.js";
 import { orderedGroups, recordedResults } from "./labResultDrafts.js";
@@ -8,24 +9,7 @@ import { waitingTests } from "./labResultRules.js";
 import { storeReportObject } from "./labStation.js";
 import { printChoices, typedCaseReport, typedOrderReport } from "./labTypedReport.js";
 
-const NAME_MAX = 190;
-
-const dayText = (day) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
-    timeZone: "UTC",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-
-export function printCopyName({ patient, reportDate }, tests) {
-  const who = `${patient.name}${patient.uhid ? ` (${patient.uhid})` : ""}`.slice(0, 90);
-  const day = reportDate ? ` - ${dayText(reportDate)}` : "";
-  const room = NAME_MAX - who.length - day.length - 3;
-  const list = tests.join(", ");
-  const names = list.length > room ? `${list.slice(0, room - 3).trimEnd()}...` : list;
-  return `${who} - ${names}${day}`;
-}
+export { printCopyName };
 
 const bad = (message, code = undefined) => Object.assign(new Error(message), { status: 409, code });
 
@@ -89,7 +73,7 @@ export async function savePrintCopy(
       [
         data.patientId,
         name,
-        `${name.replace(/[\\/:*?"<>|]+/g, "-")}.pdf`,
+        pdfNameOf(name),
         file.storagePath,
         data.reportDate,
         LAB_PRINT_COPY_SOURCE,

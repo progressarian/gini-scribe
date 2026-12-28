@@ -1,3 +1,5 @@
+import { ChartColumn, Info, TriangleAlert } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useState, useMemo } from "react";
 import { fmtDate } from "./helpers";
 import { cleanNote } from "../../utils/cleanNote";
@@ -379,13 +381,13 @@ function PatientMedicationsTable({ medications, limit }) {
 // Conditions the patient (or scribe) has recorded on the Genie side.
 // Mirrors the status chips the patient sees on the Track → Conditions screen.
 const CONDITION_STATUS_COLORS = {
-  controlled: { bg: "#DCFCE7", fg: "#15803D", label: "Controlled" },
-  improving: { bg: "#DBEAFE", fg: "#1D4ED8", label: "Improving" },
-  monitoring: { bg: "#FEF3C7", fg: "#92400E", label: "Monitoring" },
-  uncontrolled: { bg: "#FEE2E2", fg: "#B91C1C", label: "Needs Attention" },
-  worsening: { bg: "#FEE2E2", fg: "#B91C1C", label: "Worsening" },
-  diagnosed: { bg: "#F3F4F6", fg: "#374151", label: "Diagnosed" },
-  active: { bg: "#FEF3C7", fg: "#92400E", label: "Active" },
+  controlled: { bg: "var(--grn-lt)", fg: "var(--green)", label: "Controlled" },
+  improving: { bg: "var(--pri-lt)", fg: "var(--primary)", label: "Improving" },
+  monitoring: { bg: "var(--amb-lt)", fg: "var(--amber)", label: "Monitoring" },
+  uncontrolled: { bg: "var(--red-lt)", fg: "var(--red)", label: "Needs Attention" },
+  worsening: { bg: "var(--red-lt)", fg: "var(--red)", label: "Worsening" },
+  diagnosed: { bg: "var(--bg)", fg: "var(--t2)", label: "Diagnosed" },
+  active: { bg: "var(--amb-lt)", fg: "var(--amber)", label: "Active" },
 };
 
 function PatientConditionsTable({ conditions }) {
@@ -605,7 +607,10 @@ const VisitLoggedData = memo(function VisitLoggedData({ loggedData }) {
       <div className="sc">
         <div className="sch">
           <div className="sct">
-            <div className="sci ic-b">📊</div>Patient App Data
+            <div className="sci ic-b">
+              <Ico as={ChartColumn} size={15} />
+            </div>
+            Patient App Data
           </div>
           <button className="bx bx-p" onClick={() => hasAny && setShowAll(true)} disabled={!hasAny}>
             View All Data
@@ -634,7 +639,7 @@ const VisitLoggedData = memo(function VisitLoggedData({ loggedData }) {
                 <div className="ld-alerts">
                   {alerts.map((a, i) => (
                     <div key={i} className={`noticebar ${a.type === "warn" ? "amb" : "inf"}`}>
-                      <span>{a.type === "warn" ? "⚠️" : "ℹ️"}</span>
+                      <Ico as={a.type === "warn" ? TriangleAlert : Info} size={15} />
                       <span className={`ni ${a.type === "warn" ? "amb" : "inf"}`}>{a.msg}</span>
                     </div>
                   ))}

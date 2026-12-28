@@ -3,6 +3,7 @@ import pool from "../config/db.js";
 import { routePath } from "../utils/routePath.js";
 import {
   CAPABILITIES as CAP,
+  PATIENT_RECORDS_CAPABILITIES,
   hasAnyCapability,
   canViewAnalytics,
 } from "../../shared/permissions.js";
@@ -115,6 +116,8 @@ const DOCTOR_ONLY_PREFIXES = [
   "/api/refills",
   "/api/flow",
   "/api/billing",
+  "/api/patient-history",
+  "/api/lab-reports",
   "/api/approvals",
 ];
 
@@ -128,6 +131,8 @@ const ROUTE_CAPABILITIES = [
   ["/api/billing/dues-register", CAP.BILLING_DUES],
   ["/api/billing/audit", CAP.BILLING_AUDIT],
   ["/api/billing/patient-sheet", CAP.BILLING_REPORTS],
+  ["/api/patient-history", PATIENT_RECORDS_CAPABILITIES],
+  ["/api/lab-reports", CAP.LAB_REPORTS],
   ["/api/privacy", CAP.PRIVACY_MANAGE],
   ["/api/app-offers", CAP.APP_OFFERS_MANAGE],
   ["/api/app-notifications", CAP.APP_NOTIFICATIONS_MANAGE],

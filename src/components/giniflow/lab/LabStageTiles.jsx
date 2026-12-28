@@ -1,4 +1,4 @@
-import { House, Layers } from "lucide-react";
+import { House, Layers, ListChecks } from "lucide-react";
 import Ico from "../Ico";
 import { LoadingCount } from "../LoadingRows";
 import { STAGE_ICONS, countOf } from "./labDisplay";
@@ -63,6 +63,8 @@ export default function LabStageTiles({
   counts,
   cases,
   total,
+  showTests,
+  tests,
   filter,
   onFilter,
   home,
@@ -101,6 +103,17 @@ export default function LabStageTiles({
           />
         );
       })}
+      {showTests && (
+        <Tile
+          ready={ready && !!tests}
+          loading={loading}
+          icon={ListChecks}
+          tone="reported"
+          value={tests?.done}
+          label="Tests done"
+          sub={tests ? `of ${countOf(tests.total, "test")}` : "results in"}
+        />
+      )}
       {home && (
         <>
           <Tile

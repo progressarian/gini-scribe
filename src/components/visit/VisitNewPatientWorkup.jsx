@@ -1,3 +1,5 @@
+import { Stethoscope } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import {
   createContext,
   memo,
@@ -582,7 +584,9 @@ function Shell({ station, id, title, meta, children }) {
     <div className="sc" id={id}>
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-t">🩺</div>
+          <div className="sci ic-t">
+            <Ico as={Stethoscope} size={15} />
+          </div>
           {title}
         </div>
         {meta && <span className="npw-meta">{meta}</span>}

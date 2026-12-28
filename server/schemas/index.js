@@ -2290,6 +2290,7 @@ export const patientAppUnlinkSchema = z.object({
 
 export * from "./labReportLayout.js";
 export * from "./billing.js";
+export * from "./patientHistory.js";
 export * from "./billingReports.js";
 export * from "./pharmacyStock.js";
 export * from "./pharmacyVendors.js";

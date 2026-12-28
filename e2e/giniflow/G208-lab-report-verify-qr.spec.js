@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { gotoReady } from "../helpers/browser.mjs";
 import { test, expect } from "@playwright/test";
 import { one, query } from "../helpers/db.mjs";
@@ -158,9 +160,50 @@ test.describe.serial("G208 verified lab reports carry a QR that never expires", 
     expect(body.values).toEqual([
       expect.objectContaining({ test_name: "HbA1c", value: "7.4", flag: "H" }),
     ]);
+    expect(body.title).toMatch(/^Lab report — /);
     for (const secret of [patient.phone, patient.file_no, patient.health_id])
       expect(JSON.stringify(body)).not.toContain(secret);
     await api.dispose();
+  });
+
+  test("6b. the approved report is named like a saved copy, and older names are renamed once", async () => {
+    const issued = async () =>
+      (
+        await query(
+          `SELECT id, title, file_name FROM documents
+            WHERE patient_id = $1 AND source = 'scribe_lab' ORDER BY id DESC LIMIT 1`,
+          [patient.id],
+        )
+      ).rows[0];
+    const { id, title, file_name: fileName } = await issued();
+    expect(title.startsWith(`GTWOSIX PATIENT (${patient.file_no}) - `)).toBe(true);
+    expect(title).toMatch(/ - \d{2} [A-Z][a-z]+ \d{4}$/);
+    expect(fileName).toBe(`${title}.pdf`);
+    const oldName = () =>
+      query(
+        `UPDATE documents SET title = 'Lab report — HbA1c', file_name = 'old.pdf' WHERE id = $1`,
+        [id],
+      );
+    const rename = (...args) =>
+      promisify(execFile)(
+        process.execPath,
+        ["server/scripts/rename-issued-lab-reports.mjs", ...args],
+        { env: process.env },
+      );
+    await oldName();
+    await rename();
+    expect((await issued()).title).toBe("Lab report — HbA1c");
+    await rename("--apply");
+    expect(await issued()).toEqual({ id, title, file_name: fileName });
+    const audits = () =>
+      query(
+        `SELECT details FROM audit_log WHERE action = 'rename_lab_report'
+            AND details->>'documentId' = $1`,
+        [String(id)],
+      );
+    expect((await audits()).rows).toHaveLength(1);
+    expect((await rename("--apply")).stdout).toContain(": 0 reports");
+    expect((await audits()).rows).toHaveLength(1);
   });
 
   test("7. a WhatsApp link stays separate and still expires", async () => {

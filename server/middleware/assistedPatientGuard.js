@@ -50,6 +50,11 @@ const RULES = [
   { prefix: "/api/visit/", patient: (seg) => numeric(seg[0]) },
   { prefix: "/api/patients/", patient: (seg) => numeric(seg[0]) },
   { prefix: "/api/visit-notes/", patient: (seg) => numeric(seg[0]) },
+  {
+    prefix: "/api/patient-history/",
+    methods: ["GET", "HEAD"],
+    patient: (seg) => numeric(seg[0]),
+  },
   { prefix: "/api/documents/", patient: (seg) => numeric(seg[0]) && patientOfDocument(seg[0]) },
   {
     prefix: "/api/appointments/",

@@ -1,3 +1,5 @@
+import { CircleCheck, Trash2 } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo } from "react";
 import MismatchReviewModal from "../companion/MismatchReviewModal.jsx";
 import {
@@ -51,7 +53,7 @@ const MismatchActions = memo(function MismatchActions({ doc, patient, compact = 
           }}
           style={{
             padding: compact ? "4px 10px" : "6px 12px",
-            background: "#16a34a",
+            background: "var(--green)",
             color: "#fff",
             border: 0,
             borderRadius: 6,
@@ -60,7 +62,7 @@ const MismatchActions = memo(function MismatchActions({ doc, patient, compact = 
             cursor: "pointer",
           }}
         >
-          ✅ Accept
+          <Ico as={CircleCheck} size={14} /> Accept
         </button>
         <button
           type="button"
@@ -70,7 +72,7 @@ const MismatchActions = memo(function MismatchActions({ doc, patient, compact = 
           }}
           style={{
             padding: compact ? "4px 10px" : "6px 12px",
-            background: "#dc2626",
+            background: "var(--red)",
             color: "#fff",
             border: 0,
             borderRadius: 6,
@@ -79,7 +81,7 @@ const MismatchActions = memo(function MismatchActions({ doc, patient, compact = 
             cursor: "pointer",
           }}
         >
-          🗑️ Reject
+          <Ico as={Trash2} size={14} /> Reject
         </button>
       </div>
       {review && (

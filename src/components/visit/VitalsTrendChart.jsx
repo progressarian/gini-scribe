@@ -1,11 +1,13 @@
+import { TrendingUp } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useMemo, useState } from "react";
 
 const METRICS = [
-  { key: "weight", label: "Weight (kg)", unit: "kg", color: "#2563eb" },
-  { key: "bmi", label: "BMI", unit: "kg/m²", color: "#059669" },
-  { key: "waist", label: "Waist (cm)", unit: "cm", color: "#d97706" },
-  { key: "body_fat", label: "Body Fat (%)", unit: "%", color: "#dc2626" },
-  { key: "muscle_mass", label: "Muscle Mass (kg)", unit: "kg", color: "#7c3aed" },
+  { key: "weight", label: "Weight (kg)", unit: "kg", color: "var(--primary)" },
+  { key: "bmi", label: "BMI", unit: "kg/m²", color: "var(--green)" },
+  { key: "waist", label: "Waist (cm)", unit: "cm", color: "var(--amber)" },
+  { key: "body_fat", label: "Body Fat (%)", unit: "%", color: "var(--red)" },
+  { key: "muscle_mass", label: "Muscle Mass (kg)", unit: "kg", color: "#2563eb" },
   { key: "pulse", label: "Pulse (bpm)", unit: "bpm", color: "#db2777" },
 ];
 
@@ -80,7 +82,7 @@ function VitalsSparkline({ data, lines, unit }) {
           return (
             <polygon
               points={`${pts[0].x},${H} ${polyStr} ${pts[pts.length - 1].x},${H}`}
-              fill={`${lines[0].color}15`}
+              fill={`color-mix(in srgb, ${lines[0].color} 8%, transparent)`}
             />
           );
         })()}
@@ -171,7 +173,7 @@ function VitalsSparkline({ data, lines, unit }) {
                 rx="7"
                 fill="rgba(0,0,0,0.15)"
               />
-              <rect x={tipX} y={tipY} width={TW} height={TH} rx="7" fill="#1e293b" />
+              <rect x={tipX} y={tipY} width={TW} height={TH} rx="7" fill="var(--text)" />
               {rows.map((r, idx) => (
                 <text
                   key={r.line.key}
@@ -181,7 +183,7 @@ function VitalsSparkline({ data, lines, unit }) {
                   fontSize="11"
                   fontWeight="800"
                   textAnchor="middle"
-                  fontFamily="DM Sans,sans-serif"
+                  fontFamily="Inter,sans-serif"
                 >
                   {lines.length > 1 ? `${r.line.name}: ` : ""}
                   {r.v}
@@ -191,11 +193,11 @@ function VitalsSparkline({ data, lines, unit }) {
               <text
                 x={tipX + TW / 2}
                 y={tipY + 15 + rows.length * 14}
-                fill="#94a3b8"
+                fill="var(--t3)"
                 fontSize="8.5"
                 fontWeight="500"
                 textAnchor="middle"
-                fontFamily="DM Sans,sans-serif"
+                fontFamily="Inter,sans-serif"
               >
                 {shortDate(it.date)}
               </text>
@@ -233,7 +235,7 @@ function Chart({ title, data, lines, unit }) {
       >
         <span>{title}</span>
         {lines.length > 1 && (
-          <span style={{ display: "flex", gap: 10, fontSize: 10, fontWeight: 500 }}>
+          <span style={{ display: "flex", gap: 10, fontSize: 11, fontWeight: 500 }}>
             {lines.map((l) => (
               <span key={l.key} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <span
@@ -291,7 +293,10 @@ export default function VitalsTrendChart({ vitals = [] }) {
     <div className="sc" id="vitals-trends">
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-a">📈</div>Vitals Trends
+          <div className="sci ic-a">
+            <Ico as={TrendingUp} size={15} />
+          </div>
+          Vitals Trends
         </div>
       </div>
       <div className="scb">
@@ -308,8 +313,8 @@ export default function VitalsTrendChart({ vitals = [] }) {
               data={series}
               unit="mmHg"
               lines={[
-                { key: "bp_sys", name: "Systolic", color: "#dc2626" },
-                { key: "bp_dia", name: "Diastolic", color: "#2563eb" },
+                { key: "bp_sys", name: "Systolic", color: "var(--red)" },
+                { key: "bp_dia", name: "Diastolic", color: "var(--primary)" },
               ]}
             />
           )}

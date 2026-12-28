@@ -217,6 +217,8 @@ import {
 } from "../services/giniflow/receptionStation.js";
 import {
   getLabQueue,
+  labQueueTestCounts,
+  narrowLabQueue,
   sendPaidTestsToLab,
   advanceSample,
   collectAtHome,
@@ -413,6 +415,7 @@ import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.j
 import { labReadings } from "../services/giniflow/labReadings.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
+import { finishedOrderReport } from "../services/giniflow/visitReports.js";
 import { saveCompleteReport, savePrintCopy } from "../services/giniflow/labPrintCopy.js";
 import { removeReportPdfs } from "../services/giniflow/labReportRemoval.js";
 import { approveLabResults, saveLabDraft } from "../services/giniflow/labApprove.js";
@@ -2479,12 +2482,14 @@ const labBodyRoom = attachLabRoom((req) => req.body?.room);
 // order, the machine room for a machine one. Gated on holding either, and then
 // checked against the ORDER, so neither room can write results for the other's
 // work (see assertOwnsOrder).
-const resultsGate = requireCapability([
+const RESULTS_CAPS = [
   CAP.GINIFLOW_STATION_LAB_PROCESS,
   CAP.GINIFLOW_STATION_MACHINE,
   CAP.GINIFLOW_STATION_ECHO,
   CAP.GINIFLOW_STATION_XRAY,
-]);
+];
+const resultsGate = requireCapability(RESULTS_CAPS);
+const orderReportGate = requireCapability([...RESULTS_CAPS, CAP.GINIFLOW_STATION_LAB_COLLECT]);
 const testNamesGate = requireCapability([
   CAP.GINIFLOW_STATION_LAB,
   CAP.GINIFLOW_STATION_MACHINE,
@@ -2590,10 +2595,16 @@ router.get(
   sendReportPdf("Gini Flow lab case report", (req) => typedCaseReport(req.params.caseNo)),
 );
 
+const collectsWithoutBench = (doctor) =>
+  hasCapability(doctor, CAP.GINIFLOW_STATION_LAB_COLLECT) &&
+  !hasCapability(doctor, CAP.GINIFLOW_STATION_LAB_PROCESS);
+
 router.get(
   "/giniflow/lab/:orderId/results/report.pdf",
-  resultsGate,
+  orderReportGate,
   sendReportPdf("Gini Flow lab order report", async (req) => {
+    if (collectsWithoutBench(req.doctor) && !(await isMachineOrder(req.params.orderId)))
+      return finishedOrderReport(req.params.orderId);
     await assertOwnsOrder(req, req.params.orderId);
     return typedOrderReport(req.params.orderId);
   }),
@@ -3063,22 +3074,24 @@ router.get(
     try {
       const date = await resolveDate(req.query.date);
       const readQueue = () =>
-        getLabQueue(date, req.query.q ?? null, undefined, {
-          group: req.query.group ?? "all",
-          room: req.labRoom,
-        });
+        getLabQueue(date, req.query.q ?? null, undefined, { room: req.labRoom });
       let data = await readQueue();
       if (
         date === (await istToday()) &&
         (await sendPaidTestsToLab(data.awaiting, { role: "system" }))
       )
         data = await readQueue();
+      let testCounts = null;
       if (req.labRoom !== LAB_ROOMS.COLLECTION) {
-        await withResultProgress(data).catch((e) =>
-          console.error("Gini Flow lab result progress error:", e.message),
-        );
+        try {
+          await withResultProgress(data);
+          testCounts = labQueueTestCounts(data);
+        } catch (e) {
+          console.error("Gini Flow lab result progress error:", e.message);
+        }
       }
-      res.json({ date, ...data, serverTime: new Date().toISOString() });
+      const shown = narrowLabQueue(data, req.query.group ?? "all");
+      res.json({ date, ...shown, testCounts, serverTime: new Date().toISOString() });
     } catch (e) {
       handleError(res, e, "Gini Flow lab queue");
     }

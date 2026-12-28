@@ -1,3 +1,5 @@
+import { Phone, Pill, Printer } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useRef, useCallback, useMemo } from "react";
 import { MED_COLORS } from "./helpers";
 import { TIME_SLOTS, printMedCard, getTimeSlots } from "./medCardPrint";
@@ -53,7 +55,7 @@ function MedRow({ m }) {
       {s(m.timing) && (
         <>
           <br />
-          <span style={{ fontSize: 10, color: "var(--t3)" }}>{s(m.timing)}</span>
+          <span style={{ fontSize: 11, color: "var(--t3)" }}>{s(m.timing)}</span>
         </>
       )}
     </div>
@@ -82,10 +84,13 @@ const VisitMedCard = memo(function VisitMedCard({ patient, activeMeds }) {
       <div className="sc">
         <div className="sch">
           <div className="sct">
-            <div className="sci ic-g">💊</div>Medicine Card — Patient Language
+            <div className="sci ic-g">
+              <Ico as={Pill} size={15} />
+            </div>
+            Medicine Card — Patient Language
           </div>
           <button className="btn" onClick={handlePrint}>
-            🖨 Print Card
+            <Ico as={Printer} size={14} /> Print Card
           </button>
         </div>
         <div className="scb" ref={cardRef}>
@@ -99,7 +104,7 @@ const VisitMedCard = memo(function VisitMedCard({ patient, activeMeds }) {
             <div key={slot.key} className="mc-mg" style={{ marginBottom: 12 }}>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 700,
                   color: `var(${slot.colorVar})`,
                   textTransform: "uppercase",
@@ -130,7 +135,9 @@ const VisitMedCard = memo(function VisitMedCard({ patient, activeMeds }) {
           )}
 
           <div className="noticebar pri" style={{ marginTop: 10 }}>
-            <span>📞</span>
+            <span>
+              <Ico as={Phone} size={14} />
+            </span>
             <span className="ni pri">
               Koi problem ho? Gini Health se contact karein: +91 8146320100 (WhatsApp available)
             </span>

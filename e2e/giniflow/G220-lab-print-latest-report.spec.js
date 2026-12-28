@@ -72,9 +72,9 @@ const typeValue = ({ id, visit }, minutesAgo) =>
     [id, visit, minutesAgo],
   );
 
-const openQueue = async (page, role = "lab_admin") => {
+const openQueue = async (page, role = "lab_admin", room = "processing") => {
   await loginAs(page, role);
-  await page.goto("/giniflow/station/lab/processing");
+  await page.goto(`/giniflow/station/lab/${room}`);
 };
 
 const cardOf = (page, name) =>
@@ -155,5 +155,132 @@ test.describe("G220 a finished lab card prints its latest report", () => {
     const path = `/api/giniflow/stations/lab/attachments/order/${held.id}`;
     expect((await api.get(path)).status()).toBe(403);
     await api.dispose();
+  });
+
+  test("4. the collection room prints a finished report, typed or uploaded", async ({ page }) => {
+    const typed = await doneOrder("RoomTyped");
+    await typeValue(typed, 5);
+    await typed.finish();
+    const scanned = await doneOrder("RoomScan");
+    await add(scanned.id, "room.pdf", 5);
+    await scanned.finish();
+    await openQueue(page, "lab", "collection");
+    const pdf = page.waitForResponse((r) => r.url().includes(`${typed.id}/results/report.pdf`));
+    await printButton(page, "RoomTyped").click();
+    expect((await pdf).status()).toBe(200);
+    const viewer = page.getByRole("dialog", { name: /^Lab report/ });
+    await expect(viewer.getByRole("button", { name: "Print", exact: true })).toBeVisible();
+    await viewer.getByRole("button", { name: "Close", exact: true }).click();
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/collection.png`, fullPage: true });
+    await printButton(page, "RoomScan").click();
+    await expect(page.getByRole("dialog", { name: /room\.pdf/ })).toBeVisible();
+  });
+
+  test("5. the collection room cannot print an unpaid or unfinished report", async ({ page }) => {
+    const held = await doneOrder("RoomHeld", { paid: false });
+    await typeValue(held, 5);
+    await held.finish();
+    const early = await doneOrder("RoomEarly");
+    await typeValue(early, 5);
+    await openQueue(page, "lab", "collection");
+    for (const name of ["RoomHeld", "RoomEarly"]) {
+      await expect(cardOf(page, name)).toBeVisible();
+      await expect(printButton(page, name)).toHaveCount(0);
+    }
+    const reportPath = (id) => `/api/giniflow/lab/${id}/results/report.pdf`;
+    const collector = await apiAs("lab");
+    expect((await collector.get(reportPath(held.id))).status()).toBe(409);
+    expect((await collector.get(reportPath(early.id))).status()).toBe(409);
+    await collector.dispose();
+    const nurse = await apiAs("nurse");
+    expect((await nurse.get(reportPath(early.id))).status()).toBe(403);
+    await nurse.dispose();
+  });
+
+  test("6. the collection room sees every report of a patient and prints any of them", async ({
+    page,
+  }) => {
+    const order = await doneOrder("RoomMany");
+    await add(order.id, "first.pdf", 90);
+    await add(order.id, "second.pdf", 30);
+    await typeValue(order, 5);
+    await order.finish();
+    await openQueue(page, "lab", "collection");
+    await cardOf(page, "RoomMany")
+      .getByRole("button", { name: /^See all reports of/ })
+      .click();
+    const rows = page.getByRole("list", { name: "All reports" }).getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Lab report");
+    await expect(rows.nth(1)).toContainText("second.pdf");
+    await expect(rows.nth(2)).toContainText("first.pdf");
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/all-reports.png` });
+    await rows
+      .nth(2)
+      .getByRole("button", { name: /^Print/ })
+      .click();
+    const file = page.getByRole("dialog", { name: /first\.pdf/ });
+    await expect(file).toContainText(`P4 RoomMany ${tag}`);
+    await file.getByRole("button", { name: "Close", exact: true }).click();
+    const pdf = page.waitForResponse((r) => r.url().includes(`${order.id}/results/report.pdf`));
+    await rows
+      .nth(0)
+      .getByRole("button", { name: /^Print/ })
+      .click();
+    expect((await pdf).status()).toBe(200);
+    const typed = page.getByRole("dialog", { name: /^Lab report/ });
+    await expect(typed.getByRole("button", { name: "Print", exact: true })).toBeVisible();
+    await typed.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(rows).toHaveCount(3);
+  });
+
+  test("7. an approved report is listed once, and its earlier version is marked", async ({
+    page,
+  }) => {
+    const order = await doneOrder("RoomOnce");
+    await typeValue(order, 20);
+    const saveDoc = async (title, source, path, minutesAgo) =>
+      (
+        await one(
+          `INSERT INTO documents (patient_id, doc_type, title, file_name, storage_path, mime_type,
+                                  source, created_at)
+           SELECT patient_id, 'lab_report', $2::text, $2::text || '.pdf', $3, 'application/pdf', $4,
+                  NOW() - $5 * interval '1 minute'
+             FROM giniflow_visits WHERE id = $1 RETURNING id`,
+          [order.visit, title, path, source, minutesAgo],
+        )
+      ).id;
+    const copies = `giniflow/lab-prints/${order.id}`;
+    await saveDoc("G220 old copy", "scribe_lab_print", `${copies}/old.pdf`, 60);
+    await saveDoc("G220 same copy", "scribe_lab_print", `${copies}/same.pdf`, 9);
+    const issued = await saveDoc("G220 issued", "scribe_lab", `g220/${order.id}.pdf`, 10);
+    await query(
+      `INSERT INTO lab_reports (patient_id, lab_order_id, version, fingerprint, snapshot,
+                                document_id, storage_path, verified_at)
+       SELECT patient_id, $2, 1, 'g220', '{}'::jsonb, $3, 'g220', NOW() - interval '10 minutes'
+         FROM giniflow_visits WHERE id = $1`,
+      [order.visit, order.id, issued],
+    );
+    await order.finish();
+    await openQueue(page, "lab", "collection");
+    const openList = () =>
+      cardOf(page, "RoomOnce")
+        .getByRole("button", { name: /^See all reports of/ })
+        .click();
+    await openList();
+    const rows = page.getByRole("list", { name: "All reports" }).getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("G220 issued");
+    await expect(rows.nth(1)).toContainText("G220 old copy");
+    await expect(rows.nth(1)).toContainText("Earlier version");
+    await expect(page.getByText("G220 same copy")).toHaveCount(0);
+    await typeValue(order, 1);
+    await page.reload();
+    await openList();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Lab report");
+    await expect(rows.nth(1)).toContainText("G220 same copy");
   });
 });

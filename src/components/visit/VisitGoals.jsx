@@ -1,3 +1,5 @@
+import { Target } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
@@ -65,7 +67,7 @@ export default function VisitGoals({ patientId, goals = [] }) {
     <div
       style={{
         background: "#fff",
-        border: "1px solid #dde3ea",
+        border: "1px solid var(--border)",
         borderRadius: 8,
         padding: "10px 14px",
         marginBottom: 12,
@@ -79,9 +81,9 @@ export default function VisitGoals({ patientId, goals = [] }) {
           marginBottom: 8,
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 700, color: "#1a2332" }}>
-          🎯 Goals for next visit
-          <span style={{ fontSize: 11, fontWeight: 400, color: "#6b7d90", marginLeft: 6 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+          <Ico as={Target} size={14} /> Goals for next visit
+          <span style={{ fontSize: 11, fontWeight: 400, color: "var(--t3)", marginLeft: 6 }}>
             ({activeGoals.length})
           </span>
         </div>
@@ -97,7 +99,7 @@ export default function VisitGoals({ patientId, goals = [] }) {
       </div>
 
       {activeGoals.length === 0 && !adding && (
-        <div style={{ fontSize: 12, color: "#6b7d90", fontStyle: "italic" }}>
+        <div style={{ fontSize: 12, color: "var(--t3)", fontStyle: "italic" }}>
           No goals set. Click "Add goal" to set targets for next visit.
         </div>
       )}
@@ -108,18 +110,18 @@ export default function VisitGoals({ patientId, goals = [] }) {
             <div
               key={g.id}
               style={{
-                background: "#f0f4f7",
+                background: "var(--bg)",
                 borderRadius: 6,
                 padding: "8px 10px",
-                borderLeft: "3px solid #009e8c",
+                borderLeft: "3px solid var(--primary)",
                 position: "relative",
               }}
             >
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 700,
-                  color: "#009e8c",
+                  color: "var(--primary)",
                   marginBottom: 3,
                 }}
               >
@@ -127,21 +129,23 @@ export default function VisitGoals({ patientId, goals = [] }) {
               </div>
               <div
                 style={{
-                  fontFamily: "DM Mono, monospace",
+                  fontFamily: "JetBrains Mono, monospace",
                   fontSize: 12,
                   fontWeight: 500,
-                  color: "#1a2332",
+                  color: "var(--text)",
                 }}
               >
                 {g.target_value}
               </div>
               {g.current_value && (
-                <div style={{ fontSize: 10, color: "#6b7d90", marginTop: 2 }}>
+                <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2 }}>
                   Today: {g.current_value}
                 </div>
               )}
               {g.timeline && (
-                <div style={{ fontSize: 10, color: "#6b7d90", marginTop: 1 }}>by {g.timeline}</div>
+                <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 1 }}>
+                  by {g.timeline}
+                </div>
               )}
               <button
                 onClick={() => remove(g.id)}
@@ -154,7 +158,7 @@ export default function VisitGoals({ patientId, goals = [] }) {
                   background: "transparent",
                   border: "none",
                   fontSize: 11,
-                  color: "#d94f4f",
+                  color: "var(--red)",
                   cursor: busyId === g.id ? "wait" : "pointer",
                   padding: 2,
                 }}
@@ -171,8 +175,8 @@ export default function VisitGoals({ patientId, goals = [] }) {
           onSubmit={submit}
           style={{
             marginTop: 10,
-            background: "#f8fafc",
-            border: "1px solid #e2e8f0",
+            background: "var(--bg)",
+            border: "1px solid var(--border)",
             borderRadius: 6,
             padding: 10,
             display: "flex",
@@ -244,7 +248,7 @@ export default function VisitGoals({ patientId, goals = [] }) {
 const inputStyle = {
   fontSize: 12,
   padding: "5px 8px",
-  border: "1px solid #cbd5e1",
+  border: "1px solid var(--border2)",
   borderRadius: 4,
   outline: "none",
   flex: "1 1 140px",

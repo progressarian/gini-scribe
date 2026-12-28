@@ -4,6 +4,7 @@ import { prepareSamples } from "../labLabels/samples.js";
 import { MATCH_METHOD, parseForeignBarcode } from "../../../shared/labBridge.js";
 
 const OPEN_DAYS = 2;
+const REPEAT_SUFFIX = /[\s-]*RPT$/i;
 
 const TUBE_SQL = `
   SELECT s.id, s.lab_order_id, s.source, s.case_no, s.patient_id, s.sample_type_id, p.sex,
@@ -186,7 +187,7 @@ async function byFileNumber(client, barcode, foreign, wanted) {
 export async function resolveTube(
   client,
   barcode,
-  { wanted = new Set(), unreadable = false } = {},
+  { wanted = new Set(), unreadable = false, repeats = false } = {},
 ) {
   const code = String(barcode ?? "").trim();
   if (unreadable || !code) {
@@ -198,6 +199,10 @@ export async function resolveTube(
   if (alias) {
     const tube = await tubeById(client, alias.sample_id);
     if (tube) return found(tube, alias.method);
+  }
+  if (repeats && REPEAT_SUFFIX.test(code)) {
+    const original = await tubeByAccession(client, code.replace(REPEAT_SUFFIX, ""));
+    if (original) return found(original, MATCH_METHOD.LABEL);
   }
   const foreign = parseForeignBarcode(code);
   if (foreign) return byFileNumber(client, code, foreign, wanted);

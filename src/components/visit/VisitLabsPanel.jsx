@@ -1,3 +1,13 @@
+import {
+  ClipboardList,
+  Droplet,
+  FlaskConical,
+  HeartPulse,
+  ScanLine,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fmtDate } from "./helpers";
@@ -264,8 +274,8 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
   const last = points[points.length - 1];
   const prev = points.length > 1 ? points[points.length - 2] : null;
   const lastOut = (lo != null && last.value < lo) || (hi != null && last.value > hi);
-  const accent = lastOut ? "#dc2626" : "#059669";
-  const accentMuted = lastOut ? "#fee2e2" : "#05966915";
+  const accent = lastOut ? "var(--red)" : "var(--green)";
+  const accentMuted = lastOut ? "var(--red-lt)" : "#05966915";
 
   let arrow = "";
   let deltaText = "";
@@ -302,12 +312,12 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
   };
 
   return (
-    <div style={{ padding: "10px 14px 14px", background: "#f8fafc" }}>
+    <div style={{ padding: "10px 14px 14px", background: "var(--bg)" }}>
       <div
         style={{
           background: "white",
           borderRadius: 12,
-          border: "1px solid #f1f5f9",
+          border: "1px solid var(--bg)",
           boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
           width: "100%",
         }}
@@ -320,7 +330,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
             padding: "10px 14px 6px",
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--t2)" }}>
             {formatTestName(testName)}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
@@ -328,7 +338,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
               {fmtVal(last.value)}
             </span>
             {unit && (
-              <span style={{ fontSize: 10, color: "#64748b", fontWeight: 500 }}>{unit}</span>
+              <span style={{ fontSize: 11, color: "var(--t3)", fontWeight: 500 }}>{unit}</span>
             )}
             {arrow && <span style={{ fontSize: 12, fontWeight: 700, color: accent }}>{arrow}</span>}
           </div>
@@ -364,7 +374,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                   y1={yAt(hi)}
                   x2={W}
                   y2={yAt(hi)}
-                  stroke="#10b981"
+                  stroke="var(--green)"
                   strokeDasharray="3,3"
                   strokeWidth={0.8}
                   opacity={0.5}
@@ -372,7 +382,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                 <text
                   x={W - 2}
                   y={yAt(hi) - 3}
-                  fill="#10b981"
+                  fill="var(--green)"
                   fontSize={6.5}
                   textAnchor="end"
                   opacity={0.7}
@@ -388,7 +398,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                 y1={yAt(lo)}
                 x2={W}
                 y2={yAt(lo)}
-                stroke="#10b981"
+                stroke="var(--green)"
                 strokeDasharray="3,3"
                 strokeWidth={0.8}
                 opacity={0.5}
@@ -434,7 +444,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                     fontSize={8.5}
                     fontWeight={700}
                     textAnchor={anchor}
-                    fontFamily="DM Sans,sans-serif"
+                    fontFamily="Inter,sans-serif"
                     style={{ paintOrder: "stroke", stroke: "white", strokeWidth: 2.5 }}
                   >
                     {fmtVal(p.value)}
@@ -460,9 +470,9 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                   left: screenX,
                   top: screenY - 10,
                   transform: "translate(-50%, -100%)",
-                  background: "#0f172a",
+                  background: "var(--text)",
                   color: "white",
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: 600,
                   padding: "5px 8px",
                   borderRadius: 6,
@@ -472,7 +482,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                   zIndex: 9999,
                 }}
               >
-                <div style={{ color: "#64748b", fontWeight: 500, fontSize: 9.5 }}>
+                <div style={{ color: "var(--t3)", fontWeight: 500, fontSize: 11 }}>
                   {fmtDate(hover.p.date)}
                 </div>
                 <div>
@@ -485,7 +495,7 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
                         fontSize: 8.5,
                         padding: "1px 4px",
                         borderRadius: 3,
-                        background: hover.p.flag === "HIGH" ? "#dc2626" : "#0284c7",
+                        background: hover.p.flag === "HIGH" ? "var(--red)" : "var(--primary)",
                       }}
                     >
                       {hover.p.flag}
@@ -502,12 +512,12 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
             display: "flex",
             justifyContent: "space-between",
             padding: "3px 14px 6px",
-            fontSize: 8,
-            color: "#64748b",
+            fontSize: 11,
+            color: "var(--t3)",
           }}
         >
           <span>{fmtDate(series[0].date)}</span>
-          <span style={{ color: "#cbd5e1" }}>
+          <span style={{ color: "var(--border2)" }}>
             {n} reading{n === 1 ? "" : "s"}
           </span>
           <span>{fmtDate(series[n - 1].date)}</span>
@@ -517,10 +527,10 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
           <div
             style={{
               padding: "4px 14px 6px",
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 600,
               color: accent,
-              borderTop: "1px solid #f8fafc",
+              borderTop: "1px solid var(--bg)",
             }}
           >
             {deltaText}
@@ -532,11 +542,11 @@ function LabHistoryChart({ series, displayRange, unit, currentDate, testName }) 
             display: "flex",
             justifyContent: "space-between",
             padding: "5px 14px 8px",
-            borderTop: "1px solid #f8fafc",
-            fontSize: 10,
+            borderTop: "1px solid var(--bg)",
+            fontSize: 11,
           }}
         >
-          <span style={{ color: "#64748b", fontWeight: 600 }}>Goal</span>
+          <span style={{ color: "var(--t3)", fontWeight: 600 }}>Goal</span>
           <span style={{ fontWeight: 700, color: accent }}>{goalText}</span>
         </div>
       </div>
@@ -588,7 +598,7 @@ function ResultRow({ r, labResults }) {
           {hasNumeric && (
             <span
               style={{
-                fontSize: 9,
+                fontSize: 11,
                 color: "var(--t3)",
                 transform: expanded ? "rotate(90deg)" : "rotate(0deg)",
                 transition: "transform 0.15s",
@@ -605,12 +615,12 @@ function ResultRow({ r, labResults }) {
           {r.result_text && /^[<>≤≥]/.test(r.result_text)
             ? r.result_text
             : (r.result ?? r.result_text ?? "—")}
-          {r.flag && <span style={{ fontSize: 9, marginLeft: 3 }}>({r.flag})</span>}
+          {r.flag && <span style={{ fontSize: 11, marginLeft: 3 }}>({r.flag})</span>}
         </span>
         <span style={{ color: "var(--t3)" }}>{r.unit || ""}</span>
         <span
           style={{
-            color: fallbackRange ? "var(--t5, #9aa0a6)" : "var(--t4)",
+            color: fallbackRange ? "var(--t5)" : "var(--t4)",
             fontSize: 11,
             fontStyle: fallbackRange ? "italic" : "normal",
           }}
@@ -651,7 +661,7 @@ function PanelBlock({ name, results, type, labResults }) {
           justifyContent: "space-between",
           alignItems: "center",
           padding: "7px 14px",
-          background: isTest ? "var(--bg2, #f8f9fa)" : "var(--pri-lt, #f0f4ff)",
+          background: isTest ? "var(--bg)" : "var(--pri-lt)",
           borderBottom: "1px solid var(--border)",
         }}
       >
@@ -659,13 +669,13 @@ function PanelBlock({ name, results, type, labResults }) {
           {type && (
             <span
               style={{
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: 700,
                 padding: "1px 5px",
                 borderRadius: 3,
                 letterSpacing: 0.5,
-                background: isTest ? "var(--bg3, #e9ecef)" : "var(--pri-lt2, #dbe4ff)",
-                color: isTest ? "var(--t2, #555)" : "var(--pri, #3b5bdb)",
+                background: isTest ? "var(--bg)" : "var(--pri-lt2)",
+                color: isTest ? "var(--t2)" : "var(--pri)",
                 textTransform: "uppercase",
               }}
             >
@@ -676,7 +686,7 @@ function PanelBlock({ name, results, type, labResults }) {
             style={{
               fontWeight: 600,
               fontSize: 12,
-              color: isTest ? "var(--text)" : "var(--pri, #3b5bdb)",
+              color: isTest ? "var(--text)" : "var(--pri)",
             }}
           >
             {name}
@@ -904,7 +914,10 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
         <div className="sc">
           <div className="sch">
             <div className="sct">
-              <div className="sci ic-b">🩸</div>Blood Reports
+              <div className="sci ic-b">
+                <Ico as={Droplet} size={15} />
+              </div>
+              Blood Reports
             </div>
             <button className="bx bx-p" onClick={onUploadReport}>
               + Upload Report
@@ -923,17 +936,27 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                     style={{
                       cursor: "pointer",
                       border: needsReview
-                        ? "1px solid #fecaca"
+                        ? "1px solid var(--red-bd)"
                         : isPending
-                          ? "1px solid #c4b5fd"
+                          ? "1px solid var(--pri-bd)"
                           : undefined,
-                      background: needsReview ? "#fef2f2" : isPending ? "#f5f3ff" : undefined,
+                      background: needsReview
+                        ? "var(--red-lt)"
+                        : isPending
+                          ? "var(--pri-lt)"
+                          : undefined,
                     }}
                     onClick={() => openDoc(doc)}
                   >
-                    <div className="report-icon ri-b">{needsReview ? "⚠️" : "🧪"}</div>
+                    <div className="report-icon ri-b">
+                      <Ico as={needsReview ? TriangleAlert : FlaskConical} size={18} />
+                    </div>
                     <div style={{ flex: 1 }}>
-                      <div className="report-nm">{doc.title || doc.file_name || "Lab Report"}</div>
+                      <div className="report-nm">
+                        <button type="button" className="report-open">
+                          {doc.title || doc.file_name || "Lab Report"}
+                        </button>
+                      </div>
                       <div className="report-dt">
                         {fmtDate(doc.doc_date)}
                         {doc.source ? ` · ${doc.source}` : ""}
@@ -948,13 +971,14 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                           <div
                             style={{
                               fontSize: 11,
-                              color: "#b91c1c",
+                              color: "var(--red)",
                               fontWeight: 600,
                               marginTop: 3,
                             }}
                             title="Extraction not applied — patient name on doc doesn't match."
                           >
-                            ⚠️ Name mismatch — extraction not applied
+                            <Ico as={TriangleAlert} size={14} /> Name mismatch — extraction not
+                            applied
                           </div>
                           <MismatchActions
                             doc={{ ...doc, patient_id: doc.patient_id || patientId }}
@@ -983,7 +1007,7 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                           disabled={deleting === doc.id}
                           onClick={() => setConfirmDoc(doc)}
                           title="Delete this document"
-                          style={{ color: "#dc2626", borderColor: "#fecaca" }}
+                          style={{ color: "var(--red)", borderColor: "var(--red-bd)" }}
                         >
                           {deleting === doc.id ? "…" : "✕"}
                         </button>
@@ -1004,7 +1028,10 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
         <div className="sc">
           <div className="sch">
             <div className="sct">
-              <div className="sci ic-t">🩻</div>Radiology Reports
+              <div className="sci ic-t">
+                <Ico as={ScanLine} size={15} />
+              </div>
+              Radiology Reports
             </div>
             <button className="bx bx-p" onClick={onUploadReport}>
               + Upload
@@ -1023,20 +1050,35 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                     style={{
                       cursor: "pointer",
                       border: needsReview
-                        ? "1px solid #fecaca"
+                        ? "1px solid var(--red-bd)"
                         : isPending
-                          ? "1px solid #c4b5fd"
+                          ? "1px solid var(--pri-bd)"
                           : undefined,
-                      background: needsReview ? "#fef2f2" : isPending ? "#f5f3ff" : undefined,
+                      background: needsReview
+                        ? "var(--red-lt)"
+                        : isPending
+                          ? "var(--pri-lt)"
+                          : undefined,
                     }}
                     onClick={() => openDoc(doc)}
                   >
-                    <div className="report-icon ri-r" style={{ background: "#fff0f5" }}>
-                      {needsReview ? "⚠️" : doc.title?.toLowerCase().includes("echo") ? "🫀" : "🫁"}
+                    <div className="report-icon ri-r">
+                      <Ico
+                        as={
+                          needsReview
+                            ? TriangleAlert
+                            : doc.title?.toLowerCase().includes("echo")
+                              ? HeartPulse
+                              : ScanLine
+                        }
+                        size={18}
+                      />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div className="report-nm">
-                        {doc.title || doc.file_name || "Radiology Report"}
+                        <button type="button" className="report-open">
+                          {doc.title || doc.file_name || "Radiology Report"}
+                        </button>
                       </div>
                       <div className="report-dt">
                         {fmtDate(doc.doc_date)}
@@ -1048,13 +1090,14 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                           <div
                             style={{
                               fontSize: 11,
-                              color: "#b91c1c",
+                              color: "var(--red)",
                               fontWeight: 600,
                               marginTop: 3,
                             }}
                             title="Extraction not applied — patient name on doc doesn't match."
                           >
-                            ⚠️ Name mismatch — extraction not applied
+                            <Ico as={TriangleAlert} size={14} /> Name mismatch — extraction not
+                            applied
                           </div>
                           <MismatchActions
                             doc={{ ...doc, patient_id: doc.patient_id || patientId }}
@@ -1079,7 +1122,7 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                           disabled={deleting === doc.id}
                           onClick={() => setConfirmDoc(doc)}
                           title="Delete this document"
-                          style={{ color: "#dc2626", borderColor: "#fecaca" }}
+                          style={{ color: "var(--red)", borderColor: "var(--red-bd)" }}
                         >
                           {deleting === doc.id ? "…" : "✕"}
                         </button>
@@ -1109,7 +1152,9 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div className="sct">
-                  <div className="sci ic-b">📋</div>
+                  <div className="sci ic-b">
+                    <Ico as={ClipboardList} size={15} />
+                  </div>
                   Test Results
                   {displayDate && (
                     <span
@@ -1122,13 +1167,13 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                   {visibleMatchCount != null && (
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 700,
                         marginLeft: 8,
                         padding: "2px 8px",
                         borderRadius: 20,
-                        background: visibleMatchCount > 0 ? "#e0f2fe" : "#fee2e2",
-                        color: visibleMatchCount > 0 ? "#0284c7" : "#b91c1c",
+                        background: visibleMatchCount > 0 ? "var(--pri-lt)" : "var(--red-lt)",
+                        color: visibleMatchCount > 0 ? "var(--primary)" : "var(--red)",
                       }}
                     >
                       {visibleMatchCount} {visibleMatchCount === 1 ? "match" : "matches"}
@@ -1149,14 +1194,14 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                       left: 10,
                       top: "50%",
                       transform: "translateY(-50%)",
-                      color: "#64748b",
+                      color: "var(--t3)",
                       pointerEvents: "none",
                       fontSize: 12,
                       lineHeight: 1,
                     }}
                     aria-hidden="true"
                   >
-                    🔍
+                    <Ico as={Search} size={14} />
                   </span>
                   <input
                     type="text"
@@ -1166,12 +1211,12 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                     style={{
                       padding: "6px 28px 6px 30px",
                       fontSize: 12,
-                      border: `1px solid ${labSearch ? "#0284c7" : "#e2e8f0"}`,
+                      border: `1px solid ${labSearch ? "var(--primary)" : "var(--border)"}`,
                       borderRadius: 8,
                       outline: "none",
                       width: 220,
                       background: "white",
-                      color: "#0f172a",
+                      color: "var(--text)",
                       boxShadow: labSearch ? "0 0 0 3px rgba(2,132,199,0.12)" : "none",
                       transition: "border-color 0.15s, box-shadow 0.15s",
                     }}
@@ -1185,11 +1230,11 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                         right: 6,
                         top: "50%",
                         transform: "translateY(-50%)",
-                        background: "#f1f5f9",
+                        background: "var(--bg)",
                         border: "none",
                         borderRadius: "50%",
                         cursor: "pointer",
-                        color: "#475569",
+                        color: "var(--t2)",
                         fontSize: 11,
                         lineHeight: 1,
                         width: 18,
@@ -1210,7 +1255,7 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                   style={{
                     display: "flex",
                     borderRadius: 8,
-                    border: "1px solid #e2e8f0",
+                    border: "1px solid var(--border)",
                     overflowX: "auto",
                     overflowY: "hidden",
                     WebkitOverflowScrolling: "touch",
@@ -1241,15 +1286,19 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                           fontSize: 11,
                           fontWeight: 700,
                           border: "none",
-                          borderRight: "1px solid #e2e8f0",
+                          borderRight: "1px solid var(--border)",
                           cursor: "pointer",
                           whiteSpace: "nowrap",
                           display: "flex",
                           alignItems: "center",
                           gap: 4,
                           flexShrink: 0,
-                          background: isActive ? "#0f172a" : "white",
-                          color: isActive ? "white" : hasZeroMatches ? "#cbd5e1" : "#64748b",
+                          background: isActive ? "var(--text)" : "white",
+                          color: isActive
+                            ? "white"
+                            : hasZeroMatches
+                              ? "var(--border2)"
+                              : "var(--t3)",
                           opacity: hasZeroMatches && !isActive ? 0.6 : 1,
                           transition: "all 0.15s",
                         }}
@@ -1258,12 +1307,12 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                         {isLatest && (
                           <span
                             style={{
-                              fontSize: 9,
+                              fontSize: 11,
                               fontWeight: 700,
                               padding: "1px 5px",
                               borderRadius: 3,
-                              background: isActive ? "rgba(255,255,255,0.2)" : "#e0f2fe",
-                              color: isActive ? "white" : "#0284c7",
+                              background: isActive ? "rgba(255,255,255,0.2)" : "var(--pri-lt)",
+                              color: isActive ? "white" : "var(--primary)",
                               textTransform: "uppercase",
                               letterSpacing: 0.3,
                             }}
@@ -1274,7 +1323,7 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                         {dateMatchCounts != null && (
                           <span
                             style={{
-                              fontSize: 9,
+                              fontSize: 11,
                               fontWeight: 700,
                               padding: "1px 5px",
                               borderRadius: 10,
@@ -1283,9 +1332,13 @@ const VisitLabsPanel = memo(function VisitLabsPanel({
                               background: isActive
                                 ? "rgba(255,255,255,0.25)"
                                 : matchCount > 0
-                                  ? "#dcfce7"
-                                  : "#f1f5f9",
-                              color: isActive ? "white" : matchCount > 0 ? "#15803d" : "#64748b",
+                                  ? "var(--grn-lt)"
+                                  : "var(--bg)",
+                              color: isActive
+                                ? "white"
+                                : matchCount > 0
+                                  ? "var(--green)"
+                                  : "var(--t3)",
                             }}
                           >
                             {matchCount}

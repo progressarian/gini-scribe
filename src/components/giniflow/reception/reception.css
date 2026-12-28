@@ -425,6 +425,10 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
   padding: 10px 12px;
   font-size: 13px;
 }
+.ar-history-link {
+  font-weight: 600;
+  color: var(--gini);
+}
 .ci-msg {
   margin: 0;
   padding: 10px 12px;

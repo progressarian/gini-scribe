@@ -10,6 +10,7 @@ import {
   ConciergeBell,
   FlaskConical,
   Footprints,
+  History,
   House,
   MapPin,
   Pause,
@@ -148,6 +149,7 @@ import ArrivalCard, {
   LateChip,
   arrivalIdentity,
 } from "../../components/giniflow/reception/ArrivalCard";
+import PatientRecordsPanel from "../../components/patientRecords/PatientRecordsPanel";
 import ArrivalPanelHead from "../../components/giniflow/reception/ArrivalPanelHead";
 import JourneyStops, {
   FloorStops,
@@ -1244,6 +1246,21 @@ function HomeSampleButton({ arrival, onHome }) {
   );
 }
 
+function HistoryButton({ arrival, onHistory }) {
+  if (!arrival.patientId) return null;
+  return (
+    <button
+      type="button"
+      className="st-btn st-btn-ghost"
+      aria-haspopup="dialog"
+      title="Old bills, prescriptions and reports of this patient"
+      onClick={() => onHistory(arrival)}
+    >
+      <Ico as={History} size={12} /> History
+    </button>
+  );
+}
+
 const useCanBill = () =>
   hasCapability(
     useAuthStore((st) => st.currentDoctor?.role),
@@ -1333,7 +1350,7 @@ function ArrivedAfterBill({ ask, onArrive, onLater }) {
   );
 }
 
-function ExpectedRow({ arrival, onAct, onCheckIn, onHome, onBill, busy, bills }) {
+function ExpectedRow({ arrival, onAct, onCheckIn, onHome, onBill, onHistory, busy, bills }) {
   const [reason, setReason] = useState(null);
 
   if (reason !== null) {
@@ -1421,6 +1438,7 @@ function ExpectedRow({ arrival, onAct, onCheckIn, onHome, onBill, busy, bills })
           Bill
         </button>
       )}
+      <HistoryButton arrival={arrival} onHistory={onHistory} />
       <HomeSampleButton arrival={arrival} onHome={onHome} />
     </ArrivalCard>
   );
@@ -1560,7 +1578,11 @@ function NotFoundHelp({ term }) {
   return (
     <div className="empty-note">
       Nobody on today's list matches “{term}”. If they are not booked for today, use Walk-in to
-      check them in.
+      check them in, or{" "}
+      <Link className="ar-history-link" to="/patient-history" state={{ search: term }}>
+        see their patient history
+      </Link>{" "}
+      for old bills, dues and reports.
     </div>
   );
 }
@@ -1584,6 +1606,8 @@ export function ArrivalsTab({
   // The arrival being planned. Nothing is written until it is confirmed.
   const [arriving, setArriving] = useState(null);
   const [journeyFor, setJourneyFor] = useState(null);
+  const [historyFor, setHistoryFor] = useState(null);
+  const closeHistory = useCallback(() => setHistoryFor(null), []);
   const [proceduresFor, setProceduresFor] = useState(null);
   const [backForTestsFor, setBackForTestsFor] = useState(null);
   const [homeFor, setHomeFor] = useState(null);
@@ -1762,6 +1786,7 @@ export function ArrivalsTab({
         </button>
       )}
       <BillButton visitId={a.visitId} bills={bills} />
+      <HistoryButton arrival={a} onHistory={setHistoryFor} />
       <PrintRxButton
         visitId={a.visitId}
         patientName={a.name}
@@ -1903,6 +1928,7 @@ export function ArrivalsTab({
                         onCheckIn={(row) => withVisit(row, setArriving)}
                         onHome={(row) => withVisit(row, setHomeFor)}
                         onBill={canBill ? onBill : null}
+                        onHistory={setHistoryFor}
                         busy={busy}
                         bills={bills}
                       />
@@ -2011,6 +2037,7 @@ export function ArrivalsTab({
                     >
                       Undo
                     </button>
+                    <HistoryButton arrival={a} onHistory={setHistoryFor} />
                   </ArrivalCard>
                 ))}
               </ul>
@@ -2029,6 +2056,7 @@ export function ArrivalsTab({
         )}
       </div>
 
+      {historyFor && <PatientRecordsPanel patient={historyFor} onClose={closeHistory} />}
       {journeyFor && (
         <JourneyPanel
           arrival={everyone.find((a) => a.visitId === journeyFor.visitId) || journeyFor}
@@ -2343,7 +2371,11 @@ export default function ReceptionStationPage() {
             />
           )
         }
-      ></StationBar>
+      >
+        <Link className="station-bar-btn" to="/patient-history">
+          <Ico as={History} /> Patient history
+        </Link>
+      </StationBar>
 
       {onDesk ? (
         <div className="rc-desk">

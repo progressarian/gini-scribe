@@ -46,7 +46,7 @@ export const BILL_CONSULTANT = `COALESCE(
   a.doctor_id, v.assigned_doctor_id, ${TESTS_ONLY_CONSULTANT_SQL("a")})`;
 const TODAY = `(NOW() AT TIME ZONE '${IST}')::date`;
 
-const LINE_COLUMNS = {
+export const LINE_COLUMNS = {
   day: { date: "b.bill_date" },
   category: CATEGORY,
   sub_category: "b.scheme_code",
@@ -56,7 +56,7 @@ const LINE_COLUMNS = {
   user: "b.finalised_by",
 };
 
-const LINES_FROM = `bills b JOIN bill_lines l ON l.bill_id = b.id ${SCHEME_JOIN} ${VISIT_JOIN}`;
+export const LINES_FROM = `bills b JOIN bill_lines l ON l.bill_id = b.id ${SCHEME_JOIN} ${VISIT_JOIN}`;
 
 const LINE_AMOUNTS = `
   ${SIGN} * l.quantity AS quantity,
@@ -81,7 +81,7 @@ const LINE_SUMS = `
   SUM(claim) AS claim,
   SUM(adjustment) AS adjustment`;
 
-const col = (key, label, kind = "money") => ({ key, label, kind });
+export const col = (key, label, kind = "money") => ({ key, label, kind });
 
 const LINE_MONEY = [
   col("invoiced", "Billed"),
@@ -117,7 +117,7 @@ function shapeRow(row, columns) {
 
 const TOTALLED = new Set(["money", "count", "quantity"]);
 
-function section(key, title, columns, rows, total, extra = {}) {
+export function section(key, title, columns, rows, total, extra = {}) {
   return {
     key,
     title,
@@ -170,7 +170,7 @@ function rollupOrder(dims, sortKeys) {
     .join(", ");
 }
 
-const NAMED = {
+export const NAMED = {
   category: (row) => (row.category === null ? "No category" : (row.category_label ?? row.category)),
   sub_category: (row) =>
     row.sub_category === null

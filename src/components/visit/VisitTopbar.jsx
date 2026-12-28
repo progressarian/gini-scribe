@@ -1,163 +1,168 @@
-import { memo, useState, useEffect, useRef } from "react";
-import { fmtDate } from "./helpers";
+import { memo, useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ClipboardPaste,
+  Clock,
+  Eye,
+  FileClock,
+  FileText,
+  Pill,
+  Printer,
+  Sparkles,
+  CircleCheck,
+} from "lucide-react";
+import Ico from "../giniflow/Ico";
+import StationBar from "../giniflow/StationBar";
+import { avatarColour, initials } from "../giniflow/lab/labDisplay";
 import BlockedBadge from "../ui/BlockedBadge";
 import { usePatientBlock } from "../../queries/hooks/usePatientBlocks";
 import { allergyLine } from "../../../shared/giniflowAllergy";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { fmtDate } from "./helpers";
+import "../../styles/giniflow-station.css";
 
-// In-clinic elapsed timer — updates every minute
+const STATUS = {
+  seen: { label: "Seen", tone: "ss-g" },
+  completed: { label: "Seen", tone: "ss-g" },
+  in_visit: { label: "In Visit", tone: "ss-p" },
+  checkedin: { label: "Checked In", tone: "ss-b" },
+  prepped: { label: "Ready", tone: "ss-b" },
+  no_show: { label: "No Show", tone: "ss-n" },
+};
+const PENDING = { label: "Pending", tone: "ss-n" };
+const PAST_PREP = ["in_visit", "seen", "completed", "no_show"];
+const ALLERGY_TONE = { red: "ss-r", grn: "ss-g" };
+
+const isPrepDone = (steps) =>
+  Boolean(steps?.biomarkers && steps.compliance && steps.categorized && steps.assigned);
+
+const statusOf = (appointment) => {
+  const status = appointment?.status;
+  if (!status) return null;
+  return !PAST_PREP.includes(status) && isPrepDone(appointment.prep_steps) ? "prepped" : status;
+};
+
+const minutesFrom = (startIso) =>
+  Math.max(0, Math.floor((Date.now() - new Date(startIso).getTime()) / 60000));
+
 const InClinicTimer = memo(function InClinicTimer({ startIso }) {
-  const [mins, setMins] = useState(0);
-
+  const [mins, setMins] = useState(() => minutesFrom(startIso));
   useEffect(() => {
-    if (!startIso) return;
-    const calc = () => Math.max(0, Math.floor((Date.now() - new Date(startIso).getTime()) / 60000));
-    setMins(calc());
-    const id = setInterval(() => setMins(calc()), 60000);
+    setMins(minutesFrom(startIso));
+    const id = setInterval(() => setMins(minutesFrom(startIso)), 60000);
     return () => clearInterval(id);
   }, [startIso]);
-
-  if (!startIso) return null;
-  const label = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`;
-
   return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        padding: "3px 10px",
-        borderRadius: 20,
-        border: "1px solid #f7bc55",
-        background: "#fffbeb",
-        color: "#f5a21e",
-        fontSize: 12,
-        fontWeight: 600,
-        whiteSpace: "nowrap",
-      }}
-    >
-      <span style={{ fontSize: 13 }}>⊙</span> In clinic: {label}
-    </div>
+    <span className="ss-badge ss-a">
+      <Ico as={Clock} size={12} /> In clinic{" "}
+      {mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`}
+    </span>
   );
 });
 
-// Isolated clock to prevent re-renders of the rest of the page every second
-const Clock = memo(function Clock() {
-  const [time, setTime] = useState("");
-  const [date, setDate] = useState("");
+function PrintMenu({ onPrintRx, onPrintMedCard, onPrintBoth }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const buttonRef = useRef(null);
 
   useEffect(() => {
-    const tick = () => {
-      const n = new Date();
-      const h = n.getHours() % 12 || 12;
-      const m = String(n.getMinutes()).padStart(2, "0");
-      const ap = n.getHours() >= 12 ? "PM" : "AM";
-      setTime(`${h}:${m} ${ap}`);
-      const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      const months = [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-      ];
-      setDate(`${days[n.getDay()]}, ${n.getDate()} ${months[n.getMonth()]} ${n.getFullYear()}`);
+    if (!open) return undefined;
+    const onOutside = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false);
     };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, []);
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const items = [
+    { label: "Prescription", icon: FileText, print: onPrintRx },
+    { label: "Medicine Card", icon: Pill, print: onPrintMedCard },
+    { label: "Both", icon: Printer, print: onPrintBoth },
+  ];
 
   return (
-    <div className="clock-block">
-      <div className="clock-time">{time}</div>
-      <div className="clock-date">{date}</div>
+    <div className="vp-print" ref={wrapRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="station-bar-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <Ico as={Printer} /> Print <Ico as={ChevronDown} size={12} />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Print" className="vp-print__menu">
+          {items.map(({ label, icon, print }) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className="vp-print__item"
+              onClick={() => {
+                print?.();
+                setOpen(false);
+              }}
+            >
+              <Ico as={icon} /> {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
-});
-
-// Mirrors statusSty() in src/OPD.jsx so the visit topbar pill matches the
-// chip OPD shows for the same appointment.
-function apptStatusStyle(s) {
-  if (s === "seen" || s === "completed")
-    return {
-      label: "Seen",
-      bg: "#dcfce7",
-      color: "#15803d",
-      border: "#bbf7d0",
-      dot: "#22c55e",
-      icon: "✓",
-    };
-  if (s === "in_visit")
-    return {
-      label: "In Visit",
-      bg: "#f5f3ff",
-      color: "#7c3aed",
-      border: "#ddd6fe",
-      dot: "#8b5cf6",
-      icon: "●",
-    };
-  if (s === "checkedin")
-    return {
-      label: "Checked In",
-      bg: "#eff6ff",
-      color: "#2563eb",
-      border: "#bfdbfe",
-      dot: "#3b82f6",
-      icon: "→",
-    };
-  if (s === "prepped")
-    return {
-      label: "Ready",
-      bg: "#ecfeff",
-      color: "#0e7490",
-      border: "#a5f3fc",
-      dot: "#06b6d4",
-      icon: "✦",
-    };
-  if (s === "no_show")
-    return {
-      label: "No Show",
-      bg: "#f3f4f6",
-      color: "#6b7280",
-      border: "#e5e7eb",
-      dot: "#9ca3af",
-      icon: "—",
-    };
-  return {
-    label: "Pending",
-    bg: "#f9fafb",
-    color: "#6b7280",
-    border: "#e5e7eb",
-    dot: "#9ca3af",
-    icon: "○",
-  };
 }
 
-function isApptReady(prepSteps) {
-  const ps = prepSteps || {};
-  return !!(ps.biomarkers && ps.compliance && ps.categorized && ps.assigned);
+function PatientCard({ patient, appointment, latestVitals, visitStart }) {
+  const { block } = usePatientBlock(patient.id);
+  const allergy = allergyLine(patient);
+  const status = statusOf(appointment);
+  const shown = status && (STATUS[status] || PENDING);
+  const meta = [
+    [patient.age && `${patient.age}y`, patient.sex].filter(Boolean).join(" / "),
+    `ID ${patient.file_no || `P-${patient.id}`}`,
+    patient.phone,
+    patient.blood_group && `Blood group ${patient.blood_group}`,
+  ];
+  return (
+    <section className="vp-patient" aria-label="Patient">
+      <span
+        className="vp-patient__av"
+        style={{ background: avatarColour(patient.id) }}
+        aria-hidden="true"
+      >
+        {initials(patient.name)}
+      </span>
+      <div className="vp-patient__who">
+        <h2 className="vp-patient__name">
+          {patient.name}
+          <BlockedBadge block={block} size="sm" />
+        </h2>
+        <p className="vp-patient__meta">{meta.filter(Boolean).join(" · ")}</p>
+      </div>
+      <div className="vp-patient__tags">
+        <span className={`ss-badge ${ALLERGY_TONE[allergy.tone] || "ss-a"}`}>
+          Allergies: {allergy.text}
+        </span>
+        {shown && <span className={`ss-badge ${shown.tone}`}>{shown.label}</span>}
+        {status === "checkedin" && latestVitals && (
+          <span className="ss-badge ss-g">Vitals done</span>
+        )}
+        {visitStart && <InClinicTimer startIso={visitStart} />}
+      </div>
+    </section>
+  );
 }
-
-const printMenuItemStyle = {
-  display: "block",
-  width: "100%",
-  textAlign: "left",
-  padding: "8px 12px",
-  background: "transparent",
-  border: "none",
-  borderRadius: 6,
-  fontSize: 13,
-  color: "var(--t1)",
-  cursor: "pointer",
-};
 
 const VisitTopbar = memo(function VisitTopbar({
   patient,
@@ -170,216 +175,66 @@ const VisitTopbar = memo(function VisitTopbar({
   onPrintRx,
   onPrintMedCard,
   onPrintBoth,
+  onOpenHistory,
   visitStart,
-  hasActiveVisit,
   appointment,
 }) {
-  // Derive the OPD-style status label. When prep is fully done but the
-  // appointment hasn't been flipped to a downstream state, OPD shows "Ready"
-  // — mirror that promotion here.
-  const apptStatusRaw = appointment?.status || null;
-  const promotedStatus =
-    apptStatusRaw &&
-    !["in_visit", "seen", "completed", "no_show"].includes(apptStatusRaw) &&
-    isApptReady(appointment?.prep_steps)
-      ? "prepped"
-      : apptStatusRaw;
-  const apptSty = apptStatusRaw ? apptStatusStyle(promotedStatus) : null;
-  const today = new Date().toISOString().split("T")[0];
-  const { block } = usePatientBlock(patient?.id);
-  const allergy = allergyLine(patient || {});
-  const [printOpen, setPrintOpen] = useState(false);
-  const printRef = useRef(null);
-
-  useEffect(() => {
-    if (!printOpen) return;
-    const onDocClick = (e) => {
-      if (printRef.current && !printRef.current.contains(e.target)) setPrintOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") setPrintOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [printOpen]);
-
+  const sub = [
+    doctorLabel(doctor?.name) || "Doctor",
+    `Visit #${summary.totalVisits}`,
+    fmtDate(new Date().toISOString().split("T")[0]),
+  ].join(" · ");
   return (
-    <div className="topbar">
-      <div className="logo">G</div>
-      <div className="sep" />
-      <div className="ptinfo">
-        <div className="ptname">
-          {patient.name}
-          <BlockedBadge block={block} size="sm" />
-          <span style={{ fontSize: 12, fontWeight: 400, color: "var(--t3)" }}>
-            {patient.age}/{patient.sex?.[0]} · ID #{patient.file_no || `P-${patient.id}`}
-            {patient.blood_group ? ` · ${patient.blood_group}` : ""}
-          </span>
-        </div>
-        <div className="ptmeta">
-          <span>{doctorLabel(doctor?.name) || "Doctor"}</span>
-          <span>·</span>
-          <span>Visit #{summary.totalVisits}</span>
-          <span>·</span>
-          <span>📅 {fmtDate(today)}</span>
-          <span className={`allergy ${allergy.tone}`}>
-            {allergy.tone === "red" ? `Allergies: ${allergy.text}` : allergy.text}
-          </span>
-        </div>
-      </div>
-      {apptSty && (
-        <div
-          className="visit-status-pill"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 11,
-            fontWeight: 600,
-            padding: "4px 10px 4px 8px",
-            borderRadius: 999,
-            background: apptSty.bg,
-            color: apptSty.color,
-            border: `1px solid ${apptSty.border}`,
-            whiteSpace: "nowrap",
-            marginLeft: 12,
-            letterSpacing: 0.1,
-            boxShadow: "0 1px 1px rgba(15, 23, 42, 0.04)",
-          }}
-        >
-          <span
-            aria-hidden
-            style={{
-              display: "inline-block",
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              background: apptSty.dot,
-              boxShadow: `0 0 0 3px ${apptSty.bg}, 0 0 0 4px ${apptSty.dot}22`,
-            }}
-          />
-          <span className="visit-status-label">{apptSty.label}</span>
-          {promotedStatus === "checkedin" && latestVitals && (
+    <>
+      <div className="gf gf-layer">
+        <StationBar
+          icon={<Ico as={Eye} size={16} />}
+          title="Visit"
+          sub={sub}
+          showStations={false}
+          tools={
             <>
-              <span
-                aria-hidden
-                style={{
-                  display: "inline-block",
-                  width: 1,
-                  height: 10,
-                  background: apptSty.border,
-                  margin: "0 2px",
-                }}
+              <button type="button" className="station-bar-btn" onClick={onOpenHistory}>
+                <Ico as={FileClock} /> Patient history
+              </button>
+              <button type="button" className="station-bar-btn" onClick={onToggleAI}>
+                <Ico as={Sparkles} /> Gini AI
+              </button>
+              {onPasteNotes && (
+                <button
+                  type="button"
+                  className="station-bar-btn"
+                  onClick={onPasteNotes}
+                  title="Paste clinical notes to auto-fill"
+                >
+                  <Ico as={ClipboardPaste} /> Paste
+                </button>
+              )}
+              <PrintMenu
+                onPrintRx={onPrintRx}
+                onPrintMedCard={onPrintMedCard}
+                onPrintBoth={onPrintBoth}
               />
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 3,
-                  fontWeight: 500,
-                  opacity: 0.85,
-                }}
-              >
-                <span aria-hidden style={{ fontSize: 10 }}>
-                  ✓
-                </span>
-                Vitals done
-              </span>
+              {onEndVisit && (
+                <button
+                  type="button"
+                  className="station-bar-btn station-bar-btn--primary"
+                  onClick={onEndVisit}
+                >
+                  <Ico as={CircleCheck} /> End Visit
+                </button>
+              )}
             </>
-          )}
-        </div>
-      )}
-      <div className="sep" />
-      <Clock />
-      <InClinicTimer startIso={visitStart} />
-      <div className="tbr">
-        <button
-          className="btn"
-          onClick={onToggleAI}
-          style={{
-            borderColor: "var(--pri-bd)",
-            color: "var(--primary)",
-            background: "var(--pri-lt)",
-          }}
-        >
-          ✦ Gini AI
-        </button>
-        {onPasteNotes && (
-          <button className="btn" onClick={onPasteNotes} title="Paste clinical notes to auto-fill">
-            📋 Paste
-          </button>
-        )}
-        <div ref={printRef} style={{ position: "relative" }}>
-          <button
-            className="btn"
-            onClick={() => setPrintOpen((o) => !o)}
-            aria-haspopup="menu"
-            aria-expanded={printOpen}
-          >
-            🖨 Print ▾
-          </button>
-          {printOpen && (
-            <div
-              role="menu"
-              style={{
-                position: "absolute",
-                top: "calc(100% + 4px)",
-                right: 0,
-                minWidth: 180,
-                background: "#fff",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)",
-                padding: 4,
-                zIndex: 100,
-              }}
-            >
-              <button
-                className="print-menu-item"
-                onClick={() => {
-                  setPrintOpen(false);
-                  onPrintRx?.();
-                }}
-                style={printMenuItemStyle}
-              >
-                📄 Prescription
-              </button>
-              <button
-                className="print-menu-item"
-                onClick={() => {
-                  // Don't close before invoking — keeping the user-gesture intact
-                  // ensures window.open in printMedCard isn't popup-blocked.
-                  onPrintMedCard?.();
-                  setPrintOpen(false);
-                }}
-                style={printMenuItemStyle}
-              >
-                💊 Medicine Card
-              </button>
-              <button
-                className="print-menu-item"
-                onClick={() => {
-                  onPrintBoth?.();
-                  setPrintOpen(false);
-                }}
-                style={printMenuItemStyle}
-              >
-                🖨 Both
-              </button>
-            </div>
-          )}
-        </div>
-        {onEndVisit && (
-          <button className="btn-p" onClick={onEndVisit}>
-            ✓ End Visit
-          </button>
-        )}
+          }
+        />
       </div>
-    </div>
+      <PatientCard
+        patient={patient}
+        appointment={appointment}
+        latestVitals={latestVitals}
+        visitStart={visitStart}
+      />
+    </>
   );
 });
 

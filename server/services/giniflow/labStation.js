@@ -17,6 +17,7 @@ import {
   openTestVisitIds,
 } from "./testsHold.js";
 import { LAB_SIDE } from "../../../shared/labRoute.js";
+import { testsDoneCount } from "../../../shared/labTestStates.js";
 import { withVisitLock, revertStart } from "./stationLock.js";
 import { publish } from "./eventHub.js";
 import { asViewableUpload } from "../officeToPdf.js";
@@ -151,6 +152,16 @@ export const OPEN_LAB_CASES_SQL = `
                        WHERE a.case_no = lc.case_no AND a.action = 'sent_outside')
       AND ${LIVE_LAB_CASE_SQL("lc")})`;
 
+const printTargetsOfOrder = (o) =>
+  o.bucket === "uploaded" && (o.paid || o.released) ? [{ kind: "order", ref: o.orderId }] : [];
+
+const printTargetsOfCases = (r) =>
+  r.stage?.key === "reported" && (!r.homePaymentPending || r.releaseRequest?.status === "approved")
+    ? (r.caseList || [])
+        .filter((c) => hasEvidence(c) || c.reportCount > 0)
+        .map((c) => ({ kind: "case", ref: c.caseNo }))
+    : [];
+
 const unifiedFromOrder = (o) => ({
   key: `giniflow:${o.orderId}`,
   source: "giniflow",
@@ -173,6 +184,7 @@ const unifiedFromOrder = (o) => ({
   nextAction: o.nextAction,
   blockedReason: o.blockedReason,
   reportUrl: o.reportUrl,
+  printTargets: printTargetsOfOrder(o),
   orderId: o.orderId,
   visitId: o.visitId,
   homeCollection: o.homeCollection,
@@ -205,6 +217,7 @@ const unifiedFromCase = (r) => ({
   nextAction: null,
   blockedReason: null,
   reportUrl: null,
+  printTargets: printTargetsOfCases(r),
   station: r.station || null,
   outstanding: r.outstanding,
   homeCollection: r.homeCollection,
@@ -349,12 +362,7 @@ const homeCountsOf = (orders, healthray) => {
   };
 };
 
-export async function getLabQueue(
-  visitDate,
-  q = null,
-  db = pool,
-  { group = "all", room = null } = {},
-) {
+export async function getLabQueue(visitDate, q = null, db = pool, { room = null } = {}) {
   const search = q && String(q).trim().length >= 2 ? String(q).trim() : null;
   const bench = room === LAB_ROOMS.PROCESSING;
   const orderStatuses = bench ? BENCH_CANCELLABLE_ORDER_STATUSES : undefined;
@@ -609,23 +617,15 @@ export async function getLabQueue(
     ]),
   );
 
-  const wanted = rungs.some((r) => r.filter === group) ? group : "all";
-  const keep = (bucket) =>
-    wanted === "all" || FILTER_TO_TARGETS[wanted].bucket === bucket ? by(bucket) : [];
-  const keptHealthray =
-    wanted === "all"
-      ? roomHealthray
-      : roomHealthray.filter((r) => r.stage.key === FILTER_TO_TARGETS[wanted].stage);
-
   return {
-    group: wanted,
+    group: "all",
     room,
     awaiting,
     doneHere: doneHereFor(unified, room),
     counts: groupCounts,
     bucketCounts,
-    ...Object.fromEntries(rungs.map((r) => [r.bucket, keep(r.bucket)])),
-    healthray: keptHealthray,
+    ...Object.fromEntries(rungs.map((r) => [r.bucket, by(r.bucket)])),
+    healthray: roomHealthray,
     unified: room ? unified.filter((u) => inRoom(u.stage)) : unified,
     unifiedCounts,
     stages: rungs.map((r) => ({ key: r.key, label: r.stageLabel })),
@@ -640,6 +640,24 @@ export async function getLabQueue(
       },
       Object.fromEntries(rungs.map((r) => [r.key, 0])),
     ),
+  };
+}
+
+export const labQueueTestCounts = (queue) =>
+  testsDoneCount(
+    visibleRungs(queue.room).flatMap((r) => queue[r.bucket]),
+    queue.healthray,
+  );
+
+export function narrowLabQueue(queue, group) {
+  const rungs = visibleRungs(queue.room);
+  if (!rungs.some((r) => r.filter === group)) return queue;
+  const { bucket, stage } = FILTER_TO_TARGETS[group];
+  return {
+    ...queue,
+    group,
+    ...Object.fromEntries(rungs.map((r) => [r.bucket, r.bucket === bucket ? queue[r.bucket] : []])),
+    healthray: queue.healthray.filter((r) => r.stage.key === stage),
   };
 }
 

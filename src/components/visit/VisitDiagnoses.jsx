@@ -1,3 +1,5 @@
+import { Tag } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useMemo } from "react";
 import {
   DX_STATUS_STYLE,
@@ -24,24 +26,24 @@ const DX_STATUS_OPTS = [
 
 // Category section labels and left-border colors
 const CATEGORY_CONFIG = {
-  primary: { label: "PRIMARY CONDITION", borderDefault: "#E24B4A" },
-  complication: { label: "DIABETIC COMPLICATIONS", borderDefault: "#EF9F27" },
-  comorbidity: { label: "COMORBIDITIES", borderDefault: "#888780" },
-  external: { label: "EXTERNAL / OTHER DOCTORS", borderDefault: "#378ADD" },
-  monitoring: { label: "UNDER MONITORING", borderDefault: "#B4B2A9" },
+  primary: { label: "PRIMARY CONDITION", borderDefault: "var(--red)" },
+  complication: { label: "DIABETIC COMPLICATIONS", borderDefault: "var(--amber)" },
+  comorbidity: { label: "COMORBIDITIES", borderDefault: "var(--t4)" },
+  external: { label: "EXTERNAL / OTHER DOCTORS", borderDefault: "#2563eb" },
+  monitoring: { label: "UNDER MONITORING", borderDefault: "var(--pri-bd)" },
 };
 
 // Border color overrides based on status
 function getBorderColor(category, status) {
   const s = (status || "").toLowerCase();
-  if (category === "primary") return "#E24B4A"; // always red
+  if (category === "primary") return "var(--red)"; // always red
   if (category === "complication") {
-    if (s === "uncontrolled" || s === "worsening") return "#E24B4A"; // red
-    return "#EF9F27"; // amber for stable/improving/active
+    if (s === "uncontrolled" || s === "worsening") return "var(--red)"; // red
+    return "var(--amber)"; // amber for stable/improving/active
   }
-  if (category === "external") return "#378ADD";
-  if (category === "monitoring") return "#B4B2A9";
-  return "#888780"; // comorbidity = gray
+  if (category === "external") return "#2563eb";
+  if (category === "monitoring") return "var(--pri-bd)";
+  return "var(--t4)"; // comorbidity = gray
 }
 
 // Find all numeric results for a test (up to `limit` most recent), sorted newest-first
@@ -64,18 +66,18 @@ function findHistory(labResults, names, limit = 3) {
 // Build a trend string like "5.9→6.3→6.9 ↑" from history array
 // lowerIsBetter: true for HbA1c/LDL/BP/UACR, false for eGFR
 function trendInfo(history, lowerIsBetter = true) {
-  if (history.length < 2) return { arrow: "", trendText: "", trendColor: "#6b7280" };
+  if (history.length < 2) return { arrow: "", trendText: "", trendColor: "var(--t3)" };
   const current = history[0].value;
   const previous = history[1].value;
   const diff = current - previous;
   const pctChange = Math.abs(diff / (previous || 1)) * 100;
 
   // < 3% change = stable
-  if (pctChange < 3) return { arrow: "→", trendText: "", trendColor: "#6b7280" };
+  if (pctChange < 3) return { arrow: "→", trendText: "", trendColor: "var(--t3)" };
 
   const improving = lowerIsBetter ? diff < 0 : diff > 0;
   const arrow = improving ? "↓" : "↑";
-  const trendColor = improving ? "#16a34a" : "#dc2626";
+  const trendColor = improving ? "var(--green)" : "var(--red)";
 
   // Build trajectory string from oldest to newest (reverse the array)
   const vals = history
@@ -106,11 +108,13 @@ function getBiomarkerTag(dx, labResults, vitals) {
     const fHist = findHistory(labResults, ["FBS", "Fasting Glucose", "Fasting Blood Sugar", "FPG"]);
     if (hHist.length > 0) {
       const v = hHist[0].value;
-      const color = v <= 7 ? "#16a34a" : v <= 9 ? "#d97706" : "#dc2626";
+      const color = v <= 7 ? "var(--green)" : v <= 9 ? "var(--amber)" : "var(--red)";
       const tags = [makeTag(`HbA1c ${v}%`, v, color, hHist, true)];
       if (fHist.length > 0) {
         const fv = fHist[0].value;
-        tags.push(makeTag(`FBS ${fv}`, fv, fv <= 130 ? "#16a34a" : "#d97706", fHist, true));
+        tags.push(
+          makeTag(`FBS ${fv}`, fv, fv <= 130 ? "var(--green)" : "var(--amber)", fHist, true),
+        );
       }
       return tags;
     }
@@ -121,7 +125,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
     const hist = findHistory(labResults, ["UACR", "Urine ACR"]);
     if (hist.length > 0) {
       const v = hist[0].value;
-      const color = v > 60 ? "#dc2626" : v > 30 ? "#d97706" : "#16a34a";
+      const color = v > 60 ? "var(--red)" : v > 30 ? "var(--amber)" : "var(--green)";
       return [makeTag(`UACR ${v} mg/g`, v, color, hist, true)];
     }
   }
@@ -132,7 +136,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
     const dia = vitals?.bp_dia || vitals?.bpDia;
     if (sys) {
       const v = parseFloat(sys);
-      const color = v > 150 ? "#dc2626" : v > 130 ? "#d97706" : "#16a34a";
+      const color = v > 150 ? "var(--red)" : v > 130 ? "var(--amber)" : "var(--green)";
       return [{ label: `BP ${sys}/${dia || "?"}`, color }];
     }
   }
@@ -147,7 +151,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
     ]);
     if (hist.length > 0) {
       const v = hist[0].value;
-      const color = v > 130 ? "#dc2626" : v > 100 ? "#d97706" : "#16a34a";
+      const color = v > 130 ? "var(--red)" : v > 100 ? "var(--amber)" : "var(--green)";
       return [makeTag(`LDL ${v}`, v, color, hist, true)];
     }
   }
@@ -157,7 +161,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
     const hist = findHistory(labResults, ["TSH", "Thyroid Stimulating Hormone"]);
     if (hist.length > 0) {
       const v = hist[0].value;
-      const color = v < 0.5 || v > 4.5 ? "#dc2626" : "#16a34a";
+      const color = v < 0.5 || v > 4.5 ? "var(--red)" : "var(--green)";
       // TSH: for hypothyroid patients, lower is better (they start high)
       return [makeTag(`TSH ${v}`, v, color, hist, true)];
     }
@@ -170,8 +174,11 @@ function getBiomarkerTag(dx, labResults, vitals) {
     if (bmi || wt) {
       const tags = [];
       if (bmi)
-        tags.push({ label: `BMI ${bmi}`, color: parseFloat(bmi) > 30 ? "#dc2626" : "#d97706" });
-      if (wt) tags.push({ label: `${wt} kg`, color: "#6b7280" });
+        tags.push({
+          label: `BMI ${bmi}`,
+          color: parseFloat(bmi) > 30 ? "var(--red)" : "var(--amber)",
+        });
+      if (wt) tags.push({ label: `${wt} kg`, color: "var(--t3)" });
       return tags;
     }
   }
@@ -181,9 +188,9 @@ function getBiomarkerTag(dx, labResults, vitals) {
     const hist = findHistory(labResults, ["ALT", "SGPT", "Alanine Aminotransferase"]);
     if (hist.length > 0) {
       const v = hist[0].value;
-      return [makeTag(`ALT ${v}`, v, v > 40 ? "#dc2626" : "#16a34a", hist, true)];
+      return [makeTag(`ALT ${v}`, v, v > 40 ? "var(--red)" : "var(--green)", hist, true)];
     }
-    return [{ label: "No liver enzymes on file", color: "#9ca3af" }];
+    return [{ label: "No liver enzymes on file", color: "var(--t3)" }];
   }
 
   // CKD → eGFR + Creatinine
@@ -196,7 +203,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
         makeTag(
           `eGFR ${eHist[0].value}`,
           eHist[0].value,
-          eHist[0].value < 60 ? "#dc2626" : "#16a34a",
+          eHist[0].value < 60 ? "var(--red)" : "var(--green)",
           eHist,
           false,
         ),
@@ -206,7 +213,7 @@ function getBiomarkerTag(dx, labResults, vitals) {
         makeTag(
           `Cr ${cHist[0].value}`,
           cHist[0].value,
-          cHist[0].value > 1.2 ? "#dc2626" : "#16a34a",
+          cHist[0].value > 1.2 ? "var(--red)" : "var(--green)",
           cHist,
           true,
         ),
@@ -374,7 +381,10 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
     <div className="sc" id="diagnoses">
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-p">🏷</div>Diagnoses
+          <div className="sci ic-p">
+            <Ico as={Tag} size={15} />
+          </div>
+          Diagnoses
           {dxSummary && (
             <ChangesPopover
               date={dxSummary.date}
@@ -399,9 +409,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
               <div key={catKey}>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: 600,
-                    color: "#9ca3af",
+                    color: "var(--t3)",
                     textTransform: "uppercase",
                     letterSpacing: "0.08em",
                     padding: "12px 0 4px",
@@ -412,13 +422,13 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                 </div>
                 <div
                   style={{
-                    border: "1.5px dashed #d1d5db",
+                    border: "1.5px dashed var(--border2)",
                     borderRadius: 8,
                     padding: "12px 16px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    color: "#9ca3af",
+                    color: "var(--t3)",
                     fontSize: 12,
                   }}
                 >
@@ -447,9 +457,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
             <div key={catKey}>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 600,
-                  color: "#9ca3af",
+                  color: "var(--t3)",
                   textTransform: "uppercase",
                   letterSpacing: "0.08em",
                   padding: "12px 0 4px",
@@ -520,7 +530,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                         {catKey === "primary" &&
                           prediabetesEntry &&
                           (dx._category || detectDiagnosisCategory(dx)) === "primary" && (
-                            <span style={{ fontSize: 11, color: "#7c3aed", fontWeight: 500 }}>
+                            <span
+                              style={{ fontSize: 11, color: "var(--primary)", fontWeight: 500 }}
+                            >
                               · Previously: {prediabetesEntry.label || "Prediabetes"}
                               {prediabetesEntry.key_value ? ` (${prediabetesEntry.key_value})` : ""}
                               {prediabetesEntry.since_year
@@ -542,9 +554,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                                 padding: "1px 7px",
                                 borderRadius: 4,
                                 marginLeft: ti === 0 ? 4 : 0,
-                                background: `${tag.color}14`,
+                                background: `color-mix(in srgb, ${tag.color} 8%, transparent)`,
                                 color: tag.color,
-                                border: `1px solid ${tag.color}33`,
+                                border: `1px solid color-mix(in srgb, ${tag.color} 20%, transparent)`,
                               }}
                             >
                               {tag.label}
@@ -555,7 +567,8 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                             title={`Based on ${suggestion.biomarker}: ${suggestion.value} ${suggestion.unit} | Goal: ${suggestion.goal}`}
                             style={{ color: "var(--primary)", fontWeight: 500, marginLeft: 4 }}
                           >
-                            {isAutoSet ? "✓" : "⚙️"} {suggestion.biomarker}: {suggestion.value}
+                            {isAutoSet ? "✓ " : ""}
+                            {suggestion.biomarker}: {suggestion.value}
                             {suggestion.unit}
                           </span>
                         )}
@@ -588,11 +601,11 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                         fontSize: 12,
                         height: 29,
                         padding: "0 8px",
-                        background: isManuallyOverridden ? "#fff8f0" : st.bg,
-                        color: isManuallyOverridden ? "#b45309" : st.color,
-                        borderColor: isManuallyOverridden ? "#fde68a" : st.border,
+                        background: isManuallyOverridden ? "var(--amb-lt)" : st.bg,
+                        color: isManuallyOverridden ? "var(--amber)" : st.color,
+                        borderColor: isManuallyOverridden ? "var(--amb-bd)" : st.border,
                         fontWeight: 600,
-                        border: isManuallyOverridden ? "1.5px solid #fde68a" : undefined,
+                        border: isManuallyOverridden ? "1.5px solid var(--amb-bd)" : undefined,
                         opacity: isAutoSet ? 0.7 : 1,
                         marginLeft: 8,
                       }}
@@ -611,7 +624,7 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
                         className="bx"
                         style={{
                           marginLeft: 5,
-                          background: "#10b981",
+                          background: "var(--green)",
                           color: "white",
                           fontSize: 11,
                           fontWeight: 600,
@@ -648,9 +661,9 @@ const VisitDiagnoses = memo(function VisitDiagnoses({
           <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
             <div
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 600,
-                color: "#9ca3af",
+                color: "var(--t3)",
                 textTransform: "uppercase",
                 letterSpacing: "0.08em",
                 marginBottom: 6,

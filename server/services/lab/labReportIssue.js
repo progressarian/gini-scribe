@@ -11,12 +11,11 @@ import {
   saveQrToken,
 } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "./labReportData.js";
+import { issuedReportName, pdfNameOf } from "./labReportName.js";
 import { renderLabReportPdf } from "./labReportLayout.js";
 import { sortByMachine } from "./labMachineOrder.js";
 import { printedSections } from "./labSharedRows.js";
 import { labReportDesign } from "./labReportSettings.js";
-
-const TITLE_MAX = 200;
 
 const bad = (message, status = 409, code = undefined) =>
   Object.assign(new Error(message), { status, code });
@@ -56,13 +55,16 @@ export async function currentIssuedReport(target, fingerprint, db = pool) {
 export async function issuedReportDoc(target, db = pool) {
   const report = await latestReport(target, db);
   if (!report?.document_id) return null;
-  const { rows } = await db.query(`SELECT title FROM documents WHERE id = $1`, [
-    report.document_id,
-  ]);
+  const { rows } = await db.query(
+    `SELECT title, doc_date::text AS doc_date FROM documents WHERE id = $1`,
+    [report.document_id],
+  );
   return {
     reportId: report.id,
     docId: report.document_id,
-    title: rows[0].title,
+    title: report.snapshot.sections
+      ? issuedReportName({ ...report.snapshot, reportDate: rows[0].doc_date })
+      : rows[0].title,
     uploadedAt: report.verified_at,
   };
 }
@@ -100,13 +102,8 @@ export async function labReportState(target, db = pool) {
   };
 }
 
-const testNames = (sections) =>
-  [
-    ...new Set(sections.flatMap(({ groupName, rows }) => groupName || rows.map((r) => r.name))),
-  ].join(", ");
-
 async function saveDocument(client, { data, documentId, title, file }) {
-  const values = [data.patientId, title, file.safeName, file.storagePath, data.reportDate];
+  const values = [data.patientId, title, pdfNameOf(title), file.storagePath, data.reportDate];
   if (documentId) {
     const { rows } = await client.query(
       `UPDATE documents SET title = $2, file_name = $3, storage_path = $4, doc_date = $5::date,
@@ -205,7 +202,7 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
     patientId: data.patientId,
     folder: "giniflow/lab-reports",
   });
-  const title = `${amended ? "Amended lab report" : "Lab report"} — ${testNames(data.sections)}`;
+  const title = issuedReportName({ ...snapshot, reportDate: data.reportDate });
 
   const documentId = await lockedTransaction(target, db, async (client) => {
     assertUnchanged(await reportDataFor(target, client), fingerprint);
@@ -218,7 +215,7 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
     const savedId = await saveDocument(client, {
       data,
       documentId: previous?.document_id,
-      title: title.slice(0, TITLE_MAX),
+      title,
       file,
     });
     const { column, ref } = sourceOf(target);

@@ -21,25 +21,25 @@ const VisitStrip = memo(function VisitStrip({
     if (!labStatus) return [];
     const chips = [];
     if (labStatus.pending_labs > 0) {
-      chips.push({ label: "🔬 Gini Lab Processing", tone: "ss-a" });
+      chips.push({ label: "Gini Lab Processing", tone: "ss-a" });
     }
     if (labStatus.partial_labs > 0) {
       chips.push({
-        label: "🟡 Gini Lab Partial",
+        label: "Gini Lab Partial",
         tone: "ss-a",
         date: labStatus.partial_labs_date ? fmtDate(labStatus.partial_labs_date) : null,
       });
     }
     if (labStatus.recent_labs > 0) {
       chips.push({
-        label: "✅ Gini Lab Received",
+        label: "Gini Lab Received",
         tone: "ss-g",
         date: labStatus.recent_labs_date ? fmtDate(labStatus.recent_labs_date) : null,
       });
     }
     if (labStatus.uploaded_labs > 0) {
       chips.push({
-        label: "📄 Lab Uploaded",
+        label: "Lab Uploaded",
         tone: "ss-b",
         date: labStatus.uploaded_labs_date ? fmtDate(labStatus.uploaded_labs_date) : null,
       });
@@ -72,7 +72,7 @@ const VisitStrip = memo(function VisitStrip({
         <div>
           <div className="ss-label">Care Phase</div>
           <div className="ss-val">
-            🏆 <span className="ss-badge ss-p">{summary.carePhase}</span>
+            <span className="ss-badge ss-p">{summary.carePhase}</span>
           </div>
         </div>
       </div>
@@ -92,8 +92,6 @@ const VisitStrip = memo(function VisitStrip({
           </div>
         </div>
       )}
-
-      <div className="ss-sep" />
 
       {hba1cCurr && (
         <div className="ss-item">
@@ -167,8 +165,6 @@ const VisitStrip = memo(function VisitStrip({
             </div>
           );
         })()}
-
-      <div className="ss-sep" />
 
       {(() => {
         if (tab === "medcard") return null;

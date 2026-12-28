@@ -61,6 +61,8 @@ const LabInboxPage = lazyWithRetry(() => import("./pages/LabInboxPage"));
 const ReceptionInboxPage = lazyWithRetry(() => import("./pages/ReceptionInboxPage"));
 const HistoryPage = lazyWithRetry(() => import("./pages/HistoryPage"));
 const OutcomesPage = lazyWithRetry(() => import("./pages/OutcomesPage"));
+const LabReportsPage = lazyWithRetry(() => import("./pages/LabReportsPage"));
+const PatientHistoryPage = lazyWithRetry(() => import("./pages/PatientHistoryPage"));
 const FindPage = lazyWithRetry(() => import("./pages/FindPage"));
 const RefillsPage = lazyWithRetry(() => import("./pages/RefillsPage"));
 const PharmacyStockPage = lazyWithRetry(() => import("./pages/pharmacy/PharmacyStockPage"));
@@ -237,6 +239,8 @@ const router = createBrowserRouter([
               { path: "/", element: <RoleHome>{lazyEl(HomePage)}</RoleHome> },
               ...REMOVED_PATHS.map((path) => ({ path, element: <Navigate to="/" replace /> })),
               { path: "/find", element: lazyEl(FindPage) },
+              { path: "/patient-history/:patientId?", element: lazyEl(PatientHistoryPage) },
+              { path: "/lab-reports", element: lazyEl(LabReportsPage) },
               { path: "/refills", element: lazyEl(RefillsPage) },
               { path: "/pharmacy/stock", element: lazyEl(PharmacyStockPage) },
               { path: "/pharmacy/needed", element: lazyEl(PharmacyNeededPage) },

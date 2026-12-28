@@ -213,7 +213,7 @@ export default function VisitNotesSection({
     <h2 className={look.head === "cs-head" ? "sec-title" : look.title} id={titleId}>
       {look.title === "sct" && (
         <span className="sci ic-b" aria-hidden="true">
-          📝
+          <Ico as={NotebookPen} size={15} />
         </span>
       )}
       {look.title !== "sct" && (

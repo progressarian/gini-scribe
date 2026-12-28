@@ -99,7 +99,7 @@ const ChangesPopover = memo(function ChangesPopover({ date, label, added = [], c
         >
           <div
             style={{
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 700,
               color: "var(--t4)",
               textTransform: "uppercase",
@@ -113,7 +113,7 @@ const ChangesPopover = memo(function ChangesPopover({ date, label, added = [], c
             <div style={{ marginBottom: changed.length > 0 ? 8 : 0 }}>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 700,
                   color: "var(--green)",
                   marginBottom: 4,
@@ -137,7 +137,7 @@ const ChangesPopover = memo(function ChangesPopover({ date, label, added = [], c
             <div>
               <div
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: 700,
                   color: "var(--amber)",
                   marginBottom: 4,

@@ -58,7 +58,7 @@ function sheetName(title, used) {
   return name;
 }
 
-function addSection(workbook, part, used) {
+export function addSection(workbook, part, used) {
   const columns = part.columns.filter((column) => column.kind !== "patient");
   const ws = workbook.addWorksheet(sheetName(part.title, used), {
     views: [{ state: "frozen", ySplit: 1 }],

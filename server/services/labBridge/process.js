@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { inTransaction } from "../billing/transaction.js";
 import { catalogTestsByIds } from "../giniflow/labCatalog.js";
+import { canonicalOf } from "../giniflow/labResultRules.js";
 import { resolveTube, testIdsOf } from "./tubeResolver.js";
 import { RESULT_STATUS } from "../../../shared/labBridge.js";
 
@@ -58,9 +59,11 @@ async function loadIntake(client, intakeId) {
 
 async function mappingsFor(client, modelId, codes) {
   const { rows } = await client.query(
-    `SELECT id, host_code, lab_test_catalog_id, value_factor, unit
-       FROM lab_analyzer_test_map
-      WHERE model_id = $1 AND is_active AND host_code = ANY($2::text[])`,
+    `SELECT m.id, m.host_code, m.lab_test_catalog_id, m.value_factor, m.unit,
+            c.name AS test_name, c.unit AS test_unit
+       FROM lab_analyzer_test_map m JOIN lab_test_catalog c ON c.id = m.lab_test_catalog_id
+      WHERE m.model_id = $1 AND m.is_active AND m.host_code = ANY($2::text[])
+      ORDER BY m.id`,
     [modelId, codes],
   );
   const byCode = new Map();
@@ -86,13 +89,18 @@ const arrivedTestIds = (sample, maps, ignored) =>
       .map((map) => String(map.lab_test_catalog_id)),
   );
 
-function pickMapping(candidates, ordered, code) {
-  if (!candidates?.length) return { map: null, reason: `No active mapping for host code ${code}` };
-  if (candidates.length === 1) return { map: candidates[0], reason: null };
+const areSameTest = (maps) =>
+  new Set(maps.map((map) => canonicalOf(map.test_name, map.test_unit))).size === 1;
+
+function pickMappings(candidates, ordered, code) {
+  if (!candidates?.length) {
+    return { maps: [], reason: `No active mapping for host code ${code}` };
+  }
+  if (candidates.length === 1) return { maps: candidates, reason: null };
   const onTube = candidates.filter((map) => ordered.has(String(map.lab_test_catalog_id)));
-  if (onTube.length === 1) return { map: onTube[0], reason: null };
+  if (onTube.length && areSameTest(onTube)) return { maps: onTube, reason: null };
   return {
-    map: null,
+    maps: [],
     reason: onTube.length
       ? `Host code ${code} matches ${onTube.length} tests ordered on this tube`
       : `Host code ${code} maps to ${candidates.length} tests and none is ordered on this tube`,
@@ -151,6 +159,7 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
   } = await resolveTube(client, sample.sampleId, {
     wanted: arrivedTestIds(sample, maps, ignored),
     unreadable: sample.barcodeError,
+    repeats: true,
   });
   const ordered = await orderedTestIds(client, tube);
   const testIds = [...new Set([...maps.values()].flat().map((m) => String(m.lab_test_catalog_id)))];
@@ -173,22 +182,23 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
     index += 1;
     if (done.has(index) || ignored.has(result.code)) continue;
     const picked = tube
-      ? pickMapping(maps.get(result.code), ordered, result.code)
-      : { map: null, reason: noTube };
-    const { map, reason } = picked;
-    const value = map ? scaled(result, map) : null;
-    const range = map ? ranges.get(String(map.lab_test_catalog_id)) : null;
-    const { flag, critical } = rangeFlag(result.comparator ? null : value, range);
-    if (!reason && !intake.listen_only) {
-      await client.query(
-        `UPDATE lab_analyzer_results SET status = 'superseded', updated_at = now()
+      ? pickMappings(maps.get(result.code), ordered, result.code)
+      : { maps: [], reason: noTube };
+    const { reason } = picked;
+    for (const [copy, map] of (reason ? [null] : picked.maps).entries()) {
+      const value = map ? scaled(result, map) : null;
+      const range = map ? ranges.get(String(map.lab_test_catalog_id)) : null;
+      const { flag, critical } = rangeFlag(result.comparator ? null : value, range);
+      if (!reason && !intake.listen_only) {
+        await client.query(
+          `UPDATE lab_analyzer_results SET status = 'superseded', updated_at = now()
           WHERE sample_id = $1 AND lab_test_catalog_id = $2 AND status = 'pending'
             AND intake_id <> $3`,
-        [tube.id, map.lab_test_catalog_id, intake.id],
-      );
-    }
-    const { rowCount } = await client.query(
-      `INSERT INTO lab_analyzer_results
+          [tube.id, map.lab_test_catalog_id, intake.id],
+        );
+      }
+      const { rowCount } = await client.query(
+        `INSERT INTO lab_analyzer_results
          (intake_id, result_index, analyzer_id, accession_no, sample_id, lab_order_id, lab_case_no,
           patient_id, host_code, map_id, lab_test_catalog_id, value_text, value_numeric, comparator,
           qualitative, unit, instrument_flag, range_flag, ref_range, is_critical, alarms, is_rerun,
@@ -199,45 +209,46 @@ async function insertPatientResults(client, intake, sample, maps, ignored) {
                CASE WHEN $12::numeric IS NULL THEN NULL ELSE $12::numeric * $13::numeric END,
                $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
        ON CONFLICT (intake_id, result_index) DO NOTHING`,
-      [
-        intake.id,
-        index,
-        intake.analyzer_id,
-        sample.sampleId,
-        tube?.id ?? null,
-        tube?.lab_order_id ?? null,
-        tube?.source === "healthray_case" ? tube.case_no : null,
-        tube?.patient_id ?? null,
-        result.code,
-        map?.id ?? null,
-        map?.lab_test_catalog_id ?? null,
-        Number.isFinite(result.numeric) ? result.numeric : null,
-        map?.value_factor ?? 1,
-        result.value ?? null,
-        result.comparator ?? null,
-        result.qualitative ?? null,
-        map?.unit || result.unit || null,
-        result.flag || null,
-        flag,
-        rangeText(range),
-        critical,
-        result.alarms ?? [],
-        Boolean(result.rerun),
-        intake.listen_only
-          ? RESULT_STATUS.OBSERVED
-          : reason
-            ? RESULT_STATUS.UNMATCHED
-            : RESULT_STATUS.PENDING,
-        reason,
-        measuredAt(intake, sample, result),
-        sample.warnings ?? [],
-        result.unit || null,
-        tube ? method : null,
-      ],
-    );
-    if (rowCount) {
-      if (reason) unmatched += 1;
-      else pending += 1;
+        [
+          intake.id,
+          index + copy * sample.results.length,
+          intake.analyzer_id,
+          sample.sampleId,
+          tube?.id ?? null,
+          tube?.lab_order_id ?? null,
+          tube?.source === "healthray_case" ? tube.case_no : null,
+          tube?.patient_id ?? null,
+          result.code,
+          map?.id ?? null,
+          map?.lab_test_catalog_id ?? null,
+          Number.isFinite(result.numeric) ? result.numeric : null,
+          map?.value_factor ?? 1,
+          result.value ?? null,
+          result.comparator ?? null,
+          result.qualitative ?? null,
+          map?.unit || result.unit || null,
+          result.flag || null,
+          flag,
+          rangeText(range),
+          critical,
+          result.alarms ?? [],
+          Boolean(result.rerun),
+          intake.listen_only
+            ? RESULT_STATUS.OBSERVED
+            : reason
+              ? RESULT_STATUS.UNMATCHED
+              : RESULT_STATUS.PENDING,
+          reason,
+          measuredAt(intake, sample, result),
+          sample.warnings ?? [],
+          result.unit || null,
+          tube ? method : null,
+        ],
+      );
+      if (rowCount) {
+        if (reason) unmatched += 1;
+        else pending += 1;
+      }
     }
   }
   if (pending && tube?.lab_order_id && !intake.listen_only) {

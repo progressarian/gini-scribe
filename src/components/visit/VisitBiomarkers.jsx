@@ -1,3 +1,5 @@
+import { ChartColumn, TriangleAlert } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useMemo } from "react";
 import {
   BiomarkerCard,
@@ -374,7 +376,10 @@ const VisitBiomarkers = memo(function VisitBiomarkers({
     <div className="sc" id="biomarkers">
       <div className="sch">
         <div className="sct">
-          <div className="sci ic-b">📊</div>Biomarkers &amp; Lab Values
+          <div className="sci ic-b">
+            <Ico as={ChartColumn} size={15} />
+          </div>
+          Biomarkers &amp; Lab Values
           {biomarkerSummary && (
             <ChangesPopover
               date={biomarkerSummary.date}
@@ -401,7 +406,7 @@ const VisitBiomarkers = memo(function VisitBiomarkers({
                 if (latest) onEditLab(latest);
               }}
             >
-              ✎ Edit Latest
+              Edit Latest
             </button>
           )}
           <button className="bx bx-p" onClick={onAddLab}>
@@ -458,9 +463,9 @@ const VisitBiomarkers = memo(function VisitBiomarkers({
                   />
                   <BiomarkerCard
                     label="No Hypoglycemia"
-                    value={fbs?.result < 70 ? "⚠ Low" : "✓ None"}
+                    value={fbs?.result < 70 ? "Low" : "✓ None"}
                     unit=""
-                    valueColor={fbs?.result < 70 ? "var(--red)" : "#12b981"}
+                    valueColor={fbs?.result < 70 ? "var(--red)" : "var(--green)"}
                     trend={fbs?.result < 70 ? "Hypoglycemia detected" : "No GMI reported"}
                     trendDir={fbs?.result < 70 ? "bad" : "good"}
                     goal="Safe"
@@ -849,7 +854,9 @@ const VisitBiomarkers = memo(function VisitBiomarkers({
 
         {flags.length > 0 && (
           <div className="noticebar amb">
-            <span>⚠️</span>
+            <span>
+              <Ico as={TriangleAlert} size={14} />
+            </span>
             <span className="ni amb">
               {flags.map((f) => f.text).join(". ")}.{" "}
               <a

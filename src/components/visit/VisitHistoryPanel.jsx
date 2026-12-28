@@ -1,3 +1,5 @@
+import { CalendarDays, Pill } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { memo, useState } from "react";
 import { fmtDate } from "./helpers";
 import { formatWhenToTake } from "../../config/medicationTimings";
@@ -13,10 +15,10 @@ function DiagnosisPills({ diagnoses }) {
         <span
           key={i}
           style={{
-            fontSize: 10,
+            fontSize: 11,
             padding: "2px 7px",
             borderRadius: 10,
-            background: "var(--bg2)",
+            background: "var(--bg)",
             color: "var(--t2)",
             border: "1px solid var(--border)",
             fontWeight: 500,
@@ -27,7 +29,7 @@ function DiagnosisPills({ diagnoses }) {
         </span>
       ))}
       {active.length > 6 && (
-        <span style={{ fontSize: 10, color: "var(--t3)", alignSelf: "center" }}>
+        <span style={{ fontSize: 11, color: "var(--t3)", alignSelf: "center" }}>
           +{active.length - 6} more
         </span>
       )}
@@ -45,20 +47,20 @@ function MedList({ medications }) {
     <div style={{ marginTop: 5 }}>
       {active.slice(0, 5).map((m, i) => (
         <div key={i} style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.6 }}>
-          💊 <strong>{m.name}</strong>
+          <Ico as={Pill} size={14} /> <strong>{m.name}</strong>
           {m.dose ? ` ${m.dose}` : ""}
           {m.frequency ? ` · ${m.frequency}` : ""}
           {formatWhenToTake(m.when_to_take) ? ` · ${formatWhenToTake(m.when_to_take)}` : ""}
           {m.timing && m.timing !== formatWhenToTake(m.when_to_take) ? ` (${m.timing})` : ""}
           {m.is_new ? (
-            <span style={{ color: "var(--primary)", marginLeft: 4, fontSize: 9, fontWeight: 700 }}>
+            <span style={{ color: "var(--primary)", marginLeft: 4, fontSize: 11, fontWeight: 700 }}>
               NEW
             </span>
           ) : null}
         </div>
       ))}
       {active.length > 5 && (
-        <div style={{ fontSize: 10, color: "var(--t3)" }}>+{active.length - 5} more medicines</div>
+        <div style={{ fontSize: 11, color: "var(--t3)" }}>+{active.length - 5} more medicines</div>
       )}
     </div>
   );
@@ -87,12 +89,12 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
             {isAppt && (
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: 700,
                   padding: "1px 5px",
                   borderRadius: 3,
-                  background: "var(--pri-lt, #f0f4ff)",
-                  color: "var(--pri, #3b5bdb)",
+                  background: "var(--pri-lt)",
+                  color: "var(--pri)",
                   textTransform: "uppercase",
                   letterSpacing: 0.5,
                 }}
@@ -104,7 +106,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
               <button
                 onClick={onToggle}
                 style={{
-                  fontSize: 10,
+                  fontSize: 11,
                   color: "var(--t3)",
                   background: "none",
                   border: "none",
@@ -135,7 +137,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
             style={{
               marginTop: 8,
               padding: "10px 12px",
-              background: "var(--bg2)",
+              background: "var(--bg)",
               borderRadius: "var(--rs)",
               border: "1px solid var(--border)",
             }}
@@ -151,7 +153,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
               <div style={{ marginBottom: 6 }}>
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 700,
                     color: "var(--t3)",
                     textTransform: "uppercase",
@@ -168,7 +170,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
               <div style={{ marginBottom: 6 }}>
                 <div
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 700,
                     color: "var(--t3)",
                     textTransform: "uppercase",
@@ -185,7 +187,7 @@ function VisitCard({ c, visitNum, isToday, expanded, onToggle }) {
               <div style={{ fontSize: 11, color: "var(--t2)", marginTop: 4 }}>
                 <span
                   style={{
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: 700,
                     color: "var(--t3)",
                     textTransform: "uppercase",
@@ -253,13 +255,16 @@ const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations, child
       <div className="sc">
         <div className="sch">
           <div className="sct">
-            <div className="sci ic-b">📅</div>Visit History
+            <div className="sci ic-b">
+              <Ico as={CalendarDays} size={15} />
+            </div>
+            Visit History
           </div>
           {/* Internal tab switcher */}
           <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
             {[
               { id: "visits", label: "Visits", count: visits.length },
-              { id: "labs", label: "🧪 Lab Tests", count: labs.length },
+              { id: "labs", label: "Lab Tests", count: labs.length },
             ].map((t) => (
               <button
                 key={t.id}
@@ -271,7 +276,7 @@ const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations, child
                   borderRadius: 12,
                   border: "1px solid var(--border)",
                   cursor: "pointer",
-                  background: activeTab === t.id ? "var(--primary, #3b5bdb)" : "var(--bg2)",
+                  background: activeTab === t.id ? "var(--primary)" : "var(--bg)",
                   color: activeTab === t.id ? "#fff" : "var(--t2)",
                   transition: "all .15s",
                 }}
@@ -280,10 +285,9 @@ const VisitHistoryPanel = memo(function VisitHistoryPanel({ consultations, child
                 <span
                   style={{
                     marginLeft: 5,
-                    fontSize: 10,
+                    fontSize: 11,
                     opacity: 0.8,
-                    background:
-                      activeTab === t.id ? "rgba(255,255,255,0.25)" : "var(--bg3,#e9ecef)",
+                    background: activeTab === t.id ? "rgba(255,255,255,0.25)" : "var(--bg)",
                     borderRadius: 8,
                     padding: "1px 5px",
                   }}

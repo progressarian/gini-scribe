@@ -17,12 +17,18 @@ import Ico from "../Ico";
 import TeamNote from "../TeamNote";
 import RecentConsultChip from "../RecentConsultChip.jsx";
 import { HomeCollectionTag } from "./HomeCollectDialog";
+import AllReportsButton from "./AllReportsButton";
 import PrintLatestReport from "./PrintLatestReport";
 import LabStepTrack from "./LabStepTrack";
 import { ResultProgressLine } from "./ResultProgress";
 import LabNumber from "./LabNumber";
 import TestPills from "./TestPills";
-import { caseTestPills, orderTestPills, TEST_PILL, untrackedTestPills } from "./testStates";
+import {
+  caseTestPills,
+  orderTestPills,
+  TEST_PILL,
+  untrackedTestPills,
+} from "../../../../shared/labTestStates.js";
 import {
   actionIcon,
   ageSex,
@@ -441,13 +447,28 @@ export function AwaitingCard({ row }) {
 
 export function DoneHereCard({ row }) {
   const rung = rungFor(row.stage);
+  const printing = {
+    targets: row.printTargets,
+    patient: row,
+    fallbackOrderId: row.reportUrl ? row.orderId : null,
+  };
   return (
     <PatientRow
       row={row}
       labNos={row.labNos}
       meta={[row.caseCount && countOf(row.caseCount, "case"), row.since && clock(row.since)]}
       side={
-        <span className={`sp ${rung?.pill || "sp-process"}`}>{rung?.stageLabel || row.stage}</span>
+        <>
+          <span className={`sp ${rung?.pill || "sp-process"}`}>
+            {rung?.stageLabel || row.stage}
+          </span>
+          {row.printTargets?.length > 0 && (
+            <>
+              <PrintLatestReport {...printing} />
+              <AllReportsButton {...printing} />
+            </>
+          )}
+        </>
       }
     >
       {!!row.tests?.length && (

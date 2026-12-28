@@ -1,3 +1,5 @@
+import { Stethoscope } from "lucide-react";
+import Ico from "../giniflow/Ico";
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/api";
 import useAuthStore from "../../stores/authStore";
@@ -49,16 +51,16 @@ export default function VisitDoseChangeRequests({ patientId }) {
       style={{
         margin: "10px 0",
         padding: 14,
-        background: "#fffbeb",
-        border: "1px solid #fde68a",
+        background: "var(--amb-lt)",
+        border: "1px solid var(--amb-bd)",
         borderRadius: 12,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: "#92400e" }}>
-          ⚕️ Dose change requests ({pending.length})
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--amber)" }}>
+          <Ico as={Stethoscope} size={14} /> Dose change requests ({pending.length})
         </div>
-        <span style={{ fontSize: 11, color: "#a16207" }}>Awaiting your approval</span>
+        <span style={{ fontSize: 11, color: "var(--amber)" }}>Awaiting your approval</span>
       </div>
       {pending.map((r) => (
         <DoseChangeRequestCard

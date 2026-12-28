@@ -102,7 +102,7 @@ test.describe.serial("G178 the lab processing screen", () => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await open(page);
     await expect(rows(page)).toHaveCount(ORDERS.length + 1);
-    await expect(page.locator(".lab-tile svg")).toHaveCount(7);
+    await expect(page.locator(".lab-tile svg")).toHaveCount(8);
     expect(await page.locator(".lab-room .inner").innerText()).not.toMatch(PICTURES);
     await shot(page, "queue");
     await page.locator(".lab-room .scroll").evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -447,5 +447,36 @@ test.describe.serial("G178 the lab processing screen", () => {
     expect(response.ok(), await response.text()).toBe(true);
     await api.dispose();
     expect((await visit()).results_status).toBe("none");
+  });
+
+  test("tests done counts finished tests and keeps the whole day under a stage filter", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await open(page);
+    await page.getByRole("textbox", { name: /Search lab patients/ }).fill(tag);
+    await expect(rows(page)).toHaveCount(ORDERS.length + 1);
+    const tile = page.locator(".lab-tile").filter({ hasText: "Tests done" });
+    const listed = ORDERS.reduce((sum, [, tests]) => sum + tests.length, 2);
+    await expect(tile).toContainText(`of ${listed} tests`);
+    await expect(tile.locator(".sv")).toHaveText("0");
+    await query(
+      `UPDATE giniflow_lab_orders o SET report_file_url = 'e2e/g178.pdf'
+         FROM giniflow_visits v JOIN patients p ON p.id = v.patient_id
+        WHERE v.id = o.visit_id AND p.name = $1`,
+      [nameFor("uploaded")],
+    );
+    await page.reload();
+    await page.getByRole("textbox", { name: /Search lab patients/ }).fill(tag);
+    await expect(tile.locator(".sv")).toHaveText("1");
+    await expect(page.locator(".lab-pill").filter({ hasText: "— result in" })).toHaveCount(1);
+    await shot(page, "tests-done");
+    await page
+      .getByRole("group", { name: "Filter the lab queue" })
+      .getByRole("button", { name: /^Processing/ })
+      .click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(tile).toContainText(`of ${listed} tests`);
+    await expect(tile.locator(".sv")).toHaveText("1");
   });
 });
