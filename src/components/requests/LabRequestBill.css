@@ -132,3 +132,9 @@
   font-weight: 600;
   color: #94a3b8;
 }
+
+.lrb__package {
+  display: block;
+  font-size: 11px;
+  color: #475569;
+}

@@ -184,7 +184,7 @@ const prefillFor = (lines) => ({
   note: [...new Set(lines.map((line) => line.note).filter(Boolean))].join("; "),
 });
 
-export default function BillRefunds({ bill, onRefunded }) {
+export default function BillRefunds({ bill, patientName, onRefunded }) {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const refundable =
     hasCapability(role, REFUND_CAPABILITY) &&
@@ -279,6 +279,7 @@ export default function BillRefunds({ bill, onRefunded }) {
       {refunding && (
         <RefundDialog
           bill={bill}
+          patientName={patientName}
           prefill={refunding}
           onClose={() => setRefunding(null)}
           onSent={() => {

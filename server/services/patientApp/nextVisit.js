@@ -18,6 +18,7 @@ import { LAB_ONLY_DOCTOR } from "../../../shared/labOnly.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
 import { indiaToday } from "../billing/categoryResolver.js";
 import { patientCategory, priceTests } from "./labPricing.js";
+import { packageLines } from "./labPackages.js";
 import { activeOffers, couponsFor, daysBetween, pickOffer, publicOffer } from "./appOffers.js";
 import { doctorPrescriptions, nextVisitsOf, soonestNextVisit } from "./doctorPrescriptions.js";
 import { appointmentNextVisit } from "../giniflow/visitNextVisit.js";
@@ -194,21 +195,63 @@ function chooseVisit(booked, last, today) {
   return null;
 }
 
+const sumOf = (items) =>
+  Math.round(items.reduce((sum, i) => sum + (i.price_known ? i.price * 100 : 0), 0)) / 100;
+
+// A single test that is also inside a chosen package is charged once, in the
+// package. The line keeps the name it was asked for by, so a test the doctor
+// ordered is still recognised as the doctor's.
+function mergeLines(packed, singles) {
+  const lines = packed.map((line) => ({ ...line }));
+  const rest = singles.filter((single) => {
+    const name = single.test_name.toLowerCase();
+    const covered = lines.find(
+      (line) =>
+        line.test_name.toLowerCase() === name ||
+        (single.service_item_id && line.service_item_id === single.service_item_id),
+    );
+    if (covered) covered.test_name = single.test_name;
+    return !covered;
+  });
+  return [...lines, ...rest];
+}
+
+// Packages staff keep out of app offers (labPackages.js) never earn a discount:
+// offers are worked out only on what is left of the bill.
 export async function quoteTests(
-  { patientId, appointmentId = null, tests, visitDate = null, fallback, offerId = null },
+  {
+    patientId,
+    appointmentId = null,
+    tests,
+    packageIds = [],
+    keepPackages = [],
+    visitDate = null,
+    fallback,
+    offerId = null,
+  },
   db = pool,
 ) {
   const today = indiaToday();
   const category = await patientCategory(patientId, appointmentId, db);
-  const items = await priceTests(tests, category, { fallback }, db);
-  const subtotal = items.reduce((sum, i) => sum + (i.price_known ? i.price : 0), 0);
+  const packed = await packageLines({ packageIds, keep: keepPackages, category }, db);
+  const singles = await priceTests([...tests, ...packed.looseTests], category, { fallback }, db);
+  const items = mergeLines(packed.items, singles);
+  const subtotal = sumOf(items);
+  const offerItems = items.filter((i) => !i.package_id || i.package_offers);
+  const offerSubtotal = sumOf(offerItems);
   const daysBefore = daysBetween(today, visitDate);
   const offers = await activeOffers(db, today);
-  const ctx = { daysBefore, schemeCode: category, subtotal };
+  const ctx = {
+    daysBefore,
+    schemeCode: category,
+    subtotal: offerSubtotal,
+    packagesOnly: items.length > 0 && offerItems.length === 0,
+  };
   const { offer, discount, auto } = pickOffer(offers, ctx, offerId);
   return {
     items,
     subtotal,
+    offer_subtotal: offerSubtotal,
     offer: publicOffer(offer),
     offer_auto_applied: auto,
     coupons: couponsFor(offers, ctx),
@@ -391,9 +434,15 @@ const duplicateError = (existing) =>
 
 async function addToRequest(patientId, existing, input, db) {
   checkCollectionDate(input.preferred_collection_date);
-  const asked = (existing.items ?? []).map((i) => ({
+  const askedTest = (i) => ({
     test_name: i.test_name,
     service_item_id: i.service_item_id ?? null,
+  });
+  const asked = (existing.items ?? []).filter((i) => !i.package_id).map(askedTest);
+  const packaged = (existing.items ?? []).filter((i) => i.package_id);
+  const keepPackages = [...new Set(packaged.map((i) => i.package_id))].map((id) => ({
+    id,
+    tests: packaged.filter((i) => i.package_id === id).map(askedTest),
   }));
   const tests = [...asked, ...input.tests];
   const doctorTests = new Set(
@@ -404,6 +453,8 @@ async function addToRequest(patientId, existing, input, db) {
       patientId,
       appointmentId: existing.appointment_id,
       tests,
+      packageIds: input.package_ids,
+      keepPackages,
       visitDate: existing.visit_day,
       offerId: input.offer_id ?? existing.offer_id ?? null,
     },
@@ -470,7 +521,14 @@ export async function placeLabOrder(patientId, input, db = pool) {
     checkCollectionDate(input.preferred_collection_date, { visitDate });
   if (home) await assertAppHomeRoom({ date: input.preferred_collection_date, patientId }, db);
   const quote = await quoteTests(
-    { patientId, appointmentId, tests: input.tests, visitDate, offerId: input.offer_id ?? null },
+    {
+      patientId,
+      appointmentId,
+      tests: input.tests,
+      packageIds: input.package_ids,
+      visitDate,
+      offerId: input.offer_id ?? null,
+    },
     db,
   );
   if (!quote.items.length) throw httpError(400, "Choose at least one test");

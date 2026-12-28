@@ -1382,52 +1382,184 @@ body > [role="dialog"][aria-modal="true"] .bc-field__in:focus {
 body > [role="dialog"][aria-modal="true"] .bc-refund {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: 60vh;
-  overflow-y: auto;
+  gap: 16px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__patient {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748b;
 }
 body > [role="dialog"][aria-modal="true"] .bc-refund__set {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 body > [role="dialog"][aria-modal="true"] .bc-refund__set legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__mode {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  border-radius: 7px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    color 150ms;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__mode input {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  margin-bottom: 4px;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
-body > [role="dialog"][aria-modal="true"] .bc-refund__choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: #0f172a;
+body > [role="dialog"][aria-modal="true"] .bc-refund__mode:has(input:checked) {
+  background: #fff;
+  color: var(--gini-d);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.14);
 }
-body > [role="dialog"][aria-modal="true"] .bc-refund__lines {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+body > [role="dialog"][aria-modal="true"] .bc-refund__mode:has(input:focus-visible),
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice:has(input:focus-visible) {
+  outline: 2px solid var(--gini);
+  outline-offset: -2px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__lines,
+body > [role="dialog"][aria-modal="true"] .bc-refund__parts {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-body > [role="dialog"][aria-modal="true"] .bc-refund__parts {
+body > [role="dialog"][aria-modal="true"] .bc-refund__lines {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__lines > .bc-refund__line + .bc-refund__line {
+  border-top: 1px solid #e2e8f0;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 6px 0 0;
-  padding: 0 0 0 24px;
-  list-style: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: #0f172a;
+  cursor: pointer;
+  transition: background 150ms;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice:hover {
+  background: #f8fafc;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice.is-on {
+  background: var(--gini-l);
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice.is-blocked {
+  background: #f8fafc;
+  color: #64748b;
+  cursor: not-allowed;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--gini);
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__amount {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__parts {
+  padding-left: 28px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__parts .bc-refund__amount {
+  font-size: 12px;
+  font-weight: 400;
+  color: #64748b;
 }
 body > [role="dialog"][aria-modal="true"] .bc-refund__qty {
-  margin: 4px 0 0 24px;
+  padding: 4px 12px 12px 40px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__fields > * {
+  min-width: 0;
 }
 body > [role="dialog"][aria-modal="true"] .bc-refund__preview {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #f1f5f9;
+  padding: 12px 16px;
+  border: 1px solid var(--gini-b);
+  border-radius: 10px;
+  background: var(--gini-l);
+  color: #334155;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__preview--idle {
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__preview p {
+  margin: 4px 0 0;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__preview .bc-refund__warn {
+  color: #92400e;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+body > [role="dialog"][aria-modal="true"] .bc-refund__total strong {
+  font-size: 20px;
   color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  body > [role="dialog"][aria-modal="true"] .bc-refund__fields {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body > [role="dialog"][aria-modal="true"] .bc-refund__mode,
+  body > [role="dialog"][aria-modal="true"] .bc-refund__choice {
+    transition: none;
+  }
 }
 body > [role="dialog"][aria-modal="true"] .bc-head__meta,
 body > [role="dialog"][aria-modal="true"] .bc-hint {

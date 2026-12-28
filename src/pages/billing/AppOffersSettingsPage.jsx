@@ -3,6 +3,7 @@ import AutomaticNotificationsCard from "../../components/appNotifications/Automa
 import CategoriesCard from "../../components/appNotifications/CategoriesCard";
 import MessageHistoryCard from "../../components/appNotifications/MessageHistoryCard";
 import SendMessageCard from "../../components/appNotifications/SendMessageCard";
+import AppLabPackagesCard from "../../components/billing/AppLabPackagesCard";
 import AppOffersCard from "../../components/billing/AppOffersCard";
 import AppServiceOptionsCard, {
   APP_SERVICES,
@@ -24,11 +25,14 @@ export const APP_SETTINGS_GROUPS = [
   },
   {
     title: "Booking services",
-    sections: Object.values(APP_SERVICES).map((service) => ({
-      key: service.id,
-      label: service.label,
-      render: () => <AppServiceOptionsCard serviceId={service.id} />,
-    })),
+    sections: [
+      { key: "lab-packages", label: "Test packages", render: () => <AppLabPackagesCard /> },
+      ...Object.values(APP_SERVICES).map((service) => ({
+        key: service.id,
+        label: service.label,
+        render: () => <AppServiceOptionsCard serviceId={service.id} />,
+      })),
+    ],
   },
   {
     title: "Notifications",

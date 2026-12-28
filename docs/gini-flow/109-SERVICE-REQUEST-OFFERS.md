@@ -50,19 +50,24 @@ app shows in its notification centre (`patient_notifications`) and sends the pho
 feature can call it with a `kind`, `title`, `message` and `data`. The offer's row is marked read when
 the offer is replaced, accepted, declined or cancelled.
 
-Android phones use Firebase directly. iPhones use Expo push, because Firebase cannot send to the
-token an iPhone gives without adding the Firebase SDK to the app.
+Every phone uses Expo push, Android and iPhone alike. Android phones on an older app version still have
+a Firebase token; `firebaseMessaging.js` serves those only when `FIREBASE_SERVICE_ACCOUNT` is set, and
+can be removed once no such tokens are left in `patient_push_tokens`.
 
-### Turning Firebase on
+Tapping a notification opens its page: a lab report opens that report (`documentId`), a prescription
+opens that day's prescription (`prescriptionDay`), and a staff message opens the page chosen under
+"Opens page" (`page`, from `APP_PAGES` in `shared/patientNotifications.js`).
 
-1. In the Firebase console, add an Android app with the package `com.gini.myhealthgenie`.
-2. Download `google-services.json`. Put it in the root of `myhealthgenie`, or upload it to EAS as a
-   file variable named `GOOGLE_SERVICES_JSON`. `app.config.js` picks up either one.
-3. Under Project settings → Service accounts, generate a private key. Set its JSON, plain or base64, as
-   `FIREBASE_SERVICE_ACCOUNT` on the API server. Never commit it.
-4. Build and release a new app version. An over-the-air update is not enough.
+### Turning Expo push on
 
-Until then the notification centre works and no Android push is sent.
+The server needs no key. Expo holds them, and they are set once with `eas credentials` in `myhealthgenie`:
+
+1. Android: in the Firebase console, add an Android app with the package `com.gini.myhealthgenie`,
+   generate a service account key and upload it as the FCM V1 key. Never commit it.
+2. Android: upload `google-services.json` to EAS as a file variable named `GOOGLE_SERVICES_JSON`, or
+   put it in the root of `myhealthgenie`. `app.config.js` picks up either one.
+3. iPhone: let EAS create the Apple push key.
+4. Build and release a new app version if the current one was built without `google-services.json`.
 
 ## Going live
 

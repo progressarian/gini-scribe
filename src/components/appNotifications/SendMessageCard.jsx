@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, CalendarClock, Send } from "lucide-react";
-import { CAMPAIGN_CATEGORIES, categoryLabel } from "../../../shared/patientNotifications.js";
+import {
+  APP_PAGES,
+  CAMPAIGN_CATEGORIES,
+  appPageLabel,
+  categoryLabel,
+  defaultPage,
+} from "../../../shared/patientNotifications.js";
 import useDebounced from "../../hooks/useDebounced";
 import {
   useAudienceOptions,
@@ -29,7 +35,17 @@ import {
 import { patientCount, whenText } from "./text";
 import TextArea from "../ui/TextArea.jsx";
 
-const BLANK = { category: "general", title: "", message: "", timing: "now", date: "", time: "" };
+const BLANK = {
+  category: "general",
+  page: "",
+  title: "",
+  message: "",
+  timing: "now",
+  date: "",
+  time: "",
+};
+// Follows the category until staff pick a page themselves.
+const pageOf = (form) => form.page || defaultPage(form.category);
 const TIMINGS = [
   { value: "now", label: "Send now", description: "Goes out within a few seconds" },
   { value: "later", label: "Send later", description: "Pick a day and time. You can cancel it" },
@@ -93,6 +109,7 @@ export default function SendMessageCard() {
         category: form.category,
         title: form.title.trim(),
         message: form.message.trim(),
+        open_page: pageOf(form),
         filters: filtersOf(audience),
         scheduled_at: at,
       });
@@ -127,6 +144,13 @@ export default function SendMessageCard() {
               value={form.category}
               options={CAMPAIGN_CATEGORIES.map(({ value, label }) => ({ value, label }))}
               onChange={(category) => change({ category })}
+            />
+          </FormField>
+          <FormField label="Opens page" hint="The page the app shows when the patient taps it.">
+            <Dropdown
+              value={pageOf(form)}
+              options={APP_PAGES}
+              onChange={(page) => change({ page })}
             />
           </FormField>
           <FormField label="Title" required className="appn-wide">
@@ -281,6 +305,8 @@ export default function SendMessageCard() {
               <br />
               {form.message}
             </dd>
+            <dt>Opens</dt>
+            <dd>{appPageLabel(pageOf(form))}</dd>
             <dt>Who</dt>
             <dd>
               {audienceText(filtersOf(audience), options)}

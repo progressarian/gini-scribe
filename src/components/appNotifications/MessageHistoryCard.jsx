@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { categoryLabel } from "../../../shared/patientNotifications.js";
+import { appPageLabel, categoryLabel } from "../../../shared/patientNotifications.js";
 import {
   isInProgress,
   useAudienceOptions,
@@ -76,7 +76,10 @@ export default function MessageHistoryCard() {
                   <td data-label="Message" className="appn-text">
                     <strong>{c.title}</strong>
                     <div className="flow-muted">{c.message}</div>
-                    <div className="flow-muted">{categoryLabel(c.category)}</div>
+                    <div className="flow-muted">
+                      {categoryLabel(c.category)}
+                      {c.open_page ? ` · Opens ${appPageLabel(c.open_page)}` : ""}
+                    </div>
                   </td>
                   <td data-label="Who" className="appn-text">
                     {audienceText(c.filters, options)}

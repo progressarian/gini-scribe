@@ -65,13 +65,16 @@ export async function settleNotifications(kind, requestId, db = pool) {
     .catch((e) => console.warn("[notifications] could not settle:", e.message));
 }
 
+// Null means this patient was already told (a unique index on the table, such
+// as one prescription notice per day), so the caller must not alert the phone.
 async function save(patientId, { kind, category, title, message, data }, db) {
   const { rows } = await db.query(
     `INSERT INTO patient_notifications (patient_id, kind, category, title, message, data)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text AS id`,
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT DO NOTHING RETURNING id::text AS id`,
     [patientId, kind, category, title, message, data],
   );
-  return rows[0].id;
+  return rows[0] ?? null;
 }
 
 const orAllowed = (check) =>
@@ -104,10 +107,12 @@ export async function notifyPatient(
 ) {
   if (!(await orAllowed(categoryEnabled(category, db))))
     return { id: null, sent: 0, skipped: true, reason: "category-off" };
-  const id = await save(patientId, { kind, category, title, message, data }, db).catch((e) => {
+  const saved = await save(patientId, { kind, category, title, message, data }, db).catch((e) => {
     console.warn("[notifications] could not save:", e.message);
-    return null;
+    return { id: null };
   });
+  if (!saved) return { id: null, sent: 0, skipped: true, reason: "already-told" };
+  const { id } = saved;
   if (id) void signalPatients([patientId]);
   const result = await pushToPatient(
     patientId,

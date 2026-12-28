@@ -152,7 +152,7 @@ function Checks({ legend, hint, options, chosen, onToggle }) {
   );
 }
 
-function ChosenItems({ items, onRemove }) {
+export function ChosenItems({ items, onRemove }) {
   if (!items.length) return <p className="fset__hint">No items chosen.</p>;
   return (
     <ul className="disc-chips" aria-label="Chosen items">

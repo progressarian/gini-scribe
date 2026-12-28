@@ -34,6 +34,9 @@ export default function LabRequestBill({ req, tag, quoted = false, children }) {
               <td>
                 {item.test_name}
                 {item.ordered_by_doctor ? <span className="lrb__dr">Dr ordered</span> : null}
+                {item.package_name ? (
+                  <span className="lrb__package">Package: {item.package_name}</span>
+                ) : null}
               </td>
               <td className={`lrb__num ${item.price_known ? "" : "lrb__muted"}`}>
                 {item.price_known ? rupees(item.price) : "Price at desk"}

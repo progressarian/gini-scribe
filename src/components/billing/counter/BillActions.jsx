@@ -309,6 +309,7 @@ export default function BillActions({
       {refunding && (
         <RefundDialog
           bill={bill}
+          patientName={patientName}
           onClose={() => setRefunding(false)}
           onSent={() => {
             setRefunding(false);

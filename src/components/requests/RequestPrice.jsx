@@ -61,7 +61,10 @@ export function LabPriceLines({ items }) {
     <ul className="dcr-lines">
       {items.map((item, i) => (
         <li key={`${item.test_name}-${i}`}>
-          <span>{item.test_name}</span>
+          <span>
+            {item.test_name}
+            {item.package_name ? ` (${item.package_name})` : ""}
+          </span>
           <span>{item.price_known ? rupees(item.price) : "On request"}</span>
         </li>
       ))}

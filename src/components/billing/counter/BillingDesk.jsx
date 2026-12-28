@@ -585,7 +585,11 @@ export default function BillingDesk({
                           onSettled={openVisitDraft}
                         />
                       )}
-                      <PreviousBills bills={earlier} onOpen={openEarlier} />
+                      <PreviousBills
+                        bills={earlier}
+                        patientName={shownPatient?.name}
+                        onOpen={openEarlier}
+                      />
                       {allFinal && (
                         <AllBillsFinal bills={finalBills} onAddItems={() => setAddingTo(bill.id)} />
                       )}
@@ -678,7 +682,11 @@ export default function BillingDesk({
                               !["dispensed", "exited"].includes(selected.status)
                             }
                           />
-                          <BillRefunds bill={bill} onRefunded={refreshBill} />
+                          <BillRefunds
+                            bill={bill}
+                            patientName={shownPatient?.name}
+                            onRefunded={refreshBill}
+                          />
                         </>
                       )}
                       <PharmacyCreditNotes patientId={bill.patient_id} />

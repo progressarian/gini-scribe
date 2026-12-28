@@ -104,7 +104,10 @@ export function daysBetween(fromIso, toIso) {
   return Math.round((utcDay(toIso) - utcDay(fromIso)) / 86400000);
 }
 
-export function offerEligible(offer, { daysBefore, schemeCode }) {
+// packagesOnly: everything in the booking is a package staff keep out of offers
+// (see labPackages.js), so no offer can be used on it.
+export function offerEligible(offer, { daysBefore, schemeCode, packagesOnly = false }) {
+  if (packagesOnly) return false;
   if (offer.scheme_codes?.length && !offer.scheme_codes.includes(schemeCode ?? "general")) {
     return false;
   }
@@ -121,12 +124,12 @@ export function offerDiscount(offer, subtotal) {
   return Math.round(Math.min(raw, subtotal));
 }
 
-export function bestOffer(offers, { daysBefore, schemeCode, subtotal }) {
+export function bestOffer(offers, ctx) {
   let best = null;
   let bestAmount = 0;
   for (const offer of offers) {
-    if (!offerEligible(offer, { daysBefore, schemeCode })) continue;
-    const amount = offerDiscount(offer, subtotal);
+    if (!offerEligible(offer, ctx)) continue;
+    const amount = offerDiscount(offer, ctx.subtotal);
     if (amount > bestAmount || (amount === bestAmount && best && offer.priority > best.priority)) {
       best = offer;
       bestAmount = amount;
@@ -153,7 +156,8 @@ export const publicOffer = (o) =>
 
 // Why a coupon does not apply to this booking, in words a patient reads in
 // the coupon list; null when it applies.
-export function ineligibleReason(offer, { daysBefore, schemeCode }) {
+export function ineligibleReason(offer, { daysBefore, schemeCode, packagesOnly = false }) {
+  if (packagesOnly) return "Offers can't be used on this package";
   if (offer.scheme_codes?.length && !offer.scheme_codes.includes(schemeCode ?? "general")) {
     return "Not available for your patient category";
   }
@@ -174,14 +178,14 @@ export function ineligibleReason(offer, { daysBefore, schemeCode }) {
 
 // Every live coupon with whether it applies to this booking and what it
 // would save, so the app can show the full list and let the patient switch.
-export function couponsFor(offers, { daysBefore, schemeCode, subtotal }) {
+export function couponsFor(offers, ctx) {
   return offers.map((offer) => {
-    const reason = ineligibleReason(offer, { daysBefore, schemeCode });
+    const reason = ineligibleReason(offer, ctx);
     return {
       ...publicOffer(offer),
       eligible: !reason,
       reason,
-      discount: reason ? 0 : offerDiscount(offer, subtotal),
+      discount: reason ? 0 : offerDiscount(offer, ctx.subtotal),
     };
   });
 }

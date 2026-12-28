@@ -19,6 +19,7 @@ async function pruneToken(token) {
 // firebaseMessaging.js, needs FIREBASE_SERVICE_ACCOUNT) and Expo push tokens from the
 // myhealthgenie app (sent via Expo's push API, which holds the FCM/APNs creds
 // on EAS — no server secret needed). The column keeps its fcm_token name.
+const EXPO_TIMEOUT_MS = 5000;
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const isExpoToken = (t) => /^Expo(nent)?PushToken\[.+\]$/.test(t);
 
@@ -38,6 +39,7 @@ async function sendViaExpo(tokens, { title, body, data }) {
         channelId: "care-team",
       })),
     ),
+    signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
   });
   if (!resp.ok) {
     console.warn("[pushNotifier] expo push failed:", resp.status);

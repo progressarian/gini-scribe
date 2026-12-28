@@ -38,7 +38,13 @@ export default function PatientBillsView({ patientId, pastDay, onOpenBill }) {
       {data && !listedInvoices(bills).length ? (
         <div className="bc-empty">No bills have been made for this patient yet.</div>
       ) : (
-        <PreviousBills bills={bills} title="All bills" openDrafts onOpen={openBill} />
+        <PreviousBills
+          bills={bills}
+          patientName={patient?.name}
+          title="All bills"
+          openDrafts
+          onOpen={openBill}
+        />
       )}
       <DepositPanel
         key={`deposit-${patientId}`}

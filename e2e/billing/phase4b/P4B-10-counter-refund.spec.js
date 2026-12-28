@@ -115,6 +115,8 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
       .check();
     const quantity = dialog(page).getByLabel("Quantity (up to 2)");
     await expect(quantity).toHaveValue("2");
+    expect(await dialog(page).getByText("Refund total").count()).toBe(0);
+    await expect(dialog(page).getByLabel("What the patient gets back")).toContainText("₹1,000");
     await quantity.fill("3");
     await expect(dialog(page)).toContainText("A quantity is more than is left to refund.");
     await quantity.fill("1");

@@ -84,7 +84,7 @@ Background jobs (`server/services/cron/background.js`) run inside the API proces
 | Speech-to-text | Deepgram (streaming), OpenAI Whisper (batch)                               |
 | AI             | Anthropic Claude — extraction, vision OCR, Rx review, summaries, SQL agent |
 | Scraping / PDF | Puppeteer (HealthRay report rendering), pdfkit, pdfjs-dist                 |
-| Messaging      | MSG91 (WhatsApp), Firebase (push)                                          |
+| Messaging      | MSG91 (WhatsApp), Expo (app push)                                           |
 | Deployment     | Railway (Docker)                                                           |
 
 No TypeScript, no test runner, no linter. Prettier is the only formatter.
@@ -209,7 +209,7 @@ Stock is a batch ledger: `pharmacy_stock` is a cache of the append-only `pharmac
 
 **Supabase Storage** — lab PDFs, document images, and audio, served as signed URLs.
 
-**MSG91 / Firebase** — WhatsApp templates and push notifications (see `docs/MSG91_SETUP.md`).
+**MSG91 / Expo push** — WhatsApp templates and push notifications (see `docs/MSG91_SETUP.md`).
 
 ---
 

@@ -239,7 +239,7 @@ test.describe.serial("G176 staff messages to app patients", () => {
     expect(preview.body).toMatchObject({ matched: 4, alerts: 1, category_enabled: true });
     expect(preview.body.names).toHaveLength(4);
 
-    const input = message(filters);
+    const input = message(filters, { open_page: "labTests" });
     const first = await call("admin", "post", "campaigns", input);
     const again = await call("admin", "post", "campaigns", input);
     expect(again.body.id).toBe(first.body.id);
@@ -249,8 +249,12 @@ test.describe.serial("G176 staff messages to app patients", () => {
     expect(pushes[0]).toMatchObject({
       title: input.title,
       body: input.message,
-      data: { type: "campaign", category: "general", patientId: yes.id },
+      data: { type: "campaign", category: "general", patientId: yes.id, page: "labTests" },
     });
+    const app = await patientApi(yes);
+    const inbox = await (await app.get(`/api/patient/app/notifications/${yes.id}`)).json();
+    await app.dispose();
+    expect(inbox.items[0].data).toEqual({ page: "labTests" });
     expect(await runSending()).toHaveLength(0);
     expect(await results(first.body.id)).toEqual({
       [yes.id]: "sent",
@@ -266,6 +270,7 @@ test.describe.serial("G176 staff messages to app patients", () => {
       recipient_count: 4,
       alert_count: 1,
       read_count: 0,
+      open_page: "labTests",
     });
   });
 
@@ -328,6 +333,7 @@ test.describe.serial("G176 staff messages to app patients", () => {
     expect(await status(message({ unknown: 1 }))).toBe(400);
     expect(await status(message({}, { category: "lab_report" }))).toBe(400);
     expect(await status(message({}, { title: " " }))).toBe(400);
+    expect(await status(message({}, { open_page: "https://example.com" }))).toBe(400);
     expect(await status(message({}, { scheduled_at: "2020-01-01T10:00:00+05:30" }))).toBe(400);
     for (const role of ["reception_admin", "reception"])
       for (const path of ["categories", "campaigns", "automatic", "options", "patients?q=a"])
@@ -344,7 +350,13 @@ test.describe.serial("G176 staff messages to app patients", () => {
       page.getByRole("heading", { name: "Send a message" }),
     );
     const main = page.getByRole("region", { name: "Send a message" });
+    const opens = main.getByRole("button", { name: /^Opens page/ });
+    await expect(opens).toContainText("Notifications");
+    await pickOption(main, "Category", "Offers");
+    await expect(opens).toContainText("Book care");
+    await pickOption(main, "Opens page", "Book lab tests");
     await pickOption(main, "Category", "Holidays and timings");
+    await expect(opens).toContainText("Book lab tests");
     await main.getByRole("textbox", { name: /^Title/ }).fill(`Holi ${tag}`);
     await main.getByRole("textbox", { name: /^Message/ }).fill("We are closed on Friday.");
     await main.getByRole("radio", { name: "Chosen patients" }).check();
@@ -353,10 +365,13 @@ test.describe.serial("G176 staff messages to app patients", () => {
     await expect(main.getByText("1 patient matches")).toBeVisible();
     await page.screenshot({ path: "e2e/.artifacts/g176-send.png", fullPage: true });
     await main.getByRole("button", { name: "Review and send" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Book lab tests");
+    await page.screenshot({ path: "e2e/.artifacts/g176-review.png" });
     await page.getByRole("dialog").getByRole("button", { name: "Send to 1 patient" }).click();
     await expect(page).toHaveURL(/notify-history$/);
     const row = page.getByRole("row").filter({ hasText: `Holi ${tag}` });
     await expect(row).toContainText("Waiting");
+    await expect(row).toContainText("Opens Book lab tests");
     expect(await runSending()).toHaveLength(1);
     await expect(row).toContainText("Sent", { timeout: 15_000 });
     await page.screenshot({ path: "e2e/.artifacts/g176-history.png", fullPage: true });

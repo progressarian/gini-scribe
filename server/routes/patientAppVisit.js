@@ -23,6 +23,7 @@ import { signalChannel } from "../services/patientApp/notificationSignal.js";
 import { NOTIFICATION_CATEGORY_VALUES } from "../../shared/patientNotifications.js";
 import { settleOfferNotice } from "../services/patientApp/offerNotice.js";
 import { homeCollectionFullDays } from "../services/giniflow/homeCollectionLoad.js";
+import { packagesForCategory } from "../services/patientApp/labPackages.js";
 import { patientCategory, searchLabCatalog } from "../services/patientApp/labPricing.js";
 import { labStatusFor } from "../services/patientApp/labStatus.js";
 import { trackForPatientToday } from "../services/giniflow/journey.js";
@@ -414,18 +415,29 @@ router.get("/patient/app/lab-catalog/:patientId", async (req, res) => {
   }
 });
 
+router.get("/patient/app/lab-packages/:patientId", async (req, res) => {
+  try {
+    const id = await authorizeAppPatient(req, res, req.params.patientId);
+    if (!id) return;
+    res.json({ items: await packagesForCategory(await patientCategory(id)) });
+  } catch (e) {
+    sendError(res, e, "Patient lab packages");
+  }
+});
+
 router.post("/patient/app/lab-quote", validate(appLabQuoteSchema), async (req, res) => {
   try {
     const id = await authorizeAppPatient(req, res, req.body.patientId);
     if (!id) return;
     const next = req.body.appointmentId ? await nextVisitFor(id) : null;
     const visitDate =
-      next?.appointment?.id === req.body.appointmentId ? next.appointment.date : null;
+      next?.appointment?.id === req.body.appointmentId ? (next?.appointment?.date ?? null) : null;
     res.json(
       await quoteTests({
         patientId: id,
         appointmentId: visitDate ? req.body.appointmentId : null,
         tests: req.body.tests,
+        packageIds: req.body.packageIds,
         visitDate,
         offerId: req.body.offerId ?? null,
       }),

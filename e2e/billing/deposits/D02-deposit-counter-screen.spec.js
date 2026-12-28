@@ -87,18 +87,14 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     expect((await deposits.getDeposit(ids.draft.patient_id, db)).balance).toBe(20000);
   });
 
-  test("3. a refund request defaults to keeping the money as the patient's deposit", async ({
-    page,
-  }) => {
+  test("3. a refund request can keep the money as the patient's deposit", async ({ page }) => {
     const { bill } = await finalBill(ids, "UiKeep", [{ item: ids.brace }], { pay: inCash });
     await loginAs(page, "reception");
     await gotoReady(page, `${RECEPTION}?tab=bill&visit=${bill.visit_id}&bill=${bill.id}`, () =>
       actions(page),
     );
     await actions(page).getByRole("button", { name: "Refund…" }).click();
-    await expect(dialog(page).getByLabel("Refund by")).toHaveText(
-      "Keep as deposit for the patient",
-    );
+    await chooseOption(dialog(page).getByLabel("Refund by"), "Keep as deposit for the patient");
     await expect(dialog(page).getByLabel("What the patient gets back")).toContainText(
       "₹800 is kept as deposit for this patient",
     );

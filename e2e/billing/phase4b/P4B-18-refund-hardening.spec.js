@@ -422,7 +422,7 @@ test.describe.serial("P4B-18 refund hardening", () => {
     await expect(dialog.getByRole("checkbox", { name: /Ankle brace/ })).not.toBeChecked();
     await expect(dialog.getByRole("button", { name: /^Reason/ })).toContainText("Patient declined");
     await expect(dialog.getByLabel("What the patient gets back")).toContainText(
-      "₹250 is kept as deposit for this patient",
+      "Patient gets back ₹250 — ₹250 by cash",
     );
     await chooseOption(dialog.getByLabel("Refund by"), "As paid");
     await expect(dialog.getByLabel("What the patient gets back")).toContainText(

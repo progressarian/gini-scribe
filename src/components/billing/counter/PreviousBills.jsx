@@ -54,6 +54,7 @@ export const listedInvoices = (bills) =>
 
 export default function PreviousBills({
   bills,
+  patientName,
   onOpen,
   title = "Earlier bills on this visit",
   openDrafts = false,
@@ -162,6 +163,7 @@ export default function PreviousBills({
       {refunding && (
         <RefundDialog
           bill={refunding}
+          patientName={patientName}
           onClose={() => setRefunding(null)}
           onSent={() => setRefunding(null)}
         />

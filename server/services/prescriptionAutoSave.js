@@ -24,6 +24,7 @@ import { appointmentOrderedTests } from "./giniflow/visitOrderedTests.js";
 import { consultKey } from "./giniflow/consultScope.js";
 import { appointmentNextVisit, withSmbg } from "./giniflow/visitNextVisit.js";
 import { workupForPrint } from "./visit/newPatientWorkup.js";
+import { notifyPrescription } from "./patientApp/prescriptionNotice.js";
 import { refreshScribeCaseSheet } from "./caseSheet/scribeCaseSheet.js";
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
@@ -344,6 +345,14 @@ export async function savePrescriptionForVisit(pid, payload, opts = {}) {
       .catch((e) =>
         console.warn("[prescriptionAutoSave] consultation status update skipped:", e.message),
       );
+  }
+
+  if (!uploadError) {
+    void notifyPrescription({
+      patientId: pid,
+      day: docRow.doc_date,
+      edited: Boolean(editedVisitDate),
+    });
   }
 
   if (syncDocumentsToGenie) {

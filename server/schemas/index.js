@@ -68,6 +68,7 @@ import {
   REASON_MIN,
 } from "../../shared/careFollowups.js";
 import {
+  APP_PAGE_VALUES,
   CAMPAIGN_CATEGORIES,
   NOTIFICATION_CATEGORY_VALUES,
 } from "../../shared/patientNotifications.js";
@@ -2585,12 +2586,19 @@ const appLabTest = z.strictObject({
   service_item_id: z.number().int().positive().nullish(),
 });
 
-export const appLabQuoteSchema = z.strictObject({
-  patientId: z.number().int().positive(),
-  appointmentId: z.number().int().positive().nullish(),
-  tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
-  offerId: z.number().int().positive().nullish(),
-});
+const appLabTests = z.array(appLabTest).max(30).default([]);
+const appLabPackageIds = z.array(z.number().int().positive()).max(10).default([]);
+const NEEDS_TESTS = { message: "Choose at least one test", path: ["tests"] };
+
+export const appLabQuoteSchema = z
+  .strictObject({
+    patientId: z.number().int().positive(),
+    appointmentId: z.number().int().positive().nullish(),
+    tests: appLabTests,
+    packageIds: appLabPackageIds,
+    offerId: z.number().int().positive().nullish(),
+  })
+  .refine((v) => v.tests.length + v.packageIds.length > 0, NEEDS_TESTS);
 
 const addressPart = z.string().trim().max(200).nullish();
 
@@ -2598,7 +2606,8 @@ export const appLabOrderSchema = z
   .strictObject({
     patientId: z.number().int().positive(),
     appointment_id: z.number().int().positive().nullish(),
-    tests: z.array(appLabTest).min(1, "Choose at least one test").max(30),
+    tests: appLabTests,
+    package_ids: appLabPackageIds,
     collection_type: z.enum(["home", "hospital"]),
     offer_id: z.number().int().positive().nullish(),
     address_house: addressPart,
@@ -2615,6 +2624,7 @@ export const appLabOrderSchema = z
       .nullish(),
     on_duplicate: z.enum(["update", "new"]).nullish(),
   })
+  .refine((v) => v.tests.length + v.package_ids.length > 0, NEEDS_TESTS)
   .refine(
     (v) =>
       v.collection_type !== "home" ||
@@ -2727,6 +2737,7 @@ export const notificationCampaignSchema = z.strictObject({
   category: campaignCategory,
   title: z.string().trim().min(1, "Write a title").max(80),
   message: z.string().trim().min(1, "Write the message").max(500),
+  open_page: z.enum(APP_PAGE_VALUES).nullish(),
   filters: audienceFiltersSchema,
   scheduled_at: z.iso.datetime({ offset: true }).nullish(),
 });
@@ -2798,6 +2809,27 @@ export const appOfferCreateSchema = z.strictObject({
   is_active: appOfferFields.is_active.default(false),
 });
 export const appOfferUpdateSchema = z.strictObject(appOfferFields).partial();
+
+const appLabPackageFields = {
+  name: z.string().trim().min(1, "Give the package a name").max(120),
+  description: z.string().trim().max(300).nullish(),
+  price: z.number().positive("Price must be more than 0").max(1000000),
+  allow_offers: z.boolean(),
+  sort_order: z.number().int().min(0).max(10000),
+  is_active: z.boolean(),
+  test_ids: z
+    .array(z.number().int().positive())
+    .min(2, "Choose at least 2 tests for the package")
+    .max(60),
+};
+
+export const appLabPackageCreateSchema = z.strictObject({
+  ...appLabPackageFields,
+  allow_offers: appLabPackageFields.allow_offers.default(false),
+  sort_order: appLabPackageFields.sort_order.optional(),
+  is_active: appLabPackageFields.is_active.default(false),
+});
+export const appLabPackageUpdateSchema = z.strictObject(appLabPackageFields).partial();
 
 // Kept in step with OPTION_SERVICES in services/patientApp/serviceOptions.js.
 const APP_OPTION_SERVICES = ["xray", "mri", "ct", "machine", "physio", "homecare", "doctor"];

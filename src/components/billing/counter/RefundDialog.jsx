@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Undo2 } from "lucide-react";
 import LoadingRows from "../../giniflow/LoadingRows.jsx";
 import ConfirmModal from "../../ui/ConfirmModal";
 import {
@@ -12,6 +13,8 @@ import { errorOf, fromPaise, moneyTyped } from "../format";
 import { PAYMENT_MODE_LABEL, refundLegsText } from "./lineText";
 import { CounterSelectField } from "./CounterSelect";
 import TextArea from "../../ui/TextArea.jsx";
+
+const DEFAULT_REFUND_MODE = "cash";
 
 export const REFUND_BY = [
   { value: DEPOSIT_MODE, label: "Keep as deposit for the patient" },
@@ -33,35 +36,45 @@ function usePreviewBody(body) {
 
 function PreviewText({ preview, error, loading }) {
   if (error) return <div className="bc-err">{error}</div>;
-  if (!preview) return <div className="bc-hint">{loading ? "Working it out…" : ""}</div>;
+  if (!preview) {
+    return (
+      <div className="bc-refund__preview bc-refund__preview--idle" role="status">
+        {loading ? "Working it out…" : "Choose what to refund to see the amount."}
+      </div>
+    );
+  }
   const { due, against_balance: against, legs } = preview.refund;
   const kept = (legs || [])
     .filter((leg) => leg.mode === DEPOSIT_MODE)
     .reduce((sum, leg) => sum + leg.amount, 0);
   const handed = (legs || []).filter((leg) => leg.mode !== DEPOSIT_MODE);
   return (
-    <div className="bc-refund__preview" aria-label="What the patient gets back">
+    <section className="bc-refund__preview" aria-label="What the patient gets back">
+      <div className="bc-refund__total">
+        <span>Refund total</span>
+        <strong>{fromPaise(due)}</strong>
+      </div>
       {due > 0 && kept > 0 && (
-        <strong>
+        <p>
           {fromPaise(kept)} is kept as deposit for this patient — usable on their next bill, a
-          family member's bill or an IPD admission.
-        </strong>
+          family member&apos;s bill or an IPD admission.
+        </p>
       )}
       {due > 0 && handed.length > 0 && (
-        <strong>
+        <p>
           Patient gets back {fromPaise(due - kept)} — {refundLegsText(handed, fromPaise)}
-        </strong>
+        </p>
       )}
-      {due > 0 ? null : <strong>Nothing is paid back in money.</strong>}
+      {due > 0 ? null : <p>Nothing is paid back in money.</p>}
       {against > 0 && (
-        <div>{fromPaise(against)} reduces the balance still owed on this bill first.</div>
+        <p>{fromPaise(against)} reduces the balance still owed on this bill first.</p>
       )}
       {preview.tests_done.length > 0 && (
-        <div className="bc-hint">
+        <p className="bc-refund__warn">
           {preview.tests_done.join(", ")} already done — the admin must write a reason to approve.
-        </div>
+        </p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -93,31 +106,34 @@ function refundEntries(lines) {
   );
 }
 
+const lineState = (line) => {
+  if (line.left <= 0) return "already credited";
+  if (line.claim_cleared) return "claim paid by the payer";
+  return line.credited_quantity > 0 ? `${line.left} left` : null;
+};
+
+const choiceClass = (on, blocked) =>
+  ["bc-refund__choice", on && "is-on", blocked && "is-blocked"].filter(Boolean).join(" ");
+
 function LineChoice({ line, picked, setPicked, toggle, inPackage = false }) {
   const blocked = blockedLine(line);
   const on = picked[line.line_id] !== undefined;
+  const state = lineState(line);
   return (
     <li className="bc-refund__line">
-      <label className="bc-refund__choice">
+      <label className={choiceClass(on, blocked)}>
         <input
           type="checkbox"
           checked={on}
           disabled={blocked}
           onChange={(e) => toggle(line, e.target.checked)}
         />
-        <span>
+        <span className="bc-refund__name">
           {line.bill_name}
-          <span className="bc-head__meta">
-            {" "}
-            · {inPackage ? "part of the package" : fromPaise(line.patient_payable)}
-            {line.left <= 0
-              ? " · already credited"
-              : line.claim_cleared
-                ? " · claim paid by the payer"
-                : line.credited_quantity > 0
-                  ? ` · ${line.left} left`
-                  : ""}
-          </span>
+          {state && <span className="bc-refund__tag">{state}</span>}
+        </span>
+        <span className="bc-refund__amount">
+          {inPackage ? "part of the package" : fromPaise(line.patient_payable)}
         </span>
       </label>
       {on && line.quantity !== 1 && (
@@ -135,19 +151,63 @@ function LineChoice({ line, picked, setPicked, toggle, inPackage = false }) {
   );
 }
 
+function PackageChoice({ entry, picked, setPicked, toggle }) {
+  const chosen = entry.parts.filter((line) => picked[line.line_id] !== undefined).length;
+  const all = chosen === entry.parts.length;
+  const blocked = entry.parts.every(blockedLine);
+  return (
+    <li className="bc-refund__line">
+      <label className={choiceClass(all, blocked)}>
+        <input
+          type="checkbox"
+          checked={all}
+          ref={(input) => {
+            if (input) input.indeterminate = chosen > 0 && !all;
+          }}
+          disabled={blocked}
+          onChange={(e) =>
+            entry.parts
+              .filter((line) => !blockedLine(line))
+              .forEach((line) => toggle(line, e.target.checked))
+          }
+        />
+        <span className="bc-refund__name">
+          {entry.name}
+          <span className="bc-refund__tag">package</span>
+        </span>
+        <span className="bc-refund__amount">
+          {fromPaise(entry.parts.reduce((sum, line) => sum + line.patient_payable, 0))}
+        </span>
+      </label>
+      <ul className="bc-refund__parts" aria-label={`Tests in ${entry.name}`}>
+        {entry.parts.map((line) => (
+          <LineChoice
+            key={line.line_id}
+            line={line}
+            picked={picked}
+            setPicked={setPicked}
+            toggle={toggle}
+            inPackage
+          />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 const pickedFrom = (prefill) =>
   Object.fromEntries(
     (prefill?.lines || []).map((line) => [line.line_id, quantityText(Number(line.quantity))]),
   );
 
-export default function RefundDialog({ bill, prefill = null, onClose, onSent }) {
+export default function RefundDialog({ bill, patientName, prefill = null, onClose, onSent }) {
   const { data: creditable, isLoading, error: loadError } = useCreditableLines(bill.id);
   const send = useRefundRequest();
   const [whole, setWhole] = useState(!prefill);
   const [picked, setPicked] = useState(() => pickedFrom(prefill));
   const [reason, setReason] = useState(prefill?.reason_code ?? "");
   const [note, setNote] = useState(prefill?.note ?? "");
-  const [mode, setMode] = useState(DEPOSIT_MODE);
+  const [mode, setMode] = useState(DEFAULT_REFUND_MODE);
   const [error, setError] = useState(null);
 
   const lines = creditable?.lines || [];
@@ -172,8 +232,9 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
   const settled = usePreviewBody(body);
   const ready = open.length > 0 && !tooMuch && body && settled === body;
   const preview = useRefundPreview(settled, { enabled: open.length > 0 && !tooMuch && !!settled });
+  const current = Boolean(ready) && !preview.isPlaceholderData;
   const needsNote = reason === NOTE_REQUIRED_REFUND_REASON && !note.trim();
-  const canSend = ready && !!reason && !needsNote && !!preview.data && !preview.isError;
+  const canSend = current && !!reason && !needsNote && !!preview.data && !preview.isError;
 
   const toggle = (line, on) =>
     setPicked((current) => {
@@ -213,93 +274,57 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
         <>
           <fieldset className="bc-refund__set">
             <legend className="bc-field__lbl">What to refund</legend>
-            <label className="bc-refund__choice">
-              <input
-                type="radio"
-                name="refund-what"
-                checked={whole}
-                onChange={() => setWhole(true)}
-              />
-              <span>Whole bill</span>
-            </label>
-            <label className="bc-refund__choice">
-              <input
-                type="radio"
-                name="refund-what"
-                checked={!whole}
-                onChange={() => setWhole(false)}
-              />
-              <span>Chosen lines</span>
-            </label>
+            <div className="bc-refund__modes">
+              <label className="bc-refund__mode">
+                <input
+                  type="radio"
+                  name="refund-what"
+                  checked={whole}
+                  onChange={() => setWhole(true)}
+                />
+                <span>Whole bill</span>
+              </label>
+              <label className="bc-refund__mode">
+                <input
+                  type="radio"
+                  name="refund-what"
+                  checked={!whole}
+                  onChange={() => setWhole(false)}
+                />
+                <span>Chosen lines</span>
+              </label>
+            </div>
           </fieldset>
 
           {!whole && (
             <ul className="bc-refund__lines" aria-label="Lines to refund">
-              {refundEntries(lines).map((entry) =>
-                entry.parts ? (
-                  <li key={entry.key} className="bc-refund__line">
-                    <label className="bc-refund__choice">
-                      <input
-                        type="checkbox"
-                        checked={entry.parts.every((line) => picked[line.line_id] !== undefined)}
-                        ref={(input) => {
-                          if (input)
-                            input.indeterminate =
-                              entry.parts.some((line) => picked[line.line_id] !== undefined) &&
-                              !entry.parts.every((line) => picked[line.line_id] !== undefined);
-                        }}
-                        disabled={entry.parts.every(blockedLine)}
-                        onChange={(e) =>
-                          entry.parts
-                            .filter((line) => !blockedLine(line))
-                            .forEach((line) => toggle(line, e.target.checked))
-                        }
-                      />
-                      <span>
-                        {entry.name}
-                        <span className="bc-head__meta">
-                          {" "}
-                          · {fromPaise(
-                            entry.parts.reduce((sum, l) => sum + l.patient_payable, 0),
-                          )}{" "}
-                          · package
-                        </span>
-                      </span>
-                    </label>
-                    <ul className="bc-refund__parts" aria-label={`Tests in ${entry.name}`}>
-                      {entry.parts.map((line) => (
-                        <LineChoice
-                          key={line.line_id}
-                          line={line}
-                          picked={picked}
-                          setPicked={setPicked}
-                          toggle={toggle}
-                          inPackage
-                        />
-                      ))}
-                    </ul>
-                  </li>
+              {refundEntries(lines).map((entry) => {
+                const shared = { picked, setPicked, toggle };
+                return entry.parts ? (
+                  <PackageChoice key={entry.key} entry={entry} {...shared} />
                 ) : (
-                  <LineChoice
-                    key={entry.key}
-                    line={entry.line}
-                    picked={picked}
-                    setPicked={setPicked}
-                    toggle={toggle}
-                  />
-                ),
-              )}
+                  <LineChoice key={entry.key} line={entry.line} {...shared} />
+                );
+              })}
             </ul>
           )}
           {tooMuch && <div className="bc-err">A quantity is more than is left to refund.</div>}
 
-          <CounterSelectField
-            label="Reason"
-            placeholder="Choose a reason…"
-            value={reason}
-            options={REFUND_REASONS}
-            onChange={setReason}
-          />
+          <div className="bc-refund__fields">
+            <CounterSelectField
+              label="Reason"
+              placeholder="Choose a reason…"
+              value={reason}
+              options={REFUND_REASONS}
+              onChange={setReason}
+            />
+            <CounterSelectField
+              label="Refund by"
+              value={mode}
+              options={REFUND_BY}
+              onChange={setMode}
+            />
+          </div>
           <label className="bc-field">
             <span className="bc-field__lbl">
               {reason === NOTE_REQUIRED_REFUND_REASON ? "Reason in your words" : "Note (optional)"}
@@ -313,15 +338,8 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
             />
           </label>
 
-          <CounterSelectField
-            label="Refund by"
-            value={mode}
-            options={REFUND_BY}
-            onChange={setMode}
-          />
-
           <PreviewText
-            preview={body ? preview.data : null}
+            preview={current ? preview.data : null}
             loading={preview.isFetching || settled !== body}
             error={
               preview.isError ? errorOf(preview.error, "The refund could not be worked out") : null
@@ -338,8 +356,15 @@ export default function RefundDialog({ bill, prefill = null, onClose, onSent }) 
   return (
     <ConfirmModal
       open
-      title={`Refund on bill ${bill.bill_no}`}
-      confirmLabel="Send request"
+      title={
+        <>
+          Refund on bill {bill.bill_no}
+          {patientName && <div className="bc-refund__patient">{patientName}</div>}
+        </>
+      }
+      icon={Undo2}
+      width={520}
+      confirmLabel={send.isPending ? "Sending…" : "Send request"}
       cancelLabel="Cancel"
       variant="brand"
       busy={send.isPending}

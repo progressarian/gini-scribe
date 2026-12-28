@@ -6,12 +6,13 @@ export default function DiscountItemPicker({
   label,
   chosenIds = [],
   onPick,
+  kind,
   placeholder = "e.g. HbA1c or LAB-HBA1C",
 }) {
   const [q, setQ] = useState("");
   const id = useId();
   const needle = q.trim();
-  const { data, isFetching } = useBillingItems({ q: needle, active: "true", limit: "20" });
+  const { data, isFetching } = useBillingItems({ q: needle, active: "true", limit: "20", kind });
   const found = needle ? (data?.items ?? []).filter((item) => !chosenIds.includes(item.id)) : [];
 
   return (
@@ -54,7 +55,13 @@ export default function DiscountItemPicker({
             ))}
           </ul>
         ) : (
-          <p className="fset__hint">{isFetching ? "Searching…" : "No active item matches."}</p>
+          <p className="fset__hint">
+            {isFetching
+              ? "Searching…"
+              : data?.items?.length
+                ? "Already added."
+                : "No active item matches."}
+          </p>
         )
       ) : null}
     </div>

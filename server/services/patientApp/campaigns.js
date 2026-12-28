@@ -15,7 +15,7 @@ const LATE_LIMIT_HOURS = 6;
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
 const CAMPAIGN = `
-  SELECT c.id::text AS id, c.category, c.title, c.message, c.filters, c.status, c.status_note,
+  SELECT c.id::text AS id, c.category, c.title, c.message, c.open_page, c.filters, c.status, c.status_note,
          c.scheduled_at, c.started_at, c.finished_at, c.recipient_count, c.created_at,
          d.name AS created_by_name,
          (SELECT COUNT(*)::int FROM app_notification_recipients r
@@ -29,7 +29,15 @@ const campaignById = async (id, db) =>
   (await db.query(`${CAMPAIGN} WHERE c.id = $1`, [id])).rows[0] ?? null;
 
 export async function createCampaign(input, actorId, db = pool) {
-  const { request_key, category, title, message, filters = {}, scheduled_at = null } = input;
+  const {
+    request_key,
+    category,
+    title,
+    message,
+    open_page = null,
+    filters = {},
+    scheduled_at = null,
+  } = input;
   if (scheduled_at && new Date(scheduled_at) <= new Date())
     throw httpError(400, "Choose a time in the future");
   if (!(await categoryEnabled(category, db)))
@@ -38,10 +46,10 @@ export async function createCampaign(input, actorId, db = pool) {
     throw httpError(400, "No app patient matches these filters");
   await db.query(
     `INSERT INTO app_notification_campaigns
-       (request_key, category, title, message, filters, scheduled_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, NOW()), $7)
+       (request_key, category, title, message, filters, scheduled_at, created_by, open_page)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, NOW()), $7, $8)
      ON CONFLICT (request_key) DO NOTHING`,
-    [request_key, category, title, message, filters, scheduled_at, actorId ?? null],
+    [request_key, category, title, message, filters, scheduled_at, actorId ?? null, open_page],
   );
   const { rows } = await db.query(
     `SELECT id FROM app_notification_campaigns WHERE request_key = $1`,
@@ -120,6 +128,8 @@ async function start(campaign, db) {
   return rowCount > 0;
 }
 
+const pageData = ({ open_page: page }) => (page ? { page } : {});
+
 // One statement claims a batch and lists the message in each patient's app.
 const claimBatch = (campaign, db) =>
   db
@@ -133,10 +143,17 @@ const claimBatch = (campaign, db) =>
           RETURNING r.patient_id
        )
        INSERT INTO patient_notifications
-         (patient_id, kind, category, title, message, campaign_id)
-       SELECT patient_id, $2, $3, $4, $5, $1 FROM batch
+         (patient_id, kind, category, title, message, campaign_id, data)
+       SELECT patient_id, $2, $3, $4, $5, $1, $6::jsonb FROM batch
        RETURNING patient_id, id::text AS id`,
-      [campaign.id, CAMPAIGN_KIND, campaign.category, campaign.title, campaign.message],
+      [
+        campaign.id,
+        CAMPAIGN_KIND,
+        campaign.category,
+        campaign.title,
+        campaign.message,
+        pageData(campaign),
+      ],
     )
     .then(({ rows }) => rows);
 
@@ -154,6 +171,7 @@ async function alertPhone(campaign, { patient_id, id }, db) {
       title: campaign.title,
       body: campaign.message,
       data: {
+        ...pageData(campaign),
         type: CAMPAIGN_KIND,
         category: campaign.category,
         patientId: patient_id,
@@ -210,7 +228,7 @@ async function run(campaign, db) {
 
 export async function runDueCampaigns(db = pool) {
   const { rows } = await db.query(
-    `SELECT id::text AS id, category, title, message, filters, status,
+    `SELECT id::text AS id, category, title, message, open_page, filters, status,
             scheduled_at < NOW() - INTERVAL '${LATE_LIMIT_HOURS} hours' AS late
        FROM app_notification_campaigns
       WHERE status = 'sending' OR (status = 'scheduled' AND scheduled_at <= NOW())
