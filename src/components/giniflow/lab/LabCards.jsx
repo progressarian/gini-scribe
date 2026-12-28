@@ -17,6 +17,7 @@ import Ico from "../Ico";
 import TeamNote from "../TeamNote";
 import RecentConsultChip from "../RecentConsultChip.jsx";
 import { HomeCollectionTag } from "./HomeCollectDialog";
+import PrintLatestReport from "./PrintLatestReport";
 import LabStepTrack from "./LabStepTrack";
 import { ResultProgressLine } from "./ResultProgress";
 import LabNumber from "./LabNumber";
@@ -273,6 +274,7 @@ export function LabCard({
   onOpen,
   onHomeCollect,
   busy,
+  canPrint = false,
   showStatus = true,
 }) {
   const uploaded = group.key === "uploaded";
@@ -306,6 +308,13 @@ export function LabCard({
             onUpload={onUpload}
             onHomeCollect={onHomeCollect}
           />
+          {canPrint && uploaded && (order.paid || order.released) ? (
+            <PrintLatestReport
+              targets={[{ kind: "order", ref: order.orderId }]}
+              patient={order}
+              fallbackOrderId={order.reportUrl ? order.orderId : null}
+            />
+          ) : null}
           {uploaded ? (
             <Turnaround minutes={orderTurnaround(order)} />
           ) : (
@@ -337,7 +346,15 @@ export function LabCard({
   );
 }
 
-export function HealthrayCard({ row, onOpen, readOnly = false, showStatus = true }) {
+const hasPrintable = (c) => c.hasReport || c.hasValues || c.reportCount > 0;
+
+export function HealthrayCard({
+  row,
+  onOpen,
+  readOnly = false,
+  canPrint = false,
+  showStatus = true,
+}) {
   const where = stationPill(row);
   const minutes = minutesSince(row.stageAt);
   const blocked = unreachableReason(row);
@@ -360,6 +377,12 @@ export function HealthrayCard({ row, onOpen, readOnly = false, showStatus = true
           <span className={`sp ${blocked ? "sp-process" : row.stage.pill}`}>
             {blocked ? "Not taken" : row.stage.label}
           </span>
+          {canPrint && row.stage.key === "reported" && row.caseList.some(hasPrintable) ? (
+            <PrintLatestReport
+              targets={row.caseList.map((c) => ({ kind: "case", ref: c.caseNo }))}
+              patient={row}
+            />
+          ) : null}
           {row.stage.key === "reported" ? (
             <Turnaround minutes={casesTurnaround(row.caseList)} />
           ) : (

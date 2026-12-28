@@ -95,6 +95,15 @@ export const shortDate = (iso) =>
     ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
     : null;
 
+export const dayText = (day) =>
+  day
+    ? new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "No date";
+
 export const waitText = (minutes) => {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);

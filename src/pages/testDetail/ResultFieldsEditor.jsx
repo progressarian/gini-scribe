@@ -413,6 +413,7 @@ const draftOf = (field) => ({
   type: field.type,
   decimals: field.decimals ?? 2,
   active: field.active,
+  printOnReport: field.printOnReport,
   required: field.required,
   formula: field.formula?.raw || "",
   options: field.options?.length ? field.options : ["", ""],
@@ -461,6 +462,7 @@ export function FieldEditor({ report, field, onDone }) {
             }),
         decimals: numeric ? Number(draft.decimals) : null,
         active: draft.active,
+        printOnReport: draft.printOnReport,
         ...(field.required === null || calculated || draft.type === "group"
           ? {}
           : { required: draft.required }),
@@ -580,6 +582,16 @@ export function FieldEditor({ report, field, onDone }) {
           />
           Active — shown on new lab forms (saved results keep it either way)
         </label>
+        {draft.type === "group" ? null : (
+          <label className="tdet__check">
+            <input
+              type="checkbox"
+              checked={draft.printOnReport}
+              onChange={(e) => set("printOnReport")(e.target.checked)}
+            />
+            Print on the lab report
+          </label>
+        )}
       </div>
       {calculated ? (
         <FormulaBuilder

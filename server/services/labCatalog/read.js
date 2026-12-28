@@ -3,19 +3,18 @@ import { formulaAsNames, formulaInputs } from "../../../shared/labFormula.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => Object.assign(new Error("Test not found"), { status: 404 });
-const num = (v) => (v === null || v === undefined ? null : Number(v));
 
 const FIELDS_SQL = `
 WITH RECURSIVE tree AS (
   SELECT t.id, t.parent_test_id, t.name, t.unit, t.no_unit, t.input_type, t.formula, t.decimals,
-         t.options, t.is_active, t.source, t.updated_at, rt.sequence::numeric AS ord, 0 AS depth,
+         t.options, t.print_on_report, t.is_active, t.source, t.updated_at, rt.sequence::numeric AS ord, 0 AS depth,
          rt.is_required
     FROM lab_report_tests rt
     JOIN lab_test_catalog t ON t.id = rt.test_id
    WHERE rt.report_id = $1
   UNION ALL
   SELECT c.id, c.parent_test_id, c.name, c.unit, c.no_unit, c.input_type, c.formula, c.decimals,
-         c.options, c.is_active, c.source, c.updated_at, tree.ord + COALESCE(c.sequence, 0) / 1000.0,
+         c.options, c.print_on_report, c.is_active, c.source, c.updated_at, tree.ord + COALESCE(c.sequence, 0) / 1000.0,
          tree.depth + 1, NULL
     FROM tree
     JOIN lab_test_catalog c ON c.parent_test_id = tree.id
@@ -56,10 +55,10 @@ async function rangesFor(db, ids) {
       gender: r.gender,
       minAgeDays: r.min_age_days,
       maxAgeDays: r.max_age_days,
-      min: num(r.min_value),
-      max: num(r.max_value),
-      minCritical: num(r.min_critical),
-      maxCritical: num(r.max_critical),
+      min: r.min_value,
+      max: r.max_value,
+      minCritical: r.min_critical,
+      maxCritical: r.max_critical,
       text: r.text_range,
       pregnant: r.is_pregnant,
     });
@@ -134,6 +133,7 @@ async function reportView(db, reportId) {
         decimals: f.decimals ?? 2,
         options: f.options || [],
         active: f.is_active !== false,
+        printOnReport: f.print_on_report,
         required: f.depth === 0 ? f.is_required !== false : null,
         source: f.source,
         updatedAt: f.updated_at,
@@ -149,6 +149,36 @@ async function reportView(db, reportId) {
       };
     }),
   };
+}
+
+export async function printFields(db = pool) {
+  const { rows } = await db.query(
+    `WITH RECURSIVE tree AS (
+       SELECT rt.report_id, rt.test_id AS id, 0 AS depth
+         FROM lab_report_tests rt
+         JOIN lab_test_catalog t ON t.id = rt.test_id AND COALESCE(t.is_active, TRUE)
+       UNION ALL
+       SELECT tree.report_id, c.id, tree.depth + 1
+         FROM tree
+         JOIN lab_test_catalog c ON c.parent_test_id = tree.id AND COALESCE(c.is_active, TRUE)
+        WHERE tree.depth < 4
+     )
+     SELECT f.id, f.name, f.unit, f.print_on_report, (f.formula IS NOT NULL) AS calculated,
+            array_agg(DISTINCT r.name ORDER BY r.name) AS reports
+       FROM tree
+       JOIN lab_report_catalog r ON r.id = tree.report_id AND COALESCE(r.is_active, TRUE)
+       JOIN lab_test_catalog f ON f.id = tree.id AND f.input_type <> 'group'
+      GROUP BY f.id
+      ORDER BY f.name, f.id`,
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    name: row.name,
+    unit: row.unit,
+    calculated: row.calculated,
+    printOnReport: row.print_on_report,
+    reports: row.reports,
+  }));
 }
 
 export async function readTest(catalogId, db = pool) {

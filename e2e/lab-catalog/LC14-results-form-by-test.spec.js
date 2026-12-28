@@ -112,7 +112,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     ]) {
       await type(text);
       await expect(box).toHaveValue(text);
-      await expect(box.locator("xpath=..")).toContainText(message);
+      await expect(box.locator("xpath=../..")).toContainText(message);
       await expect(page.getByRole("button", { name: /^Fix 1 value/ })).toBeDisabled();
     }
     await type("<0.1");
@@ -121,7 +121,7 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
 
     await type("2000");
     await expect(box).toHaveValue("2000");
-    await expect(box.locator("xpath=..")).toContainText("Check this value");
+    await expect(box.locator("xpath=../..")).toContainText("Check this value");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     const check = page.getByRole("dialog").filter({ hasText: "Is this value correct?" });
     await expect(check).toContainText(PATIENTS.general.name);
@@ -175,5 +175,33 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await range.pressSequentially("<5");
     await expect(range).toHaveValue("<5");
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  });
+
+  test("a long reference range is cut in the row and shown in full on hover", async ({ page }) => {
+    const longRange =
+      "0.50-0.90\nChildren\nNeonates(premature):0.29-1.04\nNeonates(Fullterm):0.24-0.85\n2-12 months:0.17-0.42\n1yr to <3 yrs:0.24-0.41";
+    await loginAs(page, "admin");
+    await page.route(`**/api/giniflow/lab/${ids.order}/results*`, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      for (const group of json.suggestions || [])
+        for (const param of group.params)
+          if (param.testName === "Creatinine, Serum") param.refRange = longRange;
+      await route.fulfill({ response, json });
+    });
+    await page.goto("/giniflow/station/lab/processing");
+    await page.getByText(PATIENTS.general.name).first().click();
+    const row = page.locator(".lr-row").filter({ hasText: "Creatinine, Serum" });
+    const trigger = row.locator(".lr-ref button");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await trigger.hover();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    expect(await tip.innerText()).toBe(longRange);
+    expect((await row.boundingBox()).height).toBeLessThan(60);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/range-tip.png` });
+    await page.mouse.move(0, 0);
+    await expect(tip).toHaveCount(0);
   });
 });

@@ -5,6 +5,7 @@ export default function ToggleSwitch({
   checked,
   onChange,
   label,
+  ariaLabel,
   hint,
   disabled = false,
   className = "",
@@ -15,6 +16,7 @@ export default function ToggleSwitch({
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       aria-describedby={hint ? `${id}-hint` : undefined}
       disabled={disabled}
       className={`tgl${checked ? " is-on" : ""}${className ? ` ${className}` : ""}`}

@@ -13,6 +13,7 @@ export default function ApproveResultsDialog({
   missing,
   report,
   waiting = 0,
+  held = 0,
   busy,
   error,
   onApprove,
@@ -20,7 +21,7 @@ export default function ApproveResultsDialog({
 }) {
   const [reason, setReason] = useState("");
   const alarmed = values.filter((value) => value.alarm);
-  const issues = Boolean(report?.issuable);
+  const issues = Boolean(report?.issuable) && (!held || report.qrActive);
   const reportOnly = !values.length && !clearing.length;
   const confirmLabel = reportOnly
     ? "Issue report"
@@ -69,8 +70,12 @@ export default function ApproveResultsDialog({
             {reportOnly
               ? "The signed report is saved to the patient's record, and the patient is told it is ready."
               : issues
-                ? "Doctors see these values now. The signed report is saved to the patient's record, and the patient is told it is ready."
-                : "Doctors and the patient see these values now. No signed report is made, because this test was not run in this lab."}
+                ? held
+                  ? `Doctors see these values now. ${countOf(held, "other value")} not approved yet will not be on the report. The issued report is updated on the same QR, and the patient is told.`
+                  : "Doctors see these values now. The signed report is saved to the patient's record, and the patient is told it is ready."
+                : held
+                  ? `Doctors and the patient see these values now. ${countOf(held, "other value")} not approved yet will stay in the lab.`
+                  : "Doctors and the patient see these values now. No signed report is made, because this test was not run in this lab."}
             {issues && report.version > 0
               ? " It is marked as amended, and the QR on the earlier paper opens this new version."
               : ""}

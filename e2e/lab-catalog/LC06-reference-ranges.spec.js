@@ -5,6 +5,7 @@ import { gotoReady } from "../helpers/browser.mjs";
 import { pickOption } from "../helpers/pickers.mjs";
 import { LAB_FIELDS, removeLabCatalog, seedLabCatalog } from "../fixtures/labCatalog.mjs";
 import { catalogRowsFor } from "../../server/services/giniflow/labCatalog.js";
+import { rangeFlag } from "../../server/services/labBridge/process.js";
 import { flagFor } from "../../shared/labFormula.js";
 
 const HBA1C = String(LAB_FIELDS.hba1c.id);
@@ -70,7 +71,7 @@ test.describe.serial("LC06 reference ranges", () => {
     ]);
     expect(result.status).toBe(200);
     const after = (await hba1cField()).ranges;
-    expect(after.find((r) => r.gender === "Female")).toMatchObject({ id: female.id, min: 4.6 });
+    expect(after.find((r) => r.gender === "Female")).toMatchObject({ id: female.id, min: "4.6" });
     expect(await benchRange({ sex: "Female", ageYears: 40 })).toBe("4.6 - 6.5");
     expect(await benchRange({ sex: "Other", ageYears: 40 })).toBe("4 - 6.5");
   });
@@ -200,5 +201,56 @@ test.describe.serial("LC06 reference ranges", () => {
     await expect(editor).toHaveCount(0);
     await expect(page.getByRole("row", { name: /^1 HbA1c/ })).toContainText("Up to 12 y");
     expect(await benchRange({ sex: "Female", ageYears: 8 })).toBe("3.5 - 5.5");
+  });
+
+  test("9. a range typed as 1.005 to 1.030 keeps its last 0 everywhere", async ({ page }) => {
+    await loginAs(page, "lab_admin");
+    const open = () =>
+      gotoReady(page, `/settings/tests/${ids.hba1c}`, () =>
+        page.getByRole("heading", { level: 2, name: "HbA1c", exact: true }),
+      );
+    await open();
+    const edit = page.getByRole("button", { name: "Edit ranges of HbA1c" });
+    const editor = page.getByRole("form", { name: "Ranges for HbA1c" });
+    await edit.click();
+    const remove = editor.getByRole("button", { name: /^Remove range/ });
+    while (await remove.count()) await remove.first().click();
+    await editor.getByRole("button", { name: "+ Add range" }).click();
+    await editor.getByLabel("Range 1 low", { exact: true }).fill("1.005");
+    await editor.getByLabel("Range 1 high", { exact: true }).fill("1.030");
+    await editor.getByLabel("Range 1 critical high", { exact: true }).fill("10.0");
+    await editor.getByRole("button", { name: "Save ranges" }).click();
+    await expect(editor).toHaveCount(0);
+
+    await open();
+    await expect(page.getByRole("row", { name: /^1 HbA1c/ })).toContainText("1.005 – 1.030");
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/range-zero.png` });
+    await edit.click();
+    await expect(editor.getByLabel("Range 1 high", { exact: true })).toHaveValue("1.030");
+    await page.getByRole("tab", { name: "History" }).click();
+    await expect(page.getByRole("table", { name: "Changes to this test" })).toContainText(
+      "→ Both · All ages · 1.005 – 1.030",
+    );
+
+    const [row] = (await catalogRowsFor(["HbA1c"], { sex: "Male", ageYears: 40 }, getPool())).get(
+      "HbA1c",
+    );
+    expect(row.refRange).toBe("1.005 - 1.030");
+    for (const [value, flag] of [
+      [1.03, null],
+      [1.031, "H"],
+      [1.004, "L"],
+      [1.005, null],
+    ]) {
+      expect(flagFor(value, row.range).flag).toBe(flag);
+      expect(rangeFlag(value, row.range).flag).toBe(flag ?? "N");
+    }
+    expect(flagFor(9, row.range).critical).toBe(false);
+    expect(rangeFlag(9, row.range)).toEqual({ flag: "H", critical: false });
+    expect(rangeFlag(11, row.range)).toEqual({ flag: "HH", critical: true });
+    expect(
+      rangeFlag(5, { minValue: null, maxValue: null, minCritical: null, maxCritical: null }),
+    ).toEqual({ flag: null, critical: false });
   });
 });

@@ -4,7 +4,7 @@ import { reportLinkUrl } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "../lab/labReportData.js";
 import { currentIssuedReport, issuedReportFile, liveQrOf } from "../lab/labReportIssue.js";
 import { renderLabReportPdf } from "../lab/labReportLayout.js";
-import { rowCount, withSharedRows } from "../lab/labSharedRows.js";
+import { rowCount, printedSections } from "../lab/labSharedRows.js";
 import { sortByMachine } from "../lab/labMachineOrder.js";
 import { getPrintDefaults } from "../lab/labPrintDefaults.js";
 import { getLabReportLayout, labReportDesign } from "../lab/labReportSettings.js";
@@ -75,7 +75,7 @@ async function reportVersions(target, db) {
   const waiting = [...machine, ...typed];
   const pending = { draft, waiting, groups };
   const sorted = (sections) =>
-    sortByMachine(withSharedRows(sections, groups), (section) => section.groupName, db);
+    sortByMachine(printedSections(sections, groups), (section) => section.groupName, db);
   const approved = {
     issued,
     issuable: Boolean(data.issuable && data.fingerprint),
@@ -102,6 +102,23 @@ const pickedFrom = (sections, tests) => {
   return picked;
 };
 
+const resultNames = (section) => [...new Set(section.rows.map((row) => row.name.trim()))];
+
+function withoutResults(sections, leaveOut) {
+  if (!leaveOut.length) return sections;
+  const kept = sections
+    .map((section) => {
+      const names = new Set(
+        leaveOut.filter(({ test }) => test === titleOf(section)).map(({ result }) => result),
+      );
+      const rows = section.rows.filter((row) => !names.has(row.name.trim()));
+      return rows.length === section.rows.length ? section : { ...section, rows };
+    })
+    .filter(({ rows }) => rows.length);
+  if (!kept.length) throw bad("Pick at least one result to print", 400);
+  return kept;
+}
+
 const nowText = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 
 const footerNoteFor = ({ part, issued, finalBy, signed, settings, printedBy }) =>
@@ -123,7 +140,7 @@ const isStoredCopy = (picked, sections, settings, defaults) =>
 
 async function typedReport(
   target,
-  { tests = null, settings = null, printedBy = null, values = null },
+  { tests = null, settings = null, printedBy = null, values = null, leaveOut = [] },
   db,
 ) {
   const versions = await reportVersions(target, db);
@@ -134,7 +151,8 @@ async function typedReport(
     throw bad("No values have been saved yet — save the results before printing", 409);
   const filename = reportFileName(data.patient);
   const final = Boolean(issued);
-  const picked = pickedFrom(sections, tests);
+  const chosenTests = pickedFrom(sections, tests);
+  const picked = withoutResults(chosenTests, leaveOut);
   const { referrer } = data.patient;
   const storedIsFull =
     issued &&
@@ -172,7 +190,7 @@ async function typedReport(
     signatureText: chosen.signedBy,
     approver,
     footerNote: footerNoteFor({
-      part: picked.length < sections.length || values === "waiting",
+      part: rowCount(picked) < rowCount(sections) || values === "waiting",
       issued,
       finalBy: approver,
       signed,
@@ -208,6 +226,14 @@ export async function printChoices(target, db = pool) {
           signed: Boolean(version.issued),
           issuable: Boolean(version.issuable),
         },
+      ]),
+    ),
+    results: Object.fromEntries(
+      Object.entries(versions).map(([key, version]) => [
+        key,
+        Object.fromEntries(
+          version.sections.map((section) => [titleOf(section), resultNames(section)]),
+        ),
       ]),
     ),
     settings,

@@ -12,10 +12,10 @@ const OBSERVED_RETRY = "2 days";
 export function rangeFlag(value, range) {
   if (value === null || !range) return { flag: null, critical: false };
   const { minValue, maxValue, minCritical, maxCritical } = range;
-  if (minCritical !== null && value < minCritical) return { flag: "LL", critical: true };
-  if (maxCritical !== null && value > maxCritical) return { flag: "HH", critical: true };
-  if (minValue !== null && value < minValue) return { flag: "L", critical: false };
-  if (maxValue !== null && value > maxValue) return { flag: "H", critical: false };
+  if (minCritical !== null && value < Number(minCritical)) return { flag: "LL", critical: true };
+  if (maxCritical !== null && value > Number(maxCritical)) return { flag: "HH", critical: true };
+  if (minValue !== null && value < Number(minValue)) return { flag: "L", critical: false };
+  if (maxValue !== null && value > Number(maxValue)) return { flag: "H", critical: false };
   if (minValue === null && maxValue === null) return { flag: null, critical: false };
   return { flag: "N", critical: false };
 }

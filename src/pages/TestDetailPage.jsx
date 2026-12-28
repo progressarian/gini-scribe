@@ -70,6 +70,7 @@ const FIELD_WORD = {
   input_type: "Type",
   decimals: "Decimals",
   is_active: "Active",
+  print_on_report: "Print on report",
   formula: "Formula",
   options: "Choices",
 };
@@ -226,6 +227,9 @@ function FieldsTable({ report, canEdit }) {
                       <div className="tdet__name" style={{ paddingLeft: f.depth * 16 }}>
                         <strong>{f.name}</strong>
                         {f.active ? null : <span className="bill-tree__badge">Off</span>}
+                        {f.printOnReport ? null : (
+                          <span className="bill-tree__badge">Not printed</span>
+                        )}
                       </div>
                       <FieldFormula formula={f.formula} />
                       {f.alsoIn.length ? (

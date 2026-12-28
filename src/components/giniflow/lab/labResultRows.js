@@ -176,3 +176,22 @@ export function mergeArrived({ rows, rest, before, after, toRow }) {
     rest: rest.filter((row) => !picked.includes(row)),
   };
 }
+
+export function pickedToApprove(values, ticks) {
+  const byKey = new Map(values.map((value) => [value.key, value]));
+  const inputsOf = (value) => value.inputs.filter((key) => byKey.has(key));
+  const isPicked = (value, seen = new Set()) => {
+    if (seen.has(value.key)) return true;
+    seen.add(value.key);
+    const inputs = inputsOf(value);
+    return inputs.length
+      ? inputs.every((key) => isPicked(byKey.get(key), seen))
+      : ticks.has(value.tick);
+  };
+  return new Map(
+    values.map((value) => [
+      value.key,
+      { ...value, picked: isPicked(value), follows: inputsOf(value).length > 0 },
+    ]),
+  );
+}

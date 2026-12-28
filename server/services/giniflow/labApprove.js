@@ -4,7 +4,14 @@ import { reportDataFor } from "../lab/labReportData.js";
 import { issueLabReport, labReportState } from "../lab/labReportIssue.js";
 import { assertDraftVersion, dropDraft, saveDraft } from "./labDraftStore.js";
 import { saveCompleteReport } from "./labPrintCopy.js";
-import { changesFrom, machineResults, recordedResults, sameField } from "./labResultDrafts.js";
+import { formulaInputs } from "../../../shared/labFormula.js";
+import {
+  changesFrom,
+  machineResults,
+  orderedGroups,
+  recordedResults,
+  sameField,
+} from "./labResultDrafts.js";
 import { checkedEntries, saveCaseResults, saveResults } from "./labResults.js";
 
 const bad = (message, status = 409, code = undefined) =>
@@ -68,6 +75,44 @@ const assertUsable = (results, reason) => {
   if (alarmed && !reason) throw bad(`${alarmed.testName}: ${alarmed.alarm}`, 409, "needs_reason");
 };
 
+const pickedIn = (only, field) => only.some((pick) => sameField(pick, field));
+
+async function heldBackFrom(target, { rows, machine, only }, db) {
+  const unread = machine.filter(
+    (result) => typeof valueOf(result.text) !== "number" && !pickedIn(only, result),
+  );
+  const readable = rows.filter((row) => !unread.some((result) => sameField(row, result)));
+  const [entries, recorded, groups] = await Promise.all([
+    checkedEntries(target, withMachineValues(readable, machine), db),
+    recordedResults(target, db),
+    orderedGroups(target, db),
+  ]);
+  const changes = changesFrom(entries, recorded);
+  const waiting = [
+    ...changes,
+    ...machine.filter((result) => !changes.some((entry) => sameField(entry, result))),
+  ];
+  if (only.some((pick) => !waiting.some((item) => sameField(pick, item))))
+    throw bad(
+      "The results changed since you opened them. Check the values shown now, then approve",
+      409,
+      "stale_results",
+    );
+  const held = waiting.filter((item) => !pickedIn(only, item));
+  const formulas = new Map(
+    groups
+      .flatMap((group) => group.params)
+      .filter((param) => param.testId && param.formula)
+      .map((param) => [String(param.testId), param.formula]),
+  );
+  for (const pick of only) {
+    const inputs = formulaInputs(formulas.get(String(pick.testId))).map(String);
+    const needed = held.find((item) => inputs.includes(String(item.testId)));
+    if (needed) throw bad(`Approve ${needed.testName} too: ${pick.testName} is worked out from it`);
+  }
+  return held;
+}
+
 async function publish(target, { rows, machine, chosen, cleared, actorId, actorRole, reason }, db) {
   const entries = await checkedEntries(target, withMachineValues(rows, chosen), db);
   const changes = changesFrom(entries, await recordedResults(target, db));
@@ -103,8 +148,9 @@ async function publish(target, { rows, machine, chosen, cleared, actorId, actorR
 
 const NOT_FILED = { fileSaved: false, fileError: null };
 
-async function issueIfDue(target, { actorId, printedBy }, db) {
+async function issueIfDue(target, { actorId, printedBy, updateOnly = false }, db) {
   const state = await labReportState(target, db);
+  if (updateOnly && !state.qrActive) return { issued: false, reportError: null, ...NOT_FILED };
   if (!state.issuable || !state.fingerprint || state.status === "verified") {
     return { issued: false, reportError: null, ...NOT_FILED };
   }
@@ -129,6 +175,7 @@ export async function approveLabResults(
   target,
   {
     rows,
+    only = null,
     clearedIds = [],
     machineIds = [],
     draftVersion = null,
@@ -150,20 +197,44 @@ export async function approveLabResults(
     );
   const machine = await machineResults(target, db);
   assertSeen(machine, machineIds);
-  const chosen = machine.filter((result) => machineIds.includes(result.id));
+  const held = only ? await heldBackFrom(target, { rows, machine, only }, db) : [];
+  const isHeld = (item) => held.some((other) => sameField(item, other));
+  const chosen = machine.filter((result) => machineIds.includes(result.id) && !isHeld(result));
   assertUsable(chosen, overrideReason);
   const recorded = await recordedResults(target, db);
-  const cleared = recorded.filter((r) => clearedIds.includes(r.id)).map((r) => r.id);
+  const cleared = only ? [] : recorded.filter((r) => clearedIds.includes(r.id)).map((r) => r.id);
   const done = await publish(
     target,
-    { rows, machine, chosen, cleared, actorId, actorRole, reason: overrideReason },
+    {
+      rows: rows.filter((row) => !isHeld(row)),
+      machine,
+      chosen,
+      cleared,
+      actorId,
+      actorRole,
+      reason: overrideReason,
+    },
     db,
   );
-  await dropDraft(target, draft?.version, db);
+  if (only) {
+    await saveLabDraft(
+      target,
+      {
+        rows: rows.filter((row) => !done.skipped.includes(row.testName)),
+        clearedIds,
+        draftVersion: draft?.version ?? null,
+        actorId,
+      },
+      db,
+    );
+  } else {
+    await dropDraft(target, draft?.version, db);
+  }
   return {
     ...done,
     cleared: cleared.length,
-    ...(await issueIfDue(target, { actorId, printedBy }, db)),
+    waiting: held.length,
+    ...(await issueIfDue(target, { actorId, printedBy, updateOnly: held.length > 0 }, db)),
   };
 }
 

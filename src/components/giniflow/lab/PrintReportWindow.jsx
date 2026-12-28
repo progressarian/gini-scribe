@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Printer, Settings2, TestTubes, X } from "lucide-react";
+import { ListChecks, Printer, Settings2, TestTubes, X } from "lucide-react";
 import useBodyScrollLock from "../../../hooks/useBodyScrollLock";
 import useDebounced from "../../../hooks/useDebounced";
 import usePrintBlob from "../../../hooks/usePrintBlob";
@@ -17,6 +17,7 @@ import { PdfFrame } from "../../visit/PdfViewerModal";
 import Ico from "../Ico";
 import { countOf } from "./labDisplay";
 import PrintSettingsFields, { PageBreakField, PrintSelect } from "./PrintSettingsFields";
+import PrintResultsPicker, { resultKey } from "./PrintResultsPicker";
 import SaveCopyDialog from "./SaveCopyDialog";
 import PatientMeta from "./PatientMeta";
 import "./labRoom.css";
@@ -63,7 +64,7 @@ const paperNote = ({ signed, needsIssue, mayIssue, qrActive, missing, leavesOut,
     ? "Print first updates the report on the same QR and tells the patient."
     : "Print first issues the report and tells the patient.";
   return `${first} The “Preview” mark is then removed.${
-    savesItself ? " The saved file has all tests, in the default print settings." : ""
+    savesItself ? " The saved file has all tests and results, in the default print settings." : ""
   }${leftOut}`;
 };
 
@@ -132,9 +133,19 @@ export default function PrintReportWindow({
   const ticksSave = canSave && (saveFile ?? savesItself);
   const [tests, setTests] = useState(() => ticked(printing.values[values].tests));
   const [settings, setSettings] = useState(printing.settings);
-  const picked = tests.filter((test) => test.on).map((test) => test.name);
-  const all = picked.length === tests.length;
-  const body = JSON.stringify({ tests: picked, values, settings });
+  const [leftOut, setLeftOut] = useState(() => new Set());
+  const results = printing.results[values];
+  const chosen = tests.filter((test) => test.on).map((test) => test.name);
+  const picked = chosen.filter((test) =>
+    (results[test] || []).some((result) => !leftOut.has(resultKey(test, result))),
+  );
+  const leaveOut = picked.flatMap((test) =>
+    results[test]
+      .filter((result) => leftOut.has(resultKey(test, result)))
+      .map((result) => ({ test, result })),
+  );
+  const all = chosen.length === tests.length;
+  const body = JSON.stringify({ tests: picked, values, settings, leaveOut });
   const bodyKey = useDebounced(body, 400);
   const preview = useLabReportPrint(target, bodyKey, {
     enabled: JSON.parse(bodyKey).tests.length > 0,
@@ -148,7 +159,7 @@ export default function PrintReportWindow({
   const printPaper = () => printBlob(preview.data, "lab report");
   const save = (again) =>
     saveCopy.mutate(
-      { ...target, tests: picked, settings, again },
+      { ...target, tests: picked, settings, leaveOut, again },
       {
         onSuccess: () => {
           setSavedBefore(null);
@@ -208,7 +219,7 @@ export default function PrintReportWindow({
   const tickAll = (on) => setTests((current) => current.map((test) => ({ ...test, on })));
 
   const status = !picked.length
-    ? "Tick at least one test to print"
+    ? "Tick at least one test and result to print"
     : preview.isError
       ? "Could not load the preview."
       : settled
@@ -294,13 +305,13 @@ export default function PrintReportWindow({
                 <label>
                   <Checkbox
                     checked={all}
-                    indeterminate={picked.length > 0 && !all}
+                    indeterminate={chosen.length > 0 && !all}
                     onChange={tickAll}
                   />
                   <span>Select all</span>
                 </label>
                 <span role="status">
-                  {picked.length} of {countOf(tests.length, "test")} selected
+                  {chosen.length} of {countOf(tests.length, "test")} selected
                 </span>
               </div>
               <SortableList
@@ -321,6 +332,16 @@ export default function PrintReportWindow({
                 Changes here are for this print only. The saved report stays the same.
               </p>
             </Section>
+            {chosen.length ? (
+              <Section icon={ListChecks} title="Results to print">
+                <PrintResultsPicker
+                  tests={chosen}
+                  results={results}
+                  leftOut={leftOut}
+                  onChange={setLeftOut}
+                />
+              </Section>
+            ) : null}
           </div>
         </div>
         <footer className="prw__foot">

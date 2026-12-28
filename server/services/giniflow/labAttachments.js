@@ -113,6 +113,15 @@ const docsFor = async (kind, ref, own, db) => {
   return rows.map((row) => ({ ...row, side: row.lab_side || own }));
 };
 
+const VALUES_AT_SQL = (column) => `
+  SELECT MAX(created_at) AS at FROM lab_results
+   WHERE ${column} = $1 AND document_id IS NULL
+     AND (result IS NOT NULL OR NULLIF(btrim(result_text), '') IS NOT NULL)`;
+
+const valuesAtFor = async (kind, ref, db) =>
+  (await db.query(VALUES_AT_SQL(kind === "case" ? "lab_case_no" : "lab_order_id"), [ref])).rows[0]
+    .at;
+
 export async function listAttachments({ kind, ref, can }, db = pool) {
   const { own, tests } = await sidesFor(kind, ref, db);
   const docs = await docsFor(kind, ref, own, db);
@@ -122,9 +131,10 @@ export async function listAttachments({ kind, ref, can }, db = pool) {
       WHERE l.kind = $1 AND l.ref = $2 AND l.action = 'report_added'`,
     [kind, ref],
   );
-  const [savedCopies, issued] = await Promise.all([
+  const [savedCopies, issued, valuesAt] = await Promise.all([
     listPrintCopies({ kind, ref }, db),
     issuedReportDoc(kind === "case" ? { caseNo: ref } : { orderId: ref }, db),
+    valuesAtFor(kind, ref, db),
   ]);
   const adder = new Map(added.map((row) => [row.document_id, row.by]));
   return {
@@ -132,6 +142,7 @@ export async function listAttachments({ kind, ref, can }, db = pool) {
     ref,
     savedCopies,
     issued,
+    valuesAt,
     sides: Object.values(LAB_SIDE).map((side) => ({
       side,
       tests: tests[side],

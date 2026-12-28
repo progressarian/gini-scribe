@@ -102,11 +102,37 @@ export function useMarkOrderSentOutside() {
 const attachmentsPath = ({ kind, ref }) =>
   `/api/giniflow/stations/lab/attachments/${kind}/${encodeURIComponent(ref)}`;
 
+const fetchAttachments = async ({ kind, ref }) =>
+  (await api.get(attachmentsPath({ kind, ref }), { silentError: true })).data;
+
+const latestOf = (reports) =>
+  reports.reduce(
+    (latest, report) =>
+      !latest || new Date(report.at).getTime() > new Date(latest.at).getTime() ? report : latest,
+    null,
+  );
+
+const printableReports = (target, { sides, issued, valuesAt }) => [
+  ...sides.flatMap(({ files }) => files).map((file) => ({ target, file, at: file.uploadedAt })),
+  ...(valuesAt
+    ? [valuesAt, issued?.uploadedAt].filter(Boolean).map((at) => ({ target, file: null, at }))
+    : []),
+];
+
+export const useLatestLabReport = () =>
+  useMutation({
+    mutationFn: async (targets) => {
+      const lists = await Promise.all(
+        targets.map(async (target) => printableReports(target, await fetchAttachments(target))),
+      );
+      return latestOf(lists.flat());
+    },
+  });
+
 export function useLabAttachments({ kind, ref }) {
   return useQuery({
     queryKey: ["giniflow", "lab", "attachments", kind, ref],
-    queryFn: async () =>
-      (await api.get(attachmentsPath({ kind, ref }), { silentError: true })).data,
+    queryFn: () => fetchAttachments({ kind, ref }),
   });
 }
 
@@ -539,6 +565,14 @@ export function useLabPatientSearch(q) {
     queryFn: async () =>
       (await api.get(`${LAB_HISTORY_URL}/search`, { params: { q: search } })).data,
     enabled: search.length >= LAB_SEARCH_MIN,
+  });
+}
+
+export function useLabPatientReadings(patientId) {
+  return useQuery({
+    queryKey: [...LAB_HISTORY_KEY, "readings", patientId],
+    queryFn: async () => (await api.get(`${LAB_HISTORY_URL}/patient/${patientId}/readings`)).data,
+    enabled: Boolean(patientId),
   });
 }
 

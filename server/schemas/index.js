@@ -1166,6 +1166,15 @@ export const labPrintSettingsSchema = z.strictObject({
 export const labPrintSchema = z.strictObject({
   tests: z.array(z.string().trim().min(1).max(200)).min(1, "Pick at least one test").max(120),
   values: z.enum(LAB_PRINT_VALUES).default("all"),
+  leaveOut: z
+    .array(
+      z.strictObject({
+        test: z.string().trim().min(1).max(200),
+        result: z.string().trim().min(1).max(300),
+      }),
+    )
+    .max(1000)
+    .default([]),
   settings: labPrintSettingsSchema,
 });
 
@@ -1175,6 +1184,11 @@ export const labPrintCopySchema = labPrintSchema
 
 export const labApproveSchema = z.object({
   rows: labResultRows,
+  only: z
+    .array(labResultRows.element.pick({ testId: true, testName: true, panelName: true }))
+    .min(1, "Tick at least one value to approve")
+    .max(120)
+    .nullish(),
   clearedIds: labResultIds.default([]),
   machineIds: labResultIds.default([]),
   draftVersion: z.string().uuid().nullish(),
@@ -2473,9 +2487,12 @@ export const labUpdateFieldSchema = z.object({
     .nullish(),
   decimals: labDecimals.nullish(),
   active: z.boolean().optional(),
+  printOnReport: z.boolean().optional(),
   required: z.boolean().optional(),
   formula: z.string().trim().max(500, "Keep the formula under 500 characters").nullish(),
 });
+
+export const labFieldPrintSchema = z.strictObject({ printOnReport: z.boolean() });
 
 export const labMoveFieldSchema = z.object({
   fieldId: labReportId,

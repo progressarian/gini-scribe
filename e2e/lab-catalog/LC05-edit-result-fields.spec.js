@@ -183,6 +183,44 @@ test.describe.serial("LC05 editing a test's result fields", () => {
     expect(await bench()).not.toContain("VLDL Cholesterol");
   });
 
+  test("6b. a field can be kept off the printed report and stays on the bench", async () => {
+    const tg = await field("Triglycerides");
+    expect(tg.printOnReport).toBe(true);
+    const hidden = await call("admin", "patch", `/fields/${tg.id}`, {
+      expectedUpdatedAt: tg.updatedAt,
+      printOnReport: false,
+    });
+    expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
+    expect((await field("Triglycerides")).printOnReport).toBe(false);
+    const rows = (await catalogRowsFor(["Lipid Profile"], MAN, getPool())).get("Lipid Profile");
+    expect(rows.find((r) => r.testName === "Triglycerides").printOnReport).toBe(false);
+    expect(rows.filter((r) => r.printOnReport === false)).toHaveLength(1);
+  });
+
+  test("6c. Lab settings lists every result and saves the print switch", async ({ page }) => {
+    const tg = await field("Triglycerides");
+    const path = `/fields/${tg.id}/print`;
+    expect((await call("lab", "put", path, { printOnReport: true })).status).toBe(403);
+    expect((await call("admin", "put", path, { printOnReport: "yes" })).status).toBe(400);
+    await loginAs(page, "admin");
+    await gotoReady(page, "/settings/lab/report-results", () =>
+      page.getByRole("heading", { name: "Results on report" }),
+    );
+    await page.getByRole("textbox", { name: "Search results" }).fill("Triglycerides");
+    const row = page.getByRole("row").filter({ hasText: "Triglycerides · mg/dl" });
+    await expect(row).toContainText("Not printed");
+    const tick = row.getByRole("switch", { name: /Print on the lab report$/ });
+    await expect(tick).toHaveAttribute("aria-checked", "false");
+    await tick.click();
+    await expect(row).toContainText("Prints");
+    expect((await field("Triglycerides")).printOnReport).toBe(true);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/lc05-report-results.png` });
+    await tick.click();
+    await expect(row).toContainText("Not printed");
+    expect((await field("Triglycerides")).printOnReport).toBe(false);
+  });
+
   test("7. moving a field changes the bench order", async () => {
     const before = await bench();
     const tg = await field("Triglycerides");

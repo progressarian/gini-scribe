@@ -9,6 +9,7 @@ import {
 } from "../../queries/hooks/useGiniflowLab";
 import useAuthStore from "../../stores/authStore";
 import { CAPABILITIES as CAP, hasCapability } from "../../../shared/permissions";
+import ApproveTick from "./lab/ApproveTick";
 import EditValueDialog from "./lab/EditValueDialog";
 import LabResultsFooter from "./lab/LabResultsFooter";
 import { FinishWithoutRest, ResultSummary } from "./lab/ResultProgress";
@@ -21,6 +22,7 @@ import {
   matchSaved,
   mergeArrived,
   nameKey,
+  pickedToApprove,
   sameValue,
   savedValue,
   setField,
@@ -32,9 +34,11 @@ import {
 import { countOf } from "./lab/labDisplay";
 import ConfirmModal from "../ui/ConfirmModal";
 import Dropdown from "../ui/Dropdown";
+import InfoTip from "../ui/InfoTip";
 import "./LabResultsForm.css";
 import {
   computeFormulas,
+  formulaInputs,
   flagFor as flagAgainstRange,
   formulaUsesPatient,
   notANumber,
@@ -117,6 +121,9 @@ const valueError = (row, saved) => {
 const RANGE_CHARS = /^[\d.\s<>=\-–]*$/;
 const RANGE_FULL = /^(?:[<>]=?\s*-?\d+(?:\.\d+)?|-?\d+(?:\.\d+)?\s*[-–]\s*-?\d+(?:\.\d+)?)$/;
 const MAX_RANGE_CHARS = 21;
+const FITS_COLUMN_CHARS = 15;
+
+const isLongRange = (refRange) => String(refRange || "").trim().length > FITS_COLUMN_CHARS;
 
 const wrongRange = (row) => {
   const raw = String(row.refRange ?? "").trim();
@@ -264,6 +271,9 @@ export default function LabResultsForm({
   const [editing, setEditing] = useState(null);
   const doctor = useAuthStore((s) => s.currentDoctor);
   const canChangeMachine = hasCapability(doctor, CAP.LAB_ANALYZER_REVIEW);
+  const canApprove =
+    Boolean(data?.lab) && canChangeMachine && hasCapability(doctor, CAP.LAB_REPORT_VERIFY);
+  const [ticks, setTicks] = useState(() => new Set());
   const [alreadyOn, setAlreadyOn] = useState(null);
   const [checking, setChecking] = useState(false);
   const [printNext, setPrintNext] = useState(false);
@@ -384,6 +394,10 @@ export default function LabResultsForm({
         )
         .map((r) => ({
           key: fieldKey(r),
+          tick: `${fieldKey(r)}=${typedValue(r)}`,
+          inputs: formulaInputs(r.formula).map((id) => `id:${id}`),
+          field: { testId: r.testId, testName: r.testName, panelName: r.panelName },
+          machineId: fromMachine(r) ? itemOf(r).machineResult.id : null,
           name: r.testName,
           text: typedValue(r),
           unit: r.unit || "",
@@ -393,6 +407,17 @@ export default function LabResultsForm({
           alarm: fromMachine(r) ? itemOf(r).machineResult.alarm : null,
         }))
     : [];
+  const approvals = canApprove ? pickedToApprove(toApprove, ticks) : new Map();
+  const approvalOf = (row) => (row.isGroup ? null : approvals.get(fieldKey(row)));
+  const picked = [...approvals.values()].filter((value) => value.picked);
+  const tickValues = (values, on) => {
+    const next = new Set(ticks);
+    for (const { tick } of values) {
+      if (on) next.add(tick);
+      else next.delete(tick);
+    }
+    setTicks(next);
+  };
   const fileTests = (data?.suggestions || []).filter((g) => g.asFile).map((g) => g.test);
   const onlyFiles =
     fileTests.length > 0 &&
@@ -416,6 +441,7 @@ export default function LabResultsForm({
     const notApproved = item?.waiting && sameValue(savedOf(row), typedValue(row));
     const problem = machine ? machine.blocked || machine.alarm : null;
     const errorId = `lr-err-${i}`;
+    const approval = approvalOf(row);
     if (row.isGroup) {
       return (
         <div className="lr-group" key={`${row.testName}-${i}`}>
@@ -425,10 +451,20 @@ export default function LabResultsForm({
     }
     return (
       <div
-        className={`lr-row${isPending(row) ? " lr-row--pending" : ""}`}
+        className={`lr-row${isPending(row) ? " lr-row--pending" : ""}${
+          flag ? ` lr-row--flagged lr-row--${flag.toLowerCase()}` : ""
+        }`}
         key={`${row.testName}-${i}`}
       >
         <span className="lr-name" style={row.depth ? { paddingLeft: 12 } : undefined}>
+          {approval ? (
+            <ApproveTick
+              label={`Approve ${row.testName}`}
+              values={[approval]}
+              onTick={tickValues}
+              disabled={Boolean(wrong)}
+            />
+          ) : null}
           {row.testName}
           {row.calculated && (
             <span className="lr-calc" title={row.formula}>
@@ -441,58 +477,60 @@ export default function LabResultsForm({
           ) : null}
         </span>
         <span className="lr-val">
-          {!machine && row.inputType === "select" && row.options?.length ? (
-            <select
-              className="ar-reason-input"
-              value={row.value}
-              aria-label={`${row.testName} result`}
-              onChange={(e) => patch(i, { value: e.target.value })}
-            >
-              <option value="">—</option>
-              {row.options.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              className={`ar-reason-input${wrong ? " lr-invalid" : ""}`}
-              inputMode={row.inputType === "text" ? "text" : "decimal"}
-              placeholder={row.calculated ? "worked out" : "—"}
-              value={row.value}
-              readOnly={row.calculated || Boolean(machine)}
-              aria-label={`${row.testName} result`}
-              aria-invalid={wrong ? true : undefined}
-              aria-describedby={wrong ? errorId : undefined}
-              onChange={(e) => {
-                const next = e.target.value;
-                if (needsNumber(row) && !NUMBER_CHARS.test(next)) return;
-                patch(i, { value: next });
-              }}
-            />
-          )}
-          {machine && canChangeMachine ? (
-            <button
-              type="button"
-              className="lr-clear"
-              aria-label={`Change ${row.testName} value`}
-              onClick={() => setEditing(machine)}
-            >
-              <Ico as={Pencil} size={12} /> Change
-            </button>
-          ) : null}
-          {!machine && !row.calculated && String(row.value ?? "").trim() !== "" ? (
-            <button
-              type="button"
-              className="lr-clear"
-              aria-label={`Clear ${row.testName} value`}
-              onClick={() => patch(i, { value: "", valueText: "" })}
-            >
-              Clear
-            </button>
-          ) : null}
-          {flag && <span className={`lr-flag lr-${flag.toLowerCase()}`}>{flag}</span>}
+          <span className="lr-field">
+            {!machine && row.inputType === "select" && row.options?.length ? (
+              <select
+                className="ar-reason-input"
+                value={row.value}
+                aria-label={`${row.testName} result`}
+                onChange={(e) => patch(i, { value: e.target.value })}
+              >
+                <option value="">—</option>
+                {row.options.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className={`ar-reason-input${wrong ? " lr-invalid" : ""}`}
+                inputMode={row.inputType === "text" ? "text" : "decimal"}
+                placeholder={row.calculated ? "worked out" : "—"}
+                value={row.value}
+                readOnly={row.calculated || Boolean(machine)}
+                aria-label={`${row.testName} result`}
+                aria-invalid={wrong ? true : undefined}
+                aria-describedby={wrong ? errorId : undefined}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (needsNumber(row) && !NUMBER_CHARS.test(next)) return;
+                  patch(i, { value: next });
+                }}
+              />
+            )}
+            {machine && canChangeMachine ? (
+              <button
+                type="button"
+                className="lr-clear"
+                aria-label={`Change ${row.testName} value`}
+                onClick={() => setEditing(machine)}
+              >
+                <Ico as={Pencil} size={12} /> Change
+              </button>
+            ) : null}
+            {!machine && !row.calculated && String(row.value ?? "").trim() !== "" ? (
+              <button
+                type="button"
+                className="lr-clear"
+                aria-label={`Clear ${row.testName} value`}
+                onClick={() => patch(i, { value: "", valueText: "" })}
+              >
+                Clear
+              </button>
+            ) : null}
+            {flag && <span className={`lr-flag lr-${flag.toLowerCase()}`}>{flag}</span>}
+          </span>
           {check ? (
             <span className="lr-err lr-err--check" role="status">
               Check this value — far outside the usual range
@@ -520,7 +558,15 @@ export default function LabResultsForm({
           />
         )}
         {row.locked ? (
-          <span className="lr-ref lr-fixed">{row.refRange || "no range"}</span>
+          <span className="lr-ref lr-fixed">
+            {isLongRange(row.refRange) ? (
+              <InfoTip trigger={row.refRange}>
+                <span className="lr-range-full">{row.refRange.trim()}</span>
+              </InfoTip>
+            ) : (
+              row.refRange || "no range"
+            )}
+          </span>
         ) : (
           <span className="lr-refbox">
             <input
@@ -582,6 +628,14 @@ export default function LabResultsForm({
         filled: valueRows.filter(
           (r) => String(r.value).trim() !== "" || (r.valueText || "").trim() !== "",
         ).length,
+        approvals: [
+          ...new Map(
+            valueRows
+              .map(approvalOf)
+              .filter(Boolean)
+              .map((value) => [value.key, value]),
+          ).values(),
+        ],
         pending: valueRows.filter(isPending).length,
         flags: valueRows.filter((r) => !wrongValue(r) && flagOf(r)).length,
         wrong: valueRows.filter((r) => wrongValue(r) || wrongRange(r)).length,
@@ -701,37 +755,48 @@ export default function LabResultsForm({
         const panelId = `lr-sec-${section.key.replace(/[^a-z0-9]/gi, "-")}`;
         return (
           <section className={`lr-sec${isOpen ? " is-open" : ""}`} key={section.key}>
-            <button
-              type="button"
-              className="lr-sec__head"
-              aria-expanded={isOpen}
-              aria-controls={panelId}
-              onClick={() => toggleSection(section.key)}
-            >
-              <span className="lr-sec__chev" aria-hidden="true">
-                <Ico as={isOpen ? ChevronDown : ChevronRight} />
-              </span>
-              <span className="lr-sec__name">{section.title}</span>
-              <span
-                className={`lr-sec__meta${section.total && section.filled === section.total ? " is-done" : ""}`}
+            <div className={section.approvals.length ? "lr-sec__bar" : undefined}>
+              {section.approvals.length ? (
+                <ApproveTick
+                  label={`Approve every value of ${section.title}`}
+                  values={section.approvals}
+                  onTick={tickValues}
+                />
+              ) : null}
+              <button
+                type="button"
+                className="lr-sec__head"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => toggleSection(section.key)}
               >
-                {section.asFile
-                  ? "report file"
-                  : section.total
-                    ? `${section.filled} of ${section.total} filled`
-                    : "no fields"}
-              </span>
-              {section.pending ? (
-                <span className="lr-wait lr-wait--pending">{section.pending} pending</span>
-              ) : null}
-              {section.wrong ? <span className="lr-sec__wrong">{section.wrong} to fix</span> : null}
-              {section.check ? (
-                <span className="lr-sec__check">{section.check} to check</span>
-              ) : null}
-              {section.flags ? (
-                <span className="lr-sec__flags">{section.flags} abnormal</span>
-              ) : null}
-            </button>
+                <span className="lr-sec__chev" aria-hidden="true">
+                  <Ico as={isOpen ? ChevronDown : ChevronRight} />
+                </span>
+                <span className="lr-sec__name">{section.title}</span>
+                <span
+                  className={`lr-sec__meta${section.total && section.filled === section.total ? " is-done" : ""}`}
+                >
+                  {section.asFile
+                    ? "report file"
+                    : section.total
+                      ? `${section.filled} of ${section.total} filled`
+                      : "no fields"}
+                </span>
+                {section.pending ? (
+                  <span className="lr-wait lr-wait--pending">{section.pending} pending</span>
+                ) : null}
+                {section.wrong ? (
+                  <span className="lr-sec__wrong">{section.wrong} to fix</span>
+                ) : null}
+                {section.check ? (
+                  <span className="lr-sec__check">{section.check} to check</span>
+                ) : null}
+                {section.flags ? (
+                  <span className="lr-sec__flags">{section.flags} abnormal</span>
+                ) : null}
+              </button>
+            </div>
             {isOpen ? (
               <div id={panelId} className="lr-sec__body">
                 {section.asFile ? (
@@ -814,6 +879,9 @@ export default function LabResultsForm({
         unsaved={unsavedChanges}
         unsavedNames={unsavedNames}
         toApprove={toApprove}
+        picked={picked}
+        canApprove={canApprove}
+        onPickedDone={() => setTicks(new Set())}
         approveBody={{ ...body, machineIds, fingerprint: data?.report?.fingerprint ?? null }}
         clearing={lab ? clearing.map((r) => r.testName) : []}
         missing={missing}

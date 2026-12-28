@@ -60,12 +60,12 @@ async function finalReport(target, db) {
 
 export async function savePrintCopy(
   target,
-  { tests, settings, again = false, printedBy = null, actorId = null },
+  { tests, settings, leaveOut = [], again = false, printedBy = null, actorId = null },
   db = pool,
 ) {
   const { data, issued } = await finalReport(target, db);
   if (!again) await assertNotSaved(target, data.patientId, issued.verified_at, db);
-  const options = { tests, settings, printedBy, values: "all" };
+  const options = { tests, settings, leaveOut, printedBy, values: "all" };
   const { pdf, filename, final } = target.caseNo
     ? await typedCaseReport(target.caseNo, options, db)
     : await typedOrderReport(target.orderId, options, db);

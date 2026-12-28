@@ -164,8 +164,8 @@ export function computeFormulas(tests, values = {}, patient = {}) {
 
 export function rangeText({ minValue = null, maxValue = null, textRange = null } = {}) {
   if (textRange) return textRange;
-  const min = minValue === null || minValue === undefined ? null : Number(minValue);
-  const max = maxValue === null || maxValue === undefined ? null : Number(maxValue);
+  const min = minValue ?? null;
+  const max = maxValue ?? null;
   if (min !== null && max !== null) return `${min} - ${max}`;
   if (max !== null) return `< ${max}`;
   if (min !== null) return `> ${min}`;

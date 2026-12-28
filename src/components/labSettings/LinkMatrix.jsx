@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import LoadingRows from "../giniflow/LoadingRows.jsx";
 import SearchBox from "../ui/SearchBox";
 import InfoTip from "../ui/InfoTip.jsx";
+import ToggleSwitch from "../ui/ToggleSwitch";
 import { toast } from "../../stores/uiStore";
 import { errorOf } from "../billing/format";
 import "../labLabels/labLabels.css";
@@ -50,13 +51,23 @@ function MatrixRow({ row, columns, onSave, statusHead, describe }) {
       </td>
       {columns.map((column) => (
         <td key={column.id} className="lbl-set__cell" data-label={column.name}>
-          <input
-            type="checkbox"
-            aria-label={`${row.name}: ${column.name}`}
-            checked={chosen.includes(column.id)}
-            disabled={draft !== null}
-            onChange={() => toggle(column)}
-          />
+          {column.asSwitch ? (
+            <ToggleSwitch
+              checked={chosen.includes(column.id)}
+              label={chosen.includes(column.id) ? "On" : "Off"}
+              ariaLabel={`${row.name}: ${column.name}`}
+              disabled={draft !== null}
+              onChange={() => toggle(column)}
+            />
+          ) : (
+            <input
+              type="checkbox"
+              aria-label={`${row.name}: ${column.name}`}
+              checked={chosen.includes(column.id)}
+              disabled={draft !== null}
+              onChange={() => toggle(column)}
+            />
+          )}
           {inheriting && row.inherited.includes(column.id) ? (
             <span className="lbl-set__auto">Automatic</span>
           ) : null}
@@ -70,6 +81,7 @@ export default function LinkMatrix({
   title,
   noun,
   linkNoun,
+  missingText = `without a ${linkNoun}`,
   hint,
   rows,
   columns,
@@ -103,7 +115,7 @@ export default function LinkMatrix({
         <h2 className="flow-sec-title">{title}</h2>
         {hint ? <InfoTip label={title.toLowerCase()}>{hint}</InfoTip> : null}
         <span className="fset__count">
-          {rows.length} {rows.length === 1 ? noun : `${noun}s`} · {missing} without a {linkNoun}
+          {rows.length} {rows.length === 1 ? noun : `${noun}s`} · {missing} {missingText}
         </span>
       </div>
       <div className="lbl-set__filters">
@@ -120,7 +132,7 @@ export default function LinkMatrix({
             checked={missingIds !== null}
             onChange={(e) => showMissingOnly(e.target.checked)}
           />
-          Only {noun}s without a {linkNoun}
+          Only {noun}s {missingText}
         </label>
       </div>
       {isLoading ? (

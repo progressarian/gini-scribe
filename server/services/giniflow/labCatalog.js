@@ -33,20 +33,20 @@ const CATALOG_SQL = `
 WITH RECURSIVE ${REPORT_MATCH_CTES},
 tree AS (
   SELECT rep.ordered_test, t.id, t.parent_test_id, t.name, t.unit, t.input_type, t.formula,
-         t.decimals, t.options, rt.sequence::numeric AS ord, 0 AS depth, rt.is_required
+         t.decimals, t.options, t.print_on_report, rt.sequence::numeric AS ord, 0 AS depth, rt.is_required
     FROM rep
     JOIN lab_report_tests rt ON rt.report_id = rep.report_id
     JOIN lab_test_catalog t ON t.id = rt.test_id AND COALESCE(t.is_active, TRUE)
   UNION ALL
   SELECT tree.ordered_test, c.id, c.parent_test_id, c.name, c.unit, c.input_type, c.formula,
-         c.decimals, c.options, tree.ord + COALESCE(c.sequence, 0) / 1000.0, tree.depth + 1, tree.is_required
+         c.decimals, c.options, c.print_on_report, tree.ord + COALESCE(c.sequence, 0) / 1000.0, tree.depth + 1, tree.is_required
     FROM tree
     JOIN lab_test_catalog c ON c.parent_test_id = tree.id AND COALESCE(c.is_active, TRUE)
    WHERE tree.depth < 4
 )
 SELECT DISTINCT ON (tree.ordered_test, tree.id)
        tree.ordered_test, tree.id, tree.parent_test_id, tree.name, tree.unit, tree.input_type,
-       tree.formula, tree.decimals, tree.options, tree.depth, tree.ord, tree.is_required,
+       tree.formula, tree.decimals, tree.options, tree.print_on_report, tree.depth, tree.ord, tree.is_required,
        rng.min_value, rng.max_value, rng.min_critical, rng.max_critical, rng.text_range
   FROM tree
   LEFT JOIN LATERAL (
@@ -62,14 +62,16 @@ SELECT DISTINCT ON (tree.ordered_test, tree.id)
   ) rng ON TRUE
  ORDER BY tree.ordered_test, tree.id, tree.ord`;
 
+const rangeOf = (row) => ({
+  minValue: row.min_value,
+  maxValue: row.max_value,
+  minCritical: row.min_critical,
+  maxCritical: row.max_critical,
+  textRange: row.text_range,
+});
+
 const shape = (row) => {
-  const range = {
-    minValue: row.min_value === null ? null : Number(row.min_value),
-    maxValue: row.max_value === null ? null : Number(row.max_value),
-    minCritical: row.min_critical === null ? null : Number(row.min_critical),
-    maxCritical: row.max_critical === null ? null : Number(row.max_critical),
-    textRange: row.text_range,
-  };
+  const range = rangeOf(row);
   return {
     testId: String(row.id),
     ord: Number(row.ord),
@@ -80,6 +82,7 @@ const shape = (row) => {
     formula: row.formula,
     decimals: row.decimals ?? 2,
     options: row.options || [],
+    printOnReport: row.print_on_report,
     calculated: !!row.formula,
     depth: row.depth,
     isGroup: row.input_type === "group",
@@ -162,13 +165,7 @@ export async function catalogTestsByIds(ids, { sex = null, ageYears = null } = {
     formula: row.formula,
     decimals: row.decimals ?? 2,
     options: row.options || [],
-    range: {
-      minValue: row.min_value === null ? null : Number(row.min_value),
-      maxValue: row.max_value === null ? null : Number(row.max_value),
-      minCritical: row.min_critical === null ? null : Number(row.min_critical),
-      maxCritical: row.max_critical === null ? null : Number(row.max_critical),
-      textRange: row.text_range,
-    },
+    range: rangeOf(row),
   }));
 }
 

@@ -28,6 +28,13 @@ export function useLabReportSearch(q, enabled = true) {
   });
 }
 
+export function useLabPrintFields() {
+  return useQuery({
+    queryKey: [...LAB_CATALOG_KEY, "print-fields"],
+    queryFn: async () => (await api.get(`${BASE}/print-fields`)).data,
+  });
+}
+
 function useCatalogWrite(request) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -60,6 +67,9 @@ export const useAddField = () =>
 
 export const useUpdateField = () =>
   useCatalogWrite(({ fieldId, ...body }) => api.patch(`${BASE}/fields/${fieldId}`, body));
+
+export const useSetFieldPrint = () =>
+  useCatalogWrite(({ fieldId, ...body }) => api.put(`${BASE}/fields/${fieldId}/print`, body));
 
 export const useMoveField = () =>
   useCatalogWrite(({ reportId, ...body }) => api.put(`${BASE}/reports/${reportId}/order`, body));

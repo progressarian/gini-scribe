@@ -67,6 +67,9 @@ export default function LabResultsFooter({
   unsaved,
   unsavedNames,
   toApprove,
+  picked,
+  canApprove,
+  onPickedDone,
   approveBody,
   clearing,
   missing,
@@ -81,16 +84,14 @@ export default function LabResultsFooter({
   const approve = useApproveLabResults();
   const issue = useIssueLabReport();
   const { report, lab, results, printing } = data;
-  const canApprove =
-    Boolean(lab) &&
-    hasCapability(doctor, CAP.LAB_ANALYZER_REVIEW) &&
-    hasCapability(doctor, CAP.LAB_REPORT_VERIFY);
   const waiting = toApprove.length + clearing.length;
   const verified = report?.status === "verified";
   const mayIssue = hasCapability(doctor, CAP.LAB_REPORT_VERIFY);
   const canIssue =
     mayIssue && Boolean(report?.issuable && report.fingerprint) && !verified && !report.qrActive;
   const blocked = toApprove.filter((value) => value.blocked);
+  const isPart = picked.length > 0 && (picked.length < toApprove.length || clearing.length > 0);
+  const pickedBlocked = picked.some((value) => value.blocked);
   const hasValues = results.length > 0 || toApprove.length > 0;
 
   const close = () => {
@@ -99,16 +100,24 @@ export default function LabResultsFooter({
     issue.reset();
   };
 
-  const approveNow = (overrideReason = null) =>
+  const send = (extra) =>
     approve.mutate(
-      { ...target, ...approveBody, overrideReason },
+      { ...target, ...approveBody, ...extra },
       {
         onSuccess: (done) => {
           setDialog(null);
+          onPickedDone();
           onApproved?.(done);
         },
       },
     );
+  const approveNow = (overrideReason = null) => send({ overrideReason });
+  const approvePicked = (overrideReason = null) =>
+    send({
+      overrideReason,
+      only: picked.map((value) => value.field),
+      machineIds: picked.map((value) => value.machineId).filter(Boolean),
+    });
   const needsReason = toApprove.some((value) => value.alarm);
 
   const openPdf = () =>
@@ -151,10 +160,23 @@ export default function LabResultsFooter({
           {canSave ? <Ico as={Check} /> : null}
           {saveLabel}
         </button>
-        {canApprove && waiting > 0 ? (
+        {canApprove && isPart ? (
           <button
             type="button"
             className="st-btn st-btn-grn"
+            disabled={saving || approve.isPending || wrongCount > 0 || pickedBlocked}
+            onClick={() =>
+              picked.some((value) => value.alarm) ? setDialog("approvePicked") : approvePicked()
+            }
+          >
+            <Ico as={BadgeCheck} />{" "}
+            {approve.isPending ? "Approving…" : `Approve ${picked.length} selected`}
+          </button>
+        ) : null}
+        {canApprove && waiting > 0 ? (
+          <button
+            type="button"
+            className={`st-btn ${isPart ? "st-btn-g" : "st-btn-grn"}`}
             disabled={saving || approve.isPending || wrongCount > 0 || blocked.length > 0}
             onClick={() => (needsReason || clearing.length ? setDialog("approve") : approveNow())}
           >
@@ -211,7 +233,7 @@ export default function LabResultsFooter({
           Before approving, change or remove: {blocked.map((value) => value.name).join(", ")}.
         </span>
       ) : null}
-      {approve.isError && dialog !== "approve" ? (
+      {approve.isError && !dialog?.startsWith("approve") ? (
         <span className="lr-foot__note lr-foot__note--warn" role="alert">
           {errorOf(approve.error, "Could not approve. Try again")}
         </span>
@@ -239,7 +261,7 @@ export default function LabResultsFooter({
       <span className="lr-foot__note">
         {unsaved && hasValues && !lab ? "Save the new values first to print them. " : ""}
         {lab
-          ? "Save keeps values inside the lab. Doctors and the patient see them after a lab admin approves. When every value is approved, the report is saved as a file in the patient record."
+          ? "Save keeps values inside the lab. Doctors and the patient see them after a lab admin approves. Tick values to approve only those; the rest stay in the lab. When every value is approved, the report is saved as a file in the patient record."
           : "Empty rows are skipped. Saved values go to the doctor."}
       </span>
     </div>
@@ -259,6 +281,20 @@ export default function LabResultsFooter({
           error={approve.isError ? errorOf(approve.error, "Could not approve. Try again") : null}
           onCancel={close}
           onApprove={approveNow}
+        />
+      ) : null}
+      {dialog === "approvePicked" ? (
+        <ApproveResultsDialog
+          patient={patient}
+          values={picked}
+          clearing={[]}
+          missing={[]}
+          report={report}
+          held={toApprove.length - picked.length}
+          busy={approve.isPending}
+          error={approve.isError ? errorOf(approve.error, "Could not approve. Try again") : null}
+          onCancel={close}
+          onApprove={approvePicked}
         />
       ) : null}
       {dialog === "issue" ? (

@@ -3,7 +3,7 @@ import { testIdFinder } from "../giniflow/labResultDrafts.js";
 
 export const rowCount = (sections) => sections.reduce((sum, { rows }) => sum + rows.length, 0);
 
-export function withSharedRows(sections, groups) {
+function withSharedRows(sections, groups) {
   const testIdOf = testIdFinder(groups);
   const known = sections.flatMap(({ groupName, rows }) =>
     rows
@@ -37,4 +37,20 @@ export function withSharedRows(sections, groups) {
     else filled.push({ groupName: test, rows: shared });
   }
   return filled;
+}
+
+export function printedSections(sections, groups) {
+  const hidden = new Set(
+    groups
+      .flatMap(({ params }) => params)
+      .filter((param) => param.testId && param.printOnReport === false)
+      .map((param) => String(param.testId)),
+  );
+  const testIdOf = testIdFinder(groups);
+  return withSharedRows(sections, groups)
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter((row) => !hidden.has(testIdOf(row.name, section.groupName))),
+    }))
+    .filter(({ rows }) => rows.length);
 }

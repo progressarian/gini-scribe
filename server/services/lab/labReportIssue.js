@@ -13,7 +13,7 @@ import {
 import { reportDataFor, reportFileName } from "./labReportData.js";
 import { renderLabReportPdf } from "./labReportLayout.js";
 import { sortByMachine } from "./labMachineOrder.js";
-import { withSharedRows } from "./labSharedRows.js";
+import { printedSections } from "./labSharedRows.js";
 import { labReportDesign } from "./labReportSettings.js";
 
 const TITLE_MAX = 200;
@@ -173,6 +173,8 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
 
   const previous = await latestReport(target, db);
   if (isCurrent(previous, fingerprint)) throw bad("This report is already verified");
+  const sections = printedSections(data.sections, await orderedGroups(target, db));
+  if (!sections.length) throw bad("None of the saved results are set to print on the report");
 
   const design = await labReportDesign(db);
   const verifiedAt = new Date();
@@ -184,7 +186,7 @@ export async function issueLabReport(target, { fingerprint, actorId = null }, db
   const snapshot = {
     patient: data.patient,
     dates: { ...data.dates, reported: verifiedAt },
-    sections: withSharedRows(data.sections, await orderedGroups(target, db)),
+    sections,
     amended,
   };
   const pdf = await renderLabReportPdf({

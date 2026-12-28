@@ -11,19 +11,10 @@ import { PdfButton } from "../../billing/counter/PdfViewer";
 import Ico from "../Ico";
 import LoadingRows from "../LoadingRows";
 import LabSection from "./LabSection";
-import { ageSex, countOf, minutesBetween, reportTitle, waitText } from "./labDisplay";
+import { ageSex, countOf, dayText, minutesBetween, reportTitle, waitText } from "./labDisplay";
 import "./LabHistorySearch.css";
 
-const dayText = (day) =>
-  day
-    ? new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "No date";
-
-function Failed({ children, onRetry }) {
+export function HistoryFailed({ children, onRetry }) {
   return (
     <p className="lab-hist__note" role="alert">
       {children}{" "}
@@ -102,7 +93,8 @@ function PatientHistory({ patient, onViewReport }) {
   const { data, isLoading, isError, refetch } = useLabPatientHistory(patient.id);
   if (isLoading)
     return <LoadingRows type="lines" label={`Loading lab history of ${patient.name}`} />;
-  if (isError) return <Failed onRetry={refetch}>Unable to load the lab history.</Failed>;
+  if (isError)
+    return <HistoryFailed onRetry={refetch}>Unable to load the lab history.</HistoryFailed>;
   if (!data.records.length)
     return <p className="lab-hist__note">No lab tests or reports for this patient yet.</p>;
   return (
@@ -173,7 +165,7 @@ export default function LabHistorySearch({ term, onViewReport }) {
       {isLoading ? (
         <LoadingRows rows={3} label="Searching all patients" />
       ) : isError ? (
-        <Failed onRetry={refetch}>Unable to search patients.</Failed>
+        <HistoryFailed onRetry={refetch}>Unable to search patients.</HistoryFailed>
       ) : !patients.length ? (
         <p className="lab-hist__note">
           No patient matches “{term.trim()}”. Check the name, file number, ref number or phone.

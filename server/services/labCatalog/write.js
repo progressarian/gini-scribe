@@ -200,6 +200,7 @@ const fieldState = (row) => ({
   input_type: row.input_type,
   decimals: row.decimals,
   is_active: row.is_active,
+  print_on_report: row.print_on_report,
   formula: row.formula ?? null,
   options: row.options?.length ? row.options : null,
 });
@@ -404,7 +405,8 @@ async function formulasUsing(client, fieldId) {
 export function updateField(fieldId, input, actorId, db = pool) {
   return inTransaction(db, async (client) => {
     const { rows } = await client.query(
-      `SELECT id, name, unit, no_unit, input_type, decimals, formula, options, is_active, updated_at
+      `SELECT id, name, unit, no_unit, input_type, decimals, formula, options, is_active,
+              print_on_report, updated_at
          FROM lab_test_catalog WHERE id = $1 FOR UPDATE`,
       [fieldId],
     );
@@ -419,6 +421,7 @@ export function updateField(fieldId, input, actorId, db = pool) {
     if (input.noUnit !== undefined) next.no_unit = !!input.noUnit;
     if (input.decimals !== undefined) next.decimals = input.decimals;
     if (input.active !== undefined) next.is_active = !!input.active;
+    if (input.printOnReport !== undefined) next.print_on_report = !!input.printOnReport;
     if (input.formula !== undefined) {
       next.formula = input.formula?.trim() || null;
       if (next.formula) next.input_type = "numeric";
@@ -461,7 +464,7 @@ export function updateField(fieldId, input, actorId, db = pool) {
       await client.query(
         `UPDATE lab_test_catalog
             SET name = $2, unit = $3, no_unit = $4, input_type = $5, decimals = $6, is_active = $7,
-                formula = $8, options = $9, edited_at = NOW(), updated_at = NOW()
+                formula = $8, options = $9, print_on_report = $10, edited_at = NOW(), updated_at = NOW()
           WHERE id = $1`,
         [
           row.id,
@@ -473,6 +476,7 @@ export function updateField(fieldId, input, actorId, db = pool) {
           next.is_active,
           next.formula,
           next.options,
+          next.print_on_report,
         ],
       );
       await audit(client, actorId, "field", row.id, "update", before, after);
@@ -504,6 +508,36 @@ export function updateField(fieldId, input, actorId, db = pool) {
       }
     }
     return { id: String(row.id) };
+  });
+}
+
+export function setFieldPrint(fieldId, { printOnReport }, actorId, db = pool) {
+  return inTransaction(db, async (client) => {
+    const { rows } = await client.query(
+      `SELECT id, input_type, print_on_report FROM lab_test_catalog WHERE id = $1 FOR UPDATE`,
+      [fieldId],
+    );
+    const field = rows[0];
+    if (!field) throw fail(404, "Field not found");
+    if (field.input_type === "group") throw fail(400, "A heading has no result to print");
+    if (field.print_on_report !== printOnReport) {
+      await client.query(
+        `UPDATE lab_test_catalog
+            SET print_on_report = $2, edited_at = NOW(), updated_at = NOW()
+          WHERE id = $1`,
+        [field.id, printOnReport],
+      );
+      await audit(
+        client,
+        actorId,
+        "field",
+        field.id,
+        "update",
+        { print_on_report: field.print_on_report },
+        { print_on_report: printOnReport },
+      );
+    }
+    return { id: String(field.id), printOnReport };
   });
 }
 
@@ -598,16 +632,22 @@ export function moveField(reportId, { fieldId, direction }, actorId, db = pool) 
 const RANGE_COLUMNS = `id, gender, min_age_days, max_age_days, min_value, max_value, min_critical,
   max_critical, text_range, is_pregnant`;
 
-const numOrNull = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
+
+const limitText = (v) => {
+  const text = String(v ?? "").trim();
+  if (!text) return null;
+  return PLAIN_DECIMAL.test(text) ? text : String(Number(text));
+};
 
 const rangeState = (r) => ({
   gender: r.gender,
   min_age_days: Number(r.min_age_days),
   max_age_days: Number(r.max_age_days),
-  min_value: numOrNull(r.min_value),
-  max_value: numOrNull(r.max_value),
-  min_critical: numOrNull(r.min_critical),
-  max_critical: numOrNull(r.max_critical),
+  min_value: limitText(r.min_value),
+  max_value: limitText(r.max_value),
+  min_critical: limitText(r.min_critical),
+  max_critical: limitText(r.max_critical),
   text_range: r.text_range || null,
 });
 
@@ -647,10 +687,10 @@ export function replaceRanges(fieldId, { expectedUpdatedAt, ranges }, actorId, d
       gender: r.gender,
       min_age_days: Number(r.minAgeDays),
       max_age_days: Number(r.maxAgeDays),
-      min_value: numOrNull(r.min),
-      max_value: numOrNull(r.max),
-      min_critical: numOrNull(r.minCritical),
-      max_critical: numOrNull(r.maxCritical),
+      min_value: limitText(r.min),
+      max_value: limitText(r.max),
+      min_critical: limitText(r.minCritical),
+      max_critical: limitText(r.maxCritical),
       text_range: String(r.text ?? "").trim() || null,
     }));
     const keep = new Set(next.filter((r) => r.id).map((r) => r.id));

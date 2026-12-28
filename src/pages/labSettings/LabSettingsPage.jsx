@@ -11,6 +11,7 @@ import AnalyzerCodesCard from "../../components/labAnalyzers/AnalyzerCodesCard";
 import TestMachinesCard from "../../components/labAnalyzers/TestMachinesCard";
 import LabReportLayoutCard from "../../components/labReportLayout/LabReportLayoutCard";
 import PrintDefaultsCard from "../../components/labSettings/PrintDefaultsCard";
+import ReportResultsCard from "../../components/labSettings/ReportResultsCard";
 import MachineOrderCard from "../../components/labSettings/MachineOrderCard";
 import CoverageCard from "../../components/labAnalyzers/CoverageCard";
 import AnalyzerSetupFrame from "../labAnalyzers/AnalyzerSetupFrame";
@@ -76,6 +77,7 @@ export const LAB_SETTINGS_GROUPS = [
     title: "Lab report",
     sections: [
       { key: "report-layout", label: "Report layout", render: () => <LabReportLayoutCard /> },
+      { key: "report-results", label: "Results on report", render: () => <ReportResultsCard /> },
       { key: "print-options", label: "Print options", render: () => <PrintDefaultsCard /> },
       { key: "machine-order", label: "Machine order", render: () => <MachineOrderCard /> },
     ],

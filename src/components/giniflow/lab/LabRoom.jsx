@@ -62,6 +62,8 @@ import LabAttachmentsDialog from "./LabAttachmentsDialog";
 import SavedReports from "./SavedReports";
 import LabReportFiles from "./LabReportFiles";
 import LabNumber from "./LabNumber";
+import PastReadings from "./PastReadings";
+import PatientIdentity from "./PatientIdentity";
 import LabRouteDialog from "./LabRouteDialog";
 import LabStepTrack from "./LabStepTrack";
 import ReportDropZone from "./ReportDropZone";
@@ -84,7 +86,6 @@ import {
   ROOM_ICONS,
   STAGE_ICONS,
   actionIcon,
-  ageSex,
   clock,
   countOf,
   plainLabel,
@@ -119,7 +120,6 @@ import ReportReleasesPage from "../../../pages/billing/ReportReleasesPage";
 import { useReleaseRequests } from "../../../queries/hooks/useReportReleases";
 import { testCancelReasonLabel } from "../../../../shared/testCancelReasons.js";
 import { OutsourcedTag, TestNames } from "../OutsourcedTests.jsx";
-import RecentConsultChip from "../RecentConsultChip.jsx";
 import {
   LAB_ROOMS,
   LAB_RUNGS,
@@ -355,18 +355,6 @@ function CaseSection({ id, title, children }) {
   );
 }
 
-function PatientIdentity({ name, age, sex, fileNo, recentConsult }) {
-  const ageSexLabel = ageSex({ age, sex });
-  return (
-    <div className="dp-ident">
-      <span className="dp-name">{name}</span>
-      {ageSexLabel && <span className="dp-ident-meta">({ageSexLabel})</span>}
-      {fileNo && <span className="dp-ident-meta">· {fileNo}</span>}
-      <RecentConsultChip recent={recentConsult} detail />
-    </div>
-  );
-}
-
 const orderStageNow = (order, single) => ({
   label: TEST_STATUS_LABEL[order.sampleStatus] || order.sampleStatus,
   held: order.cancelHeld,
@@ -386,6 +374,7 @@ const offersUrgentCancel = (room, held, stage) =>
   held || (room !== LAB_ROOMS.PROCESSING && stage === CANCEL_STAGE.request);
 
 function LabDetailPane({
+  canSeeReadings,
   order,
   group,
   room,
@@ -449,6 +438,9 @@ function LabDetailPane({
               fileNo={order.fileNo}
               recentConsult={order.recentConsult}
             />
+            {canSeeReadings && order.patientId && (
+              <PastReadings key={order.patientId} patient={order} />
+            )}
             <OrderPill order={order} group={group} />
           </div>
           <div className="dp-meta">
@@ -744,6 +736,7 @@ function LabDetailPane({
 }
 
 function HealthrayCasePane({
+  canSeeReadings,
   row,
   onClose,
   onAction,
@@ -801,6 +794,7 @@ function HealthrayCasePane({
               <Ico as={ArrowLeft} /> Back
             </button>
             <PatientIdentity name={row.name} age={row.age} sex={row.sex} fileNo={row.fileNo} />
+            {canSeeReadings && row.patientId && <PastReadings key={row.patientId} patient={row} />}
             <span className={`sp ${pill.cls}`}>{pill.text}</span>
           </div>
           <div className="dp-meta">
@@ -1898,6 +1892,7 @@ export default function LabRoom({ room = null }) {
         onOpen={(order) => setOpenOrderId(order.orderId)}
         onHomeCollect={openHomeForOrder}
         busy={advance.isPending || upload.isPending}
+        canPrint={canFileReport}
         showStatus={showStatus}
       />
     ) : (
@@ -1906,6 +1901,7 @@ export default function LabRoom({ room = null }) {
         row={row}
         onOpen={() => setOpenCaseId(caseRowKey(row))}
         readOnly={readOnly}
+        canPrint={canFileReport}
         showStatus={showStatus}
       />
     );
@@ -2263,6 +2259,7 @@ export default function LabRoom({ room = null }) {
       {viewingDoc && <PdfViewerModal doc={viewingDoc} onClose={() => setViewingDoc(null)} />}
 
       <HealthrayCasePane
+        canSeeReadings={canSearchHistory}
         room={inRoom}
         onViewReport={setViewingDoc}
         onResultsSaved={onResultsSaved}
@@ -2290,6 +2287,7 @@ export default function LabRoom({ room = null }) {
       />
 
       <LabDetailPane
+        canSeeReadings={canSearchHistory}
         room={inRoom}
         onViewReport={setViewingDoc}
         order={openOrder}

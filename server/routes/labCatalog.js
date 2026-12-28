@@ -7,6 +7,7 @@ import {
   labAddFieldSchema,
   labFormulaFromTextSchema,
   labCreateReportSchema,
+  labFieldPrintSchema,
   labLinkReportSchema,
   labMoveFieldSchema,
   labRemoveFieldSchema,
@@ -17,7 +18,7 @@ import {
   labUpdateFieldSchema,
 } from "../schemas/index.js";
 import { formulaFromText } from "../services/labCatalog/formulaFromText.js";
-import { readHistory, readTest } from "../services/labCatalog/read.js";
+import { printFields, readHistory, readTest } from "../services/labCatalog/read.js";
 import {
   addField,
   createAndLinkReport,
@@ -26,6 +27,7 @@ import {
   removeField,
   replaceRanges,
   searchReports,
+  setFieldPrint,
   setResultsAsFile,
   unlinkReport,
   updateField,
@@ -50,6 +52,12 @@ router.get(
   gate,
   validateQuery(labReportSearchSchema),
   route("Lab catalogue report search", (req) => searchReports(req.query.q)),
+);
+
+router.get(
+  "/lab-catalog/print-fields",
+  gate,
+  route("Lab catalogue print list", () => printFields()),
 );
 
 router.get(
@@ -136,6 +144,15 @@ router.patch(
   validate(labUpdateFieldSchema),
   route("Lab catalogue update field", (req) =>
     updateField(req.params.fieldId, req.body, actor(req)),
+  ),
+);
+
+router.put(
+  `/lab-catalog/fields/:fieldId${ID}/print`,
+  gate,
+  validate(labFieldPrintSchema),
+  route("Lab catalogue print on report", (req) =>
+    setFieldPrint(req.params.fieldId, req.body, actor(req)),
   ),
 );
 

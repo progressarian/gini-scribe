@@ -410,6 +410,7 @@ import {
   finishOrderWithoutRest,
 } from "../services/giniflow/labResults.js";
 import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
+import { labReadings } from "../services/giniflow/labReadings.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
 import { saveCompleteReport, savePrintCopy } from "../services/giniflow/labPrintCopy.js";
@@ -3097,15 +3098,27 @@ router.get(
   },
 );
 
-router.get("/giniflow/stations/lab/history/patient/:patientId", benchGate, async (req, res) => {
+const patientHistoryRoute = (read, label) => async (req, res) => {
   try {
     if (!/^\d{1,9}$/.test(req.params.patientId))
       return res.status(400).json({ error: "Invalid patient id" });
-    res.json(await labHistory(Number(req.params.patientId)));
+    res.json(await read(Number(req.params.patientId)));
   } catch (e) {
-    handleError(res, e, "Gini Flow lab patient history");
+    handleError(res, e, label);
   }
-});
+};
+
+router.get(
+  "/giniflow/stations/lab/history/patient/:patientId",
+  benchGate,
+  patientHistoryRoute(labHistory, "Gini Flow lab patient history"),
+);
+
+router.get(
+  "/giniflow/stations/lab/history/patient/:patientId/readings",
+  benchGate,
+  patientHistoryRoute(labReadings, "Gini Flow lab patient readings"),
+);
 
 mountCancelledTestRoutes(router, { prefix: "lab", gate: labGate, station: "lab" });
 

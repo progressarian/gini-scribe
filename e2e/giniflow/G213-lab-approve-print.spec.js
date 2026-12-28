@@ -609,6 +609,73 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     expect((await qr()).version).toBe(after.version);
   });
 
+  test("9c. a field kept off the report is saved but not printed, on old and new reports", async () => {
+    const target = { orderId: ids.first.id };
+    const latest = () =>
+      one(
+        `SELECT version, snapshot::text AS snapshot FROM lab_reports
+          WHERE lab_order_id = $1 ORDER BY version DESC LIMIT 1`,
+        [ids.first.id],
+      );
+    const old = await latest();
+    expect(old.snapshot).toContain(PARAMS.chol.name);
+    await query(`UPDATE lab_test_catalog SET print_on_report = FALSE WHERE id = $1`, [
+      ids.params.chol,
+    ]);
+    try {
+      expect((await form(ids.first.id)).report.status).toBe("verified");
+      const reprint = await pdfText((await typedOrderReport(ids.first.id)).pdf);
+      expect(reprint).not.toContain(PARAMS.chol.name);
+      expect(reprint).toContain(PARAMS.sum.name);
+      expect(reprint).not.toMatch(/Not\s+valid/);
+      const { rowCount } = await query(
+        `UPDATE lab_results SET result = 121, result_text = NULL
+          WHERE lab_order_id = $1 AND test_name = $2`,
+        [ids.first.id, PARAMS.trig.name],
+      );
+      expect(rowCount).toBe(1);
+      const { report } = await form(ids.first.id);
+      const sent = uploads.length;
+      await issueLabReport(target, {
+        fingerprint: report.fingerprint,
+        actorId: USERS.lab_admin.id,
+      });
+      const issued = await latest();
+      expect(issued.version).toBe(old.version + 1);
+      expect(issued.snapshot).not.toContain(PARAMS.chol.name);
+      const stored = await pdfText(uploads[sent]);
+      expect(stored).not.toContain(PARAMS.chol.name);
+      expect(stored).toContain(PARAMS.sum.name);
+      expect((await published(ids.first.id)).map(([name]) => name)).toContain(PARAMS.chol.name);
+    } finally {
+      await query(`UPDATE lab_test_catalog SET print_on_report = TRUE WHERE id = $1`, [
+        ids.params.chol,
+      ]);
+    }
+  });
+
+  test("9d. a result can be left out of one print, and the paper says it is not the full report", async () => {
+    const before = await paperTrail(ids.first.id);
+    const { printing } = await form(ids.first.id);
+    expect(printing.results.approved[LIPID]).toContain(PARAMS.trig.name);
+    const leaveOut = [{ test: LIPID, result: PARAMS.trig.name }];
+    const print = (body) =>
+      typedOrderReport(ids.first.id, {
+        tests: [LIPID],
+        values: "approved",
+        settings: printing.settings,
+        ...body,
+      });
+    const text = await pdfText((await print({ leaveOut })).pdf);
+    expect(text).not.toContain(PARAMS.trig.name);
+    expect(text).toContain(PARAMS.sum.name);
+    expect(text).toContain("This is not the full report");
+    expect(await pdfText((await print({})).pdf)).toContain(PARAMS.trig.name);
+    const everything = printing.results.approved[LIPID].map((result) => ({ test: LIPID, result }));
+    await expect(print({ leaveOut: everything })).rejects.toThrow(/Pick at least one result/);
+    expect(await paperTrail(ids.first.id)).toEqual(before);
+  });
+
   test("10. cancelled tests lose their unapproved values", async () => {
     const order = await paidOrder("A2");
     await call("lab_admin", "post", resultsPath(order.id), {
@@ -622,6 +689,126 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     expect((await form(order.id)).lab.typed.map((row) => row.testName)).toEqual([PARAMS.salt.name]);
     await keepDraftRows(getPool(), { orderId: order.id }, null);
     expect((await form(order.id)).lab.typed).toEqual([]);
+  });
+
+  test("10b. ticked values are approved alone; the rest stay saved in the lab", async () => {
+    const order = await paidOrder("A7");
+    const target = { orderId: order.id };
+    const path = `${resultsPath(order.id)}/approve`;
+    await call("lab_admin", "post", resultsPath(order.id), {
+      rows: [rowFor("salt", 4), rowFor("hormone", 7)],
+    });
+    await machineSends("cobas-c311", order.accession, { chol: 180, trig: 120 });
+    const rows = [
+      rowFor("chol", 180),
+      rowFor("trig", 120),
+      rowFor("sum", 300),
+      rowFor("salt", 4),
+      rowFor("hormone", 7),
+    ];
+    const pick = (...keys) =>
+      keys.map((key) => {
+        const { testId, testName, panelName } = rowFor(key, "");
+        return { testId, testName, panelName };
+      });
+    const approve = async (keys) => {
+      const data = await form(order.id);
+      const machineIds = data.lab.machine
+        .filter((result) => keys.some((key) => PARAMS[key].name === result.testName))
+        .map((result) => result.id);
+      return call(
+        "lab_admin",
+        "post",
+        path,
+        approveBody(data, rows, { machineIds, only: pick(...keys) }),
+      );
+    };
+
+    expect((await approve([])).status).toBe(400);
+    const early = await approve(["sum", "chol"]);
+    expect(early.status).toBe(409);
+    expect(early.body.error).toContain(`Approve ${PARAMS.trig.name} too`);
+    expect(await published(order.id)).toEqual([]);
+
+    const one = await approve(["salt"]);
+    expect(one.status, JSON.stringify(one.body)).toBe(200);
+    expect(one.body).toMatchObject({ issued: false, waiting: 4 });
+    expect(await published(order.id)).toEqual(named4({ salt: "4" }));
+    let left = await form(order.id);
+    expect(left.lab.typed.map((row) => row.testName)).toContain(PARAMS.hormone.name);
+    expect(left.lab.typed.map((row) => row.testName)).not.toContain(PARAMS.salt.name);
+    expect(left.lab.machine).toHaveLength(2);
+    expect(await statusOf(order.id)).toBe("processing");
+    expect(await paperTrail(order.id)).toMatchObject({ reports: 0, links: 0 });
+    expect((await approve(["salt"])).status).toBe(409);
+
+    const panel = await approve(["chol", "trig", "sum"]);
+    expect(panel.status, JSON.stringify(panel.body)).toBe(200);
+    expect(await published(order.id)).toEqual(
+      named4({ chol: "180", trig: "120", sum: "300", salt: "4" }),
+    );
+    left = await form(order.id);
+    expect(left.lab.machine).toEqual([]);
+    expect(left.lab.typed.map((row) => row.testName)).toEqual([PARAMS.hormone.name]);
+    expect(await statusOf(order.id)).toBe("processing");
+
+    const done = await approveLabResults(target, {
+      ...approveBody(left, rows, { only: pick("hormone") }),
+      actorId: USERS.lab_admin.id,
+    });
+    expect(done).toMatchObject({ issued: true, waiting: 0, reportError: null });
+    const after = await form(order.id);
+    expect(after.report.status).toBe("verified");
+    expect(after.lab.typed).toEqual([]);
+    expect(await statusOf(order.id)).toBe("uploaded");
+  });
+
+  test("10c. on screen: tick one value, or a whole test from its header, and approve it", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const order = await paidOrder("A8");
+    await machineSends("cobas-c311", order.accession, { chol: 150, trig: 90 });
+    await call("lab_admin", "post", resultsPath(order.id), {
+      rows: [rowFor("salt", 4), rowFor("hormone", 9)],
+    });
+    const pane = await openPane(page, order);
+    const tick = (name) => pane.getByRole("checkbox", { name: `Approve ${name}`, exact: true });
+    const whole = pane.getByRole("checkbox", { name: `Approve every value of ${LIPID}` });
+    const selected = (count) =>
+      pane.getByRole("button", { name: `Approve ${count} selected`, exact: true });
+
+    await expect(tick(PARAMS.sum.name)).toBeDisabled();
+    await tick(PARAMS.chol.name).check();
+    await expect(tick(PARAMS.sum.name)).not.toBeChecked();
+    await expect(whole).toHaveJSProperty("indeterminate", true);
+    await expect(selected(1)).toBeEnabled();
+    await whole.click();
+    await expect(whole).toBeChecked();
+    await expect(tick(PARAMS.sum.name)).toBeChecked();
+    await expect(selected(3)).toBeEnabled();
+    await shot(page, "g213-ticks");
+    await whole.click();
+    await expect(pane.getByRole("button", { name: /selected$/ })).toHaveCount(0);
+
+    await tick(PARAMS.salt.name).check();
+    await selected(1).click();
+    await expect(tick(PARAMS.salt.name)).toHaveCount(0);
+    expect(await published(order.id)).toEqual(named4({ salt: "4" }));
+    await expect(pane.getByLabel(`${PARAMS.hormone.name} result`)).toHaveValue("9");
+    await expect(pane.getByRole("button", { name: "Approve all 4 values" })).toBeEnabled();
+
+    await whole.click();
+    await selected(3).click();
+    await expect(whole).toHaveCount(0);
+    expect(await published(order.id)).toEqual(
+      named4({ chol: "150", trig: "90", sum: "240", salt: "4" }),
+    );
+    await expect(pane.getByRole("button", { name: "Approve all 1 value" })).toBeEnabled();
+    await page.setViewportSize({ width: 390, height: 900 });
+    expect(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(false);
+    await shot(page, "g213-ticks-390");
   });
 
   test("11. the sidebar: machine values in the boxes, every field shown, save, print, approve", async ({
@@ -675,6 +862,16 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
       await expect(print.getByLabel(new RegExp(`^${name} \\(after approval\\)`))).toBeDisabled();
     await expect(print.getByText("Share report")).toHaveCount(0);
     await shot(page, "g213-print");
+    const without = page.waitForRequest(
+      (req) => req.url().endsWith("/print.pdf") && req.postDataJSON().leaveOut.length === 1,
+    );
+    await print.getByLabel(PARAMS.chol.name, { exact: true }).uncheck();
+    expect((await without).postDataJSON().leaveOut).toEqual([
+      { test: LIPID, result: PARAMS.chol.name },
+    ]);
+    await expect(print).toContainText("Exactly as it prints");
+    await shot(page, "g213-print-results");
+    await print.getByLabel(PARAMS.chol.name, { exact: true }).check();
     const main = print.getByRole("button", { name: /^Print/ });
     await print.getByRole("button", { name: "Values" }).click();
     await expect(page.getByRole("option", { name: "Approved only", exact: true })).toBeDisabled();
