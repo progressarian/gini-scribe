@@ -115,7 +115,13 @@ const isIssuedCurrent = ({ issued, valuesAt }) =>
 
 const enteredReport = (target, found) =>
   isIssuedCurrent(found)
-    ? { target, file: null, at: found.issued.uploadedAt, title: found.issued.title }
+    ? {
+        target,
+        file: null,
+        at: found.issued.uploadedAt,
+        title: found.issued.title,
+        docId: found.issued.docId,
+      }
     : { target, file: null, at: found.valuesAt };
 
 const printableReports = (target, found) => [

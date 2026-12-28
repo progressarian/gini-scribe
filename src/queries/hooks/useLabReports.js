@@ -33,13 +33,13 @@ export function useLabReport(key, filters, { enabled = true } = {}) {
 
 export function useLabReportExport() {
   return useMutation({
-    mutationFn: async (filters) => {
+    mutationFn: async ({ key, filters }) => {
       const response = await api
-        .get(`${BASE}/export.xlsx`, { params: withoutBlanks(filters), responseType: "blob" })
+        .get(`${BASE}/${key}/export.xlsx`, { params: withoutBlanks(filters), responseType: "blob" })
         .catch(readBlobError);
       return {
         blob: response.data,
-        fileName: fileNameOf(response.headers, labReportFileName(filters)),
+        fileName: fileNameOf(response.headers, labReportFileName(key, filters)),
       };
     },
   });

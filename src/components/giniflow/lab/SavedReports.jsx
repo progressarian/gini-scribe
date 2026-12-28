@@ -33,7 +33,11 @@ export function SavedReportList({ files, onView, onRemove }) {
             >
               <Ico as={Eye} /> View
             </button>
-            <ReportShareButtons documentId={file.docId} label={`Share saved ${file.title}`} />
+            <ReportShareButtons
+              documentId={file.docId}
+              fileName={file.fileName}
+              label={`Share saved ${file.title}`}
+            />
             {canRemove ? (
               <button
                 type="button"

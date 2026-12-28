@@ -84,6 +84,22 @@ async function documentFor({ documentId, labOrderId }, db) {
   return { ...doc, title: patientTitleOf({ title: doc.title, source, snapshot }) };
 }
 
+export const reportReadyText = (name) => {
+  const firstName = String(name || "")
+    .trim()
+    .split(/\s+/)[0];
+  return `Hello${firstName ? ` ${firstName}` : ""}, your lab report from Gini Health is ready.`;
+};
+
+export async function reportMessageFor(documentId, db = pool) {
+  const { rows } = await db.query(
+    `SELECT p.name, p.phone FROM documents d JOIN patients p ON p.id = d.patient_id WHERE d.id = $1`,
+    [documentId],
+  );
+  if (!rows.length) throw Object.assign(new Error("Report not found"), { status: 404 });
+  return { phone: rows[0].phone, text: reportReadyText(rows[0].name) };
+}
+
 export async function createShareLink(
   { documentId, labOrderId = null, createdBy = null },
   db = pool,

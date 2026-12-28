@@ -1,1 +1,13 @@
-export const labReportFileName = ({ from, to }) => `lab-revenue-${from}-to-${to}.xlsx`;
+export const LAB_REPORT_SEARCH_MAX = 80;
+
+const FILE_NAMES = {
+  overview: "overview",
+  tests: "revenue-by-test",
+  details: "details",
+  workload: "workload",
+  categories: "by-category",
+  consultants: "by-consultant",
+};
+
+export const labReportFileName = (key, { from, to }) =>
+  `lab-${FILE_NAMES[key] ?? "report"}-${from}-to-${to}.xlsx`;

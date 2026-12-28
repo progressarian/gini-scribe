@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   Activity,
   BadgePercent,
@@ -29,6 +29,9 @@ import {
 import { errorOf, fromPaise } from "../components/billing/format";
 import { saveBlob } from "../components/billing/importText";
 import { toast } from "../stores/uiStore";
+import useDebounced from "../hooks/useDebounced";
+import SearchBox from "../components/ui/SearchBox";
+import { LAB_REPORT_SEARCH_MAX } from "../../shared/labReportFiles.js";
 import LoadFailed from "../components/billing/reportView/LoadFailed";
 import ReportFilters from "../components/billing/reportView/ReportFilters";
 import ReportSection from "../components/billing/reportView/ReportSection";
@@ -103,17 +106,30 @@ export default function LabReportsPage() {
   const download = useLabReportExport();
   const panelId = useId();
   const view = useReportFilters(catalog.data);
-  const { report, filters, sent, ready } = view;
+  const { report, filters, ready } = view;
+  const [search, setSearch] = useState("");
+  const settled = useDebounced(search);
+  const q = report?.search ? settled.trim() : "";
+  const typing = Boolean(report?.search) && search !== settled;
+  const sent = useMemo(() => ({ ...view.sent, q }), [view.sent, q]);
+  const cleared = view.cleared && !q;
+  const clearAll = () => {
+    setSearch("");
+    view.clearFilters();
+  };
   const result = useLabReport(report?.key, sent, { enabled: ready });
 
   const exportFile = () =>
-    download.mutate(filters, {
-      onSuccess: (file) => {
-        saveBlob(file);
-        toast(`Downloaded ${file.fileName}`, "success");
+    download.mutate(
+      { key: report.key, filters: sent },
+      {
+        onSuccess: (file) => {
+          saveBlob(file);
+          toast(`Downloaded ${file.fileName}`, "success");
+        },
+        onError: (e) => toast(errorOf(e, "Could not download the lab report"), "error"),
       },
-      onError: (e) => toast(errorOf(e, "Could not download the lab report"), "error"),
-    });
+    );
 
   return (
     <div className="gf lab-room brpt lab-reports">
@@ -125,6 +141,15 @@ export default function LabReportsPage() {
         tools={
           report ? (
             <>
+              {report.search ? (
+                <SearchBox
+                  alwaysOpen
+                  value={search}
+                  onChange={(text) => setSearch(text.slice(0, LAB_REPORT_SEARCH_MAX))}
+                  label="Search patients"
+                  placeholder="Search by patient name, UHID or phone"
+                />
+              ) : null}
               <ReportFilters
                 catalog={catalog.data}
                 report={report}
@@ -139,7 +164,7 @@ export default function LabReportsPage() {
                 type="button"
                 className="station-bar-btn station-bar-btn--primary"
                 onClick={exportFile}
-                disabled={!ready || download.isPending}
+                disabled={!ready || typing || download.isPending}
               >
                 <Ico as={Download} />
                 {download.isPending ? "Preparing…" : "Download Excel"}
@@ -200,8 +225,8 @@ export default function LabReportsPage() {
                         key={part.key}
                         part={part}
                         icon={TAB_ICONS[report.key]}
-                        onClear={view.clearFilters}
-                        cleared={view.cleared}
+                        onClear={clearAll}
+                        cleared={cleared}
                       />
                     ))}
                   </>

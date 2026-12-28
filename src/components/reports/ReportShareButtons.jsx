@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link2, MessageCircle } from "lucide-react";
 import api from "../../services/api";
 import { toast } from "../../stores/uiStore";
+import useReportChat from "./useReportChat";
 import "./ReportShareButtons.css";
 
 // Copy / WhatsApp the patient's private report link (/r/<token>). The team
@@ -9,6 +10,7 @@ import "./ReportShareButtons.css";
 // ready-made message. The same link opens the My Gini app when installed.
 export default function ReportShareButtons({
   documentId,
+  fileName = "Lab report.pdf",
   className = "",
   label = "Share report with patient",
 }) {
@@ -38,21 +40,7 @@ export default function ReportShareButtons({
       toast("Report link copied", "success");
     });
 
-  const whatsapp = () => {
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    run(async () => {
-      const { whatsapp_url: waUrl, text } = await fetchLink();
-      if (!waUrl) {
-        tab?.close();
-        await navigator.clipboard.writeText(text);
-        toast("No valid phone on file — message copied instead", "warn", 6000);
-        return;
-      }
-      if (tab) tab.location.href = waUrl;
-      else window.location.href = waUrl;
-    });
-  };
+  const chat = useReportChat(async () => ({ documentId, fileName }));
 
   if (!documentId) return null;
   return (
@@ -60,7 +48,12 @@ export default function ReportShareButtons({
       <button type="button" className="rsb__btn" onClick={copy} disabled={busy}>
         <Link2 size={14} aria-hidden="true" /> Copy link
       </button>
-      <button type="button" className="rsb__btn rsb__btn--wa" onClick={whatsapp} disabled={busy}>
+      <button
+        type="button"
+        className="rsb__btn rsb__btn--wa"
+        onClick={chat.start}
+        disabled={chat.busy}
+      >
         <MessageCircle size={14} aria-hidden="true" /> WhatsApp
       </button>
     </span>

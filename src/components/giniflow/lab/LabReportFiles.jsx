@@ -132,7 +132,11 @@ export default function LabReportFiles({ target, locked = false, busy, onView, o
                 >
                   <Ico as={Eye} /> View
                 </button>
-                <ReportShareButtons documentId={file.docId} label={`Share ${file.fileName}`} />
+                <ReportShareButtons
+                  documentId={file.docId}
+                  fileName={file.fileName}
+                  label={`Share ${file.fileName}`}
+                />
                 {section.canAdd && section.canDelete && !locked && (
                   <button
                     type="button"

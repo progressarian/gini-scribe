@@ -60,6 +60,7 @@ import LabStageTiles from "./LabStageTiles";
 import LabSection, { LabEmpty, LabGroup, TestStatusToggle } from "./LabSection";
 import LabAttachmentsDialog from "./LabAttachmentsDialog";
 import SavedReports from "./SavedReports";
+import SendReportWhatsApp from "./SendReportWhatsApp";
 import LabReportFiles from "./LabReportFiles";
 import LabNumber from "./LabNumber";
 import PastReadings from "./PastReadings";
@@ -344,6 +345,8 @@ function LabFileActions({ target, count, canAttach, onReports, onSwitch }) {
   );
 }
 
+const hasReportFiles = (row) => row.reportCount > 0 || row.savedCopyCount > 0;
+
 function CaseSection({ id, title, children }) {
   return (
     <section className="hr-sub" aria-labelledby={id}>
@@ -437,6 +440,7 @@ function LabDetailPane({
               age={order.age}
               sex={order.sex}
               fileNo={order.fileNo}
+              phone={order.phone}
               recentConsult={order.recentConsult}
             />
             {canSeeReadings && order.patientId && (
@@ -548,6 +552,12 @@ function LabDetailPane({
                   onReports={onReports}
                   onSwitch={onSwitchLab}
                 />
+                {canManageReport &&
+                group?.key === "uploaded" &&
+                cleared &&
+                !hasReportFiles(order) ? (
+                  <SendReportWhatsApp targets={[orderLabTarget(order)]} patient={order} />
+                ) : null}
               </div>
               <TeamNote note={order.teamNote} />
               {order.tests.map((t) => (
@@ -796,7 +806,13 @@ function HealthrayCasePane({
             <button type="button" className="st-btn st-btn-g" onClick={unsaved.requestClose}>
               <Ico as={ArrowLeft} /> Back
             </button>
-            <PatientIdentity name={row.name} age={row.age} sex={row.sex} fileNo={row.fileNo} />
+            <PatientIdentity
+              name={row.name}
+              age={row.age}
+              sex={row.sex}
+              fileNo={row.fileNo}
+              phone={row.phone}
+            />
             {canSeeReadings && row.patientId && <PastReadings key={row.patientId} patient={row} />}
             <span className={`sp ${pill.cls}`}>{pill.text}</span>
           </div>
@@ -1056,6 +1072,12 @@ function HealthrayCasePane({
                         onReports={onReports}
                         onSwitch={onSwitchLab}
                       />
+                      {canFileReport &&
+                      c.hasValues &&
+                      c.stage.key === "reported" &&
+                      !hasReportFiles(c) ? (
+                        <SendReportWhatsApp targets={[caseLabTarget(c, row, date)]} patient={row} />
+                      ) : null}
                     </div>
                   </CaseSection>
                   {(() => {

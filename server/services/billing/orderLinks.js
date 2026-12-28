@@ -6,13 +6,24 @@ import { TEST_MATCHES_SQL } from "./testMatch.js";
 
 const sqlText = (values) => values.map((value) => `'${value}'`).join(", ");
 
+const PAID_IN_COMBO_SQL = `(o.amount_total = 0 AND o.payment_status = '${PAYMENT_STATUS.PAID}'
+  AND EXISTS (
+    SELECT 1 FROM giniflow_lab_order_events pe
+      JOIN bills pb ON pb.id::text = pe.meta ->> 'from_bill_id' AND pb.status = 'final'
+      JOIN bill_lines pl ON pl.bill_id = pb.id AND pl.is_live
+      JOIN service_items pi ON pi.id = pl.service_item_id AND pi.kind IN ('procedure', 'other')
+     WHERE pe.lab_order_id = o.id AND pe.track = 'payment' AND pe.status = 'paid'
+       AND pe.meta ->> 'reason' = 'ordered_from_bill'
+       AND NOT EXISTS (SELECT 1 FROM bill_lines pc WHERE pc.credited_line_id = pl.id)))`;
+
 export const SETTLED_AT_RECEPTION = `(o.amount_paid > 0
   OR o.claim_state IN (${sqlText([CLAIM_STATE.SUBMITTED, CLAIM_STATE.APPROVED])})
   OR (o.amount_total > 0 AND o.payment_status IN (${sqlText([
     PAYMENT_STATUS.PAID,
     PAYMENT_STATUS.CLAIM_APPROVED,
     PAYMENT_STATUS.CLAIM_SUBMITTED,
-  ])})))`;
+  ])}))
+  OR ${PAID_IN_COMBO_SQL})`;
 
 const STANDING_CLAIMS_SQL = sqlText([CLAIM_STATE.SUBMITTED, CLAIM_STATE.APPROVED]);
 

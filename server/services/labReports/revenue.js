@@ -10,11 +10,28 @@ import {
   SIGN,
 } from "../billing/reports.js";
 import { periodOf, reportScope } from "../billing/reportsFilters.js";
-import { SAMPLE_STATUS_TO_STAGE, rungFor, SENT_OUTSIDE } from "../../../shared/labStages.js";
+import { PATIENT_SEARCH_SQL, patientSearchParams } from "../giniflow/stepSql.js";
+import { PHONE_DIGITS } from "../../../shared/phone.js";
 
 const LAB_LINES_FROM = `${LINES_FROM}
   JOIN service_items i ON i.id = l.service_item_id AND i.kind = 'test'
   JOIN giniflow_test_catalog tc ON tc.id = i.test_catalog_id AND tc.category <> 'machine'`;
+
+const PHONE_SEARCH_MIN = 4;
+
+const phoneDigitsOf = (raw, digits) =>
+  /\p{L}/u.test(raw) || digits.length < PHONE_SEARCH_MIN ? "" : digits.slice(-PHONE_DIGITS);
+
+function labScope(filters) {
+  const scope = reportScope(filters, LINE_COLUMNS);
+  if (!filters.q) return scope;
+  const { raw, term, digits } = patientSearchParams(filters.q);
+  const matches = PATIENT_SEARCH_SQL("p", scope.bind(term), scope.bind(phoneDigitsOf(raw, digits)));
+  return {
+    ...scope,
+    sql: `${scope.sql} AND b.patient_id IN (SELECT p.id FROM patients p WHERE ${matches})`,
+  };
+}
 
 const NET = `l.actual_amount - l.discount + l.cgst + l.sgst`;
 
@@ -75,7 +92,7 @@ export const revenueTiles = (total) => [
 ];
 
 async function grouped(filters, db, { key, from = "", names, order }) {
-  const scope = reportScope(filters, LINE_COLUMNS);
+  const scope = labScope(filters);
   const { rows } = await db.query(
     `WITH base AS (
        SELECT ${key} AS key, ${names}, ${AMOUNTS}
@@ -175,36 +192,36 @@ export async function consultantsReport(filters, db) {
   };
 }
 
-const CREDIT_LABELS = {
-  refund: "Refund",
-  discount: "Discount given later",
-  consultant_change: "Consultant changed",
-  cancel_charge: "Cancellation charge",
-};
-
-const stageOf = (status) => {
-  if (!status) return "No lab order linked";
-  if (status === SENT_OUTSIDE) return "Sent to outside lab";
-  if (status === "cancelled") return "Cancelled";
-  return rungFor(SAMPLE_STATUS_TO_STAGE[status])?.stageLabel ?? status;
-};
+const DAY = "DD/MM/YYYY";
 
 export async function detailsReport(filters, db) {
-  const scope = reportScope(filters, LINE_COLUMNS);
+  const scope = labScope(filters);
   const { rows } = await db.query(
-    `SELECT b.bill_date::text AS bill_date, b.bill_no, l.line_no, p.name AS patient_name, p.file_no,
-            p.health_id, p.sex, i.name AS test_name, i.is_outsourced,
-            COALESCE(g.name, l.group_code, 'No group') AS group_name,
-            COALESCE(cs.label, b.scheme_label, 'No category') AS category_label,
-            ${LINE_CONSULTANT} AS consultant, dc.name AS consultant_name,
-            o.case_no AS lab_no, o.sample_status, ${AMOUNTS}
-       FROM ${LAB_LINES_FROM}
-       JOIN patients p ON p.id = b.patient_id
-       LEFT JOIN service_groups g ON lower(g.code) = lower(l.group_code)
-       LEFT JOIN doctors dc ON dc.id = ${LINE_CONSULTANT}
-       LEFT JOIN giniflow_lab_orders o ON o.id = l.lab_order_id
-      WHERE ${FINAL} AND ${scope.sql}
-      ORDER BY b.bill_date DESC, b.bill_no DESC, l.line_no`,
+    `WITH base AS (
+       SELECT b.bill_date, o.case_no AS lab_no, ${AMOUNTS}
+         FROM ${LAB_LINES_FROM}
+         LEFT JOIN giniflow_lab_orders o ON o.id = l.lab_order_id
+        WHERE ${FINAL} AND ${scope.sql}
+     ),
+     days AS (
+       SELECT patient_id, string_agg(to_char(bill_date, '${DAY}'), ', ' ORDER BY bill_date DESC) AS dates
+         FROM (SELECT DISTINCT patient_id, bill_date FROM base) d
+        GROUP BY patient_id
+     ),
+     merged AS (
+       SELECT patient_id, MAX(bill_date) AS last_date,
+              string_agg(DISTINCT lab_no, ', ' ORDER BY lab_no) AS lab_nos,
+              SUM(quantity) AS quantity, SUM(amount) AS amount,
+              SUM(discount) AS discount, SUM(net_price) AS net_price
+         FROM base
+        GROUP BY patient_id
+     )
+     SELECT days.dates, p.name AS patient_name, p.file_no, m.lab_nos,
+            m.quantity, m.amount, m.discount, m.net_price
+       FROM merged m
+       JOIN days ON days.patient_id = m.patient_id
+       JOIN patients p ON p.id = m.patient_id
+      ORDER BY m.last_date DESC, lower(p.name), p.id`,
     scope.params,
   );
   const { total } = await billedByPeriod({ ...filters, period: "none" }, db);
@@ -213,36 +230,22 @@ export async function detailsReport(filters, db) {
     sections: [
       section(
         "details",
-        "Every billed lab test",
+        "Lab tests by patient",
         [
-          col("bill_date", "Bill date", "date"),
-          col("bill_no", "Bill no.", "text"),
-          col("entry", "Type", "text"),
-          col("patient_name", "Patient", "text"),
+          col("dates", "Date", "text"),
+          col("patient_name", "Patient name", "text"),
           col("file_no", "UHID", "text"),
-          col("health_id", "Health ID", "text"),
-          col("group_name", "Service group", "text"),
-          col("test_name", "Test", "text"),
-          col("consultant_label", "Consultant", "text"),
-          col("category_label", "Category", "text"),
-          col("lab_no", "Lab no.", "text"),
-          col("stage", "Lab status", "text"),
-          col("done_at", "Done at", "text"),
+          col("lab_nos", "Lab no.", "text"),
           col("quantity", "Count", "quantity"),
-          ...MONEY,
-          ...SHARES,
+          col("amount", "Total amount"),
+          col("discount", "Discount"),
+          col("net_price", "Net price"),
         ],
-        rows.map((row) => ({
-          ...row,
-          entry:
-            row.bill_type === "credit_note"
-              ? (CREDIT_LABELS[row.credit_kind] ?? "Credit note")
-              : "Bill",
-          consultant_label: NAMED.consultant(row),
-          stage: stageOf(row.sample_status),
-          done_at: row.is_outsourced ? "Outside lab" : "In house",
-        })),
+        rows,
         total && { ...total, quantity: total.billed },
+        {
+          note: "One row per patient, with every bill date in the range added together. Refunds are taken off. Net price includes any tax.",
+        },
       ),
     ],
   };

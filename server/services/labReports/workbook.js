@@ -1,13 +1,14 @@
 import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
-import { addSection, EXPORT_ROW_CAP, filterNames, stamp } from "../billing/reportsExport.js";
-import { cleanFilters, FILTER_LABELS, FILTER_KEYS } from "../billing/reportsFilters.js";
+import { EXPORT_ROW_CAP, filterNames, sheetName, stamp } from "../billing/reportsExport.js";
+import { FILTER_KEYS, FILTER_LABELS } from "../billing/reportsFilters.js";
 import { labReportFileName } from "../../../shared/labReportFiles.js";
-import { LAB_REPORTS, runLabReport } from "./index.js";
+import { runLabReport } from "./index.js";
 
 const HOSPITAL = "GINI ADVANCED CARE HOSPITAL";
 const MONEY_FORMAT = "#,##0.00";
 const HEADER_ROW = 11;
+const SHEET_TITLES = { tests: "BILLING SERVICE WISE REPORT", details: "DETAILS" };
 const WIDTHS = { text: 26, date: 14, quantity: 16, count: 16, money: 20 };
 
 const indianDay = (day) => day.split("-").reverse().join("/");
@@ -21,11 +22,11 @@ const heading = (column) => `${column.label.toUpperCase()}${column.kind === "mon
 const valueOf = (column, value) =>
   column.kind === "money" ? Number(value ?? 0) / 100 : (value ?? null);
 
-function banner(ws, width, { from, to, by, at, narrowed }) {
+function banner(ws, width, { from, to, by, at, title: reportTitle }) {
   const range = `${indianDay(from)} to ${indianDay(to)}`;
   [
     ["Lab Name", HOSPITAL],
-    ["Title", `Lab Revenue | OPD${narrowed ? ` | ${narrowed}` : ""}`],
+    ["Title", reportTitle],
     ["Date Range", range],
     ["Downloaded By", by],
     ["Downloaded On", at],
@@ -74,36 +75,25 @@ function revenueSheet(workbook, name, part, details) {
   }
   if (part.truncated)
     ws.addRow([`Only the first ${part.rows.length} of ${part.row_count} rows are listed.`]);
+  if (part.note) ws.addRows([[], [part.note]]);
   ws.autoFilter = {
     from: { row: HEADER_ROW, column: 1 },
     to: { row: HEADER_ROW + Math.max(part.rows.length, 1), column: columns.length + 1 },
   };
 }
 
-const allowedFor = (key, input) => {
-  const allowed = ["from", "to", ...LAB_REPORTS[key].filters];
-  return Object.fromEntries(Object.entries(input).filter(([name]) => allowed.includes(name)));
-};
+const PERIOD_NAMES = { day: "Day", week: "Week", month: "Month" };
 
-const notNarrowed = (key, chosen) => {
-  const missed = chosen.filter((name) => !LAB_REPORTS[key].filters.includes(name));
-  return missed.length
-    ? `This sheet covers everyone: it is not narrowed by ${missed.map((name) => FILTER_LABELS[name].toLowerCase()).join(", ")}.`
-    : null;
-};
+async function narrowedBy(filters, db) {
+  const names = { ...(await filterNames(filters, db)), period: PERIOD_NAMES[filters.period] };
+  const chosen = FILTER_KEYS.filter((key) => !["from", "to"].includes(key) && names[key]).map(
+    (key) => `${FILTER_LABELS[key]}: ${names[key]}`,
+  );
+  return filters.q ? [...chosen, `Search: ${filters.q}`] : chosen;
+}
 
-export async function labReportWorkbook(input = {}, by = "", db = pool) {
-  const filters = cleanFilters(input, {
-    title: "Lab",
-    filters: FILTER_KEYS.slice(2),
-    period: "day",
-  });
-  const chosen = FILTER_KEYS.slice(3).filter((name) => filters[name] !== undefined);
-  const names = await filterNames(filters, db);
-  const results = {};
-  for (const key of Object.keys(LAB_REPORTS)) {
-    results[key] = await runLabReport(key, allowedFor(key, filters), db, { cap: EXPORT_ROW_CAP });
-  }
+export async function labReportWorkbook(key, input = {}, by = "", db = pool) {
+  const { title, filters, sections } = await runLabReport(key, input, db, { cap: EXPORT_ROW_CAP });
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Gini Scribe";
   const details = {
@@ -111,24 +101,13 @@ export async function labReportWorkbook(input = {}, by = "", db = pool) {
     to: filters.to,
     by,
     at: indianStamp(new Date()),
-    narrowed: chosen
-      .map((name) => `${FILTER_LABELS[name]}: ${names[name] ?? filters[name]}`)
-      .join(" | "),
+    title: ["Lab Report", "OPD", title, ...(await narrowedBy(filters, db))].join(" | "),
   };
-  revenueSheet(workbook, "BILLING SERVICE WISE REPORT", results.tests.sections[0], details);
-  revenueSheet(workbook, "DETAILS", results.details.sections[0], details);
-  const used = new Set(["billing service wise report", "details"]);
-  for (const key of ["overview", "workload", "categories", "consultants"]) {
-    const missed = notNarrowed(key, chosen);
-    for (const part of results[key].sections)
-      addSection(
-        workbook,
-        { ...part, note: [part.note, missed].filter(Boolean).join(" ") || undefined },
-        used,
-      );
-  }
+  const used = new Set();
+  for (const part of sections)
+    revenueSheet(workbook, sheetName(SHEET_TITLES[key] ?? part.title, used), part, details);
   return {
     buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
-    fileName: labReportFileName(filters),
+    fileName: labReportFileName(key, filters),
   };
 }

@@ -283,4 +283,130 @@ test.describe("G220 a finished lab card prints its latest report", () => {
     await expect(rows.nth(0)).toContainText("Lab report");
     await expect(rows.nth(1)).toContainText("G220 same copy");
   });
+
+  test("8. WhatsApp is only in the side panel, opens the patient's own chat and downloads the PDF to attach", async ({
+    page,
+    context,
+  }) => {
+    const setPhone = (order, phone) =>
+      query(
+        `UPDATE patients SET phone = $2
+          WHERE id = (SELECT patient_id FROM giniflow_visits WHERE id = $1)`,
+        [order.visit, phone],
+      );
+    const ready = await doneOrder("ChatReady");
+    await add(ready.id, "chat.pdf", 5);
+    await setPhone(ready, "+91 98765 01234");
+    await ready.finish();
+    const typed = await doneOrder("ChatTyped");
+    await typeValue(typed, 5);
+    await setPhone(typed, "9876501235");
+    await typed.finish();
+    const noPhone = await doneOrder("ChatNoPhone");
+    await add(noPhone.id, "none.pdf", 5);
+    await setPhone(noPhone, "12345");
+    await noPhone.finish();
+    const shareLinks = () =>
+      one(
+        `SELECT count(*)::int AS n FROM report_share_links l
+           JOIN giniflow_visits v ON v.patient_id = l.patient_id
+          WHERE v.id = $1 AND l.purpose = 'share'`,
+        [ready.visit],
+      );
+    const linksBefore = await shareLinks();
+    await context.route("https://web.whatsapp.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "chat" }),
+    );
+    await page.addInitScript(() => {
+      window.appLaunches = [];
+      document.addEventListener(
+        "click",
+        (e) => {
+          const href = e.target.closest?.("a")?.href ?? "";
+          if (!href.startsWith("whatsapp:")) return;
+          window.appLaunches.push(href);
+          if (!sessionStorage.getItem("hasApp")) return;
+          e.preventDefault();
+          window.dispatchEvent(new Event("blur"));
+        },
+        true,
+      );
+    });
+    await page.route(/api\/documents\/\d+\/stream$/, (route) =>
+      route.fulfill({ contentType: "application/pdf", body: "%PDF-1.4 test" }),
+    );
+    const pane = page.getByRole("dialog", { name: "Lab order" });
+    const chatButton = pane.getByRole("button", { name: /WhatsApp/ });
+    const openPane = async (name) => {
+      await cardOf(page, name).getByText(`P4 ${name} ${tag}`).click();
+      await expect(pane).toContainText(`P4 ${name} ${tag}`);
+      await expect(chatButton).toHaveCount(1);
+    };
+    const closePane = async () => {
+      await pane.getByRole("button", { name: "Back" }).click();
+      await expect(pane).toBeHidden();
+    };
+    await openQueue(page);
+    await expect(cardOf(page, "ChatReady").getByRole("link", { name: /^Call/ })).toHaveText(
+      "+91 98765 01234",
+    );
+    if (process.env.E2E_SHOTS)
+      await cardOf(page, "ChatReady").screenshot({
+        path: `${process.env.E2E_SHOTS}/chat-card.png`,
+      });
+    await expect(page.locator(".lab-pt").getByRole("button", { name: /WhatsApp/ })).toHaveCount(0);
+    await openPane("ChatReady");
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/chat-pane.png` });
+    const sent = "Hello P4, your lab report from Gini Health is ready.";
+    const launches = () => page.evaluate(() => window.appLaunches);
+    const expectWebChat = async (popup) => {
+      await popup.waitForURL(/^https:\/\/web\.whatsapp\.com\/send\?phone=919876501234&text=/);
+      expect(new URL(popup.url()).searchParams.get("text")).toBe(sent);
+      await popup.close();
+      await page.bringToFront();
+    };
+    for (const launched of [1, 1]) {
+      const [popup, download] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.waitForEvent("download"),
+        chatButton.click(),
+      ]);
+      expect(download.suggestedFilename()).toBe("chat.pdf");
+      await expectWebChat(popup);
+      expect(await launches()).toHaveLength(launched);
+      await expect(chatButton).toBeEnabled();
+    }
+
+    await page.evaluate(() => sessionStorage.setItem("hasApp", "1"));
+    await page.reload();
+    await openPane("ChatReady");
+    const [download] = await Promise.all([page.waitForEvent("download"), chatButton.click()]);
+    expect(download.suggestedFilename()).toBe("chat.pdf");
+    const [launchedHref, ...others] = await launches();
+    expect(others).toEqual([]);
+    const launchedUrl = new URL(launchedHref);
+    expect(launchedUrl.searchParams.get("phone")).toBe("919876501234");
+    expect(launchedUrl.searchParams.get("text")).toBe(sent);
+    expect(context.pages()).toHaveLength(1);
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    const [fallback] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("button", { name: "Open WhatsApp Web" }).click(),
+    ]);
+    await expectWebChat(fallback);
+    expect(await shareLinks()).toEqual(linksBefore);
+    await closePane();
+    await openPane("ChatTyped");
+    await chatButton.click();
+    await expect(page.getByText(/Approve the results first/)).toBeVisible();
+    await closePane();
+    await openPane("ChatNoPhone");
+    await chatButton.click();
+    await expect(page.getByText(/No valid mobile number is saved/)).toBeVisible();
+    const room = await apiAs("lab");
+    const queue = await room.get("/api/giniflow/stations/lab/queue");
+    expect(await queue.text()).not.toContain("98765 01234");
+    await room.dispose();
+  });
 });

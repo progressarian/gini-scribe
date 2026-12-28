@@ -199,6 +199,14 @@ export function PatientRow({
             !row.fileNo && row.healthId && `Health ID ${row.healthId}`,
             ...meta,
           ])}
+          {row.phone && (
+            <>
+              {" · "}
+              <a className="hp-phone" href={`tel:${row.phone}`} aria-label={`Call ${row.name}`}>
+                {row.phone}
+              </a>
+            </>
+          )}
         </div>
         {children}
       </div>

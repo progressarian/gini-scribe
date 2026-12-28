@@ -265,7 +265,7 @@ const VisitDocsPanel = memo(function VisitDocsPanel({
             </span>
           )}
           {doc.doc_type === "lab_report" && doc.storage_path && Number.isInteger(doc.id) ? (
-            <ReportShareButtons documentId={doc.id} />
+            <ReportShareButtons documentId={doc.id} fileName={doc.file_name || undefined} />
           ) : null}
           {(doc.storage_path || doc.file_url) && (
             <button

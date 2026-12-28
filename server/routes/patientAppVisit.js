@@ -45,7 +45,12 @@ import { bookSelf, daysFor, selfBookingFor, slotsFor } from "../services/patient
 import { catalogFor as serviceCatalogFor } from "../services/patientApp/serviceOptions.js";
 import { issuedPrescription, prescriptionFile } from "../services/patientApp/prescription.js";
 import { publicReport } from "../services/patientApp/publicReport.js";
-import { createShareLink, resolveShareLink } from "../services/patientApp/reportLinks.js";
+import {
+  createShareLink,
+  reportMessageFor,
+  reportReadyText,
+  resolveShareLink,
+} from "../services/patientApp/reportLinks.js";
 import { requireDoctor } from "../middleware/auth.js";
 import pool from "../config/db.js";
 import { resolveDocumentUrl } from "./documents.js";
@@ -518,15 +523,10 @@ router.post("/documents/:id/share-link", requireDoctor, async (req, res) => {
     const { rows } = await pool.query(`SELECT name, phone FROM patients WHERE id = $1`, [
       document.patient_id,
     ]);
-    const firstName = String(rows[0]?.name || "")
-      .trim()
-      .split(/\s+/)[0];
     const digits = String(rows[0]?.phone || "")
       .replace(/\D/g, "")
       .slice(-10);
-    const text =
-      `Hello${firstName ? ` ${firstName}` : ""}, your lab report from Gini Health is ready.` +
-      ` View it here: ${url}`;
+    const text = `${reportReadyText(rows[0]?.name)} View it here: ${url}`;
     res.json({
       url,
       text,
@@ -535,6 +535,16 @@ router.post("/documents/:id/share-link", requireDoctor, async (req, res) => {
     });
   } catch (e) {
     sendError(res, e, "Report share link");
+  }
+});
+
+router.get("/documents/:id/whatsapp-message", requireDoctor, async (req, res) => {
+  try {
+    const documentId = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(documentId)) return res.status(400).json({ error: "Invalid document" });
+    res.json(await reportMessageFor(documentId));
+  } catch (e) {
+    sendError(res, e, "Report WhatsApp message");
   }
 });
 

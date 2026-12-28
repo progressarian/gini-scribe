@@ -60,7 +60,7 @@ export const LAB_REPORTS = {
     run: overviewReport,
   },
   tests: { title: "Revenue by test", filters: REVENUE_FILTERS, run: testsReport },
-  details: { title: "Details", filters: REVENUE_FILTERS, run: detailsReport },
+  details: { title: "Details", filters: REVENUE_FILTERS, search: true, run: detailsReport },
   workload: { title: "Workload", filters: ["consultant"], run: workloadReport },
   categories: { title: "By category", filters: REVENUE_FILTERS, run: categoriesReport },
   consultants: { title: "By consultant", filters: REVENUE_FILTERS, run: consultantsReport },
@@ -71,9 +71,18 @@ const reportFor = (key) => {
   return LAB_REPORTS[key];
 };
 
+function filtersFor(report, { q, ...input }) {
+  const filters = cleanFilters(input, report);
+  const search = typeof q === "string" ? q.trim() : "";
+  if (!search) return filters;
+  if (!report.search)
+    throw httpError(400, `The ${report.title} report can't be searched by patient`);
+  return { ...filters, q: search };
+}
+
 export async function runLabReport(key, input = {}, db = pool, { cap = ROW_CAP } = {}) {
   const report = reportFor(key);
-  const filters = cleanFilters(input, report);
+  const filters = filtersFor(report, input);
   const { tiles, sections } = await report.run(filters, db);
   return {
     key,
@@ -111,6 +120,7 @@ export async function labReportCatalog(db = pool) {
       filters: report.filters,
       period: report.period ?? null,
       open_start: false,
+      search: Boolean(report.search),
     })),
     filter_labels: FILTER_LABELS,
     periods: catalog.periods,

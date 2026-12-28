@@ -48,7 +48,7 @@ const CELL = {
 
 const cell = (column, value) => (CELL[column.kind] ?? ((v) => v ?? null))(value);
 
-function sheetName(title, used) {
+export function sheetName(title, used) {
   const plain = title.replace(/[[\]:*?/\\]/g, " ").replace(/›/g, ">");
   let name = plain.slice(0, SHEET_NAME_MAX).trim();
   for (let n = 2; used.has(name.toLowerCase()); n += 1) {
