@@ -2,7 +2,7 @@ import pool from "../../config/db.js";
 import { BIO_TARGET, classifyBiomarker, targetStatus } from "../analytics/biomarkerTargets.js";
 import { normalizeBiomarkerKeys } from "../opdBiomarkers.js";
 import { flagFor, parseRefRange } from "../../utils/labFlag.js";
-import { MARKER_LABEL, targetTextFor } from "./consultBrief.js";
+import { MARKER_LABEL, classifyAll, targetTextFor } from "./consultBrief.js";
 import { patientReadings } from "./labReadings.js";
 import { IST_TODAY } from "./statusEngine.js";
 
@@ -194,24 +194,25 @@ function judgeByRange(series) {
 
 const forScreen = ({ refRange, ...point }) => point;
 
-async function vitalTrend(patientId, key, db) {
-  const [{ rows: taken }, { rows: notes }] = await Promise.all([
+async function loadChart(patientId, db) {
+  const [{ rows: taken }, { rows: notes }, tests] = await Promise.all([
     db.query(VITALS_SQL, [patientId]),
     db.query(NOTES_SQL, [patientId]),
+    patientReadings(patientId, db),
   ]);
+  return { taken, notes, tests };
+}
+
+function vitalTrend({ taken, notes }, key) {
   const series = vitalSeries(taken, notes, VITAL_MARKERS.get(key));
   return { unit: MARKER_LABEL[key].unit, otherUnit: 0, series, ...judgeByGoal(key, series) };
 }
 
-async function labTrend(patientId, marker, db) {
+function labTrend({ tests, notes }, marker) {
   const wanted = marker.toLowerCase();
   const openedFromTile = TEST_OF_MARKER.has(marker);
   const key = openedFromTile ? marker : MARKER_OF_NAME.get(wanted);
   const name = (TEST_OF_MARKER.get(key) ?? marker).toLowerCase();
-  const [tests, { rows: notes }] = await Promise.all([
-    patientReadings(patientId, db),
-    key ? db.query(NOTES_SQL, [patientId]) : { rows: [] },
-  ]);
   const readings =
     tests.find((test) => test.key === name)?.readings ??
     tests.find((test) => test.readings.some((r) => r.testName.toLowerCase() === wanted))
@@ -227,11 +228,50 @@ async function labTrend(patientId, marker, db) {
   return { unit, otherUnit, series, ...(byGoal?.goal ? byGoal : judgeByRange(series)) };
 }
 
-export async function getTrend(patientId, marker, db = pool) {
+function trendFrom(chart, marker) {
   const key = MARKER_OF_NAME.get(marker.toLowerCase());
-  const trend = VITAL_MARKERS.has(key)
-    ? await vitalTrend(patientId, key, db)
-    : await labTrend(patientId, marker, db);
+  return VITAL_MARKERS.has(key) ? vitalTrend(chart, key) : labTrend(chart, marker);
+}
+
+export async function chartHistory(patientId, visitDate, db = pool) {
+  const chart = await loadChart(patientId, db);
+  return (marker) => trendFrom(chart, marker).series.filter((point) => point.date <= visitDate);
+}
+
+const asBiomarkers = (key, point) => {
+  if (!point) return {};
+  return key === "bp" ? { sbp: point.value, dbp: point.second } : { [key]: point.value };
+};
+
+export function withPrevious(current, previous, historyOf, visitDate) {
+  const filled = { ...previous };
+  const keys = Object.keys(MARKER_LABEL).filter((key) => !["sbp", "dbp"].includes(key));
+  for (const key of keys) {
+    const parts = key === "bp" ? ["sbp", "dbp"] : [key];
+    if (num(current[parts[0]]) === null) continue;
+    if (parts.some((part) => num(filled[part]) !== null)) continue;
+    const series = historyOf(key);
+    const last = series.at(-1);
+    const isCurrent = last?.date === visitDate || last?.value === num(current[parts[0]]);
+    Object.assign(filled, asBiomarkers(key, series.at(isCurrent ? -2 : -1)));
+  }
+  return filled;
+}
+
+export function fillEmptyTiles(tiles, historyOf) {
+  return tiles.map((tile) => {
+    const series = tile.value === null ? historyOf(tile.key) : [];
+    if (!series.length) return tile;
+    const [marker] = classifyAll(
+      asBiomarkers(tile.key, series.at(-1)),
+      asBiomarkers(tile.key, series.at(-2)),
+    );
+    return marker ? { ...marker, readOn: series.at(-1).date } : tile;
+  });
+}
+
+export async function getTrend(patientId, marker, db = pool) {
+  const trend = trendFrom(await loadChart(patientId, db), marker);
   return { marker, ...trend, series: trend.series.map(forScreen) };
 }
 
