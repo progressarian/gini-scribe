@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Ico from "../../../components/giniflow/Ico";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
+import { dayText } from "../../../components/giniflow/lab/labDisplay";
 import DiagnosisTextBox from "../../../components/diagnosis/DiagnosisTextBox";
 
 // Overview — gini-doctor-final.html `s-overview`.
@@ -105,20 +106,24 @@ export default function OverviewSection({
             type="button"
             key={t.key}
             className={`ktile kt-${t.status}`}
-            onClick={() => t.value != null && onTile(t)}
-            disabled={t.value == null}
+            onClick={() => onTile(t)}
           >
             <div className="kt-val">
               {t.value ?? "—"}
               <span className="kt-unit">{t.unit}</span>
             </div>
-            <div className="kt-lab">{t.label}</div>
+            <div className="kt-lab">
+              {t.label}
+              {t.readOn && <span className="kt-day"> · {dayText(t.readOn)}</span>}
+            </div>
             <div className={`kt-delta kt-delta--${t.movement || "none"}`}>
               {MOVEMENT_ICON[t.movement] && t.previous != null && (
                 <Ico as={MOVEMENT_ICON[t.movement]} size={12} />
               )}{" "}
               {t.previous == null
-                ? "No previous reading"
+                ? t.value == null
+                  ? "No reading yet"
+                  : "No previous reading"
                 : t.movement === "worse"
                   ? `Worse — from ${t.previous}`
                   : t.movement === "better"

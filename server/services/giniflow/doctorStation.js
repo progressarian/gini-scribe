@@ -13,6 +13,7 @@ import {
 } from "../../../shared/giniflowStatus.js";
 import { todaysVitals, previousVitals } from "./visitVitals.js";
 import { buildBrief } from "./consultBrief.js";
+import { chartHistory, fillEmptyTiles, withPrevious } from "./markerTrend.js";
 import { seedDraftOn } from "./prescription.js";
 import { OPEN_LAB_CASES_SQL } from "./labStation.js";
 import { MISSING_RESULTS_SQL, missingResultsText } from "./missingResults.js";
@@ -639,6 +640,7 @@ export async function getConsult(visitId, db = pool) {
     { rows: reports },
     { rows: carePlan },
     { rows: lastVisit },
+    historyOf,
   ] = await Promise.all([
     db.query(
       `SELECT appointment_date, biomarkers FROM appointments
@@ -723,6 +725,7 @@ export async function getConsult(visitId, db = pool) {
         ORDER BY appointment_date DESC NULLS LAST LIMIT 1`,
       [v.patient_id, visitId],
     ),
+    chartHistory(v.patient_id, v.visit_date, db),
   ]);
 
   const current = { ...(v.biomarkers || {}) };
@@ -732,7 +735,7 @@ export async function getConsult(visitId, db = pool) {
     if (vitals.weight != null) current.weight = vitals.weight;
     if (vitals.bmi != null) current.bmi = vitals.bmi;
   }
-  const previous = history[0]?.biomarkers || null;
+  const previous = withPrevious(current, history[0]?.biomarkers, historyOf, v.visit_date);
   const brief = buildBrief(current, previous);
   const optional = await testsOptional(db, visitId);
   const testsPending = optional ? (await getTestsHold(visitId, db)).count : 0;
@@ -784,7 +787,7 @@ export async function getConsult(visitId, db = pool) {
       compliancePct: v.pre_visit_compliance?.pct ?? null,
       summary: brief.summary,
     },
-    tiles: brief.tiles,
+    tiles: fillEmptyTiles(brief.tiles, historyOf),
     markers: brief.markers,
     concerns: {
       reports: brief.reportConcerns,

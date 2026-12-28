@@ -1,6 +1,8 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import {
   ChartLine,
+  ChevronDown,
+  ChevronUp,
   CircleCheck,
   Minus,
   TrendingDown,
@@ -96,10 +98,10 @@ function Stats({ trend, stats }) {
   );
 }
 
-function ReadingsTable({ label, trend }) {
+function ReadingsTable({ id, label, trend }) {
   const newestFirst = [...trend.series].reverse();
   return (
-    <div className="trend-table">
+    <div id={id} className="trend-table">
       <table aria-label={`${label} readings, newest first`}>
         <thead>
           <tr>
@@ -123,6 +125,26 @@ function ReadingsTable({ label, trend }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function Readings({ label, trend }) {
+  const tableId = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-g trend-toggle"
+        aria-expanded={open}
+        aria-controls={open ? tableId : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <Ico as={open ? ChevronUp : ChevronDown} size={16} /> {open ? "Hide" : "Show"}{" "}
+        {countOf(trend.series.length, "reading")}
+      </button>
+      {open && <ReadingsTable id={tableId} label={label} trend={trend} />}
+    </>
   );
 }
 
@@ -158,7 +180,7 @@ function TrendBody({ label, trend }) {
           <TrendChart label={label} series={series} unit={trend.unit} goal={trend.goal} />
         </>
       )}
-      {stats && <ReadingsTable label={label} trend={trend} />}
+      {stats && <Readings label={label} trend={trend} />}
       {otherUnit > 0 && (
         <p className="trend-note">
           {countOf(otherUnit, "reading")} in a different unit {otherUnit === 1 ? "is" : "are"} not

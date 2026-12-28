@@ -1,6 +1,7 @@
 import { useId } from "react";
 import {
   Area,
+  Bar,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -15,8 +16,8 @@ import { dayText } from "../../../components/giniflow/lab/labDisplay";
 import { chartScale, readingText, shortDay, timeOf, timeSpan, withUnit } from "./trendNumbers";
 
 const AXIS_TICK = { fontSize: 12, fill: "var(--ink3)" };
-const dotOf = (color) => ({ r: 4, fill: "var(--white)", stroke: color, strokeWidth: 2 });
-const activeDotOf = (color) => ({ r: 6, fill: color, stroke: "var(--white)", strokeWidth: 2 });
+const dotOf = (color) => ({ r: 2.5, fill: color, stroke: "var(--white)", strokeWidth: 1 });
+const activeDotOf = (color) => ({ r: 4, fill: color, stroke: "var(--white)", strokeWidth: 2 });
 
 function ReadingTip({ active, payload, unit }) {
   const point = payload?.[0]?.payload;
@@ -33,10 +34,14 @@ function ReadingTip({ active, payload, unit }) {
 export default function TrendChart({ label, series, unit, goal }) {
   const fillId = useId();
   const paired = series.some((point) => point.second != null);
-  const data = series.map((point) => ({ ...point, time: timeOf(point.date) }));
+  const data = series.map((point) => ({
+    ...point,
+    time: timeOf(point.date),
+    ...(point.second != null && { pressure: [point.second, point.value] }),
+  }));
   const { domain, ticks } = chartScale(series, goal);
   const limits = [goal?.low, goal?.high].filter((limit) => limit != null);
-  const line = { type: "linear", strokeWidth: 2.5, isAnimationActive: false };
+  const line = { type: "monotone", strokeWidth: 2.5, isAnimationActive: false };
 
   return (
     <figure className="trend-chart">
@@ -97,6 +102,16 @@ export default function TrendChart({ label, series, unit, goal }) {
             cursor={{ stroke: "var(--bd2)", strokeWidth: 1 }}
             isAnimationActive={false}
           />
+          {paired && (
+            <Bar
+              dataKey="pressure"
+              barSize={12}
+              radius={6}
+              fill="var(--gini)"
+              fillOpacity={0.16}
+              isAnimationActive={false}
+            />
+          )}
           <Area
             {...line}
             dataKey="value"

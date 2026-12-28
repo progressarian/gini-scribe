@@ -221,6 +221,18 @@
   color: var(--ink);
   font-size: 14px;
 }
+.gf .trend-box .trend-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+.gf .trend-box .trend-toggle:hover {
+  background: var(--bg);
+}
 .gf .trend-table {
   overflow-x: auto;
   border: 1px solid var(--bd);

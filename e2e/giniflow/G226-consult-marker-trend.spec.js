@@ -55,6 +55,8 @@ test.describe.serial("G226 trend behind a key number or a lab row", () => {
     await addLab("HbA1c", "HbA1c", "2026-11-20", 7.4, "%", "4 - 5.6");
     await addLab("A/G Ratio", null, "2026-03-01", 1.1, "", "1.2 - 2.2");
     await addLab("A/G Ratio", null, "2026-09-01", 1.6, "", "1.2 - 2.2");
+    await addLab("Fasting Blood Sugar", "FBS", "2026-04-02", 162, "mg/dL");
+    await addLab("Fasting Blood Sugar", "FBS", "2026-09-10", 124, "mg/dL");
     await addNotes("2026-08-01", { hba1c: 8.2, sbp: null, ldl: 140 });
     await addVitals("2026-03-05", 158, 96, 84);
     await addVitals("2026-08-01", 144, 90, 82.5);
@@ -123,7 +125,22 @@ test.describe.serial("G226 trend behind a key number or a lab row", () => {
     expect((await trendOf("Never done")).series).toEqual([]);
   });
 
-  test("4. the popup draws the chart, names the patient and closes on Escape", async ({
+  test("4. key numbers fall back to the last saved result and compare with the one before", async () => {
+    const res = await doctor.get(`/api/giniflow/stations/doctor/${made.visit}`);
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const { tiles } = await res.json();
+    const tileOf = (key) => tiles.find((tile) => tile.key === key);
+    expect(tileOf("fg")).toMatchObject({
+      value: 124,
+      previous: 162,
+      movement: "better",
+      readOn: "2026-09-10",
+    });
+    expect(tileOf("bp")).toMatchObject({ value: "128/78", previous: "144/90" });
+    expect(tileOf("hba1c")).toMatchObject({ value: 7.4, previous: 8.2 });
+  });
+
+  test("5. the popup draws the chart, names the patient and closes on Escape", async ({
     page,
   }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -135,6 +152,10 @@ test.describe.serial("G226 trend behind a key number or a lab row", () => {
     await expect(bp).toContainText(`P4 Trend ${tag}`);
     await expect(bp.locator(".trend-latest__value")).toContainText("128/78");
     await expect(bp.locator(".recharts-area-dot")).toHaveCount(3);
+    await expect(bp.locator(".recharts-bar-rectangle path")).toHaveCount(3);
+    await expect(bp.locator("table")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("closed.png") });
+    await bp.getByRole("button", { name: "Show 3 readings" }).click();
     await expect(bp.locator("tbody tr")).toHaveCount(3);
     expect((await bp.boundingBox()).width).toBeGreaterThan(700);
     await page.screenshot({ path: info.outputPath("bp.png") });
@@ -155,6 +176,15 @@ test.describe.serial("G226 trend behind a key number or a lab row", () => {
     await page.locator(".ktile").filter({ hasText: "TSH" }).click();
     const tsh = page.getByRole("dialog", { name: "TSH trend" });
     await expect(tsh).toContainText("Only one reading so far");
-    await page.screenshot({ path: info.outputPath("one.png") });
+    await tsh.getByRole("button", { name: "Close" }).click();
+
+    const empty = page.locator(".ktile").filter({ hasText: "Triglycerides" });
+    await expect(empty).toContainText("No reading yet");
+    await empty.click();
+    const tg = page.getByRole("dialog", { name: "Triglycerides trend" });
+    await expect(tg).toContainText("No readings to chart");
+    await tg.getByRole("button", { name: "Close" }).click();
+    await page.locator(".ktiles").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("tiles.png") });
   });
 });
