@@ -11,12 +11,12 @@ import { seedDemoDay, cleanDemoDay } from "../services/giniflow/demo.js";
 import {
   getDoctorQueue,
   getConsult,
-  getTrend,
   startConsult,
   releaseConsult,
   saveCarePlan,
   decideProposal,
 } from "../services/giniflow/doctorStation.js";
+import { getTrend } from "../services/giniflow/markerTrend.js";
 import { buildBrief, classifyMarker, pickTiles } from "../services/giniflow/consultBrief.js";
 import * as rx from "../services/giniflow/prescription.js";
 import { buildCard } from "../services/giniflow/medicineCard.js";

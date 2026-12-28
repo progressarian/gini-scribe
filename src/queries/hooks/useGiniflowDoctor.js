@@ -57,7 +57,11 @@ export function useTrend(visitId, marker) {
   return useQuery({
     queryKey: ["giniflow", "doctor", "trend", visitId, marker],
     queryFn: async () =>
-      (await api.get(`/api/giniflow/stations/doctor/${visitId}/trend/${marker}`)).data,
+      (
+        await api.get(
+          `/api/giniflow/stations/doctor/${visitId}/trend/${encodeURIComponent(marker)}`,
+        )
+      ).data,
     enabled: !!visitId && !!marker,
     staleTime: 60_000,
   });

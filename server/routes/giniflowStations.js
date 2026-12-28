@@ -298,7 +298,6 @@ import {
 import {
   getDoctorQueue,
   getConsult,
-  getTrend,
   startConsult,
   releaseConsult,
   saveCarePlan,
@@ -413,6 +412,7 @@ import {
 } from "../services/giniflow/labResults.js";
 import { labHistory, searchLabPatients } from "../services/giniflow/labHistory.js";
 import { labReadings } from "../services/giniflow/labReadings.js";
+import { getVisitTrend } from "../services/giniflow/markerTrend.js";
 import { withResultProgress } from "../services/giniflow/labResultProgress.js";
 import { typedCaseReport, typedOrderReport } from "../services/giniflow/labTypedReport.js";
 import { finishedOrderReport } from "../services/giniflow/visitReports.js";
@@ -1010,9 +1010,9 @@ router.get("/giniflow/stations/doctor/:visitId/prescriptions", doctorGate, async
 
 router.get("/giniflow/stations/doctor/:visitId/trend/:marker", doctorGate, async (req, res) => {
   try {
-    const consult = await getConsult(req.params.visitId);
-    if (!consult) return res.status(404).json({ error: "Visit not found" });
-    res.json(await getTrend(consult.patientId, req.params.marker));
+    const trend = await getVisitTrend(req.params.visitId, req.params.marker);
+    if (!trend) return res.status(404).json({ error: "Visit not found" });
+    res.json(trend);
   } catch (e) {
     doctorError(res, e, "Gini Flow consult trend");
   }

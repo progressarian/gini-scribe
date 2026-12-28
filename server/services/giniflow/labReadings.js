@@ -79,6 +79,11 @@ export function groupReadings(rows) {
   return [...tests.values()];
 }
 
+export async function patientReadings(patientId, db = pool) {
+  const { rows } = await db.query(READINGS_SQL, [patientId]);
+  return groupReadings(rows.slice(0, READINGS_MAX));
+}
+
 export async function labReadings(patientId, db = pool) {
   const { rows: found } = await db.query(
     `SELECT 1 FROM patients WHERE id = $1 AND NOT COALESCE(is_blocked, FALSE)`,

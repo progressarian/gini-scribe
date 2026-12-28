@@ -983,7 +983,12 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
       </div>
 
       {trendMarker && (
-        <TrendModal visitId={visitId} marker={trendMarker} onClose={() => setTrendMarker(null)} />
+        <TrendModal
+          visitId={visitId}
+          patient={consult}
+          marker={trendMarker}
+          onClose={() => setTrendMarker(null)}
+        />
       )}
       {confirmLeave && (
         <div className="modal-back" onClick={() => setConfirmLeave(null)}>

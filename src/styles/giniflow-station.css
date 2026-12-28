@@ -3150,51 +3150,6 @@
   gap: 6px;
 }
 
-/* ── Trend ── the graph behind a key-number tile.
-   The SVG scales from its viewBox, so the only job here is to let it use the
-   full width of the modal body and stay legible when that is a phone. */
-.gf .trend-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  /* Below this the line is a squiggle and the date labels collide, so the body
-     scrolls sideways rather than compressing it into something unreadable. */
-  min-width: 320px;
-}
-.gf .trend-wrap {
-  overflow-x: auto;
-  margin: 0 -4px;
-  padding: 0 4px;
-}
-.gf .trend-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 10px;
-  color: var(--ink4);
-  margin-top: 8px;
-}
-.gf .trend-meta strong {
-  font-family: var(--fm);
-  color: var(--ink);
-}
-.gf .tr-line {
-  fill: none;
-  stroke: var(--blu);
-  stroke-width: 2;
-}
-.gf .tr-dot {
-  fill: var(--blu);
-}
-.gf .tr-axis {
-  stroke: var(--bd);
-  stroke-width: 1;
-}
-.gf .tr-tick {
-  font-size: 9px;
-  fill: var(--ink4);
-}
-
 /* ── Prescription, tests, medicine card, finalize (Part 2) ─────────────────── */
 .gf .rx-row,
 .gf .rx-ext {

@@ -810,20 +810,6 @@ export async function getConsult(visitId, db = pool) {
   };
 }
 
-// The trend behind a tapped tile.
-export async function getTrend(patientId, marker, db = pool) {
-  const { rows } = await db.query(
-    `SELECT appointment_date::text AS date, biomarkers FROM appointments
-      WHERE patient_id = $1 AND biomarkers IS NOT NULL
-      ORDER BY appointment_date`,
-    [patientId],
-  );
-  const key = marker === "bp" ? "sbp" : marker;
-  const series = rows
-    .map((r) => ({ date: r.date, value: Number(r.biomarkers?.[key]) }))
-    .filter((p) => Number.isFinite(p.value));
-  return { marker, series };
-}
 export async function visitConsultantId(visitId, db = pool) {
   const { rows } = await db.query(
     `SELECT v.id, COALESCE(v.assigned_doctor_id, a.doctor_id) AS consultant_id
