@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useLabPrintFields, useSetFieldPrint } from "../../queries/hooks/useLabCatalog";
 import LinkMatrix from "./LinkMatrix";
 
@@ -10,6 +11,23 @@ const describe = (row, chosen) =>
     ? { tone: "chosen", label: "Prints", reason: row.where }
     : { tone: "missing", label: "Not printed", reason: row.where };
 
+const whereOf = ({ reports, tests }) => (
+  <>
+    In {reports.join(", ")}
+    {tests.length ? (
+      <span className="lbl-set__open">
+        Open to update:{" "}
+        {tests.map((test, i) => (
+          <span key={test.id}>
+            {i ? ", " : null}
+            <Link to={`/settings/tests/${test.id}`}>{test.name}</Link>
+          </span>
+        ))}
+      </span>
+    ) : null}
+  </>
+);
+
 export default function ReportResultsCard() {
   const query = useLabPrintFields();
   const save = useSetFieldPrint();
@@ -19,7 +37,7 @@ export default function ReportResultsCard() {
         id: field.id,
         name: field.unit ? `${field.name} · ${field.unit}` : field.name,
         chosen: field.printOnReport ? [PRINT] : [],
-        where: `In ${field.reports.join(", ")}`,
+        where: whereOf(field),
         note: field.calculated ? "Calculated" : null,
       })),
     [query.data],
@@ -29,7 +47,7 @@ export default function ReportResultsCard() {
       title="Results on report"
       noun="result"
       missingText="turned off"
-      hint="Turn a result off to keep it off every lab report, printed or automatic. The lab still fills it in and it stays saved. Reports already issued keep their saved PDF. Changes save straight away."
+      hint="Turn a result off to keep it off every lab report, printed or automatic. The lab still fills it in and it stays saved. Open a test to change its fields, units and ranges. Reports already issued keep their saved PDF. Changes save straight away."
       rows={rows}
       columns={COLUMNS}
       query={query}

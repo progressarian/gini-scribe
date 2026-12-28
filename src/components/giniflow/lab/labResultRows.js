@@ -1,3 +1,4 @@
+import { MASKED_VALUE } from "../../../../shared/labBridge";
 import { formulaInputs } from "../../../../shared/labFormula";
 
 export const nameKey = (name) =>
@@ -12,6 +13,26 @@ export const savedValue = (r) => (r.value != null ? String(r.value) : r.valueTex
 
 export const typedValue = (row) =>
   String(row.value ?? "").trim() || String(row.valueText ?? "").trim();
+
+export const hasReading = (row) => {
+  const text = typedValue(row);
+  return text !== "" && !MASKED_VALUE.test(text);
+};
+
+const isTucked = (row) => row.skippable && !hasReading(row);
+
+export const tuckEmpty = (rows) => ({
+  rows: rows.filter((row) => !isTucked(row)),
+  rest: rows.filter(isTucked),
+});
+
+const measuredIn = (params) => params.filter((param) => !param.isGroup && !param.calculated);
+
+export const skippableIn = (params) => {
+  const measured = measuredIn(params);
+  const optional = measured.filter((param) => param.required === false);
+  return new Set(optional.length < measured.length ? optional : []);
+};
 
 export const sameValue = (a, b) => {
   const x = String(a ?? "").trim();
@@ -166,14 +187,32 @@ export function mergeArrived({ rows, rest, before, after, toRow }) {
   const known = new Map((before || []).map((r) => [r.id, savedValue(r)]));
   const fresh = leftover.filter((r) => known.get(r.id) !== savedValue(r));
   const optional = matchSaved(rest, fresh);
-  const picked = rest.filter((row) => !row.isGroup && optional.matched.has(fieldKey(row)));
+  const waiting = matchSaved(rest, leftover).matched;
+  const isPicked = (row) => {
+    const result = row.isGroup ? null : optional.matched.get(fieldKey(row));
+    return Boolean(result) && !isTucked(withResult(row, result));
+  };
+  const picked = rest.filter(isPicked);
+  const lostReading = (row) => {
+    const result = matched.get(fieldKey(row));
+    return isTucked(row) && Boolean(result) && known.get(result.id) !== savedValue(result);
+  };
   return {
     rows: inPlace([
-      ...merged,
+      ...merged.filter((row) => !lostReading(row)),
       ...picked.map((row) => withResult(row, optional.matched.get(fieldKey(row)))),
       ...optional.leftover.map(toRow),
     ]),
-    rest: rest.filter((row) => !picked.includes(row)),
+    rest: [
+      ...rest
+        .filter((row) => !picked.includes(row))
+        .map((row) => {
+          if (!row.skippable) return row;
+          const result = waiting.get(fieldKey(row));
+          return result ? withResult(row, result) : { ...row, value: "", valueText: "" };
+        }),
+      ...merged.filter(lostReading),
+    ],
   };
 }
 

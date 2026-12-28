@@ -157,7 +157,7 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     await expect(tube).toContainText(`File ${patient.file_no}`);
     await expect(tube).not.toContainText("Health ID");
     const tsh = tube.getByRole("row", { name: /LB05 TSH/ });
-    await expect(tsh).toContainText("61.0");
+    await expect(tsh.getByLabel("LB05 TSH value")).toHaveValue("61.0");
     await expect(tsh).toContainText("Critical high");
     await expect(page.getByRole("list", { name: "Analyzer connections" })).toHaveCount(0);
     await page.goto("/settings/lab/analyzers");
@@ -183,34 +183,44 @@ test.describe.serial("LB05 processing room: analyzer results tab", () => {
     await expect(page).toHaveURL(/\/giniflow\/station\/lab\/processing\?view=analyzer/);
   });
 
-  test("1c. the edit popup shows the patient without the Health ID and keeps details behind the info icon", async ({
+  test("1c. a value is edited in the table and saved by clicking outside, with no popup", async ({
     page,
   }) => {
     await loginAs(page, "lab_admin");
     await page.goto("/giniflow/station/lab/processing?view=analyzer");
     const tube = page.getByRole("region", { name: `Tube ${ids.accession} for ${patient.name}` });
-    await tube.getByRole("button", { name: "Edit LB05 Prolactin" }).click();
-    const popup = page.getByRole("dialog");
-    await expect(popup).toContainText(patient.name);
-    await expect(popup).toContainText(`File ${patient.file_no}`);
-    await expect(popup).toContainText(`Tube ${ids.accession}`);
-    await expect(popup).not.toContainText("Health ID");
-    await popup.getByRole("button", { name: "About this result" }).hover();
-    await expect(page.getByRole("tooltip")).toContainText("your name are saved");
-    await expect(page.getByRole("tooltip")).toContainText("Analyzer");
-    await popup.getByLabel("New value (required)").hover();
-    const save = popup.getByRole("button", { name: "Save value" });
-    await expect(save).toBeDisabled();
-    await popup.getByLabel("New value (required)").fill("abc");
-    await expect(popup.getByRole("alert")).toContainText("Enter a number");
-    await popup.getByLabel("New value (required)").fill("12.5");
-    await popup.getByLabel("Reason (required)").fill("Read from the analyzer screen");
-    await expect(popup.getByRole("status")).toContainText("different from the current one");
-    await expect(save).toBeDisabled();
-    await popup.getByLabel("New value (required)").fill("14.2");
-    await save.click();
-    await expect(popup).toHaveCount(0);
-    await expect(tube.getByRole("row", { name: /LB05 Prolactin/ })).toContainText("14.2");
+    const row = tube.getByRole("row", { name: /LB05 Prolactin/ });
+    const value = tube.getByLabel("LB05 Prolactin value");
+    const outside = tube.getByText(`File ${patient.file_no}`).first();
+    const stored = async () =>
+      (
+        await one(
+          `SELECT r.value_text FROM lab_analyzer_results r
+             JOIN lab_test_catalog c ON c.id = r.lab_test_catalog_id
+            WHERE c.name = 'LB05 Prolactin' AND r.status = 'pending'`,
+        )
+      ).value_text;
+
+    await expect(value).toHaveValue("12.5");
+    await value.fill("abc");
+    await outside.click();
+    await expect(row.getByRole("alert")).toContainText("“abc” was not saved. Enter a number");
+    await expect(value).toHaveValue("12.5");
+
+    await value.fill("99");
+    await value.press("Escape");
+    await expect(value).toHaveValue("12.5");
+    await outside.click();
+    expect(await stored()).toBe("12.5");
+
+    await value.fill("14.2");
+    await outside.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(stored).toBe("14.2");
+    await expect(value).toHaveValue("14.2");
+    await expect(row.getByRole("alert")).toHaveCount(0);
+    await expect(row.getByRole("status")).toHaveCount(0);
+    if (process.env.E2E_SHOTS) await tube.screenshot({ path: `${process.env.E2E_SHOTS}/lb05.png` });
   });
 
   test("2. rejecting needs a reason; verifying names the patient and writes the record", async ({

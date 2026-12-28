@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
 import Checkbox from "../../ui/Checkbox";
 import ConfirmModal from "../../ui/ConfirmModal";
 import InfoTip from "../../ui/InfoTip";
@@ -8,6 +7,7 @@ import AnalyzerFilters from "./AnalyzerFilters";
 import ReasonField from "./ReasonField";
 import {
   useIgnoreAnalyzerCodes,
+  useIsSavingAnalyzerValue,
   useAnalyzerMessages,
   useAnalyzerQc,
   useAnalyzerResultHistory,
@@ -20,7 +20,7 @@ import { MATCH_METHOD_LABELS } from "../../../../shared/labBridge";
 import AnalyzerMessages from "./AnalyzerMessages";
 import AnalyzerScansView from "./AnalyzerScansView";
 import AnalyzerSendsView from "./AnalyzerSendsView";
-import EditValueDialog from "./EditValueDialog";
+import AnalyzerValueInput from "./AnalyzerValueInput";
 import LinkTubeDialog from "./LinkTubeDialog";
 import ResultInfoTip from "./ResultInfoTip";
 import ReviewToolbar from "./ReviewToolbar";
@@ -132,7 +132,7 @@ function History({ id }) {
   );
 }
 
-function ResultRow({ result, checked, onCheck, onEdit, busy }) {
+function ResultRow({ result, patientName, checked, onCheck, onToast, locked }) {
   const [showRuns, setShowRuns] = useState(false);
   const runs =
     result.rerun || result.earlierRuns ? (
@@ -162,16 +162,15 @@ function ResultRow({ result, checked, onCheck, onEdit, busy }) {
           </span>
         </td>
         <td className={`arv-value${result.critical ? " arv-value--crit" : ""}`}>
-          {valueText(result)} <span className="arv-muted">{result.unit || ""}</span>{" "}
-          <button
-            type="button"
-            className="st-btn st-btn-g arv-edit"
-            aria-label={`Edit ${result.testName}`}
-            disabled={busy}
-            onClick={() => onEdit(result)}
+          <AnalyzerValueInput
+            result={result}
+            patientName={patientName}
+            label={`${result.testName} value`}
+            disabled={locked}
+            onToast={onToast}
           >
-            <Pencil size={12} aria-hidden="true" /> Edit
-          </button>
+            <span className="arv-muted">{result.unit || ""}</span>
+          </AnalyzerValueInput>
           {result.blocked ? <div className="arv-alarm">{result.blocked}</div> : null}
         </td>
         <td>{result.refRange || "—"}</td>
@@ -232,7 +231,17 @@ function CalculatedRow({ test }) {
   );
 }
 
-function TubeCard({ tube, selected, onSelect, onVerify, onReject, onEdit, busy, compact }) {
+function TubeCard({
+  tube,
+  selected,
+  onSelect,
+  onVerify,
+  onReject,
+  onToast,
+  busy,
+  locked,
+  compact,
+}) {
   const [opened, setOpened] = useState(false);
   const open = !compact || opened;
   const check = (id, on) => onSelect([id], on);
@@ -331,8 +340,9 @@ function TubeCard({ tube, selected, onSelect, onVerify, onReject, onEdit, busy, 
                     result={result}
                     checked={selected.has(result.id)}
                     onCheck={check}
-                    onEdit={(item) => onEdit(tube, item)}
-                    busy={busy}
+                    patientName={who.name}
+                    onToast={onToast}
+                    locked={locked}
                   />
                 ))}
                 {(tube.calculated || []).map((test) => (
@@ -563,7 +573,6 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
   const [mode, setMode] = useState("review");
   const [confirm, setConfirm] = useState(null);
   const [linkTube, setLinkTube] = useState(null);
-  const [editing, setEditing] = useState(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(() => new Set());
@@ -575,12 +584,14 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
   const reject = useRejectAnalyzerResults();
   const retry = useRetryUnmatchedResults();
   const ignore = useIgnoreAnalyzerCodes();
-  const busy =
+  const savingValue = useIsSavingAnalyzerValue();
+  const locked =
     progress !== null ||
     verify.isPending ||
     reject.isPending ||
     retry.isPending ||
     ignore.isPending;
+  const busy = locked || savingValue;
   const tubes = data?.tubes || [];
   const matched = tubes.filter((t) => t.patient && t.results.some((r) => r.status === "pending"));
   const unmatched = tubes
@@ -798,7 +809,8 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
               onSelect={select}
               onVerify={(t, ids) => setConfirm({ kind: "verify", groups: [{ tube: t, ids }] })}
               onReject={(t, ids) => setConfirm({ kind: "reject", tube: t, ids })}
-              onEdit={(t, result) => setEditing({ tube: t, result })}
+              onToast={onToast}
+              locked={locked}
             />
           ))}
           <UnmatchedList
@@ -954,9 +966,6 @@ export default function AnalyzerReviewPanel({ onToast, canIgnore = false }) {
             </div>
           }
         />
-      ) : null}
-      {editing ? (
-        <EditValueDialog {...editing} onClose={() => setEditing(null)} onToast={onToast} />
       ) : null}
       {linkTube ? (
         <LinkTubeDialog tube={linkTube} onClose={() => setLinkTube(null)} onToast={onToast} />

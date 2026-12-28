@@ -138,6 +138,10 @@ const STATIONS = [
   },
 ];
 
+const HIDDEN_STATIONS_BY_ROLE = {
+  [ROLES.LAB_ADMIN]: ["manager", "machine"],
+};
+
 export default function StationsLauncherPage() {
   const doctor = useAuthStore((s) => s.currentDoctor);
   const { data, isPending, isError } = useQuery({
@@ -149,10 +153,13 @@ export default function StationsLauncherPage() {
   });
 
   const stations = data?.stations || {};
-  const rxMo = normalizeRole(doctor?.role) === ROLES.RX_MO;
+  const role = normalizeRole(doctor?.role);
+  const rxMo = role === ROLES.RX_MO;
+  const hiddenStations = HIDDEN_STATIONS_BY_ROLE[role] || [];
   const chiefName = doctor?.assists?.chief ? doctor.assists.name : null;
   const visible = STATIONS.filter(
     (s) =>
+      !hiddenStations.includes(s.key) &&
       (!s.href || hasCapability(doctor, GINIFLOW_LAUNCHER_CAPABILITY[s.key])) &&
       !(s.key === "doctor" && doctor?.has_rx_mos) &&
       !(rxMo && s.key === "mo_sd" && !chiefName) &&

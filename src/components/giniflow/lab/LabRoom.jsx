@@ -376,6 +376,7 @@ const offersUrgentCancel = (room, held, stage) =>
 function LabDetailPane({
   canSeeReadings,
   order,
+  focusTest,
   group,
   room,
   onViewReport,
@@ -712,6 +713,7 @@ function LabDetailPane({
                   // typed values and would save them onto the second's record.
                   key={order.orderId}
                   orderId={order.orderId}
+                  focusTest={focusTest}
                   dock={dock}
                   patient={order}
                   progress={order.resultProgress}
@@ -738,6 +740,7 @@ function LabDetailPane({
 function HealthrayCasePane({
   canSeeReadings,
   row,
+  focusTest,
   onClose,
   onAction,
   onUploadCase,
@@ -1149,6 +1152,7 @@ function HealthrayCasePane({
                         // typed values onto the second's record.
                         key={c.caseNo}
                         caseNo={c.caseNo}
+                        focusTest={focusTest}
                         dock={dockOne ? dock : null}
                         patient={row}
                         progress={c.resultProgress}
@@ -1384,6 +1388,7 @@ export default function LabRoom({ room = null }) {
   const [confirmDue, setConfirmDue] = useState(null);
   const [openOrderId, setOpenOrderId] = useState(null);
   const [openCaseId, setOpenCaseId] = useState(null);
+  const [focusTest, setFocusTest] = useState(null);
   const [homeTarget, setHomeTarget] = useState(null);
   const [homeError, setHomeError] = useState(null);
   const [homeOnly, setHomeOnly] = useState(false);
@@ -1889,7 +1894,10 @@ export default function LabRoom({ room = null }) {
         group={group}
         onAdvance={onAdvance}
         onUpload={onUpload}
-        onOpen={(order) => setOpenOrderId(order.orderId)}
+        onOpen={(order, test = null) => {
+          setFocusTest(test);
+          setOpenOrderId(order.orderId);
+        }}
         onHomeCollect={openHomeForOrder}
         busy={advance.isPending || upload.isPending}
         canPrint={canFileReport}
@@ -1899,7 +1907,10 @@ export default function LabRoom({ room = null }) {
       <HealthrayCard
         key={`h-${caseRowKey(row)}`}
         row={row}
-        onOpen={() => setOpenCaseId(caseRowKey(row))}
+        onOpen={(_, test = null) => {
+          setFocusTest(test);
+          setOpenCaseId(caseRowKey(row));
+        }}
         readOnly={readOnly}
         canPrint={canFileReport}
         showStatus={showStatus}
@@ -2266,6 +2277,7 @@ export default function LabRoom({ room = null }) {
         onResultsApproved={onResultsApproved}
         onResultsFailed={onResultsFailed}
         row={openCaseRow}
+        focusTest={focusTest}
         onClose={closeCasePane}
         onAction={onCaseAction}
         onUploadCase={onUploadCase}
@@ -2291,6 +2303,7 @@ export default function LabRoom({ room = null }) {
         room={inRoom}
         onViewReport={setViewingDoc}
         order={openOrder}
+        focusTest={focusTest}
         group={openGroup}
         busy={
           advance.isPending || upload.isPending || cancelStart.isPending || cancelLabTest.isPending

@@ -164,10 +164,13 @@ export async function printFields(db = pool) {
         WHERE tree.depth < 4
      )
      SELECT f.id, f.name, f.unit, f.print_on_report, (f.formula IS NOT NULL) AS calculated,
-            array_agg(DISTINCT r.name ORDER BY r.name) AS reports
+            array_agg(DISTINCT r.name ORDER BY r.name) AS reports,
+            COALESCE(jsonb_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.test_name))
+                       FILTER (WHERE c.id IS NOT NULL), '[]') AS tests
        FROM tree
        JOIN lab_report_catalog r ON r.id = tree.report_id AND COALESCE(r.is_active, TRUE)
        JOIN lab_test_catalog f ON f.id = tree.id AND f.input_type <> 'group'
+       LEFT JOIN giniflow_test_catalog c ON c.lab_report_id = r.id AND c.is_active
       GROUP BY f.id
       ORDER BY f.name, f.id`,
   );
@@ -178,6 +181,7 @@ export async function printFields(db = pool) {
     calculated: row.calculated,
     printOnReport: row.print_on_report,
     reports: row.reports,
+    tests: row.tests.sort((a, b) => a.name.localeCompare(b.name)),
   }));
 }
 

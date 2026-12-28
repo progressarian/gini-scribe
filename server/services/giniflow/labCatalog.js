@@ -109,6 +109,19 @@ export async function reportIdsFor(tests, db = pool) {
   return byTest;
 }
 
+export async function catalogIdsFor(tests, db = pool) {
+  if (!tests.length) return new Map();
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (ordered.name) ordered.name, c.id
+       FROM unnest($1::text[]) AS ordered(name)
+       JOIN giniflow_test_catalog c
+         ON c.is_active AND ${FLAT("c.test_name")} = ${FLAT("ordered.name")}
+      ORDER BY ordered.name, (c.test_name = ordered.name) DESC, c.id`,
+    [tests],
+  );
+  return new Map(rows.map((row) => [row.name, row.id]));
+}
+
 export async function catalogRowsFor(tests, { sex = null, ageYears = null } = {}, db = pool) {
   if (!tests.length) return new Map();
   const gender = sex === "Male" || sex === "Female" ? sex : null;

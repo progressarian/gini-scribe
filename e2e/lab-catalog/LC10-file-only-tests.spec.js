@@ -28,6 +28,9 @@ const cleanUp = async () => {
   await removeLabCatalog(query);
 };
 
+const catalogIdOf = async (name) =>
+  (await one(`SELECT id FROM giniflow_test_catalog WHERE test_name = $1`, [name])).id;
+
 test.describe.serial("LC10 file-only tests on the lab form", () => {
   test.beforeAll(async () => {
     await seedLabCatalog(query);
@@ -49,7 +52,9 @@ test.describe.serial("LC10 file-only tests on the lab form", () => {
 
   test("1. a file-only test gets no rows to type", async () => {
     const groups = await suggestedRows(await orderOf(["VPT"]), getPool());
-    expect(groups).toEqual([{ test: "VPT", asFile: true, params: [] }]);
+    expect(groups).toEqual([
+      { test: "VPT", catalogId: await catalogIdOf("VPT"), asFile: true, params: [] },
+    ]);
   });
 
   test("2. in a mixed order only the file-only test loses its rows", async () => {
@@ -59,6 +64,7 @@ test.describe.serial("LC10 file-only tests on the lab form", () => {
     expect(lipid.params.length).toBeGreaterThan(0);
     expect(groups.find((g) => g.test === "VPT")).toEqual({
       test: "VPT",
+      catalogId: await catalogIdOf("VPT"),
       asFile: true,
       params: [],
     });

@@ -31,7 +31,7 @@ export function editValue(id, { value, reason, was }, actorId, db = pool) {
   return inTransaction(async (client) => {
     const row = await lockResult(client, id);
     if (was !== `${row.comparator || ""}${row.value_text ?? ""}`) {
-      throw httpError(409, `This value is now ${shown(row)}. Close this and check it again`);
+      throw httpError(409, `This value is now ${shown(row)}. Check it and type it again`);
     }
     if (value === was) throw httpError(400, "This is the same value. Type the corrected one");
     const problem = typedValueProblem(value, { textAllowed: row.text_allowed });

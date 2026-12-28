@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { MASKED_VALUE } from "../../../shared/labBridge.js";
 import { labPrintSettings, layoutForPrint } from "../../../shared/labReportLayout.js";
 import { reportLinkUrl } from "../patientApp/reportLinks.js";
 import { reportDataFor, reportFileName } from "../lab/labReportData.js";
@@ -72,7 +73,10 @@ async function reportVersions(target, db) {
     unapprovedValues(target, db),
     orderedGroups(target, db),
   ]);
-  const waiting = [...machine, ...typed];
+  const optional = groups.flatMap((group) => group.params).filter((p) => p.required === false);
+  const isSkipped = (result) =>
+    MASKED_VALUE.test(result.text) && optional.some((param) => sameField(param, result));
+  const waiting = [...machine.filter((result) => !isSkipped(result)), ...typed];
   const pending = { draft, waiting, groups };
   const sorted = (sections) =>
     sortByMachine(printedSections(sections, groups), (section) => section.groupName, db);

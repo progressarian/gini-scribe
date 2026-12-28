@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "../../services/api";
 
 export const LAB_ANALYZERS_KEY = ["lab-analyzers"];
@@ -197,14 +197,18 @@ export function useAnalyzerSends({ analyzerId, date }) {
   });
 }
 
-function useReviewWrite(request) {
+function useReviewWrite(request, { mutationKey, waitForRefresh = false } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey,
     mutationFn: async (vars) => (await request(vars)).data,
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: LAB_REVIEW_KEY });
-      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "board"] });
+      const refreshed = Promise.all([
+        queryClient.invalidateQueries({ queryKey: LAB_REVIEW_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["giniflow", "lab"] }),
+      ]);
+      return waitForRefresh ? refreshed : undefined;
     },
   });
 }
@@ -212,8 +216,15 @@ function useReviewWrite(request) {
 export const useSendOrderAgain = () =>
   useReviewWrite((id) => api.post(`${REVIEW}/sends/${id}/again`));
 
+const EDIT_VALUE_KEY = [...LAB_REVIEW_KEY, "edit-value"];
+
 export const useEditAnalyzerValue = () =>
-  useReviewWrite(({ id, ...body }) => api.post(`${REVIEW}/results/${id}/value`, body));
+  useReviewWrite(({ id, ...body }) => api.post(`${REVIEW}/results/${id}/value`, body), {
+    mutationKey: EDIT_VALUE_KEY,
+    waitForRefresh: true,
+  });
+
+export const useIsSavingAnalyzerValue = () => useIsMutating({ mutationKey: EDIT_VALUE_KEY }) > 0;
 
 export const useVerifyAnalyzerResults = () =>
   useReviewWrite(({ ids, overrideReason }) =>

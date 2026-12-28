@@ -23,3 +23,21 @@
   flex: none;
   margin-top: 2px;
 }
+.lab-pills > li {
+  min-width: 0;
+  max-width: 100%;
+}
+.gf .lab-pills button.lab-pill {
+  position: relative;
+  z-index: 1;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gf .lab-pills button.lab-pill:hover {
+  border-color: currentColor;
+}
+.gf .lab-pills button.lab-pill:focus-visible {
+  outline: 2px solid var(--blu);
+  outline-offset: 1px;
+}

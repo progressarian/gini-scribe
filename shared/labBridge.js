@@ -193,6 +193,7 @@ export const OVERRIDE_REASON_MAX = 300;
 
 const TYPED_NUMBER = /^([<>])?\s*(-?\d+(?:\.\d+)?)$/;
 export const TYPED_VALUE_MAX = 40;
+export const EDITED_IN_PLACE_REASON = "Edited in place, no reason asked";
 
 export function readTypedValue(text) {
   const typed = String(text ?? "").trim();

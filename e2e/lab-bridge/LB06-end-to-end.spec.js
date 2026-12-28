@@ -362,7 +362,7 @@ test.describe
     await expect(tube.getByRole("row", { name: /LB06 TSH/ }).first()).toContainText(
       "Critical high",
     );
-    await expect(tube.getByRole("row", { name: /LB06 Free T4/ })).toContainText("<0.40");
+    await expect(tube.getByLabel("LB06 Free T4 value")).toHaveValue("<0.40");
     await expect(tube.getByRole("row", { name: /LB06 Free T4/ })).toContainText("LOW");
     await tube.getByRole("button", { name: /Rerun · 1 earlier/ }).click();
     await expect(

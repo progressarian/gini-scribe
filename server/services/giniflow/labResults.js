@@ -16,7 +16,7 @@ import { ORDER_HOME_COLLECTED_SQL } from "./homeCollection.js";
 import { RELEASE_APPROVED_SQL } from "./reportRelease.js";
 import { RELEASE_PAYMENT_PENDING } from "../../../shared/reportRelease.js";
 import { syncBiomarkersFromLatestLabs } from "../healthray/db.js";
-import { catalogRowsFor, catalogTestsByIds, patientFor } from "./labCatalog.js";
+import { catalogIdsFor, catalogRowsFor, catalogTestsByIds, patientFor } from "./labCatalog.js";
 import {
   computeFormulas,
   formulaInputs,
@@ -128,7 +128,7 @@ export async function suggestedRows(orderId, db = pool) {
     if (!presets.length || group.asFile) return group;
     const taken = new Set([flattenName(group.test), ...presets.map(flattenName)]);
     return {
-      test: group.test,
+      ...group,
       params: [
         ...presets.map((name) => ({
           testName: name,
@@ -156,12 +156,15 @@ async function suggestionsForTests(tests, db = pool, patientId = null) {
   const missing = tests.filter((t) => !fromCatalog.get(t)?.length && !asFile.has(t));
   const guessed = missing.length ? await guessedRowsForTests(missing, db) : [];
   const byGuess = new Map(guessed.map((g) => [g.test, g.params]));
+  const catalogIds = await catalogIdsFor(tests, db);
+  const catalogIdOf = (test) => catalogIds.get(test) ?? null;
 
   return tests.map((test) =>
     asFile.has(test)
-      ? { test, asFile: true, params: [] }
+      ? { test, catalogId: catalogIdOf(test), asFile: true, params: [] }
       : {
           test,
+          catalogId: catalogIdOf(test),
           params: fromCatalog.get(test)?.length ? fromCatalog.get(test) : byGuess.get(test) || [],
         },
   );

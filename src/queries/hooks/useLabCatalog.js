@@ -42,6 +42,7 @@ function useCatalogWrite(request) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: LAB_CATALOG_KEY });
       queryClient.invalidateQueries({ queryKey: ["giniflow", "test-catalog"] });
+      queryClient.invalidateQueries({ queryKey: ["giniflow", "lab", "results"] });
     },
   });
 }

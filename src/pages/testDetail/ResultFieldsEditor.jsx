@@ -571,7 +571,8 @@ export function FieldEditor({ report, field, onDone }) {
               checked={!!draft.required}
               onChange={(e) => set("required")(e.target.checked)}
             />
-            Required — the lab must fill it before saving
+            Required — untick if the report is complete without it. Until a value comes, the lab
+            finds it under “Add back”.
           </label>
         ) : null}
         <label className="tdet__check">

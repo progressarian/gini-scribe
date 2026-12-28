@@ -177,6 +177,19 @@ test.describe.serial("LC14 the results form is grouped by test", () => {
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   });
 
+  test("every catalogue test opens its settings", async ({ page }) => {
+    await loginAs(page, "admin");
+    await page.goto("/giniflow/station/lab/processing");
+    await page.getByText(PATIENTS.general.name).first().click();
+    const { id } = await one(
+      `SELECT id FROM giniflow_test_catalog WHERE test_name = 'Lipid Profile'`,
+    );
+    await expect(
+      page.getByRole("link", { name: "Open and update Lipid Profile (new tab)" }),
+    ).toHaveAttribute("href", `/settings/tests/${id}`);
+    await expect(page.getByRole("switch", { name: /print on the lab report/ })).toHaveCount(0);
+  });
+
   test("a long reference range is cut in the row and shown in full on hover", async ({ page }) => {
     const longRange =
       "0.50-0.90\nChildren\nNeonates(premature):0.29-1.04\nNeonates(Fullterm):0.24-0.85\n2-12 months:0.17-0.42\n1yr to <3 yrs:0.24-0.41";

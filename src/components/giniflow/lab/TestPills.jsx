@@ -12,7 +12,7 @@ const PILLS = {
   [TEST_PILL.idle]: { icon: CircleDashed, badge: "b-ink", label: "not processing yet" },
 };
 
-export default function TestPills({ tests, outsourced = [] }) {
+export default function TestPills({ tests, outsourced = [], onPick }) {
   if (!tests.length) return <span>No tests listed</span>;
   const marked = new Set(outsourced);
   return (
@@ -20,12 +20,12 @@ export default function TestPills({ tests, outsourced = [] }) {
       {tests.map(({ name, state, got, total }, index) => {
         const pill = PILLS[state];
         const count = state === TEST_PILL.running && got > 0 ? ` ${got}/${total}` : "";
-        return (
-          <li
-            key={`${name}-${index}`}
-            className={`badge lab-pill ${pill.badge}`}
-            title={`${name} — ${pill.label}`}
-          >
+        const look = {
+          className: `badge lab-pill ${pill.badge}`,
+          title: `${name} — ${pill.label}`,
+        };
+        const content = (
+          <>
             <Ico as={pill.icon} size={12} />
             <span>
               {name}
@@ -33,6 +33,18 @@ export default function TestPills({ tests, outsourced = [] }) {
               {count}
               <span className="lab-sr"> — {pill.label}</span>
             </span>
+          </>
+        );
+        const key = `${name}-${index}`;
+        return onPick ? (
+          <li key={key}>
+            <button type="button" aria-haspopup="dialog" onClick={() => onPick(name)} {...look}>
+              {content}
+            </button>
+          </li>
+        ) : (
+          <li key={key} {...look}>
+            {content}
           </li>
         );
       })}

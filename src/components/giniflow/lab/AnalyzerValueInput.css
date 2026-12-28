@@ -1,0 +1,53 @@
+.avi {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avi__input {
+  box-sizing: border-box;
+  width: 96px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--bd2, #cbd5e1);
+  border-radius: 6px;
+  background: var(--white, #fff);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.avi__input:hover {
+  border-color: var(--gini-b);
+}
+
+.avi__input:focus {
+  outline: 0;
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
+}
+
+.avi__input:is([readonly], :disabled) {
+  background: var(--bg);
+}
+
+.avi__input.lr-invalid {
+  border-color: var(--red, #b91c1c);
+}
+
+.avi__saving {
+  flex: none;
+  color: var(--ink3, #5a6b7f);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.avi__error {
+  display: block;
+  flex: 1 1 100%;
+  margin-top: 4px;
+  color: var(--red, #b91c1c);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: normal;
+}

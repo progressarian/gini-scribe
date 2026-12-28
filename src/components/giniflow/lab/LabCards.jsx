@@ -88,17 +88,17 @@ export function HomeCollectButton({ busy, onClick, full = false }) {
   );
 }
 
-export function Tests({ tests, outsourced }) {
+export function Tests({ tests, outsourced, onPick }) {
   return (
     <div className="pc-tests">
       <Ico as={Microscope} />
-      <TestPills tests={tests} outsourced={outsourced} />
+      <TestPills tests={tests} outsourced={outsourced} onPick={onPick} />
       {tests.length > 1 && <strong>{tests.length} tests</strong>}
     </div>
   );
 }
 
-function TestStatus({ show, tests, outsourced, children }) {
+function TestStatus({ show, tests, outsourced, onPick, children }) {
   const done = tests.filter((test) => test.state === TEST_PILL.in).length;
   if (!show) {
     return (
@@ -109,7 +109,7 @@ function TestStatus({ show, tests, outsourced, children }) {
   }
   return (
     <>
-      <Tests tests={tests} outsourced={outsourced} />
+      <Tests tests={tests} outsourced={outsourced} onPick={onPick} />
       {children}
     </>
   );
@@ -331,6 +331,7 @@ export function LabCard({
         show={showStatus}
         tests={orderTestPills(order)}
         outsourced={order.tests.filter((t) => t.outsourced).map((t) => t.name)}
+        onPick={onOpen ? (test) => onOpen(order, test) : null}
       >
         <LabStepTrack steps={order.steps} />
         <ResultProgressLine
@@ -395,7 +396,12 @@ export function HealthrayCard({
         </>
       }
     >
-      <TestStatus show={showStatus} tests={caseTestPills(row)} outsourced={row.outsourcedTests}>
+      <TestStatus
+        show={showStatus}
+        tests={caseTestPills(row)}
+        outsourced={row.outsourcedTests}
+        onPick={onOpen && !readOnly ? (test) => onOpen(row, test) : null}
+      >
         <LabStepTrack steps={row.steps} />
         <ResultProgressLine
           progresses={row.caseList.map((c) => c.resultProgress)}

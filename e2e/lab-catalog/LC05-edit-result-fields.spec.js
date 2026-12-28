@@ -209,6 +209,10 @@ test.describe.serial("LC05 editing a test's result fields", () => {
     await page.getByRole("textbox", { name: "Search results" }).fill("Triglycerides");
     const row = page.getByRole("row").filter({ hasText: "Triglycerides · mg/dl" });
     await expect(row).toContainText("Not printed");
+    await expect(row.getByRole("link", { name: "Lipid Profile", exact: true })).toHaveAttribute(
+      "href",
+      /^\/settings\/tests\/[0-9a-f-]+$/,
+    );
     const tick = row.getByRole("switch", { name: /Print on the lab report$/ });
     await expect(tick).toHaveAttribute("aria-checked", "false");
     await tick.click();

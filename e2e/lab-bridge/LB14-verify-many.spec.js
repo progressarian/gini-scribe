@@ -230,7 +230,7 @@ test.describe.serial("LB14 calculated tests and verifying several patients", () 
     await expect(page.getByRole("status").first()).toContainText("1 result for 1 patient selected");
     await page.screenshot({ path: "e2e/.artifacts/lb14-compact.png", fullPage: true });
     await asha.getByRole("button", { name: /^Show values for LB14 Asha/ }).click();
-    await expect(asha.getByRole("button", { name: "Edit LB14 Neutrophil" })).toBeVisible();
+    await expect(asha.getByLabel("LB14 Neutrophil value")).toBeVisible();
     await asha.getByRole("button", { name: /^Hide values for LB14 Asha/ }).click();
     await expect(asha.getByRole("table")).toHaveCount(0);
   });

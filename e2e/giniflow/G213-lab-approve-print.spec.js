@@ -28,7 +28,13 @@ const PARAMS = {
   chol: { name: named("Chol"), model: "cobas-c311", code: "G213C", report: LIPID },
   trig: { name: named("Trig"), model: "cobas-c311", code: "G213T", report: LIPID },
   sum: { name: named("Sum"), report: LIPID },
-  extra: { name: named("Extra"), report: LIPID, optional: true },
+  extra: {
+    name: named("Extra"),
+    model: "cobas-c311",
+    code: "G213E",
+    report: LIPID,
+    optional: true,
+  },
   salt: { name: named("Salt"), model: "cobas-c311", code: "G213S", report: MIXED },
   hormone: { name: named("Hormone"), model: "cobas-e411", code: "G213H", report: MIXED },
 };
@@ -83,7 +89,7 @@ async function machineSends(model, accession, values) {
         results: Object.entries(values).map(([key, value]) => ({
           code: PARAMS[key].code,
           value: String(value),
-          numeric: value,
+          numeric: Number.isFinite(value) ? value : null,
           rerun: false,
           alarms: [],
         })),
@@ -819,11 +825,9 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     const order = await paidOrder("A3");
     const pane = await openPane(page, order);
     await expect(pane.getByText("Results so far")).toHaveCount(0);
-    for (const param of Object.values(PARAMS))
+    for (const param of Object.values(PARAMS).filter((item) => !item.optional))
       await expect(pane.getByLabel(`${param.name} result`)).toBeVisible();
-    await expect(pane.getByText(/\+ (More|Add back)/)).toHaveCount(0);
-
-    await pane.getByRole("button", { name: `Remove ${PARAMS.extra.name}` }).click();
+    await expect(pane.getByText("+ Add back (1)")).toBeVisible();
     await expect(pane.getByLabel(`${PARAMS.extra.name} result`)).toHaveCount(0);
     await pane.getByRole("button", { name: `Add back a field of ${LIPID}` }).click();
     await page.getByRole("option", { name: PARAMS.extra.name }).click();
@@ -832,7 +836,13 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     await machineSends("cobas-c311", order.accession, { chol: 150, trig: 90 });
     const chol = pane.getByLabel(`${PARAMS.chol.name} result`);
     await expect(chol).toHaveValue("150", { timeout: 25_000 });
-    await expect(chol).toHaveAttribute("readonly", "");
+    await chol.fill("155");
+    await pane.getByText(`Not approved · ${CHEMISTRY}`).first().click();
+    await expect(pane.getByLabel(`${PARAMS.sum.name} result`)).toHaveValue("245");
+    await expect(page.getByRole("dialog", { name: /^Edit/ })).toHaveCount(0);
+    await chol.fill("150");
+    await chol.press("Enter");
+    await expect(chol).toHaveValue("150");
     await expect(pane.getByText(`Not approved · ${CHEMISTRY}`).first()).toBeVisible();
     await expect(pane.getByLabel(`${PARAMS.sum.name} result`)).toHaveValue("240");
 
@@ -932,6 +942,54 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
       expect(wide, `${width}px scrolls sideways`).toBe(false);
       await shot(page, `g213-pane-${width}`);
     }
+  });
+
+  test("11b. an optional field with no machine value waits under Add back and never holds the report", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const order = await paidOrder("OPT");
+    await machineSends("cobas-c311", order.accession, {
+      chol: 150,
+      trig: 90,
+      salt: 4,
+      extra: "----",
+    });
+    const pane = await openPane(page, order);
+    const extra = pane.getByLabel(`${PARAMS.extra.name} result`);
+    const addBack = pane.getByRole("button", { name: `Add back a field of ${LIPID}` });
+    await expect(pane.getByLabel(`${PARAMS.chol.name} result`)).toHaveValue("150");
+    await expect(extra).toHaveCount(0);
+    await expect(addBack).toHaveText("+ Add back (1)");
+    await expect(pane.getByText("3 of 3 filled")).toBeVisible();
+    await expect(pane.getByText(/Before approving|Will not be approved/)).toHaveCount(0);
+    await expect(pane.getByRole("button", { name: /^Approve all/ })).toBeEnabled();
+    const paper = await typedOrderReport(order.id, { values: "all" });
+    expect(await pdfText(paper.pdf)).not.toContain("----");
+    await shot(page, "g213-optional-hidden");
+
+    await addBack.click();
+    await page.getByRole("option", { name: PARAMS.extra.name }).click();
+    await expect(extra).toHaveValue("----");
+    await expect(pane.getByText(/The analyzer gave no value/)).toBeVisible();
+    await expect(pane.getByRole("button", { name: /^Approve all/ })).toBeDisabled();
+    await pane.getByRole("button", { name: `Remove ${PARAMS.extra.name}` }).click();
+    await expect(addBack).toBeVisible();
+
+    await machineSends("cobas-c311", order.accession, { extra: 9 });
+    await expect(extra).toHaveValue("9", { timeout: 25_000 });
+    await expect(addBack).toHaveCount(0);
+
+    await machineSends("cobas-c311", order.accession, { extra: "----" });
+    await expect(extra).toHaveCount(0, { timeout: 25_000 });
+
+    await pane.getByLabel(`${PARAMS.hormone.name} result`).fill("9");
+    await pane.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(pane.getByRole("button", { name: "All values saved" })).toBeVisible();
+    await pane.getByRole("button", { name: /^Approve all/ }).click();
+    await expect.poll(() => statusOf(order.id), { timeout: 20_000 }).toBe("uploaded");
+    expect((await published(order.id)).map(([name]) => name)).not.toContain(PARAMS.extra.name);
   });
 
   test("12. Settings shows the machine order and saves a move", async ({ page }) => {

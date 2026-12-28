@@ -288,6 +288,10 @@
   font-weight: 600;
 }
 
+.lbl-set__open {
+  display: block;
+}
+
 .lbl-set__now strong,
 .lbl-set__now > span {
   display: block;
