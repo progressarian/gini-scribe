@@ -10,11 +10,12 @@ import {
   doctorPinResetSchema,
   doctorRemovalSchema,
   loginSchema,
+  ownPinSchema,
   refreshTokenSchema,
 } from "../schemas/index.js";
-import { resetDoctorPin } from "../services/doctorPin.js";
-import { loginLimiter, pinAccountLimiter } from "../middleware/rateLimit.js";
-import { requireCapability } from "../middleware/auth.js";
+import { changeOwnPin, pinMatches, resetDoctorPin } from "../services/doctorPin.js";
+import { loginLimiter, ownPinLimiter, pinAccountLimiter } from "../middleware/rateLimit.js";
+import { requireCapability, requireDoctor } from "../middleware/auth.js";
 import { CAPABILITIES, normalizeRole, ROLES } from "../../shared/permissions.js";
 import { assistedDoctorOf, clearAssistedCache, hasRxMos } from "../services/assistedDoctor.js";
 import { columnReady } from "../services/slots/readiness.js";
@@ -104,14 +105,7 @@ router.post("/auth/login", loginGuards, validate(loginSchema), async (req, res) 
     if (doc.rows.length === 0) return res.status(401).json({ error: "Invalid PIN" });
 
     const doctor = doc.rows[0];
-    // Support both bcrypt hash and legacy plain-text pin
-    let pinValid = false;
-    if (doctor.pin && doctor.pin.startsWith("$2")) {
-      pinValid = await bcrypt.compare(pin, doctor.pin);
-    } else {
-      pinValid = doctor.pin === pin;
-    }
-    if (!pinValid) {
+    if (!(await pinMatches(pin, doctor.pin))) {
       await recordLoginEvent(doctor_id, "login_failed", req.ip);
       return res.status(401).json({ error: "Invalid PIN" });
     }
@@ -590,6 +584,14 @@ router.put(
   admin,
   validate(doctorPinResetSchema),
   sendRemoval("Reset PIN", (req) => resetDoctorPin(req.params.id, req.body, removalCtx(req))),
+);
+
+router.put(
+  "/auth/pin",
+  requireDoctor,
+  ownPinLimiter,
+  validate(ownPinSchema),
+  sendRemoval("Change PIN", (req) => changeOwnPin(req.body, removalCtx(req))),
 );
 
 export default router;

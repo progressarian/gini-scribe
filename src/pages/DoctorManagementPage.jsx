@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { MoreHorizontal } from "lucide-react";
 import LoadingRows from "../components/giniflow/LoadingRows.jsx";
 import api from "../services/api";
+import { digitsOnly, pinProblem } from "../lib/pin";
 import useAuthStore from "../stores/authStore";
 import { toast } from "../stores/uiStore";
 import DeleteDoctorModal from "../components/doctors/DeleteDoctorModal";
@@ -41,16 +42,6 @@ const isScheduled = (d) => SCHEDULED_ROLES.includes(d?.role);
 const offersSlotAccess = (doctor) =>
   hasAnyCapability(doctor.role, [CAP.RECEPTION_OPS, CAP.OBT_OPS]) &&
   !hasCapability(doctor.role, CAP.GHM_SLOT_ASSIGN);
-
-const PIN_PATTERN = /^\d{4}$/;
-
-const digitsOnly = (value) => value.replace(/\D/g, "").slice(0, 4);
-
-const pinProblem = (pin, again) => {
-  if (!PIN_PATTERN.test(pin)) return "Enter a 4-digit PIN, numbers only.";
-  if (pin !== again) return "The two PINs don't match. Type the same PIN in both boxes.";
-  return null;
-};
 
 function RegistrationSetting({ doctor }) {
   const [value, setValue] = useState("");

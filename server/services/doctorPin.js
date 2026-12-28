@@ -7,6 +7,11 @@ const PIN_HASH_ROUNDS = 10;
 
 const PIN_PATTERN = /^\d{4}$/;
 
+export async function pinMatches(pin, stored) {
+  if (!stored) return false;
+  return stored.startsWith("$2") ? bcrypt.compare(pin, stored) : stored === pin;
+}
+
 async function signOutEverywhere(client, doctorId) {
   const sessions = await client.query(`DELETE FROM auth_sessions WHERE doctor_id = $1`, [doctorId]);
   const tokens = await client.query(
@@ -35,4 +40,19 @@ export async function resetDoctorPin(doctorId, input, ctx, db = pool) {
     await audit(client, ctx?.actorId ?? null, "reset_pin", id, { ip: ctx?.ip ?? null, ...revoked });
     return { doctor: { id: doctor.id, name: doctor.name }, signed_out: !self, ...revoked };
   }, db);
+}
+
+export async function changeOwnPin(input, ctx, db = pool) {
+  const id = cleanDoctorId(ctx?.actorId);
+  const { rows } = await db.query(`SELECT pin FROM doctors WHERE id = $1 AND is_active = TRUE`, [
+    id,
+  ]);
+  if (!(await pinMatches(input.current_pin, rows[0]?.pin))) {
+    await audit(db, id, "change_pin_failed", id, { ip: ctx.ip ?? null });
+    throw httpError(400, "That current PIN is not right. Check it and try again.");
+  }
+  if (input.pin === input.current_pin) {
+    throw httpError(400, "Choose a new PIN that is different from your current PIN.");
+  }
+  return resetDoctorPin(id, { pin: input.pin }, ctx, db);
 }

@@ -4,6 +4,7 @@ import { useBillingCategories, useCreateBillingCategory } from "../queries/hooks
 import { toast } from "../stores/uiStore";
 import AddDialog from "../components/billing/AddDialog";
 import CategoryDetails from "../components/billing/CategoryDetails";
+import CopyCategoryDialog from "../components/billing/CopyCategoryDialog";
 import CategoryRules from "../components/billing/CategoryRules";
 import PaymentRules from "../components/billing/PaymentRules";
 import UsedInDialog from "../components/billing/UsedInDialog";
@@ -37,6 +38,18 @@ function CategoryRow({ category, level, selected, onSelect, toggle }) {
       </button>
     </div>
   );
+}
+
+const counted = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : null);
+
+function copiedText(name, { sub_categories, rates, payment_rules, rules }) {
+  const parts = [
+    counted(sub_categories, "sub-category", "sub-categories"),
+    counted(rates, "price", "prices"),
+    counted(payment_rules, "payment rule", "payment rules"),
+    counted(rules, "patient rule (switched off)", "patient rules (switched off)"),
+  ].filter(Boolean);
+  return parts.length ? `Copied ${name}: ${parts.join(", ")}` : `Copied ${name}`;
 }
 
 function DiscardDialog({ name, onKeep, onDiscard }) {
@@ -77,6 +90,7 @@ export default function SchemesSettingsPage() {
   const [dirty, setDirty] = useState(false);
   const [pendingCode, setPendingCode] = useState(undefined);
   const [adding, setAdding] = useState(null);
+  const [copying, setCopying] = useState(null);
   const [collapsed, setCollapsed] = useState(() => new Set());
 
   const setGroupOpen = (code, open) =>
@@ -100,6 +114,13 @@ export default function SchemesSettingsPage() {
   ]);
   const selected = flat.find((c) => c.code === selectedCode) ?? null;
 
+  const warnRulesToMove = (parentLabel, rules) =>
+    toast(
+      `${parentLabel} has rules to move to a sub-category: ${rules.map((r) => r.name).join(", ")}`,
+      "warn",
+      8000,
+    );
+
   const add = async (draft, parent) => {
     try {
       const created = await create.mutateAsync({
@@ -110,11 +131,7 @@ export default function SchemesSettingsPage() {
       if (parent) setGroupOpen(parent.code, true);
       toast(`Added ${created.display_label ?? draft.name}`, "success");
       if (created.rules_to_move?.length) {
-        toast(
-          `${parent.label} has rules to move to a sub-category: ${created.rules_to_move.map((r) => r.name).join(", ")}`,
-          "warn",
-          8000,
-        );
+        warnRulesToMove(parent.label, created.rules_to_move);
         requestSelect(parent.code);
       } else {
         requestSelect(created.code);
@@ -124,6 +141,16 @@ export default function SchemesSettingsPage() {
       toast(errorOf(e), "error");
       return false;
     }
+  };
+
+  const openCopy = (created, source) => {
+    setCopying(null);
+    toast(copiedText(source.display_label || source.label, created.copied), "success");
+    if (created.rules_to_move?.length) {
+      warnRulesToMove(created.parent_label, created.rules_to_move);
+    }
+    setGroupOpen(created.parent_code ?? created.code, true);
+    setSelectedCode(created.code);
   };
 
   const deactivateBlocked = async () => {
@@ -228,6 +255,7 @@ export default function SchemesSettingsPage() {
                 category={selected}
                 parent={selected.parent}
                 onBlocked={setBlocked}
+                onCopy={() => setCopying(selected)}
                 onDeleted={() => setSelectedCode(null)}
                 onDirtyChange={setDirty}
               />
@@ -259,6 +287,14 @@ export default function SchemesSettingsPage() {
           busy={create.isPending}
           onAdd={(draft) => add(draft, adding.parent)}
           onClose={() => setAdding(null)}
+        />
+      ) : null}
+      {copying ? (
+        <CopyCategoryDialog
+          category={copying}
+          tree={tree}
+          onCopied={openCopy}
+          onClose={() => setCopying(null)}
         />
       ) : null}
       {pendingCode !== undefined && selected ? (

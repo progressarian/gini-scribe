@@ -289,6 +289,15 @@ export const billingCategoryCreateSchema = z.strictObject({
     ]),
   ),
 });
+export const billingCategoryCopySchema = z.strictObject({
+  code,
+  label: categoryFields.label,
+  parent_code: categoryFields.parent_code.optional(),
+  sub_categories: z
+    .array(z.strictObject({ from_code: code, code, label: categoryFields.label.optional() }))
+    .max(100)
+    .optional(),
+});
 export const billingCategoryUpdateSchema = atLeastOne(
   z.strictObject({ ...categoryFields, is_active: flag }).partial(),
 );
@@ -941,6 +950,8 @@ export const BILLING_FIELD_LABELS = {
   requires_all_items: "Package",
   allowed_roles: "Roles",
   fee: "Fee",
+  from_code: "Sub-category to copy",
+  sub_categories: "Sub-categories",
   from_scheme_code: "Copy from",
   to_scheme_code: "Copy to",
 };
@@ -1019,6 +1030,7 @@ export const BILLING_SCHEMAS = {
   billingTaxCodeUpdateSchema,
   billingItemCreateSchema,
   billingItemUpdateSchema,
+  billingCategoryCopySchema,
   billingCategoryCreateSchema,
   billingCategoryUpdateSchema,
   billingCategoryRuleCreateSchema,

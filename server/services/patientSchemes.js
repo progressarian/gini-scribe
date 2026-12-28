@@ -231,7 +231,7 @@ export async function createScheme(input, db = pool, ctx = null) {
       entity: "patient_schemes",
       entityId: code,
       action: "create",
-      after: created,
+      after: ctx?.copiedFrom ? { ...created, copied_from: ctx.copiedFrom } : created,
       ...auditFields(ctx),
     });
     const result = shape(

@@ -24,6 +24,17 @@ export const pinAccountLimiter = rateLimit({
   },
 });
 
+export const ownPinLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => `own_pin_${req.doctor?.doctor_id}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
+  message: { error: "Too many wrong PIN attempts. Please try again after 1 minute." },
+});
+
 export const ipLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 1000,

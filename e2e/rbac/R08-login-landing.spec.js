@@ -53,7 +53,8 @@ test.describe("R08 login landing page", () => {
     await page.goto("/login");
     await signIn(page, USERS.reception);
     await expectLanding(page, "/giniflow/station/reception");
-    await page.locator(".hdr-logout").click();
+    await page.locator(".hdr-user").click();
+    await page.locator(".hdr-account").getByRole("button", { name: "Logout" }).click();
     await signIn(page, USERS.obt_one);
     await expectLanding(page, "/ghm?tab=by_date");
   });

@@ -160,11 +160,21 @@
   .gf .station-bar[data-tight="stacked"] .station-bar-id {
     max-width: 45%;
   }
+  .gf .station-bar[data-tight="stacked"] .sbox {
+    flex-basis: 96px;
+  }
+  .gf .station-bar[data-tight="stacked"] .hdr-user {
+    gap: 4px;
+    padding: 0 2px;
+  }
+  .gf .station-bar[data-tight="stacked"] .hdr-user__name {
+    max-width: 72px;
+  }
 }
 .gf .station-bar[data-tight] .hdr-label {
   display: none;
 }
-.gf .station-bar[data-tight] :is(.hdr-search, .hdr-logout) {
+.gf .station-bar[data-tight] .hdr-search {
   width: 32px;
   padding: 0;
 }

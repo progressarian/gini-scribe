@@ -38,6 +38,7 @@ const MINIMAL = {
   },
   billingItemUpdateSchema: { name: "Item" },
   billingCategoryCreateSchema: { code: "cghs_x", label: "CGHS" },
+  billingCategoryCopySchema: { code: "cghs_y", label: "CGHS 2" },
   billingCategoryUpdateSchema: { label: "CGHS" },
   billingCategoryRuleCreateSchema: { scheme_code: "senior", name: "60+" },
   billingCategoryRuleUpdateSchema: { name: "60+" },

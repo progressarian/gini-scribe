@@ -2015,3 +2015,112 @@ body:has(.bill-ui--brand) .bill-dialog-layer .flow-btn-primary:disabled {
   left: auto;
   right: 0;
 }
+
+.fset.bill-ui .bill-copy-dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  padding: 0;
+  overflow: hidden;
+}
+.fset.bill-ui .bill-copy-dialog > .info-tip-row {
+  padding: 20px 24px 12px;
+}
+.fset.bill-ui .bill-copy-dialog .bill-dialog__title {
+  margin: 0;
+  font-size: 18px;
+  color: var(--ui-ink);
+}
+.fset.bill-ui .bill-copy-dialog__body {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 16px;
+  min-height: 0;
+  padding: 0 24px 20px;
+  overflow-y: auto;
+}
+.fset.bill-ui .bill-copy-dialog__body > * {
+  min-width: 0;
+  margin: 0;
+}
+.fset.bill-ui .bill-copy-dialog > .bill-dialog__actions {
+  flex: none;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 14px 24px;
+  background: var(--ui-soft);
+}
+.fset.bill-ui .bill-copy-dialog small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.fset.bill-ui .bill-copy-dialog .jb-assign[aria-invalid="true"] {
+  border-color: var(--fre);
+}
+.fset.bill-ui .bill-copy-subs {
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.fset.bill-ui .bill-copy-subs__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--ui-soft);
+}
+.fset.bill-ui .bill-copy-subs__head .fset__check {
+  margin-right: auto;
+  font-weight: 600;
+}
+.fset.bill-ui .bill-copy-subs__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fset.bill-ui .bill-copy-subs__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+.fset.bill-ui .bill-copy-subs__row > label,
+.fset.bill-ui .bill-copy-subs__row > small,
+.fset.bill-ui .bill-copy-subs__row > .bill-dialog__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.fset.bill-ui .bill-copy-subs__row > label {
+  font-size: 12px;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.fset.bill-ui .bill-copy-subs__remove {
+  width: 36px;
+  padding: 0;
+}
+.fset.bill-ui .bill-copy-note {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ui-ink2);
+  background: var(--ui-accent-soft);
+  border-radius: 8px;
+}
+.fset.bill-ui .bill-copy-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ui-accent);
+}
+.fset.bill-ui .bill-copy-more summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-accent);
+}

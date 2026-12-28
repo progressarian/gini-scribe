@@ -170,6 +170,13 @@ export const doctorPinResetSchema = z.object({
     .regex(/^\d{4}$/, "Enter a 4-digit PIN, numbers only"),
 });
 
+export const ownPinSchema = doctorPinResetSchema.extend({
+  current_pin: z
+    .string({ required_error: "Enter your current PIN" })
+    .min(1, "Enter your current PIN")
+    .max(72, "That current PIN is not right"),
+});
+
 export const refreshTokenSchema = z.object({
   refresh_token: z
     .string({ required_error: "refresh_token is required" })

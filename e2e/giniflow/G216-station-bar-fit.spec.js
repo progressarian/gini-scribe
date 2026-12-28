@@ -34,7 +34,7 @@ test.describe("G216 station header fits its space", () => {
     await expect.poll(() => read(page)).toMatchObject({ labels: true, subBelow: false });
     await bar.screenshot({ path: info.outputPath("1700.png") });
 
-    await page.setViewportSize({ width: 1366, height: 800 });
+    await page.setViewportSize({ width: 1500, height: 800 });
     await expect
       .poll(() => read(page))
       .toMatchObject({
@@ -45,9 +45,9 @@ test.describe("G216 station header fits its space", () => {
         clear: true,
       });
     expect((await read(page)).height).toBeLessThanOrEqual(46);
-    await bar.screenshot({ path: info.outputPath("1366.png") });
+    await bar.screenshot({ path: info.outputPath("1500.png") });
 
-    for (const width of [1280, 1200]) {
+    for (const width of [1366, 1280, 1200]) {
       await page.setViewportSize({ width, height: 800 });
       await expect
         .poll(() => read(page), { message: `${width}px` })
@@ -70,6 +70,20 @@ test.describe("G216 station header fits its space", () => {
 
     await page.setViewportSize({ width: 1700, height: 800 });
     await expect.poll(() => read(page)).toMatchObject({ labels: true, subBelow: false });
+  });
+
+  test("3. a long staff name does not push the header onto another row", async ({ page }, info) => {
+    await page.locator(".hdr-actions .hdr-user__name").evaluate((el) => {
+      el.textContent = "Dr. Venkatanarasimharajuvaripeta Subramaniam";
+    });
+    for (const width of [1366, 1280, 1200]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() => read(page), { message: `${width}px` })
+        .toMatchObject({ labels: false, toolsBeside: true, sideways: 0, clear: true });
+      expect((await read(page)).height, `${width}px`).toBeLessThanOrEqual(56);
+      await page.locator(".station-bar").screenshot({ path: info.outputPath(`${width}.png`) });
+    }
   });
 
   test("2. the icon still names itself and opens the patient search", async ({ page }) => {

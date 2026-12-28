@@ -58,12 +58,20 @@ function Field({ label, tip, children }) {
   );
 }
 
-export default function CategoryDetails({ category, parent, onBlocked, onDeleted, onDirtyChange }) {
+export default function CategoryDetails({
+  category,
+  parent,
+  onBlocked,
+  onCopy,
+  onDeleted,
+  onDirtyChange,
+}) {
   const role = useAuthStore((s) => s.currentDoctor?.role);
   const canSetCap = hasCapability(role, CAPABILITIES.ADMIN);
   const [form, setForm] = useState(() => formOf(category));
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const copyHintId = useId();
   const update = useUpdateBillingCategory();
   const remove = useDeleteBillingCategory();
   const set = (key) => (e) =>
@@ -220,6 +228,11 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
           {error}
         </p>
       ) : null}
+      {dirty ? (
+        <p id={copyHintId} className="fset__hint">
+          Save or undo your changes before copying {name}.
+        </p>
+      ) : null}
       <div className="bill-dialog__actions">
         {confirming ? (
           <>
@@ -249,6 +262,16 @@ export default function CategoryDetails({ category, parent, onBlocked, onDeleted
             Delete
           </button>
         )}
+        <button
+          type="button"
+          className="flow-btn flow-btn-ghost"
+          aria-label={`Copy ${name}`}
+          aria-describedby={dirty ? copyHintId : undefined}
+          disabled={dirty}
+          onClick={onCopy}
+        >
+          Copy
+        </button>
         <button
           type="button"
           className="flow-btn flow-btn-ghost"

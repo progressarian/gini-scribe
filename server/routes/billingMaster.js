@@ -6,6 +6,7 @@ import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js"
 import {
   BILLING_FIELD_LABELS,
   billingActiveSchema,
+  billingCategoryCopySchema,
   billingCategoryCreateSchema,
   billingCategoryRateDeleteQuerySchema,
   billingCategoryRateSaveSchema,
@@ -46,6 +47,7 @@ import { USAGE_KINDS, whereUsed } from "../services/billing/usage.js";
 import * as groups from "../services/billing/serviceGroups.js";
 import * as items from "../services/billing/serviceItems.js";
 import * as aliases from "../services/billing/serviceItemAliases.js";
+import { copyCategory } from "../services/billing/categoryCopy.js";
 import * as rules from "../services/billing/categoryRules.js";
 import * as rates from "../services/billing/categoryRates.js";
 import * as priceList from "../services/billing/priceList.js";
@@ -238,6 +240,19 @@ router.post(
     guardCap(req, { blankIsNone: true });
     return createScheme(req.body, undefined, ctx(req));
   }),
+);
+router.post(
+  `${BASE}/categories/:code/copy`,
+  master,
+  validate(billingCategoryCopySchema, BILLING_FIELD_LABELS),
+  run("Billing category copy", 201, (req) =>
+    copyCategory(
+      codeParam(req),
+      req.body,
+      { canSetCap: hasCapability(req.doctor?.role, CAP.ADMIN) },
+      ctx(req),
+    ),
+  ),
 );
 router.patch(
   `${BASE}/categories/:code`,

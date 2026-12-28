@@ -239,6 +239,13 @@ export function useCreateBillingCategory() {
   );
 }
 
+export function useCopyBillingCategory() {
+  return useBillingMutation(
+    async ({ from, ...body }) => (await api.post(`${MASTER}/categories/${from}/copy`, body)).data,
+    [...CATEGORY_KEYS, ...PRICE_KEYS],
+  );
+}
+
 export function useUpdateBillingCategory() {
   return useBillingMutation(
     async ({ code, ...body }) => (await api.patch(`${MASTER}/categories/${code}`, body)).data,

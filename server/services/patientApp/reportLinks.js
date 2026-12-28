@@ -85,10 +85,10 @@ async function documentFor({ documentId, labOrderId }, db) {
 }
 
 export const reportReadyText = (name) => {
-  const firstName = String(name || "")
+  const fullName = String(name || "")
     .trim()
-    .split(/\s+/)[0];
-  return `Hello${firstName ? ` ${firstName}` : ""}, your lab report from Gini Health is ready.`;
+    .replace(/\s+/g, " ");
+  return `Hello${fullName ? ` ${fullName}` : ""}, your lab report from Gini Health is ready.`;
 };
 
 export async function reportMessageFor(documentId, db = pool) {

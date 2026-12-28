@@ -4,6 +4,7 @@ import { LogOut, X } from "lucide-react";
 import { buildNavEntries, isOnPath } from "../../config/navigation";
 import useSidebarMode, { SIDEBAR_MODES } from "../../hooks/useSidebarMode";
 import useBodyScrollLock from "../../hooks/useBodyScrollLock";
+import AccountMenu from "../header/AccountMenu";
 import SidebarGroup from "./SidebarGroup";
 import SidebarLink from "./SidebarLink";
 import SidebarModeMenu from "./SidebarModeMenu";
@@ -112,10 +113,17 @@ export default function AppSidebar({ navState, isMobile, drawerOpen, onCloseDraw
         }}
       >
         <div className="side__brand">
-          <span className="header__logo" aria-hidden="true">
-            G
+          <img
+            className="side__logo"
+            src="/brand/logo.png"
+            alt="Gini Health"
+            width="48"
+            height="35"
+          />
+          <span className="side__title">
+            Scribe
+            <span className="side__subtitle">Advanced Care Hospital</span>
           </span>
-          <span className="side__title">Gini Scribe</span>
           {isMobile ? (
             <button
               ref={closeRef}
@@ -156,6 +164,12 @@ export default function AppSidebar({ navState, isMobile, drawerOpen, onCloseDraw
           )}
         </nav>
         <div className="side__foot">
+          <AccountMenu
+            sidebar
+            user={navState.doctor}
+            onLogout={onLogout}
+            onTip={expanded ? undefined : showTip}
+          />
           {isMobile ? null : (
             <SidebarModeMenu
               mode={mode}
