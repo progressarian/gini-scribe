@@ -9,6 +9,7 @@ export default function useDismissOnOutside(ref, onDismiss, active = true) {
       const els = refs.map((r) => r?.current).filter(Boolean);
       if (!els.length) return false;
       if (els.some((el) => el.contains(node))) return false;
+      if (node?.closest?.(".toast-container")) return false;
       const layer = node?.closest?.("[data-popover-layer]");
       return !layer || els.some((el) => layer.contains(el));
     };

@@ -598,15 +598,6 @@ function Pane({
                 ))}
               </div>
             )}
-
-            <div className="dp-sec">
-              <div className="dp-sec-title">What this station can and cannot do</div>
-              <div className="dp-hint">
-                Explaining only. The prescription cannot be edited here — a correction goes back to
-                the consultant as an addendum — and medicines are handed over at the pharmacy, not
-                here.
-              </div>
-            </div>
           </div>
         </div>
 

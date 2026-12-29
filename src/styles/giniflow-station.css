@@ -7620,6 +7620,11 @@ body.is-sorting-rows * {
   gap: 8px;
   margin-bottom: 6px;
 }
+.gf .med-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .gf .hr-sub {
   margin-top: 12px;
   padding-top: 12px;

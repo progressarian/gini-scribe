@@ -826,6 +826,18 @@ function buildPrescriptionHtml(data = {}) {
         </div>`;
   };
 
+  const icon = (shapes) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1.5px;margin-right:4px" aria-hidden="true">${shapes}</svg>`;
+  const ICON_NEW = icon(
+    `<path d="M12 1.5l2.7 7.8 7.8 2.7-7.8 2.7-2.7 7.8-2.7-7.8-7.8-2.7 7.8-2.7z"/>`,
+  );
+  const ICON_CALENDAR = icon(
+    `<rect x="7" y="1.5" width="2.6" height="6" rx="1.3"/><rect x="14.4" y="1.5" width="2.6" height="6" rx="1.3"/><rect x="2.5" y="4.5" width="19" height="17" rx="3.5"/><rect x="5.5" y="10" width="13" height="8.5" rx="1.5" fill="#fff"/><rect x="8" y="12.2" width="3.4" height="3.4" rx="0.8"/>`,
+  );
+  const ICON_REFERRAL = icon(
+    `<rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><path d="M12 7.5v9M7.5 12h9" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>`,
+  );
+
   const renderOwnMedRow = (m, num) => {
     const primary = m.composition || m.name;
     const secondary = m.composition && m.name && m.name !== m.composition ? m.name : null;
@@ -834,7 +846,7 @@ function buildPrescriptionHtml(data = {}) {
       ? `style="background:var(--gnl);padding:8px 10px;border-radius:6px;margin-bottom:2px;border-bottom:none"`
       : "";
     const tag = isNew
-      ? `<span style="font-weight:400;font-size:11px;color:var(--gn)">🆕 New this visit</span>`
+      ? `<span style="font-weight:400;font-size:11px;color:var(--gn)">${ICON_NEW}New this visit</span>`
       : secondary
         ? `<span style="font-weight:400;font-size:11px;color:var(--ink3)">(${escape(secondary)})</span>`
         : "";
@@ -909,7 +921,7 @@ function buildPrescriptionHtml(data = {}) {
     referrals.length > 0
       ? `<div class="rx-ref-grid">${referrals
           .map((r) => {
-            const title = `${r.icon || "🩺"} ${escape(r.specialty || r.name || "Referral")}`;
+            const title = `${ICON_REFERRAL}${escape(r.specialty || r.name || "Referral")}`;
             const body = [
               r.referred_to ? `Referred to ${escape(r.referred_to)}` : "",
               r.reason || r.note ? escape(r.reason || r.note) : "",
@@ -937,8 +949,8 @@ function buildPrescriptionHtml(data = {}) {
       );
   const nextVisitDate = plannedDate && plannedDate > visitDay ? plannedDate : "";
   const nextVisitText = nextVisitDate
-    ? `📅 Next visit: ${fmtDateLong(nextVisitDate)}`
-    : "📅 Next visit: To be scheduled";
+    ? `${ICON_CALENDAR}Next visit: ${fmtDateLong(nextVisitDate)}`
+    : `${ICON_CALENDAR}Next visit: To be scheduled`;
 
   const testNames = labTests.map((t) => testName(t).trim()).filter(Boolean);
   const followUpLeftover = testNames

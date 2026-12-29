@@ -1,4 +1,4 @@
-import { ageSex } from "../../components/giniflow/lab/labDisplay";
+import { ageSex, waitText } from "../../components/giniflow/lab/labDisplay";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +17,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Timer,
   Trash2,
   TriangleAlert,
   Undo2,
@@ -64,6 +65,7 @@ import SearchBox from "../../components/ui/SearchBox";
 import MachineIcon from "../../components/giniflow/MachineIcon";
 import "./MachineStationPage.css";
 import "../../components/giniflow/lab/labRoom.css";
+import "../../components/giniflow/lab/LabResultsFooter.css";
 import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
@@ -174,24 +176,30 @@ function TestCard({ order, onAdvance, onOpen, busy }) {
             </span>
           )}
         </span>
-        <span className="mc-right">
-          <span className={`sp ${MACHINE_RUNGS.find((r) => r.key === order.stage)?.pill || ""}`}>
-            {order.stageLabel}
-          </span>
-          {mins !== null && <span className="mc-time">{mins}m</span>}
-          <span className="mc-tlbl">{order.station}</span>
-        </span>
       </button>
-      {order.nextAction && !order.cancelHeld && (
-        <button
-          type="button"
-          className="st-btn st-btn-tl mc-act"
-          disabled={busy}
-          onClick={() => onAdvance(order, order.nextAction.to)}
-        >
-          <StageAction action={order.nextAction} />
-        </button>
-      )}
+      <div className="mc-side">
+        <span className={`sp ${MACHINE_RUNGS.find((r) => r.key === order.stage)?.pill || ""}`}>
+          {order.stageLabel}
+        </span>
+        <span className="mc-wait">
+          {mins !== null && (
+            <span className="mc-time">
+              <Ico as={Timer} size={13} /> {waitText(mins)}
+            </span>
+          )}
+          {order.station && <span className="mc-tlbl">{order.station}</span>}
+        </span>
+        {order.nextAction && !order.cancelHeld && (
+          <button
+            type="button"
+            className="st-btn st-btn-tl mc-act"
+            disabled={busy}
+            onClick={() => onAdvance(order, order.nextAction.to)}
+          >
+            <StageAction action={order.nextAction} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -206,29 +214,102 @@ function TestList({ rows, busy, onAdvance, onOpen }) {
   );
 }
 
-function DoneRow({ row, catalogue, onOpenOrder, onOpenDoc }) {
+function DonePane({ row, catalogue, onClose, onOpenOrder, onOpenDoc }) {
+  useEffect(() => {
+    if (!row) return undefined;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [row, onClose]);
+  if (!row) return null;
+
   const nameOf = (id) => machineFor(catalogue, id)?.name || id;
-  const withOrder = row.machines.find((m) => m.orderId);
-  const withDoc = row.machines.find((m) => m.docId);
-  const open = withOrder
-    ? () => onOpenOrder(withOrder.orderId)
-    : withDoc
-      ? () => onOpenDoc(withDoc.docId, nameOf(withDoc.id))
-      : null;
+  const facts = [
+    { label: "Reported", value: row.at && clock(row.at) },
+    { label: "Ordered by", value: row.orderedBy },
+    { label: "Uploaded by", value: row.filedBy && `Dr. ${row.filedBy}` },
+    { label: "Patient is now", value: row.gone ? "Has left" : row.where || "On the floor" },
+  ].filter((fact) => fact.value);
+
   return (
-    <li className={`pt-card lab-pt${open ? "" : " is-static"}`}>
+    <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="detail-pane results-pane" role="dialog" aria-label="Tests done today">
+        <ArrivalPanelHead
+          arrival={row}
+          facts={[
+            {
+              icon: CircleCheck,
+              text: `${row.machines.length} test${row.machines.length === 1 ? "" : "s"} done`,
+            },
+          ]}
+          onClose={onClose}
+        />
+        <div className="dp-scroll">
+          <div className="dp-inner">
+            <div className="dp-sec">
+              <div className="dp-sec-title">Tests done</div>
+              <ul className="mroom__donelist">
+                {row.machines.map((m) => (
+                  <li key={m.id} className="mroom__doneitem">
+                    <span className="mroom__donename">
+                      <MachineIcon id={m.id} /> {nameOf(m.id)}
+                    </span>
+                    <span className="dp-acts">
+                      {m.docId && (
+                        <button
+                          type="button"
+                          className="st-btn st-btn-g"
+                          onClick={() => onOpenDoc(m.docId, nameOf(m.id))}
+                        >
+                          <Ico as={FileText} /> View report
+                        </button>
+                      )}
+                      {m.orderId && (
+                        <button
+                          type="button"
+                          className="st-btn st-btn-g"
+                          onClick={() => onOpenOrder(m.orderId)}
+                        >
+                          <Ico as={Activity} /> Open test
+                        </button>
+                      )}
+                      {!m.docId && !m.orderId && <span className="dp-hint">No report on file</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="dp-sec">
+              <div className="dp-sec-title">Details</div>
+              <dl className="mroom__facts">
+                {facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt>{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DoneRow({ row, catalogue, onOpen, onOpenDoc }) {
+  const nameOf = (id) => machineFor(catalogue, id)?.name || id;
+  const open = () => onOpen(row.patientId);
+  return (
+    <li className="pt-card lab-pt">
       <span className="mc-av" aria-hidden="true">
         {initials(row.name)}
       </span>
       <div className="pc-body">
         <div className="pc-name">
-          {open ? (
-            <button type="button" className="lab-pt__open" aria-haspopup="dialog" onClick={open}>
-              {row.name}
-            </button>
-          ) : (
-            <span>{row.name}</span>
-          )}
+          <button type="button" className="lab-pt__open" aria-haspopup="dialog" onClick={open}>
+            {row.name}
+          </button>
           {row.fileNo && <span className="badge b-ink">{row.fileNo}</span>}
         </div>
         <div className="pc-meta">
@@ -288,6 +369,7 @@ function TestPane({
   canCancelAny,
   siblings = [],
   onSwitch,
+  onToast,
   busy,
 }) {
   const { data: catalogue = [] } = useMachines(useStation());
@@ -295,6 +377,7 @@ function TestPane({
   const fileRef = useRef(null);
   const extraRef = useRef(null);
   const [replacing, setReplacing] = useState(false);
+  const [dock, setDock] = useState(null);
   useEffect(() => {
     if (!order) return undefined;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -316,7 +399,7 @@ function TestPane({
   return (
     <div className="detail-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className="detail-pane results-pane"
+        className="detail-pane results-pane lab-pane"
         ref={paneRef}
         role="dialog"
         aria-label="Machine test"
@@ -445,8 +528,15 @@ function TestPane({
 
             {canEnterValues && (
               <div className="dp-sec">
-                <div className="dp-sec-title">Enter values — the doctor can trend these</div>
-                <LabResultsForm orderId={order.orderId} onSaved={() => {}} onFailed={() => {}} />
+                <div className="dp-sec-title">Enter results</div>
+                <LabResultsForm
+                  orderId={order.orderId}
+                  dock={dock}
+                  patient={order}
+                  onToast={onToast}
+                  onSaved={() => {}}
+                  onFailed={() => {}}
+                />
               </div>
             )}
 
@@ -587,6 +677,7 @@ function TestPane({
             )}
           </div>
         </div>
+        <div className="lr-dock" ref={setDock} />
       </div>
     </div>
   );
@@ -710,8 +801,8 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   const [debounced, setDebounced] = useState("");
   const [machineFilter, setMachineFilter] = useState(null);
   const [openMachines, setOpenMachines] = useState({});
-  const [group, setGroup] = useState("all");
   const [openId, setOpenId] = useState(null);
+  const [donePatientId, setDonePatientId] = useState(null);
   const [viewingDoc, setViewingDoc] = useState(null);
   // Open by default. Both halves are the day's record, and on a floor where
   // the machines are still run outside Scribe the record IS the story — a tap
@@ -742,7 +833,6 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   const { data, isLoading, isError, refetch } = useMachineQueue({
     date,
     machine: machineFilter,
-    group,
     q: debounced,
     station,
   });
@@ -795,13 +885,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
   };
   const openDoc = (id, name) =>
     setViewingDoc({ id, title: `${name} report`, doc_type: "lab_report" });
-  const counts = data?.counts || {};
   const unassigned = data?.unassigned || [];
-
-  // What the queue is showing: everything except the filed tests, which have
-  // their own section. The "All" count has to agree with the rows on screen, or
-  // it reads as a promise the board does not keep.
-  const openTotal = (data?.total ?? 0) - (counts.reported ?? 0);
 
   // Everything the machines did today, as ONE list.
   //
@@ -1029,7 +1113,9 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                     </span>
                     <span className="mroom__mname">{m.name}</span>
                   </span>
-                  <span className={`mroom__busy${m.onIt ? " is-busy" : ""}`}>
+                  <span
+                    className={`mroom__busy${m.onIt ? " is-busy" : m.waitMinutes ? "" : " is-free"}`}
+                  >
                     {m.onIt ? (
                       <>
                         <Ico as={Play} size={11} /> {m.onIt.name}
@@ -1039,7 +1125,12 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                     )}
                   </span>
                   <span className="mroom__queue">
-                    {m.total ? `${m.waiting} waiting · ${m.total} today` : "nothing today"}
+                    <span className={`mroom__stat${m.waiting ? "" : " is-zero"}`}>
+                      <strong>{m.waiting || 0}</strong> waiting
+                    </span>
+                    <span className={`mroom__stat${m.total ? "" : " is-zero"}`}>
+                      <strong>{m.total || 0}</strong> today
+                    </span>
                   </span>
                 </button>
               ))}
@@ -1050,45 +1141,6 @@ export default function MachineStationPage({ station = "machine", label = "Machi
               a real charge against a real patient. Flip to true to bring it
               back; nothing else has to change. */}
             {SHOW_ADD_TEST && <AddTest busy={busy} onAdded={showToast} />}
-
-            {/* Hidden while the queue is empty. It filters the tests booked in this
-              room, and reading "All 0" directly above a record listing five
-              patients only invites the question of why it says zero — they are
-              different things, and the bar cannot say so by itself. */}
-            {!!data && (openTotal > 0 || group !== "all") && (
-              <div
-                className="sq-filters sq-filters--page"
-                role="group"
-                aria-label="Filter by stage"
-              >
-                <button
-                  type="button"
-                  className={group === "all" ? "on" : ""}
-                  aria-pressed={group === "all"}
-                  onClick={() => setGroup("all")}
-                >
-                  All<span className="sq-fcount">{openTotal}</span>
-                </button>
-                {/* No `reported` chip: filed tests are not in the queue any more —
-                  they live in "Done here today" at the foot of the page, with
-                  their own count. A chip that filtered the board down to rows
-                  the board no longer draws showed an empty screen. */}
-                {MACHINE_RUNGS.filter(
-                  (r) => r.key !== "reported" && (counts[r.filter] || group === r.filter),
-                ).map((r) => (
-                  <button
-                    key={r.filter}
-                    type="button"
-                    className={group === r.filter ? "on" : ""}
-                    aria-pressed={group === r.filter}
-                    onClick={() => setGroup(group === r.filter ? "all" : r.filter)}
-                  >
-                    {r.filterLabel}
-                    <span className="sq-fcount">{counts[r.filter] ?? 0}</span>
-                  </button>
-                ))}
-              </div>
-            )}
 
             {isLoading && (
               <div className="lab-stage">
@@ -1234,7 +1286,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
                             key={r.patientId}
                             row={r}
                             catalogue={catalogue}
-                            onOpenOrder={setOpenId}
+                            onOpen={setDonePatientId}
                             onOpenDoc={openDoc}
                           />
                         ))}
@@ -1263,6 +1315,17 @@ export default function MachineStationPage({ station = "machine", label = "Machi
 
         {viewingDoc && <PdfViewerModal doc={viewingDoc} onClose={() => setViewingDoc(null)} />}
 
+        <DonePane
+          row={doneToday.find((r) => r.patientId === donePatientId) || null}
+          catalogue={catalogue}
+          onClose={() => setDonePatientId(null)}
+          onOpenOrder={(orderId) => {
+            setDonePatientId(null);
+            setOpenId(orderId);
+          }}
+          onOpenDoc={openDoc}
+        />
+
         <TestPane
           key={openOrder?.orderId ?? "none"}
           order={openOrder}
@@ -1284,6 +1347,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
           canCancelAny={canCancelAny}
           siblings={openOrder ? allRows.filter((o) => o.patientId === openOrder.patientId) : []}
           onSwitch={setOpenId}
+          onToast={showToast}
           onView={(o) =>
             setViewingDoc({
               id: o.reportDocId,

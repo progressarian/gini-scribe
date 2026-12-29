@@ -233,7 +233,7 @@ body:has(.gf.rx-room) .bill-dialog-layer {
 }
 
 .gf.rx-room .detail-pane {
-  width: 640px;
+  width: 760px;
 }
 .gf.rx-room .dp-head {
   display: flex;

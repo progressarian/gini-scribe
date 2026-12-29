@@ -450,6 +450,8 @@ const NAV_ITEMS = [
     label: "GF Stations",
     icon: MapPin,
     cap: C["/giniflow/stations"],
+    match: (pathname) =>
+      pathname === "/giniflow/stations" || pathname.startsWith("/giniflow/station/"),
     show: (s) => !isPharmacyDesk(s.role),
   },
   {

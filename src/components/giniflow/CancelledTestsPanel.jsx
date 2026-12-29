@@ -308,7 +308,6 @@ export default function CancelledTestsPanel({
   const [error, setError] = useState(null);
   const waiting = rows.filter((r) => !r.restoredAt);
   const patients = new Set(waiting.map((r) => r.patient.id)).size;
-  const panelId = `${station}-cancelled`;
 
   const action = {
     canRestore,
@@ -346,47 +345,40 @@ export default function CancelledTestsPanel({
           {...action}
         />
       ) : (
-        <>
-          <div className="grp-lbl grp-lbl-sp">
-            <button
-              type="button"
-              className="sq-toggle"
-              aria-expanded={open}
-              aria-controls={panelId}
-              onClick={() => setOpen((v) => !v)}
+        <LabSection
+          icon={Ban}
+          tone="cancelled"
+          title="Cancelled — last 3 days"
+          detail={
+            waiting.length > 0
+              ? `${countOf(patients, "patient")} · ${countOf(waiting.length, "test")}`
+              : null
+          }
+          open={open}
+          onToggle={() => setOpen((v) => !v)}
+        >
+          {isLoading ? (
+            <LoadingRows label="Loading cancelled tests" />
+          ) : isError ? (
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Unable to load cancelled tests"
+              action={{ label: "Try again", onClick: () => refetch() }}
             >
-              <span className={`sq-chev${open ? " open" : ""}`} aria-hidden="true">
-                ▸
-              </span>
-              Cancelled — last 3 days
-            </button>
-            {waiting.length > 0 && (
-              <span className="cx-count">
-                {countOf(patients, "patient")} · {countOf(waiting.length, "test")}
-              </span>
-            )}
-          </div>
-          <div id={panelId} hidden={!open}>
-            {isLoading ? (
-              <LoadingRows label="Loading cancelled tests" />
-            ) : isError ? (
-              <div className="empty-note">
-                Could not load cancelled tests.{" "}
-                <button type="button" className="st-btn st-btn-g" onClick={() => refetch()}>
-                  Try again
-                </button>
-              </div>
-            ) : !rows.length ? (
-              <div className="empty-note">No tests were cancelled here in the last 3 days.</div>
-            ) : (
-              <ul className="cx-list">
-                {groupCancels(rows).map(([key, group]) => (
-                  <CancelGroup key={key} rows={group} {...action} />
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
+              Please try again. If the problem continues, contact an administrator.
+            </LabEmpty>
+          ) : !rows.length ? (
+            <LabEmpty icon={Ban} title="No cancelled tests">
+              No tests were cancelled here in the last 3 days.
+            </LabEmpty>
+          ) : (
+            <ul className="cx-list cx-list--flush">
+              {groupCancels(rows).map(([key, group]) => (
+                <CancelGroup key={key} rows={group} {...action} />
+              ))}
+            </ul>
+          )}
+        </LabSection>
       )}
       <ConfirmModal
         open={!!asking}

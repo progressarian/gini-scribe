@@ -376,6 +376,9 @@
 .lab-pt__open:focus-visible {
   outline: none;
 }
+.lab-pt__open:active {
+  scale: none;
+}
 .lab-pt__open::after {
   content: "";
   position: absolute;

@@ -1,24 +1,24 @@
-.gf.lab-room .lr {
+.gf:is(.lab-room, .mroom) .lr {
   gap: 10px;
 }
 
-.gf.lab-room .lr-secbar {
+.gf:is(.lab-room, .mroom) .lr-secbar {
   margin: 0;
   font-size: 13px;
 }
 
-.gf.lab-room .lr-secbar__btn {
+.gf:is(.lab-room, .mroom) .lr-secbar__btn {
   padding: 4px 8px;
   border-radius: 6px;
   color: var(--gini);
   text-decoration: none;
 }
 
-.gf.lab-room .lr-secbar__btn:hover {
+.gf:is(.lab-room, .mroom) .lr-secbar__btn:hover {
   background: var(--gini-l);
 }
 
-.gf.lab-room .lr-sec {
+.gf:is(.lab-room, .mroom) .lr-sec {
   margin: 0;
   border-color: var(--bd);
   border-radius: 10px;
@@ -26,32 +26,32 @@
   transition: border-color 0.15s;
 }
 
-.gf.lab-room .lr-sec.is-open {
+.gf:is(.lab-room, .mroom) .lr-sec.is-open {
   border-color: var(--gini-b);
 }
 
-.gf.lab-room .lr-sec__head {
+.gf:is(.lab-room, .mroom) .lr-sec__head {
   gap: 10px;
   padding: 11px 14px;
 }
 
-.gf.lab-room .lr-sec__head:hover,
-.gf.lab-room .lr-sec.is-open .lr-sec__head {
+.gf:is(.lab-room, .mroom) .lr-sec__head:hover,
+.gf:is(.lab-room, .mroom) .lr-sec.is-open .lr-sec__head {
   background: var(--gini-l);
 }
 
-.gf.lab-room .lr-sec__chev {
+.gf:is(.lab-room, .mroom) .lr-sec__chev {
   display: inline-flex;
   width: 14px;
   color: var(--gini);
 }
 
-.gf.lab-room .lr-sec__name {
+.gf:is(.lab-room, .mroom) .lr-sec__name {
   font-size: 14px;
   color: var(--ink);
 }
 
-.gf.lab-room .lr-sec__meta {
+.gf:is(.lab-room, .mroom) .lr-sec__meta {
   padding: 2px 9px;
   border: 1px solid var(--bd);
   border-radius: 999px;
@@ -60,29 +60,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gf.lab-room .lr-sec__meta.is-done {
+.gf:is(.lab-room, .mroom) .lr-sec__meta.is-done {
   border-color: var(--gini-b);
   color: var(--gini-d);
   font-weight: 600;
 }
 
-.gf.lab-room .lr-sec__body {
+.gf:is(.lab-room, .mroom) .lr-sec__body {
   gap: 0;
   padding: 0 0 14px;
   container-type: inline-size;
 }
 
-.gf.lab-room .lr-sec__body > :is(.lr-head, .lr-row) {
+.gf:is(.lab-room, .mroom) .lr-sec__body > :is(.lr-head, .lr-row) {
   column-gap: 16px;
   border-left: 3px solid transparent;
 }
 
-.gf.lab-room .lr-sec__body > :is(.lr-group, .lr-more, .lr-asfile, .lr-sec__empty) {
+.gf:is(.lab-room, .mroom) .lr-sec__body > :is(.lr-group, .lr-more, .lr-asfile, .lr-sec__empty) {
   margin-right: 14px;
   margin-left: 14px;
 }
 
-.gf.lab-room .lr-sec__body > .lr-head {
+.gf:is(.lab-room, .mroom) .lr-sec__body > .lr-head {
   padding: 8px 14px 6px 11px;
   font-size: 12px;
   font-weight: 600;
@@ -90,49 +90,49 @@
   text-transform: none;
 }
 
-.gf.lab-room .lr-sec__body > .lr-row {
+.gf:is(.lab-room, .mroom) .lr-sec__body > .lr-row {
   min-height: 44px;
   padding: 6px 14px 6px 11px;
 }
 
-.gf.lab-room .lr-sec__body > .lr-row--flagged {
+.gf:is(.lab-room, .mroom) .lr-sec__body > .lr-row--flagged {
   border-left-color: var(--red);
   background: var(--amb-l);
 }
 
-.gf.lab-room .lr-sec__body > .lr-row--low {
+.gf:is(.lab-room, .mroom) .lr-sec__body > .lr-row--low {
   border-left-color: #2563eb;
 }
 
 @media (min-width: 641px) {
-  .gf.lab-room .lr-sec__body > :is(.lr-head, .lr-row) {
+  .gf:is(.lab-room, .mroom) .lr-sec__body > :is(.lr-head, .lr-row) {
     grid-template-columns: minmax(0, 1fr) minmax(200px, 1.2fr) 80px 124px 28px;
   }
 
   @container (min-width: 860px) {
-    .gf.lab-room .lr-sec__body > :is(.lr-head, .lr-row) {
+    .gf:is(.lab-room, .mroom) .lr-sec__body > :is(.lr-head, .lr-row) {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr) 130px 200px 28px;
     }
   }
 }
 
-.gf.lab-room .lr-name {
+.gf:is(.lab-room, .mroom) .lr-name {
   font-size: 14px;
   font-weight: 700;
 }
 
-.gf.lab-room .lr-fixed {
+.gf:is(.lab-room, .mroom) .lr-fixed {
   font-family: var(--fb);
   font-size: 14px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
-.gf.lab-room .lr-ref.lr-fixed {
+.gf:is(.lab-room, .mroom) .lr-ref.lr-fixed {
   font-weight: 700;
 }
 
-.gf.lab-room .lr .ar-reason-input {
+.gf:is(.lab-room, .mroom) .lr .ar-reason-input {
   border: 1px solid var(--bd2);
   border-radius: 7px;
   background: var(--white);
@@ -141,21 +141,21 @@
     box-shadow 0.15s;
 }
 
-.gf.lab-room .lr .ar-reason-input:hover {
+.gf:is(.lab-room, .mroom) .lr .ar-reason-input:hover {
   border-color: var(--gini-b);
 }
 
-.gf.lab-room .lr .ar-reason-input:focus {
+.gf:is(.lab-room, .mroom) .lr .ar-reason-input:focus {
   outline: 0;
   border-color: var(--gini);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
 }
 
-.gf.lab-room .lr .ar-reason-input.lr-invalid {
+.gf:is(.lab-room, .mroom) .lr .ar-reason-input.lr-invalid {
   border-color: var(--red);
 }
 
-.gf.lab-room .lr .ar-reason-input[readonly] {
+.gf:is(.lab-room, .mroom) .lr .ar-reason-input[readonly] {
   background: var(--bg);
 }
 
@@ -168,7 +168,7 @@
   min-width: 0;
 }
 
-.gf.lab-room .lr-field {
+.gf:is(.lab-room, .mroom) .lr-field {
   box-sizing: border-box;
   flex-wrap: nowrap;
   gap: 4px;
@@ -182,38 +182,38 @@
     box-shadow 0.15s;
 }
 
-.gf.lab-room .lr-field:hover {
+.gf:is(.lab-room, .mroom) .lr-field:hover {
   border-color: var(--gini-b);
 }
 
-.gf.lab-room .lr-field:has([readonly]) {
+.gf:is(.lab-room, .mroom) .lr-field:has([readonly]) {
   background: var(--bg);
 }
 
-.gf.lab-room .lr-row--pending .lr-field {
+.gf:is(.lab-room, .mroom) .lr-row--pending .lr-field {
   border-color: var(--amb);
   background: var(--amb-l);
 }
 
-.gf.lab-room .lr-row--flagged .lr-field {
+.gf:is(.lab-room, .mroom) .lr-row--flagged .lr-field {
   border-color: var(--red);
 }
 
-.gf.lab-room .lr-row--low .lr-field {
+.gf:is(.lab-room, .mroom) .lr-row--low .lr-field {
   border-color: #2563eb;
 }
 
-.gf.lab-room .lr-field:has(.lr-invalid) {
+.gf:is(.lab-room, .mroom) .lr-field:has(.lr-invalid) {
   border-color: var(--red);
   background: var(--red-l);
 }
 
-.gf.lab-room .lr-field:has(.ar-reason-input:focus) {
+.gf:is(.lab-room, .mroom) .lr-field:has(.ar-reason-input:focus) {
   border-color: var(--gini);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 14%, transparent);
 }
 
-.gf.lab-room .lr .lr-field .ar-reason-input {
+.gf:is(.lab-room, .mroom) .lr .lr-field .ar-reason-input {
   min-width: 56px;
   height: 100%;
   padding: 0 0 0 12px;
@@ -226,33 +226,33 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gf.lab-room .lr .lr-row--flagged .lr-field .ar-reason-input {
+.gf:is(.lab-room, .mroom) .lr .lr-row--flagged .lr-field .ar-reason-input {
   color: var(--red);
 }
 
-.gf.lab-room .lr .lr-row--low .lr-field .ar-reason-input {
+.gf:is(.lab-room, .mroom) .lr .lr-row--low .lr-field .ar-reason-input {
   color: #2563eb;
 }
 
-.gf.lab-room .lr-field .lr-flag {
+.gf:is(.lab-room, .mroom) .lr-field .lr-flag {
   padding: 2px 8px;
   border: 1px solid currentColor;
   border-radius: 5px;
   font-size: 11px;
 }
 
-.gf.lab-room .lr-field .lr-low {
+.gf:is(.lab-room, .mroom) .lr-field .lr-low {
   background: #eff6ff;
   color: #2563eb;
 }
 
-.gf.lab-room .lr-field .lr-clear {
+.gf:is(.lab-room, .mroom) .lr-field .lr-clear {
   min-height: 24px;
   border-color: transparent;
   font-size: 12px;
 }
 
-.gf.lab-room .lr-row input:is(.lr-unit, .lr-ref) {
+.gf:is(.lab-room, .mroom) .lr-row input:is(.lr-unit, .lr-ref) {
   box-sizing: border-box;
   width: 100%;
   height: 40px;
@@ -261,16 +261,16 @@
   font-size: 14px;
 }
 
-.gf.lab-room .lr-row input.lr-ref {
+.gf:is(.lab-room, .mroom) .lr-row input.lr-ref {
   flex: none;
   font-weight: 700;
 }
 
-.gf.lab-room .lr-row input::placeholder {
+.gf:is(.lab-room, .mroom) .lr-row input::placeholder {
   font-weight: 400;
 }
 
-.gf.lab-room .lr .jb-remove {
+.gf:is(.lab-room, .mroom) .lr .jb-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -281,16 +281,16 @@
   color: var(--ink3);
 }
 
-.gf.lab-room .lr .jb-remove:hover {
+.gf:is(.lab-room, .mroom) .lr .jb-remove:hover {
   background: var(--red-l);
   color: var(--red);
 }
 
-.gf.lab-room .lr-more {
+.gf:is(.lab-room, .mroom) .lr-more {
   margin-top: 10px;
 }
 
-.gf.lab-room .lr-more .doc-dd__btn {
+.gf:is(.lab-room, .mroom) .lr-more .doc-dd__btn {
   width: 100%;
   padding: 8px 12px;
   border: 1px dashed var(--gini-b);
@@ -300,48 +300,50 @@
   font-weight: 600;
 }
 
-.gf.lab-room .lr-more .doc-dd__btn:hover {
+.gf:is(.lab-room, .mroom) .lr-more .doc-dd__btn:hover {
   background: var(--gini-l);
 }
 
-.gf.lab-room .lr-more .doc-dd__arrow {
+.gf:is(.lab-room, .mroom) .lr-more .doc-dd__arrow {
   color: var(--gini);
 }
 
-.gf.lab-room .lr-add {
+.gf:is(.lab-room, .mroom) .lr-add {
   margin: 0;
 }
 
-.gf.lab-room .lr-add input {
+.gf:is(.lab-room, .mroom) .lr-add input {
   padding: 9px 12px;
   font-size: 13px;
 }
 
-.gf.lab-room .lr-match {
+.gf:is(.lab-room, .mroom) .lr-match {
   padding: 8px 12px;
   font-size: 13px;
 }
 
-.gf.lab-room .lr-match:is(:hover, :focus-visible) {
+.gf:is(.lab-room, .mroom) .lr-match:is(:hover, :focus-visible) {
   background: var(--gini-l);
 }
 
-.gf.lab-room .lr-foot {
+.gf:is(.lab-room, .mroom) .lr-foot {
   gap: 6px;
   margin-top: 2px;
 }
 
-.gf.lab-room .lr-foot .btn-full {
+.gf:is(.lab-room, .mroom) .lr-foot .btn-full {
   min-height: 40px;
   font-size: 13px;
 }
 
-.gf.lab-room .lr-foot__note {
+.gf:is(.lab-room, .mroom) .lr-foot__note {
   margin: 0;
   font-size: 12px;
 }
 
-.gf.lab-room .lr :is(.lr-sec__head, .lr-secbar__btn, .lr-clear, .jb-remove):focus-visible {
+.gf:is(.lab-room, .mroom)
+  .lr
+  :is(.lr-sec__head, .lr-secbar__btn, .lr-clear, .jb-remove):focus-visible {
   outline: 2px solid var(--gini);
   outline-offset: -2px;
 }
@@ -391,7 +393,7 @@
   padding: 0 2px 0 14px;
 }
 
-.gf.lab-room .lr-sec.is-open .lr-sec__bar {
+.gf:is(.lab-room, .mroom) .lr-sec.is-open .lr-sec__bar {
   background: var(--gini-l);
 }
 

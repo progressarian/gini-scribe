@@ -9,6 +9,8 @@ function ToastIcon({ type }) {
   return <Icon size={18} />;
 }
 
+const keepUnderlyingOpen = (e) => e.stopPropagation();
+
 const ToastContext = createContext(null);
 
 export function useToast() {
@@ -34,7 +36,12 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={addToast}>
       {children}
       {toasts.length > 0 && (
-        <div className="toast-container">
+        <div
+          className="toast-container"
+          onPointerDown={keepUnderlyingOpen}
+          onMouseDown={keepUnderlyingOpen}
+          onClick={keepUnderlyingOpen}
+        >
           {toasts.map((t) => (
             <div
               key={t.id}
