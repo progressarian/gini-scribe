@@ -10,6 +10,7 @@ import { ToastProvider, useToast } from "./components/Toast";
 import { setToastFn } from "./stores/uiStore";
 import "./styles/brand.css";
 import "./styles/global.css";
+import "./styles/motion.css";
 import "./styles/crm.css";
 
 // Global unhandled promise rejection handler

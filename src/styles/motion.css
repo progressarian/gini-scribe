@@ -1,0 +1,53 @@
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], [role="tab"], a, summary) {
+    transition:
+      background-color var(--motion-base) var(--motion-ease),
+      border-color var(--motion-base) var(--motion-ease),
+      color var(--motion-base) var(--motion-ease),
+      box-shadow var(--motion-base) var(--motion-ease),
+      opacity var(--motion-base) var(--motion-ease),
+      scale var(--motion-fast) var(--motion-ease);
+  }
+
+  :where(button, [role="button"]):where(:not(:disabled, [aria-disabled="true"])):active {
+    scale: 0.97;
+  }
+
+  :where(input, select, textarea) {
+    transition:
+      border-color var(--motion-base) var(--motion-ease),
+      box-shadow var(--motion-base) var(--motion-ease),
+      background-color var(--motion-base) var(--motion-ease);
+  }
+
+  :where(tbody tr, tbody td) {
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+
+  :where([role="dialog"], [role="alertdialog"]) {
+    animation: motion-fade-in var(--motion-base) var(--motion-ease);
+  }
+
+  :where([role="menu"], [role="listbox"], [role="tooltip"]) {
+    animation: motion-pop-in var(--motion-fast) var(--motion-ease);
+  }
+}

@@ -1,9 +1,11 @@
-import { NotebookPen, Send } from "lucide-react";
+import { ClipboardPenLine, NotebookPen, Send } from "lucide-react";
 import LoadingRows from "../../../components/giniflow/LoadingRows.jsx";
 import SectionTitle from "../../../components/giniflow/SectionTitle";
 import { useEffect, useRef, useState } from "react";
 import { useRxText, useSaveRxText } from "../../../queries/hooks/useRxText";
 import TextArea from "../../../components/ui/TextArea.jsx";
+import { doctorLabel } from "../../../../shared/labOnly.js";
+import { fmtDate } from "../../../utils/helpers";
 
 const MAX_SHOWN = 8;
 
@@ -14,6 +16,14 @@ const COPY = {
     sub: "free text · printed at the end of the prescription",
     label: "Notes for the prescription",
     placeholder: "Type anything you want printed at the end of the prescription",
+  },
+  followUp: {
+    title: "Follow-up note",
+    icon: ClipboardPenLine,
+    sub: "stays with the patient · shown on every visit and printed on every prescription",
+    label: "Follow-up note for this patient",
+    placeholder: "Type what must be remembered at every visit of this patient",
+    highlight: true,
   },
   referral: {
     title: "Referral",
@@ -41,7 +51,7 @@ export default function RxTextSection({
   onUnsaved,
   flushRef,
 }) {
-  const { title, icon, sub, label, placeholder } = COPY[field];
+  const { title, icon, sub, label, placeholder, highlight } = COPY[field];
   const { data, isLoading, isError, refetch } = useRxText(visitId, field, station);
   const save = useSaveRxText(visitId, field, station);
   const [text, setText] = useState(null);
@@ -116,7 +126,11 @@ export default function RxTextSection({
           : "";
 
   return (
-    <section className="csec" id={`s-rx-${field}`} aria-labelledby={`${fieldId}-title`}>
+    <section
+      className={`csec${highlight ? " csec--highlight" : ""}`}
+      id={`s-rx-${field}`}
+      aria-labelledby={`${fieldId}-title`}
+    >
       <div className="cs-head">
         <SectionTitle icon={icon} id={`${fieldId}-title`}>
           {title}
@@ -165,6 +179,12 @@ export default function RxTextSection({
           )}
           <div className="cs-sub" aria-live="polite">
             {status}
+            {highlight && text && data?.updated_at && !dirty && (
+              <>
+                {status && " · "}Last updated {fmtDate(data.updated_at)}
+                {data.updated_by && ` by ${doctorLabel(data.updated_by)}`}
+              </>
+            )}
           </div>
         </>
       )}

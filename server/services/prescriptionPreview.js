@@ -57,6 +57,7 @@ const SAMPLE_VISIT = {
       { result: 8.1, date: "2025-10-15" },
     ],
   },
+  followUpNote: "Bring the sugar log and all medicines to every visit",
   referralNote: "Eye check-up with an ophthalmologist",
   rxNotes: "Sample prescription. Not a real patient.",
 };

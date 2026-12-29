@@ -1816,6 +1816,17 @@ export default function MoStationPage() {
 
                     <div className="dp-sec mo-rx">
                       <RxTextSection
+                        key={`follow-up-${activeId}`}
+                        field="followUp"
+                        visitId={activeId}
+                        station="mo"
+                        readOnly={!workable}
+                        onToast={showToast}
+                      />
+                    </div>
+
+                    <div className="dp-sec mo-rx">
+                      <RxTextSection
                         key={`referral-${activeId}`}
                         field="referral"
                         visitId={activeId}

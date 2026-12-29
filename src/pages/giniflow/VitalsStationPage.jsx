@@ -11,6 +11,7 @@ import {
   CircleDot,
   HeartPulse,
   Hourglass,
+  Layers,
   List,
   Mic,
   Pause,
@@ -52,6 +53,7 @@ import {
 import { useGiniflowLive } from "../../queries/hooks/useGiniflowLive";
 import StationBar from "../../components/giniflow/StationBar";
 import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "./VitalsStationPage.css";
 import StationDateFilter, {
   StationPastDayBanner,
@@ -63,7 +65,13 @@ import StabilityChip from "../../components/giniflow/StabilityChip";
 import RecentConsultChip from "../../components/giniflow/RecentConsultChip";
 import BreakButton from "../../components/giniflow/BreakButton";
 import Ico from "../../components/giniflow/Ico";
-import QueueGroupHead from "../../components/giniflow/QueueGroupHead";
+import StationTilesToggle from "../../components/giniflow/StationTilesToggle";
+import LabSection, { LabEmpty } from "../../components/giniflow/lab/LabSection";
+import { Tile } from "../../components/giniflow/lab/LabStageTiles";
+import LabStepTrack from "../../components/giniflow/lab/LabStepTrack";
+import { journeySteps } from "../../components/giniflow/mo/moDisplay";
+import { CHAIN } from "../../../shared/giniflowStatus";
+import SearchBox from "../../components/ui/SearchBox";
 import ListResizer, { useListWidth } from "../../components/ui/ListResizer";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import VitalsForm, {
@@ -75,13 +83,13 @@ import { initials } from "../../components/giniflow/lab/labDisplay";
 import { longDay } from "../../components/billing/counter/CounterDate";
 import TextArea from "../../components/ui/TextArea.jsx";
 
-const LIST_WIDTH = { min: 240, max: 560, initial: 320, key: "giniflow.vitals.listWidth" };
+const LIST_WIDTH = { min: 240, max: 560, initial: 370, key: "giniflow.vitals.listWidth" };
 
 const CATEGORY_BADGE = {
-  worse_out_of_range: { cls: "b-red", label: "HbA1c: Red", Icon: Circle },
-  worse_in_range: { cls: "b-amb", label: "HbA1c: Amber", Icon: Circle },
+  worse_out_of_range: { cls: "b-red", label: "HbA1c: Red", tag: "HbA1c", Icon: Circle },
+  worse_in_range: { cls: "b-amb", label: "HbA1c: Amber", tag: "HbA1c", Icon: Circle },
   getting_better: { cls: "b-amb", label: "HbA1c: Getting better", Icon: Circle },
-  in_control: { cls: "b-grn", label: "HbA1c: Green", Icon: CircleCheck },
+  in_control: { cls: "b-grn", label: "HbA1c: Green", tag: "HbA1c", Icon: CircleCheck },
   no_reports: { cls: "b-blu", label: "HbA1c: No reports", Icon: Circle },
 };
 
@@ -224,6 +232,7 @@ function QueueRow({ q, active, now, onPick }) {
   const waited = minutesSince(q.statusSince, now) ?? q.waitMinutes ?? 0;
   const tone = budgetColour(waited, q.waitBudget);
   const chip = PRIORITY_CHIP[q.priority];
+  const category = CATEGORY_BADGE[q.category];
   const resting = isResting(q.restUntil, now);
   return (
     <button
@@ -241,19 +250,24 @@ function QueueRow({ q, active, now, onPick }) {
     >
       <Avatar name={q.name} />
       <div className="si-slot">{q.slot}</div>
-      <div className="si-name">
-        {q.name}
+      <div className="si-name">{q.name}</div>
+      <div className="si-meta">
+        {q.age}
+        {(q.sex || "")[0] || ""} · {q.fileNo} · Visit {q.visitNumber}
+      </div>
+      <div className="si-tags">
+        {category && (
+          <span className={`badge ${category.cls}`} title={category.label}>
+            <Ico as={category.Icon} size={11} /> {category.tag || category.label}
+            {category.tag && <span className="sr-only"> — {category.label}</span>}
+          </span>
+        )}
         <RecentConsultChip recent={q.recentConsult} />
         {chip && (
           <span className={`si-pri ${chip.cls}`}>
             <Ico as={chip.Icon} size={12} /> {chip.label}
           </span>
         )}
-      </div>
-      <div className="si-meta">
-        {q.age}
-        {(q.sex || "")[0] || ""} · {q.fileNo} · Visit {q.visitNumber}
-        {CATEGORY_BADGE[q.category] ? ` · ${CATEGORY_BADGE[q.category].label}` : ""}
       </div>
       {/* The wait is what the station can act on, so it reads before the
           biomarkers, and the words say which clock it is: time at the station
@@ -334,7 +348,11 @@ function DoneRow({ d, active, onPick }) {
           {d.weight ? ` · ${d.weight} kg` : ""}
         </div>
       )}
-      <div className="si-nowat">now: {d.nowAt}</div>
+      {CHAIN.includes(d.status) ? (
+        <LabStepTrack steps={journeySteps(d.status)} label="Visit progress" bar />
+      ) : (
+        <div className="si-nowat">now: {d.nowAt}</div>
+      )}
     </button>
   );
 }
@@ -362,6 +380,7 @@ export default function VitalsStationPage() {
   // station has always had; picking one shows that group alone, expanded, so a
   // filter never lands the user on a collapsed heading with nothing under it.
   const [filter, setFilter] = useState("all");
+  const [tilesShown, setTilesShown] = useState(false);
   const [mobileView, setMobileView] = useState("list");
   const toastTimer = useRef(null);
   const detailRef = useRef(null);
@@ -728,91 +747,102 @@ export default function VitalsStationPage() {
         sub={longDay(date || today)}
         failed={isError}
         tools={
-          !!queueData && (
-            <>
-              <span className="badge b-blu">{queue.length} in queue</span>
-              <span className="badge b-grn">
-                {queueData?.doneToday ?? 0} done {date ? "that day" : "today"}
-              </span>
-            </>
-          )
+          <>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              label={`Search patients ${onDay(date)}`}
+              placeholder="Name or file no…"
+              alwaysOpen
+            />
+            <StationDateFilter date={date} today={today} onDate={setDate} inline />
+          </>
         }
-      />
+      >
+        <StationTilesToggle
+          open={tilesShown}
+          onToggle={() => {
+            if (tilesShown) setFilter("all");
+            setTilesShown(!tilesShown);
+          }}
+          controls="vitals-tiles"
+        />
+      </StationBar>
+      <StationPastDayBanner date={date} onToday={() => setDate("")} />
+
+      {tilesShown && (
+        <div id="vitals-tiles" className="lab-queue v-tiles">
+          <div className="stats lab-tiles" role="group" aria-label="Filter the queue">
+            <Tile
+              ready={!!queueData}
+              loading={isLoading}
+              icon={Layers}
+              tone="all"
+              value={totalShown}
+              label="All patients"
+              sub="every stage"
+              pressed={filter === "all"}
+              onPress={() => setFilter("all")}
+            />
+            {SECTIONS.map((g) => (
+              <Tile
+                key={g.key}
+                ready={!!queueData}
+                loading={isLoading}
+                icon={g.icon}
+                tone={g.key}
+                value={countOf(g.key)}
+                label={g.title}
+                sub={g.sub}
+                pressed={filter === g.key}
+                onPress={() => setFilter(filter === g.key ? "all" : g.key)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div
         className={`station-layout ld-layout${mobileView === "detail" ? " is-detail" : ""}`}
         style={{ "--v-list": `${listWidth}px` }}
       >
-        <div className="squeue">
-          <div className="sq-header">
-            <h2 className="sq-title">Vitals queue</h2>
-            <p className="sq-sub">Tap a patient to call them to the station</p>
-            <input
-              className="sq-search"
-              type="search"
-              value={search}
-              placeholder="Search name or file no…"
-              aria-label={`Search patients ${onDay(date)}`}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <StationDateFilter date={date} today={today} onDate={setDate} />
-          </div>
-          <StationPastDayBanner date={date} onToday={() => setDate("")} />
-
-          {!!queueData && (
-            <div className="sq-filters" role="group" aria-label="Filter the queue">
-              <button
-                type="button"
-                className={filter === "all" ? "on" : ""}
-                aria-pressed={filter === "all"}
-                onClick={() => setFilter("all")}
-              >
-                All
-                <span className="sq-fcount">{totalShown}</span>
-              </button>
-              {SECTIONS.filter((g) => countOf(g.key) || filter === g.key).map((g) => (
-                <button
-                  key={g.key}
-                  type="button"
-                  className={filter === g.key ? "on" : ""}
-                  aria-pressed={filter === g.key}
-                  aria-label={`${g.title} — ${countOf(g.key)}`}
-                  onClick={() => setFilter(filter === g.key ? "all" : g.key)}
-                >
-                  {g.short}
-                  <span className="sq-fcount">{countOf(g.key)}</span>
-                </button>
-              ))}
+        <div className="squeue lab-queue v-list">
+          {isLoading && (
+            <div className="lab-stage">
+              <LoadingRows page label="Loading the vitals queue" rows={6} />
             </div>
           )}
-
-          {isLoading && <LoadingRows label="Loading the vitals queue" rows={6} />}
           {isError && !queueData && (
-            <div className="sq-foot" role="alert">
-              Unable to load the vitals queue.{" "}
-              <button type="button" className="sq-clearfilter" onClick={() => refetch()}>
-                Try again
-              </button>
-            </div>
+            <LabEmpty
+              icon={TriangleAlert}
+              title="Unable to load the vitals queue"
+              action={{ label: "Try again", onClick: () => refetch() }}
+            >
+              Please try again. If the problem continues, contact an administrator.
+            </LabEmpty>
           )}
           {!!queueData && totalShown === 0 && (
-            <div className="sq-foot">
+            <LabEmpty
+              icon={Hourglass}
+              title={term ? "No patients match" : "No patients in the queue"}
+              action={term ? { label: "Clear search", onClick: () => setSearch("") } : undefined}
+            >
               {term
                 ? `Nobody matches “${search.trim()}”.`
                 : `Nobody at this station ${onDay(date)}.`}
-            </div>
+            </LabEmpty>
           )}
           {/* A search can empty the group the filter is pinned to while other
               groups still have hits. Without this the list renders nothing and
               reads as broken rather than as an empty filter. */}
           {!isLoading && totalShown > 0 && filter !== "all" && !sectionRows[filter]?.length && (
-            <div className="sq-foot">
-              Nobody in {SECTIONS.find((g) => g.key === filter)?.title || "this group"}
-              {term ? ` matching “${search.trim()}”` : ""}.{" "}
-              <button type="button" className="sq-clearfilter" onClick={() => setFilter("all")}>
-                Show all
-              </button>
-            </div>
+            <LabEmpty
+              icon={Hourglass}
+              title={`Nobody in ${SECTIONS.find((g) => g.key === filter)?.title || "this group"}`}
+              action={{ label: "Show all", onClick: () => setFilter("all") }}
+            >
+              {term ? `No one in this group matches “${search.trim()}”.` : undefined}
+            </LabEmpty>
           )}
 
           {SECTIONS.map((g) => {
@@ -823,19 +853,22 @@ export default function VitalsStationPage() {
             // picked from the filter row is the only thing on screen, so it is
             // always open too.
             const open = !!term || filter === g.key || !collapsed.has(g.key);
-            const id = `sq-group-${g.key}`;
             return (
-              <div className="sq-sect" key={g.key}>
-                <QueueGroupHead
-                  icon={g.icon}
-                  title={g.title}
-                  sub={g.sub}
-                  count={countOf(g.key)}
-                  open={open}
-                  onToggle={() => toggleGroup(g.key)}
-                  id={id}
-                />
-                <div id={id} hidden={!open}>
+              <LabSection
+                key={g.key}
+                icon={g.icon}
+                tone={g.key}
+                title={
+                  <>
+                    {g.title}
+                    {g.sub && <span className="v-group__sub">{g.sub}</span>}
+                  </>
+                }
+                count={countOf(g.key)}
+                open={open}
+                onToggle={term || filter === g.key ? null : () => toggleGroup(g.key)}
+              >
+                <div>
                   {g.key === "held"
                     ? rows.map((h) => (
                         <div className="sq-held" key={h.visitId}>
@@ -893,7 +926,7 @@ export default function VitalsStationPage() {
                             </div>
                           ))}
                 </div>
-              </div>
+              </LabSection>
             );
           })}
         </div>

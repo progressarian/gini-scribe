@@ -44,9 +44,9 @@ test.describe.serial("G185 the vitals station can pause and resume a patient", (
   test.beforeEach(async ({ page }) => {
     await loginAs(page, "nurse");
     await gotoReady(page, "/giniflow/station/vitals", () =>
-      page.getByRole("heading", { name: "Vitals queue" }),
+      page.getByRole("heading", { name: "Vitals Station" }),
     );
-    await page.getByRole("searchbox").fill(tag);
+    await page.getByLabel(/^Search patients/).fill(tag);
   });
 
   test("1. a waiting patient is stopped and restarted without being called in", async ({
