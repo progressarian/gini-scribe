@@ -65,7 +65,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
   const showNeft = totals.neft > 0;
   const showDay = data.filters.from !== data.filters.to;
   const showStaff = data.sees_all;
-  const columns = 9 + Number(showNeft) + Number(showStaff);
+  const columns = 10 + Number(showNeft) + Number(showStaff);
 
   const toggle = (key) =>
     setOpenKeys((current) => {

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { knownDatabaseFailure } from "../utils/errorHandler.js";
 
 const DETAILS = [
   "uses",
@@ -23,6 +24,11 @@ export function sendFailure(context, res, e) {
   if (Number.isInteger(e?.status) && e.status >= 400 && e.status < 500) {
     const details = Object.fromEntries(DETAILS.filter((k) => k in e).map((k) => [k, e[k]]));
     return res.status(e.status).json({ error: e.message, ...details });
+  }
+  const known = knownDatabaseFailure(e);
+  if (known) {
+    console.error(`${context} failed:`, e?.message, e?.code || "");
+    return res.status(known.status).json({ error: known.message, code: e.code });
   }
   const ref = crypto.randomBytes(4).toString("hex");
   console.error(`${context} failed [ref ${ref}]:`, e?.message, e?.code || "", e?.stack || "");

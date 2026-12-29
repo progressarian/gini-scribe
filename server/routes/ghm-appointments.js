@@ -25,6 +25,7 @@ import {
 import {
   ownFu,
   dayWindowWhere,
+  NOT_REPLACED_BY_FOLLOW_UP,
   NOT_REPLACED_CANCEL,
   cancelledBooking,
   replacedBookingDoctor,
@@ -104,13 +105,21 @@ import {
   identityFailure,
   sealIdentity,
 } from "../services/patients/identity.js";
+import {
+  invalidRecordIdError,
+  isBrokenSignedId,
+  signedRecordIdGuard,
+} from "../middleware/recordIdGuard.js";
 
 const router = Router();
+
+router.param("id", signedRecordIdGuard);
 
 const NO_APPOINTMENT_ERROR = "This patient has no appointment yet";
 
 const patientOf = async (rawId) => {
   const id = Number(rawId);
+  if (!Number.isInteger(id) || isBrokenSignedId(rawId)) throw invalidRecordIdError();
   if (id < 0) return -id;
   const r = await pool.query("SELECT patient_id FROM appointments WHERE id=$1", [id]);
   return r.rows[0]?.patient_id ?? null;
@@ -931,6 +940,11 @@ router.post("/ghm-appointments/last-visit", async (req, res) => {
             AND NULLIF(TRIM(a.assigned_mo), '') IS NOT NULL
        )
        SELECT COALESCE(l.patient_id, t.patient_id) AS patient_id, l.d::text AS date,
+              (SELECT MAX(f.own_follow_up_date)::text FROM appointments f
+                WHERE f.patient_id = l.patient_id AND f.appointment_date = l.d
+                  AND f.own_follow_up_date > l.d
+                  AND COALESCE(f.status, '') NOT IN ('cancelled', 'no_show')
+                  AND ${NOT_LAB_ONLY("f")}) AS next_date,
               CASE WHEN l.d IS NULL OR t.d > l.d THEN t.d::text END AS tests_date,
               (SELECT n.name FROM names n WHERE n.patient_id = l.patient_id AND n.kind = 'doctor'
                 ORDER BY n.src_rank LIMIT 1) AS doctor,
@@ -945,7 +959,13 @@ router.post("/ghm-appointments/last-visit", async (req, res) => {
       Object.fromEntries(
         r.rows.map((row) => [
           row.patient_id,
-          { date: row.date, doctor: row.doctor, mo: row.mo, testsDate: row.tests_date },
+          {
+            date: row.date,
+            doctor: row.doctor,
+            mo: row.mo,
+            testsDate: row.tests_date,
+            nextDate: row.next_date,
+          },
         ]),
       ),
     );
@@ -1751,6 +1771,7 @@ router.get("/ghm-appointments", async (req, res) => {
     // See docs/PATIENT_BLOCKLIST_PLAN.md §4.3
     where += NOT_BLOCKED("a");
     where += NOT_REPLACED_CANCEL("a");
+    where += NOT_REPLACED_BY_FOLLOW_UP("a");
     where += homeCond;
     where += modeCond;
     where += callsCond;

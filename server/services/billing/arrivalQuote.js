@@ -9,6 +9,7 @@ import {
   VISIT_DIRECT_CONSULT_SQL,
 } from "../giniflow/journey.js";
 import { getMachines } from "../giniflow/machineCatalog.js";
+import { withoutUnneededTests } from "../giniflow/testsDueRead.js";
 import { stepsAllowedByBill, storedBill } from "../giniflow/patientBill.js";
 import { schemeForVisit, testPricesFor, testPricesForVisit } from "../pricing.js";
 import { priceUnsavedDraft } from "./bills.js";
@@ -56,7 +57,13 @@ async function cleanSlate(db, visitId) {
 async function journeyTests(db, visitId, visit, steps) {
   const bill = await storedBill(visit.patient_id, visit.visit_date, db);
   const machines = await getMachines(db);
-  const allowed = stepsAllowedByBill(steps, bill, machines);
+  const allowed = await withoutUnneededTests(
+    stepsAllowedByBill(steps, bill, machines),
+    { id: visitId, patient_id: visit.patient_id, visit_date: visit.visit_date },
+    bill,
+    machines,
+    db,
+  );
   const routed = visit.direct_consult ? withoutChief(allowed) : allowed;
   const billed = billedLabTestsOf(routed);
   const picked = labTestsOf(routed).filter((name) => !billed.has(name));

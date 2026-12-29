@@ -1,4 +1,5 @@
 import { LAB_ONLY_DOCTOR } from "../../shared/labOnly.js";
+import { NEW_FOLLOW_UP_ACTOR } from "./appointmentHistory.js";
 
 export const ownFu = (a) => `doctor_skip_off_days(COALESCE(
   ${a}.follow_up_date,
@@ -12,6 +13,7 @@ export const ownFu = (a) => `doctor_skip_off_days(COALESCE(
 ), ${a}.doctor_id, ${a}.doctor_name)`;
 
 export const borrowedFollowUp = (a) => `(
+  ${a}.follow_up_date IS NULL AND
   COALESCE(${a}.status, '') NOT IN ('seen', 'completed', 'in_visit', 'in-progress')
   AND (
     ${a}.healthray_clinical_notes IS NULL
@@ -168,6 +170,13 @@ export const upcomingBookingElsewhere = (a = "a") => `CASE
 
 export const cancelledBooking = (a) =>
   `(COALESCE(${a}.booking_status, '') = 'cancelled' OR COALESCE(${a}.status, '') = 'cancelled' OR (COALESCE(${a}.call_status, '') = 'cancelled' AND COALESCE(${a}.booking_status, '') <> 'booked'))`;
+
+export const replacedByFollowUp = (a) => `(${cancelledBooking(a)} AND COALESCE((
+  SELECT rl.changed_by FROM appointment_change_log rl
+   WHERE rl.appointment_id = ${a}.id AND rl.field = 'booking_status'
+   ORDER BY rl.changed_at DESC, rl.id DESC LIMIT 1) = '${NEW_FOLLOW_UP_ACTOR.name}', FALSE))`;
+
+export const NOT_REPLACED_BY_FOLLOW_UP = (a = "a") => ` AND NOT ${replacedByFollowUp(a)}`;
 
 const sameDayBooking = (a, other) =>
   `${other}.file_no = ${a}.file_no AND ${other}.appointment_date = ${a}.appointment_date AND ${other}.id <> ${a}.id`;

@@ -3,6 +3,7 @@ import { paise } from "../../../shared/labPayment.js";
 import { writeAudit } from "./audit.js";
 import { refreshClosedDrawer, TAKE_MODES } from "./cashShifts.js";
 import { auditFields, wholeNumber } from "./common.js";
+import { lockVisitsOfBills } from "../giniflow/visitGate.js";
 import { assertNotEditing } from "./editLock.js";
 import { syncMemberships } from "./membershipCards.js";
 import { refundPlan, settlePaidBill } from "./payments.js";
@@ -239,6 +240,7 @@ export async function revertRefund(creditNoteId, input, ctx, db = pool) {
   if (!ctx?.actorId) throw httpError(401, "Sign in again to revert a refund");
   return inTransaction(async (client) => {
     const { credit_note_id: id, original_bill_id: billId } = await refundPlan(creditNoteId, client);
+    await lockVisitsOfBills(client, [id, billId]);
     const request = await lockRequestOf(client, id);
     const { note, bill } = await lockBills(client, id, billId);
     const { rows: payments } = await client.query(

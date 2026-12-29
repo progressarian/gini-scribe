@@ -51,6 +51,7 @@ import {
 import { healthrayCaseTestNames, placeTestsBeforeDoctors, syncLabStepsFromLab } from "./journey.js";
 import { asMachineLines, billLineRef, isLiveBillItem } from "./patientBill.js";
 import { isNurseRapidTest } from "../../../shared/nurseTests.js";
+import { lockVisitOfOrder } from "./visitGate.js";
 
 const SYNC_REASON_VALUES = SYNC_CANCEL_REASONS.map((r) => r.value);
 
@@ -190,6 +191,7 @@ async function orderMoney(client, orderId) {
 }
 
 async function orderWithState(client, orderId) {
+  await lockVisitOfOrder(client, orderId);
   const { rows } = await client.query(
     `SELECT o.*, ${ORDER_OUTPUT_SQL("o")} AS has_output,
             COALESCE((SELECT json_agg(json_build_object('id', t.id, 'name', t.test_name,

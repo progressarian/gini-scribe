@@ -11,6 +11,7 @@ import { referralsForVisit, generateLetter } from "./referralsStation.js";
 import { adoptChartOrder, CHART_ORDER_SQL } from "../medication/rxOrder.js";
 import { TESTS_OPTIONAL_SQL, testsOptional } from "./testsHold.js";
 import { consultsOf } from "./visitConsults.js";
+import { announceFollowUp, followLatestPlanSafely } from "./ghmFollowUp.js";
 import { assistedDoctorOf } from "../assistedDoctor.js";
 import { consultKey, currentSide } from "./consultScope.js";
 import { consultMedicines, keysHeldByOther, saveConsultMedicines } from "./consultMedicines.js";
@@ -287,6 +288,7 @@ export async function saveEdit(
   const note = String(reason || "").trim();
   let visit;
   let summary;
+  let followed;
   await inTransaction(db, async (client) => {
     visit = await lockVisit(client, visitId);
     if (visit.editing_by == null) {
@@ -396,7 +398,9 @@ export async function saveEdit(
         WHERE id = $1`,
       [visitId, actorId, JSON.stringify([entry])],
     );
+    followed = await followLatestPlanSafely(client, visitId, visit.key.side);
   });
+  await announceFollowUp(followed);
 
   markMedicationVisitStatus(visit.patient_id).catch(() => {});
   referralsForVisit(visitId)
@@ -435,7 +439,8 @@ export async function saveEditNextVisit(
   { actorId = null, isAdmin = false } = {},
   db = pool,
 ) {
-  return inTransaction(db, async (client) => {
+  let followed;
+  const result = await inTransaction(db, async (client) => {
     const visit = await lockVisit(client, visitId);
     if (visit.editing_by == null || (!isAdmin && Number(visit.editing_by) !== Number(actorId))) {
       throw fail(
@@ -444,8 +449,11 @@ export async function saveEditNextVisit(
       );
     }
     const saved = await writeVisitDates(client, visitId, { ...rest, nextVisitDate }, actorId);
+    followed = await followLatestPlanSafely(client, visitId, visit.key.side);
     return { nextVisitDate: saved.next_visit_date || null };
   });
+  await announceFollowUp(followed);
+  return result;
 }
 
 export async function editingVisitOf(visitId, db = pool) {

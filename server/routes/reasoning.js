@@ -12,8 +12,11 @@ import {
   rxFeedbackCreateSchema,
   rxAudioUploadSchema,
 } from "../schemas/index.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 
 const router = Router();
+
+router.param("id", recordIdGuard);
 
 // ============ CLINICAL REASONING ============
 

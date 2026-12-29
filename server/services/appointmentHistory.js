@@ -15,6 +15,8 @@ export const actorOf = (req) => ({
 
 export const SHEET_SYNC_ACTOR = { id: null, name: "Booking sheet sync" };
 
+export const NEW_FOLLOW_UP_ACTOR = { id: null, name: "New follow-up date given" };
+
 export async function logAppointmentEvent(
   db,
   { appointmentId, field, label, oldValue = null, newValue = null, actor = {} },

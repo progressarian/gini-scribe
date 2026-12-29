@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "../config/db.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 // Stub the previously-imported sync helpers so the existing call sites (kept
@@ -17,6 +18,7 @@ const router = express.Router();
 
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
+router.param("id", recordIdGuard);
 router.param("id", blockWriteGuard);
 
 /**

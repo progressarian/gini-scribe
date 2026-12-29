@@ -157,7 +157,7 @@ export async function rehearseArrivalBill(
   try {
     await client.query("BEGIN");
     const { rows } = await client.query(
-      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
       [visitId],
     );
     const planned = plan && NOT_ARRIVED.includes(rows[0]?.current_status) ? plan : null;
@@ -296,7 +296,7 @@ export async function commitArrivalBill(visitId, input = {}, ctx = {}, db = pool
     if (!(await billsAtCheckIn(client)))
       throw httpError(409, CHECK_IN_BILL_OFF, { code: CHECK_IN_BILL_OFF_CODE });
     const { rows } = await client.query(
-      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+      `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
       [visitId],
     );
     if (!rows.length) throw httpError(404, "Visit not found");

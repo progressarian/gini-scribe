@@ -51,6 +51,7 @@ import { hasExtraReports } from "./extraReports.js";
 import { reopenForTests } from "./lateTests.js";
 import { assertNotHeld, HELD_ORDER_SQL } from "./cancelHold.js";
 import { orderCancelStage } from "../../../shared/testCancelStages.js";
+import { lockVisit, lockVisitOfOrder } from "./visitGate.js";
 
 const UNDRAWN_LAB = UNDRAWN_SAMPLE_STATUSES.map((v) => `'${v}'`).join(", ");
 
@@ -605,6 +606,7 @@ export async function addMachineTest(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await lockVisit(client, visitId);
     const result = await addMachineTestOn(client, visitId, { machineId, actorId, station });
     await client.query("COMMIT");
     return result;
@@ -682,6 +684,7 @@ export async function cancelMachineStart(
   let visitId = null;
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT o.sample_status, o.visit_id, o.kind,
               COALESCE(t.names, ARRAY[]::text[]) AS names
@@ -743,6 +746,7 @@ export async function advanceMachineTest(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT o.sample_status, o.payment_status, o.visit_id, o.kind, v.visit_date,
               COALESCE(t.names, ARRAY[]::text[]) AS names,

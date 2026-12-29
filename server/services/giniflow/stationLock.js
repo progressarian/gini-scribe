@@ -73,7 +73,7 @@ export async function assertStationFree(client, visitId, station, what) {
     `SELECT p.name FROM giniflow_visits v
        JOIN patients p ON p.id = v.patient_id
       WHERE v.id = $1
-        FOR UPDATE OF v`,
+        FOR NO KEY UPDATE OF v`,
     [visitId],
   );
   if (!rows.length) return;

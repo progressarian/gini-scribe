@@ -84,7 +84,7 @@ export async function reopenForTests(
 ) {
   if (!LATE_TRIGGERS.includes(trigger)) throw new Error(`Unknown late-test trigger: ${trigger}`);
   const { rows } = await client.query(
-    `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+    `SELECT current_status FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
     [visitId],
   );
   const status = rows[0]?.current_status;

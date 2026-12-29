@@ -3,6 +3,7 @@ import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
 import { paidByBillAlone } from "./payments.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
+import { lockVisit } from "../giniflow/visitGate.js";
 
 const sqlText = (values) => values.map((value) => `'${value}'`).join(", ");
 
@@ -73,6 +74,7 @@ const OPEN_ORDERS_SQL = `
    ORDER BY d.created_at, d.order_id`;
 
 export async function lockVisitOrders(client, visitId) {
+  await lockVisit(client, visitId);
   await client.query(
     `SELECT id FROM giniflow_lab_orders WHERE visit_id = $1 ORDER BY id FOR UPDATE`,
     [visitId],

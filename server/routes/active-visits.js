@@ -2,6 +2,7 @@ import { patientAgeSql } from "../services/patientAgeSql.js";
 import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
+import { recordIdFields, recordIdGuard } from "../middleware/recordIdGuard.js";
 import {
   savePrescriptionForVisit,
   buildVisitPayloadFromDb,
@@ -9,10 +10,13 @@ import {
 
 const router = Router();
 
+const visitIds = recordIdFields("patient_id", "appointment_id");
+router.param("id", recordIdGuard);
+
 // Get active visit for the logged-in doctor
 // ?patient_id=X  → return the in-progress visit for that specific patient
 // (no param)     → return the most recent in-progress visit (used for restore on page load)
-router.get("/active-visit", async (req, res) => {
+router.get("/active-visit", visitIds, async (req, res) => {
   try {
     const doctorId = req.doctor?.doctor_id;
     const doctorName = req.doctor?.doctor_name;
@@ -54,7 +58,7 @@ router.get("/active-visit", async (req, res) => {
 });
 
 // Get all active visits (with optional patient_id filter)
-router.get("/active-visits", async (req, res) => {
+router.get("/active-visits", visitIds, async (req, res) => {
   try {
     const doctorId = req.doctor?.doctor_id;
     const doctorName = req.doctor?.doctor_name;
@@ -82,7 +86,7 @@ router.get("/active-visits", async (req, res) => {
 // Start a new active visit
 // Allows multiple concurrent visits for different patients.
 // Prevents duplicate in-progress visit for the same patient+doctor.
-router.post("/active-visit", async (req, res) => {
+router.post("/active-visit", visitIds, async (req, res) => {
   try {
     const { patient_id, appointment_id, visit_type, route, status } = req.body;
     const doctorId = req.doctor?.doctor_id || null;
@@ -132,7 +136,7 @@ router.post("/active-visit", async (req, res) => {
 
 // Update route and/or status for a specific active visit
 // Targets by patient_id when provided, otherwise falls back to most recent
-router.put("/active-visit", async (req, res) => {
+router.put("/active-visit", visitIds, async (req, res) => {
   try {
     const { route, status, patient_id, step_data } = req.body;
     const doctorId = req.doctor?.doctor_id;
@@ -226,7 +230,7 @@ router.patch("/active-visit/:id/status", async (req, res) => {
 // End an active visit
 // ?patient_id=X    → end only that patient's visit
 // ?markCompleted=1 → also mark the linked appointment as completed
-router.delete("/active-visit", async (req, res) => {
+router.delete("/active-visit", visitIds, async (req, res) => {
   try {
     const doctorId = req.doctor?.doctor_id;
     const doctorName = req.doctor?.doctor_name;

@@ -56,6 +56,7 @@ import {
   LAB_TEST_STEP_IDS,
 } from "../../../shared/journeyOrder.js";
 import { getMachines } from "./machineCatalog.js";
+import { withoutUnneededTests } from "./testsDueRead.js";
 import { addMachineTestOn } from "./machineStation.js";
 import { orderTestPricesFor, schemeForVisit, withHomeDiscount } from "../pricing.js";
 import {
@@ -846,7 +847,13 @@ export async function arriveForAppointmentIn(
   const have = new Set(visit.have);
   const bill = await storedBill(visit.patient_id, visit.visit_date, client);
   const machines = await getMachines(client);
-  const allowed = stepsAllowedByBill(askedSteps, bill, machines);
+  const allowed = await withoutUnneededTests(
+    stepsAllowedByBill(askedSteps, bill, machines),
+    { id: visitId, patient_id: visit.patient_id, visit_date: visit.visit_date },
+    bill,
+    machines,
+    client,
+  );
   const routed = visit.direct_consult ? withoutChief(allowed) : allowed;
   const ordered = visit.echo_referral ? echoFirst(routed, machines) : routed;
   const steps = ordered.filter((s) => !s.catalogId || !have.has(s.catalogId));
@@ -1067,9 +1074,15 @@ export async function checkInIn(
   const labAlreadyDone = await sampleTakenBeforeVisit(client, visitId);
   const bill = await storedBill(existing.rows[0].patient_id, existing.rows[0].visit_date, client);
   const machines = await getMachines(client);
-  const allowed = stepsAllowedByBill(askedSteps, bill, machines).filter(
-    (s) => !(labAlreadyDone && isEarlierLabStep(s)),
+  const { patient_id, visit_date } = existing.rows[0];
+  const wanted = await withoutUnneededTests(
+    stepsAllowedByBill(askedSteps, bill, machines),
+    { id: visitId, patient_id, visit_date },
+    bill,
+    machines,
+    client,
   );
+  const allowed = wanted.filter((s) => !(labAlreadyDone && isEarlierLabStep(s)));
   const routed = existing.rows[0].direct_consult ? withoutChief(allowed) : allowed;
   const ordered = existing.rows[0].echo_referral ? echoFirst(routed, machines) : routed;
   const steps = (await consultantPicked(client, askedSteps))
@@ -1131,10 +1144,16 @@ export async function checkInIn(
 export async function planForType(db, visit, visitTypeId, { keepChoice = null } = {}) {
   const machines = await getMachines(db);
   const bill = await storedBill(visit.patient_id, visit.visit_date, db);
-  const billed = stepsAllowedByBill(
-    (await defaultPlan(visitTypeId, db)).filter((s) => s.included),
+  const billed = await withoutUnneededTests(
+    stepsAllowedByBill(
+      (await defaultPlan(visitTypeId, db)).filter((s) => s.included),
+      bill,
+      machines,
+    ),
+    { id: visit.id, patient_id: visit.patient_id, visit_date: visit.visit_date },
     bill,
     machines,
+    db,
   );
   const chiefStep = visit.direct_consult ? false : await consultantChiefStep(db, visit.id);
   const online = await isOnlineType(db, visitTypeId);
@@ -1207,7 +1226,7 @@ export async function ensurePlan(visitId, db = pool) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
-    await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
+    await client.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [visitId]);
     const race = await client.query(
       `SELECT count(*)::int AS c FROM giniflow_visit_steps s
         WHERE s.visit_id = $1 AND ${PLANNED_STEP_SQL("s")}`,

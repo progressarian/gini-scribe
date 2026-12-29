@@ -3,6 +3,7 @@ import { firstDateWithRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { advanceStatus } from "./statusEngine.js";
 import { finishConsultIn } from "./consultFinish.js";
+import { announceFollowUp, followLatestPlanSafely } from "./ghmFollowUp.js";
 import { assertSideMayStart, consultsOf } from "./visitConsults.js";
 import { atSide, consultKey, consultKeyToWrite, currentSide } from "./consultScope.js";
 import {
@@ -401,7 +402,13 @@ async function finalizeSide(
 
     await client.query(`DELETE FROM giniflow_rx_items WHERE visit_id = $1${key.only()}`, [visitId]);
 
+    const followed = await followLatestPlanSafely(client, visitId, side);
+
     await client.query("COMMIT");
+
+    announceFollowUp(followed).catch((e) =>
+      console.warn("[giniflow finalize] GHM refresh failed:", e?.message),
+    );
 
     markMedicationVisitStatus(patientId).catch(() => {});
 

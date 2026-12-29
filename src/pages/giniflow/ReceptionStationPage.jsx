@@ -107,6 +107,7 @@ import {
 } from "../../../shared/journeyOrder.js";
 import { categoryColor, categoryLabel } from "../../../shared/patientCategories.js";
 import {
+  useHistoryTests,
   useJourneyPlan,
   useArriveForAppointment,
   useCheckIn,
@@ -125,6 +126,7 @@ import {
   doctorLabel,
 } from "../../../shared/labOnly.js";
 import { homeStillNeeded } from "../../../shared/homeCollectors.js";
+import { needsTestHistory } from "../../../shared/testsDue.js";
 import VisitTypeChange from "../../components/giniflow/reception/VisitTypeChange";
 import LabSiteControl from "../../components/giniflow/LabSiteControl";
 import ConsultChoiceControl from "../../components/giniflow/ConsultChoiceControl";
@@ -346,7 +348,20 @@ function CheckInPanel({ arrival, onClose, onDone, onFailed, onNote, fromBill = f
   const { data: typePlan } = useJourneyPlan(visitTypeId);
   const savedLab = bookedLabOnly && labPlan?.length > 0;
   const waitingLab = bookedLabOnly && !!labType && labPlan === undefined;
-  const plan = waitingLab ? undefined : savedLab ? labPlan : typePlan;
+  const templatePlan = waitingLab ? undefined : savedLab ? labPlan : typePlan;
+  const asksHistory = Boolean(templatePlan?.some((p) => needsTestHistory(p.catalogId)));
+  const { data: historyTests, isLoading: historyLoading } = useHistoryTests(
+    arrival.patientId,
+    arrival.visitId,
+    asksHistory,
+  );
+  const plan = useMemo(() => {
+    if (!asksHistory) return templatePlan;
+    if (historyLoading) return undefined;
+    return templatePlan.filter(
+      (p) => !needsTestHistory(p.catalogId) || historyTests?.includes(p.catalogId),
+    );
+  }, [templatePlan, asksHistory, historyLoading, historyTests]);
   const checkIn = useCheckIn();
   const arriveForAppointment = useArriveForAppointment();
   const alreadyHad = useMemo(

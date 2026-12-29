@@ -14,6 +14,7 @@ import { validate } from "../middleware/validate.js";
 import { requireCapability } from "../middleware/auth.js";
 import { CAPABILITIES } from "../../shared/permissions.js";
 import { collectionMarkSchema, collectionBulkSchema } from "../schemas/index.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 // The upsert itself lives in the service so the Gini Flow pharmacy station and
 // this page cannot drift into two dispensing records. The journey stamp below
 // stays here: it belongs to the OLD flow module, and Gini Flow must not fire it
@@ -27,6 +28,8 @@ import {
 import { assertPatientExplained, handoverBlockFor } from "../services/giniflow/pharmacyStation.js";
 
 const router = Router();
+
+router.param("id", recordIdGuard);
 
 function pageOf(query) {
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 25));

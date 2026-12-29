@@ -11,6 +11,19 @@ const isLocal = dbUrl.includes("localhost") || dbUrl.includes("127.0.0.1");
 const needsSsl = !!dbUrl && !isInternal && !isLocal;
 
 const cleanDbUrl = dbUrl.replace(/[?&]sslmode=[^&]*/g, "");
+
+const namesDatabase = (url) => {
+  try {
+    return new URL(url).pathname.replace(/^\//, "") !== "";
+  } catch {
+    return true;
+  }
+};
+if (cleanDbUrl && !namesDatabase(cleanDbUrl)) {
+  throw new Error(
+    "DATABASE_URL has no database name. Add it after the port, for example :6543/postgres",
+  );
+}
 const finalDbUrl = cleanDbUrl || undefined;
 
 const pool = new pg.Pool({

@@ -14,20 +14,20 @@ browser is told to ask again.
 
 ## 0. What is actually there today — verified, not assumed
 
-| Fact                                                      | Evidence                                                                                                                                                |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Scribe database **is** a Supabase project             | `DATABASE_URL` → `postgres.vuukipgdegewpwucdgxa@aws-1-ap-south-1.pooler.supabase.com:6543`, and `SUPABASE_URL=https://vuukipgdegewpwucdgxa.supabase.co` |
-| Realtime is **already enabled** on that project           | publications `supabase_realtime` and `supabase_realtime_messages_publication` exist                                                                     |
-| …but no Gini Flow table is published                      | `supabase_realtime` contains exactly `patient_messages`, `conversations`                                                                                |
-| `@supabase/supabase-js` is a dependency on **both** sides | client `^2.97.0`, server `^2.101.1`                                                                                                                     |
-| A browser Realtime client pattern already exists          | `src/lib/genieSupabase.js` → `RoleInboxPage.jsx`, with a polling fallback when env vars are absent                                                      |
-| …and it is currently **inert**                            | no `VITE_*_ANON_KEY` is set in `.env`, so `hasGenieRealtime` is `false` and the inbox polls                                                             |
-| The server already talks to this project                  | `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` in `config/storage.js`, used for report storage                                                                 |
-| `giniflow_*` tables have **RLS off**                      | `relrowsecurity = false` on `giniflow_visits`, `giniflow_visit_events`, `giniflow_lab_orders` — 17 of 120 public tables are in the same state           |
-| `patients` and `appointments` have **RLS on**             | `relrowsecurity = true`                                                                                                                                 |
-| The event log is append-only, uuid-keyed, low volume      | `giniflow_visit_events`: 348 rows total, ~245/day, `id uuid`, index `idx_giniflow_events_visit_time`                                                    |
-| The connection is a **transaction pooler**                | port 6543 — `LISTEN`/`NOTIFY` and session advisory locks do not survive it                                                                              |
-| Our auth already works without headers                    | `middleware/auth.js:18` accepts `?token=` — which is the only way `EventSource` can authenticate                                                        |
+| Fact                                                      | Evidence                                                                                                                                                         |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Scribe database **is** a Supabase project             | `DATABASE_URL` → `postgres.vuukipgdegewpwucdgxa@aws-1-ap-south-1.pooler.supabase.com:6543/postgres`, and `SUPABASE_URL=https://vuukipgdegewpwucdgxa.supabase.co` |
+| Realtime is **already enabled** on that project           | publications `supabase_realtime` and `supabase_realtime_messages_publication` exist                                                                              |
+| …but no Gini Flow table is published                      | `supabase_realtime` contains exactly `patient_messages`, `conversations`                                                                                         |
+| `@supabase/supabase-js` is a dependency on **both** sides | client `^2.97.0`, server `^2.101.1`                                                                                                                              |
+| A browser Realtime client pattern already exists          | `src/lib/genieSupabase.js` → `RoleInboxPage.jsx`, with a polling fallback when env vars are absent                                                               |
+| …and it is currently **inert**                            | no `VITE_*_ANON_KEY` is set in `.env`, so `hasGenieRealtime` is `false` and the inbox polls                                                                      |
+| The server already talks to this project                  | `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` in `config/storage.js`, used for report storage                                                                          |
+| `giniflow_*` tables have **RLS off**                      | `relrowsecurity = false` on `giniflow_visits`, `giniflow_visit_events`, `giniflow_lab_orders` — 17 of 120 public tables are in the same state                    |
+| `patients` and `appointments` have **RLS on**             | `relrowsecurity = true`                                                                                                                                          |
+| The event log is append-only, uuid-keyed, low volume      | `giniflow_visit_events`: 348 rows total, ~245/day, `id uuid`, index `idx_giniflow_events_visit_time`                                                             |
+| The connection is a **transaction pooler**                | port 6543 — `LISTEN`/`NOTIFY` and session advisory locks do not survive it                                                                                       |
+| Our auth already works without headers                    | `middleware/auth.js:18` accepts `?token=` — which is the only way `EventSource` can authenticate                                                                 |
 
 Two of these decide the whole design, so they are worth stating plainly:
 

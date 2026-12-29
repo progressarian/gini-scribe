@@ -7,6 +7,7 @@ import { payOut, refundPlan } from "./payments.js";
 import { takesPatientPrice } from "./serviceItems.js";
 import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
+import { lockVisitOfBill } from "../giniflow/visitGate.js";
 import { httpError, inTransaction } from "./transaction.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,6 +21,7 @@ function cleanDropped(value) {
 }
 
 async function billToCorrect(client, billId) {
+  await lockVisitOfBill(client, billId);
   const { rows } = await client.query(
     `SELECT id, bill_no, bill_type, status, visit_id FROM bills WHERE id = $1 FOR UPDATE`,
     [billId],

@@ -12,6 +12,7 @@ import {
 import { auditFields, wholeNumber } from "./common.js";
 import { REFERENCE_MAX, refundPlan, restoreDepositLegs } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
+import { lockVisitsOfBills } from "../giniflow/visitGate.js";
 
 const REASON_MIN = 5;
 const REASON_MAX = 300;
@@ -135,7 +136,8 @@ async function saveApprovedMode(client, request, wanted, ctx) {
 export async function changeRefundMode(creditNoteId, input, ctx, db = pool) {
   const wanted = cleanChange(input);
   return inTransaction(async (client) => {
-    const { credit_note_id: id } = await refundPlan(creditNoteId, client);
+    const { credit_note_id: id, original_bill_id: billId } = await refundPlan(creditNoteId, client);
+    await lockVisitsOfBills(client, [id, billId]);
     const request = await lockRefund(client, id);
     const plan = await refundPlan(id, client);
     if (plan.version !== wanted.version) {

@@ -191,7 +191,7 @@ export async function advanceStatus(
   }
 
   const current = await client.query(
-    `SELECT current_status, resume_status FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+    `SELECT current_status, resume_status FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
     [visitId],
   );
   if (!current.rows.length) throw new Error(`No such visit: ${visitId}`);
@@ -932,7 +932,7 @@ export async function pauseVisitTx(
   { actorId = null, actorRole = "reception", reason = null, meta = {} } = {},
 ) {
   const { rows } = await client.query(
-    `SELECT current_status, paused_at FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+    `SELECT current_status, paused_at FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
     [visitId],
   );
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
@@ -987,7 +987,7 @@ export async function resumeVisitTx(
   { actorId = null, actorRole = "reception" } = {},
 ) {
   const { rows } = await client.query(
-    `SELECT current_status, paused_at FROM giniflow_visits WHERE id = $1 FOR UPDATE`,
+    `SELECT current_status, paused_at FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`,
     [visitId],
   );
   if (!rows.length) throw Object.assign(new Error("Visit not found"), { status: 404 });

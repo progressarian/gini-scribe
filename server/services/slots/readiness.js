@@ -12,10 +12,10 @@ export const readiness = (sql) => {
       .query(sql)
       .then(({ rows }) => {
         ready = rows[0].ok;
+        checkedAt = Date.now();
         return ready;
       })
       .finally(() => {
-        checkedAt = Date.now();
         checking = null;
       });
     return checking;

@@ -33,6 +33,7 @@ import { allocate } from "../billing/priceBill.js";
 import { TEST_MATCHES_SQL } from "../billing/testMatch.js";
 import { cancelTestIn, finaliseTakenDraft } from "./testCancel.js";
 import { LIVE_LAB_CASE_SQL, ORDER_OUTPUT_SQL } from "./testsHold.js";
+import { lockVisitOfOrder } from "./visitGate.js";
 export {
   assertNotHeld,
   HELD_CASE_SQL,
@@ -123,6 +124,7 @@ function cleanCharge(input) {
 }
 
 async function orderFacts(db, { orderId, testId }, { lock }) {
+  if (lock) await lockVisitOfOrder(db, orderId);
   const { rows } = await db.query(
     `SELECT o.id, o.kind, o.sample_status, o.visit_id, v.patient_id, v.visit_date::text AS visit_date,
             ${ORDER_OUTPUT_SQL("o")} AS has_output,

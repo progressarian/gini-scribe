@@ -28,6 +28,7 @@ import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
 import { fetchBlockRow } from "../services/patientBlockGuard.js";
 import { blockDetail } from "../services/patientBlockView.js";
 import { hasCapability, CAPABILITIES } from "../../shared/permissions.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const syncVisitToGenie = null;
@@ -37,6 +38,7 @@ const router = Router();
 
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
+router.param("id", recordIdGuard);
 router.param("id", blockWriteGuard);
 
 // Save consultation (full visit)

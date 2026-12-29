@@ -68,6 +68,71 @@ test("a broken record number gets a clear message, not a server error", async ()
   }
 });
 
+test("every patient and record address refuses a broken number the same way", async () => {
+  const uuid = "3f2a1b4c-1111-4222-8333-444455556666";
+  const addresses = (bad) => [
+    `/api/patients/${bad}/vitals`,
+    `/api/patients/${bad}/labs`,
+    `/api/patients/${bad}/medications`,
+    `/api/patients/${bad}/outcomes`,
+    `/api/patients/${bad}/health-logs`,
+    `/api/patients/${bad}/collection`,
+    `/api/patients/${bad}/post-visit-summary`,
+    `/api/patients/${bad}/imaging`,
+    `/api/consultations/${bad}`,
+    `/api/consultations/${bad}/reasoning`,
+    `/api/consultations/${bad}/prescription`,
+  ];
+  for (const bad of ["NaN", "undefined", uuid, "1766999999999", "0", "-4"]) {
+    for (const url of addresses(bad)) {
+      const response = await api.get(url);
+      expect(response.status(), url).toBe(400);
+      expect((await response.json()).code, url).toBe("invalid_record_id");
+    }
+  }
+});
+
+test("a broken number in the query is refused before it reaches the database", async () => {
+  const uuid = "3f2a1b4c-1111-4222-8333-444455556666";
+  for (const bad of ["NaN", "undefined", uuid, "1766999999999", "abc"]) {
+    for (const url of [
+      `/api/active-visit?patient_id=${bad}`,
+      `/api/active-visits?patient_id=${bad}`,
+      `/api/call-attempts?appointment_id=${bad}`,
+      `/api/call-sessions?appointment_id=${bad}`,
+    ]) {
+      const response = await api.get(url);
+      expect(response.status(), url).toBe(400);
+      expect((await response.json()).code, url).toBe("invalid_record_id");
+    }
+  }
+  const visit = await api.get(`/api/visit/${patientId}`, { params: { appointment_id: "NaN" } });
+  expect(visit.status()).toBe(200);
+});
+
+test("a document address that is not a number is simply not found", async () => {
+  const uuid = "3f2a1b4c-1111-4222-8333-444455556666";
+  for (const bad of [uuid, "NaN", "1766999999999"]) {
+    for (const url of [`/api/documents/${bad}/file-url`, `/api/documents/${bad}/stream`]) {
+      expect((await api.get(url)).status(), url).toBe(404);
+    }
+    expect((await api.patch(`/api/documents/${bad}/reviewed`)).status(), bad).toBe(404);
+    expect((await api.delete(`/api/documents/${bad}`)).status(), bad).toBe(404);
+  }
+});
+
+test("good numbers still pass the new checks", async () => {
+  for (const url of [
+    `/api/patients/${patientId}/vitals`,
+    `/api/patients/${patientId}/outcomes`,
+    `/api/patients/${patientId}/collection`,
+    `/api/active-visit?patient_id=${patientId}`,
+    `/api/call-attempts?appointment_id=-${patientId}`,
+  ]) {
+    expect((await api.get(url)).status(), url).toBe(200);
+  }
+});
+
 test("real records and named addresses still open", async () => {
   expect((await api.get(`/api/patients/${patientId}`)).status()).toBe(200);
   expect((await api.get(`/api/visit/${patientId}`)).status()).toBe(200);

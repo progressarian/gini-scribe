@@ -7,10 +7,20 @@ import { cancelledText } from "../../../lib/testCancelText.js";
 import { CANCEL_STAGE, orderCancelStage } from "../../../../shared/testCancelStages.js";
 import { errorOf, rupees } from "../format";
 
-function whyNotBilled({ bill_no: billNo, due }) {
-  if (!billNo) return "Not on any bill — add it to this bill with Add Service/Test.";
-  if (due > 0) return `Billed on ${billNo} — collect the ${rupees(due)} still due on that bill.`;
-  return `On ${billNo}, but not counted as paid for this order — ask an admin to check it.`;
+function billState({ bill_no: billNo, due }) {
+  if (!billNo) return { tone: "b-amb", label: "Not billed", detail: null };
+  if (due > 0) {
+    return {
+      tone: "b-red",
+      label: `${rupees(due)} due`,
+      detail: `Billed on ${billNo} — collect the ${rupees(due)} still due on that bill.`,
+    };
+  }
+  return {
+    tone: "b-amb",
+    label: "Needs checking",
+    detail: `On ${billNo}, but not counted as paid for this order — ask an admin to check it.`,
+  };
 }
 
 function cancelCalls(targets, ordered) {
@@ -36,6 +46,7 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
 
   const canCancel = hasCapability(role, CAPABILITIES.GINIFLOW_TEST_CANCEL);
   const liveOf = (name) => ordered.filter((test) => test.name === name);
+  const anyUnbilled = tests.some((entry) => !entry.bill_no);
   const everyLive = tests.flatMap((entry) => liveOf(entry.test));
 
   const run = async (targets, what, body, done) => {
@@ -57,17 +68,36 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
   };
 
   return (
-    <section className="bc-card" aria-label="Ordered tests not on this bill">
-      <h3 className="bc-card__title">
-        Ordered tests not on this bill<span className="grp-split">{tests.length}</span>
-      </h3>
-      <div className="bc-hint">
-        These tests were ordered on the floor and are still unpaid, so the lab will hold them until
-        they are paid. If the patient will not take a test, cancel it — removing a line from the
-        bill does not cancel the test.
-      </div>
+    <section className="bc-card bc-unbilled" aria-label="Ordered tests not on this bill">
+      <header className="bc-unbilled__head">
+        <h3 className="bc-card__title">
+          Ordered tests not on this bill
+          <span className="badge b-amb">{tests.length}</span>
+        </h3>
+        {canCancel && everyLive.length > 1 && (
+          <CancelTestControl
+            what={`all ${tests.length} tests`}
+            label={`Cancel all ${tests.length} tests`}
+            busy={cancel.isPending}
+            sampleTaken={sampleTaken(everyLive)}
+            patient={patientName}
+            onCancel={(body, done) => run(everyLive, `All ${tests.length} tests`, body, done)}
+          />
+        )}
+      </header>
+      <p className="bc-hint">
+        The lab holds these tests until they are paid.
+        {anyUnbilled && (
+          <>
+            {" "}
+            Add the unbilled ones with <strong>Add Service/Test</strong>, or cancel any the patient
+            will not take.
+          </>
+        )}{" "}
+        Removing a line from the bill does not cancel the test.
+      </p>
       {message && (
-        <div className="bc-hint" role="status">
+        <div className="bc-note" role="status">
           {message}
         </div>
       )}
@@ -76,15 +106,20 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
           {error}
         </div>
       )}
-      <ul className="bc-results">
+      <ul className="bc-unbilled__list">
         {tests.map((entry) => {
           const live = liveOf(entry.test);
+          const state = billState(entry);
           return (
-            <li key={entry.test} className="bc-result">
-              <span className="bc-result__name">{entry.test}</span>
-              <span className="bc-result__meta">{whyNotBilled(entry)}</span>
+            <li key={entry.test} className="bc-unbilled__row">
+              <div className="bc-unbilled__test">
+                <span className="bc-unbilled__name">{entry.test}</span>
+                <span className={`badge ${state.tone}`}>{state.label}</span>
+                {state.detail && <span className="bc-unbilled__detail">{state.detail}</span>}
+              </div>
               {canCancel && live.length > 0 && (
                 <CancelTestControl
+                  compact
                   what={entry.test}
                   busy={cancel.isPending}
                   sampleTaken={sampleTaken(live)}
@@ -96,16 +131,6 @@ export default function OrderedNotBilledTests({ tests, ordered = [], patientName
           );
         })}
       </ul>
-      {canCancel && everyLive.length > 1 && (
-        <CancelTestControl
-          what={`all ${tests.length} tests`}
-          label={`Cancel all ${tests.length} tests`}
-          busy={cancel.isPending}
-          sampleTaken={sampleTaken(everyLive)}
-          patient={patientName}
-          onCancel={(body, done) => run(everyLive, `All ${tests.length} tests`, body, done)}
-        />
-      )}
     </section>
   );
 }

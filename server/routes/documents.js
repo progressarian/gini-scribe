@@ -6,8 +6,13 @@ import { notifyReportReadyQuietly } from "../services/patientApp/reportLinks.js"
 import pool from "../config/db.js";
 import { getGenieDb } from "../services/genieImport.js";
 import { currentLayoutCopy } from "../services/prescriptionCopy.js";
+import { recordIdOrNull, recordIdParam } from "../middleware/recordIdGuard.js";
 
 const UUID_DOC_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const numberedId = recordIdParam("id");
+const numberedDocument = (req, res, next) =>
+  recordIdOrNull(req.params.id) ? next() : res.status(404).json({ error: "Document not found" });
 
 // Outbound Genie sync removed 2026-05-01 — dual-DB routing replaces it.
 const noop = () => Promise.resolve();
@@ -710,7 +715,7 @@ export const documentCacheControl = (file) =>
   file.revalidate ? "private, no-cache" : "private, max-age=300";
 
 // Get signed URL to view/download a file
-router.get("/documents/:id/file-url", privateDocument, async (req, res) => {
+router.get("/documents/:id/file-url", numberedDocument, privateDocument, async (req, res) => {
   try {
     const result = await resolveDocumentUrl(req.params.id);
     if (result.error) return res.status(result.status).json({ error: result.error });
@@ -721,7 +726,7 @@ router.get("/documents/:id/file-url", privateDocument, async (req, res) => {
 });
 
 // Stream document file — proxies through backend (avoids CORS, always fresh URL)
-router.get("/documents/:id/stream", privateDocument, async (req, res) => {
+router.get("/documents/:id/stream", numberedDocument, privateDocument, async (req, res) => {
   try {
     const result = await resolveDocumentUrl(req.params.id);
     if (result.error) return res.status(result.status).json({ error: result.error });
@@ -778,7 +783,7 @@ router.get("/documents/:id/stream", privateDocument, async (req, res) => {
 });
 
 // Get prescription for a consultation (for reprinting)
-router.get("/consultations/:id/prescription", privateConsultation, async (req, res) => {
+router.get("/consultations/:id/prescription", numberedId, privateConsultation, async (req, res) => {
   try {
     const doc = await pool.query(
       "SELECT * FROM documents WHERE consultation_id=$1 AND doc_type='prescription' ORDER BY created_at DESC LIMIT 1",
@@ -824,7 +829,7 @@ router.get("/consultations/:id/prescription", privateConsultation, async (req, r
 });
 
 // Get imaging documents for a patient
-router.get("/patients/:id/imaging", async (req, res) => {
+router.get("/patients/:id/imaging", numberedId, async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT id, doc_type, title, file_name, doc_date, source, notes, extracted_data, created_at
@@ -840,7 +845,7 @@ router.get("/patients/:id/imaging", async (req, res) => {
 
 // Update a document (extracted_data, notes, etc.)
 // When extracted_data contains lab panels, syncs all tests to lab_results table
-router.patch("/documents/:id", async (req, res) => {
+router.patch("/documents/:id", numberedDocument, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -1555,7 +1560,7 @@ async function runServerExtraction(docId, { skipIfNotPending = false } = {}) {
 // POST /api/documents/:id/retry-extract
 // Delegates to runServerExtraction with force=true (always runs, ignores
 // dedup). Callable from any doctor-facing page or the companion app.
-router.post("/documents/:id/retry-extract", async (req, res) => {
+router.post("/documents/:id/retry-extract", numberedDocument, async (req, res) => {
   const docId = Number(req.params.id);
   if (!docId) return res.status(400).json({ error: "Valid document ID required" });
   const result = await runServerExtraction(docId, { skipIfNotPending: false });
@@ -2034,7 +2039,7 @@ async function runPrescriptionExtraction(docId) {
 export { runPrescriptionExtraction };
 
 // POST /api/documents/:id/extract-prescription
-router.post("/documents/:id/extract-prescription", async (req, res) => {
+router.post("/documents/:id/extract-prescription", numberedDocument, async (req, res) => {
   try {
     const result = await runPrescriptionExtraction(req.params.id);
     if (result?.error) return res.status(result.status || 500).json({ error: result.error });
@@ -2045,7 +2050,7 @@ router.post("/documents/:id/extract-prescription", async (req, res) => {
 });
 
 // ── Mark a document as reviewed by the doctor ────────────────────────────────
-router.patch("/documents/:id/reviewed", async (req, res) => {
+router.patch("/documents/:id/reviewed", numberedDocument, async (req, res) => {
   try {
     const result = await pool.query(
       `UPDATE documents SET reviewed=TRUE WHERE id=$1 RETURNING id, reviewed`,
@@ -2085,7 +2090,7 @@ router.get("/companion/mismatch-reviews", async (req, res) => {
 });
 
 // Delete a document and its file from storage
-router.delete("/documents/:id", privateDocument, async (req, res) => {
+router.delete("/documents/:id", numberedDocument, privateDocument, async (req, res) => {
   try {
     const doc = await pool.query("SELECT * FROM documents WHERE id=$1", [req.params.id]);
     if (!doc.rows[0]) return res.status(404).json({ error: "Not found" });

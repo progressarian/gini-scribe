@@ -19,7 +19,7 @@ import { inTransaction } from "./transaction.js";
 async function lockVisitOfBill(client, billId) {
   await client.query(
     `SELECT v.id FROM giniflow_visits v JOIN bills b ON b.visit_id = v.id
-      WHERE b.id::text = $1 FOR UPDATE OF v`,
+      WHERE b.id::text = $1 FOR NO KEY UPDATE OF v`,
     [String(billId)],
   );
 }

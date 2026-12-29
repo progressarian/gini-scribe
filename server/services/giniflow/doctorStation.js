@@ -20,6 +20,7 @@ import { MISSING_RESULTS_SQL, missingResultsText } from "./missingResults.js";
 import { nonTestPredicate } from "../../utils/nonTests.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
 import { ONLINE_CONSULT_SQL, assertOnlineConsultRoom, onlineConsultOf } from "./visitDates.js";
+import { announceFollowUp, followLatestPlanSafely } from "./ghmFollowUp.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { CHECKED_IN_SQL, RECENT_CONSULT_SQL, PRIOR_VISITS_SQL } from "./stepSql.js";
 import {
@@ -1011,11 +1012,16 @@ async function undoClaim(client, visitId, origin) {
 
 export async function saveCarePlan(visitId, plan, actorId = null, db = pool) {
   const nextVisitDate = (await skipOffDaysForVisit(plan.nextVisitDate, visitId, db)) || null;
-  return withFollowUpRoom(db, { visitId, date: nextVisitDate }, async (client) => {
+  let followed;
+  const saved = await withFollowUpRoom(db, { visitId, date: nextVisitDate }, async (client) => {
     const online = onlineConsultOf(plan);
     if (online) await assertOnlineConsultRoom(client, visitId, online.date);
-    return writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId);
+    const written = await writeCarePlan(client, visitId, { ...plan, nextVisitDate }, actorId);
+    followed = await followLatestPlanSafely(client, visitId);
+    return written;
   });
+  await announceFollowUp(followed);
+  return saved;
 }
 
 async function writeCarePlan(db, visitId, plan, actorId) {

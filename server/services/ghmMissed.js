@@ -4,6 +4,7 @@ import {
   isLatestFollowUpVisit,
   livePreferredOn,
   preferredSetAt,
+  replacedByFollowUp,
 } from "./ghmDayWindow.js";
 
 export const MISSED_MAX_DAYS = 90;
@@ -120,6 +121,7 @@ export const missedCte = (from, to) => `
        AND COALESCE(a.status, '') NOT IN ${ATTENDED}
        AND NOT ${CALL_SHEET_ROW("a")}
        AND ${NOT_LAB_ONLY("a")}
+       AND NOT ${replacedByFollowUp("a")}
     UNION ALL
     SELECT a.id, a.file_no, a.patient_id, ${personKey("a")}, ${phone10("a")}, a.preferred_date, 'preferred',
            ${istDay(preferredSetAt("a"))}, 2
@@ -134,7 +136,7 @@ export const missedCte = (from, to) => `
      WHERE a.own_follow_up_date BETWEEN ${from} AND ${to}
        AND a.own_follow_up_date > a.appointment_date
        AND a.file_no IS NOT NULL
-       AND a.status IN ('seen', 'completed')
+       AND (a.status IN ('seen', 'completed') OR a.follow_up_date IS NOT NULL)
        AND ${NOT_LAB_ONLY("a")}
        AND ${isLatestFollowUpVisit("a")}
   ),
@@ -208,6 +210,7 @@ export const historyCte = (source = "missed") => `
      WHERE (a.status = 'cancelled' OR a.booking_status = 'cancelled')
        AND ${NOT_LAB_ONLY("a")}
        AND NOT ${attendedNear("a.file_no", "a.appointment_date", 3)}
+       AND NOT ${replacedByFollowUp("a")}
      GROUP BY hp.key
   ),
   hist_visits AS (

@@ -29,6 +29,7 @@ import {
 } from "../services/giniflow/rxFollowups.js";
 import { fetchRxFile, previewRxFile, regenerateRx } from "../services/giniflow/printRx.js";
 import { decideTestsDue, getBillTestsDue } from "../services/giniflow/testsDue.js";
+import { historyTestsForPatient } from "../services/giniflow/testsDueRead.js";
 import {
   addOrderedService,
   addOtherProcedure,
@@ -159,6 +160,7 @@ import {
   giniflowArrivalsQuerySchema,
   giniflowReceptionQueueQuerySchema,
   giniflowHealthrayBillQuerySchema,
+  giniflowHistoryTestsQuerySchema,
   giniflowCancelSchema,
   giniflowWalkInSchema,
   giniflowSearchQuerySchema,
@@ -1912,6 +1914,20 @@ router.get(
     } catch (e) {
       console.error("Gini Flow reception HealthRay bill:", e.message);
       res.json({ status: "error", error: e.message, labTests: [], machines: [], steps: [] });
+    }
+  },
+);
+
+router.get(
+  "/giniflow/stations/reception/history-tests",
+  receptionGate,
+  validateQuery(giniflowHistoryTestsQuerySchema),
+  async (req, res) => {
+    try {
+      const { patientId, visitId } = req.query;
+      res.json({ keys: await historyTestsForPatient(patientId, visitId) });
+    } catch (e) {
+      handleError(res, e, "Gini Flow tests with history");
     }
   },
 );

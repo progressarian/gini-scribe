@@ -24,6 +24,10 @@ export const TESTS_DUE = [
   { key: "echo", label: "Echo", months: 6, docTypes: ["echo"] },
 ];
 
+const HISTORY_ONLY_TESTS = ["abi", "vpt", "fundus"];
+
+export const needsTestHistory = (catalogId) => HISTORY_ONLY_TESTS.includes(catalogId);
+
 export const TESTS_DUE_KEYS = TESTS_DUE.map((t) => t.key);
 
 export const TESTS_DUE_DECISIONS = ["ordered", "declined"];

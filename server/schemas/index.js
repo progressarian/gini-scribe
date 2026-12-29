@@ -139,6 +139,7 @@ const whenToTakeArr = z
   });
 
 // ---- Reusable primitives ----
+const MAX_RECORD_ID = 2147483647;
 const optStr = z.string().optional().nullable();
 const optNum = z
   .union([z.number(), z.string().transform(Number)])
@@ -153,7 +154,7 @@ const optBool = z.boolean().optional().nullable();
 
 // ---- Auth ----
 export const loginSchema = z.object({
-  doctor_id: z.number({ required_error: "doctor_id is required" }),
+  doctor_id: z.number({ required_error: "doctor_id is required" }).int().max(MAX_RECORD_ID),
   pin: z.string({ required_error: "PIN is required" }).min(1, "PIN is required"),
 });
 
@@ -520,7 +521,7 @@ export const audioUploadSchema = z.object({
 
 // ---- Rx Review Feedback ----
 export const rxFeedbackCreateSchema = z.object({
-  patient_id: z.number({ required_error: "patient_id is required" }),
+  patient_id: z.number({ required_error: "patient_id is required" }).int().max(MAX_RECORD_ID),
   doctor_id: optInt,
   doctor_name: z.string({ required_error: "doctor_name is required" }).min(1),
   ai_rx_analysis: optStr,
@@ -563,7 +564,10 @@ export const collectionBulkSchema = z.object({
     .array(
       z
         .object({
-          medication_id: z.number({ required_error: "medication_id is required" }).int(),
+          medication_id: z
+            .number({ required_error: "medication_id is required" })
+            .int()
+            .max(MAX_RECORD_ID),
           status: z.enum(COLLECTION_STATUS),
           reason: optStr,
           qty_note: optStr,
@@ -694,7 +698,7 @@ export const slotTemplateApplySchema = slotTemplateSchema.extend({
     .regex(/^\d{4}-\d{2}-\d{2}$/, "pick the last day of this schedule")
     .optional()
     .nullable(),
-  doctor_ids: z.array(z.number().int()).min(1).max(500).optional(),
+  doctor_ids: z.array(z.number().int().max(MAX_RECORD_ID)).min(1).max(500).optional(),
   all: z.boolean().optional(),
   dry_run: z.boolean().optional().default(true),
 });
@@ -742,8 +746,14 @@ export const reassignBulkSchema = z.object({
   moves: z
     .array(
       z.object({
-        appointment_id: z.number({ required_error: "appointment_id is required" }).int(),
-        to_doctor_id: z.number({ required_error: "to_doctor_id is required" }).int(),
+        appointment_id: z
+          .number({ required_error: "appointment_id is required" })
+          .int()
+          .max(MAX_RECORD_ID),
+        to_doctor_id: z
+          .number({ required_error: "to_doctor_id is required" })
+          .int()
+          .max(MAX_RECORD_ID),
         to_doctor_name: z.string({ required_error: "to_doctor_name is required" }).min(1),
       }),
     )
@@ -751,7 +761,7 @@ export const reassignBulkSchema = z.object({
 });
 
 export const reassignSingleSchema = z.object({
-  to_doctor_id: z.number({ required_error: "to_doctor_id is required" }).int(),
+  to_doctor_id: z.number({ required_error: "to_doctor_id is required" }).int().max(MAX_RECORD_ID),
   to_doctor_name: z.string({ required_error: "to_doctor_name is required" }).min(1),
   reason: optStr,
   trigger: optStr,
@@ -835,7 +845,7 @@ export const giniflowTestCancelSchema = z.object({
 
 export const giniflowCaseCancelSchema = giniflowTestCancelSchema.extend({
   caseNos: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
-  patientId: z.coerce.number().int().positive(),
+  patientId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD"),
   testName: z.string().trim().min(1).max(200).optional(),
 });
@@ -1108,7 +1118,11 @@ const giniflowStepSchema = z.object({
 });
 
 export const giniflowHealthrayBillQuerySchema = z.object({
-  patientId: z.coerce.number().int().positive(),
+  patientId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
+});
+
+export const giniflowHistoryTestsQuerySchema = giniflowHealthrayBillQuerySchema.extend({
+  visitId: z.string().uuid().optional(),
 });
 
 // Results the lab types in. A value is a number or a word ("Positive"), and a
@@ -1356,7 +1370,7 @@ export const careFollowupCloseSchema = z.object({
 });
 
 export const careFollowupBookedSchema = z.object({
-  appointment_id: z.coerce.number().int().positive(),
+  appointment_id: z.coerce.number().int().positive().max(MAX_RECORD_ID),
 });
 
 export const careFollowupReopenSchema = z.object({ reason: followupReason });
@@ -1395,8 +1409,8 @@ export const careFollowupDaySchema = z.object({
 });
 
 export const giniflowWalkInSchema = z.object({
-  patientId: z.coerce.number().int().positive(),
-  appointmentId: z.coerce.number().int().positive().nullish(),
+  patientId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
+  appointmentId: z.coerce.number().int().positive().max(MAX_RECORD_ID).nullish(),
   force: z.boolean().optional(),
 });
 
@@ -1823,7 +1837,7 @@ const CLOCK_TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time must be H
 
 export const giniflowRxItemSchema = z.object({
   medicineName: z.string().trim().min(1).max(200),
-  sourceMedicationId: z.number().int().positive().nullish(),
+  sourceMedicationId: z.number().int().positive().max(MAX_RECORD_ID).nullish(),
   pharmacyMatch: z.string().max(200).nullish(),
   composition: z.string().max(300).nullish(),
   dose: z.string().max(100).nullish(),
@@ -2190,7 +2204,7 @@ export const giniflowTriageQuerySchema = z.object({
   filter: z.enum(TRIAGE_FILTERS).optional(),
   // A display filter for one doctor's morning list — it never changes an
   // assignment.
-  doctorId: z.coerce.number().int().positive().optional(),
+  doctorId: z.coerce.number().int().positive().max(MAX_RECORD_ID).optional(),
   q: z.string().trim().max(60).optional(),
 });
 
@@ -2198,11 +2212,11 @@ export const giniflowTriageQuerySchema = z.object({
 // `category: null` is meaningful rather than absent: it hands the row back to
 // the auto engine, which is the only way to undo an override.
 export const appointmentConsultantSchema = z.object({
-  doctorId: z.coerce.number().int().positive(),
+  doctorId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
 });
 
 export const giniflowConsultFeeQuerySchema = z.object({
-  doctorId: z.coerce.number().int().positive(),
+  doctorId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
 });
 
 export const billingConsultantChangeConfirmSchema = z.object({
@@ -2218,9 +2232,9 @@ export const billingConsultantChangeDismissSchema = z.object({
 export const giniflowTriagePatchSchema = z
   .object({
     category: z.enum(CATEGORIES).nullable().optional(),
-    assignedSdId: z.coerce.number().int().positive().nullable().optional(),
-    assignedDoctorId: z.coerce.number().int().positive().nullable().optional(),
-    rxMoId: z.coerce.number().int().positive().nullable().optional(),
+    assignedSdId: z.coerce.number().int().positive().max(MAX_RECORD_ID).nullable().optional(),
+    assignedDoctorId: z.coerce.number().int().positive().max(MAX_RECORD_ID).nullable().optional(),
+    rxMoId: z.coerce.number().int().positive().max(MAX_RECORD_ID).nullable().optional(),
   })
   .refine(
     (v) => "category" in v || "assignedSdId" in v || "assignedDoctorId" in v || "rxMoId" in v,
@@ -2289,7 +2303,7 @@ export const prescriptionPreviewSchema = prescriptionFooterSchema.extend({
     .optional(),
 });
 export const patientAppUnlinkSchema = z.object({
-  patientId: z.coerce.number().int().positive(),
+  patientId: z.coerce.number().int().positive().max(MAX_RECORD_ID),
   source: z.enum(["hospital", "app"]),
   memberId: z.string().trim().min(1).max(64),
   reason: z.string().trim().min(3).max(500),
@@ -2314,7 +2328,9 @@ const cancelTargetSchema = z.strictObject({
   orderId: z.string().trim().max(64).optional(),
   testId: z.string().trim().max(64).nullish(),
   caseNo: z.string().trim().max(40).optional(),
-  patientId: z.union([z.number().int().positive(), z.string().regex(/^\d{1,10}$/)]).optional(),
+  patientId: z
+    .union([z.number().int().positive().max(MAX_RECORD_ID), z.string().regex(/^\d{1,10}$/)])
+    .optional(),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -2395,7 +2411,7 @@ const workupExamEntry = (item) => {
 
 export const newPatientWorkupSaveSchema = z
   .object({
-    appointment_id: z.coerce.number().int().positive().nullish(),
+    appointment_id: z.coerce.number().int().positive().max(MAX_RECORD_ID).nullish(),
     visit_id: z.string().uuid().nullish(),
     allergy: z
       .strictObject({
@@ -2441,7 +2457,7 @@ export const newPatientWorkupSaveSchema = z
   });
 
 export const newPatientWorkupQuerySchema = z.object({
-  appointment_id: z.coerce.number().int().positive().optional(),
+  appointment_id: z.coerce.number().int().positive().max(MAX_RECORD_ID).optional(),
   visit_id: z.string().uuid().optional(),
 });
 
@@ -2592,8 +2608,8 @@ const NEEDS_TESTS = { message: "Choose at least one test", path: ["tests"] };
 
 export const appLabQuoteSchema = z
   .strictObject({
-    patientId: z.number().int().positive(),
-    appointmentId: z.number().int().positive().nullish(),
+    patientId: z.number().int().positive().max(MAX_RECORD_ID),
+    appointmentId: z.number().int().positive().max(MAX_RECORD_ID).nullish(),
     tests: appLabTests,
     packageIds: appLabPackageIds,
     offerId: z.number().int().positive().nullish(),
@@ -2604,8 +2620,8 @@ const addressPart = z.string().trim().max(200).nullish();
 
 export const appLabOrderSchema = z
   .strictObject({
-    patientId: z.number().int().positive(),
-    appointment_id: z.number().int().positive().nullish(),
+    patientId: z.number().int().positive().max(MAX_RECORD_ID),
+    appointment_id: z.number().int().positive().max(MAX_RECORD_ID).nullish(),
     tests: appLabTests,
     package_ids: appLabPackageIds,
     collection_type: z.enum(["home", "hospital"]),
@@ -2633,17 +2649,17 @@ export const appLabOrderSchema = z
   );
 
 export const appVisitConfirmSchema = z.strictObject({
-  patientId: z.number().int().positive(),
+  patientId: z.number().int().positive().max(MAX_RECORD_ID),
 });
 
 export const appDateRequestSchema = z.strictObject({
-  patientId: z.number().int().positive(),
+  patientId: z.number().int().positive().max(MAX_RECORD_ID),
   kind: z.enum(["visit", "lab"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
 });
 
 export const appServiceRequestSchema = z.strictObject({
-  patientId: z.number().int().positive(),
+  patientId: z.number().int().positive().max(MAX_RECORD_ID),
   serviceId: z.string().min(1).max(40),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
   optionId: z.number().int().positive().nullish(),
@@ -2654,7 +2670,7 @@ export const appServiceRequestSchema = z.strictObject({
 });
 
 export const appSelfBookingSchema = z.strictObject({
-  doctor_id: z.number().int().positive(),
+  doctor_id: z.number().int().positive().max(MAX_RECORD_ID),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date"),
   time_slot: z.string().trim().min(1).max(20),
 });
@@ -2681,13 +2697,13 @@ const pickedText = z.string().trim().min(1).max(120).nullish();
 const wholeYears = z.number().int().min(0).max(120).nullish();
 
 const audienceFiltersSchema = z.strictObject({
-  patient_ids: z.array(z.number().int().positive()).min(1).max(200).optional(),
+  patient_ids: z.array(z.number().int().positive().max(MAX_RECORD_ID)).min(1).max(200).optional(),
   appointment: z
     .strictObject({
       when: z.enum(["today", "tomorrow", "range"]),
       ...audienceDates,
       state: z.enum(["active", "booked", "arrived", "seen", "cancelled", "no_show"]).optional(),
-      doctor_id: z.number().int().positive().nullish(),
+      doctor_id: z.number().int().positive().max(MAX_RECORD_ID).nullish(),
       visit_type: pickedText,
     })
     .refine(datesInOrder, DATES_IN_ORDER)
@@ -2777,8 +2793,8 @@ export const serviceDecisionSchema = z.strictObject({
 });
 
 export const appLabNudgeSchema = z.strictObject({
-  patientId: z.number().int().positive(),
-  appointmentId: z.number().int().positive(),
+  patientId: z.number().int().positive().max(MAX_RECORD_ID),
+  appointmentId: z.number().int().positive().max(MAX_RECORD_ID),
 });
 
 const isoDate = z

@@ -17,6 +17,7 @@ import {
   testSampleTypesByName,
 } from "./reportSampleTypes.js";
 import { machineRouter, rememberTestMachines, saveCaseMachines } from "../labBridge/machines.js";
+import { lockVisitOfOrder } from "../giniflow/visitGate.js";
 
 const ORIGIN = Object.freeze({ HEALTHRAY: "healthray", CATALOG: "catalog", MANUAL: "manual" });
 
@@ -105,6 +106,7 @@ async function nextFloorCaseNo(client, orderId, prefix) {
 }
 
 async function loadOrder(client, orderId, settings) {
+  await lockVisitOfOrder(client, orderId);
   const { rows } = await client.query(
     `SELECT o.id, o.case_no, o.visit_id, o.kind, o.sample_status, v.patient_id
        FROM giniflow_lab_orders o

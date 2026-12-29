@@ -1,6 +1,7 @@
 import { SUPABASE_URL, STORAGE_BUCKET } from "../../config/storage.js";
 import { LAB_SIDE, sideOfTest } from "../../../shared/labRoute.js";
 import { SENT_OUTSIDE, UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
+import { lockVisitOfOrder } from "./visitGate.js";
 
 const COLLECTED = "sample_collected";
 const UPLOADED = "uploaded";
@@ -27,6 +28,7 @@ export const storedObjectUrl = (storagePath) =>
   `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${storagePath}`;
 
 export async function lockLabOrder(client, orderId) {
+  await lockVisitOfOrder(client, orderId);
   const { rows } = await client.query(
     `SELECT o.id, o.visit_id, o.kind, o.sample_status, o.is_outsourced, o.report_file_url,
             o.uploaded_at, sent.occurred_at AS sent_at, sent.actor_id AS sent_by

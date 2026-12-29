@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { consultsOf } from "./visitConsults.js";
+import { announceFollowUp, followLatestPlanSafely } from "./ghmFollowUp.js";
 import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
 import { assertOnlineRoom, withFollowUpRoom } from "./followUpLoad.js";
 import { skipOffDaysForVisit } from "../slots/profileRules.js";
@@ -158,10 +159,12 @@ export async function saveVisitDates(visitId, body, { actorId = null } = {}, db 
   const visit = await finalizedVisit(db, visitId);
   const client = await db.connect();
   let saved;
+  let followed = null;
   try {
     await client.query("BEGIN");
     await client.query(`SELECT 1 FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [visitId]);
     saved = await writeVisitDates(client, visitId, body, actorId);
+    if (body.nextVisitDate !== undefined) followed = await followLatestPlanSafely(client, visitId);
     await client.query("COMMIT");
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -169,6 +172,7 @@ export async function saveVisitDates(visitId, body, { actorId = null } = {}, db 
   } finally {
     client.release();
   }
+  await announceFollowUp(followed);
   reissuePrescription(visitId, visit);
   return {
     nextVisitDate: saved.next_visit_date || null,

@@ -21,6 +21,7 @@ import { addBilledConsult } from "./billedConsult.js";
 import { cghsSubForReferral, startingCghsSub } from "../../../shared/cghsSubCategory.js";
 import { HOME_COLLECTION_CODE } from "../../../shared/billingVocab.js";
 import { columnReady } from "../slots/readiness.js";
+import { lockVisit, lockVisitOfBill } from "../giniflow/visitGate.js";
 import { checkCode } from "./discountRules.js";
 import { issuedGstReady } from "./issuedGst.js";
 import { assertBillLineBalances } from "./lineInvariant.js";
@@ -825,14 +826,18 @@ function assertDraft(bill) {
 }
 
 export async function lockBill(client, billId) {
-  return lockRow(client, SPEC, cleanUuid(billId, "bill"));
+  const id = cleanUuid(billId, "bill");
+  await lockVisitOfBill(client, id);
+  return lockRow(client, SPEC, id);
 }
 
-async function lockVisitBills(client, visitId) {
+export async function lockVisitBills(client, visitId) {
+  await lockVisit(client, visitId);
   await client.query(`SELECT id FROM bills WHERE visit_id = $1 ORDER BY id FOR UPDATE`, [visitId]);
 }
 
 export async function holdConsultation(client, visitId) {
+  await lockVisit(client, visitId);
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
     `billing-consultation:${visitId}`,
   ]);
@@ -915,6 +920,7 @@ export async function priceUnsavedDraft(client, visitId, lines, ctx) {
 }
 
 export async function repriceBillIn(client, billId, ctx) {
+  await lockVisitOfBill(client, billId);
   const { rows } = await client.query(
     `SELECT ${BILL_COLUMNS} FROM bills WHERE id = $1 FOR UPDATE`,
     [billId],

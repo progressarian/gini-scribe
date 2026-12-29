@@ -193,7 +193,7 @@ function addHeadline(workbook, data) {
               : "";
         return [label, value(key, format, current), value(key, format, previous), change];
       }),
-      ["Unpaid on final bills (as of now)", rupees(data.dues.outstanding), null, ""],
+      ["Unpaid after finalising (as of now)", rupees(data.dues.outstanding), null, ""],
     ],
     [null, MONEY_FORMAT, MONEY_FORMAT, null],
   );

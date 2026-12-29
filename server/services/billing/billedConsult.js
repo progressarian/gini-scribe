@@ -79,7 +79,9 @@ export async function addBilledConsult(client, bill, ctx, { lineIds = null } = {
         lineIds?.map(String) ?? null,
       ]);
       if (!billed.length) return false;
-      await tx.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR UPDATE`, [bill.visit_id]);
+      await tx.query(`SELECT id FROM giniflow_visits WHERE id = $1 FOR NO KEY UPDATE`, [
+        bill.visit_id,
+      ]);
       const { rows } = await tx.query(LAB_VISIT_SQL, [bill.visit_id, LAB_ONLY_DOCTOR]);
       const visit = rows[0];
       if (!visit || ALREADY_SEEN.includes(visit.booking_status)) return false;

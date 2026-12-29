@@ -3561,3 +3561,74 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
   gap: 2px;
   padding: 0 5px;
 }
+
+.gf .bc-unbilled .bc-unbilled__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 4px;
+}
+.gf .bc-unbilled .bc-unbilled__head h3.bc-card__title {
+  margin: 0;
+}
+.gf .bc-unbilled .bc-hint {
+  margin: 0 0 12px;
+}
+.gf .bc-unbilled__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+}
+.gf .bc-unbilled__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+.gf .bc-unbilled__row + .bc-unbilled__row {
+  border-top: 1px solid var(--bd);
+}
+.gf .bc-unbilled__test {
+  display: flex;
+  flex: 1 1 140px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.gf .bc-unbilled__name {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.gf .bc-unbilled__detail {
+  flex: 1 0 100%;
+  font-size: 12px;
+  color: var(--ink3);
+}
+.gf .bc-unbilled .ar-reason {
+  flex: 1 0 100%;
+}
+.gf .bc-unbilled__head > .st-btn-red,
+.gf .bc-unbilled__row > .st-btn-red {
+  background: var(--white);
+  border-color: var(--bd2);
+}
+.gf .bc-unbilled__head > .st-btn-red:hover:not(:disabled),
+.gf .bc-unbilled__row > .st-btn-red:hover:not(:disabled) {
+  background: var(--red-l);
+  border-color: var(--red);
+  opacity: 1;
+}
+.gf .bc-unbilled .st-btn:focus-visible {
+  outline: 2px solid var(--tl);
+  outline-offset: 2px;
+}

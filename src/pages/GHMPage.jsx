@@ -2447,7 +2447,19 @@ function PatientContact({ row }) {
   );
 }
 
-function LastVisitCell({ lv }) {
+const seenByOtherDoctor = (lv, row) => {
+  const doctorKey = (name) =>
+    String(name || "")
+      .toLowerCase()
+      .replace(/^\s*dr\.?\s+/, "")
+      .replace(/[^a-z]/g, "");
+  const booked = doctorKey(row?.doctor_name);
+  const seen = doctorKey(lv?.doctor);
+  const bookedFor = String(row?.appointment_date || "").slice(0, 10);
+  return !!booked && !!seen && booked !== seen && bookedFor > lv.date && bookedFor >= todayStr();
+};
+
+function LastVisitCell({ lv, row }) {
   if (!lv?.date && !lv?.testsDate) return <span className="muted">No visit on record</span>;
   const age = daysAgo(lv.date);
   return (
@@ -2465,6 +2477,15 @@ function LastVisitCell({ lv }) {
             </>
           ) : (
             <span className="lastmo-date">Doctor not recorded</span>
+          )}
+          {lv.nextDate && (
+            <span className="lastmo-date">Next visit given: {prettyDate(lv.nextDate)}</span>
+          )}
+          {seenByOtherDoctor(lv, row) && (
+            <span className="lastmo-date">
+              Seen by {doctorLabel(lv.doctor)} on {prettyDate(lv.date)}, this booking is with{" "}
+              {doctorLabel(row.doctor_name)}
+            </span>
           )}
         </>
       ) : (
@@ -4534,7 +4555,7 @@ export default function GHMPage() {
                             </td>
 
                             <td>
-                              <LastVisitCell lv={lastVisit[row.patient_id]} />
+                              <LastVisitCell lv={lastVisit[row.patient_id]} row={row} />
                             </td>
 
                             {/* Came? */}

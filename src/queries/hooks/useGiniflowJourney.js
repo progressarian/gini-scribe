@@ -30,6 +30,19 @@ export function useJourneyPlan(visitTypeId) {
   });
 }
 
+export function useHistoryTests(patientId, visitId, enabled = true) {
+  return useQuery({
+    queryKey: ["giniflow", "journey", "plan", "history-tests", patientId, visitId ?? "none"],
+    queryFn: async () =>
+      (
+        await api.get("/api/giniflow/stations/reception/history-tests", {
+          params: { patientId, ...(visitId ? { visitId } : {}) },
+        })
+      ).data.keys,
+    enabled: enabled && !!patientId,
+  });
+}
+
 // A patient's own journey. The server seeds one on first read for anyone the
 // HealthRay sync checked in, so this never comes back empty for a real visit.
 export function useJourney(visitId) {

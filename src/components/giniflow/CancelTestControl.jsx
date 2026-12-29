@@ -58,6 +58,7 @@ export default function CancelTestControl({
   sampleTaken = false,
   patient = null,
   anyStage = null,
+  compact = false,
 }) {
   const [form, setForm] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -80,11 +81,12 @@ export default function CancelTestControl({
         type="button"
         className={`st-btn st-btn-red${full ? " btn-full" : ""}`}
         disabled={busy}
+        aria-label={compact ? `Cancel ${what}` : undefined}
         onClick={() =>
           setForm({ reason: "", note: "", refund: "", cases: cases.map((c) => c.caseNo) })
         }
       >
-        ✕ {label ?? `Cancel ${what}`}
+        ✕ {compact ? "Cancel" : (label ?? `Cancel ${what}`)}
       </button>
     );
   }

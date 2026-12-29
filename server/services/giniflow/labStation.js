@@ -98,6 +98,7 @@ import {
   BENCH_CANCELLABLE_ORDER_STATUSES,
   orderCancelStage,
 } from "../../../shared/testCancelStages.js";
+import { lockVisitOfOrder } from "./visitGate.js";
 
 const COLUMN_NAME = Object.fromEntries(BOARD_COLUMNS.map((c) => [c.key, c.name]));
 
@@ -1116,6 +1117,7 @@ export async function cancelDrawing(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT sample_status, visit_id, kind FROM giniflow_lab_orders WHERE id = $1 FOR UPDATE`,
       [orderId],
@@ -1192,6 +1194,7 @@ export async function advanceSample(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT o.sample_status, o.payment_status, o.visit_id, o.kind, o.is_outsourced,
               ${ORDER_HOME_COLLECTED_SQL("o")} AS home_collected
@@ -1574,6 +1577,7 @@ export async function removeOrderReport(
   let result;
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT o.kind, o.is_outsourced, o.sample_status, o.report_file_url, o.visit_id,
               EXISTS (SELECT 1 FROM lab_results lr WHERE lr.lab_order_id = o.id) AS has_typed
@@ -1716,6 +1720,7 @@ async function heldFor(client, target, strict) {
 }
 
 async function markOrderAtHome(client, orderId, { meta, actorId, strict }) {
+  await lockVisitOfOrder(client, orderId);
   const { rows } = await client.query(
     `SELECT sample_status, kind FROM giniflow_lab_orders WHERE id = $1 FOR UPDATE`,
     [orderId],

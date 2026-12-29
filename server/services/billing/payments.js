@@ -34,6 +34,7 @@ import { TEST_MATCHES_SQL } from "./testMatch.js";
 import { HELD_AT_RECEPTION, RECEPTION_MONEY_SQL } from "./orderLinks.js";
 import { orderBilledLabTests } from "./billedLabOrders.js";
 import { orderBilledMachineTests } from "./billedMachineOrders.js";
+import { lockVisitOfBill, lockVisitsOfBills } from "../giniflow/visitGate.js";
 import {
   auditFields,
   cleanDate,
@@ -469,6 +470,7 @@ export async function settleTestOrders(client, bill, ctx) {
 }
 
 export async function settlePaidBill(client, billId, ctx) {
+  await lockVisitOfBill(client, billId);
   const bill = await lockRow(client, SPEC, billId);
   if (!(await moneyOn(client, bill.id)).cleared) return;
   await settleTestOrders(client, bill, ctx);
@@ -685,6 +687,7 @@ export async function applyDepositIn(client, billId, amount, ctx) {
 async function collectOnBill(billId, version, plan, ctx, db) {
   const id = cleanUuid(billId, "bill");
   return inTransaction(async (client) => {
+    await lockVisitOfBill(client, id);
     const bill = await lockRow(client, SPEC, id);
     if (bill.bill_type !== "invoice") {
       throw httpError(409, "Money is taken on a bill, never on a credit note");
@@ -1025,6 +1028,7 @@ export async function payOut(creditNoteId, input, ctx, db = pool) {
       [id],
     );
     creditNoteRow(rows[0]);
+    await lockVisitsOfBills(client, [rows[0].original_bill_id, id]);
     await client.query(`SELECT id FROM bills WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`, [
       [rows[0].original_bill_id, id],
     ]);

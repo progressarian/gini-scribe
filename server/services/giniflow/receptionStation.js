@@ -76,6 +76,7 @@ import {
   VISIT_HOME_SAMPLE_SQL,
   homeSampleOf,
 } from "./homeCollection.js";
+import { lockVisitOfOrder } from "./visitGate.js";
 
 // Reception: the payment desk between the MO ordering tests and the lab
 // collecting a sample.
@@ -534,6 +535,7 @@ export async function clearPayment(
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    await lockVisitOfOrder(client, orderId);
     const { rows } = await client.query(
       `SELECT o.payment_status, o.sample_status, o.amount_total, o.amount_paid,
               o.amount_claimed, o.claim_state, o.version, o.kind,

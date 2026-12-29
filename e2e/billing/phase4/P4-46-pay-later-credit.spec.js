@@ -359,6 +359,7 @@ test.describe.serial("P4-46 pay later as patient credit", () => {
     const { bill: draft } = await draftWith(ids, "Draft", [{ item: ids.brace }]);
     const inDue = async (show) =>
       (await dues.duesToday(db, { show })).rows.some((row) => row.bill_id === draft.id);
+    await query(`UPDATE bills SET saved_at = NULL WHERE id = $1`, [draft.id]);
     expect(await inDue("due")).toBe(false);
     const saved = await bills.saveDraft(draft.id, desk, db);
     const payable = saved.totals.payable;

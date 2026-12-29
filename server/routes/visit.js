@@ -45,7 +45,7 @@ import { markMedicationVisitStatus } from "../services/medication/visitStatus.js
 import { backfillCommonSideEffectsForMed } from "../services/medication/commonSideEffectsAI.js";
 import { enrichMedWithDays } from "../services/medication/daysOfWeek.js";
 import { blockWriteGuard } from "../middleware/blockWriteGuard.js";
-import { recordIdGuard } from "../middleware/recordIdGuard.js";
+import { recordIdGuard, recordIdOrNull } from "../middleware/recordIdGuard.js";
 import { datedFollowUp } from "../../shared/followUp.js";
 import { cleanClockTimes } from "../../shared/giniflowMedTiming.js";
 import { DAY_FIRST_RULE, withDayFirstDates } from "../../shared/reportDate.js";
@@ -73,6 +73,8 @@ const router = Router();
 // No write against a blocked patient succeeds (admin `force` excepted).
 // See docs/PATIENT_BLOCKLIST_PLAN.md §3.9
 router.param("patientId", recordIdGuard);
+router.param("id", recordIdGuard);
+router.param("logId", recordIdGuard);
 router.param("patientId", blockWriteGuard);
 
 // Invalidate cached pre/post-visit summaries on any successful mutation under
@@ -107,7 +109,8 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
   // Optional ?appointment_id=<id> tells us exactly which OPD appointment
   // row this visit page is for, so the status pill matches the OPD list
   // 1:1 even when a patient has multiple appointments on the same day.
-  const apptIdParam = Number(req.query.appointment_id) || Number(req.query.appt) || null;
+  const apptIdParam =
+    recordIdOrNull(req.query.appointment_id) ?? recordIdOrNull(req.query.appt) ?? null;
 
   // Pull the patient's fresh Track logs from Genie before we SELECT. The
   // throttled variant coalesces concurrent requests and skips entirely if
@@ -636,11 +639,12 @@ router.get("/visit/:patientId", privateChart("patientId"), async (req, res) => {
     let apptDoctorNote = null;
     let opdCompliance = null;
     let apptDoctorName = null;
-    if (req.query.appointment_id) {
+    const noteApptId = recordIdOrNull(req.query.appointment_id);
+    if (noteApptId) {
       const opdR = await pool.query(
         `SELECT opd_vitals->>'doctor_note' AS doctor_note, compliance, doctor_name
          FROM appointments WHERE id=$1`,
-        [Number(req.query.appointment_id)],
+        [noteApptId],
       );
       apptDoctorNote = opdR.rows[0]?.doctor_note || null;
       opdCompliance = opdR.rows[0]?.compliance || null;

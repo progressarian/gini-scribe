@@ -6,6 +6,7 @@ import { writeAudit } from "./audit.js";
 import { creditNoteNumber } from "./creditNoteNumber.js";
 import { indiaToday } from "./categoryResolver.js";
 import { auditFields, lockRow, readNumber } from "./common.js";
+import { lockVisitOfBill } from "../giniflow/visitGate.js";
 import { ISSUED_GST_COLUMNS, issuedGstReady } from "./issuedGst.js";
 import {
   moneyOn,
@@ -212,6 +213,7 @@ async function loadCredit(db, billId, { lock }) {
   const id = cleanUuid(billId, "bill");
   let bill;
   if (lock) {
+    await lockVisitOfBill(db, id);
     bill = await lockRow(db, SPEC, id);
   } else {
     const { rows } = await db.query(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = $1`, [id]);

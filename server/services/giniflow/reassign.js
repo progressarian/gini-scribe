@@ -22,7 +22,7 @@ const VISIT_SQL = `
     LEFT JOIN appointments a ON a.id = v.appointment_id
     LEFT JOIN doctors cur ON cur.id = v.assigned_doctor_id
    WHERE v.id = $1
-   FOR UPDATE OF v`;
+   FOR NO KEY UPDATE OF v`;
 
 async function consultantFor(client, doctorId) {
   const { rows } = await client.query(

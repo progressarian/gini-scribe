@@ -2,8 +2,11 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { privateOutcomes } from "../services/giniflow/consultPrivacy.js";
 import { handleError } from "../utils/errorHandler.js";
+import { recordIdGuard } from "../middleware/recordIdGuard.js";
 
 const router = Router();
+
+router.param("id", recordIdGuard);
 
 router.get("/patients/:id/outcomes", privateOutcomes("id"), async (req, res) => {
   try {
