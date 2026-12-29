@@ -427,7 +427,7 @@ export default function ConsultantFeesPage() {
         <div className="flow-card fset__cardsub">Could not load the consultant fees.</div>
       ) : isLoading || !grid ? (
         <div className="flow-card">
-          <LoadingRows label="Loading the consultant fees…" type="table" rows={8} />
+          <LoadingRows page label="Loading the consultant fees…" type="table" rows={8} />
         </div>
       ) : (
         <div className="flow-card cf-fees">

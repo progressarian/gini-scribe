@@ -32,6 +32,8 @@ export const DEPOSIT_MODE = "deposit";
 export const PREPAID_MODE = "prepaid";
 export const PREPAID_LABEL = "Paid earlier / online";
 export const UPI_MODE = "upi";
+export const PAYBACK_NOW_MODES = ["cash", UPI_MODE];
+export const PAYBACK_MODES = [AS_PAID, ...PAYBACK_NOW_MODES, DEPOSIT_MODE];
 export const NEFT_MODE = "neft";
 export const NEFT_LABEL = "NEFT / Cheque";
 export const COLLECTIONS_PAGE_SIZE = 50;
@@ -43,9 +45,15 @@ export const COLLECTION_KINDS = [
   "due",
   "pay_later",
   "refund",
+  "deposit",
   "pharmacy",
   "voided",
 ];
+export const DEPOSITS_LABEL = "Deposits";
+export const DEPOSITS_HINT =
+  "Hospital deposits only. Deposits taken are already in net collected. Bills paid from a deposit are not new money. Refunds kept as deposit stay with the hospital, so they are not taken off net.";
+export const FROM_DEPOSIT_HINT =
+  "Hospital and pharmacy bills paid from a deposit. This is not new money, so it is not in net.";
 export const PAY_LATER_CREDIT_LABEL = "Pay later credit";
 export const PAY_LATER_RECEIVED_LABEL = "Pay later received";
 export const PAY_LATER_CREDIT_HINT =

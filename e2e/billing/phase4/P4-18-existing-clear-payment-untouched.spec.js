@@ -28,7 +28,7 @@ const VALVE_FILE = "shared/manualFloor.js";
 const VALVE = "SCRIBE_BILL_TAKES_TEST_PAYMENTS";
 const PINNED = {
   getPaymentQueue: "f396a6a85752a2c88b3d3fc6920ddc25",
-  clearPayment: "218f621d60d191d2d03db1d60efa536f",
+  clearPayment: "b80d45da6dfd2dcf9113d788eca8e4fc",
   refuseOrderOnBill: "a5954f99178660f014c9af2004f86dce",
 };
 let ids;

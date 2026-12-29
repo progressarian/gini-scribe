@@ -5,8 +5,14 @@ import {
   usePreviewFinalDiscount,
   useRereadBill,
 } from "../../../queries/hooks/useBilling";
+import { UPI_MODE } from "../../../../shared/billingVocab.js";
 import { errorOf, fromPaise } from "../format";
-import ManualDiscountFields, { discountDraft, discountProblem } from "./ManualDiscountFields";
+import ManualDiscountFields, {
+  discountDraft,
+  discountProblem,
+  discountTargetBody,
+  packageTarget,
+} from "./ManualDiscountFields";
 import { CounterSelectField } from "./CounterSelect";
 
 const WHOLE_BILL = "";
@@ -18,20 +24,74 @@ const PAYBACK = [
     hint: "Handed back at the counter now",
   },
   {
+    value: "upi",
+    label: "Refund by UPI now",
+    hint: "Send it to the patient's UPI first, then record it here",
+  },
+  {
     value: "deposit",
     label: "Keep in the patient's deposit",
-    hint: "Used on their next bill, or paid back later",
+    hint: "Credit for their next bill, or paid back later",
   },
   { value: "as_paid", label: "Pay back the way they paid", hint: "Paid out later from Refunds" },
 ];
 
 const DONE_TEXT = {
   cash: (made) => ` — ${fromPaise(made.paid_in_cash)} refunded in cash.`,
+  upi: (made) => ` — ${fromPaise(made.paid_now)} refunded by UPI.`,
   deposit: (made) => ` — ${fromPaise(made.kept_as_deposit)} kept in the patient's deposit.`,
   as_paid: (made) => ` — ${fromPaise(made.pay_back)} to pay back (Pay out under Refunds).`,
 };
 
-export default function FinalBillDiscount({ bill, patient, onBill, prefill = null }) {
+function targetOptions(lines) {
+  const packages = new Map();
+  for (const line of lines) {
+    if (!line.package_item_id) continue;
+    const known = packages.get(line.package_item_id) ?? { name: line.package_name, payable: 0 };
+    packages.set(line.package_item_id, {
+      ...known,
+      payable: known.payable + line.patient_payable,
+    });
+  }
+  return [
+    ...[...packages].map(([id, { name, payable }]) => ({
+      value: packageTarget(id),
+      name,
+      payable,
+    })),
+    ...lines.map((line) => ({
+      value: line.id,
+      name: line.bill_name,
+      payable: line.patient_payable,
+    })),
+  ].filter((option) => option.payable > 0);
+}
+
+const discountBody = (bill, { target, value, items }) => ({
+  billId: bill.id,
+  visitId: bill.visit_id,
+  ...(items ? { items: items.map(itemBody) } : oneBody({ target, value })),
+});
+
+const itemBody = ({ target, kind, value }) => {
+  const { line_id, package_item_id } = discountTargetBody(target);
+  return { kind, value, ...(package_item_id ? { package_item_id } : { line_id }) };
+};
+
+const oneBody = ({ target, value }) => ({
+  kind: value.kind,
+  value: value.value.trim(),
+  reason: value.reason.trim(),
+  ...discountTargetBody(target),
+});
+
+export default function FinalBillDiscount({
+  bill,
+  patient,
+  onBill,
+  prefill = null,
+  onPrefillUsed,
+}) {
   const preview = usePreviewFinalDiscount();
   const give = useDiscountFinalBill();
   const reread = useRereadBill();
@@ -39,44 +99,48 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
   const [checked, setChecked] = useState(null);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
-  const [payback, setPayback] = useState("cash");
+  const [payback, setPayback] = useState("");
+  const [reference, setReference] = useState("");
 
-  useEffect(() => {
-    if (!prefill) return;
+  const check = async (asked) => {
     setError(null);
-    setDone(null);
-    setForm({
-      lineId: WHOLE_BILL,
-      value: { kind: prefill.kind, value: prefill.value, reason: prefill.reason ?? "" },
-    });
-  }, [prefill]);
-
-  if (bill.status !== "final" || bill.bill_type !== "invoice" || bill.editing) return null;
-
-  const body = () => ({
-    billId: bill.id,
-    visitId: bill.visit_id,
-    kind: form.value.kind,
-    value: form.value.value.trim(),
-    reason: form.value.reason.trim(),
-    line_id: form.lineId || null,
-    payback,
-  });
-
-  const review = async (event) => {
-    event.preventDefault();
-    setError(null);
+    setPayback("");
+    setReference("");
     try {
-      setChecked(await preview.mutateAsync(body()));
+      setChecked(await preview.mutateAsync(discountBody(bill, asked)));
     } catch (e) {
       setError(errorOf(e, "That discount could not be worked out"));
     }
   };
 
+  useEffect(() => {
+    if (!prefill || prefill.billId !== bill.id) return;
+    onPrefillUsed();
+    setDone(null);
+    const [{ target, kind, value, reason }] = prefill.items;
+    const asked =
+      prefill.items.length > 1
+        ? { items: prefill.items }
+        : { target, value: { kind, value, reason } };
+    setForm(asked);
+    check(asked);
+  }, [prefill, bill.id]);
+
+  if (bill.status !== "final" || bill.bill_type !== "invoice" || bill.editing) return null;
+
+  const review = (event) => {
+    event.preventDefault();
+    check(form);
+  };
+
   const confirm = async () => {
     setError(null);
     try {
-      const made = await give.mutateAsync(body());
+      const made = await give.mutateAsync({
+        ...discountBody(bill, form),
+        ...(payback ? { payback } : {}),
+        ...(payback === UPI_MODE && reference.trim() ? { reference: reference.trim() } : {}),
+      });
       onBill(await reread.mutateAsync({ billId: bill.id }));
       setDone(
         `Credit note ${made.credit_note_no} made for ${fromPaise(made.amount)}` +
@@ -91,8 +155,11 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
     }
   };
 
-  const target = form?.lineId
-    ? bill.lines.find((line) => line.id === form.lineId)?.bill_name
+  const choiceMissing = Boolean(checked?.pay_back > 0 && !payback);
+
+  const targets = targetOptions(bill.lines);
+  const target = form?.target
+    ? targets.find((option) => option.value === form.target)?.name
     : "the whole bill";
 
   return (
@@ -109,7 +176,7 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
           onClick={() => {
             setError(null);
             setDone(null);
-            setForm({ lineId: WHOLE_BILL, value: discountDraft(null) });
+            setForm({ target: WHOLE_BILL, value: discountDraft(null) });
           }}
         >
           + Discount on this final bill
@@ -119,32 +186,43 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
           <p className="bc-hint">
             The bill is final, so this makes a discount credit note. A % sets the total discount as
             a share of the full bill — what was already given is taken off. If the patient has
-            already paid, the difference is paid back to them the way they paid.
+            already paid, you choose how the difference goes back: in cash, by UPI, into their
+            deposit, or the way they paid.
           </p>
-          <CounterSelectField
-            label="Applies to"
-            value={form.lineId}
-            options={[
-              { value: WHOLE_BILL, label: "Whole bill" },
-              ...bill.lines
-                .filter((line) => line.patient_payable > 0)
-                .map((line) => ({
-                  value: line.id,
-                  label: `${line.bill_name} · ${fromPaise(line.patient_payable)}`,
-                })),
-            ]}
-            onChange={(lineId) => setForm({ ...form, lineId })}
-          />
-          <ManualDiscountFields
-            id="bc-final-discount"
-            value={form.value}
-            onChange={(value) => setForm({ ...form, value })}
-          />
+          {form.items ? (
+            <ul className="bc-disclist" aria-label="Discounts to give">
+              {form.items.map((item) => (
+                <li key={item.target}>
+                  <span>{item.by}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <CounterSelectField
+                label="Applies to"
+                value={form.target}
+                options={[
+                  { value: WHOLE_BILL, label: "Whole bill" },
+                  ...targets.map((option) => ({
+                    value: option.value,
+                    label: `${option.name} · ${fromPaise(option.payable)}`,
+                  })),
+                ]}
+                onChange={(next) => setForm({ ...form, target: next })}
+              />
+              <ManualDiscountFields
+                id="bc-final-discount"
+                value={form.value}
+                onChange={(value) => setForm({ ...form, value })}
+              />
+            </>
+          )}
           <div className="bc-head__row">
             <button
               type="submit"
               className="st-btn st-btn-grn"
-              disabled={Boolean(discountProblem(form.value)) || preview.isPending}
+              disabled={Boolean(!form.items && discountProblem(form.value)) || preview.isPending}
             >
               {preview.isPending ? "Checking…" : "Review discount"}
             </button>
@@ -158,10 +236,11 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
 
       <ConfirmModal
         open={Boolean(checked)}
-        title="Give this discount?"
+        title={form?.items ? "Give these discounts?" : "Give this discount?"}
         variant="brand"
         confirmLabel={give.isPending ? "Giving discount…" : "Give discount"}
         busy={give.isPending}
+        confirmDisabled={choiceMissing}
         error={error}
         message={
           checked && (
@@ -180,10 +259,16 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
                 </div>
                 <div>
                   <dt>On</dt>
-                  <dd>{target}</dd>
+                  <dd>{form?.items ? `${form.items.length} items` : target}</dd>
                 </div>
               </dl>
               <dl className="bc-cc__money" aria-label="Discount worked out">
+                {form?.items?.map((item, index) => (
+                  <div key={item.target}>
+                    <dt>{item.by}</dt>
+                    <dd>{fromPaise(checked.items[index].amount)}</dd>
+                  </div>
+                ))}
                 {form?.value?.kind === "percent" && (
                   <>
                     <div>
@@ -233,6 +318,22 @@ export default function FinalBillDiscount({ bill, patient, onBill, prefill = nul
                       </span>
                     </label>
                   ))}
+                  {payback === UPI_MODE && (
+                    <label className="bc-field">
+                      <span className="bc-field__lbl">UPI transaction ID (optional)</span>
+                      <input
+                        className="bc-field__in"
+                        maxLength={60}
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {choiceMissing && (
+                    <p className="bc-hint" role="status">
+                      Choose how the money goes back.
+                    </p>
+                  )}
                 </fieldset>
               )}
               <p className="bc-cc__warn">

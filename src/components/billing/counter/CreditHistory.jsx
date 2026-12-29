@@ -1,0 +1,85 @@
+import { fromPaise } from "../format";
+import { when } from "../importText";
+import { paidBackText } from "./lineText";
+import "./deposits.css";
+
+const CREDIT_TITLE = {
+  discount: "Discount after the bill was final",
+  consultant_change: "Consultant changed",
+  cancel_charge: "Cancelled after collection",
+};
+
+function whatHappened(event) {
+  if (event.kind === "paid") {
+    const balance =
+      event.deposit_balance === null ? "" : ` — balance ${fromPaise(event.deposit_balance)}`;
+    return `${paidBackText(event, fromPaise)}${balance}`;
+  }
+  if (event.kind === "reverted") {
+    return event.paid_back
+      ? `Refund cancelled — ${fromPaise(event.paid_back)} back with the hospital`
+      : "Refund cancelled — no money had been paid back";
+  }
+  return CREDIT_TITLE[event.credit_kind] ?? "Refund";
+}
+
+const changeText = (change) => {
+  if (!change) return "—";
+  return `${change > 0 ? "+" : "−"}${fromPaise(Math.abs(change))}`;
+};
+
+export default function CreditHistory({ history }) {
+  if (!history?.events.length) return null;
+  return (
+    <div className="bc-refund__note">
+      <h4 className="bc-field__lbl">Credit history</h4>
+      <div className="ltablewrap bc-credits">
+        <table className="ltable" aria-label="Credit history">
+          <thead>
+            <tr>
+              <th scope="col">What happened</th>
+              <th scope="col" className="bc-deposits__num">
+                Change
+              </th>
+              <th scope="col" className="bc-deposits__num">
+                Bill after
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Bill total</td>
+              <td className="bc-deposits__num">—</td>
+              <td className="bc-deposits__num">{fromPaise(history.bill_total)}</td>
+            </tr>
+            {history.events.map((event, index) => (
+              <tr key={`${event.credit_note_no}-${event.kind}-${index}`}>
+                <td>
+                  {whatHappened(event)}
+                  <div className="bc-hint">
+                    {[when(event.at), event.by].filter(Boolean).join(" · ")}
+                  </div>
+                  <div className="bc-hint">
+                    {[event.credit_note_no, event.items?.join(", "), event.reason]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                </td>
+                <td className="bc-deposits__num">{changeText(event.change)}</td>
+                <td className="bc-deposits__num">{fromPaise(event.net)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>
+                Bill after credits
+              </th>
+              <td className="bc-deposits__num">{fromPaise(history.net)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}

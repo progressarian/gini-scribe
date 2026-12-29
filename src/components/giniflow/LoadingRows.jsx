@@ -1,9 +1,16 @@
 import Shimmer from "../Shimmer";
 import "./LoadingRows.css";
 
-export default function LoadingRows({ label, type = "list", rows = 4, className = "" }) {
+export default function LoadingRows({
+  label,
+  type = "list",
+  rows = 4,
+  page = false,
+  className = "",
+}) {
+  const classes = ["ld-rows", page && "ld-page", className].filter(Boolean).join(" ");
   return (
-    <div className={`ld-rows ${className}`.trim()} role="status" aria-busy="true">
+    <div className={classes} role="status" aria-busy="true">
       <span className="ld-label">{label}</span>
       <div aria-hidden="true">
         <Shimmer type={type} count={rows} />

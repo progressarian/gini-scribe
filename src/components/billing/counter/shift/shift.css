@@ -179,6 +179,23 @@
   color: #fff;
 }
 
+.gf .shc-tiles--more {
+  margin-top: 12px;
+}
+.gf .shc-tiles--more .shc-tile {
+  padding: 10px 14px;
+}
+.gf .shc-tiles--more .shc-tile dt {
+  margin-bottom: 4px;
+}
+.gf .shc-tiles--more .shc-tile__value {
+  font-size: 17px;
+}
+.gf .shc-tile--empty .shc-tile__value {
+  font-weight: 600;
+  color: var(--ink3);
+}
+
 .gf .shc-count {
   display: inline-block;
   min-width: 22px;
@@ -226,6 +243,25 @@
 .gf .shc a:hover,
 .gf .shc .bc-linkbtn:hover {
   text-decoration: underline;
+}
+.gf .shc-bills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.gf .shc-bills > * {
+  white-space: nowrap;
+}
+.gf .shc-patients .shc-toggle {
+  min-width: 150px;
+}
+.gf .shc a.shc-billlink {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gf .shc a.shc-billlink:hover {
+  text-decoration-thickness: 2px;
 }
 .gf .shc-toggle {
   display: flex;

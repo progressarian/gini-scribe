@@ -390,7 +390,7 @@ export default function TestCatalogPage() {
         </div>
 
         {isLoading ? (
-          <LoadingRows label="Loading the catalogue…" type="table" rows={10} />
+          <LoadingRows page label="Loading the catalogue…" type="table" rows={10} />
         ) : isError ? (
           <div className="tcat__empty" role="alert">
             Unable to load the test catalogue.{" "}

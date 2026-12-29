@@ -140,7 +140,6 @@ body:has(.gf.mreg) > [role="dialog"] {
 }
 .gf.mreg form.bc-member {
   width: 100%;
-  max-width: 880px;
   margin-inline: auto;
 }
 @media (min-width: 1100px) {

@@ -181,7 +181,7 @@ test.describe.serial("E6 change the category on a final bill", () => {
   test("7. reception corrects the category from the patient header", async ({ page }) => {
     await loginAs(page, "reception");
     await gotoReady(page, `/giniflow/station/billing?visit=${ids.screen.visit}`, () =>
-      page.getByRole("region", { name: "Bill actions" }),
+      page.getByRole("button", { name: `Open bill ${screen.bill_no}` }),
     );
     await page.getByRole("button", { name: `Open bill ${screen.bill_no}` }).click();
     const header = page.getByRole("region", { name: "Patient", exact: true });

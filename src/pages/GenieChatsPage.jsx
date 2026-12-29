@@ -22,7 +22,7 @@ import "../components/billing/reportView/listTable.css";
 const patientsText = (count) => (count === 1 ? "1 patient" : `${count} patients`);
 
 function PatientList({ chats, rows, total, search, activeId, onOpen, onClear }) {
-  if (chats.isLoading) return <LoadingRows label="Loading the chats" rows={6} />;
+  if (chats.isLoading) return <LoadingRows label="Loading the chats" type="chat" page rows={6} />;
   if (chats.isError && !rows.length) {
     return (
       <LoadFailed title="Unable to load the chats" error={chats.error} onRetry={chats.refetch} />

@@ -42,7 +42,7 @@ export default function FlowConsultantsPage() {
           <div className="flow-card" style={{ marginBottom: 12 }}>
             <div className="flow-sec-title">Consultants — load &amp; hand-over</div>
             {isLoading ? (
-              <LoadingRows label="Loading consultants…" type="table" rows={5} />
+              <LoadingRows label="Loading consultants…" type="table" rows={5} page />
             ) : (
               <ConsultantLoadBoard visits={visits} />
             )}

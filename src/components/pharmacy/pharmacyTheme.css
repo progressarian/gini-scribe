@@ -477,9 +477,6 @@ body:has(.phx) .bill-dialog-layer.fset.bill-ui .flow-btn-primary:hover:not(:disa
     display: none;
   }
 }
-.gf .inner.phx-inner {
-  max-width: 1480px;
-}
 @media (max-width: 640px) {
   .phx .phs-filters .sbox,
   .phx .phs-filters .ph-pills {

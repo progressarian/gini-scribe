@@ -151,8 +151,46 @@ test.describe.serial("SD-04 shift collections", () => {
     expect(row.net).toBe(500000);
     expect(row.from_deposit).toBe(bill.totals.payable);
     expect(row.receipts.filter((receipt) => receipt.voided)).toHaveLength(1);
+    expect(row.deposits_taken).toBe(500000);
+    expect(row.kept_as_deposit).toBe(0);
     const voided = await view({ kind: "voided" });
     expect(voided.patients.rows.map((r) => r.patient_id)).toContain(patient);
+  });
+
+  test("3b. deposits have their own figures, and none of them changes the net", async () => {
+    const start = (await view({}, admin)).total;
+    const { bill } = await finalBill(ids, "ScKept", [{ item: ids.brace }], {
+      pay: (draft) => [{ mode: "cash", amount: draft.totals.payable / 100 }],
+    });
+    const kept = (
+      await refundApproved(bill.id, "whole", {
+        decide: { approved_mode: "deposit", mode_reason: "Keep for the next visit" },
+      })
+    ).credit_note.totals.payable;
+    await deposits.receiveDeposit(bill.patient_id, { mode: "cash", amount: 250 }, desk, db);
+    const row = (await view({ kind: "deposit", q: "ScKept" }, admin)).patients.rows.find(
+      (entry) => entry.patient_id === bill.patient_id,
+    );
+    expect(row).toMatchObject({ deposits_taken: 25000, kept_as_deposit: kept, refunded: 0 });
+    expect(row.net).toBe(bill.totals.payable + 25000);
+    const all = await view({}, admin);
+    const { total } = all;
+    expect(total.deposits_taken - start.deposits_taken).toBe(25000);
+    expect(total.kept_as_deposit - start.kept_as_deposit).toBe(kept);
+    expect(total.deposits_used).toBe(start.deposits_used);
+    expect(total.net - start.net).toBe(bill.totals.payable + 25000);
+    const me = all.by_staff.find((person) => person.id === ME);
+    for (const figure of ["deposits_taken", "deposits_used", "kept_as_deposit"]) {
+      expect(me[figure]).toBe((await view()).total[figure]);
+      expect(all.by_staff.reduce((sum, person) => sum + person[figure], 0)).toBe(all.total[figure]);
+    }
+    const book = await readBook(
+      (await collectionsWorkbook({ from: ids.day, to: ids.day }, admin, db, { today: ids.day }))
+        .buffer,
+    );
+    const lines = sheetRows(book, "Patients").filter((line) => line.Date !== "Total");
+    expect(sumOf(lines, "Deposits taken (in Net)")).toBe(total.deposits_taken);
+    expect(sumOf(lines, "Kept as deposit (not paid out)")).toBe(total.kept_as_deposit);
   });
 
   test("4. pharmacy money taken on the shift counts in the list and in the expected card total", async () => {

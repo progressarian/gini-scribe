@@ -52,6 +52,7 @@ import {
   billingPaidAtReceptionQuerySchema,
   billingPaymentsTakeSchema,
   billingPayAndFinaliseSchema,
+  billingDepositHoldersQuerySchema,
   billingDepositReceiveSchema,
   billingDepositConsentSchema,
   billingDepositIpdSchema,
@@ -127,6 +128,8 @@ import {
 } from "../services/billing/creditLimitRequests.js";
 import { duesToday } from "../services/billing/dues.js";
 import { changeRefundMode } from "../services/billing/refundMode.js";
+import { depositHolders } from "../services/billing/depositHolders.js";
+import { creditHistory } from "../services/billing/creditHistory.js";
 import { listReverted, revertRefund } from "../services/billing/refundRevert.js";
 import { refundBoard } from "../services/billing/refundBoard.js";
 import * as shifts from "../services/billing/cashShifts.js";
@@ -803,6 +806,15 @@ router.get(
 );
 
 router.get(
+  `${BASE}/deposits`,
+  desk,
+  validateQuery(billingDepositHoldersQuerySchema, BILLING_DESK_LABELS),
+  run("Patients with a deposit", 200, (req) =>
+    depositHolders({ q: req.query.q, page: req.query.page }),
+  ),
+);
+
+router.get(
   `${BASE}/patients/:patientId/deposit`,
   desk,
   run("Patient deposit", 200, (req) => getDeposit(req.params.patientId, undefined, ctx(req))),
@@ -904,6 +916,7 @@ router.get(
     }),
     credit_notes: await creditNotes.listCreditNotes(req.params.billId),
     reverted: await listReverted(req.params.billId),
+    history: await creditHistory(req.params.billId),
   })),
 );
 

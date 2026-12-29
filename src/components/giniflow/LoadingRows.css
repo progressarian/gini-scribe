@@ -24,6 +24,15 @@
 .ld-rows .shimmer-list-sub {
   max-width: 420px;
 }
+.app:has(.ld-page) {
+  height: 100vh;
+  overflow: hidden;
+}
+.gf .scroll.scroll--loading,
+.gf .scroll.scroll:has(.ld-page),
+.gf .ar-col.ar-col.ar-col:has(.ld-page) {
+  overflow-y: hidden;
+}
 .ld-count {
   display: inline-flex;
   vertical-align: middle;

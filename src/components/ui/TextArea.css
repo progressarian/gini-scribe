@@ -16,3 +16,13 @@
   padding: 10px 12px;
   line-height: 1.5;
 }
+
+:where(.text-area:hover) {
+  border-color: var(--gini-b);
+}
+
+:where(.text-area:focus) {
+  outline: none;
+  border-color: var(--gini);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gini) 16%, transparent);
+}

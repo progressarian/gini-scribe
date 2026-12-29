@@ -1,13 +1,13 @@
-import { ageSex } from "../audit/auditText";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { IdCard } from "lucide-react";
 import ConfirmModal from "../../ui/ConfirmModal";
-import { useAddMembershipCard, useDepositPatientSearch } from "../../../queries/hooks/useBilling";
+import { useAddMembershipCard } from "../../../queries/hooks/useBilling";
 import { useMembershipPlans } from "../../../queries/hooks/useBillingMaster";
 import { errorOf } from "../format";
 import { fmtDate } from "../../../utils/helpers";
 import { CountField, todayText } from "./MembershipCardEdit";
 import { CounterSelectField } from "./CounterSelect";
+import PatientPicker, { idLine } from "./PatientPicker";
 import CardConfirm from "./CardConfirm";
 import CounterDateInput from "./CounterDateInput";
 import TextArea from "../../ui/TextArea.jsx";
@@ -32,9 +32,6 @@ const emptyForm = () => ({
 
 const countOf = (text) => (/^\d+$/.test(text) ? Number(text) : null);
 
-const idLine = (patient) =>
-  [patient?.file_no, patient?.health_id, patient?.phone].filter(Boolean).join(" · ");
-
 function problemsOf(form, plan) {
   const problems = {};
   if (form.started_on && form.started_on > todayText())
@@ -55,57 +52,6 @@ function blockedReasonOf({ patient, plan, problems, reason }) {
   if (message) return message;
   if (!reason.trim()) return "Enter a reason for adding the card.";
   return null;
-}
-
-function PatientPicker({ id, onPick }) {
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const { data: found, isFetching, isError } = useDepositPatientSearch(debounced);
-  const rows = found ?? [];
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  return (
-    <div className="bc-member__wide">
-      <label className="bc-field" htmlFor={`${id}-patient`}>
-        <span className="bc-field__lbl">
-          Patient <span aria-hidden="true">*</span>
-        </span>
-        <input
-          id={`${id}-patient`}
-          className="bc-field__in"
-          type="search"
-          autoComplete="off"
-          value={search}
-          placeholder="Search by patient name, file no. or phone"
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </label>
-      {debounced.length >= 2 && (
-        <ul className="bc-deposit__people" aria-label="Matching patients" aria-live="polite">
-          {isFetching && !rows.length ? <li className="bc-hint">Searching…</li> : null}
-          {isError ? <li className="bc-err">Patients could not be searched. Try again.</li> : null}
-          {!isFetching && !isError && !rows.length ? (
-            <li className="bc-hint">No patient matches “{debounced}”.</li>
-          ) : null}
-          {rows.map((row) => (
-            <li key={row.id}>
-              <button type="button" className="bc-deposit__person" onClick={() => onPick(row)}>
-                <strong>{row.name}</strong>
-                <span className="bc-hint">
-                  {idLine(row) || "—"}
-                  {ageSex(row) ? ` · ${ageSex(row)}` : ""}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 export default function MembershipCardAdd({ onDone, onCancel }) {

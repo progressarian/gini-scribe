@@ -537,7 +537,7 @@ export default function DoctorConsultPage({ visitId, leaveRef }) {
       <div className="gf lab-room consult-room">
         <div className="cbody">
           <div className="csec">
-            <LoadingRows label="Opening the consult" rows={8} />
+            <LoadingRows page label="Opening the consult" rows={8} />
           </div>
         </div>
       </div>

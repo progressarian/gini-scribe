@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { Ban } from "lucide-react";
 import useDialog from "../useDialog";
 import { useVoidDeposit } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import { when } from "../importText";
 import { takenModeText } from "./lineText";
 import TextArea from "../../ui/TextArea.jsx";
+import "./cardConfirm.css";
+import "./deposits.css";
 
 const REASON_MIN = 5;
 
@@ -35,7 +38,7 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
       <div className="modal-back" onClick={close} role="presentation">
         <form
           ref={ref}
-          className="modal-card"
+          className="modal-card void-deposit"
           role="dialog"
           aria-modal="true"
           aria-labelledby="void-deposit-title"
@@ -45,40 +48,56 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
           <h2 id="void-deposit-title" className="modal-title">
             Void deposit receipt {entry.receipt_no}?
           </h2>
-          <dl className="bc-pay__mini">
-            <div>
-              <dt>Patient</dt>
-              <dd>
-                {patient?.name || "—"}
-                {patient?.file_no ? ` · ${patient.file_no}` : ""}
-              </dd>
+          <div className="card-confirm">
+            <div className="card-confirm__who">
+              <strong>{patient?.name || "—"}</strong>
+              {patient?.file_no && <span>{patient.file_no}</span>}
             </div>
-            <div>
-              <dt>Receipt</dt>
-              <dd>
-                {[entry.receipt_no, takenModeText(entry.mode, entry.upi_app), entry.reference]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </dd>
-            </div>
-            <div>
-              <dt>Taken</dt>
-              <dd>
-                {when(entry.created_at)}
-                {entry.created_by_name ? ` · ${entry.created_by_name}` : ""}
-              </dd>
-            </div>
-            <div className="bc-pay__left">
-              <dt>Amount</dt>
-              <dd>{fromPaise(entry.amount)}</dd>
-            </div>
-          </dl>
-          <p className="modal-body">
-            Use this only when no money was received — the deposit was entered by mistake. Deposit
-            balance {fromPaise(balance)} → {fromPaise(balance - entry.amount)}. This receipt will no
-            longer count in collections. It stays on record as voided and can't be undone. If the
-            patient really paid and wants the money back, use <strong>Pay back</strong> instead.
-          </p>
+            <dl className="card-confirm__rows">
+              <div>
+                <dt>Paid by</dt>
+                <dd>
+                  {[takenModeText(entry.mode, entry.upi_app), entry.reference]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </dd>
+              </div>
+              <div>
+                <dt>Taken</dt>
+                <dd>
+                  {when(entry.created_at)}
+                  {entry.created_by_name ? ` · ${entry.created_by_name}` : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Receipt amount</dt>
+                <dd>
+                  <strong>{fromPaise(entry.amount)}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Deposit balance</dt>
+                <dd>
+                  <strong>
+                    {fromPaise(balance)} → {fromPaise(balance - entry.amount)}
+                  </strong>
+                </dd>
+              </div>
+            </dl>
+            <ul className="void-choice" aria-label="When to void">
+              <li>
+                <strong>No money was received?</strong> Void it here. The receipt was a mistake.
+              </li>
+              <li>
+                <strong>The patient really paid?</strong> Cancel, then use <strong>Pay back</strong>{" "}
+                to return the money.
+              </li>
+            </ul>
+            <p className="card-confirm__warn">
+              This can&apos;t be undone. The receipt stays on record as voided and no longer counts
+              in collections.
+            </p>
+          </div>
           <label className="bc-field">
             <span className="bc-field__lbl">Reason *</span>
             <TextArea
@@ -92,9 +111,13 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
                 setError(null);
               }}
               aria-invalid={reason.length > 0 && reason.trim().length < REASON_MIN}
+              aria-describedby="void-deposit-hint"
               autoFocus
             />
           </label>
+          <p className="card-confirm__note" id="void-deposit-hint">
+            At least {REASON_MIN} letters. It is saved with your name.
+          </p>
           {error && (
             <div className="bc-err" role="alert">
               {error}
@@ -105,6 +128,7 @@ export default function VoidDepositDialog({ entry, patient, balance, onClose, on
               Cancel
             </button>
             <button type="submit" className="st-btn st-btn-red" disabled={!ready}>
+              <Ban size={15} aria-hidden="true" />
               {busy ? "Voiding…" : "Void receipt"}
             </button>
           </div>

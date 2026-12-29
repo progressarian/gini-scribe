@@ -4,7 +4,6 @@
    either one's vocabulary. */
 
 .dimp {
-  max-width: 1200px;
   margin: 0 auto;
   padding: 24px 20px 64px;
   color: #0f172a;
@@ -502,7 +501,6 @@ a.dimp__btn {
    right thumb's side. Nothing here depends on hover. */
 
 .rep {
-  max-width: 560px;
   margin: 0 auto;
   padding: 12px 14px 96px;
   color: #0f172a;
@@ -510,7 +508,6 @@ a.dimp__btn {
 }
 
 .rep--wide {
-  max-width: none;
   padding: 16px 24px 96px;
 }
 @media (max-width: 640px) {
@@ -1979,9 +1976,6 @@ a.rep__btn {
   text-decoration: none;
 }
 
-.dfm {
-  max-width: 880px;
-}
 .dfm__form {
   display: flex;
   flex-direction: column;

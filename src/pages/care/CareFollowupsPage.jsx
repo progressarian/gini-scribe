@@ -446,7 +446,7 @@ export default function CareFollowupsPage() {
               </div>
 
               {list.isLoading ? (
-                <LoadingRows className="dreq-loading" label="Loading follow-ups" rows={5} />
+                <LoadingRows className="dreq-loading" label="Loading follow-ups" page rows={5} />
               ) : list.error ? (
                 <LoadFailed
                   title="Unable to load follow-ups"

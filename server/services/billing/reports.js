@@ -15,6 +15,7 @@ import { KINDS as REQUEST_KINDS } from "./billingRequests.js";
 import { TAKE_MODES } from "./cashShifts.js";
 import { indiaToday } from "./categoryResolver.js";
 import { DUE_BILLS, DUE_DAYS, DUE_MONEY, DUE_OUTSTANDING } from "./dues.js";
+import { allDepositHolders } from "./depositHolders.js";
 import { httpError } from "./transaction.js";
 import {
   cleanFilters,
@@ -1209,21 +1210,8 @@ async function deposits(filters, db) {
       WHERE x.patient_id IN (SELECT patient_id FROM moved)`,
     moved.params,
   );
-  const holders = await db.query(
-    `SELECT a.patient_id, p.name AS patient_name, COALESCE(p.file_no, p.health_id) AS file_no, p.phone,
-            a.balance, COALESCE(r.held, 0) AS held,
-            GREATEST(a.balance - COALESCE(r.held, 0), 0) AS available,
-            a.updated_at AS last_changed
-       FROM deposit_accounts a
-       JOIN patients p ON p.id = a.patient_id
-       LEFT JOIN LATERAL (
-              SELECT SUM(q.amount) AS held FROM billing_requests q
-               WHERE q.kind = 'deposit_refund' AND q.patient_id = a.patient_id
-                 AND q.status IN ('pending', 'approved')) r ON TRUE
-      WHERE a.balance > 0
-      ORDER BY a.balance DESC, lower(p.name)`,
-  );
-  const holderTotal = holders.rows.reduce(
+  const holders = await allDepositHolders(db);
+  const holderTotal = holders.reduce(
     (sum, row) => ({
       balance: sum.balance + Number(row.balance),
       held: sum.held + Number(row.held),
@@ -1247,8 +1235,8 @@ async function deposits(filters, db) {
         col("last_changed", "Last changed", "instant"),
         col("patient_id", "Counter", "patient"),
       ],
-      holders.rows,
-      holders.rows.length ? holderTotal : null,
+      holders,
+      holders.length ? holderTotal : null,
       {
         note: "Today's balances, largest first. The dates and the user filter do not change this list. Open the patient at the billing counter to use, move or pay back their deposit.",
       },

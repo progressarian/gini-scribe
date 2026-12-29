@@ -3,31 +3,35 @@ import { Sparkles } from "lucide-react";
 import {
   useAddCode,
   useRemoveCode,
-  useDiscardBillEdit,
   useSetBillDiscount,
   useSuggestedCodes,
 } from "../../../queries/hooks/useBilling";
 import { codeTyped, errorOf, fromPaise } from "../format";
 import { HOME_COLLECTION_CODE } from "../../../../shared/billingVocab.js";
 
-const TAKEN_ABOVE_BILL = "taken_above_bill";
 import FinalBillDiscount from "./FinalBillDiscount";
+import RefundForDiscount, { overPaidFrom } from "./RefundForDiscount";
 import ManualDiscountFields, {
   discountDraft,
   discountNote,
   discountProblem,
 } from "./ManualDiscountFields";
 
-export default function DiscountCodeBox({ bill, onBill, form, patient }) {
+export default function DiscountCodeBox({
+  bill,
+  onBill,
+  form,
+  patient,
+  refundDiscount,
+  onRefundDiscount,
+}) {
   const addCode = useAddCode();
   const removeCode = useRemoveCode();
   const code = form.value.code;
   const [accepted, setAccepted] = useState(null);
   const [refused, setRefused] = useState(null);
   const setBillDiscount = useSetBillDiscount();
-  const discardEdit = useDiscardBillEdit();
   const [overPaid, setOverPaid] = useState(null);
-  const [prefill, setPrefill] = useState(null);
   const [extra, setExtra] = useState(null);
   const [extraError, setExtraError] = useState(null);
   const [confirmHome, setConfirmHome] = useState(false);
@@ -66,18 +70,12 @@ export default function DiscountCodeBox({ bill, onBill, form, patient }) {
       setAccepted(`${wanted} applied`);
       if (typed) form.drop("code");
     } catch (e) {
-      const data = e?.response?.data;
-      if (bill.editing && data?.code === TAKEN_ABOVE_BILL) {
-        setOverPaid({
-          collected: data.collected,
-          wanted: data.wanted_payable,
-          by: `the code ${wanted}`,
-          discount: {
-            kind: "flat",
-            value: String((data.collected - data.wanted_payable) / 100),
-            reason: `Code ${wanted}`,
-          },
-        });
+      const over = overPaidFrom(e, bill, {
+        by: `the code ${wanted}`,
+        discount: { kind: "flat", reason: `Code ${wanted}` },
+      });
+      if (over) {
+        setOverPaid(over);
         return;
       }
       setRefused(errorOf(e, `The code ${wanted} could not be used on this bill`));
@@ -87,24 +85,6 @@ export default function DiscountCodeBox({ bill, onBill, form, patient }) {
   const apply = (event) => {
     event.preventDefault();
     applyCode(code.trim(), true);
-  };
-
-  const giveAsCreditNote = async () => {
-    setExtraError(null);
-    try {
-      onBill(
-        await discardEdit.mutateAsync({
-          billId: bill.id,
-          visitId: bill.visit_id,
-          version: bill.version,
-        }),
-      );
-      setPrefill({ ...overPaid.discount, at: Date.now() });
-      setOverPaid(null);
-      setExtra(null);
-    } catch (e) {
-      setExtraError(errorOf(e, "The edit could not be closed"));
-    }
   };
 
   const saveExtra = async (cleared) => {
@@ -123,14 +103,14 @@ export default function DiscountCodeBox({ bill, onBill, form, patient }) {
       );
       setExtra(null);
     } catch (e) {
-      const data = e?.response?.data;
-      if (bill.editing && data?.code === TAKEN_ABOVE_BILL && value) {
-        setOverPaid({
-          collected: data.collected,
-          wanted: data.wanted_payable,
+      const over =
+        value &&
+        overPaidFrom(e, bill, {
           by: "this discount",
           discount: { kind: value.kind, value: value.value.trim(), reason: value.reason.trim() },
         });
+      if (over) {
+        setOverPaid(over);
         return;
       }
       setExtraError(errorOf(e, "The bill discount could not be saved"));
@@ -353,39 +333,28 @@ export default function DiscountCodeBox({ bill, onBill, form, patient }) {
           </form>
         )}
         {overPaid && (
-          <div className="bc-unfinal-banner" role="alert">
-            <p>
-              The patient has paid <strong>{fromPaise(overPaid.collected)}</strong>. With{" "}
-              {overPaid.by} the bill comes to <strong>{fromPaise(overPaid.wanted)}</strong>, so{" "}
-              <strong>{fromPaise(overPaid.collected - overPaid.wanted)}</strong> must go back to
-              them. A paid bill gives money back through a discount credit note.
-            </p>
-            <div className="bc-head__row">
-              <button
-                type="button"
-                className="st-btn st-btn-grn"
-                disabled={discardEdit.isPending}
-                onClick={giveAsCreditNote}
-              >
-                {discardEdit.isPending ? "Opening…" : "Give it as a credit note…"}
-              </button>
-              <button type="button" className="st-btn st-btn-g" onClick={() => setOverPaid(null)}>
-                Keep editing
-              </button>
-            </div>
-            <p className="bc-hint">
-              This closes the edit without saving other changes, then opens the discount with your{" "}
-              {overPaid.discount.kind === "percent"
-                ? `${overPaid.discount.value}%`
-                : fromPaise(overPaid.collected - overPaid.wanted)}{" "}
-              filled in. You choose: refund in cash now, or keep it in the patient&apos;s deposit.
-            </p>
-          </div>
+          <RefundForDiscount
+            bill={bill}
+            overPaid={overPaid}
+            onBill={onBill}
+            onRefund={(prefill) => {
+              setOverPaid(null);
+              setExtra(null);
+              onRefundDiscount(prefill);
+            }}
+            onKeep={() => setOverPaid(null)}
+          />
         )}
         {extraError && <div className="bc-err">{extraError}</div>}
       </div>
 
-      <FinalBillDiscount bill={bill} patient={patient} onBill={onBill} prefill={prefill} />
+      <FinalBillDiscount
+        bill={bill}
+        patient={patient}
+        onBill={onBill}
+        prefill={refundDiscount}
+        onPrefillUsed={() => onRefundDiscount(null)}
+      />
 
       {!draft && nothing && <div className="bc-disc__none">No discount applied</div>}
     </section>

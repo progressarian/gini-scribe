@@ -1101,7 +1101,7 @@ export default function MoStationPage() {
           )}
           {isLoading && (
             <div className="lab-stage">
-              <LoadingRows label="Loading patients" rows={6} />
+              <LoadingRows page label="Loading patients" rows={6} />
             </div>
           )}
           {isError && !queue && (

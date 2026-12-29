@@ -23,6 +23,7 @@ const bills = await import("../../../server/services/billing/bills.js");
 const creditNotes = await import("../../../server/services/billing/creditNotes.js");
 const payments = await import("../../../server/services/billing/payments.js");
 const shifts = await import("../../../server/services/billing/cashShifts.js");
+const { creditHistory } = await import("../../../server/services/billing/creditHistory.js");
 const { listReverted, revertRefund } =
   await import("../../../server/services/billing/refundRevert.js");
 
@@ -112,6 +113,13 @@ test.describe.serial("P4B-25 an admin reverts a refund made by mistake", () => {
       { bill_no: note.bill_no, reason, paid_back: note.totals.refunded },
     ]);
     await refused(revert(note), 409, /already reverted/);
+    const story = await creditHistory(bill.id, db);
+    expect(story.events.map(({ kind, change }) => [kind, change ?? 0])).toEqual([
+      ["credited", -note.totals.payable],
+      ["paid", 0],
+      ["reverted", note.totals.payable],
+    ]);
+    expect(story.net).toBe(story.bill_total);
     ids.reverted = { bill, note };
     await openDeskShift(5000);
   });
@@ -182,7 +190,13 @@ test.describe.serial("P4B-25 an admin reverts a refund made by mistake", () => {
     await page.screenshot({ path: test.info().outputPath("revert-dialog.png") });
     await confirm.click();
     await expect(dialog).toHaveCount(0);
-    await expect(refunds(page)).toContainText(`Reverted — credit note ${note.bill_no}`);
+    await expect(refunds(page)).toContainText(`Refund cancelled — credit note ${note.bill_no}`);
+    await expect(refunds(page)).toContainText("paid back by cash");
+    await expect(refunds(page)).toContainText("is on the bill again");
+    await expect(refunds(page)).toContainText("Nothing was added to the patient's deposit");
+    const history = refunds(page).getByRole("table", { name: "Credit history" });
+    await expect(history.locator("tbody tr")).toHaveCount(4);
+    await expect(history.locator("tbody tr").last()).toContainText("Refund cancelled");
     await expect(refunds(page)).toContainText(reason);
     await page.screenshot({ path: test.info().outputPath("reverted.png") });
     expect((await billRow(note.id)).status).toBe("cancelled");

@@ -1,9 +1,11 @@
 import "./Shimmer.css";
 
+const TABLE_CELLS = ["name", "detail", "date", "amount", "status"];
+
 /**
  * Shimmer skeleton loading component
  *
- * @param {"lines"|"list"|"stats"|"cards"|"table"} type
+ * @param {"lines"|"list"|"chat"|"thread"|"stats"|"cards"|"table"|"page"} type
  * @param {number} count - number of items to render
  */
 export default function Shimmer({ type = "lines", count = 3 }) {
@@ -23,7 +25,39 @@ export default function Shimmer({ type = "lines", count = 3 }) {
     );
   }
 
+  if (type === "page") {
+    return (
+      <div className="shimmer-page">
+        <div className="shimmer-page-bar">
+          <div className="shimmer shimmer-page-title" />
+          <div className="shimmer shimmer-page-action" />
+        </div>
+        <Shimmer type="stats" count={4} />
+        <div className="shimmer-page-panel">
+          <Shimmer type="table" count={count} />
+        </div>
+      </div>
+    );
+  }
+
   if (type === "list") {
+    return (
+      <div className="shimmer-list">
+        {items.map((_, i) => (
+          <div key={i} className="shimmer-list-item">
+            <div className="shimmer-list-content">
+              <div className="shimmer shimmer-list-title" />
+              <div className="shimmer shimmer-list-sub" />
+            </div>
+            <div className="shimmer shimmer-list-meta" />
+            <div className="shimmer shimmer-list-action" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (type === "chat") {
     return (
       <div className="shimmer-list">
         {items.map((_, i) => (
@@ -33,8 +67,17 @@ export default function Shimmer({ type = "lines", count = 3 }) {
               <div className="shimmer shimmer-list-title" />
               <div className="shimmer shimmer-list-sub" />
             </div>
-            <div className="shimmer shimmer-list-badge" />
           </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (type === "thread") {
+    return (
+      <div className="shimmer-thread">
+        {items.map((_, i) => (
+          <div key={i} className="shimmer shimmer-bubble" />
         ))}
       </div>
     );
@@ -62,9 +105,9 @@ export default function Shimmer({ type = "lines", count = 3 }) {
       <div className="shimmer-table">
         {items.map((_, i) => (
           <div key={i} className="shimmer-table-row">
-            <div className="shimmer shimmer-table-cell" />
-            <div className="shimmer shimmer-table-cell" />
-            <div className="shimmer shimmer-table-cell" />
+            {TABLE_CELLS.map((cell) => (
+              <div key={cell} className="shimmer shimmer-table-cell" />
+            ))}
           </div>
         ))}
       </div>

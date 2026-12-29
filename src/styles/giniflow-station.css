@@ -899,11 +899,7 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  max-width: 1480px;
   margin: 0 auto;
-}
-.gf .inner.inner--full {
-  max-width: none;
 }
 @media (min-width: 1001px) {
   .gf .scroll.scroll--fill {
@@ -3841,26 +3837,10 @@ body.is-sorting-rows * {
   top: 0;
 }
 
-/* ── Reading width ──────────────────────────────────────────────────────────
-   `.app:has(.gf)` zeroes the app's gutter for every Gini Flow screen, which is
-   right for the board (a wall display) and for the vitals station (a two-pane
-   desk) — both want full bleed. The consultant's screens are documents: a
-   consult stretched across a 2560px monitor puts a form row and a line of
-   clinical text end to end, which is unreadable.
-
-   So the shell stays full-bleed — the top rail still spans the window and the
-   scroll container is still the full width, which keeps the scrollbar on the
-   window edge where it belongs — and only the CONTENT is constrained. */
 .gf .chead,
 .gf .cnav,
 .gf .cbody {
   width: 100%;
-  /* Same 1480px the station panes use. One number across the whole module:
-     these are cards, rows and tables rather than prose, so the narrower reading
-     column a paragraph would want does not apply. */
-  max-width: 1480px;
-  margin-left: auto;
-  margin-right: auto;
 }
 .gf .fin-gap {
   display: block;
@@ -8489,7 +8469,6 @@ body.is-sorting-rows * {
 .gf.gf--ph .inner {
   padding: 16px 0 0;
   gap: 16px;
-  max-width: none;
 }
 
 .gf .op-filters {

@@ -97,7 +97,7 @@ function Approvals() {
         />
       ) : !requests.data ? (
         <div className="lab-stage">
-          <LoadingRows label="Loading the requests" rows={6} />
+          <LoadingRows page label="Loading the requests" rows={6} />
         </div>
       ) : (
         <LabSection

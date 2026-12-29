@@ -75,11 +75,57 @@
   height: 10px;
   width: 80%;
 }
-.shimmer-list-badge {
-  width: 48px;
-  height: 20px;
-  border-radius: 10px;
+.shimmer-list-meta {
+  width: 72px;
+  height: 10px;
   flex-shrink: 0;
+}
+.shimmer-list-action {
+  width: 84px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.shimmer-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.shimmer-bubble {
+  width: 46%;
+  height: 40px;
+  border-radius: 12px;
+}
+.shimmer-bubble:nth-child(even) {
+  align-self: flex-end;
+  width: 34%;
+}
+
+.shimmer-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.shimmer-page-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.shimmer-page-title {
+  width: min(260px, 50%);
+  height: 22px;
+}
+.shimmer-page-action {
+  width: 112px;
+  height: 34px;
+  border-radius: 8px;
+}
+.shimmer-page-panel {
+  padding: 6px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
 }
 
 /* ── Stat cards ── */
@@ -155,21 +201,46 @@
   flex-direction: column;
 }
 .shimmer-table-row {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 2fr 3fr 1fr 1fr 72px;
+  align-items: center;
+  gap: 16px;
   padding: 10px 0;
   border-bottom: 1px solid #f1f5f9;
+}
+.shimmer-table-row:last-child {
+  border-bottom: 0;
 }
 .shimmer-table-cell {
   height: 12px;
   border-radius: 4px;
 }
-.shimmer-table-cell:nth-child(1) {
-  width: 25%;
-}
 .shimmer-table-cell:nth-child(2) {
-  flex: 1;
+  width: 80%;
 }
-.shimmer-table-cell:nth-child(3) {
-  width: 15%;
+.shimmer-table-cell:nth-child(5) {
+  height: 14px;
+  border-radius: 10px;
+}
+.shimmer-table-row:nth-child(even) .shimmer-table-cell:nth-child(1) {
+  width: 75%;
+}
+.shimmer-table-row:nth-child(even) .shimmer-table-cell:nth-child(2) {
+  width: 60%;
+}
+@media (max-width: 640px) {
+  .shimmer-table-row {
+    grid-template-columns: 2fr 1fr 64px;
+  }
+  .shimmer-table-cell:nth-child(2),
+  .shimmer-table-cell:nth-child(3) {
+    display: none;
+  }
+  .shimmer-list-meta {
+    display: none;
+  }
+  .shimmer-page .shimmer-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }

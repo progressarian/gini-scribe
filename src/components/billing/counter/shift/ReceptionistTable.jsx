@@ -1,4 +1,5 @@
 import {
+  DEPOSITS_HINT,
   DUE_HINT,
   DUE_LABEL,
   PAY_LATER_CREDIT_HINT,
@@ -23,6 +24,9 @@ export default function ReceptionistTable({ people, total, onPick }) {
       <td className="bc-shift__num">{money(row.pay_later_received)}</td>
       <td className="bc-shift__num">{money(row.pay_later_credit)}</td>
       <td className="bc-shift__num">{money(row.due)}</td>
+      <td className="bc-shift__num">{money(row.deposits_taken)}</td>
+      <td className="bc-shift__num">{money(row.deposits_used)}</td>
+      <td className="bc-shift__num">{money(row.kept_as_deposit)}</td>
     </>
   );
   return (
@@ -66,6 +70,15 @@ export default function ReceptionistTable({ people, total, onPick }) {
               </th>
               <th scope="col" className="bc-shift__num" title={DUE_HINT}>
                 {DUE_LABEL}
+              </th>
+              <th scope="col" className="bc-shift__num" title={DEPOSITS_HINT}>
+                Deposits taken
+              </th>
+              <th scope="col" className="bc-shift__num" title={DEPOSITS_HINT}>
+                Paid from deposit
+              </th>
+              <th scope="col" className="bc-shift__num" title={DEPOSITS_HINT}>
+                Kept as deposit
               </th>
             </tr>
           </thead>

@@ -63,6 +63,10 @@ const COUNTED = `m.voided_at IS NULL AND m.mode <> '${DEPOSIT_MODE}'`;
 const sumWhere = (condition) =>
   `COALESCE(SUM(m.amount) FILTER (WHERE ${COUNTED} AND ${condition}), 0)`;
 
+const DEPOSIT_TAKEN = `m.source = 'hospital' AND m.bill_id IS NULL AND m.direction = 'in'`;
+const DEPOSIT_USED = `m.source = 'hospital' AND m.mode = '${DEPOSIT_MODE}' AND m.direction = 'in'`;
+const KEPT_AS_DEPOSIT = `m.source = 'hospital' AND m.mode = '${DEPOSIT_MODE}' AND m.direction = 'out'`;
+
 const FIGURES = [
   ...TAKE_MODES.map((mode) => [mode, sumWhere(`m.direction = 'in' AND m.mode = '${mode}'`)]),
   ["refunded", sumWhere("m.direction = 'out'")],
@@ -70,6 +74,11 @@ const FIGURES = [
     "from_deposit",
     `COALESCE(SUM(m.amount) FILTER (WHERE m.voided_at IS NULL AND m.direction = 'in'
                                       AND m.mode = '${DEPOSIT_MODE}'), 0)`,
+  ],
+  ["deposits_taken", sumWhere(DEPOSIT_TAKEN)],
+  [
+    "kept_as_deposit",
+    `COALESCE(SUM(m.amount) FILTER (WHERE m.voided_at IS NULL AND ${KEPT_AS_DEPOSIT}), 0)`,
   ],
   ["due", "COALESCE(SUM(m.amount) FILTER (WHERE m.source = 'due'), 0)"],
   ["pay_later_credit", "COALESCE(SUM(m.amount) FILTER (WHERE m.source = 'credit'), 0)"],
@@ -86,6 +95,7 @@ const KIND_SQL = {
   refund: `m.direction = 'out' AND ${COUNTED}`,
   due: "m.source = 'due'",
   pay_later: "m.source = 'credit' OR (m.later AND m.voided_at IS NULL)",
+  deposit: `m.voided_at IS NULL AND ((${DEPOSIT_TAKEN}) OR (${DEPOSIT_USED}) OR (${KEPT_AS_DEPOSIT}))`,
   pharmacy: "m.source = 'pharmacy'",
   voided: "m.voided_at IS NOT NULL",
 };
@@ -96,6 +106,8 @@ const figuresOf = (row, prefix = "") => {
   return { ...figures, net: taken - figures.refunded };
 };
 
+const DEPOSIT_FIGURES = ["deposits_taken", "deposits_used", "kept_as_deposit"];
+
 const blankTotals = () => ({
   taken: Object.fromEntries(TAKE_MODES.map((mode) => [mode, 0])),
   paid_back: Object.fromEntries(TAKE_MODES.map((mode) => [mode, 0])),
@@ -104,6 +116,9 @@ const blankTotals = () => ({
   due: 0,
   pay_later_credit: 0,
   pay_later_received: 0,
+  deposits_taken: 0,
+  deposits_used: 0,
+  kept_as_deposit: 0,
 });
 
 function addMoney(totals, row) {
@@ -144,6 +159,17 @@ async function totalsFor(filters, db) {
       GROUP BY d.received_by, u.name, d.source`,
     params,
   );
+  const moves = await db.query(
+    `WITH money AS (${moneySql(filters.staff)})
+     SELECT m.received_by, u.name,
+            COALESCE(SUM(m.amount) FILTER (WHERE ${DEPOSIT_TAKEN}), 0) AS deposits_taken,
+            COALESCE(SUM(m.amount) FILTER (WHERE ${DEPOSIT_USED}), 0) AS deposits_used,
+            COALESCE(SUM(m.amount) FILTER (WHERE ${KEPT_AS_DEPOSIT}), 0) AS kept_as_deposit
+       FROM money m LEFT JOIN doctors u ON u.id = m.received_by
+      WHERE ${KIND_SQL.deposit}
+      GROUP BY m.received_by, u.name`,
+    params,
+  );
   const total = { ...blankTotals(), payments: 0, refunds: 0, patients: 0 };
   const apps = new Map();
   const people = new Map();
@@ -158,6 +184,12 @@ async function totalsFor(filters, db) {
     const figure = row.source === "due" ? "due" : "pay_later_credit";
     total[figure] += paise(row.amount);
     personOf(row)[figure] += paise(row.amount);
+  }
+  for (const row of moves.rows) {
+    for (const figure of DEPOSIT_FIGURES) {
+      total[figure] += paise(row[figure]);
+      personOf(row)[figure] += paise(row[figure]);
+    }
   }
   for (const row of rows) {
     addMoney(total, row);

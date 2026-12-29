@@ -9,7 +9,7 @@ const KEY_PREFIX = `${LAB_RESULT_ALERT_KIND}:`;
 const TESTS_SHOWN = 4;
 
 const NEW_RESULTS_SQL = `
-  WITH reviewed AS (
+  WITH reviewed AS MATERIALIZED (
     SELECT v.id, v.patient_id, v.visit_date::text AS visit_date, v.appointment_id,
            v.assigned_doctor_id, v.assigned_sd_id,
            p.name, p.file_no,
@@ -27,34 +27,47 @@ const NEW_RESULTS_SQL = `
        AND v.current_status NOT IN ('no_show', 'cancelled')
        AND NOT COALESCE(p.is_blocked, FALSE)
   ),
+  case_results AS MATERIALIZED (
+    SELECT lc.case_date, r.patient_id, r.test_name, r.created_at,
+           COALESCE(r.is_critical, FALSE) AS critical
+      FROM lab_cases lc
+      JOIN lab_results r ON r.lab_case_no = lc.case_no
+     WHERE lc.case_date >= ${IST_TODAY} - ${LAB_RESULT_FOLLOW_UP_DAYS}
+  ),
+  fresh AS (
+    SELECT rv.id, COALESCE(t.test_name, initcap(o.kind) || ' test') AS test_name, FALSE AS critical
+      FROM reviewed rv
+      JOIN giniflow_lab_orders o ON o.visit_id = rv.id
+      LEFT JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
+     WHERE EXISTS (SELECT 1 FROM giniflow_lab_order_events e
+                    WHERE e.lab_order_id = o.id AND e.track = 'sample'
+                      AND e.status IN ('uploaded', 'reported')
+                      AND e.occurred_at > rv.reviewed_at)
+    UNION ALL
+    SELECT rv.id, r.test_name, COALESCE(r.is_critical, FALSE)
+      FROM reviewed rv
+      JOIN giniflow_lab_orders o ON o.visit_id = rv.id
+      JOIN lab_results r ON r.lab_order_id = o.id
+     WHERE r.patient_id = rv.patient_id
+       AND r.created_at > rv.reviewed_at
+    UNION ALL
+    SELECT rv.id, cr.test_name, cr.critical
+      FROM reviewed rv
+      JOIN case_results cr ON cr.patient_id = rv.patient_id
+                          AND cr.case_date = rv.visit_date::date
+     WHERE cr.created_at > rv.reviewed_at
+  ),
   with_results AS MATERIALIZED (
     SELECT rv.*, res.tests, res.critical
       FROM reviewed rv
-      CROSS JOIN LATERAL (
-        SELECT array_agg(DISTINCT x.test_name ORDER BY x.test_name) AS tests,
+      JOIN (
+        SELECT x.id,
+               array_agg(DISTINCT x.test_name ORDER BY x.test_name) AS tests,
                bool_or(x.critical) AS critical
-          FROM (
-            SELECT COALESCE(t.test_name, initcap(o.kind) || ' test') AS test_name, FALSE AS critical
-              FROM giniflow_lab_orders o
-              LEFT JOIN giniflow_lab_order_tests t ON t.lab_order_id = o.id
-             WHERE o.visit_id = rv.id
-               AND EXISTS (SELECT 1 FROM giniflow_lab_order_events e
-                            WHERE e.lab_order_id = o.id AND e.track = 'sample'
-                              AND e.status IN ('uploaded', 'reported')
-                              AND e.occurred_at > rv.reviewed_at)
-            UNION ALL
-            SELECT r.test_name, COALESCE(r.is_critical, FALSE)
-              FROM lab_results r
-             WHERE r.patient_id = rv.patient_id
-               AND r.created_at > rv.reviewed_at
-               AND (r.lab_order_id IN (SELECT o.id FROM giniflow_lab_orders o WHERE o.visit_id = rv.id)
-                    OR EXISTS (SELECT 1 FROM lab_cases lc
-                                WHERE lc.case_no = r.lab_case_no
-                                  AND lc.case_date = rv.visit_date::date))
-          ) x
+          FROM fresh x
          WHERE x.test_name IS NOT NULL
-      ) res
-     WHERE res.tests IS NOT NULL
+         GROUP BY x.id
+      ) res ON res.id = rv.id
   )
   SELECT v.id, v.patient_id, v.visit_date, v.assigned_doctor_id, v.assigned_sd_id,
          v.name, v.file_no, v.finalized_by, v.reviewed_at, v.tests, v.critical

@@ -14,6 +14,7 @@ export default function RequestsShell({
   tools,
   onRefresh,
   refreshing = false,
+  loading = false,
   banner,
   fill = false,
   children,
@@ -43,7 +44,7 @@ export default function RequestsShell({
         }
       />
       {banner}
-      <div className={`scroll${fill ? " scroll--fill" : ""}`}>
+      <div className={`scroll${fill ? " scroll--fill" : ""}${loading ? " scroll--loading" : ""}`}>
         <div className={`inner${fill ? " inner--full" : ""}`}>{children}</div>
       </div>
     </div>

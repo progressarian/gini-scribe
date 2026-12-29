@@ -36,7 +36,10 @@ async function finalBill(visit, items) {
 
 const openVisit = (page, visit) =>
   gotoReady(page, `/giniflow/station/billing?visit=${visit}`, () =>
-    page.getByRole("region", { name: "Bill actions" }),
+    page
+      .getByRole("region", { name: "Bill actions" })
+      .or(page.getByRole("button", { name: /^Open bill/ }))
+      .first(),
   );
 
 const actions = (page) => page.getByRole("region", { name: "Bill actions" });
@@ -229,13 +232,14 @@ test.describe.serial("E3 edit-bill and membership screens", () => {
     const alert = disc.getByRole("alert");
     await expect(alert).toContainText("₹2,070");
     await expect(alert).toContainText("₹1,840");
-    await alert.getByRole("button", { name: "Give it as a credit note…" }).click();
+    await alert.getByRole("button", { name: "Give discount and refund…" }).click();
 
     const finalForm = page.getByRole("group", { name: "Discount on this final bill" });
-    await finalForm.getByRole("button", { name: "Review discount" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Already given")).toBeVisible();
-    await expect(dialog.getByLabel(/Refund in cash now/)).toBeChecked();
+    await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Give discount" })).toBeDisabled();
+    await dialog.getByLabel(/Refund in cash now/).check();
     await dialog.getByRole("button", { name: "Give discount" }).click();
     await expect(finalForm.getByText(/₹230 refunded in cash/)).toBeVisible();
 

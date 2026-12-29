@@ -10,6 +10,7 @@ import { db, draftWith, dropShifts, prepareCategory } from "../phase4b/p4b-refun
 
 if (process.env.DATABASE_URL) assertTestDatabase(process.env.DATABASE_URL);
 const payments = await import("../../../server/services/billing/payments.js");
+const deposits = await import("../../../server/services/billing/deposits.js");
 
 const tag = newTag();
 const URL = "/giniflow/station/reception?tab=shift";
@@ -156,5 +157,56 @@ test.describe.serial("SD-05 collections tab", () => {
     await search(page).fill("no-such-patient-zz");
     await expect(panel(page)).toContainText("No patients match these filters");
     await expect(button).toBeDisabled();
+  });
+
+  test("6. a bill number opens that bill", async ({ page }) => {
+    await loginAs(page, "reception");
+    await gotoReady(page, URL, () => list(page));
+    await patientRow(page)
+      .getByRole("link", { name: /^Open bill/ })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`tab=bill.*bill=${bill.id}`));
+    await expect(page.getByText(bill.lines[0].bill_name).first()).toBeVisible();
+  });
+
+  test("7. a deposit taken and a bill paid from it show in their own columns", async ({ page }) => {
+    const { bill: paid } = await draftWith(ids, "Deposit", [{ item: ids.brace }]);
+    await deposits.receiveDeposit(paid.patient_id, { mode: "cash", amount: 7000 }, desk, db);
+    await payments.takePayments(
+      paid.id,
+      { version: paid.version, payments: [{ mode: "deposit", amount: paid.totals.payable / 100 }] },
+      desk,
+      db,
+    );
+    await loginAs(page, "reception");
+    await gotoReady(page, URL, () => list(page));
+    const heads = await list(page).getByRole("columnheader").allTextContents();
+    const row = list(page)
+      .getByRole("row")
+      .filter({ hasText: `Deposit ${tag}` });
+    const cell = (name) => row.getByRole("cell").nth(heads.indexOf(name));
+    await expect(cell("Deposit taken")).toHaveText("₹7,000");
+    await expect(cell("Paid from deposit")).toHaveText(fromPaise(paid.totals.payable));
+    await expect(cell("Net")).toHaveText("₹7,000");
+    await row.getByRole("button", { name: /Show payments of/ }).click();
+    await expect(panel(page).getByRole("table", { name: /^Receipts of/ })).toContainText(
+      "Paid from deposit (not new money)",
+    );
+    if (process.env.SHOTS) {
+      await page.setViewportSize({ width: 1366, height: 1500 });
+      await panel(page).screenshot({ path: `${process.env.SHOTS}/deposit.png` });
+    }
+  });
+
+  test("8. a bill number stays on one line on a small screen", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await loginAs(page, "reception");
+    await gotoReady(page, URL, () => list(page));
+    const link = patientRow(page).getByRole("link", { name: /^Open bill/ });
+    expect((await link.boundingBox()).height).toBeLessThan(30);
+    if (process.env.SHOTS) {
+      await list(page).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.SHOTS}/phone.png` });
+    }
   });
 });

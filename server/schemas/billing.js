@@ -68,6 +68,7 @@ import {
   HEALTHRAY_MODE,
   PREPAID_MODE,
   PATIENT_PAYS,
+  PAYBACK_MODES,
   REFUND_MODES,
   REMAINDERS,
   UPI_APPS,
@@ -1138,16 +1139,36 @@ export const billingManualDiscountSchema = deskObject(
   objectOnly('Send the discount as an object, like { kind: "percent", value: 10 }'),
 );
 
+const finalDiscountKind = z.enum(["percent", "flat"], { message: "must be percent or flat" });
+
+const finalDiscountItem = z.strictObject({
+  kind: finalDiscountKind,
+  value: numberValue,
+  line_id: optionalUuid.optional(),
+  package_item_id: z.union([id, z.null()]).optional(),
+});
+
 export const billingFinalDiscountSchema = deskObject(
   {
-    kind: z.enum(["percent", "flat"], { message: "must be percent or flat" }),
-    value: numberValue,
+    kind: finalDiscountKind.optional(),
+    value: numberValue.optional(),
+    items: z.array(finalDiscountItem).min(1).max(100).optional(),
     reason: z.union([reason, z.null(), z.literal("")]).optional(),
     line_id: optionalUuid.optional(),
-    payback: z.enum(["as_paid", "cash", "deposit"]).optional(),
+    package_item_id: z.union([id, z.null()]).optional(),
+    payback: z.enum(PAYBACK_MODES).optional(),
+    reference: z.union([z.string().trim().max(PAYMENT_REFERENCE_MAX), z.null()]).optional(),
   },
   objectOnly('Send the discount as an object, like { kind: "percent", value: 10 }'),
-);
+).superRefine((body, issues) => {
+  if (body.items) return;
+  if (body.kind === undefined) {
+    issues.addIssue({ code: "custom", path: ["kind"], message: "must be percent or flat" });
+  }
+  if (body.value === undefined) {
+    issues.addIssue({ code: "custom", path: ["value"], message: "must be a number" });
+  }
+});
 
 export const billingLinePriceSchema = deskObject({
   agreed_rate: numberValue,
@@ -1414,6 +1435,11 @@ export const billingDuesQuerySchema = z.strictObject({
   from: realDateText.optional(),
   to: realDateText.optional(),
   limit: count.optional(),
+});
+
+export const billingDepositHoldersQuerySchema = z.strictObject({
+  q: z.string().trim().max(100, "must be under 100 letters").optional(),
+  page: count.optional(),
 });
 
 export const billingDeskDuesQuerySchema = z.strictObject({

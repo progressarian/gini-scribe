@@ -257,7 +257,7 @@ export default function DoctorStationPage() {
         <section className="squeue lab-queue doc-list" aria-label="Patients">
           {isLoading && !data && (
             <div className="lab-stage">
-              <LoadingRows label="Loading your patients" rows={6} />
+              <LoadingRows page label="Loading your patients" rows={6} />
             </div>
           )}
 

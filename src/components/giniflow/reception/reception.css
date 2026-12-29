@@ -685,7 +685,6 @@ body:has(.gf.rec-room) .flow-btn:focus-visible {
 
 .gf.rec-room .bc-panel--page {
   width: 100%;
-  max-width: 1320px;
   margin: 0 auto;
   gap: 16px;
 }

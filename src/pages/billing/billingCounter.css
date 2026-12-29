@@ -247,6 +247,23 @@
 .gf .bc-unfinal-banner p {
   margin: 0;
 }
+.gf .bc-disclist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf .bc-disclist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gf .bc-disclist li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .gf .bc-group--toggle {
   width: 100%;
   gap: 6px;
@@ -273,8 +290,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: 1320px;
-  margin: 0 auto;
   padding: 12px 14px 20px;
 }
 .gf .bc-card {
@@ -3083,7 +3098,7 @@ body > [role="dialog"][aria-modal="true"] .bc-cc__warn {
 }
 
 .gf .rc-desk__tabs {
-  padding: 8px max(12px, calc((100% - 1480px) / 2 + 12px));
+  padding: 8px 12px;
 }
 .gf .bc-list__head {
   gap: 8px;

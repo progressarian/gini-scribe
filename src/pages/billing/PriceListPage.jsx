@@ -393,7 +393,7 @@ export default function PriceListPage() {
         </div>
       ) : list.isLoading || !data ? (
         <div className="flow-card">
-          <LoadingRows label="Loading the price list…" type="table" rows={10} />
+          <LoadingRows page label="Loading the price list…" type="table" rows={10} />
         </div>
       ) : (
         <div className="flow-card bill-rates bill-pl__main">

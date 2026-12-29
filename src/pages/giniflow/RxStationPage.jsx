@@ -919,7 +919,7 @@ export default function RxStationPage() {
 
           {isLoading && (
             <div className="lab-stage rx-loading">
-              <LoadingRows label="Loading the prescription queue" rows={6} />
+              <LoadingRows page label="Loading the prescription queue" rows={6} />
             </div>
           )}
 

@@ -400,6 +400,20 @@ const PAID_MODES_SQL = `
    GROUP BY 1
    ORDER BY MIN(p.received_at), 1`;
 
+const DEPOSIT_ENTRY_SQL = `
+  SELECT SUM(e.amount) AS moved,
+         (array_agg(e.balance_after ORDER BY e.created_at DESC, e.id DESC))[1] AS balance_after
+    FROM deposit_entries e
+   WHERE e.bill_id = $1 AND e.kind IN ('applied', 'restored')`;
+
+const depositOf = (row) =>
+  row?.balance_after === null || row?.balance_after === undefined
+    ? null
+    : {
+        moved: Math.round(Math.abs(Number(row.moved)) * 100),
+        balance_after: Math.round(Number(row.balance_after) * 100),
+      };
+
 export async function letterhead() {
   const [footer, logo] = await Promise.all([getPrescriptionFooter(), getPrescriptionLogo()]);
   return {
@@ -419,7 +433,7 @@ const issuedOf = (row) =>
 
 export async function billView(billId, db = pool) {
   const bill = await readBill(billId, db);
-  const [settings, patients, categories, taxes, marks, issued, visits, paidModes] =
+  const [settings, patients, categories, taxes, marks, issued, visits, paidModes, depositEntry] =
     await Promise.all([
       getSettings(db),
       db.query(PATIENT_SQL, [bill.patient_id]),
@@ -429,6 +443,7 @@ export async function billView(billId, db = pool) {
       db.query(`SELECT to_jsonb(b) AS row FROM bills b WHERE b.id = $1`, [bill.id]),
       db.query(VISIT_SQL, [bill.id, bill.visit_id, bill.original_bill_id ?? null]),
       db.query(PAID_MODES_SQL, [bill.id]),
+      db.query(DEPOSIT_ENTRY_SQL, [bill.id]),
     ]);
   const byLine = new Map(taxes.rows.map((row) => [row.id, row]));
   const visit = visits.rows[0] ?? {};
@@ -471,6 +486,7 @@ export async function billView(billId, db = pool) {
       mode: row.mode,
       amount: Math.round(Number(row.amount) * 100),
     })),
+    deposit: depositOf(depositEntry.rows[0]),
     membership: membership ?? null,
     hospital: marks.hospital,
     logo: marks.logo,
@@ -710,8 +726,14 @@ function creditTotalsHtml(view, gst) {
   }
   rows.push(
     ["Credit Note Amount (₹)", amountText(bill.totals.payable)],
-    ["Refunded Amount(₹)", amountText(view.refunded ?? 0)],
+    ["Refunded Amount(₹)", amountText((view.refunded ?? 0) - (view.deposit?.moved ?? 0))],
   );
+  if (view.deposit) {
+    rows.push(
+      ["Kept as Deposit (₹)", amountText(view.deposit.moved)],
+      ["Deposit Balance (₹)", amountText(view.deposit.balance_after)],
+    );
+  }
   return totalsTableHtml(rows);
 }
 
@@ -746,6 +768,9 @@ function totalsHtml(view, gst) {
   );
   const paidModes = paidModesHtml(view);
   if (paidModes) rows.push(["Mode of Payment", paidModes]);
+  if (view.deposit) {
+    rows.push(["Deposit Balance Left (₹)", amountText(view.deposit.balance_after)]);
+  }
   if ((view.healthray_paid ?? 0) > 0) {
     rows.push([`${modeText(HEALTHRAY_MODE)} (₹)`, amountText(view.healthray_paid)]);
   }

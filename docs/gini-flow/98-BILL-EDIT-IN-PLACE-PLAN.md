@@ -42,16 +42,19 @@ every printed copy can be traced. The accountant should confirm this is acceptab
 ## A bigger discount on a bill that is already paid
 
 A bill's own total can't drop below what was collected. When an edit's discount would do that,
-the counter explains how much has to go back and offers **Give it as a credit note…**: the edit is
-closed and **Discount on this final bill** opens with the same discount filled in.
+the counter explains how much has to go back and offers **Give discount and refund…**: the edit is
+closed and the discount opens for review with the amount worked out. This works for a discount on one
+line, on a package, on the whole bill, and for a code (`RefundForDiscount.jsx`).
 
 - A % there is the bill's total discount as a share of the full amount: 20% on a ₹3,400 bill that
   already had 10% gives ₹340 more (`creditNotes.js` `wholeBillDiscount`). Asking for a % already
   reached is refused.
-- The money goes back one of three ways, chosen on the confirm screen (`bills.payback_mode`,
-  migration `2027-02-05_credit_note_payback_mode.sql`):
-  - **Refund in cash now** (default): a cash pay-out from the user's open shift, even if the
-    patient paid by UPI or in HealthRay. The original payment is not changed.
+- The money goes back one of four ways, chosen by staff on the confirm screen, with nothing
+  preselected (`bills.payback_mode`, migrations `2027-02-05_credit_note_payback_mode.sql` and
+  `2027-04-12_credit_note_payback_upi.sql`):
+  - **Refund in cash now**: a cash pay-out, even if the patient paid by UPI or in HealthRay. The
+    original payment is not changed.
+  - **Refund by UPI now**: recorded as paid out by UPI, with an optional transaction ID.
   - **Keep in the patient's deposit.**
   - **Pay back the way they paid**, later, from Refunds.
 - Bill summary: Total ₹3,060 · Credited ₹340 · Refunded ₹340 · Net charged ₹2,720.

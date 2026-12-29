@@ -26,9 +26,6 @@ async function openDeposit(page, bill) {
   await gotoReady(page, `${RECEPTION}?tab=bill&visit=${bill.visit_id}&bill=${bill.id}`, () =>
     pad(page),
   );
-  await panel(page)
-    .getByRole("button", { name: /^Deposit/ })
-    .click();
 }
 
 test.describe.serial("D07 counter: void a wrongly taken deposit receipt", () => {
@@ -61,6 +58,9 @@ test.describe.serial("D07 counter: void a wrongly taken deposit receipt", () => 
   }) => {
     await loginAs(page, "reception");
     await openDeposit(page, ids.draft);
+    await panel(page)
+      .getByRole("button", { name: /^History/ })
+      .click();
     await history(page)
       .getByRole("button", { name: `Void deposit receipt ${ids.taken.receipt_no}` })
       .click();
@@ -69,7 +69,9 @@ test.describe.serial("D07 counter: void a wrongly taken deposit receipt", () => 
     await expect(dialog).toContainText("₹1,125");
     await expect(dialog).toContainText("₹1,125 → ₹0");
     await expect(dialog.getByRole("button", { name: "Void receipt" })).toBeDisabled();
+    await dialog.screenshot({ path: test.info().outputPath("void.png") });
     await dialog.getByLabel("Reason *").fill("Entered by mistake, bill settled in cash");
+    await dialog.screenshot({ path: test.info().outputPath("void-ready.png") });
     await dialog.getByRole("button", { name: "Void receipt" }).click();
     await expect(dialog).toBeHidden();
     await expect(panel(page)).toContainText(`Receipt ${ids.taken.receipt_no} voided`);
@@ -91,6 +93,9 @@ test.describe.serial("D07 counter: void a wrongly taken deposit receipt", () => 
     await page.setViewportSize({ width: 375, height: 800 });
     await loginAs(page, "reception");
     await openDeposit(page, ids.draft);
+    await panel(page)
+      .getByRole("button", { name: /^History/ })
+      .click();
     await history(page)
       .getByRole("button", { name: `Void deposit receipt ${again.receipt_no}` })
       .click();

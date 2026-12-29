@@ -31,9 +31,6 @@ async function openDeposit(page, role) {
     `${RECEPTION}?tab=bill&visit=${ids.draft.visit_id}&bill=${ids.draft.id}`,
     () => pad(page),
   );
-  await panel(page)
-    .getByRole("button", { name: /^Deposit/ })
-    .click();
 }
 
 test.describe
@@ -69,6 +66,9 @@ test.describe
     await expect(form).toContainText(`Move ₹500 of`);
     await form.getByRole("button", { name: "Confirm move to IPD" }).click();
     await expect(panel(page)).toContainText(`Moved ₹500 to IPD IP-${tag}`);
+    await panel(page)
+      .getByRole("button", { name: /^History/ })
+      .click();
     await expect(panel(page).getByRole("table", { name: "Deposit history" })).toContainText(
       "Moved to IPD",
     );

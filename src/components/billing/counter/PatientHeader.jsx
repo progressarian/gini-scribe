@@ -277,14 +277,18 @@ export default function PatientHeader({
               {card.consult_left === 1 ? "" : "s"} left
             </span>
           ))}
-        {deposit?.balance > 0 && (
+        {deposit && (
           <button
             type="button"
             className="bc-head__deposit"
             onClick={onDeposit}
-            aria-label={`Deposit ${fromPaise(deposit.balance)} — show the deposit`}
+            aria-label={
+              deposit.balance > 0
+                ? `Deposit ${fromPaise(deposit.balance)} — show the deposit`
+                : "Add deposit"
+            }
           >
-            Deposit {fromPaise(deposit.balance)}
+            {deposit.balance > 0 ? `Deposit ${fromPaise(deposit.balance)}` : "Add deposit"}
           </button>
         )}
         <button

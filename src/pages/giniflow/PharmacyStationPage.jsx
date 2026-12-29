@@ -945,7 +945,7 @@ export default function PharmacyStationPage() {
 
           {isLoading && (
             <div className="lab-stage rx-loading">
-              <LoadingRows label="Loading the pharmacy queue" rows={6} />
+              <LoadingRows page label="Loading the pharmacy queue" rows={6} />
             </div>
           )}
 

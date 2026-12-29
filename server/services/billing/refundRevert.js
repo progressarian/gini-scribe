@@ -24,11 +24,11 @@ const ZEROED = [
 ];
 
 const REVERTED_SQL = `
-  SELECT n.id, n.bill_no, n.cancelled_at, n.cancel_reason, u.name AS reverted_by, a.after
+  SELECT n.id, n.bill_no, n.cancelled_at, n.cancel_reason, u.name AS reverted_by, a.before, a.after
     FROM bills n
     LEFT JOIN doctors u ON u.id = n.cancelled_by
     JOIN LATERAL (
-      SELECT x.after FROM billing_audit x
+      SELECT x.before, x.after FROM billing_audit x
        WHERE x.entity = 'bills' AND x.entity_id = n.id::text AND x.after ? 'refund_reverted'
        ORDER BY x.at DESC, x.id DESC LIMIT 1
     ) a ON TRUE
@@ -280,6 +280,10 @@ export async function listReverted(billId, db = pool) {
     reason: row.cancel_reason,
     reverted_at: row.cancelled_at,
     reverted_by: row.reverted_by ?? null,
+    paid: (row.before?.payments ?? []).map((payment) => ({
+      mode: payment.mode,
+      amount: paise(payment.amount),
+    })),
     ...row.after.refund_reverted,
   }));
 }

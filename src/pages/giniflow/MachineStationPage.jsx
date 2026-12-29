@@ -1092,7 +1092,7 @@ export default function MachineStationPage({ station = "machine", label = "Machi
 
             {isLoading && (
               <div className="lab-stage">
-                <LoadingRows label="Loading the machine queue" rows={6} />
+                <LoadingRows page label="Loading the machine queue" rows={6} />
               </div>
             )}
 

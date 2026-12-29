@@ -112,6 +112,35 @@ const legText = (leg, money) => {
 export const refundLegsText = (legs, money) =>
   (legs || []).map((leg) => legText(leg, money)).join(", ");
 
+const PAID_BACK_TEXT = {
+  [HEALTHRAY_MODE]: "refunded in HealthRay",
+  [DEPOSIT_MODE]: "kept in the patient's deposit",
+  [PREPAID_MODE]: "refunded outside the counter",
+};
+
+export const paidBackText = ({ mode, amount }, money) =>
+  `${money(amount)} ${PAID_BACK_TEXT[mode] ?? `paid back by ${MODE_WORD[mode] ?? mode}`}`;
+
+export const creditOutcomeText = ({ totals, refund }, money) =>
+  [
+    `Bill reduced by ${money(totals.payable)}`,
+    ...refund.paid.map((leg) => paidBackText(leg, money)),
+    refund.due > 0 && `${money(refund.due)} still to pay back`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+export const revertedText = ({ items, credited, paid_back: paidBack, paid }, money) => {
+  const what = items.join(", ");
+  const before = paidBack
+    ? `${what} had been refunded: ${paid.map((leg) => paidBackText(leg, money)).join(", ") || `${money(paidBack)} paid back`}.`
+    : `A refund of ${money(credited)} for ${what} had been approved, but no money was paid back.`;
+  const now = paidBack
+    ? `The ${money(paidBack)} is counted as back with the hospital.`
+    : "Nothing was owed back any more.";
+  return `${before} That refund was then cancelled, so ${what} is on the bill again at ${money(credited)}. ${now} Nothing was added to the patient's deposit.`;
+};
+
 export const CLAIM_BADGE = { pending: "CGHS pending", cleared: "CGHS cleared" };
 
 export const claimBadgeText = (status, clearedOn = null) =>

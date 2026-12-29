@@ -2070,7 +2070,7 @@ export default function LabRoom({ room = null }) {
 
                 {waiting && (
                   <div className="lab-stage">
-                    <LoadingRows label="Loading the lab queue" rows={6} />
+                    <LoadingRows page label="Loading the lab queue" rows={6} />
                   </div>
                 )}
 

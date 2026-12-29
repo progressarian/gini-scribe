@@ -150,7 +150,7 @@ export default function FindPage() {
                 count={searchLoading ? <LoadingCount /> : searchTotal}
               >
                 {searchLoading ? (
-                  <LoadingRows label="Loading patients" rows={8} />
+                  <LoadingRows page label="Loading patients" rows={8} />
                 ) : searchFailed ? (
                   <div role="alert">
                     <LabEmpty

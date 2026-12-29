@@ -36,10 +36,6 @@
   box-sizing: border-box;
 }
 
-.flow-wrap {
-  max-width: 1400px;
-  margin: 0 auto;
-}
 .flow-header {
   flex-wrap: wrap;
   display: flex;

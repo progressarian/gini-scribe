@@ -1,18 +1,7 @@
-import { Link } from "react-router-dom";
 import { money, negativeMoney } from "../../dashboard/dashboardText";
 import { timeOnly } from "../../staff/staffText";
-import { receptionBillHref } from "../billHref";
 import { payOutText, takenModeText } from "../lineText";
-
-function BillName({ bill }) {
-  const name = bill.bill_no ?? "Draft bill";
-  if (bill.source === "pharmacy" || !bill.visit_id) return name;
-  return (
-    <Link to={receptionBillHref({ visit: bill.visit_id, bill: bill.id, date: bill.bill_date })}>
-      {name}
-    </Link>
-  );
-}
+import BillLink from "./BillLink";
 
 function ReceiptMethod({ receipt }) {
   if (receipt.direction === "out") return payOutText(receipt.mode);
@@ -78,7 +67,7 @@ function Bill({ bill }) {
   return (
     <section className="shc-bill" aria-label={`Bill ${bill.bill_no ?? "draft"}`}>
       <h4 className="shc-bill__title">
-        <BillName bill={bill} />
+        <BillLink bill={bill} draftText="Draft bill" />
         {bill.source === "pharmacy" ? <span className="badge b-pu">Pharmacy</span> : null}
         {bill.credit_note ? <span className="badge b-amb">Credit note</span> : null}
         {bill.status === "draft" ? <span className="badge b-amb">Draft</span> : null}

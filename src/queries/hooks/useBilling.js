@@ -252,11 +252,15 @@ export function useSetPackageDiscount() {
   return useVisitMutation(
     async ({ billId, packageItemId, kind, value, reason }) =>
       (
-        await api.post(`${DESK}/bills/${billId}/packages/${packageItemId}/discount`, {
-          kind,
-          value,
-          reason,
-        })
+        await api.post(
+          `${DESK}/bills/${billId}/packages/${packageItemId}/discount`,
+          {
+            kind,
+            value,
+            reason,
+          },
+          SHOWN_ON_THE_BILL,
+        )
       ).data,
   );
 }
@@ -417,24 +421,38 @@ export function useSetLinePrice() {
   );
 }
 
+const SHOWN_ON_THE_BILL = { silentError: true };
+
 export function useSetLineDiscount() {
   return useVisitMutation(
     async ({ billId, lineId, kind, value, reason }) =>
-      (await api.post(`${DESK}/bills/${billId}/lines/${lineId}/discount`, { kind, value, reason }))
-        .data,
+      (
+        await api.post(
+          `${DESK}/bills/${billId}/lines/${lineId}/discount`,
+          { kind, value, reason },
+          SHOWN_ON_THE_BILL,
+        )
+      ).data,
   );
 }
 
 export function useSetBillDiscount() {
   return useVisitMutation(
     async ({ billId, kind, value, reason }) =>
-      (await api.post(`${DESK}/bills/${billId}/discount`, { kind, value, reason })).data,
+      (
+        await api.post(
+          `${DESK}/bills/${billId}/discount`,
+          { kind, value, reason },
+          SHOWN_ON_THE_BILL,
+        )
+      ).data,
   );
 }
 
 export function useAddCode() {
   return useVisitMutation(
-    async ({ billId, code }) => (await api.post(`${DESK}/bills/${billId}/codes`, { code })).data,
+    async ({ billId, code }) =>
+      (await api.post(`${DESK}/bills/${billId}/codes`, { code }, SHOWN_ON_THE_BILL)).data,
   );
 }
 
@@ -550,13 +568,22 @@ export function useDeposit(patientId) {
   });
 }
 
+export function useDepositHolders({ q = "", page = 1 } = {}) {
+  const params = { ...(q ? { q } : {}), ...(page > 1 ? { page } : {}) };
+  return useQuery({
+    queryKey: ["billing", "deposit", "holders", params],
+    queryFn: () => read(`${DESK}/deposits`, params),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useReceiveDeposit() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ patientId, ...body }) =>
       (await api.post(`${DESK}/patients/${patientId}/deposit`, body)).data,
-    onSettled: (_result, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: depositKey(variables?.patientId) });
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["billing", "deposit"] });
       queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() });
     },
   });

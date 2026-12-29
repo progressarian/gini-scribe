@@ -66,7 +66,8 @@ function useLinkedConversation(conversations, onFound) {
 }
 
 function ConversationList({ inbox, rows, search, activeId, senderLabel, onOpen, onClear }) {
-  if (inbox.isLoading) return <LoadingRows label="Loading the messages" rows={6} />;
+  if (inbox.isLoading)
+    return <LoadingRows label="Loading the messages" type="chat" page rows={6} />;
   if (inbox.isError && !inbox.data) {
     return (
       <LoadFailed title="Unable to load the inbox" error={inbox.error} onRetry={inbox.refetch} />

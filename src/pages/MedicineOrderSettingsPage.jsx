@@ -186,7 +186,7 @@ export default function MedicineOrderSettingsPage() {
         <div className="inner">
           {!draft && !isError && (
             <div className="lab-stage">
-              <LoadingRows label="Loading the medicine order" rows={6} />
+              <LoadingRows page label="Loading the medicine order" rows={6} />
             </div>
           )}
           {!draft && isError && (

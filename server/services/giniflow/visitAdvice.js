@@ -56,12 +56,22 @@ export function mergeAdvice(rows, limit = COMMON_LIMIT) {
     .map(({ line, uses }) => ({ line, uses }));
 }
 
-async function commonAdvice(db) {
-  if (commonCache.lines && Date.now() - commonCache.at < COMMON_TTL_MS) return commonCache.lines;
+let commonLoading = null;
+
+async function loadCommonAdvice(db) {
   const { rows } = await db.query(COMMON_SQL, [RAW_LIMIT]).catch(() => ({ rows: null }));
-  if (!rows) return [];
+  if (!rows) return commonCache.lines ?? [];
   commonCache = { at: Date.now(), lines: mergeAdvice(rows) };
   return commonCache.lines;
+}
+
+function commonAdvice(db) {
+  if (commonCache.lines && Date.now() - commonCache.at < COMMON_TTL_MS) return commonCache.lines;
+  if (db !== pool) return loadCommonAdvice(db);
+  commonLoading ??= loadCommonAdvice(db).finally(() => {
+    commonLoading = null;
+  });
+  return commonLoading;
 }
 
 export async function assertVisit(visitId, db) {

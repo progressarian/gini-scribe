@@ -444,7 +444,6 @@
 
 .gf .mroom__tabs {
   width: 100%;
-  max-width: 1480px;
   margin: 0 auto;
   padding: 12px 14px 0;
 }
@@ -491,8 +490,7 @@
   flex-shrink: 0;
   flex-wrap: nowrap;
   gap: 4px;
-  max-width: none;
-  padding: 0 max(14px, calc((100% - 1480px) / 2 + 14px));
+  padding: 0 14px;
   border-bottom: 1px solid var(--bd);
   background: var(--white);
 }

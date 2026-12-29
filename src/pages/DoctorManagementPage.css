@@ -30,11 +30,6 @@
   color: var(--dm-text);
 }
 
-.docmgmt {
-  max-width: 1440px;
-  margin: 0 auto;
-}
-
 .docmgmt-head {
   display: flex;
   align-items: center;

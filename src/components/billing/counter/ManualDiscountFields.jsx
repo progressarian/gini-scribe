@@ -8,6 +8,15 @@ const DISCOUNT_KINDS = [
 
 export const EMPTY_DISCOUNT = { kind: "percent", value: "", reason: "" };
 
+const PACKAGE_TARGET = "package:";
+
+export const packageTarget = (packageItemId) => `${PACKAGE_TARGET}${packageItemId}`;
+
+export const discountTargetBody = (target) =>
+  target.startsWith(PACKAGE_TARGET)
+    ? { package_item_id: Number(target.slice(PACKAGE_TARGET.length)) }
+    : { line_id: target || null };
+
 export const discountDraft = (current) =>
   current
     ? { kind: current.kind, value: String(current.value), reason: current.reason || "" }

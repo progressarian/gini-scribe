@@ -1,8 +1,10 @@
 import { Fragment, useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
+  DEPOSITS_HINT,
   DUE_HINT,
   DUE_LABEL,
+  FROM_DEPOSIT_HINT,
   PAY_LATER_CREDIT_HINT,
   PAY_LATER_CREDIT_LABEL,
   PAY_LATER_RECEIVED_HINT,
@@ -10,15 +12,24 @@ import {
 } from "../../../../../shared/billingVocab.js";
 import Pagination from "../../../ui/Pagination";
 import { count, fullDayLabel, money, negativeMoney } from "../../dashboard/dashboardText";
+import BillLink from "./BillLink";
 import PatientBreakdown from "./PatientBreakdown";
 
 const amount = (value) => (value ? money(value) : "—");
 
-const billNumbers = (row) => {
-  const names = row.bills.map((bill) => bill.bill_no ?? "Draft");
+function BillsCell({ row }) {
   const deposit = row.receipts.some((receipt) => !receipt.bill_id);
-  return [...names, ...(deposit ? ["Deposit"] : [])].join(", ") || "—";
-};
+  if (!row.bills.length && !deposit) return "—";
+  return (
+    <div className="shc-bills">
+      {row.bills.map((bill) => (
+        <BillLink key={bill.id} bill={bill} />
+      ))}
+      {deposit ? <span>Deposit</span> : null}
+      {row.has_pharmacy ? <span className="badge b-pu">Pharmacy</span> : null}
+    </div>
+  );
+}
 
 function MoneyCells({ row, showNeft }) {
   return (
@@ -32,6 +43,8 @@ function MoneyCells({ row, showNeft }) {
       <td className="bc-shift__num">{amount(row.pay_later_received)}</td>
       <td className="bc-shift__num">{amount(row.pay_later_credit)}</td>
       <td className="bc-shift__num">{amount(row.due)}</td>
+      <td className="bc-shift__num">{amount(row.deposits_taken)}</td>
+      <td className="bc-shift__num">{amount(row.from_deposit)}</td>
     </>
   );
 }
@@ -65,7 +78,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
   const showNeft = totals.neft > 0;
   const showDay = data.filters.from !== data.filters.to;
   const showStaff = data.sees_all;
-  const columns = 10 + Number(showNeft) + Number(showStaff);
+  const columns = 12 + Number(showNeft) + Number(showStaff);
 
   const toggle = (key) =>
     setOpenKeys((current) => {
@@ -117,6 +130,12 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
                 <th scope="col" className="bc-shift__num" title={DUE_HINT}>
                   {DUE_LABEL}
                 </th>
+                <th scope="col" className="bc-shift__num" title={DEPOSITS_HINT}>
+                  Deposit taken
+                </th>
+                <th scope="col" className="bc-shift__num" title={FROM_DEPOSIT_HINT}>
+                  Paid from deposit
+                </th>
                 {showStaff ? <th scope="col">Taken by</th> : null}
               </tr>
             </thead>
@@ -145,8 +164,8 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
                               {[
                                 row.file_no,
                                 showDay ? fullDayLabel(row.day) : null,
-                                row.from_deposit
-                                  ? `${money(row.from_deposit)} from deposit, not new money`
+                                row.kept_as_deposit
+                                  ? `${money(row.kept_as_deposit)} kept as deposit`
                                   : null,
                               ]
                                 .filter(Boolean)
@@ -156,8 +175,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
                         </button>
                       </td>
                       <td className="shc-wrap">
-                        {billNumbers(row)}
-                        {row.has_pharmacy ? <span className="badge b-pu">Pharmacy</span> : null}
+                        <BillsCell row={row} />
                       </td>
                       <MoneyCells row={row} showNeft={showNeft} />
                       {showStaff ? <td>{row.taken_by.join(", ") || "—"}</td> : null}

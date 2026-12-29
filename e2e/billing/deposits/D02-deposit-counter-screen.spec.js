@@ -50,9 +50,6 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
   }) => {
     await loginAs(page, "reception");
     await openBill(page, ids.draft);
-    await panel(page)
-      .getByRole("button", { name: /^Deposit/ })
-      .click();
     await panel(page).getByLabel("Amount *").fill("5757887868");
     await expect(panel(page).getByLabel("Amount *")).toHaveValue("500000");
     await expect(panel(page).getByRole("alert")).toContainText(
@@ -64,6 +61,10 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     await expect(panel(page)).toContainText("Take ₹1,000 by Cash as a deposit");
     await panel(page).getByRole("button", { name: "Confirm deposit" }).click();
     await expect(panel(page)).toContainText("Balance now ₹1,000");
+    await expect(panel(page).getByRole("table", { name: "Deposit history" })).toHaveCount(0);
+    await panel(page)
+      .getByRole("button", { name: /^History/ })
+      .click();
     await expect(panel(page).getByRole("table", { name: "Deposit history" })).toContainText(
       "Deposit taken",
     );
@@ -106,9 +107,6 @@ test.describe.serial("D02 counter: deposit panel, pay from deposit, keep a refun
     await page.setViewportSize({ width: 390, height: 800 });
     await loginAs(page, "reception");
     await openBill(page, ids.draft);
-    await panel(page)
-      .getByRole("button", { name: /^Deposit/ })
-      .click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

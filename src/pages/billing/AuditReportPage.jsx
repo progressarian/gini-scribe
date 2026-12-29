@@ -239,7 +239,7 @@ export default function AuditReportPage() {
               />
             ) : !data ? (
               <div className="lab-stage">
-                <LoadingRows label="Loading the billing audit" type="table" rows={8} />
+                <LoadingRows page label="Loading the billing audit" type="table" rows={8} />
               </div>
             ) : (
               <>

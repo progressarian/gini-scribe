@@ -211,7 +211,7 @@ export default function MessagesPage() {
           </div>
 
           {convQuery.isLoading ? (
-            <LoadingRows label="Loading conversations…" type="list" rows={8} />
+            <LoadingRows label="Loading conversations…" type="chat" rows={8} page />
           ) : conversations.length === 0 ? (
             <div className="messages__empty">
               <div className="messages__empty-icon">📭</div>
@@ -310,7 +310,7 @@ export default function MessagesPage() {
               <div className="messages__older-end">— Start of conversation —</div>
             )}
             {threadLoading && threadMessages.length === 0 ? (
-              <LoadingRows label="Loading conversation…" type="lines" rows={8} />
+              <LoadingRows label="Loading conversation…" type="thread" rows={6} />
             ) : threadMessages.length === 0 ? (
               <div className="messages__thread-empty">No messages in this thread yet</div>
             ) : (

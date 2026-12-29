@@ -94,7 +94,7 @@ export default function DoseChangeRequestsPage() {
         />
         {list.isLoading ? (
           <div className="lab-stage">
-            <LoadingRows label="Loading dose change requests" rows={6} />
+            <LoadingRows page label="Loading dose change requests" rows={6} />
           </div>
         ) : !list.data ? (
           <LoadFailed

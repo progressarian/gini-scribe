@@ -18,8 +18,9 @@ import {
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { ORDER_STATE_NOTE, orderStateText, paymentRuleText } from "./lineText";
 import { ITEM_SEARCH_ID } from "./AddItems";
-import { discountNote } from "./ManualDiscountFields";
+import { discountNote, discountText, packageTarget } from "./ManualDiscountFields";
 import TeamNote from "../../giniflow/TeamNote";
+import RefundForDiscount, { takenAbove } from "./RefundForDiscount";
 import CounterSelect, { CounterSelectField } from "./CounterSelect";
 import TextArea from "../../ui/TextArea.jsx";
 
@@ -92,30 +93,31 @@ function priceNoteText(line) {
   return `Price for this patient${line.agreed_by_name ? ` · set by ${line.agreed_by_name}` : ""}`;
 }
 
-const manualValue = (line) => (line.manual_discount ? String(line.manual_discount.value) : "");
+const typedValue = (discount) => (discount ? String(discount.value) : "");
 
-function DiscountCell({ bill, line, onBill, onError }) {
+function DiscountCell({ bill, line, ...rest }) {
   const save = useSetLineDiscount();
   return (
     <ManualDiscountCell
       bill={bill}
       line={line}
+      target={line.id}
       pending={save.isPending}
       save={(kind, value) =>
         save.mutateAsync({ billId: bill.id, visitId: bill.visit_id, lineId: line.id, kind, value })
       }
-      onBill={onBill}
-      onError={onError}
+      {...rest}
     />
   );
 }
 
-function PackageDiscountCell({ bill, pkg, onBill, onError }) {
+function PackageDiscountCell({ bill, pkg, ...rest }) {
   const save = useSetPackageDiscount();
   return (
     <ManualDiscountCell
       bill={bill}
       line={pkg.line}
+      target={packageTarget(pkg.id)}
       pending={save.isPending}
       save={(kind, value) =>
         save.mutateAsync({
@@ -126,20 +128,33 @@ function PackageDiscountCell({ bill, pkg, onBill, onError }) {
           value,
         })
       }
-      onBill={onBill}
-      onError={onError}
+      {...rest}
     />
   );
 }
 
-function ManualDiscountCell({ bill, line, pending, save, onBill, onError }) {
-  const [kind, setKind] = useState(line.manual_discount?.kind ?? "percent");
-  const [value, setValue] = useState(manualValue(line));
+function ManualDiscountCell({
+  bill,
+  line,
+  target,
+  pending,
+  save,
+  onBill,
+  onError,
+  waiting,
+  onStart,
+  onRefused,
+  onSettled,
+}) {
+  const shown = waiting[target] ?? line.manual_discount;
+  const [kind, setKind] = useState(shown?.kind ?? "percent");
+  const [value, setValue] = useState(typedValue(shown));
+  const showAgain = () => {
+    setKind(shown?.kind ?? "percent");
+    setValue(typedValue(shown));
+  };
 
-  useEffect(() => {
-    setKind(line.manual_discount?.kind ?? "percent");
-    setValue(manualValue(line));
-  }, [line.manual_discount?.kind, line.manual_discount?.value]);
+  useEffect(showAgain, [shown?.kind, shown?.value]);
 
   if (!bill.editable) {
     return (
@@ -151,26 +166,39 @@ function ManualDiscountCell({ bill, line, pending, save, onBill, onError }) {
 
   const commit = async (nextKind, nextValue) => {
     const number = Number(nextValue || 0);
-    const current = line.manual_discount;
-    const unchanged = current
-      ? current.kind === nextKind && current.value === number
-      : number === 0;
-    if (unchanged) return;
+    const matches = (discount) =>
+      discount ? discount.kind === nextKind && discount.value === number : number === 0;
+    if (matches(shown)) return;
+    if (matches(line.manual_discount)) {
+      onSettled(target);
+      return;
+    }
     if (!Number.isFinite(number) || number < 0 || (nextKind === "percent" && number > 100)) {
       onError(
         nextKind === "percent"
           ? "A percent discount must be between 0 and 100"
           : "Enter the discount in ₹",
       );
-      setKind(current?.kind ?? "percent");
-      setValue(manualValue(line));
+      showAgain();
       return;
     }
+    onStart(target, line.patient_payable);
     try {
-      onBill(await save(nextKind, number));
+      const saved = await save(nextKind, number);
+      onSettled(target);
+      onBill(saved);
     } catch (e) {
-      setKind(current?.kind ?? "percent");
-      setValue(manualValue(line));
+      const over = takenAbove(e, bill);
+      if (over) {
+        onRefused(target, {
+          kind: nextKind,
+          value: number,
+          payable: line.patient_payable - (bill.totals.payable - over.wanted_payable),
+          collected: over.collected,
+        });
+        return;
+      }
+      showAgain();
       onError(errorOf(e, "That discount could not be saved"));
     }
   };
@@ -201,7 +229,9 @@ function ManualDiscountCell({ bill, line, pending, save, onBill, onError }) {
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
       </div>
-      {line.discount > 0 && <span className="bc-ldisc__taken">−{fromPaise(line.discount)}</span>}
+      {!waiting[target] && line.discount > 0 && (
+        <span className="bc-ldisc__taken">−{fromPaise(line.discount)}</span>
+      )}
     </td>
   );
 }
@@ -270,6 +300,33 @@ function withPackages(lines) {
   }
   return entries;
 }
+
+function discountsToGive(entries, starts, waiting) {
+  return entries.flatMap(({ line, pkg }) => {
+    const target = pkg ? packageTarget(pkg.id) : line.id;
+    const row = pkg ? pkg.line : line;
+    const refused = waiting[target];
+    const discount = refused ?? row.manual_discount;
+    if (starts[target] === undefined || !discount) return [];
+    const off = starts[target] - (refused ? refused.payable : row.patient_payable);
+    if (off <= 0) return [];
+    return [
+      {
+        target,
+        kind: discount.kind,
+        value: String(discount.kind === "percent" ? discount.value : off / 100),
+        reason: "",
+        by: `${discountText(discount)} off ${row.bill_name}`,
+        off,
+        waiting: Boolean(refused),
+        short: refused ? row.patient_payable - refused.payable : 0,
+      },
+    ];
+  });
+}
+
+const without = (target) => (was) =>
+  Object.fromEntries(Object.entries(was).filter(([key]) => key !== target));
 
 const counted = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
@@ -347,7 +404,7 @@ const openItemSearch = (form) => {
   requestAnimationFrame(() => requestAnimationFrame(focusItemSearch));
 };
 
-export default function BillLinesTable({ bill, onBill, form }) {
+export default function BillLinesTable({ bill, onBill, form, onRefundDiscount }) {
   const remove = useRemoveBillLine();
   const removeGroup = useRemoveBillPackage();
   const setPrice = useSetLinePrice();
@@ -382,6 +439,37 @@ export default function BillLinesTable({ bill, onBill, form }) {
   const reasonRequired =
     ordered(going) || (cancelsOrder && cancelReason === NOTE_REQUIRED_CANCEL_REASON);
   const [error, setError] = useState(null);
+  const [starts, setStarts] = useState({});
+  const [waiting, setWaiting] = useState({});
+  useEffect(() => {
+    setStarts({});
+    setWaiting({});
+  }, [bill.id, Boolean(bill.editing)]);
+  const toGive = discountsToGive(entries, starts, waiting);
+  const refused = toGive.filter((item) => item.waiting);
+  const overPaid = refused.length
+    ? {
+        items: toGive,
+        collected: waiting[refused[0].target].collected,
+        back:
+          waiting[refused[0].target].collected -
+          bill.totals.payable +
+          refused.reduce((sum, item) => sum + item.short, 0),
+      }
+    : null;
+  const discountCells = {
+    waiting,
+    onStart: (target, payable) =>
+      setStarts((was) => (target in was ? was : { ...was, [target]: payable })),
+    onRefused: (target, discount) => {
+      setError(null);
+      setWaiting((was) => ({ ...was, [target]: discount }));
+    },
+    onSettled: (target) => {
+      setError(null);
+      setWaiting(without(target));
+    },
+  };
   const [paidLine, setPaidLine] = useState(null);
   const swapping = bill.editing ? form.value.swapping : [];
   const swapsOut = (line) => swapping.includes(line.id);
@@ -658,6 +746,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
                             pkg={entry.pkg}
                             onBill={onBill}
                             onError={setError}
+                            {...discountCells}
                           />
                         ) : (
                           <DiscountCell
@@ -665,6 +754,7 @@ export default function BillLinesTable({ bill, onBill, form }) {
                             line={line}
                             onBill={onBill}
                             onError={setError}
+                            {...discountCells}
                           />
                         )}
                         <td data-label="Patient pays" className="bc-num bc-num--strong">
@@ -728,6 +818,17 @@ export default function BillLinesTable({ bill, onBill, form }) {
         </div>
       ))}
       {error && <div className="bc-err">{error}</div>}
+      {overPaid && (
+        <RefundForDiscount
+          bill={bill}
+          overPaid={overPaid}
+          onBill={onBill}
+          onRefund={onRefundDiscount}
+          onRemove={(target) => setWaiting(without(target))}
+          onKeep={() => setWaiting({})}
+          keepLabel={refused.length > 1 ? "Remove all" : "Remove discount"}
+        />
+      )}
 
       <ConfirmModal
         open={!!going}

@@ -305,6 +305,7 @@ test.describe.serial("P4B-20 reception Refunds tab", () => {
       "Dues",
       "Collections",
       /^Refunds/,
+      "Deposits",
       "Memberships",
       /^Requests/,
       /^Pharmacy bills/,

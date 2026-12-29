@@ -2,6 +2,8 @@ import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
 import {
   DEPOSIT_MODE,
+  DEPOSITS_HINT,
+  DEPOSITS_LABEL,
   NEFT_LABEL,
   DUE_HINT,
   DUE_LABEL,
@@ -27,6 +29,7 @@ const KIND_LABEL = {
   due: DUE_LABEL,
   pay_later: "Pay later",
   refund: "Refunds",
+  deposit: DEPOSITS_LABEL,
   pharmacy: "Pharmacy bills",
   voided: "Voided receipts",
 };
@@ -37,6 +40,7 @@ const PAY_LATER_HEADERS = [
   `${PAY_LATER_CREDIT_LABEL} (not collected)`,
   `${DUE_LABEL} (bill not finalised)`,
 ];
+const DEPOSIT_HEADERS = ["Deposits taken (in Net)", "Kept as deposit (not paid out)"];
 const NOT_RECORDED = "Not recorded";
 const NO_PATIENT = "Patient not recorded";
 const COUNTED_EARLIER = "Counted on an earlier day";
@@ -78,6 +82,8 @@ const moneyCells = (row) => [
   rupees(row.pay_later_credit),
   rupees(row.due),
   rupees(row.from_deposit),
+  rupees(row.deposits_taken),
+  rupees(row.kept_as_deposit),
 ];
 
 const billNames = (row) => [
@@ -138,6 +144,7 @@ function addPatients(workbook, { rows, totals }) {
       money("Net"),
       ...PAY_LATER_HEADERS.map((header) => money(header, 24)),
       money("From deposit (not new money)", 28),
+      ...DEPOSIT_HEADERS.map((header) => money(header, 28)),
       text("Taken by", 24),
     ],
     [
@@ -217,6 +224,9 @@ function addPeople(workbook, people, total) {
     rupees(row.pay_later_received),
     rupees(row.pay_later_credit),
     rupees(row.due),
+    rupees(row.deposits_used),
+    rupees(row.deposits_taken),
+    rupees(row.kept_as_deposit),
   ];
   addSheet(
     workbook,
@@ -228,6 +238,8 @@ function addPeople(workbook, people, total) {
       money("Refund"),
       money("Net"),
       ...PAY_LATER_HEADERS.map((header) => money(header, 24)),
+      money("From deposit (not new money)", 28),
+      ...DEPOSIT_HEADERS.map((header) => money(header, 28)),
     ],
     [...people.map((person) => [person.name, ...cells(person)]), ["Total", ...cells(total)]],
     { totals: true },
@@ -256,6 +268,7 @@ function addAbout(workbook, data) {
     [PAY_LATER_RECEIVED_LABEL, PAY_LATER_RECEIVED_HINT],
     [PAY_LATER_CREDIT_LABEL, PAY_LATER_CREDIT_HINT],
     [DUE_LABEL, DUE_HINT],
+    [DEPOSITS_LABEL, DEPOSITS_HINT],
   ];
   for (const fact of facts) ws.addRow(fact).getCell(1).font = { bold: true };
   ws.getColumn(2).alignment = { wrapText: true, vertical: "top", horizontal: "left" };

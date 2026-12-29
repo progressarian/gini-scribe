@@ -1,7 +1,12 @@
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
 import { UNDRAWN_SAMPLE_STATUSES } from "../../../shared/labStages.js";
-import { AS_PAID, REFUND_MODES } from "../../../shared/billingVocab.js";
+import {
+  AS_PAID,
+  PAYBACK_MODES,
+  PAYBACK_NOW_MODES,
+  REFUND_MODES,
+} from "../../../shared/billingVocab.js";
 import { writeAudit } from "./audit.js";
 import { creditNoteNumber } from "./creditNoteNumber.js";
 import { indiaToday } from "./categoryResolver.js";
@@ -904,24 +909,53 @@ const ONLY_PAYABLE = (share) => ({
   listed_actual: 0,
 });
 
-export const PAYBACK_MODES = [AS_PAID, "cash", "deposit"];
-
-function cleanFinalDiscount(input) {
+function cleanDiscountItem(input) {
   const discount = cleanManualDiscount({ kind: input?.kind, value: input?.value }, "The discount");
   if (!discount) throw httpError(400, "Enter the discount");
-  const text = typeof input?.reason === "string" ? input.reason.trim() : "";
-  if (text.length > 1000) throw httpError(400, "The reason can be at most 1000 characters");
   const lineId = input?.line_id ? cleanUuid(input.line_id, "line") : null;
-  const payback = input?.payback ?? AS_PAID;
-  if (!PAYBACK_MODES.includes(payback)) {
-    throw httpError(400, "Choose how the money goes back: cash, deposit or the way it was paid");
-  }
-  return { discount, reason: text || null, lineId, payback };
+  const packageItemId = input?.package_item_id ? Number(input.package_item_id) : null;
+  if (lineId && packageItemId) throw httpError(400, "Choose one line or one package, not both");
+  return { discount, lineId, packageItemId };
 }
 
-function wholeBillDiscount(lines, lineId) {
+function cleanDiscountItems(input) {
+  if (input?.items === undefined) return [cleanDiscountItem(input)];
+  if (!Array.isArray(input.items) || !input.items.length) {
+    throw httpError(400, "Choose the items to discount");
+  }
+  if (["kind", "value", "line_id", "package_item_id"].some((key) => input[key] != null)) {
+    throw httpError(400, "Send one discount or a list of item discounts, not both");
+  }
+  const items = input.items.map(cleanDiscountItem);
+  if (items.some((item) => !item.lineId && !item.packageItemId)) {
+    throw httpError(400, "Each discount in the list needs its item");
+  }
+  return items;
+}
+
+function cleanFinalDiscount(input) {
+  const items = cleanDiscountItems(input);
+  const text = typeof input?.reason === "string" ? input.reason.trim() : "";
+  if (text.length > 1000) throw httpError(400, "The reason can be at most 1000 characters");
+  const payback = input?.payback ?? AS_PAID;
+  if (!PAYBACK_MODES.includes(payback)) {
+    throw httpError(
+      400,
+      "Choose how the money goes back: cash, UPI, deposit or the way it was paid",
+    );
+  }
+  const reference = typeof input?.reference === "string" ? input.reference.trim() || null : null;
+  return { items, reason: text || null, payback, reference };
+}
+
+const discountTarget = ({ lineId, packageItemId }) => {
+  if (lineId) return (line) => line.id === lineId;
+  if (packageItemId) return (line) => Number(line.row.package_item_id) === packageItemId;
+  return () => true;
+};
+
+function wholeBillDiscount(lines) {
   return lines
-    .filter((line) => !lineId || line.id === lineId)
     .filter((line) => line.quantity > line.credited_quantity)
     .reduce(
       (sum, line) => {
@@ -936,20 +970,26 @@ function wholeBillDiscount(lines, lineId) {
     );
 }
 
-function planDiscount(loaded, { discount, lineId }) {
-  const { bill, lines } = loaded;
+function planDiscountItem(loaded, { discount, lineId, packageItemId }, named) {
+  const { bill } = loaded;
+  const lines = loaded.lines.filter(discountTarget({ lineId, packageItemId }));
   if (bill.status !== "final") {
     throw httpError(409, `${billLabel(bill)} is not final — give the discount on the draft`);
   }
-  if (lineId && !lines.some((line) => line.id === lineId)) {
+  if (lineId && !lines.length) {
     throw httpError(409, `That line isn't on ${billLabel(bill)}`, { line_id: lineId });
   }
+  if (packageItemId && !lines.length) {
+    throw httpError(409, `That package isn't on ${billLabel(bill)}`);
+  }
+  const label = named
+    ? (packageItemId && lines[0].row.package_name) || lines[0].name
+    : billLabel(bill);
   const open = lines
-    .filter((line) => !lineId || line.id === lineId)
     .map((line) => ({ line, left: line.original.patient_payable - line.credited.patient_payable }))
     .filter((entry) => entry.left > 0);
   const base = open.reduce((sum, entry) => sum + entry.left, 0);
-  const whole = wholeBillDiscount(lines, lineId);
+  const whole = wholeBillDiscount(lines);
   const amount =
     discount.kind === "percent"
       ? Math.min(base, Math.max(0, manualAmount(discount, whole.gross) - whole.given))
@@ -957,16 +997,16 @@ function planDiscount(loaded, { discount, lineId }) {
   if (!amount && discount.kind === "percent" && whole.given > 0) {
     throw httpError(
       409,
-      `${billLabel(bill)} already has ₹${rupees(whole.given)} off its ₹${rupees(whole.gross)}, which is ${discount.value}% or more — nothing more to give`,
+      `${label} already has ₹${rupees(whole.given)} off its ₹${rupees(whole.gross)}, which is ${discount.value}% or more — nothing more to give`,
       { gross: whole.gross, given: whole.given },
     );
   }
   if (!amount) {
     throw httpError(
       409,
-      lineId
+      !named && (lineId || packageItemId)
         ? "Nothing is left to discount on that line"
-        : `Nothing is left to discount on ${billLabel(bill)}`,
+        : `Nothing is left to discount on ${label}`,
     );
   }
   const shares = allocate(
@@ -982,6 +1022,37 @@ function planDiscount(loaded, { discount, lineId }) {
       frees: false,
       piece: ONLY_PAYABLE(share),
     })),
+    amount,
+  };
+}
+
+function planDiscount(loaded, { items }) {
+  const planned = items.map((item) => planDiscountItem(loaded, item, items.length > 1));
+  const lines = planned.flatMap((entry) => entry.lines);
+  const seen = new Set();
+  for (const { line } of lines) {
+    if (seen.has(line.id)) {
+      throw httpError(400, `${line.name} is in this discount twice — keep it once`, {
+        line_id: line.id,
+      });
+    }
+    seen.add(line.id);
+  }
+  const amount = planned.reduce((sum, entry) => sum + entry.amount, 0);
+  return {
+    whole: {
+      gross: planned.reduce((sum, entry) => sum + entry.whole.gross, 0),
+      given: planned.reduce((sum, entry) => sum + entry.whole.given, 0),
+    },
+    items: planned.map((entry, index) => ({
+      ...items[index].discount,
+      line_id: items[index].lineId,
+      package_item_id: items[index].packageItemId,
+      amount: entry.amount,
+    })),
+    discount:
+      items.length === 1 ? items[0].discount : { kind: "flat", value: Number(rupees(amount)) },
+    lines,
     credits_everything: false,
     totals: {
       actual: amount,
@@ -1016,6 +1087,7 @@ export async function previewFinalDiscount(billId, input, db = pool) {
     })),
     gross: plan.whole.gross,
     already_given: plan.whole.given,
+    items: plan.items,
     ...(await discountOutcome(db, loaded.bill.id, plan.totals.payable)),
   };
 }
@@ -1030,15 +1102,16 @@ export async function discountFinalBill(billId, input, ctx, db = pool) {
     const day = indiaToday();
     const number = await creditNoteNumber(client, bill, day);
     const inserted = await insertNote(client, bill, plan, number, day, ctx);
-    const { rows: marked } = await client.query(
+    const { rows: marked } = await markDiscountNote(
+      client,
       `UPDATE bills SET credit_kind = 'discount', manual_discount_kind = $2,
           manual_discount_value = $3, manual_discount_reason = $4, manual_discount_by = $5,
           manual_discount_at = NOW(), payback_mode = $6
         WHERE id = $1 RETURNING ${BILL_COLUMNS}`,
       [
         inserted.id,
-        wanted.discount.kind,
-        wanted.discount.value,
+        plan.discount.kind,
+        plan.discount.value,
         wanted.reason,
         ctx?.actorId ?? null,
         wanted.payback === AS_PAID ? null : wanted.payback,
@@ -1061,7 +1134,13 @@ export async function discountFinalBill(billId, input, ctx, db = pool) {
       after: {
         ...note,
         lines: noteLines,
-        discount: { ...wanted.discount, reason: wanted.reason, line_id: wanted.lineId },
+        discount: {
+          ...plan.discount,
+          reason: wanted.reason,
+          line_id: wanted.items.length === 1 ? wanted.items[0].lineId : null,
+          package_item_id: wanted.items.length === 1 ? wanted.items[0].packageItemId : null,
+          items: plan.items,
+        },
         role: ctx?.role ?? null,
       },
       ...auditFields(ctx),
@@ -1080,19 +1159,36 @@ export async function discountFinalBill(billId, input, ctx, db = pool) {
       ...auditFields(ctx),
     });
     const kept = await restoreDepositLegs(client, note.id, ctx);
-    const paidCash = wanted.payback === "cash" ? await payCashNow(client, note.id, ctx) : 0;
+    const paidNow = PAYBACK_NOW_MODES.includes(wanted.payback)
+      ? await payBackNow(client, note.id, wanted, ctx)
+      : 0;
     return {
       credit_note_id: note.id,
       credit_note_no: note.bill_no,
       ...outcome,
       payback: wanted.payback,
       kept_as_deposit: kept,
-      paid_in_cash: paidCash,
+      paid_now: paidNow,
+      paid_in_cash: wanted.payback === "cash" ? paidNow : 0,
     };
   }, db);
 }
 
-async function payCashNow(client, noteId, ctx) {
+const PAYBACK_MODE_CHECK = "bills_payback_mode_check";
+
+async function markDiscountNote(client, sql, values) {
+  try {
+    return await client.query(sql, values);
+  } catch (error) {
+    if (error.code !== "23514" || error.constraint !== PAYBACK_MODE_CHECK) throw error;
+    throw httpError(
+      409,
+      "Refunding a discount by UPI needs a database update first. Ask an administrator to run its migration, or choose another way.",
+    );
+  }
+}
+
+async function payBackNow(client, noteId, { payback: mode, reference }, ctx) {
   const { rows } = await client.query(
     `SELECT version, patient_payable, paid_amount, original_bill_id FROM bills WHERE id = $1`,
     [noteId],
@@ -1101,7 +1197,7 @@ async function payCashNow(client, noteId, ctx) {
   if (!due) return 0;
   await payOut(
     noteId,
-    { version: rows[0].version, payments: [{ mode: "cash", amount: rupees(due) }] },
+    { version: rows[0].version, payments: [{ mode, amount: rupees(due), reference }] },
     ctx,
     client,
   );

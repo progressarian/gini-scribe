@@ -159,6 +159,7 @@ export default function HomePage() {
       failed={homeStats.isError}
       onRefresh={refresh}
       refreshing={homeStats.isRefetching}
+      loading={homeStats.isPending}
     >
       <div className="hm">
         <HomeHero

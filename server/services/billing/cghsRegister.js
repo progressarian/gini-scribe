@@ -9,6 +9,7 @@ import { auditFields, cleanDate, cleanMoney, wholeNumber } from "./common.js";
 import { settleTestOrders } from "./payments.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { doctorLabel } from "../../../shared/labOnly.js";
+import { lockVisitsOfBills } from "../giniflow/visitGate.js";
 
 export const REGISTER_TABS = ["pending", "cleared"];
 export const ROW_LIMIT = 2000;
@@ -250,6 +251,7 @@ function cleanClear(input) {
 }
 
 async function lockClaimBills(client, ids) {
+  await lockVisitsOfBills(client, ids);
   const { rows } = await client.query(
     `SELECT b.id, b.bill_no, b.bill_date::text AS bill_date, b.bill_type, b.status,
             b.claim_status, b.claim_settlement_id, b.claim_amount, b.payer_name, b.version,

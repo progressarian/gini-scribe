@@ -40,6 +40,7 @@ import MembershipsPanel from "./MembershipsPanel";
 import PriceChanges from "./PriceChanges";
 import BillRefunds from "./BillRefunds";
 import DepositPanel from "./DepositPanel";
+import DepositsBoard from "./DepositsBoard";
 import DuesList from "./DuesList";
 import LabSiteControl from "../../giniflow/LabSiteControl";
 import EarlierDues from "./EarlierDues";
@@ -67,6 +68,12 @@ export const DESK_TABS = {
     label: "Refunds",
     tabId: "bc-tab-refunds",
     panelId: "bc-panel-refunds",
+  },
+  deposits: {
+    key: "deposits",
+    label: "Deposits",
+    tabId: "bc-tab-deposits",
+    panelId: "bc-panel-deposits",
   },
   memberships: {
     key: "memberships",
@@ -208,7 +215,8 @@ export default function BillingDesk({
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [bill, setBill] = useState(null);
-  const [depositOpen, setDepositOpen] = useState(false);
+  const [refundDiscount, setRefundDiscount] = useState(null);
+  const [depositOpen, setDepositOpen] = useState(true);
   const [error, setError] = useState(null);
   const [duePatient, setDuePatient] = useState(null);
   const [fresh, setFresh] = useState(0);
@@ -596,7 +604,12 @@ export default function BillingDesk({
                       {!pastDay && <TestsDueOnBill bill={bill} />}
                       {!allFinal && (
                         <>
-                          <BillLinesTable bill={bill} onBill={setBill} form={form} />
+                          <BillLinesTable
+                            bill={bill}
+                            onBill={setBill}
+                            form={form}
+                            onRefundDiscount={setRefundDiscount}
+                          />
                           {bill.visit_id && !pastDay && (
                             <LabSiteControl visitId={bill.visit_id} card />
                           )}
@@ -656,6 +669,8 @@ export default function BillingDesk({
                                 onBill={setBill}
                                 form={form}
                                 patient={shownPatient}
+                                refundDiscount={refundDiscount}
+                                onRefundDiscount={setRefundDiscount}
                               />
                             }
                           />
@@ -720,6 +735,12 @@ export default function BillingDesk({
           {tab === DESK_TABS.refunds.key && (
             <Panel tab={DESK_TABS.refunds}>
               <RefundsBoard onOpen={takePaymentOn} />
+            </Panel>
+          )}
+
+          {tab === DESK_TABS.deposits.key && (
+            <Panel tab={DESK_TABS.deposits}>
+              <DepositsBoard onOpenPatient={pickPatient} />
             </Panel>
           )}
 

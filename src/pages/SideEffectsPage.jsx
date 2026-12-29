@@ -138,7 +138,7 @@ export default function SideEffectsPage() {
         />
         {list.isLoading ? (
           <div className="lab-stage">
-            <LoadingRows label="Loading side effects" rows={6} />
+            <LoadingRows page label="Loading side effects" rows={6} />
           </div>
         ) : !list.data ? (
           <LoadFailed

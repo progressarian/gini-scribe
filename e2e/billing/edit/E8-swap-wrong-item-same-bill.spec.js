@@ -135,7 +135,9 @@ test.describe.serial("E8 swap a wrong item on the same bill", () => {
     const paid = await paidBill(ids.screen.visit, [ids.brace, ids.dressing]);
     await loginAs(page, "reception");
     const actions = page.getByRole("region", { name: "Bill actions" });
-    await gotoReady(page, `/giniflow/station/billing?visit=${ids.screen.visit}`, () => actions);
+    await gotoReady(page, `/giniflow/station/billing?visit=${ids.screen.visit}`, () =>
+      page.getByRole("button", { name: `Open bill ${paid.bill_no}` }),
+    );
     await page.getByRole("button", { name: `Open bill ${paid.bill_no}` }).click();
     await actions.getByRole("button", { name: "Edit bill" }).click();
     const bar = page.getByRole("group", { name: "Editing a final bill" });

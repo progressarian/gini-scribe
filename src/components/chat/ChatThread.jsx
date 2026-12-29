@@ -33,7 +33,7 @@ export default function ChatThread({
       tabIndex={0}
     >
       {loading ? (
-        <LoadingRows label="Loading the conversation" rows={4} />
+        <LoadingRows label="Loading the conversation" type="thread" rows={5} />
       ) : error && !messages.length ? (
         <LoadFailed title="Unable to load this conversation" error={error} onRetry={onRetry} />
       ) : !messages.length ? (

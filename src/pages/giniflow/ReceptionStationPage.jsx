@@ -1932,7 +1932,7 @@ export function ArrivalsTab({
                 count={expected.length}
               >
                 {isLoading ? (
-                  <LoadingRows label="Loading expected patients" rows={4} />
+                  <LoadingRows page label="Loading expected patients" rows={4} />
                 ) : expected.length ? (
                   <ul className="pt-list">
                     {expected.map((a) => (
@@ -1975,7 +1975,7 @@ export function ArrivalsTab({
                 detail={onBreak > 0 ? `${onBreak} on break` : "in the hospital now"}
               >
                 {isLoading ? (
-                  <LoadingRows label="Loading patients on the floor" rows={6} />
+                  <LoadingRows page label="Loading patients on the floor" rows={6} />
                 ) : here.length ? (
                   <ul className="pt-list">{here.map(floorRow)}</ul>
                 ) : (
@@ -2147,6 +2147,7 @@ function useReceptionTab(canBill, canApprove, canCollectPharmacy, canToken) {
         ...(duesOff || (!deskSettings && tab !== DESK_TABS.dues.key) ? [] : [DESK_TABS.dues]),
         DESK_TABS.shift,
         DESK_TABS.refunds,
+        DESK_TABS.deposits,
         DESK_TABS.memberships,
         ...(canApprove ? [DESK_TABS.requests] : []),
         ...(canCollectPharmacy ? [DESK_TABS.pharmacy] : []),

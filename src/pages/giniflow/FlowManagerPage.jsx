@@ -98,6 +98,7 @@ import {
   Handshake,
   Hospital,
   Hourglass,
+  House,
   Lightbulb,
   LockOpen,
   Pause,
@@ -123,6 +124,7 @@ import { ColumnIcon, HintIcon, Ico, PriorityIcon } from "../../components/ginifl
 import "../../components/giniflow/lab/labRoom.css";
 import "../../styles/giniflow.css";
 import { homeSampleText } from "../../../shared/homeCollection.js";
+import { plainLabel } from "../../components/giniflow/lab/labDisplay";
 import { doctorLabel } from "../../../shared/labOnly.js";
 
 // How many categories carry an override for one station — the count on the
@@ -588,6 +590,7 @@ function PatientCard({
   // The lab track is keyed on a lab order rather than on a point in the chain,
   // and a finished visit has no next station — neither can be dragged anywhere.
   const draggable = canManage && !isLab && !card.finished;
+  const homeLabel = plainLabel(homeSampleText(card.homeSample));
   const act =
     (fn) =>
     (...args) => {
@@ -645,11 +648,9 @@ function PatientCard({
               </span>
             )}
             {card.homeCollection && (
-              <span
-                className="pc-lo"
-                title={`Booked for home collection — ${homeSampleText(card.homeSample)}`}
-              >
-                {homeSampleText(card.homeSample)}
+              <span className="pc-lo" title={`Booked for home collection — ${homeLabel}`}>
+                <Ico icon={card.homeSample?.site === "ghm" ? Hospital : House} size={11} />{" "}
+                {homeLabel}
               </span>
             )}
             {card.online && (

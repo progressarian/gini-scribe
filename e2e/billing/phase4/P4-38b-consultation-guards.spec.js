@@ -50,13 +50,11 @@ test.describe("P4-38b the consultation guard at check-in and at the counter", ()
     let opened;
     try {
       await client.query("BEGIN");
-      const { rows } = await client.query(`SELECT * FROM bills WHERE id = $1 FOR UPDATE`, [
-        draft.id,
-      ]);
+      const locked = await bills.lockBill(client, draft.id);
       opened = visitLines.consultationForDesk(patient.visit, desk, db);
       await sleep(400);
       try {
-        await bills.addLineIn(client, rows[0], { item_id: day.items.dressing }, desk);
+        await bills.addLineIn(client, locked, { item_id: day.items.dressing }, desk);
         await client.query("COMMIT");
       } catch (error) {
         failure = error.message;

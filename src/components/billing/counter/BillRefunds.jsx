@@ -7,7 +7,14 @@ import {
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise, moneyTyped } from "../format";
 import { when } from "../importText";
-import { payOutText, refundLegsText, refundModeText } from "./lineText";
+import {
+  creditOutcomeText,
+  payOutText,
+  refundLegsText,
+  refundModeText,
+  revertedText,
+} from "./lineText";
+import CreditHistory from "./CreditHistory";
 import { HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
@@ -235,7 +242,7 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
                   : "Credit note"}{" "}
               {cn.bill_no}
             </strong>{" "}
-            · credited {fromPaise(cn.totals.payable)} · refunded {fromPaise(cn.totals.refunded)}
+            · {creditOutcomeText(cn, fromPaise)}
           </div>
           {cn.discount && (
             <div className="bc-head__meta">
@@ -324,14 +331,16 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
       {reverted.map((cn) => (
         <div key={cn.id} className="bc-refund__note">
           <div>
-            <strong>Reverted — credit note {cn.bill_no}</strong> · {cn.items.join(", ")} · was
-            credited {fromPaise(cn.credited)}, paid back {fromPaise(cn.paid_back)}
+            <strong>Refund cancelled — credit note {cn.bill_no}</strong>
           </div>
+          <div>{revertedText(cn, fromPaise)}</div>
           <div className="bc-head__meta">
-            {[cn.reverted_by, when(cn.reverted_at), cn.reason].filter(Boolean).join(" · ")}
+            Cancelled by {cn.reverted_by ?? "—"} · {when(cn.reverted_at)}
+            {cn.reason ? ` · Reason: ${cn.reason}` : ""}
           </div>
         </div>
       ))}
+      <CreditHistory history={data?.history} />
       {note && <div className="bc-note">{note}</div>}
       {reverting && (
         <RevertRefundDialog
