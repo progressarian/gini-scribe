@@ -1,6 +1,6 @@
 import { cronPool } from "../../config/db.js";
 import { CAPABILITIES, hasCapability } from "../../../shared/permissions.js";
-import { raiseNotification, resolveNotificationsLike } from "../notifications.js";
+import { raiseNotifications, resolveNotificationsLike } from "../notifications.js";
 import { LAB_RESULT_FOLLOW_UP_DAYS, TESTS_OPTIONAL_SQL } from "./testsHold.js";
 import { IST_TODAY } from "./statusEngine.js";
 
@@ -117,22 +117,22 @@ export async function raiseLabResultAlerts(db = cronPool) {
     : { rows: [] };
   const byId = new Map(doctors.map((d) => [d.id, d]));
 
-  const keep = [];
+  const alerts = [];
   for (const row of rows) {
     const alert = alertFor(row);
     for (const doctorId of recipientsOf(row)) {
       const doctor = byId.get(doctorId);
       if (!doctor) continue;
-      const dedupeKey = `${KEY_PREFIX}${row.id}:${doctorId}`;
-      keep.push(dedupeKey);
-      await raiseNotification(db, {
+      alerts.push({
         ...alert,
         doctorId,
         link: linkFor(doctor, row.id),
-        dedupeKey,
+        dedupeKey: `${KEY_PREFIX}${row.id}:${doctorId}`,
       });
     }
   }
+  const keep = alerts.map((alert) => alert.dedupeKey);
+  await raiseNotifications(db, alerts);
   const resolved = await resolveNotificationsLike(db, KEY_PREFIX, keep);
   return { visits: rows.length, raised: keep.length, resolved };
 }

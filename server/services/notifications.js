@@ -8,24 +8,48 @@ export function capabilitiesOf(doctor) {
   return Object.values(CAPABILITIES).filter((c) => hasCapability(doctor, c));
 }
 
+const INSERT_COLUMNS = [
+  "kind",
+  "severity",
+  "capability",
+  "doctor_id",
+  "title",
+  "body",
+  "link",
+  "entity_type",
+  "entity_id",
+  "dedupe_key",
+  "role",
+];
+
+const UPSERT_OPEN_SQL = `ON CONFLICT (dedupe_key) WHERE resolved_at IS NULL AND dedupe_key IS NOT NULL
+     DO UPDATE SET severity = EXCLUDED.severity, title = EXCLUDED.title, body = EXCLUDED.body,
+                   link = EXCLUDED.link, updated_at = NOW()
+       WHERE notifications.title IS DISTINCT FROM EXCLUDED.title
+          OR notifications.body IS DISTINCT FROM EXCLUDED.body
+          OR notifications.severity IS DISTINCT FROM EXCLUDED.severity
+          OR notifications.link IS DISTINCT FROM EXCLUDED.link`;
+
+const valuesOf = (input) => [
+  input.kind,
+  input.severity ?? "info",
+  input.capability ?? null,
+  input.doctorId ?? null,
+  input.title,
+  input.body ?? null,
+  input.link ?? null,
+  input.entityType ?? null,
+  input.entityId === undefined || input.entityId === null ? null : String(input.entityId),
+  input.dedupeKey ?? null,
+  input.role ?? null,
+];
+
 export async function raiseNotification(db, input) {
-  const params = [
-    input.kind,
-    input.severity ?? "info",
-    input.capability ?? null,
-    input.doctorId ?? null,
-    input.title,
-    input.body ?? null,
-    input.link ?? null,
-    input.entityType ?? null,
-    input.entityId === undefined || input.entityId === null ? null : String(input.entityId),
-    input.dedupeKey ?? null,
-    input.role ?? null,
-  ];
+  const params = valuesOf(input);
   if (!input.dedupeKey) {
     const { rows } = await db.query(
       `INSERT INTO notifications
-         (kind, severity, capability, doctor_id, title, body, link, entity_type, entity_id, dedupe_key, role)
+         (${INSERT_COLUMNS.join(", ")})
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       params,
     );
@@ -33,19 +57,36 @@ export async function raiseNotification(db, input) {
   }
   const { rows } = await db.query(
     `INSERT INTO notifications
-       (kind, severity, capability, doctor_id, title, body, link, entity_type, entity_id, dedupe_key, role)
+       (${INSERT_COLUMNS.join(", ")})
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-     ON CONFLICT (dedupe_key) WHERE resolved_at IS NULL AND dedupe_key IS NOT NULL
-     DO UPDATE SET severity = EXCLUDED.severity, title = EXCLUDED.title, body = EXCLUDED.body,
-                   link = EXCLUDED.link, updated_at = NOW()
-       WHERE notifications.title IS DISTINCT FROM EXCLUDED.title
-          OR notifications.body IS DISTINCT FROM EXCLUDED.body
-          OR notifications.severity IS DISTINCT FROM EXCLUDED.severity
-          OR notifications.link IS DISTINCT FROM EXCLUDED.link
+     ${UPSERT_OPEN_SQL}
      RETURNING id`,
     params,
   );
   return rows[0]?.id ?? null;
+}
+
+export async function raiseNotifications(db, inputs) {
+  const byKey = new Map();
+  for (const input of inputs) {
+    if (!input.dedupeKey) throw new Error("raiseNotifications needs a dedupeKey on every alert");
+    byKey.set(input.dedupeKey, input);
+  }
+  if (!byKey.size) return 0;
+  const records = [...byKey.values()].map((input) =>
+    Object.fromEntries(valuesOf(input).map((value, i) => [INSERT_COLUMNS[i], value])),
+  );
+  const { rowCount } = await db.query(
+    `INSERT INTO notifications
+       (${INSERT_COLUMNS.join(", ")})
+     SELECT ${INSERT_COLUMNS.join(", ")}
+       FROM jsonb_to_recordset($1::jsonb) AS n(
+              kind text, severity text, capability text, doctor_id integer, title text,
+              body text, link text, entity_type text, entity_id text, dedupe_key text, role text)
+     ${UPSERT_OPEN_SQL}`,
+    [JSON.stringify(records)],
+  );
+  return rowCount;
 }
 
 export async function resolveNotifications(db, dedupeKeys) {
