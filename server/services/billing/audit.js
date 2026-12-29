@@ -1,3 +1,5 @@
+import { inOpenTransaction } from "./transaction.js";
+
 export const AUDIT_ACTIONS = [
   "create",
   "update",
@@ -63,10 +65,11 @@ function auditVerb(action) {
   return verb;
 }
 
-async function openSavepoint(client) {
+async function insideTransaction(client, write) {
   if (!client || typeof client.release !== "function") {
     throw new Error("writeAudit needs the transaction's client, not the pool");
   }
+  if (inOpenTransaction(client)) return write();
   try {
     await client.query("SAVEPOINT billing_audit_write");
   } catch (error) {
@@ -75,6 +78,9 @@ async function openSavepoint(client) {
     }
     throw error;
   }
+  const result = await write();
+  await client.query("RELEASE SAVEPOINT billing_audit_write");
+  return result;
 }
 
 export async function writeAuditMany(client, entries, { actorId, ip, importId } = {}) {
@@ -86,15 +92,15 @@ export async function writeAuditMany(client, entries, { actorId, ip, importId } 
     before: before === undefined || before === null ? null : redact(before),
     after: after === undefined || after === null ? null : redact(after),
   }));
-  await openSavepoint(client);
-  const { rowCount } = await client.query(
-    `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
-     SELECT x.entity, x.entity_id, x.action, x.before, x.after, $2, $3, $4
-       FROM jsonb_to_recordset($1::jsonb)
-         AS x(entity text, entity_id text, action text, before jsonb, after jsonb)`,
-    [JSON.stringify(rows), actorId ?? null, ip ?? null, importId ?? null],
+  const { rowCount } = await insideTransaction(client, () =>
+    client.query(
+      `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
+       SELECT x.entity, x.entity_id, x.action, x.before, x.after, $2, $3, $4
+         FROM jsonb_to_recordset($1::jsonb)
+           AS x(entity text, entity_id text, action text, before jsonb, after jsonb)`,
+      [JSON.stringify(rows), actorId ?? null, ip ?? null, importId ?? null],
+    ),
   );
-  await client.query("RELEASE SAVEPOINT billing_audit_write");
   return rowCount;
 }
 
@@ -116,13 +122,13 @@ export async function writeAudit(
     ip ?? null,
     importId ?? null,
   ];
-  await openSavepoint(client);
-  const { rows } = await client.query(
-    `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
-     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8)
-     RETURNING id`,
-    values,
+  const { rows } = await insideTransaction(client, () =>
+    client.query(
+      `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8)
+       RETURNING id`,
+      values,
+    ),
   );
-  await client.query("RELEASE SAVEPOINT billing_audit_write");
   return rows[0].id;
 }

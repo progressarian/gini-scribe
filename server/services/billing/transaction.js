@@ -27,11 +27,16 @@ async function joinOuter(work, client) {
   }
 }
 
+const openTransactions = new WeakSet();
+
+export const inOpenTransaction = (client) => openTransactions.has(client);
+
 export async function inTransaction(work, db = pool) {
   if (isClient(db)) return joinOuter(work, db);
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    openTransactions.add(client);
     const result = await work(client);
     await client.query("COMMIT");
     return result;
@@ -39,6 +44,7 @@ export async function inTransaction(work, db = pool) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;
   } finally {
+    openTransactions.delete(client);
     client.release();
   }
 }
