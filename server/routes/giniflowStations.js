@@ -972,12 +972,16 @@ router.get("/giniflow/stations/doctor/medicines/alternatives", doctorGate, async
 
 router.get("/giniflow/stations/doctor/:visitId", doctorGate, async (req, res) => {
   try {
-    const consult = await getConsult(req.params.visitId);
-    if (!consult) return res.status(404).json({ error: "Visit not found" });
     // Decided here rather than in the browser so the page and the gate that
     // refuses its writes can never disagree about who owns this patient.
-    const room = await visitRoomId(req, req.params.visitId);
-    const owned = await visitOwnership(req.params.visitId, room);
+    const ownership = visitRoomId(req, req.params.visitId).then(async (room) => ({
+      room,
+      owned: await visitOwnership(req.params.visitId, room),
+    }));
+    ownership.catch(() => {});
+    const consult = await getConsult(req.params.visitId);
+    if (!consult) return res.status(404).json({ error: "Visit not found" });
+    const { room, owned } = await ownership;
     if (owned.twoConsults && req.rxMoId)
       owned.readOnly = (await visitOwnership(req.params.visitId, roomDoctorId(req))).readOnly;
     const admin = overridesOwnership(req);
@@ -4098,9 +4102,11 @@ router.get("/giniflow/stations/mo/test-panels", moGate, async (req, res) => {
 
 router.get("/giniflow/stations/mo/:visitId", moGate, async (req, res) => {
   try {
+    const editing = editState(req.params.visitId, editActor(req));
+    editing.catch(() => {});
     const patient = await getMoPatient(req.params.visitId);
     if (!patient) return res.status(404).json({ error: "Visit not found" });
-    res.json({ ...patient, edit: await editState(req.params.visitId, editActor(req)) });
+    res.json({ ...patient, edit: await editing });
   } catch (e) {
     handleError(res, e, "Gini Flow MO patient");
   }

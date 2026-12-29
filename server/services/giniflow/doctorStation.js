@@ -609,9 +609,11 @@ export async function getConsult(visitId, db = pool) {
   );
   if (!rows.length) return null;
   const v = rows[0];
-  const pair = await consultsOf(db, v.id);
-  const key = await consultKey(db, v.id, "sd");
-  const hidden = await hiddenFromDoctor(db, v.patient_id, pair?.sd.doctor_id);
+  const [pair, key, optional] = await Promise.all([
+    consultsOf(db, v.id),
+    consultKey(db, v.id, "sd"),
+    testsOptional(db, visitId),
+  ]);
   if (pair) {
     v.current_status = statusForSide(v.current_status, pair, "sd");
     v.assigned_doctor_id = pair.sd.doctor_id;
@@ -642,6 +644,9 @@ export async function getConsult(visitId, db = pool) {
     { rows: carePlan },
     { rows: lastVisit },
     historyOf,
+    hidden,
+    testsHold,
+    hidesHistory,
   ] = await Promise.all([
     db.query(
       `SELECT appointment_date, biomarkers FROM appointments
@@ -727,6 +732,9 @@ export async function getConsult(visitId, db = pool) {
       [v.patient_id, visitId],
     ),
     chartHistory(v.patient_id, v.visit_date, db),
+    hiddenFromDoctor(db, v.patient_id, pair?.sd.doctor_id),
+    optional ? getTestsHold(visitId, db) : null,
+    rxHidesHistory(v.appointment_doctor_name, db),
   ]);
 
   const current = { ...(v.biomarkers || {}) };
@@ -738,9 +746,7 @@ export async function getConsult(visitId, db = pool) {
   }
   const previous = withPrevious(current, history[0]?.biomarkers, historyOf, v.visit_date);
   const brief = buildBrief(current, previous);
-  const optional = await testsOptional(db, visitId);
-  const testsPending = optional ? (await getTestsHold(visitId, db)).count : 0;
-  const hidesHistory = await rxHidesHistory(v.appointment_doctor_name, db);
+  const testsPending = testsHold ? testsHold.count : 0;
 
   return {
     historyOnRx: !hidesHistory,

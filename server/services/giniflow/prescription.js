@@ -55,21 +55,25 @@ const withStock = async (items, db) => {
 };
 
 export async function getDraft(visitId, db = pool) {
-  const { rows: visit } = await db.query(
-    `SELECT patient_id, current_status, visit_date::text AS visit_date
-       FROM giniflow_visits WHERE id = $1`,
-    [visitId],
-  );
+  const [{ rows: visit }, key] = await Promise.all([
+    db.query(
+      `SELECT patient_id, current_status, visit_date::text AS visit_date
+         FROM giniflow_visits WHERE id = $1`,
+      [visitId],
+    ),
+    consultKey(db, visitId),
+  ]);
   if (!visit.length) throw Object.assign(new Error("Visit not found"), { status: 404 });
-  const key = await consultKey(db, visitId);
 
   const [
+    orderManual,
     { rows: items },
     { rows: active },
     { rows: external },
     { rows: lastUpdatedRows },
     { rows: stoppedRows },
   ] = await Promise.all([
+    rxOrderManual(visitId, db),
     db.query(
       `SELECT ${ITEM_COLUMNS},
               EXISTS (SELECT 1 FROM pharmacy_medicine_requests r
@@ -121,18 +125,22 @@ export async function getDraft(visitId, db = pool) {
     ),
   ]);
 
+  const [stockedItems, activeMedications] = await Promise.all([
+    withStock(items, db),
+    orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name }))).then((ordered) =>
+      withStock(ordered, db),
+    ),
+  ]);
+
   return {
     patientId: visit[0].patient_id,
-    items: await withStock(items, db),
-    activeMedications: await withStock(
-      await orderChartMedicines(active.map((m) => ({ ...m, medicine_name: m.name }))),
-      db,
-    ),
+    items: stockedItems,
+    activeMedications,
     external,
     lastUpdated: lastUpdatedRows[0]?.last_updated || null,
     stopped: stoppedRows,
     started: items.length > 0,
-    orderManual: await rxOrderManual(visitId, db),
+    orderManual,
   };
 }
 

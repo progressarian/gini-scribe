@@ -397,15 +397,16 @@ export async function getMoPatient(visitId, db = pool) {
   );
   if (!rows.length) return null;
   const v = rows[0];
-  const pair = await consultsOf(db, v.id);
+  const [pair, key] = await Promise.all([consultsOf(db, v.id), consultKey(db, v.id)]);
   const canWork = chiefMayWork(v.current_status, pair);
   const canCallIn =
     ["vitals_done", "sd_pending"].includes(v.current_status) ||
     (!!pair && canWork && v.current_status === "ready_for_doctor");
   v.current_status = statusForSide(v.current_status, pair, "chief");
-  if (pair) await useOwnAppointment(db, v, pair.chief.appointment_id);
-  const hidden = await hiddenFromDoctor(db, v.patient_id, pair?.chief.doctor_id);
-  const key = await consultKey(db, v.id);
+  const [, hidden] = await Promise.all([
+    pair ? useOwnAppointment(db, v, pair.chief.appointment_id) : null,
+    hiddenFromDoctor(db, v.patient_id, pair?.chief.doctor_id),
+  ]);
 
   const [
     vitals,
