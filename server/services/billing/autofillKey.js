@@ -1,6 +1,7 @@
 import { CASE_NOT_CANCELLED_SQL } from "../giniflow/testsHold.js";
 import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
+import { columnReady } from "../slots/readiness.js";
 
 export const AUTOFILL_FRESH_MIN = 10;
 
@@ -65,18 +66,11 @@ const DRAFT_SQL = `
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const autofillReady = columnReady("bills", "autofilled_at");
+
 async function untilMigrated(client, text, params) {
-  await client.query("SAVEPOINT autofill_key");
-  try {
-    const result = await client.query(text, params);
-    await client.query("RELEASE SAVEPOINT autofill_key");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK TO SAVEPOINT autofill_key");
-    await client.query("RELEASE SAVEPOINT autofill_key");
-    if (error.code === "42703") return null;
-    throw error;
-  }
+  if (!(await autofillReady(client))) return null;
+  return client.query(text, params);
 }
 
 export async function autofillKey(client, visitId) {
