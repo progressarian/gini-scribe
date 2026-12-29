@@ -23,6 +23,7 @@ import {
   nameKey,
   readNumber,
 } from "./common.js";
+import { masterRows } from "./masterCache.js";
 
 const COLUMNS = [
   "id",
@@ -653,7 +654,8 @@ export async function checkClaimPayers(client, schemeCode) {
 }
 
 export async function checkBillable(db, code) {
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT CASE WHEN p.code IS NULL THEN s.label ELSE p.label || ' › ' || s.label END AS name,
             s.is_active AND COALESCE(p.is_active, TRUE) AS active,
             EXISTS (SELECT 1 FROM patient_schemes c WHERE c.parent_code = s.code AND c.is_active)
@@ -710,11 +712,12 @@ export async function ruleForLine({ category, item, visitType = null, date } = {
   if (visitType !== null && visitType !== undefined && !VISIT_TYPES.includes(visitType)) {
     throw httpError(400, `Visit type must be one of: ${VISIT_TYPES.join(", ")}`);
   }
-  const { rows: found } = await db.query(ITEM_SCOPE_SQL, [itemId]);
+  const found = await masterRows(db, ITEM_SCOPE_SQL, [itemId]);
   if (!found.length) throw httpError(404, "That item doesn't exist");
   if (!code || RESERVED_CATEGORY_CODES.includes(code)) return NO_RULE;
   await checkBillable(db, code);
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT ${LIST_COLUMNS}, r.scheme_code <> $1 AS from_parent, ${SCOPE_RANK} AS rank
        FROM category_payment_rules r
       WHERE r.is_active

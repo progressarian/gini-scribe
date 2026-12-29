@@ -2,24 +2,9 @@ import { CASE_NOT_CANCELLED_SQL } from "../giniflow/testsHold.js";
 import { writeAudit } from "./audit.js";
 import { auditFields } from "./common.js";
 import { columnReady } from "../slots/readiness.js";
+import { MASTER_ENTITIES } from "./masterCache.js";
 
 export const AUTOFILL_FRESH_MIN = 10;
-
-const MASTER_ENTITIES = [
-  "service_items",
-  "service_subgroups",
-  "service_groups",
-  "service_item_aliases",
-  "category_item_rates",
-  "category_payment_rules",
-  "category_rules",
-  "discount_rules",
-  "patient_schemes",
-  "scheme_cap_overrides",
-  "tax_codes",
-  "billing_settings",
-  "doctors",
-];
 
 const KEY_SQL = `
   WITH v AS (

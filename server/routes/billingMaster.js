@@ -62,12 +62,18 @@ import {
   listSchemeTree,
   updateScheme,
 } from "../services/patientSchemes.js";
+import { masterChanged } from "../services/billing/masterCache.js";
 
 const router = Router();
 const BASE = "/billing/master";
 const master = requireCapability(CAP.BILLING_MASTER);
 
 const run = billingRoute;
+
+router.use(BASE, (req, res, next) => {
+  if (req.method !== "GET") res.on("finish", masterChanged);
+  next();
+});
 
 const idParam = (req, name = "id") => {
   const id = wholeNumber(req.params[name], "Id", { min: 1 });

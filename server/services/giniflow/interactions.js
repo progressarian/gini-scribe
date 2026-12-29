@@ -2,6 +2,7 @@ import pool from "../../config/db.js";
 import { consultKey, consultKeyToWrite } from "./consultScope.js";
 import { itemKey, otherDoctorMedicines } from "./consultMedicines.js";
 import { splitClasses, ruleKey, brandToken } from "../../../shared/giniflowInteractions.js";
+import { masterRows } from "../billing/masterCache.js";
 
 const OTHER_DOCTOR = "another doctor today";
 
@@ -68,7 +69,8 @@ export async function resolveClasses(names, db = pool) {
 }
 
 const loadRules = async (db) => {
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT class_a, class_b, severity, note FROM giniflow_interaction_rules WHERE is_active`,
   );
   return new Map(rows.map((r) => [ruleKey(r.class_a, r.class_b), r]));

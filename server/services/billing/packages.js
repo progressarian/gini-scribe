@@ -1,4 +1,5 @@
 import { paise } from "../../../shared/labPayment.js";
+import { masterRows } from "./masterCache.js";
 
 const PACKAGES_SQL = `
   SELECT p.id, p.name, p.base_price, array_agg(pp.part_item_id ORDER BY pp.part_item_id) AS parts
@@ -12,7 +13,7 @@ const PACKAGES_SQL = `
 const largestFirst = (a, b) => b.parts.length - a.parts.length || b.price - a.price || a.id - b.id;
 
 export async function activePackages(db) {
-  const { rows } = await db.query(PACKAGES_SQL);
+  const rows = await masterRows(db, PACKAGES_SQL);
   return rows
     .map((row) => ({
       id: row.id,

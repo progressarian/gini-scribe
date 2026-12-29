@@ -24,6 +24,7 @@ import {
 import { refuseRemoved } from "./removedDoctors.js";
 import { httpError } from "./transaction.js";
 import { cleanDate, INT_MAX, MONEY_MAX, readNumber, wholeNumber } from "./common.js";
+import { masterRows } from "./masterCache.js";
 
 function cleanItem(value) {
   const id = readNumber(value, "Choose a valid item");
@@ -123,7 +124,7 @@ const ITEM_SQL = (
 export async function itemRates(itemIds, category, db = pool) {
   const ids = [...new Set(itemIds)];
   if (!ids.length) return new Map();
-  const { rows } = await db.query(ITEM_SQL("i.id = ANY($1::int[])"), [
+  const rows = await masterRows(db, ITEM_SQL("i.id = ANY($1::int[])"), [
     ids,
     cleanCategory(category),
     indiaToday(),
@@ -152,7 +153,7 @@ export async function primeLineItems(inputs, db) {
     }
   }
   for (const { code, on, ids } of groups.values()) {
-    const { rows } = await db.query(ITEM_SQL("i.id = ANY($1::int[])"), [[...ids], code, on]);
+    const rows = await masterRows(db, ITEM_SQL("i.id = ANY($1::int[])"), [[...ids], code, on]);
     for (const id of ids) {
       const found = rows.filter((row) => row.id === id);
       db.prime(ITEM_SQL("i.id = $1"), [id, code, on], found);
@@ -180,7 +181,7 @@ export async function lineActual(
   const count = wholeNumber(quantity, "Quantity", { min: 1 }) ?? 1;
   const on = cleanDate(date, "Date") ?? indiaToday();
   const code = cleanCategory(category);
-  const { rows } = await db.query(ITEM_SQL("i.id = $1"), [itemId, code, on]);
+  const rows = await masterRows(db, ITEM_SQL("i.id = $1"), [itemId, code, on]);
   if (!rows.length) throw httpError(404, "That item doesn't exist");
   const [row] = rows;
   if (row.doctor_removed && !kept) {

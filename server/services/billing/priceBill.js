@@ -24,6 +24,7 @@ import {
 } from "./manualDiscounts.js";
 import { activePackages, choosePackages } from "./packages.js";
 import { lineActual, primeLineItems, priceLine } from "./priceLine.js";
+import { masterRows } from "./masterCache.js";
 import { httpError } from "./transaction.js";
 
 export const MAX_BILL_LINES = 100;
@@ -55,6 +56,7 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 function readOnce(db) {
   const seen = new Map();
   return {
+    source: db,
     query(text, params) {
       if (typeof text !== "string" || !/^\s*SELECT\b/i.test(text)) return db.query(text, params);
       const key = JSON.stringify([text, params ?? []]);
@@ -150,7 +152,8 @@ function needsSubCategory(displayLabel, suggestions) {
 
 async function describeCategory(code, db) {
   if (code === null) return null;
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT s.code, s.label, s.parent_code,
             CASE WHEN p.code IS NULL THEN s.label ELSE p.label || ' › ' || s.label END AS display_label,
             COALESCE(NULLIF(btrim(s.payer_name), ''), NULLIF(btrim(p.payer_name), '')) AS payer_name,

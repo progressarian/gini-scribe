@@ -8,6 +8,7 @@ import {
   GSTIN_PATTERN as GSTIN_SHAPE,
   gstinCheckCharacter,
 } from "../../../shared/pharmacyVocab.js";
+import { masterRows } from "./masterCache.js";
 
 export { STACKING_MODES };
 
@@ -109,23 +110,23 @@ const COLUMNS = `discount_stacking, allow_pay_later, max_codes_per_bill, gst_ena
                  cancel_charge_amount::float8, ${optionalMoney("billing_settings", "pay_later_limit")}::float8 AS pay_later_limit, updated_at, updated_by`;
 
 export async function getSettings(db = pool) {
-  const { rows } = await db.query(`SELECT ${COLUMNS} FROM billing_settings`);
+  const rows = await masterRows(db, `SELECT ${COLUMNS} FROM billing_settings`);
   if (!rows.length) throw httpError(500, "Billing settings are missing");
   return rows[0];
 }
 
 export async function addsConsultation(db = pool) {
-  const { rows } = await db.query("SELECT auto_add_consultation FROM billing_settings");
+  const rows = await masterRows(db, "SELECT auto_add_consultation FROM billing_settings");
   return rows[0]?.auto_add_consultation === true;
 }
 
 export async function addsLabCaseTests(db = pool) {
-  const { rows } = await db.query("SELECT auto_add_lab_case_tests FROM billing_settings");
+  const rows = await masterRows(db, "SELECT auto_add_lab_case_tests FROM billing_settings");
   return rows[0]?.auto_add_lab_case_tests === true;
 }
 
 export async function billsAtCheckIn(db = pool) {
-  const { rows } = await db.query("SELECT bill_at_check_in FROM billing_settings");
+  const rows = await masterRows(db, "SELECT bill_at_check_in FROM billing_settings");
   return rows[0]?.bill_at_check_in === true;
 }
 

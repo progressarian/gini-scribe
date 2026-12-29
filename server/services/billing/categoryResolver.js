@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { masterRows } from "./masterCache.js";
 
 const IST_DATE = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
@@ -42,7 +43,8 @@ function patientFacts(patient, date) {
 }
 
 export async function loadResolverData(db = pool) {
-  const { rows: schemes } = await db.query(
+  const schemes = await masterRows(
+    db,
     `SELECT s.code, s.label, s.parent_code, s.payer_name, s.requires_ref,
             s.is_active AND COALESCE(p.is_active, TRUE) AS active,
             s.requires_ref OR COALESCE(p.requires_ref, FALSE) AS needs_card,
@@ -53,7 +55,8 @@ export async function loadResolverData(db = pool) {
        LEFT JOIN patient_schemes p ON p.code = s.parent_code
       ORDER BY s.sort_order, s.label, s.code`,
   );
-  const { rows: rules } = await db.query(
+  const rules = await masterRows(
+    db,
     `SELECT id, scheme_code, name, min_age, max_age, gender, requires_card, mode, priority
        FROM category_rules
       WHERE is_active

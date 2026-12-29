@@ -62,6 +62,7 @@ import {
   statusForSide,
   trackConsultRoom,
 } from "./visitConsults.js";
+import { masterRows } from "../billing/masterCache.js";
 
 export const CLOSEABLE_CATEGORY = "in_control";
 
@@ -838,12 +839,14 @@ async function testUsage(db) {
 }
 
 export async function getTestPanels(db = pool, visitId = null) {
-  const [{ rows: panels }, { rows: tests }, usesByName] = await Promise.all([
-    db.query(
+  const [panels, tests, usesByName] = await Promise.all([
+    masterRows(
+      db,
       `SELECT panel_key, label, icon, test_names FROM giniflow_test_panels
         WHERE is_active ORDER BY display_order`,
     ),
-    db.query(
+    masterRows(
+      db,
       `SELECT c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss
          FROM giniflow_test_catalog c WHERE c.is_active ORDER BY c.test_name`,
     ),

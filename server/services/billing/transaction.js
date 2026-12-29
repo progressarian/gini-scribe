@@ -1,4 +1,5 @@
 import pool from "../../config/db.js";
+import { masterChanged, masterSettled } from "./masterCache.js";
 
 export function httpError(status, message, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra });
@@ -42,9 +43,11 @@ export async function inTransaction(work, db = pool) {
     return result;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
+    masterChanged();
     throw error;
   } finally {
     openTransactions.delete(client);
+    masterSettled(client);
     client.release();
   }
 }

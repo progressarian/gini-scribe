@@ -29,6 +29,7 @@ import {
   readNumber,
   wholeNumber,
 } from "./common.js";
+import { masterRows } from "./masterCache.js";
 
 const COLUMNS = [
   "id",
@@ -977,7 +978,8 @@ export async function checkCode(code, line, context, db = pool) {
   if (typeof code !== "string" || !code.trim()) throw httpError(400, "Enter a discount code");
   const text = code.trim();
   const asked = await matchFacts(line, context, db);
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT ${SPEC.columns}, ${REMOVED_LINE_DOCTOR("$2::int")}
        FROM discount_rules WHERE method = 'code' AND lower(code) = lower($1)`,
     [text, asked.line?.doctor_id ?? null],
@@ -991,7 +993,8 @@ export async function checkCode(code, line, context, db = pool) {
 
 export async function autoRulesFor(line, context, db = pool) {
   const asked = await matchFacts(line, context, db);
-  const { rows } = await db.query(
+  const rows = await masterRows(
+    db,
     `SELECT ${SPEC.columns}, ${REMOVED_LINE_DOCTOR("$3::int")} FROM discount_rules
       WHERE is_active AND method = 'auto' AND applies_per = $1
         AND (valid_from IS NULL OR valid_from <= $2::date)

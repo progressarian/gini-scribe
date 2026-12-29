@@ -1,4 +1,5 @@
 import { inOpenTransaction } from "./transaction.js";
+import { masterTouched } from "./masterCache.js";
 
 export const AUDIT_ACTIONS = [
   "create",
@@ -92,6 +93,7 @@ export async function writeAuditMany(client, entries, { actorId, ip, importId } 
     before: before === undefined || before === null ? null : redact(before),
     after: after === undefined || after === null ? null : redact(after),
   }));
+  for (const row of rows) masterTouched(client, row.entity);
   const { rowCount } = await insideTransaction(client, () =>
     client.query(
       `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
@@ -122,6 +124,7 @@ export async function writeAudit(
     ip ?? null,
     importId ?? null,
   ];
+  masterTouched(client, values[0]);
   const { rows } = await insideTransaction(client, () =>
     client.query(
       `INSERT INTO billing_audit (entity, entity_id, action, before, after, actor_id, ip, import_id)
