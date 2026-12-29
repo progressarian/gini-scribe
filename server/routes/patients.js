@@ -25,6 +25,7 @@ import {
   sealIdentity,
 } from "../services/patients/identity.js";
 import { requireDoctor, requireCapability } from "../middleware/auth.js";
+import { forgetSessions } from "../services/sessionCache.js";
 import { CAPABILITIES as CAP, hasCapability } from "../../shared/permissions.js";
 import { patientDirectory } from "../services/patientDirectory.js";
 import { listPatients } from "../services/patientList.js";
@@ -830,6 +831,7 @@ router.post("/patients/:id/reset-app-password", requireDoctor, async (req, res) 
     await pool
       .query("DELETE FROM auth_sessions WHERE patient_db=$1 AND patient_ref=$2", [db, ref])
       .catch(() => {});
+    forgetSessions();
 
     res.json({
       ok: true,

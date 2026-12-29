@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import pool from "../config/db.js";
 import { routePath } from "../utils/routePath.js";
+import { sessionIsLive } from "../services/sessionCache.js";
 import {
   CAPABILITIES as CAP,
   PATIENT_RECORDS_CAPABILITIES,
@@ -27,11 +28,7 @@ export const authMiddleware = async (req, res, next) => {
   if (!token) return next();
   try {
     const decoded = jwt.verify(token, getJwtSecret());
-    const session = await pool.query(
-      "SELECT 1 FROM auth_sessions WHERE token=$1 AND expires_at > NOW()",
-      [decoded.jti],
-    );
-    if (session.rows.length === 0) return next();
+    if (!(await sessionIsLive(decoded.jti))) return next();
 
     if (decoded.kind === "patient") {
       req.patient = {

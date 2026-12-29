@@ -16,6 +16,7 @@ import {
 import { changeOwnPin, pinMatches, resetDoctorPin } from "../services/doctorPin.js";
 import { loginLimiter, ownPinLimiter, pinAccountLimiter } from "../middleware/rateLimit.js";
 import { requireCapability, requireDoctor } from "../middleware/auth.js";
+import { forgetSessions } from "../services/sessionCache.js";
 import { CAPABILITIES, normalizeRole, ROLES } from "../../shared/permissions.js";
 import { assistedDoctorOf, clearAssistedCache, hasRxMos } from "../services/assistedDoctor.js";
 import { columnReady } from "../services/slots/readiness.js";
@@ -185,6 +186,7 @@ router.post("/auth/refresh", loginLimiter, validate(refreshTokenSchema), async (
         await pool
           .query("DELETE FROM auth_sessions WHERE doctor_id=$1", [result.row.doctor_id])
           .catch(() => {});
+        forgetSessions();
       }
       return res
         .status(401)
@@ -240,6 +242,7 @@ router.post("/auth/refresh", loginLimiter, validate(refreshTokenSchema), async (
 router.post("/auth/logout", async (req, res) => {
   if (req.doctor?.jti) {
     await pool.query("DELETE FROM auth_sessions WHERE token=$1", [req.doctor.jti]).catch(() => {});
+    forgetSessions();
   }
   if (req.body?.refresh_token) {
     const result = await lookupRefreshToken(req.body.refresh_token).catch(() => null);

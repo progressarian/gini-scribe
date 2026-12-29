@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { forgetSessions } from "./sessionCache.js";
 import { getGenieDb } from "./genieImport.js";
 import { revokePatientRefreshTokens } from "./refreshTokens.js";
 
@@ -194,6 +195,7 @@ export async function unlinkFamilyMember(
     `DELETE FROM auth_sessions WHERE kind = 'patient' AND patient_db = $1 AND patient_ref = $2`,
     [patientDb, member.id],
   );
+  forgetSessions();
   await revokePatientRefreshTokens(patientDb, member.id);
 
   return { id: unlinkId, member: { ...member, unlinked: true } };

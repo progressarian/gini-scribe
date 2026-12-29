@@ -22,6 +22,7 @@ import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import pool from "../config/db.js";
+import { forgetSessions } from "../services/sessionCache.js";
 import { isPatientBlocked } from "../services/patientBlockGuard.js";
 import { handleError } from "../utils/errorHandler.js";
 import { loginLimiter } from "../middleware/rateLimit.js";
@@ -567,6 +568,7 @@ router.post("/patient/auth/refresh", loginLimiter, async (req, res) => {
             [result.row.patient_db, result.row.patient_ref],
           )
           .catch(() => {});
+        forgetSessions();
       }
       return res
         .status(401)
@@ -627,6 +629,7 @@ router.post("/patient/auth/refresh", loginLimiter, async (req, res) => {
 router.post("/patient/auth/logout", async (req, res) => {
   if (req.patient?.jti) {
     await pool.query("DELETE FROM auth_sessions WHERE token=$1", [req.patient.jti]).catch(() => {});
+    forgetSessions();
   }
   if (req.body?.refresh_token) {
     const result = await lookupRefreshToken(req.body.refresh_token).catch(() => null);
@@ -671,6 +674,7 @@ router.get("/patient/auth/me", async (req, res) => {
           await pool
             .query("DELETE FROM auth_sessions WHERE token=$1", [req.patient.jti])
             .catch(() => {});
+          forgetSessions();
         }
         await revokePatientRefreshTokens("app", patient.id).catch(() => {});
         const linkedPatients = await listLinkedPatients("hospital", hospital.phone);
@@ -758,6 +762,7 @@ router.post("/patient/auth/change-password", async (req, res) => {
         [db, String(patient.id), req.patient.jti],
       )
       .catch(() => {});
+    forgetSessions();
 
     // Refresh tokens have no equivalent "current one" to spare here (the
     // client doesn't send its refresh token to this endpoint) — revoke all

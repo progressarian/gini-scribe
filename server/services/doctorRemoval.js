@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { forgetSessions } from "./sessionCache.js";
 import { DONE_OR_INPROGRESS } from "./availability.js";
 import { indiaToday } from "./billing/categoryResolver.js";
 import { setItemActive } from "./billing/serviceItems.js";
@@ -106,7 +107,7 @@ export async function removeDoctor(doctorId, input, ctx, db = pool) {
   const id = cleanDoctorId(doctorId);
   if (id === ctx?.actorId) throw httpError(409, "You can't delete your own account");
   const reason = cleanReason(input?.reason);
-  return inTransaction(async (client) => {
+  const removed = await inTransaction(async (client) => {
     const before = await lockDoctor(client, id);
     const already = before.is_active === false && before.removed_at !== null;
     const { rows } = already
@@ -140,6 +141,8 @@ export async function removeDoctor(doctorId, input, ctx, db = pool) {
       await audit(client, ctx?.actorId ?? null, "remove_doctor", id, { reason, ...result });
     return { doctor: shape(rows[0]), ...result, ...(await stillBooked(client, rows[0])) };
   }, db);
+  forgetSessions();
+  return removed;
 }
 
 export async function restoreDoctor(doctorId, ctx, db = pool) {

@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import pool from "../config/db.js";
 import { httpError, inTransaction } from "./billing/transaction.js";
 import { audit, cleanDoctorId, lockDoctor } from "./doctorRemoval.js";
+import { forgetSessions } from "./sessionCache.js";
 
 const PIN_HASH_ROUNDS = 10;
 
@@ -27,7 +28,7 @@ export async function resetDoctorPin(doctorId, input, ctx, db = pool) {
   const pin = typeof input?.pin === "string" ? input.pin : "";
   if (!PIN_PATTERN.test(pin)) throw httpError(400, "Enter a 4-digit PIN, numbers only");
   const pinHash = await bcrypt.hash(pin, PIN_HASH_ROUNDS);
-  return inTransaction(async (client) => {
+  const result = await inTransaction(async (client) => {
     const doctor = await lockDoctor(client, id);
     if (doctor.is_active === false) {
       throw httpError(409, `${doctor.name} was deleted — restore them before resetting their PIN`);
@@ -40,6 +41,8 @@ export async function resetDoctorPin(doctorId, input, ctx, db = pool) {
     await audit(client, ctx?.actorId ?? null, "reset_pin", id, { ip: ctx?.ip ?? null, ...revoked });
     return { doctor: { id: doctor.id, name: doctor.name }, signed_out: !self, ...revoked };
   }, db);
+  forgetSessions();
+  return result;
 }
 
 export async function changeOwnPin(input, ctx, db = pool) {

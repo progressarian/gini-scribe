@@ -3,6 +3,7 @@ import { Router } from "express";
 import pool from "../config/db.js";
 import { handleError } from "../utils/errorHandler.js";
 import { requireCapability } from "../middleware/auth.js";
+import { forgetSessions } from "../services/sessionCache.js";
 import { CAPABILITIES } from "../../shared/permissions.js";
 import {
   isValidBlockReason,
@@ -208,6 +209,7 @@ router.post(
       );
 
       await client.query("COMMIT");
+      forgetSessions();
 
       auditLog(req, "block_patient", patientId, { reason_code: reasonCode });
       res.json({ ok: true, patient: rows[0] });
