@@ -10,7 +10,7 @@ import {
 } from "../giniflow/receptionStation.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "../giniflow/labOnlyVisits.js";
 import { searchDayVisits } from "../giniflow/board.js";
-import { IST_TODAY } from "../giniflow/statusEngine.js";
+import { istToday } from "../../schemas/opdSummary.js";
 import { patientsOnBillNumber } from "./billNumberSearch.js";
 import { TEST_MATCHES_SQL } from "./testMatch.js";
 import {
@@ -255,11 +255,6 @@ const byArrival = (a, b) =>
 
 const arrivedFirst = (a, b) => Number(!a.checkedInAt) - Number(!b.checkedInAt) || byArrival(a, b);
 
-async function istToday(db) {
-  const { rows } = await db.query(`SELECT ${IST_TODAY}::text AS d`);
-  return rows[0].d;
-}
-
 let billingWrites = 0;
 const running = new Map();
 
@@ -296,7 +291,7 @@ async function firstBilledDay(db) {
 }
 
 export async function counterPatients(visitDate, q = "", now = new Date(), db = pool) {
-  const today = await istToday(db);
+  const today = istToday();
   const date = visitDate || today;
   if (date > today) throw httpError(400, "The counter can't show a future date");
   const isToday = date === today;

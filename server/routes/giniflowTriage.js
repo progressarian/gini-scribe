@@ -1,5 +1,6 @@
 import { Router } from "express";
 import pool from "../config/db.js";
+import { istToday } from "../schemas/opdSummary.js";
 import { handleError } from "../utils/errorHandler.js";
 import { requireCapability } from "../middleware/auth.js";
 import { validate, validateQuery } from "../middleware/validate.js";
@@ -34,10 +35,7 @@ const gate = requireCapability(CAP.GINIFLOW_TRIAGE);
 
 // "Today" is the IST day. The server runs UTC, so CURRENT_DATE would show
 // yesterday's list to anyone opening the board before 05:30 IST.
-const istToday = async () =>
-  (await pool.query(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0].d;
-
-const resolveDate = async (raw) => (/^\d{4}-\d{2}-\d{2}$/.test(raw || "") ? raw : await istToday());
+const resolveDate = async (raw) => (/^\d{4}-\d{2}-\d{2}$/.test(raw || "") ? raw : istToday());
 
 const triageError = (res, e, label) =>
   e.status && e.status < 500

@@ -10,6 +10,7 @@ import { consultsOf } from "../services/giniflow/visitConsults.js";
 import { refuseOtherDoctor } from "../services/giniflow/consultPrivacy.js";
 import { Router } from "express";
 import pool from "../config/db.js";
+import { istToday } from "../schemas/opdSummary.js";
 import { handleError } from "../utils/errorHandler.js";
 import { requireCapability } from "../middleware/auth.js";
 import {
@@ -535,10 +536,7 @@ const keepToOwnRow = (param) => (req, res, next, rowId) => {
 router.param("itemId", keepToOwnRow("itemId"));
 router.param("id", keepToOwnRow("id"));
 
-const istToday = async () =>
-  (await pool.query(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`)).rows[0].d;
-
-const resolveDate = async (raw) => raw || (await istToday());
+const resolveDate = async (raw) => raw || istToday();
 
 const vitalsGate = requireCapability(CAP.GINIFLOW_STATION_VITALS);
 
@@ -3092,10 +3090,7 @@ router.get(
       const readQueue = () =>
         getLabQueue(date, req.query.q ?? null, undefined, { room: req.labRoom });
       let data = await readQueue();
-      if (
-        date === (await istToday()) &&
-        (await sendPaidTestsToLab(data.awaiting, { role: "system" }))
-      )
+      if (date === istToday() && (await sendPaidTestsToLab(data.awaiting, { role: "system" })))
         data = await readQueue();
       let testCounts = null;
       if (req.labRoom !== LAB_ROOMS.COLLECTION) {

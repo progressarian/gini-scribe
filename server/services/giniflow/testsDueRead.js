@@ -5,7 +5,7 @@ import { machineFor, machinesOnBillLine } from "../../../shared/machineStages.js
 import { billedStepIds, isLiveBillItem } from "./patientBill.js";
 import { getMachines } from "./machineCatalog.js";
 import { ONLINE_VISIT_SQL } from "./rxFollowups.js";
-import { IST_TODAY } from "./istDay.js";
+import { istToday } from "../../schemas/opdSummary.js";
 
 export const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -267,9 +267,8 @@ export async function historyTestsForPatient(patientId, visitId = null, db = poo
     if (visit.patient_id !== patientId) throw fail(404, "Visit not found");
     return historyTestsToPlan(visit, db);
   }
-  const { rows } = await db.query(`SELECT ${IST_TODAY}::text AS today`);
   return historyTestsToPlan(
-    { id: crypto.randomUUID(), patient_id: patientId, visit_date: rows[0].today },
+    { id: crypto.randomUUID(), patient_id: patientId, visit_date: istToday() },
     db,
   );
 }

@@ -20,7 +20,8 @@ import {
 import { slotStartTime } from "../../../shared/slotHour.js";
 import { LAB_ONLY_DOCTOR, labOnlyPredicate } from "./labOnlyVisits.js";
 import { LAB_ONLY_STEP_NAMES } from "../../../shared/labOnly.js";
-import { advanceStatus, IST_TODAY } from "./statusEngine.js";
+import { advanceStatus } from "./statusEngine.js";
+import { istToday } from "../../schemas/opdSummary.js";
 import { skipsChiefStop } from "./journey.js";
 import { recordHealthrayObservation, firstUnrecordedStation } from "./observation.js";
 import { LIVE_LAB_CASE_SQL, TESTS_HOLD_SQL, testsOpenInScribe } from "./testsHold.js";
@@ -490,7 +491,7 @@ async function keepBothStopsFor(client, day) {
 }
 
 export async function syncAppointmentsToFlow({ date = null, db = pool, reuseRecent = true } = {}) {
-  const day = date || (await db.query(`SELECT ${IST_TODAY}::text AS d`)).rows[0].d;
+  const day = date || istToday();
   const lease = await takeSyncLease(db, day, { reuseRecent });
   if (lease.skipped) return { date: day, skippedRun: lease.skipped };
   let ok = false;

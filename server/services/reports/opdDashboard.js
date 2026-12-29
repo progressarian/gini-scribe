@@ -4,6 +4,7 @@ import { OPD_BUCKETS, OPD_TYPE_SETS } from "../../../shared/opdSummary.js";
 import { OPD_CONSULTANTS_SHOWN, OPD_TIMES_MIN_VISITS } from "../../../shared/opdMetrics.js";
 import { addDays, bucketsOf, previousRange } from "../billing/dashboardPeriods.js";
 import { BASE, GROUP_START_SQL, doctorList, typesFor } from "./opdSummary.js";
+import { istToday } from "../../schemas/opdSummary.js";
 import { budgetMap, getSlaConfig } from "../giniflow/board.js";
 import {
   bottlenecksOf,
@@ -134,13 +135,8 @@ function trendRows(buckets, rows, previousBuckets, previousRows) {
   });
 }
 
-async function istToday(db) {
-  const { rows } = await db.query(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS d`);
-  return rows[0].d;
-}
-
 async function cached(kind, { fresh, ...filters }, db, build) {
-  const today = await istToday(db);
+  const today = istToday();
   const key = JSON.stringify({ kind, ...filters, today });
   const hit = db === pool && !fresh ? cache.get(key) : null;
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;

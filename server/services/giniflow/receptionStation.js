@@ -11,7 +11,8 @@ import {
   isChainStatus,
   isExceptionStatus,
 } from "../../../shared/giniflowStatus.js";
-import { advanceStatus, IST_TODAY } from "./statusEngine.js";
+import { advanceStatus } from "./statusEngine.js";
+import { istToday } from "../../schemas/opdSummary.js";
 import { syncLabStepsFromLab, suggestVisitType } from "./journey.js";
 import {
   JOURNEY_STEPS_SQL,
@@ -1272,7 +1273,7 @@ export async function getArrivals(visitDate, q = "", now = new Date(), db = pool
 }
 
 export async function openExpected(appointmentId, db = pool) {
-  const day = (await db.query(`SELECT ${IST_TODAY}::text AS d`)).rows[0].d;
+  const day = istToday();
   const visitId = await openAwaitedVisit(day, appointmentId, db);
   const { expected } = await getArrivals(day, "", new Date(), db);
   const arrival = expected.find((a) => a.visitId === visitId);
@@ -1488,7 +1489,7 @@ export async function checkInWalkIn(
   // `visitDate` exists so the smoke suite can put a walk-in on a day of its own.
   // Today belongs to real patients; a test that checks one in there collides
   // with them and leaves a person on the live board.
-  const day = visitDate || (await db.query(`SELECT ${IST_TODAY}::text AS d`)).rows[0].d;
+  const day = visitDate || istToday();
   const slot = new Date().toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
