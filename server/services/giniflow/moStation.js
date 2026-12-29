@@ -817,23 +817,38 @@ async function todayOnVisit(visitId, db) {
   );
 }
 
-export async function getTestPanels(db = pool, visitId = null) {
-  const { rows: panels } = await db.query(
-    `SELECT panel_key, label, icon, test_names FROM giniflow_test_panels
-      WHERE is_active ORDER BY display_order`,
-  );
-  const { rows: tests } = await db.query(
-    `SELECT c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss
-       FROM giniflow_test_catalog c WHERE c.is_active ORDER BY c.test_name`,
-  );
-  const { rows: usage } = await db.query(
+const TEST_USAGE_CACHE_MS = 5 * 60 * 1000;
+let testUsageCache = null;
+
+async function testUsage(db) {
+  const shared = db === pool;
+  if (shared && testUsageCache && Date.now() - testUsageCache.at < TEST_USAGE_CACHE_MS) {
+    return testUsageCache.uses;
+  }
+  const { rows } = await db.query(
     `SELECT t.test_name, COUNT(*)::int AS uses
        FROM giniflow_lab_order_tests t
        JOIN giniflow_lab_orders o ON o.id = t.lab_order_id
       WHERE o.created_at > NOW() - INTERVAL '90 days'
       GROUP BY t.test_name`,
   );
-  const usesByName = new Map(usage.map((u) => [u.test_name, u.uses]));
+  const uses = new Map(rows.map((u) => [u.test_name, u.uses]));
+  if (shared) testUsageCache = { at: Date.now(), uses };
+  return uses;
+}
+
+export async function getTestPanels(db = pool, visitId = null) {
+  const [{ rows: panels }, { rows: tests }, usesByName] = await Promise.all([
+    db.query(
+      `SELECT panel_key, label, icon, test_names FROM giniflow_test_panels
+        WHERE is_active ORDER BY display_order`,
+    ),
+    db.query(
+      `SELECT c.test_name, ${catalogBasePriceSql("c")} AS price, c.gloss
+         FROM giniflow_test_catalog c WHERE c.is_active ORDER BY c.test_name`,
+    ),
+    testUsage(db),
+  ]);
   const schemeCode = visitId ? await schemeForVisit(visitId, db) : null;
   const schemePrices = schemeCode
     ? await testPricesFor(

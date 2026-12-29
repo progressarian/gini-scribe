@@ -25,6 +25,7 @@ import { publishNotice, realtimeStatus } from "../services/giniflow/realtimeBus.
 import { pauseVisit, resumeVisit } from "../services/giniflow/statusEngine.js";
 import {
   getSlaConfig,
+  slaConfigChanged,
   getDayBoard,
   getBottleneck,
   getDayStats,
@@ -370,6 +371,7 @@ router.patch(
         );
       }
       await client.query("COMMIT");
+      slaConfigChanged();
       res.json({ slaConfig: await getSlaConfig() });
     } catch (e) {
       await client.query("ROLLBACK");

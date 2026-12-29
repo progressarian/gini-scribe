@@ -53,12 +53,23 @@ import { journeyProgress } from "../../../shared/journeyOrder.js";
 import { machineForTest } from "../../../shared/machineStages.js";
 import { HOME_COLLECTION_SQL, VISIT_HOME_SAMPLE_SQL, homeSampleOf } from "./homeCollection.js";
 
+const SLA_CACHE_MS = 60 * 1000;
+let slaCache = null;
+
+export const slaConfigChanged = () => {
+  slaCache = null;
+};
+
 export async function getSlaConfig(db = pool) {
+  const shared = db === pool;
+  if (shared && slaCache && Date.now() - slaCache.at < SLA_CACHE_MS) {
+    return structuredClone(slaCache.config);
+  }
   const { rows } = await db.query(
     `SELECT station, label, description, budget_minutes, category_overrides, display_order
        FROM giniflow_sla_config ORDER BY display_order`,
   );
-  return rows.map((r) => ({
+  const config = rows.map((r) => ({
     station: r.station,
     label: r.label,
     description: r.description,
@@ -66,6 +77,8 @@ export async function getSlaConfig(db = pool) {
     categoryOverrides: r.category_overrides,
     displayOrder: r.display_order,
   }));
+  if (shared) slaCache = { at: Date.now(), config: structuredClone(config) };
+  return config;
 }
 
 export const budgetMap = (slaConfig) =>
