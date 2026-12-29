@@ -1,6 +1,7 @@
 import pool from "../../config/db.js";
 import { paise } from "../../../shared/labPayment.js";
 import { cleanUuid } from "./cashShifts.js";
+import { payoutModeChoices } from "./refundMode.js";
 
 const NOTES_SQL = `
   SELECT n.id, n.bill_no, n.credit_kind, n.status, n.patient_payable,
@@ -25,7 +26,9 @@ const NOTES_SQL = `
      AND (n.status = 'final' OR undone.after IS NOT NULL)`;
 
 const PAID_SQL = `
-  SELECT p.bill_id, p.mode, p.amount, p.received_at, p.received_by, e.balance_after
+  SELECT p.id, p.bill_id, p.mode, p.amount, p.reference, p.received_at, p.received_by,
+         p.voided_at,
+         e.balance_after
     FROM payments p
     JOIN bills n ON n.id = p.bill_id
     LEFT JOIN deposit_entries e ON e.payment_id = p.id
@@ -33,10 +36,15 @@ const PAID_SQL = `
 
 const STEP = { credited: 0, paid: 1, reverted: 2 };
 
-const paidEvent = (note, payment, names) => ({
+const paidEvent = (note, payment, names, live) => ({
   kind: "paid",
   at: payment.received_at,
   by: names.get(payment.received_by) ?? null,
+  by_id: payment.received_by ?? null,
+  payment_id: live && !payment.voided_at ? payment.id : null,
+  mode_choices: live && !payment.voided_at ? payoutModeChoices(payment.mode) : [],
+  reference: payment.reference ?? null,
+  credit_note_id: note.id,
   credit_note_no: note.bill_no,
   mode: payment.mode,
   amount: paise(payment.amount),
@@ -56,6 +64,7 @@ function eventsOf(note, paid, names) {
       kind: "credited",
       at: note.made_at,
       by: note.made_by,
+      credit_note_id: undone ? null : note.id,
       credit_note_no: note.bill_no,
       credit_kind: note.credit_kind,
       items,
@@ -63,7 +72,7 @@ function eventsOf(note, paid, names) {
       amount,
       change: -amount,
     },
-    ...payments.map((payment) => paidEvent(note, payment, names)),
+    ...payments.map((payment) => paidEvent(note, payment, names, !undone)),
   ];
   if (undone) {
     events.push({

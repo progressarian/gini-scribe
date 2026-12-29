@@ -67,7 +67,7 @@ export default function AccountMenu({ user, onLogout, sidebar = false, onTip }) 
           anchorRef={buttonRef}
           popoverRef={popupRef}
           align={sidebar ? "left" : "right"}
-          width={260}
+          width={208}
         >
           <div className="hdr-account" role="dialog" aria-label="Your account">
             <div className="hdr-account__who">

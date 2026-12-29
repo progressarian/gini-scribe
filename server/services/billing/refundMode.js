@@ -3,6 +3,7 @@ import { paise } from "../../../shared/labPayment.js";
 import { REFUND_MODES } from "../../../shared/billingVocab.js";
 import { writeAudit } from "./audit.js";
 import {
+  cleanUuid,
   drawerHolds,
   DRAWER_MODE,
   NEW_TAKE_MODES,
@@ -50,7 +51,16 @@ function cleanChange(input) {
   if (typed.length > REFERENCE_MAX) {
     throw httpError(400, `The reference is too long — keep it under ${REFERENCE_MAX} letters`);
   }
-  return { version, mode, reason, reference: mode === DRAWER_MODE ? null : typed || null };
+  const given = input?.payment_id;
+  const paymentId =
+    given === undefined || given === null || given === "" ? null : cleanUuid(given, "payout");
+  return {
+    version,
+    mode,
+    reason,
+    paymentId,
+    reference: mode === DRAWER_MODE ? null : typed || null,
+  };
 }
 
 async function lockRefund(client, creditNoteId) {
@@ -133,6 +143,29 @@ async function saveApprovedMode(client, request, wanted, ctx) {
   });
 }
 
+export const payoutModeChoices = (mode) => (TAKE_MODES.includes(mode) ? NEW_TAKE_MODES : []);
+
+async function correctOnePaidOut(client, id, request, paidOut, wanted, due, ctx) {
+  const payment = paidOut.find((row) => row.id === wanted.paymentId);
+  if (!payment) {
+    throw httpError(404, "That payout is no longer on this credit note — open it again");
+  }
+  const choices = payoutModeChoices(payment.mode);
+  if (!choices.length) throw httpError(409, "This payout's method can't be changed any more");
+  if (!choices.includes(wanted.mode)) {
+    throw httpError(400, `The refund method must be one of: ${choices.join(", ")}`);
+  }
+  if (!(await correctPaidOut(client, payment, wanted, ctx))) {
+    throw httpError(400, "That is already this payout's method");
+  }
+  if (payment.shift_id) await refreshClosedDrawer(client, payment.shift_id, ctx);
+  const after = await paidOutOn(client, id);
+  const oneMode = after.every((row) => row.mode === wanted.mode);
+  if (!due && oneMode && request.approved_mode !== wanted.mode) {
+    await saveApprovedMode(client, request, wanted, ctx);
+  }
+}
+
 export async function changeRefundMode(creditNoteId, input, ctx, db = pool) {
   const wanted = cleanChange(input);
   return inTransaction(async (client) => {
@@ -148,6 +181,14 @@ export async function changeRefundMode(creditNoteId, input, ctx, db = pool) {
       );
     }
     const paidOut = await paidOutOn(client, id);
+    if (wanted.paymentId) {
+      await correctOnePaidOut(client, id, request, paidOut, wanted, plan.due, ctx);
+      await client.query(
+        `UPDATE bills SET version = version + 1, updated_at = NOW(), updated_by = $2 WHERE id = $1`,
+        [id, ctx?.actorId ?? null],
+      );
+      return { ...(await refundPlan(id, client)), kept_as_deposit: 0 };
+    }
     const choices = refundModeChoices(plan.due, paidOut);
     if (!choices.length) {
       throw httpError(409, "This refund's method can't be changed any more");

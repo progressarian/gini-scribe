@@ -153,7 +153,11 @@ test.describe.serial("P4B-10 counter: Refund… and pay out", () => {
     await loginAs(page, "reception");
     await openBill(page, ids.card);
     await expect(refunds(page)).toContainText(`Credit note ${cn}`);
-    await expect(refunds(page)).toContainText("Approved: Card — Patient wants it on the card");
+    await expect(refunds(page)).toContainText("Approved: Card");
+    await refunds(page)
+      .getByRole("button", { name: `About credit note ${cn}` })
+      .hover();
+    await expect(page.getByRole("tooltip")).toContainText("Patient wants it on the card");
     const payOut = refunds(page).getByRole("group", { name: `Pay out on ${cn}` });
     await expect(payOut.getByLabel("Amount to pay back")).toHaveValue("800");
     const go = payOut.getByRole("button", { name: "Pay out ₹800" });

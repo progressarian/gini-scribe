@@ -157,14 +157,18 @@ export default function SidebarGroup({
         <NavCount value={total} alert={alert} label={alert ? `${total} waiting` : undefined} />
         <ChevronDown size={14} className="tab-menu-caret" aria-hidden="true" />
       </button>
-      {expanded && open ? (
-        <ul id={listId} className="tab-group__list" aria-label={label}>
-          {items.map((item) => (
-            <li key={item.path}>
-              <SidebarLink item={item} navState={navState} pathname={pathname} nested />
-            </li>
-          ))}
-        </ul>
+      {expanded ? (
+        <div className="tab-group__reveal" data-open={open}>
+          <div className="tab-group__clip">
+            <ul id={listId} className="tab-group__list" aria-label={label}>
+              {items.map((item) => (
+                <li key={item.path}>
+                  <SidebarLink item={item} navState={navState} pathname={pathname} nested />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       ) : null}
       {flyoutOpen && place ? (
         <div
@@ -172,6 +176,7 @@ export default function SidebarGroup({
           id={listId}
           className="tab-menu"
           role="menu"
+          data-motion-side=""
           aria-label={label}
           style={place}
           onMouseEnter={hoverIn}

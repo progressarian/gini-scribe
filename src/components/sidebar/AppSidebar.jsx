@@ -94,7 +94,7 @@ export default function AppSidebar({ navState, isMobile, drawerOpen, onCloseDraw
     .join(" ");
 
   return (
-    <aside className={className} aria-label="Sidebar">
+    <aside className={className} aria-label="Sidebar" data-motion-exit={isMobile ? "" : undefined}>
       {isMobile ? (
         <button
           type="button"

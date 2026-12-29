@@ -69,6 +69,7 @@ import {
   billingReportScanSchema,
   billingReceiptQuerySchema,
   billingRefundModeSchema,
+  billingRefundPayerSchema,
   billingRefundRevertSchema,
   billingRefundPreviewSchema,
   billingRefundBoardQuerySchema,
@@ -128,6 +129,7 @@ import {
 } from "../services/billing/creditLimitRequests.js";
 import { duesToday } from "../services/billing/dues.js";
 import { changeRefundMode } from "../services/billing/refundMode.js";
+import { changeRefundPayer, refundPayers } from "../services/billing/refundPayer.js";
 import { depositHolders } from "../services/billing/depositHolders.js";
 import { creditHistory } from "../services/billing/creditHistory.js";
 import { listReverted, revertRefund } from "../services/billing/refundRevert.js";
@@ -1172,6 +1174,19 @@ router.patch(
   master,
   validate(billingRefundModeSchema, BILLING_DESK_LABELS),
   run("Change refund method", 200, (req) => changeRefundMode(req.params.id, req.body, ctx(req))),
+);
+
+router.get(
+  `${BASE}/master/credit-notes/:id/payers`,
+  master,
+  run("Refund payers", 200, (req) => refundPayers(req.params.id)),
+);
+
+router.patch(
+  `${BASE}/master/credit-notes/:id/paid-by`,
+  master,
+  validate(billingRefundPayerSchema, BILLING_DESK_LABELS),
+  run("Change who paid back", 200, (req) => changeRefundPayer(req.params.id, req.body, ctx(req))),
 );
 
 router.post(

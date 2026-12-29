@@ -34,9 +34,16 @@ function outcomeText({ due, paid }, mode) {
   return `${fromPaise(due)} still to pay back: ${refundModeText(mode)}.${already}`;
 }
 
-export default function RefundModeForm({ note, bill, patientName, onSaved, onCancel }) {
+const payoutRefund = (payout) => ({
+  due: 0,
+  paid: [{ mode: payout.mode, amount: payout.amount, reference: payout.reference }],
+  approved_mode: payout.mode,
+  mode_choices: payout.mode_choices,
+});
+
+export default function RefundModeForm({ note, payout, bill, patientName, onSaved, onCancel }) {
   const change = useChangeRefundMode();
-  const { refund } = note;
+  const refund = payout ? payoutRefund(payout) : note.refund;
   const settled = !refund.due;
   const current = currentModeOf(refund);
   const [mode, setMode] = useState(current);
@@ -56,6 +63,7 @@ export default function RefundModeForm({ note, bill, patientName, onSaved, onCan
         visitId: bill.visit_id,
         version: note.version,
         mode,
+        ...(payout ? { payment_id: payout.payment_id } : {}),
         reference: asksReference ? reference.trim() || null : null,
         reason: reason.trim(),
       });

@@ -951,6 +951,21 @@ export function useChangeRefundMode() {
   );
 }
 
+export function useRefundPayers(creditNoteId) {
+  return useQuery({
+    queryKey: [...REFUND_BOARD, "payers", creditNoteId],
+    queryFn: () => read(`${DESK}/master/credit-notes/${creditNoteId}/payers`),
+    enabled: !!creditNoteId,
+  });
+}
+
+export function useChangeRefundPayer() {
+  return useRefundMutation(
+    async ({ creditNoteId, billId: _billId, visitId: _visitId, ...body }) =>
+      (await api.patch(`${DESK}/master/credit-notes/${creditNoteId}/paid-by`, body)).data,
+  );
+}
+
 export function useRevertRefund() {
   return useRefundMutation(
     async ({ creditNoteId, billId: _billId, visitId: _visitId, ...body }) =>

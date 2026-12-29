@@ -583,6 +583,8 @@ const PdfViewerModal = memo(function PdfViewerModal({
                   className="pdf-btn"
                   href={typeof url === "string" ? url : url.url}
                   download={viewDoc.file_name || "document"}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   title="Download"
                   aria-label="Download"

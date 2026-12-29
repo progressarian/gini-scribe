@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   CalendarDays,
   ChartColumn,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
+  CircleDashed,
   Clock,
-  Hourglass,
   Lightbulb,
-  Timer,
-  TriangleAlert,
+  ListChecks,
+  Stethoscope,
   Users,
   Workflow,
 } from "lucide-react";
@@ -18,8 +20,13 @@ import Dropdown from "../../components/ui/Dropdown";
 import Ico from "../../components/giniflow/Ico";
 import LoadingRows from "../../components/giniflow/LoadingRows";
 import StationBar from "../../components/giniflow/StationBar";
-import { useGiniflowReports } from "../../queries/hooks/useGiniflowBoard";
+import { Tile } from "../../components/giniflow/lab/LabStageTiles";
+import {
+  useGiniflowReportPatients,
+  useGiniflowReports,
+} from "../../queries/hooks/useGiniflowBoard";
 import "../../styles/giniflow-station.css";
+import "../../components/giniflow/lab/labRoom.css";
 import "./FlowReportsPage.css";
 
 const iso = (d) => {
@@ -86,222 +93,565 @@ const stepTiming = (b) => {
   return { planned, mean, med, typical, extra: typical - planned };
 };
 
-function recommendationsOf({ summary, compliance, topStep, breachRate }) {
-  const recs = [];
-  const topOver = topStep ? stepTiming(topStep).extra : 0;
-  if (topStep && topOver > 3)
-    recs.push(
-      `"${topStep.step_name}" is the #1 bottleneck — a typical patient spends ${topOver} min longer than planned here. Add capacity or rebalance load.`,
-    );
-  for (const c of compliance) {
-    const p = pct(c.within_target, c.total);
-    if (c.total >= 2 && p < BENCH_WARN)
-      recs.push(
-        `${c.label}: only ${p}% finished within the ${c.max_time_min} min journey target — review the target or the process.`,
-      );
-  }
-  if (breachRate > 15)
-    recs.push(
-      `Overall ${breachRate}% of visits ran over target — start with the top stations above.`,
-    );
-  if (!recs.length && summary.total_visits)
-    recs.push("All key measures are within target for this period.");
-  return recs;
+const spanText = (minutes) => {
+  const whole = Math.round(minutes);
+  if (whole < 60) return `${whole} min`;
+  const rest = whole % 60;
+  return rest ? `${Math.floor(whole / 60)} h ${rest} min` : `${Math.floor(whole / 60)} h`;
+};
+
+const splitText = (consult, samplesOnly, fallback) =>
+  samplesOnly > 0 ? `${consult} consultation · ${samplesOnly} samples only` : fallback;
+
+const hourLabel = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? "AM" : "PM"}`;
+
+const STATION_ACTION = {
+  checkin_to_vitals: "Add a vitals desk at peak hours",
+  vitals: "Check vitals equipment and staffing",
+  wait_sd: "Add an MO at peak hours",
+  sd: "Have reports ready before the MO",
+  wait_doctor: "Review consultant slots and start time",
+  doctor: "Move work-up to the MO or raise the budget",
+  wait_rx: "Add a second prescription desk",
+  rx_explain: "Have prescriptions printed first",
+  pharmacy: "Prepare medicines before the patient arrives",
+  lab_total: "Check sample-to-analyser delays",
+};
+const MAX_FIXES = 3;
+const DEFAULT_ACTION = "Review staffing at peak hours";
+
+const stationVerdict = (b) => {
+  const { extra } = stepTiming(b);
+  if (Number(b.total_count) < MIN_CASES) return { tone: "none", text: "Too few cases" };
+  if (extra > 0) return { tone: extra > 5 ? "bad" : "warn", text: `Over by ${extra} min` };
+  return { tone: "good", text: "Within budget" };
+};
+
+const judged = (b) => Number(b.total_count) >= MIN_CASES && stepTiming(b).extra > 0;
+
+const journeyTone = (minutes, target) =>
+  minutes == null || !target ? "plan" : minutes > target ? "bad" : "good";
+
+function fixesOf({ stations, hours, doctors, summary, notCompleted, includesToday }) {
+  const fixes = stations
+    .filter(judged)
+    .slice(0, 2)
+    .map((b) => ({
+      key: b.station,
+      tone: stationVerdict(b).tone,
+      big: spanText(b.excess_minutes),
+      unit: "extra waiting",
+      name: b.step_name,
+      action: STATION_ACTION[b.station] || DEFAULT_ACTION,
+    }));
+
+  const slowHour = hours
+    .filter((h) => h.timed >= MIN_CASES)
+    .reduce((worst, h) => (!worst || h.avg_visit_min > worst.avg_visit_min ? h : worst), null);
+  if (slowHour && summary.avg_visit_min != null && slowHour.avg_visit_min > summary.avg_visit_min)
+    fixes.push({
+      key: "hour",
+      tone: "warn",
+      big: hourLabel(slowHour.key),
+      unit: `arrivals take ${spanText(slowHour.avg_visit_min)}`,
+      name: "Slowest arrival hour",
+      action: "Add staff or spread slots for this hour",
+    });
+
+  const seen = doctors.filter((d) => d.seen >= MIN_CASES);
+  const slowest = seen.reduce((a, d) => (!a || d.avg_wait_min > a.avg_wait_min ? d : a), null);
+  const quickest = seen.reduce((a, d) => (!a || d.avg_wait_min < a.avg_wait_min ? d : a), null);
+  if (seen.length > 1 && slowest.avg_wait_min - quickest.avg_wait_min >= 10)
+    fixes.push({
+      key: "doctor",
+      tone: "warn",
+      big: spanText(slowest.avg_wait_min),
+      unit: "wait to be seen",
+      name: slowest.key,
+      action: "Review this consultant's slots and start time",
+    });
+
+  if (!includesToday && notCompleted > 0)
+    fixes.push({
+      key: "open",
+      tone: "none",
+      big: String(notCompleted),
+      unit: "visits with no exit",
+      name: "Not measured",
+      action: "Mark every patient exited at the last station",
+    });
+
+  return fixes.slice(0, MAX_FIXES);
 }
 
-function CardTitle({ id, icon, children }) {
+function Card({ id, icon, title, legend, children, className = "" }) {
   return (
-    <h2 id={id} className="frp-card__title">
-      <span className="frp-card__ico">
-        <Ico as={icon} size={15} />
-      </span>
+    <section className={`frp-card ${className}`} aria-labelledby={id}>
+      <div className="frp-card__head">
+        <h2 id={id} className="frp-card__title">
+          <span className="frp-card__ico">
+            <Ico as={icon} size={15} />
+          </span>
+          {title}
+        </h2>
+        {legend}
+      </div>
       {children}
-    </h2>
-  );
-}
-
-function SummaryTile({ icon, tone, value, label, sub }) {
-  return (
-    <div className={`frp-tile${tone ? ` frp-tile--${tone}` : ""}`}>
-      <span className="frp-tile__ico">
-        <Ico as={icon} size={18} />
-      </span>
-      <span className="frp-tile__val">{value}</span>
-      <span className="frp-tile__lbl">{label}</span>
-      {sub && <span className="frp-tile__sub">{sub}</span>}
-    </div>
-  );
-}
-
-function Bar({ value, max, tone, label }) {
-  const width = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  return (
-    <div className="frp-bar">
-      <span className="frp-bar__lbl">{label}</span>
-      <span className="frp-bar__track" aria-hidden="true">
-        <span className={`frp-bar__fill frp-bar__fill--${tone}`} style={{ width: `${width}%` }} />
-      </span>
-    </div>
-  );
-}
-
-function OnTimeCard({ compliance, target }) {
-  const rows = [...compliance].sort(
-    (a, b) => pct(a.within_target, a.total) - pct(b.within_target, b.total),
-  );
-  return (
-    <section className="frp-card" aria-labelledby="frp-ontime">
-      <CardTitle id="frp-ontime" icon={CircleCheck}>
-        Did visits finish on time?
-      </CardTitle>
-      <p className="frp-card__hint">
-        Share of patients whose whole visit — check-in to exit — fitted inside the
-        {target ? ` ${target} min` : ""} journey target, by appointment type.
-      </p>
-      {!rows.length && <p className="frp-empty">No finished visits in this range.</p>}
-      <ul className="frp-rows">
-        {rows.map((c) => {
-          const p = pct(c.within_target, c.total);
-          const tone = toneOf(p);
-          const late = c.total - c.within_target;
-          return (
-            <li key={c.visit_type_id} className={`frp-row frp-row--${tone}`}>
-              <div className="frp-row__head">
-                <span className="frp-row__name">{c.label}</span>
-                <span className="frp-row__verdict">{verdictOf(p)}</span>
-                <span className="frp-row__big">{p}%</span>
-              </div>
-              <Bar value={p} max={100} tone={tone} label="On time" />
-              <p className="frp-row__foot">
-                {c.within_target} of {c.total} patients finished within {c.max_time_min} min
-                {late > 0 ? ` · ${late} ran late` : ""}.
-              </p>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }
 
-function TimeCard({ bottlenecks, ranked, withinBudget, lowData }) {
+function Legend({ items }) {
   return (
-    <section className="frp-card" aria-labelledby="frp-time">
-      <CardTitle id="frp-time" icon={Hourglass}>
-        Where the time goes
-      </CardTitle>
-      <p className="frp-card__hint">
-        Stations where a typical patient spends longer than the time budget set in Time budgets on
-        the flow board. Worst first.
-      </p>
-      {!bottlenecks.length ? (
-        <p className="frp-empty">No completed station steps in this range.</p>
-      ) : !ranked.length ? (
-        <p className="frp-ok">No station runs over budget for a typical patient.</p>
-      ) : (
-        <ol className="frp-rows">
-          {ranked.slice(0, 6).map((b, index) => {
-            const { planned, mean, med, typical, extra } = stepTiming(b);
-            const tone = extra > 5 ? "bad" : "warn";
-            const scale = Math.max(planned, typical, 1);
-            const skewed = med != null && mean > med * 1.5;
-            return (
-              <li key={b.station} className={`frp-row frp-row--${tone}`}>
-                <div className="frp-row__head">
-                  <span className="frp-row__rank">{index + 1}</span>
-                  <span className="frp-row__name">{b.step_name}</span>
-                  <span className="frp-row__big">+{extra} min</span>
-                </div>
-                <Bar value={planned} max={scale} tone="plan" label={`Planned ${planned} min`} />
-                <Bar value={typical} max={scale} tone={tone} label={`Typical ${typical} min`} />
-                <p className="frp-row__foot">
-                  {pct(b.exceeded_count, b.total_count)}% of patients ({b.exceeded_count} of{" "}
-                  {b.total_count}) took longer than planned.
-                  {skewed &&
-                    ` A few very long cases pull the average up to ${Math.round(mean)} min.`}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {(withinBudget > 0 || lowData > 0) && (
-        <p className="frp-card__hint frp-card__hint--foot">
-          {withinBudget > 0 &&
-            `${withinBudget} other station${withinBudget === 1 ? "" : "s"} stayed within budget.`}
-          {withinBudget > 0 && lowData > 0 && " "}
-          {lowData > 0 &&
-            `${lowData} station${lowData === 1 ? "" : "s"} not shown — fewer than ${MIN_CASES} completed cases, too few to judge.`}
-        </p>
-      )}
-    </section>
+    <ul className="frp-legend">
+      {items.map((item) => (
+        <li key={item.label}>
+          <span className={`frp-legend__key frp-legend__key--${item.tone}`} aria-hidden="true" />
+          {item.label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function DailyCard({ daily }) {
+const STATUS_LEGEND = [
+  { tone: "good", label: "Within budget" },
+  { tone: "warn", label: "Slightly over" },
+  { tone: "bad", label: "Over budget" },
+  { tone: "mark", label: "Budget" },
+];
+
+function OnTimeRing({ percent, timed, late, target }) {
+  const tone = timed ? toneOf(percent) : "plan";
+  const radius = 52;
+  const round = 2 * Math.PI * radius;
   return (
-    <section className="frp-card" aria-labelledby="frp-daily">
-      <CardTitle id="frp-daily" icon={CalendarDays}>
-        Daily breakdown
-      </CardTitle>
-      {!daily.length ? (
-        <p className="frp-empty">No visits in this range.</p>
-      ) : (
-        <div className="frp-tablewrap">
-          <table className="frp-table">
-            <thead>
-              <tr>
-                <th scope="col">Day</th>
-                <th scope="col" className="frp-num">
-                  Patients
-                </th>
-                <th scope="col" className="frp-num">
-                  Finished
-                </th>
-                <th scope="col" className="frp-num">
-                  Avg visit
-                </th>
-                <th scope="col">On time</th>
-                <th scope="col" className="frp-num">
-                  Over target
-                </th>
-                <th scope="col">Longest over target</th>
-              </tr>
-            </thead>
-            <tbody>
-              {daily.map((d) => {
-                const p = pct(d.within_target, d.completed);
-                return (
-                  <tr key={d.day}>
-                    <th scope="row">
-                      {dayText(d.day, { weekday: "short", day: "numeric", month: "short" })}
-                    </th>
-                    <td className="frp-num">{d.patients}</td>
-                    <td className="frp-num">{d.completed}</td>
-                    <td className="frp-num">
-                      {d.avg_visit_min == null ? "—" : `${d.avg_visit_min} min`}
-                    </td>
-                    <td>
-                      {d.completed ? (
-                        <span className={`frp-pill frp-pill--${toneOf(p)}`}>{p}%</span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="frp-num">{d.breaches}</td>
-                    <td className="frp-muted">
-                      {d.worst_breach
-                        ? `${d.worst_breach.patient_name} — ${d.worst_breach.mins} of ${d.worst_breach.max_time_min} min`
-                        : "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+    <div className="frp-ring">
+      <svg
+        viewBox="0 0 128 128"
+        className="frp-ring__svg"
+        role="img"
+        aria-label={`${percent}% on time`}
+      >
+        <circle className="frp-ring__track" cx="64" cy="64" r={radius} />
+        <circle
+          className={`frp-ring__arc frp-stroke--${tone}`}
+          cx="64"
+          cy="64"
+          r={radius}
+          strokeDasharray={`${(percent / 100) * round} ${round}`}
+          transform="rotate(-90 64 64)"
+        />
+        <text x="64" y="62" className="frp-ring__val">
+          {timed ? `${percent}%` : "—"}
+        </text>
+        <text x="64" y="82" className="frp-ring__lbl">
+          on time
+        </text>
+      </svg>
+      <div className="frp-ring__facts">
+        <span className={`frp-pill frp-pill--${tone === "plan" ? "none" : tone}`}>
+          {timed ? verdictOf(percent) : "No completed visits"}
+        </span>
+        <dl className="frp-facts">
+          <div>
+            <dt>On time</dt>
+            <dd>{timed - late}</dd>
+          </div>
+          <div>
+            <dt>Late</dt>
+            <dd>{late}</dd>
+          </div>
+          <div>
+            <dt>Target</dt>
+            <dd>{target ? `${target} min` : "—"}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+function JourneyStrip({ steps }) {
+  if (!steps.length) return <p className="frp-empty">No completed station steps in this range.</p>;
+  return (
+    <ol className="frp-journey">
+      {steps.map((b, index) => {
+        const { planned, typical } = stepTiming(b);
+        const verdict = stationVerdict(b);
+        const scale = Math.max(planned * 2, typical, 1);
+        return (
+          <li
+            key={b.station}
+            className={`frp-step frp-step--${verdict.tone}`}
+            title={`${b.step_name}: typical ${typical} min, budget ${planned} min, ${b.exceeded_count} of ${b.total_count} over`}
+          >
+            {index > 0 && <Ico as={ChevronRight} size={14} />}
+            <div className="frp-step__box">
+              <span className="frp-step__name">{b.step_name}</span>
+              <span className="frp-step__val">
+                {typical}
+                <small>m</small>
+                <span className="frp-step__of">of {planned}m</span>
+              </span>
+              <span className="frp-meter" aria-hidden="true">
+                <span
+                  className={`frp-meter__fill frp-fill--${verdict.tone}`}
+                  style={{ width: `${Math.min(100, (typical / scale) * 100)}%` }}
+                />
+                <span className="frp-meter__mark" style={{ left: `${(planned / scale) * 100}%` }} />
+              </span>
+              <span className="frp-step__tag">{verdict.text}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function FixCards({ fixes }) {
+  if (!fixes.length)
+    return (
+      <p className="frp-ok">
+        <Ico as={CircleCheck} size={16} /> Nothing is over budget in this period.
+      </p>
+    );
+  return (
+    <ol className="frp-fixes">
+      {fixes.map((fix, index) => (
+        <li key={fix.key} className={`frp-fix frp-fix--${fix.tone}`}>
+          <span className="frp-fix__rank">{index + 1}</span>
+          <span className="frp-fix__name" title={fix.name}>
+            {fix.name}
+          </span>
+          <span className="frp-fix__big">{fix.big}</span>
+          <span className="frp-fix__unit">{fix.unit}</span>
+          <span className="frp-fix__action">
+            <Ico as={ArrowRight} size={13} /> {fix.action}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function HBars({ rows, empty }) {
+  if (!rows.length) return <p className="frp-empty">{empty}</p>;
+  const scale = Math.max(1, ...rows.map((row) => Math.max(row.value ?? 0, row.mark ?? 0)));
+  return (
+    <ul className="frp-hbars">
+      {rows.map((row) => (
+        <li key={row.key} className="frp-hbar" title={row.title}>
+          <span className="frp-hbar__name" title={row.label}>
+            {row.label}
+          </span>
+          <span className="frp-hbar__track">
+            <span
+              className={`frp-hbar__fill frp-fill--${row.tone}`}
+              style={{ width: `${((row.value ?? 0) / scale) * 100}%` }}
+            />
+            {row.mark != null && (
+              <span className="frp-meter__mark" style={{ left: `${(row.mark / scale) * 100}%` }} />
+            )}
+          </span>
+          <span className="frp-hbar__val">{row.valueText}</span>
+          {row.note && <span className="frp-hbar__note">{row.note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Columns({ items, caption, unit = "", mark = null, markLabel }) {
+  const scale = Math.max(1, mark ?? 0, ...items.map((item) => item.value ?? 0)) * 1.15;
+  const every = Math.ceil(items.length / 12);
+  return (
+    <figure className="frp-cols">
+      <figcaption>{caption}</figcaption>
+      <div className="frp-cols__plot">
+        {mark != null && (
+          <span className="frp-cols__mark" style={{ bottom: `${(mark / scale) * 100}%` }}>
+            <span>{markLabel}</span>
+          </span>
+        )}
+        {items.map((item, index) => (
+          <div key={item.key} className="frp-col" title={item.title}>
+            <span className="frp-col__val">{item.value == null ? "" : `${item.value}${unit}`}</span>
+            <span
+              className={`frp-col__bar frp-fill--${item.tone}`}
+              style={{ height: `${((item.value ?? 0) / scale) * 100}%` }}
+            />
+            <span className="frp-col__lbl">{index % every === 0 ? item.label : ""}</span>
+          </div>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+const HOUR_LEGEND = [
+  { tone: "soft", label: "Patients" },
+  { tone: "deep", label: "Avg journey (min)" },
+  { tone: "bad", label: "Over target" },
+];
+
+function PairedColumns({ items, target, selected, onSelect }) {
+  const headroom = 1.15;
+  const mostPatients = Math.max(1, ...items.map((item) => item.arrived)) * headroom;
+  const longest = Math.max(1, target ?? 0, ...items.map((item) => item.journey ?? 0)) * headroom;
+  return (
+    <figure className="frp-cols">
+      <div className="frp-cols__plot frp-cols__plot--pairs">
+        {target != null && (
+          <span className="frp-cols__mark" style={{ bottom: `${(target / longest) * 100}%` }}>
+            <span>target {target}</span>
+          </span>
+        )}
+        {items.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className="frp-pair"
+            title={`${item.title} — select to list these patients`}
+            aria-pressed={selected === item.key}
+            onClick={() => onSelect(item.key)}
+          >
+            <span className="frp-col">
+              <span className="frp-col__val">{item.arrived}</span>
+              <span
+                className="frp-col__bar frp-fill--soft"
+                style={{ height: `${(item.arrived / mostPatients) * 100}%` }}
+              />
+            </span>
+            <span className="frp-col">
+              <span className="frp-col__val">{item.journey ?? ""}</span>
+              <span
+                className={`frp-col__bar frp-fill--${item.tone === "bad" ? "bad" : "deep"}`}
+                style={{ height: `${((item.journey ?? 0) / longest) * 100}%` }}
+              />
+            </span>
+            <span className="frp-pair__lbl">{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+const ALL_HOURS = "all";
+
+const checkInText = (iso, withDay) =>
+  iso
+    ? new Date(iso).toLocaleString("en-IN", {
+        ...(withDay ? { day: "numeric", month: "short" } : {}),
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "Asia/Kolkata",
+      })
+    : "—";
+
+const slowestStep = (steps, stations) =>
+  steps
+    .map((step) => {
+      const station = stations.find((entry) => entry.station === step.station);
+      return station ? { label: station.label, over: step.minutes - station.budget } : null;
+    })
+    .filter((step) => step && step.over > 0)
+    .sort((a, b) => b.over - a.over)[0];
+
+function PatientBreakdown({ start, end, drill, onDrill, hours, cardRef }) {
+  const open = drill !== null;
+  const hour = drill === null || drill === ALL_HOURS ? null : drill;
+  const { data, isLoading, isError, refetch } = useGiniflowReportPatients(start, end, hour, open);
+  const stations = data?.stations || [];
+  const patients = data?.patients || [];
+  const target = data?.journey_target_min ?? null;
+  const options = [
+    { value: ALL_HOURS, label: "All arrival hours" },
+    ...hours.map((h) => ({ value: String(h.key), label: `Checked in ${hourLabel(h.key)}` })),
+  ];
+  return (
+    <section className="frp-card" aria-labelledby="frp-patients" ref={cardRef}>
+      <div className="frp-card__head">
+        <h2 id="frp-patients" className="frp-card__title">
+          <span className="frp-card__ico">
+            <Ico as={ListChecks} size={15} />
+          </span>
+          Patient by patient
+        </h2>
+        {open && (
+          <Dropdown
+            className="frp-period"
+            value={String(drill)}
+            options={options}
+            onChange={(value) => onDrill(value === ALL_HOURS ? ALL_HOURS : Number(value))}
+            ariaLabel="Arrival hour"
+          />
+        )}
+      </div>
+      {!open ? (
+        <div className="frp-prompt">
+          <p className="frp-empty">
+            Select an hour in the chart above, or list every patient in this period.
+          </p>
+          <button type="button" className="frp-retry" onClick={() => onDrill(ALL_HOURS)}>
+            Show all patients
+          </button>
         </div>
+      ) : isLoading ? (
+        <LoadingRows label="Loading patients…" />
+      ) : isError ? (
+        <div className="frp-prompt">
+          <p className="frp-empty">Couldn&apos;t load the patient list.</p>
+          <button type="button" className="frp-retry" onClick={() => refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : !patients.length ? (
+        <p className="frp-empty">No consultation patients checked in then.</p>
+      ) : (
+        <>
+          <div className="frp-tablewrap">
+            <table className="frp-table frp-table--grid" aria-labelledby="frp-patients">
+              <thead>
+                <tr>
+                  <th scope="col">Patient</th>
+                  <th scope="col">Checked in</th>
+                  <th scope="col">Consultant</th>
+                  <th scope="col" className="frp-num">
+                    Journey
+                  </th>
+                  {stations.map((station) => (
+                    <th key={station.station} scope="col" className="frp-num frp-th--step">
+                      {station.label}
+                      <small>{station.budget}m</small>
+                    </th>
+                  ))}
+                  <th scope="col">Slowest step</th>
+                </tr>
+              </thead>
+              <tbody>
+                {patients.map((patient) => {
+                  const spent = new Map(patient.steps.map((step) => [step.station, step.minutes]));
+                  const slowest = slowestStep(patient.steps, stations);
+                  const late =
+                    target != null && patient.minutes != null && patient.minutes > target;
+                  return (
+                    <tr key={patient.visit_id}>
+                      <th scope="row" className="frp-clip" title={patient.patient_name}>
+                        {patient.patient_name}
+                        <small>{patient.file_no || "No file no"}</small>
+                      </th>
+                      <td>{checkInText(patient.checked_in_at, start !== end)}</td>
+                      <td className="frp-clip" title={patient.doctor || ""}>
+                        {patient.doctor || "—"}
+                      </td>
+                      <td className={`frp-num${late ? " frp-cell--over" : ""}`}>
+                        {patient.minutes == null ? (
+                          <span className="frp-pill frp-pill--none">{patient.status_label}</span>
+                        ) : (
+                          spanText(patient.minutes)
+                        )}
+                      </td>
+                      {stations.map((station) => {
+                        const minutes = spent.get(station.station);
+                        const over = minutes != null && minutes > station.budget;
+                        return (
+                          <td
+                            key={station.station}
+                            className={`frp-num${over ? " frp-cell--over" : ""}`}
+                            title={
+                              over
+                                ? `${minutes - station.budget} min over the ${station.budget} min budget`
+                                : undefined
+                            }
+                          >
+                            {minutes == null ? "—" : `${minutes}m`}
+                          </td>
+                        );
+                      })}
+                      <td>{slowest ? `${slowest.label} +${slowest.over}m` : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {data.total > patients.length && (
+            <p className="frp-empty frp-note">
+              Showing the {patients.length} longest journeys of {data.total}. Narrow the period or
+              pick an hour to see the rest.
+            </p>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+function DailyTable({ daily }) {
+  return (
+    <details className="frp-details">
+      <summary>Show daily figures</summary>
+      <div className="frp-tablewrap">
+        <table className="frp-table" aria-label="Daily breakdown">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col" className="frp-num">
+                Arrived
+              </th>
+              <th scope="col" className="frp-num">
+                Completed
+              </th>
+              <th scope="col" className="frp-num">
+                Not completed
+              </th>
+              <th scope="col" className="frp-num">
+                Avg journey
+              </th>
+              <th scope="col">On time</th>
+              <th scope="col" className="frp-num">
+                Over target
+              </th>
+              <th scope="col">Longest over target</th>
+            </tr>
+          </thead>
+          <tbody>
+            {daily.map((d) => {
+              const p = pct(d.within_target, d.timed);
+              return (
+                <tr key={d.day}>
+                  <th scope="row">
+                    {dayText(d.day, { weekday: "short", day: "numeric", month: "short" })}
+                  </th>
+                  <td className="frp-num">{d.patients}</td>
+                  <td className="frp-num">{d.completed}</td>
+                  <td className="frp-num">{d.patients - d.completed}</td>
+                  <td className="frp-num">
+                    {d.avg_visit_min == null ? "—" : `${d.avg_visit_min} min`}
+                  </td>
+                  <td>
+                    {d.timed ? (
+                      <span className={`frp-pill frp-pill--${toneOf(p)}`}>{p}%</span>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="frp-num">{d.breaches}</td>
+                  <td className="frp-muted">
+                    {d.worst_breach
+                      ? `${d.worst_breach.patient_name} — ${d.worst_breach.mins} of ${d.worst_breach.max_time_min} min`
+                      : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 
@@ -324,6 +674,14 @@ export default function FlowReportsPage() {
   }, [start, end]);
   const tooLong = dayCount > 92;
 
+  const [drill, setDrill] = useState(null);
+  const patientsRef = useRef(null);
+  useEffect(() => setDrill(null), [start, end]);
+  const showPatients = (value) => {
+    setDrill(value);
+    patientsRef.current?.scrollIntoView({ block: "nearest" });
+  };
+
   const { data, isLoading, isError, refetch, isFetching } = useGiniflowReports(
     tooLong ? null : start,
     tooLong ? null : end,
@@ -334,20 +692,66 @@ export default function FlowReportsPage() {
   const bottlenecks = data?.bottlenecks || [];
   const daily = data?.daily || [];
   const target = data?.journey_target_min ?? null;
-  const onTimePct = pct(summary.completed - summary.breached, summary.completed);
-  const breachRate = pct(summary.breached, summary.completed);
+  const timed = summary.timed || 0;
+  const onTimePct = pct(timed - summary.breached, timed);
+  const notCompleted = (summary.total_visits || 0) - (summary.completed || 0);
+  const includesToday = end >= today;
 
-  const { ranked, withinBudget, lowData } = useMemo(() => {
-    const enough = bottlenecks.filter((b) => Number(b.total_count) >= MIN_CASES);
-    const over = enough.filter((b) => stepTiming(b).extra > 0);
-    return {
-      ranked: over,
-      withinBudget: enough.length - over.length,
-      lowData: bottlenecks.length - enough.length,
-    };
-  }, [bottlenecks]);
-  const topStep = ranked[0];
-  const recs = recommendationsOf({ summary, compliance, topStep, breachRate });
+  const hours = data?.by_hour || [];
+  const doctors = data?.by_doctor || [];
+  const stations = useMemo(
+    () => [...bottlenecks].sort((a, b) => b.excess_minutes - a.excess_minutes),
+    [bottlenecks],
+  );
+  const journeySteps = useMemo(
+    () => [...bottlenecks].sort((a, b) => a.order - b.order),
+    [bottlenecks],
+  );
+  const fixes = fixesOf({ stations, hours, doctors, summary, notCompleted, includesToday });
+  const doctorBars = doctors
+    .filter((d) => d.avg_wait_min != null)
+    .sort((a, b) => b.avg_wait_min - a.avg_wait_min)
+    .map((d) => ({
+      key: d.key,
+      label: d.key,
+      value: d.avg_wait_min,
+      tone: "plan",
+      valueText: `${d.avg_wait_min}m`,
+      note: `${d.arrived} pts`,
+      title: `${d.arrived} patients · average journey ${d.avg_visit_min == null ? "—" : `${d.avg_visit_min} min`}`,
+    }));
+  const typeBars = [...compliance]
+    .map((c) => ({ ...c, percent: pct(c.within_target, c.total) }))
+    .sort((a, b) => a.percent - b.percent)
+    .map((c) => ({
+      key: c.visit_type_id,
+      label: c.label,
+      value: c.percent,
+      mark: 100,
+      tone: toneOf(c.percent),
+      valueText: `${c.percent}%`,
+      note: `${c.within_target}/${c.total}`,
+      title: `${c.within_target} of ${c.total} finished within ${c.max_time_min} min`,
+    }));
+  const hourPairs = hours.map((h) => ({
+    key: h.key,
+    label: hourLabel(h.key),
+    arrived: h.arrived,
+    journey: h.avg_visit_min,
+    tone: journeyTone(h.avg_visit_min, target),
+    title: `${hourLabel(h.key)} · ${h.arrived} checked in · ${
+      h.avg_visit_min == null
+        ? "no completed visits yet"
+        : `average journey ${h.avg_visit_min} min, ${h.within_target} of ${h.timed} on time`
+    }`,
+  }));
+  const dayJourneys = daily.map((d) => ({
+    key: d.day,
+    label: dayText(d.day, { day: "numeric", month: "short" }),
+    value: d.avg_visit_min,
+    tone: journeyTone(d.avg_visit_min, target),
+    title: `${d.patients} arrived · ${d.within_target} of ${d.timed} on time`,
+  }));
 
   return (
     <div className="gf frp-room">
@@ -418,73 +822,123 @@ export default function FlowReportsPage() {
         ) : !summary.total_visits ? (
           <div className="frp-card frp-state">
             <Ico as={CalendarDays} size={24} />
-            <p>No checked-in patients in {rangeLabel(start, end)}.</p>
+            <p>No patients arrived in {rangeLabel(start, end)}.</p>
             <p className="frp-muted">Pick another period to see its report.</p>
           </div>
         ) : (
           <>
-            <section className="frp-tiles" aria-label="Summary">
-              <SummaryTile
-                icon={Users}
-                value={summary.total_visits}
-                label="Patients checked in"
-                sub={`${summary.completed} with an exit recorded`}
-              />
-              <SummaryTile
-                icon={CircleCheck}
-                tone={summary.completed ? toneOf(onTimePct) : null}
-                value={summary.completed ? `${onTimePct}%` : "—"}
-                label="Finished on time"
-                sub={`${summary.completed - summary.breached} of ${summary.completed}${
-                  target ? ` within ${target} min` : ""
-                }`}
-              />
-              <SummaryTile
-                icon={Timer}
-                tone={summary.breached ? "bad" : null}
-                value={summary.breached}
-                label="Over journey target"
-                sub={`${breachRate}% of finished visits`}
-              />
-              <SummaryTile
-                icon={Clock}
-                value={summary.avg_visit_min == null ? "—" : `${summary.avg_visit_min} min`}
-                label="Average visit"
-                sub="check-in to exit"
-              />
-              <SummaryTile
-                icon={TriangleAlert}
-                tone={topStep ? "warn" : null}
-                value={topStep ? `+${stepTiming(topStep).extra} min` : "—"}
-                label="Top bottleneck"
-                sub={topStep ? topStep.step_name : "none"}
-              />
-            </section>
-
-            <div className="frp-grid">
-              <OnTimeCard compliance={compliance} target={target} />
-              <TimeCard
-                bottlenecks={bottlenecks}
-                ranked={ranked}
-                withinBudget={withinBudget}
-                lowData={lowData}
-              />
+            <div className="lab-queue frp-tiles">
+              <div className="stats lab-tiles" role="group" aria-label="Report totals">
+                <Tile
+                  ready
+                  icon={Users}
+                  tone="floor"
+                  value={summary.total_visits}
+                  label="Patients arrived"
+                  sub={splitText(summary.consult_visits, summary.samples_only, "checked in")}
+                />
+                <Tile
+                  ready
+                  icon={CircleCheck}
+                  tone="good"
+                  value={summary.completed}
+                  label="Completed"
+                  sub={splitText(
+                    summary.consult_completed,
+                    summary.samples_only_completed,
+                    "left after their visit",
+                  )}
+                />
+                <Tile
+                  ready
+                  icon={CircleDashed}
+                  tone={includesToday ? "floor" : "warn"}
+                  value={notCompleted}
+                  label="Not completed"
+                  sub={includesToday ? "in building or no exit recorded" : "no exit recorded"}
+                />
+                <Tile
+                  ready
+                  icon={Clock}
+                  tone="floor"
+                  value={summary.avg_visit_min == null ? "—" : `${summary.avg_visit_min}m`}
+                  label="Avg journey"
+                  sub="check-in to exit"
+                />
+              </div>
             </div>
 
-            <DailyCard daily={daily} />
+            <div className="frp-grid frp-grid--hero">
+              <Card id="frp-ontime" icon={CircleCheck} title="Finished on time">
+                <OnTimeRing
+                  percent={onTimePct}
+                  timed={timed}
+                  late={summary.breached}
+                  target={target}
+                />
+              </Card>
+              <Card id="frp-fix" icon={Lightbulb} title="Fix first">
+                <FixCards fixes={fixes} />
+              </Card>
+            </div>
 
-            {recs.length > 0 && (
-              <section className="frp-card frp-recs" aria-labelledby="frp-recs">
-                <CardTitle id="frp-recs" icon={Lightbulb}>
-                  Recommendations for {rangeLabel(start, end)}
-                </CardTitle>
-                <ol>
-                  {recs.map((rec) => (
-                    <li key={rec}>{rec}</li>
-                  ))}
-                </ol>
-              </section>
-            )}
+            <Card
+              id="frp-journey"
+              icon={Workflow}
+              title="Patient journey — typical minutes at each step"
+              legend={<Legend items={STATUS_LEGEND} />}
+            >
+              <JourneyStrip steps={journeySteps} />
+            </Card>
+
+            <div className="frp-grid">
+              <Card
+                id="frp-hours"
+                icon={Clock}
+                title="By arrival hour"
+                legend={<Legend items={HOUR_LEGEND} />}
+              >
+                {hours.length ? (
+                  <PairedColumns
+                    items={hourPairs}
+                    target={target}
+                    selected={drill}
+                    onSelect={showPatients}
+                  />
+                ) : (
+                  <p className="frp-empty">No check-in times recorded in this range.</p>
+                )}
+              </Card>
+              <Card id="frp-doctors" icon={Stethoscope} title="Wait to be seen, by consultant">
+                <HBars rows={doctorBars} empty="No consultations started in this range." />
+              </Card>
+            </div>
+
+            <div className="frp-grid">
+              <Card id="frp-types" icon={Users} title="On time, by appointment type">
+                <HBars rows={typeBars} empty="No completed visits in this range." />
+              </Card>
+              <Card id="frp-daily" icon={CalendarDays} title="Day by day">
+                {daily.length > 1 && (
+                  <Columns
+                    items={dayJourneys}
+                    caption="Average journey (min)"
+                    mark={target}
+                    markLabel={target ? `target ${target}` : ""}
+                  />
+                )}
+                <DailyTable daily={daily} />
+              </Card>
+            </div>
+
+            <PatientBreakdown
+              start={start}
+              end={end}
+              drill={drill}
+              onDrill={showPatients}
+              hours={hours}
+              cardRef={patientsRef}
+            />
           </>
         )}
       </main>

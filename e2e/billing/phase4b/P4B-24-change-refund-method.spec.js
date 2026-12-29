@@ -169,7 +169,11 @@ test.describe.serial("P4B-24 an admin changes an approved refund's method", () =
     await expect(refunds(page)).toContainText("Already paid back");
     await page.screenshot({ path: test.info().outputPath("edit.png") });
     await save.click();
-    await expect(refunds(page)).toContainText(`Approved: UPI — ${reason}`);
+    await expect(refunds(page)).toContainText("Approved: UPI");
+    await refunds(page)
+      .getByRole("button", { name: /About credit note/ })
+      .hover();
+    await expect(page.getByRole("tooltip")).toContainText(reason);
     expect((await one(`SELECT mode FROM payments WHERE bill_id = $1`, [note.id])).mode).toBe("upi");
   });
 
@@ -178,5 +182,30 @@ test.describe.serial("P4B-24 an admin changes an approved refund's method", () =
     await openBill(page, ids.edited);
     await expect(refunds(page)).toContainText("Approved: UPI");
     await expect(refunds(page).getByRole("button", { name: /Edit refund method/ })).toHaveCount(0);
+  });
+
+  test("8. a refund paid back in parts corrects one payout at a time", async () => {
+    const { note } = await approvedRefund("EditOne", { approved_mode: "cash", mode_reason: "x" });
+    const part = await payBack(note, "cash", 10000);
+    const paid = await payBack(part, "cash");
+    const [first, second] = await paidRows(note.id);
+    await change(paid, { mode: "upi", reference: "UTR-88", payment_id: second.id });
+    const rows = await paidRows(note.id);
+    expect(rows.find((row) => row.id === first.id)).toEqual(first);
+    expect(rows.find((row) => row.id === second.id)).toMatchObject({
+      mode: "upi",
+      reference: "UTR-88",
+    });
+    const mixed = await creditNotes.readCreditNote(note.id, db);
+    expect(mixed.refund.approved_mode).toBe("cash");
+    expect(mixed.totals.refunded).toBe(paid.totals.refunded);
+    await refused(
+      change(mixed, { mode: "upi", payment_id: second.id }),
+      400,
+      /already this payout's method/,
+    );
+    await change(mixed, { mode: "upi", payment_id: first.id });
+    const matched = await creditNotes.readCreditNote(note.id, db);
+    expect(matched.refund.approved_mode).toBe("upi");
   });
 });

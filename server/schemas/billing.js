@@ -1732,10 +1732,21 @@ export const billingRefundModeSchema = z.strictObject(
   {
     version: whole,
     mode: refundMode,
+    payment_id: uuid.optional(),
     reference: z.union([z.string().trim().max(60), z.null()]).optional(),
     reason: z.string().trim().min(5, "say why the refund method is changing").max(300),
   },
   objectOnly("Send the refund method as an object"),
+);
+
+export const billingRefundPayerSchema = z.strictObject(
+  {
+    version: whole,
+    payment_id: uuid,
+    paid_by: z.number().int("must be a staff member").positive("must be a staff member"),
+    reason: z.string().trim().min(5, "say why the person who paid back is changing").max(300),
+  },
+  objectOnly("Send the person who paid back as an object"),
 );
 
 export const billingRefundRevertSchema = z.strictObject(

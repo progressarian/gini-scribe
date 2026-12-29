@@ -777,12 +777,26 @@ const reportDay = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "dates must be YYYY-MM-DD")
   .refine((d) => !Number.isNaN(Date.parse(d)), "that is not a real date");
 
-export const giniflowReportQuerySchema = z
-  .object({ start: reportDay, end: reportDay })
-  .refine((q) => q.start <= q.end, { message: "The start date must be on or before the end date" })
-  .refine((q) => (Date.parse(q.end) - Date.parse(q.start)) / 86400000 < 92, {
-    message: "Choose a range of 92 days or fewer",
-  });
+const reportRange = (schema) =>
+  schema
+    .refine((q) => q.start <= q.end, {
+      message: "The start date must be on or before the end date",
+    })
+    .refine((q) => (Date.parse(q.end) - Date.parse(q.start)) / 86400000 < 92, {
+      message: "Choose a range of 92 days or fewer",
+    });
+
+export const giniflowReportQuerySchema = reportRange(
+  z.object({ start: reportDay, end: reportDay }),
+);
+
+export const giniflowReportPatientsQuerySchema = reportRange(
+  z.object({
+    start: reportDay,
+    end: reportDay,
+    hour: z.coerce.number().int().min(0).max(23).optional(),
+  }),
+);
 
 export const giniflowDateQuerySchema = z.object({
   date: z

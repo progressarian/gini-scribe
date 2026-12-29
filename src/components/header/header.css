@@ -70,18 +70,20 @@
 .hdr-account {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px;
+  gap: 1px;
+  padding: 4px;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 12px 28px -6px rgba(15, 23, 42, 0.16);
   font-family: "Inter", sans-serif;
 }
 .hdr-account__who {
-  margin-bottom: 6px;
-  padding: 8px 10px 12px;
-  border-bottom: 1px solid #e8edf3;
+  margin: 0 4px 4px;
+  padding: 8px 4px 10px;
+  border-bottom: 1px solid #eef2f6;
 }
 .hdr-account__name,
 .hdr-account__role {
@@ -89,40 +91,54 @@
   overflow-wrap: anywhere;
 }
 .hdr-account__name {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
   color: #0f172a;
 }
 .hdr-account__role {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 12px;
-  color: #475569;
+  line-height: 1.35;
+  color: #64748b;
 }
 .hdr-account__action {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 0 10px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
   border: none;
   border-radius: 6px;
   color: #334155;
   background: none;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
+.hdr-account__action svg {
+  flex: none;
+  color: #64748b;
+}
 .hdr-account__action:hover {
+  color: #0f172a;
   background: #f1f5f9;
 }
-.hdr-account__action--logout {
+.hdr-account__action--logout,
+.hdr-account__action--logout:hover,
+.hdr-account__action--logout svg {
   color: #b91c1c;
 }
 .hdr-account__action--logout:hover {
   background: #fef2f2;
+}
+@media (pointer: coarse) {
+  .hdr-account__action {
+    min-height: 40px;
+  }
 }
 .hdr-account__action:focus-visible {
   outline: 2px solid var(--gini);

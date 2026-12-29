@@ -62,7 +62,11 @@ test.describe.serial("D09 staff choose where a discount on a paid bill goes", ()
     await dialog.getByLabel(/Keep in the patient's deposit/).check();
     await give.click();
     await expect(refunds(page)).toContainText("kept in the patient's deposit");
-    await expect(refunds(page)).toContainText("Bill reduced by");
+    await refunds(page)
+      .getByRole("button", { name: /About credit note/ })
+      .first()
+      .hover();
+    await expect(page.getByRole("tooltip")).toContainText("Bill reduced by");
     const kept = Math.round(bill.totals.payable * 0.05);
     expect((await deposits.getDeposit(bill.patient_id, db)).balance).toBe(kept);
   });

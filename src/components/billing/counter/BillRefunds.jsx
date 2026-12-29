@@ -14,12 +14,14 @@ import {
   refundModeText,
   revertedText,
 } from "./lineText";
-import CreditHistory from "./CreditHistory";
+import CreditHistory, { Facts } from "./CreditHistory";
+import InfoTip from "../../ui/InfoTip";
 import { HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import useAuthStore from "../../../stores/authStore";
 import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import RefundDialog from "./RefundDialog";
 import RefundModeForm from "./RefundModeForm";
+import RefundPayerForm from "./RefundPayerForm";
 import RevertRefundDialog from "./RevertRefundDialog";
 import { PdfButton } from "./PdfViewer";
 import { discountText } from "./ManualDiscountFields";
@@ -188,6 +190,25 @@ function CancelledNotRefunded({ lines, waiting, onRefund }) {
   );
 }
 
+const noteTitle = (cn) =>
+  cn.credit_kind === "discount"
+    ? "Discount credit note"
+    : cn.credit_kind === "cancel_charge"
+      ? "Credit note — cancelled after collection"
+      : "Credit note";
+
+const noteFacts = (cn) =>
+  [
+    ["Outcome", creditOutcomeText(cn, fromPaise)],
+    [
+      "Discount",
+      cn.discount &&
+        `${discountText(cn.discount)}${cn.discount.reason ? ` · ${cn.discount.reason}` : ""}`,
+    ],
+    ["Method reason", cn.refund.mode_reason],
+    ["Reason", cn.refund.reason],
+  ].filter(([, value]) => value);
+
 const prefillFor = (lines) => ({
   lines: lines.map((line) => ({ line_id: line.line_id, quantity: line.quantity })),
   reason_code: lines.find((line) => line.reason_code)?.reason_code ?? "",
@@ -205,6 +226,7 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
   const [note, setNote] = useState(null);
   const [refunding, setRefunding] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [repaying, setRepaying] = useState(null);
   const [reverting, setReverting] = useState(null);
   const notes = data?.credit_notes || [];
   const reverted = data?.reverted || [];
@@ -212,6 +234,115 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
   const known = bill.credits?.notes?.length ?? 0;
   const cancelled = bill.credits?.cancelled_not_refunded ?? [];
   const waiting = bill.credits?.request?.status === "pending";
+  const busyWith = (cn) => editing === `note:${cn.id}`;
+  const saved = (close) => (message) => {
+    close(null);
+    setNote(message);
+    onRefunded();
+  };
+  const start = (open, value) => () => {
+    setNote(null);
+    open(value);
+  };
+
+  const creditedActions = (cn) => {
+    const key = `note:${cn.id}`;
+    if (editing === key) {
+      return (
+        <RefundModeForm
+          note={cn}
+          bill={bill}
+          patientName={patientName}
+          onCancel={() => setEditing(null)}
+          onSaved={saved(setEditing)}
+        />
+      );
+    }
+    const canEdit = cn.refund.due > 0 && cn.refund.mode_choices.length > 0;
+    if (!canEdit && !cn.can_revert) return null;
+    return (
+      <div className="bc-head__row">
+        {canEdit && (
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            aria-label={`Edit refund method on ${cn.bill_no}`}
+            onClick={start(setEditing, key)}
+          >
+            Edit refund method
+          </button>
+        )}
+        {cn.can_revert && (
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            aria-label={`Revert refund ${cn.bill_no}`}
+            onClick={start(setReverting, cn)}
+          >
+            Revert refund
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const paidActions = (event, cn) => {
+    if (!event.payment_id) return null;
+    const paid = `${fromPaise(event.amount)} on ${cn.bill_no}`;
+    if (editing === event.payment_id) {
+      return (
+        <RefundModeForm
+          note={cn}
+          payout={event}
+          bill={bill}
+          patientName={patientName}
+          onCancel={() => setEditing(null)}
+          onSaved={saved(setEditing)}
+        />
+      );
+    }
+    if (repaying === event.payment_id) {
+      return (
+        <RefundPayerForm
+          note={cn}
+          payout={event}
+          bill={bill}
+          patientName={patientName}
+          onCancel={() => setRepaying(null)}
+          onSaved={saved(setRepaying)}
+        />
+      );
+    }
+    return (
+      <div className="bc-head__row">
+        {event.mode_choices?.length > 0 && (
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            aria-label={`Edit refund method of ${paid}`}
+            onClick={start(setEditing, event.payment_id)}
+          >
+            Edit refund method
+          </button>
+        )}
+        <button
+          type="button"
+          className="st-btn st-btn-g"
+          aria-label={`Change who paid back ${paid}`}
+          onClick={start(setRepaying, event.payment_id)}
+        >
+          Change who paid back
+        </button>
+      </div>
+    );
+  };
+
+  const actionsOf = (event) => {
+    const cn = notes.find((row) => row.id === event.credit_note_id);
+    if (!isBillingAdmin || !cn) return null;
+    if (event.kind === "credited") return creditedActions(cn);
+    return event.kind === "paid" ? paidActions(event, cn) : null;
+  };
 
   useEffect(() => {
     if (data && notes.length !== known) onRefunded();
@@ -233,30 +364,18 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
       />
       {notes.map((cn) => (
         <div key={cn.id} className="bc-refund__note">
-          <div>
+          <div className="info-tip-row">
             <strong>
-              {cn.credit_kind === "discount"
-                ? "Discount credit note"
-                : cn.credit_kind === "cancel_charge"
-                  ? "Credit note — cancelled after collection"
-                  : "Credit note"}{" "}
-              {cn.bill_no}
-            </strong>{" "}
-            · {creditOutcomeText(cn, fromPaise)}
+              {noteTitle(cn)} {cn.bill_no}
+            </strong>
+            {cn.refund.approved_mode && (
+              <span>· Approved: {refundModeText(cn.refund.approved_mode)}</span>
+            )}
+            {cn.refund.due > 0 && <span>· {fromPaise(cn.refund.due)} still to pay back</span>}
+            <InfoTip label={`credit note ${cn.bill_no}`}>
+              <Facts facts={noteFacts(cn)} />
+            </InfoTip>
           </div>
-          {cn.discount && (
-            <div className="bc-head__meta">
-              Discount after the bill was final: {discountText(cn.discount)}
-              {cn.discount.reason ? ` · ${cn.discount.reason}` : ""}
-            </div>
-          )}
-          {cn.refund.approved_mode && (
-            <div className="bc-head__meta">
-              Approved: {refundModeText(cn.refund.approved_mode)}
-              {cn.refund.mode_reason ? ` — ${cn.refund.mode_reason}` : ""}
-              {cn.refund.reason ? ` · ${cn.refund.reason}` : ""}
-            </div>
-          )}
           <div className="bc-head__row">
             <PdfButton
               className="st-btn st-btn-g"
@@ -276,47 +395,8 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
                 Print refund receipt
               </PdfButton>
             )}
-            {isBillingAdmin && cn.refund.mode_choices.length > 0 && editing !== cn.id && (
-              <button
-                type="button"
-                className="st-btn st-btn-g"
-                aria-label={`Edit refund method on ${cn.bill_no}`}
-                onClick={() => {
-                  setNote(null);
-                  setEditing(cn.id);
-                }}
-              >
-                Edit refund method
-              </button>
-            )}
-            {isBillingAdmin && cn.can_revert && editing !== cn.id && (
-              <button
-                type="button"
-                className="st-btn st-btn-g"
-                aria-label={`Revert refund ${cn.bill_no}`}
-                onClick={() => {
-                  setNote(null);
-                  setReverting(cn);
-                }}
-              >
-                Revert refund
-              </button>
-            )}
           </div>
-          {isBillingAdmin && editing === cn.id && (
-            <RefundModeForm
-              note={cn}
-              bill={bill}
-              patientName={patientName}
-              onCancel={() => setEditing(null)}
-              onSaved={(message) => {
-                setEditing(null);
-                setNote(message);
-                onRefunded();
-              }}
-            />
-          )}
-          {cn.refund.due > 0 && editing !== cn.id && (
+          {cn.refund.due > 0 && !busyWith(cn) && (
             <PayOut
               note={cn}
               bill={bill}
@@ -340,7 +420,7 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
           </div>
         </div>
       ))}
-      <CreditHistory history={data?.history} />
+      <CreditHistory history={data?.history} actionsOf={actionsOf} />
       {note && <div className="bc-note">{note}</div>}
       {reverting && (
         <RevertRefundDialog

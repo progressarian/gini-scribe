@@ -7,6 +7,7 @@ import { validate, validateQuery } from "../middleware/validate.js";
 import {
   giniflowDateQuerySchema,
   giniflowReportQuerySchema,
+  giniflowReportPatientsQuerySchema,
   giniflowSearchQuerySchema,
   giniflowSlaUpdateSchema,
   giniflowPrioritySchema,
@@ -38,7 +39,7 @@ import { addClient, removeClient, hubStatus } from "../services/giniflow/eventHu
 import { trackByToken } from "../services/giniflow/journey.js";
 import { visitReports, visitSignedReport } from "../services/giniflow/visitReports.js";
 import { getVisitTimeline } from "../services/giniflow/visitTimeline.js";
-import { getFlowReport } from "../services/giniflow/reports.js";
+import { getFlowReport, getFlowReportPatients } from "../services/giniflow/reports.js";
 import { getDayTestsDue } from "../services/giniflow/testsDue.js";
 import { exportDayTestsDue } from "../services/giniflow/testsDueExport.js";
 
@@ -390,6 +391,20 @@ router.get(
       res.json(await getFlowReport(req.query.start, req.query.end, await getSlaConfig()));
     } catch (e) {
       handleError(res, e, "Gini Flow reports");
+    }
+  },
+);
+
+router.get(
+  "/giniflow/reports/patients",
+  requireCapability(CAP.GINIFLOW_REPORTS),
+  validateQuery(giniflowReportPatientsQuerySchema),
+  async (req, res) => {
+    try {
+      const { start, end, hour = null } = req.query;
+      res.json(await getFlowReportPatients(start, end, hour, await getSlaConfig()));
+    } catch (e) {
+      handleError(res, e, "Gini Flow report patients");
     }
   },
 );

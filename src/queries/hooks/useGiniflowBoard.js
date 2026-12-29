@@ -71,6 +71,21 @@ export function useGiniflowReports(start, end) {
   });
 }
 
+export function useGiniflowReportPatients(start, end, hour, enabled) {
+  return useQuery({
+    queryKey: ["giniflow", "reports", "patients", start, end, hour],
+    queryFn: async () =>
+      (
+        await api.get("/api/giniflow/reports/patients", {
+          params: hour === null ? { start, end } : { start, end, hour },
+        })
+      ).data,
+    enabled: enabled && !!start && !!end,
+    placeholderData: (prev) => prev,
+    staleTime: 60_000,
+  });
+}
+
 export function useGiniflowTestsDue(date, enabled = true) {
   return useQuery({
     queryKey: ["giniflow", "tests-due", date || "today"],

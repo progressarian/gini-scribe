@@ -196,6 +196,21 @@
 .tab-group {
   flex-shrink: 0;
 }
+.tab-group__reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.tab-group__reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.tab-group__clip {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.tab-group__reveal[data-open="true"] .tab-group__clip {
+  visibility: visible;
+}
 .tab-group__list {
   display: flex;
   flex-direction: column;
@@ -358,15 +373,34 @@
   outline-offset: 2px;
 }
 
+@keyframes side-fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .side,
   .side__panel {
     transition:
       width 160ms ease-out,
-      flex-basis 160ms ease-out;
+      flex-basis 160ms ease-out,
+      box-shadow 160ms ease-out;
   }
   .tab-menu-caret {
     transition: transform 160ms ease-out;
+  }
+  .tab-btn__label {
+    transition: opacity 160ms ease-out;
+  }
+  .tab-group__reveal {
+    transition: grid-template-rows 180ms ease-out;
+  }
+  .tab-group__clip {
+    transition: visibility 180ms;
+  }
+  .side__title,
+  .side__tip {
+    animation: side-fade-in 160ms ease-out;
   }
 }
 

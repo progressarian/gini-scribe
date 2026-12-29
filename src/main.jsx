@@ -8,6 +8,7 @@ import queryClient from "./queries/client";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ToastProvider, useToast } from "./components/Toast";
 import { setToastFn } from "./stores/uiStore";
+import { startExitMotion } from "./lib/exitMotion";
 import "./styles/brand.css";
 import "./styles/global.css";
 import "./styles/motion.css";
@@ -32,6 +33,8 @@ function ToastBridge({ children }) {
   }, [addToast]);
   return children;
 }
+
+startExitMotion();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ErrorBoundary>

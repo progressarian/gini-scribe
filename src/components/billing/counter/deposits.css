@@ -266,3 +266,24 @@
     transition: none;
   }
 }
+
+.bc-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.bc-facts__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.bc-facts dt {
+  color: var(--ink3, #5a6b7f);
+}
+.bc-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.gf .bc-credits .info-tip-row {
+  flex-wrap: wrap;
+}
