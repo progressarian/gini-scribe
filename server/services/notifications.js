@@ -114,23 +114,25 @@ const AUDIENCE = `n.resolved_at IS NULL
 
 export async function listNotifications(doctor, { limit = 30, unread = false } = {}, db = pool) {
   const caps = capabilitiesOf(doctor);
-  const { rows } = await db.query(
-    `SELECT ${COLUMNS}, (r.read_at IS NOT NULL AND r.read_at >= n.updated_at) AS read
-       FROM notifications n
-       LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.doctor_id = $1
-      WHERE ${AUDIENCE}
-        ${unread ? "AND (r.read_at IS NULL OR r.read_at < n.updated_at)" : ""}
-      ORDER BY (n.severity = 'critical') DESC, n.updated_at DESC
-      LIMIT $4`,
-    [doctor.doctor_id, caps, normalizeRole(doctor.role), limit],
-  );
-  const { rows: count } = await db.query(
-    `SELECT count(*)::int AS unread
-       FROM notifications n
-       LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.doctor_id = $1
-      WHERE ${AUDIENCE} AND (r.read_at IS NULL OR r.read_at < n.updated_at)`,
-    [doctor.doctor_id, caps, normalizeRole(doctor.role)],
-  );
+  const [{ rows }, { rows: count }] = await Promise.all([
+    db.query(
+      `SELECT ${COLUMNS}, (r.read_at IS NOT NULL AND r.read_at >= n.updated_at) AS read
+         FROM notifications n
+         LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.doctor_id = $1
+        WHERE ${AUDIENCE}
+          ${unread ? "AND (r.read_at IS NULL OR r.read_at < n.updated_at)" : ""}
+        ORDER BY (n.severity = 'critical') DESC, n.updated_at DESC
+        LIMIT $4`,
+      [doctor.doctor_id, caps, normalizeRole(doctor.role), limit],
+    ),
+    db.query(
+      `SELECT count(*)::int AS unread
+         FROM notifications n
+         LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.doctor_id = $1
+        WHERE ${AUDIENCE} AND (r.read_at IS NULL OR r.read_at < n.updated_at)`,
+      [doctor.doctor_id, caps, normalizeRole(doctor.role)],
+    ),
+  ]);
   return { rows, unread: count[0].unread };
 }
 
