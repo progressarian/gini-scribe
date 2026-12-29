@@ -102,6 +102,7 @@ const STREAMS_AND_GHM_SQL = `${STREAMS_SQL}\nUNION ALL\n${ghmBranch(STREAMS.leng
 
 let timer = null;
 let running = false;
+let fallbackWarned = false;
 const watermarks = new Map();
 
 async function primeWatermarks(db) {
@@ -163,7 +164,13 @@ async function tick(db) {
   if (running) return;
   running = true;
   try {
-    await tickTogether(db).catch(() => tickEach(db));
+    await tickTogether(db).catch((e) => {
+      if (!fallbackWarned) {
+        fallbackWarned = true;
+        console.warn("[giniflow] event tailer reading streams one by one:", e.message);
+      }
+      return tickEach(db);
+    });
   } finally {
     running = false;
   }
