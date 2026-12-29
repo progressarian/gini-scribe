@@ -499,6 +499,8 @@ body{font-family:var(--fb);color:var(--ink);background:var(--white);font-size:va
 .rx-advice{margin:0;padding-left:18px;font-size:var(--fs-body);line-height:1.55;color:var(--ink)}
 .rx-admit{margin:0 0 12px;padding:8px 12px;border:2px solid var(--ink);border-radius:6px;font-size:var(--fs-body);font-weight:700;color:var(--ink)}
 .rx-notes{margin:0;font-size:var(--fs-body);line-height:1.55;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.rx-follow-up{margin-top:18px;padding:8px 12px;border:2px solid var(--ink);border-radius:6px;background:#fff8e1}
+.rx-follow-up .rx-section-title{margin-top:0;color:var(--ink)}
 .rx-section-title{font-size:var(--fs-label);font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin-bottom:8px;margin-top:18px;padding-bottom:5px;border-bottom:1px solid var(--bd);break-inside:avoid;break-after:avoid}
 .rx-body>:first-child>.rx-section-title:first-child{margin-top:0}
 .rx-med-cat{display:flex;align-items:center;gap:6px;font-size:var(--fs-label);font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.08em;background:#f5f7fa;padding:4px 8px;border-left:3px solid var(--tl);margin:10px 0 2px}
@@ -626,6 +628,7 @@ function buildPrescriptionHtml(data = {}) {
     history: writtenHistory = null,
     advice = null,
     rxNotes = null,
+    followUpNote: patientNote = null,
     referralNote = null,
     monitoringNote = null,
     needsAdmission = false,
@@ -1068,6 +1071,13 @@ function buildPrescriptionHtml(data = {}) {
       { activeDx, labResults, labHistory, latestVitals, prevVitals, vitalsHistory },
       { findLatest, findHist, valueColor, escape },
     ),
+    followUp:
+      patientNote && patientNote.trim()
+        ? `<div class="rx-follow-up">
+             <div class="rx-section-title">Follow-up note</div>
+             <p class="rx-notes">${escape(patientNote.trim())}</p>
+           </div>`
+        : "",
     referral:
       referralNote && referralNote.trim()
         ? `<div class="rx-section-title">Referral</div>

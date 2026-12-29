@@ -2731,6 +2731,14 @@
   padding: 14px 16px;
   margin-bottom: 12px;
 }
+.gf:is(.mo-room, .consult-room) section.csec.csec--highlight {
+  background: var(--amb-l);
+  border: 1px solid var(--amb-b);
+  border-left: 4px solid var(--amb);
+}
+.gf .csec--highlight .cs-sub {
+  color: var(--ink2);
+}
 .gf .csec.pending {
   border-style: dashed;
   opacity: 0.8;

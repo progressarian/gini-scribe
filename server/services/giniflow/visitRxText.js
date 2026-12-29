@@ -1,5 +1,6 @@
 import pool from "../../config/db.js";
 import { consultKey, consultKeyToWrite, visitForAppointment } from "./consultScope.js";
+import { getVisitFollowUpNote, saveVisitFollowUpNote } from "./patientFollowUpNote.js";
 import { assertVisit } from "./visitAdvice.js";
 
 const SUGGESTION_LIMIT = 50;
@@ -8,6 +9,8 @@ export const RX_TEXT_FIELDS = {
   notes: { column: "rx_notes" },
   referral: { column: "referral_note", suggest: true },
 };
+
+const PATIENT_NOTE_FIELD = "followUp";
 
 const fieldOf = (field) => {
   const config = RX_TEXT_FIELDS[field];
@@ -37,6 +40,7 @@ async function suggestionsFor(column, db) {
 }
 
 export async function getVisitRxText(visitId, field, db = pool) {
+  if (field === PATIENT_NOTE_FIELD) return getVisitFollowUpNote(visitId, db);
   const { column, suggest } = fieldOf(field);
   await assertVisit(visitId, db);
   const key = await consultKey(db, visitId);
@@ -50,6 +54,7 @@ export async function getVisitRxText(visitId, field, db = pool) {
 }
 
 export async function saveVisitRxText(visitId, field, text, actorId = null, db = pool) {
+  if (field === PATIENT_NOTE_FIELD) return saveVisitFollowUpNote(visitId, text, actorId, db);
   const { column } = fieldOf(field);
   await assertVisit(visitId, db);
   const value = String(text ?? "").trim() || null;

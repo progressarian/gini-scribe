@@ -9,6 +9,7 @@ export const RX_SECTIONS = [
   { id: "advice", label: "Advice" },
   { id: "nextVisit", label: "Referrals & tests for next visit" },
   { id: "trends", label: "Biomarker trends" },
+  { id: "followUp", label: "Follow-up note" },
   { id: "referral", label: "Referral note" },
   { id: "notes", label: "Notes" },
 ];
@@ -19,6 +20,10 @@ const KNOWN = new Set(DEFAULT_RX_SECTION_ORDER);
 
 export function normalizeRxSectionOrder(order) {
   const chosen = [...new Set(Array.isArray(order) ? order : [])].filter((id) => KNOWN.has(id));
-  const missing = DEFAULT_RX_SECTION_ORDER.filter((id) => !chosen.includes(id));
-  return chosen.length ? [...chosen, ...missing] : DEFAULT_RX_SECTION_ORDER;
+  if (!chosen.length) return DEFAULT_RX_SECTION_ORDER;
+  return DEFAULT_RX_SECTION_ORDER.reduceRight((order, id, index) => {
+    if (order.includes(id)) return order;
+    const next = order.indexOf(DEFAULT_RX_SECTION_ORDER[index + 1]);
+    return next < 0 ? [...order, id] : [...order.slice(0, next), id, ...order.slice(next)];
+  }, chosen);
 }

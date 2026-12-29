@@ -43,6 +43,7 @@ export function QueueCard({
   onOpen,
   patient,
   slot,
+  meta,
   tags,
   children,
 }) {
@@ -60,6 +61,7 @@ export function QueueCard({
           <span className="mo-row__name">{patient.name}</span>
           {slot && <span className="mo-row__slot">{slot}</span>}
         </div>
+        {meta && <div className="pc-meta">{meta}</div>}
         {tags && <div className="mo-row__tags">{tags}</div>}
         {children}
       </div>
@@ -103,6 +105,7 @@ export default function MoQueueRow({ card, active, onOpen, readOnly, viewOnly, n
       onOpen={() => onOpen(card.visitId)}
       patient={card}
       slot={card.slot === "—" ? null : card.slot}
+      meta={[ageSex(card), card.fileNo, `Visit ${card.visitNumber}`].filter(Boolean).join(" · ")}
       tags={
         <>
           <TokenChip token={card.token} />
@@ -121,9 +124,6 @@ export default function MoQueueRow({ card, active, onOpen, readOnly, viewOnly, n
         </>
       }
     >
-      <div className="pc-meta">
-        {[ageSex(card), card.fileNo, `Visit ${card.visitNumber}`].filter(Boolean).join(" · ")}
-      </div>
       <WaitChip card={card} now={now} />
       {atLab && (
         <div className="mo-row__lab">
@@ -139,7 +139,7 @@ export default function MoQueueRow({ card, active, onOpen, readOnly, viewOnly, n
           ))}
         </div>
       )}
-      <LabStepTrack steps={journeySteps(card.status, atLab)} label="Visit progress" />
+      <LabStepTrack steps={journeySteps(card.status, atLab)} label="Visit progress" bar />
       <div className="mo-row__foot">
         <span className={`si-reports si-reports-${card.reports.tone}`}>
           <Ico as={REPORT_ICON[card.reports.tone] || CircleDashed} size={11} />

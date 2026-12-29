@@ -23,6 +23,7 @@ export function useSaveRxText(visitId, field, station = "doctor") {
     onSuccess: (data) =>
       queryClient.setQueryData(rxTextKey(visitId, field), (prev) => ({
         ...prev,
+        ...data,
         text: data?.text ?? "",
       })),
   });

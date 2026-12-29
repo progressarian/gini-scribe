@@ -18,6 +18,7 @@ import { borrowedFollowUp } from "./ghmDayWindow.js";
 import { appointmentComplaints, appointmentHistory } from "./giniflow/visitComplaints.js";
 import { chartForAppointment, otherConsultOf } from "./giniflow/consultMedicines.js";
 import { appointmentAdvice } from "./giniflow/visitAdvice.js";
+import { patientFollowUpNote } from "./giniflow/patientFollowUpNote.js";
 import { appointmentRxText } from "./giniflow/visitRxText.js";
 import { appointmentRxItems, withStationOrder } from "./giniflow/draftRxMeds.js";
 import { appointmentOrderedTests } from "./giniflow/visitOrderedTests.js";
@@ -467,16 +468,25 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId, visitId } = 
   const chart = await chartForAppointment({ visitId, appointmentId }, activeMedsR.rows);
   const appt = apptR.rows[0] || null;
   const floor = { visitId, appointmentId: appt?.id };
-  const [complaints, history, advice, rxText, floorNextVisit, stationRxItems, floorTests] =
-    await Promise.all([
-      appointmentComplaints(pid, appt?.id),
-      appointmentHistory(floor),
-      appointmentAdvice(floor),
-      appointmentRxText(floor),
-      appointmentNextVisit(floor),
-      appointmentRxItems(floor),
-      appointmentOrderedTests(floor),
-    ]);
+  const [
+    complaints,
+    history,
+    advice,
+    rxText,
+    followUpNote,
+    floorNextVisit,
+    stationRxItems,
+    floorTests,
+  ] = await Promise.all([
+    appointmentComplaints(pid, appt?.id),
+    appointmentHistory(floor),
+    appointmentAdvice(floor),
+    appointmentRxText(floor),
+    patientFollowUpNote(pid),
+    appointmentNextVisit(floor),
+    appointmentRxItems(floor),
+    appointmentOrderedTests(floor),
+  ]);
 
   const doctor = (await rxDoctorForVisit(visitId, appointmentId, pid)) ||
     (await rxDoctorFor(appt?.doctor_name)) || { name: "" };
@@ -566,6 +576,7 @@ export async function buildVisitPayloadFromDb(pid, { appointmentId, visitId } = 
     history,
     advice,
     rxNotes: rxText.notes ?? null,
+    followUpNote,
     referralNote: rxText.referral ?? null,
     monitoringNote: floorNextVisit?.monitoringNote ?? null,
     needsAdmission: !!floorNextVisit?.needsAdmission,

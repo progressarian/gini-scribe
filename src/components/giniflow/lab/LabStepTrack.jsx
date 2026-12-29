@@ -13,13 +13,20 @@ const PASSED = ["done", "due", "skipped"];
 
 const nameOf = (step) => step.name.replace(/\s*✓$/, "");
 
-export default function LabStepTrack({ steps = [], full = false, label = "Sample progress" }) {
+export default function LabStepTrack({
+  steps = [],
+  full = false,
+  bar = false,
+  label = "Sample progress",
+}) {
   if (!steps.length) return null;
   const current = steps.find((step) => !PASSED.includes(step.state));
   const isDue = steps.some((step) => step.state === "due");
   const position = current ? steps.indexOf(current) + 1 : steps.length;
+  const passed = steps.filter((step) => PASSED.includes(step.state)).length;
+  const variant = full ? " lab-track--full" : bar ? " lab-track--bar" : "";
   return (
-    <div className={`lab-track${full ? " lab-track--full" : ""}`}>
+    <div className={`lab-track${variant}`}>
       <ol className="lab-track__steps" aria-label={label}>
         {steps.map((step) => (
           <li
@@ -35,7 +42,15 @@ export default function LabStepTrack({ steps = [], full = false, label = "Sample
           </li>
         ))}
       </ol>
-      {!full && (
+      {bar && (
+        <span className="lab-track__now" aria-hidden="true">
+          {passed}/{steps.length}
+          {current
+            ? ` · ${current.state === "now" ? "now" : "next"}: ${nameOf(current)}`
+            : " · all stops done"}
+        </span>
+      )}
+      {!full && !bar && (
         <span className="lab-track__now" aria-hidden="true">
           {current ? (
             <>
