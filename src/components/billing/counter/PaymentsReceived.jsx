@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { useCorrectPaymentMode } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
-import { DEFAULT_UPI_APP, HEALTHRAY_MODE } from "../../../../shared/billingVocab";
+import {
+  DEFAULT_UPI_APP,
+  DEPOSIT_MODE,
+  HEALTHRAY_MODE,
+  PAY_LATER_RECEIVED_LABEL,
+} from "../../../../shared/billingVocab";
 import { needsUpiApp, paymentModeText, takenModeText } from "./lineText";
 import PaidModeFields, { PAID_MODES, paidModeBody, paidModeProblem } from "./PaidModeFields";
 
@@ -19,6 +24,11 @@ const modeText = (payment) =>
   ]
     .filter(Boolean)
     .join(" · ");
+
+const tookLater = (bill, payment) =>
+  Boolean(bill.pay_later && bill.finalised_at) &&
+  payment.mode !== DEPOSIT_MODE &&
+  new Date(payment.received_at) > new Date(bill.finalised_at);
 
 const timeOf = (iso) =>
   iso
@@ -121,7 +131,12 @@ export default function PaymentsReceived({ bill, payments }) {
       <ul className="bc-paylist" aria-label="Payments received">
         {received.map((payment) => (
           <li className="bc-paylist__item" key={payment.id}>
-            <span className="bc-paylist__mode">{modeText(payment)}</span>
+            <span className="bc-paylist__mode">
+              {modeText(payment)}
+              {tookLater(bill, payment) && (
+                <span className="bc-chip bc-chip--auto">{PAY_LATER_RECEIVED_LABEL}</span>
+              )}
+            </span>
             <span className="bc-paylist__amount">{fromPaise(payment.amount)}</span>
             <span className="bc-paylist__meta">
               {[

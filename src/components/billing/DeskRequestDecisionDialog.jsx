@@ -5,7 +5,7 @@ import {
   useRejectDeskRequest,
 } from "../../queries/hooks/useBillingRequests";
 import { REFUND_MODES } from "../../../shared/billingVocab.js";
-import { fromPaise, requestErrorOf } from "./format";
+import { fromPaise, moneyTyped, requestErrorOf } from "./format";
 import { refundLegsText, refundModeText } from "./counter/lineText";
 import Dropdown from "../ui/Dropdown";
 import RequestDialog, { RequestFacts } from "./RequestDialog";
@@ -52,6 +52,7 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
   const reject = useRejectDeskRequest();
   const rejecting = mode === "reject";
   const depositRefund = request.kind === "deposit_refund";
+  const creditLimit = request.kind === "credit_limit";
   const refund = request.kind === "refund" || depositRefund;
   const decide = rejecting ? reject : approve;
   const asked = request.refund?.requested_mode ?? request.deposit_refund?.requested_mode ?? null;
@@ -59,7 +60,9 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
   const [note, setNote] = useState("");
   const [refundMode, setRefundMode] = useState(asked);
   const [modeReason, setModeReason] = useState("");
+  const [limit, setLimit] = useState(creditLimit ? String(request.credit_limit.asked / 100) : "");
   const [error, setError] = useState("");
+  const limitId = useId();
   const noteId = useId();
   const modeId = useId();
   const modeReasonId = useId();
@@ -76,6 +79,7 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
           : {
               id: request.id,
               note: note.trim() || undefined,
+              ...(creditLimit ? { approved_amount: limit } : {}),
               ...(refund ? { approved_mode: refundMode } : {}),
               ...(modeChanged ? { mode_reason: modeReason.trim() } : {}),
             },
@@ -90,7 +94,7 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
 
   const title = rejecting
     ? `Reject request for ${subject}`
-    : refund
+    : refund || creditLimit
       ? `Approve ${subject}?`
       : `Bill ${subject} again?`;
 
@@ -107,11 +111,17 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
             : "Approving…"
           : rejecting
             ? "Reject request"
-            : refund
-              ? "Approve refund"
-              : "Approve request"
+            : creditLimit
+              ? "Approve limit"
+              : refund
+                ? "Approve refund"
+                : "Approve request"
       }
-      submitDisabled={decide.isPending || (modeChanged && !modeReason.trim())}
+      submitDisabled={
+        decide.isPending ||
+        (modeChanged && !modeReason.trim()) ||
+        (creditLimit && !rejecting && !Number(limit))
+      }
       onClose={onClose}
       onSubmit={submit}
     >
@@ -123,18 +133,31 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
           ],
           ["Bill", request.bill_no],
           ["Asked by", request.requested_by?.name],
+          ...(creditLimit
+            ? [
+                ["Credit used now", fromPaise(request.credit_limit.owed)],
+                [
+                  "Usual limit",
+                  request.credit_limit.standard === null
+                    ? "Not set"
+                    : fromPaise(request.credit_limit.standard),
+                ],
+              ]
+            : []),
         ]}
       />
       <p className="fset__cardsub">
         {rejecting
           ? "The desk sees this note, so say why — a rejection without a note is refused."
-          : depositRefund
-            ? `Approving lets the desk pay ${fromPaise(request.deposit_refund.amount)} back from ${request.patient?.name ?? "the patient"}'s deposit. It must be approved by someone other than the person who asked, or by an admin.`
-            : refund && refundMode === "deposit"
-              ? "Approving makes the credit note now and keeps the money as this patient's deposit — nothing is paid out at the counter."
-              : refund
-                ? "Approving makes the credit note now. The desk then pays the money back from its counter."
-                : "The desk may add this item to the visit once more. One approval allows one extra line."}
+          : creditLimit
+            ? "This patient may use credit up to the new limit on hospital bills until an admin removes it. It must be approved by someone other than the person who asked, or by an admin."
+            : depositRefund
+              ? `Approving lets the desk pay ${fromPaise(request.deposit_refund.amount)} back from ${request.patient?.name ?? "the patient"}'s deposit. It must be approved by someone other than the person who asked, or by an admin.`
+              : refund && refundMode === "deposit"
+                ? "Approving makes the credit note now and keeps the money as this patient's deposit — nothing is paid out at the counter."
+                : refund
+                  ? "Approving makes the credit note now. The desk then pays the money back from its counter."
+                  : "The desk may add this item to the visit once more. One approval allows one extra line."}
       </p>
       <p className="dreq__quote">{request.reason}</p>
       {refund && !depositRefund ? <RefundSummary request={request} /> : null}
@@ -171,6 +194,19 @@ export default function DeskRequestDecisionDialog({ request, mode, subject, onCl
             </div>
           ) : null}
         </>
+      ) : null}
+      {creditLimit && !rejecting ? (
+        <div className="fset__field">
+          <label htmlFor={limitId}>New limit for this patient (₹)</label>
+          <input
+            id={limitId}
+            className="jb-assign"
+            inputMode="decimal"
+            required
+            value={limit}
+            onChange={(e) => setLimit(moneyTyped(e.target.value))}
+          />
+        </div>
       ) : null}
       <div className="fset__field">
         <label htmlFor={noteId}>{rejecting ? "Note" : "Note for the desk"}</label>

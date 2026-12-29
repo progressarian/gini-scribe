@@ -33,6 +33,7 @@ import {
   clearInHealthray,
   PAYMENTS_AT_ONCE,
   settleTestOrders,
+  tickBillingStep,
   syncLabSteps,
   takePayments,
 } from "./payments.js";
@@ -42,6 +43,7 @@ import { followUpWindowItem, takesPatientPrice, visitConsultationType } from "./
 import { refuseRemoved, removedDoctor } from "./removedDoctors.js";
 import { httpError, inTransaction } from "./transaction.js";
 import { cleanPaidMode } from "./paymentMode.js";
+import { assertPayLaterRoom } from "./payLaterCredit.js";
 import {
   auditFields,
   cleanMoney,
@@ -1453,7 +1455,8 @@ export async function lineOf(client, bill, lineId) {
 }
 
 export async function resettleTestOrders(client, bill, ctx) {
-  if (!(await moneyOn(client, bill.id)).held) return;
+  const money = await moneyOn(client, bill.id);
+  if (!money.held && !money.on_credit) return;
   if ((await orderStatesOn(client, bill.id)).size) return;
   const shares = await orderShares(client, bill);
   const uncovered = [...shares].filter(([, share]) => !share.settled).map(([orderId]) => orderId);
@@ -2573,6 +2576,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
         "Pay later isn't allowed, so this bill must be paid before it is made final",
       );
     }
+    if (later) await assertPayLaterRoom(client, bill.patient_id, payable - paid);
     const number = await nextNumber(client, seriesFor("bill"), saved.bill.bill_date, ctx);
     const claimStatus = saved.priced.totals.claim > 0 ? "pending" : "none";
     const gst = Boolean(settings.gst_enabled) || saved.priced.totals.tax > 0;
@@ -2604,6 +2608,7 @@ export async function finaliseBill(billId, input, ctx, db = pool) {
     await settleTestOrders(client, rows[0], ctx);
     await syncLabSteps(client, rows[0].visit_id);
     await addBilledConsult(client, rows[0], ctx);
+    if (later) await tickBillingStep(client, rows[0]);
     await writeAudit(client, {
       entity: SPEC.table,
       entityId: bill.id,
@@ -2695,7 +2700,8 @@ export async function cancelBill(billId, input, ctx, db = pool) {
     if (bill.claim_status === "cleared") throw httpError(409, "Already paid by CGHS");
     await assertNotEditing(client, bill.id, "cancelling it");
     const { rows: credits } = await client.query(
-      `SELECT bill_no FROM bills WHERE original_bill_id = $1 ORDER BY created_at LIMIT 1`,
+      `SELECT bill_no FROM bills WHERE original_bill_id = $1 AND status <> 'cancelled'
+        ORDER BY created_at LIMIT 1`,
       [bill.id],
     );
     if (credits.length) {

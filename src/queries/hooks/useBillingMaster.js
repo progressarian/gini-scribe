@@ -50,6 +50,7 @@ export const billingKeys = {
   visitTestsDue: (visitId) => ["billing", "visits", visitId ?? "none", "tests-due"],
   visitOrdered: (visitId) => ["billing", "visits", visitId ?? "none", "ordered-tests"],
   bill: (billId) => ["billing", "bills", billId ?? "none"],
+  billAccount: (billId) => ["billing", "bills", billId ?? "none", "account"],
   billPayments: (billId) => ["billing", "bills", billId ?? "none", "payments"],
   dues: (filters) => ["billing", "dues", filters ?? {}],
   myShifts: (filters) => ["billing", "shifts", "mine", filters ?? {}],

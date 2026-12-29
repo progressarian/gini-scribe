@@ -1,0 +1,238 @@
+.gf .bc-revert {
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+}
+.gf .bc-revert__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 16px;
+}
+.gf .bc-revert__head > div {
+  min-width: 0;
+}
+.gf .bc-revert__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--red);
+  background: var(--red-l);
+}
+.gf .bc-revert__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.gf .bc-revert__patient {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.gf .bc-revert__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+}
+.gf .bc-revert__body > * {
+  flex: none;
+}
+.gf .bc-revert__facts {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gf .bc-revert__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.gf .bc-revert__facts > div + div {
+  margin-top: 8px;
+}
+.gf .bc-revert__facts dt {
+  flex: none;
+  color: var(--ink2);
+}
+.gf .bc-revert__facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.gf .bc-revert__facts > .bc-revert__total {
+  align-items: baseline;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+}
+.gf .bc-revert__total dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.gf .bc-revert__total dd {
+  font-size: 20px;
+  font-weight: 700;
+}
+.gf .bc-revert__effects {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.gf .bc-revert__effects h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.gf .bc-revert__effects ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.gf .bc-revert__effects p {
+  margin: 8px 0 0;
+  font-weight: 600;
+  color: var(--red);
+}
+.gf .bc-revert__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.gf .bc-revert__confirm:hover,
+.gf .bc-revert__confirm:has(input:checked) {
+  border-color: var(--gini);
+}
+.gf .bc-revert__confirm input {
+  flex: none;
+}
+.gf .bc-revert__confirm input:hover {
+  border-color: var(--gini);
+}
+.gf .bc-revert__confirm input:checked {
+  border-color: var(--gini);
+  background-color: var(--gini);
+}
+.gf .bc-revert__confirm input:focus-visible {
+  outline-color: var(--gini);
+}
+.gf .bc-revert__confirm:has(input:checked) {
+  background: var(--gini-l);
+}
+.gf .bc-revert__confirm strong,
+.gf .bc-revert__confirm small {
+  display: block;
+}
+.gf .bc-revert__confirm strong {
+  font-weight: 600;
+}
+.gf .bc-revert__confirm small {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.gf .bc-revert .bc-field {
+  gap: 6px;
+}
+.gf .bc-revert .bc-field__lbl {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.gf .bc-revert .bc-field__in {
+  font-size: 13px;
+  border-radius: 8px;
+}
+.gf .bc-revert .bc-field__in:focus {
+  border-color: var(--gini);
+}
+.gf .bc-revert .bc-field__in:focus-visible,
+.gf .bc-revert .st-btn:focus-visible {
+  outline: 2px solid var(--gini);
+  outline-offset: 1px;
+}
+.gf .bc-revert__hint {
+  font-size: 12px;
+  color: var(--ink2);
+}
+.gf .bc-revert__hint.is-short {
+  color: var(--red);
+}
+.gf .bc-revert__error {
+  padding: 8px 12px;
+  border: 1px solid var(--red);
+  border-radius: 8px;
+  background: var(--red-l);
+  font-size: 13px;
+  color: var(--red);
+}
+.gf .bc-revert__foot {
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--bd);
+}
+.gf .bc-revert__foot .st-btn {
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.gf .bc-revert__foot .st-btn-g {
+  color: var(--ink2);
+}
+.gf .bc-revert__foot .st-btn-red {
+  color: var(--white);
+  background: var(--red);
+}
+.gf .bc-revert__spin {
+  animation: bc-revert-spin 0.8s linear infinite;
+}
+@keyframes bc-revert-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 480px) {
+  .gf .bc-revert__foot .st-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf .bc-revert__spin {
+    animation: none;
+  }
+}

@@ -8,7 +8,7 @@ import {
   pendingNote,
   PERIOD_LABELS,
 } from "./dashboardText";
-import { misLayout } from "../../../../shared/billingDashboardText.js";
+import { misLayout, PAY_LATER_COLUMNS } from "../../../../shared/billingDashboardText.js";
 import ReportLink from "./ReportLink";
 
 function Pending({ row }) {
@@ -60,6 +60,11 @@ function Cells({ row, data, layout }) {
       <td className="brep-num">
         <Pending row={row} />
       </td>
+      {PAY_LATER_COLUMNS.map((column) => (
+        <td key={column.key} className="brep-num">
+          {money(row[column.key])}
+        </td>
+      ))}
       <td className="brep-num">
         {row.rev_per_patient === null ? "—" : money(row.rev_per_patient)}
       </td>
@@ -103,7 +108,7 @@ export default function MisTable({ data, onPick, onOpenGroup, openGroup }) {
   const period = data.filters.period;
   const layout = misLayout(data);
   const charges = data.columns.charges;
-  const collectionSpan = layout.moneyColumns.length + 3;
+  const collectionSpan = layout.moneyColumns.length + PAY_LATER_COLUMNS.length + 3;
   const chargeSpan = charges.length + 1;
   const otherSpan = layout.extras.length + (layout.cashOut ? 1 : 0) + 2;
   return (
@@ -152,6 +157,11 @@ export default function MisTable({ data, onPick, onOpenGroup, openGroup }) {
               <th scope="col" className="brep-num">
                 Pending Payment
               </th>
+              {PAY_LATER_COLUMNS.map((column) => (
+                <th key={column.key} scope="col" className="brep-num" title={column.note}>
+                  {column.label}
+                </th>
+              ))}
               <th scope="col" className="brep-num">
                 Rev/Pt
               </th>

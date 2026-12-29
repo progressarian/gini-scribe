@@ -197,7 +197,7 @@ export default function KpiTiles({ data, pendingOpen = false, onTogglePending = 
       <Tile
         icon={TriangleAlert}
         tone="results"
-        label="Dues still owed"
+        label="Unpaid on final bills"
         value={money(data.dues.outstanding)}
         hint="Outstanding on final bills up to the end date, as of now — the Dues register's figure"
       >

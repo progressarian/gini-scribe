@@ -1,5 +1,13 @@
 import { Fragment, useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import {
+  DUE_HINT,
+  DUE_LABEL,
+  PAY_LATER_CREDIT_HINT,
+  PAY_LATER_CREDIT_LABEL,
+  PAY_LATER_RECEIVED_HINT,
+  PAY_LATER_RECEIVED_LABEL,
+} from "../../../../../shared/billingVocab.js";
 import Pagination from "../../../ui/Pagination";
 import { count, fullDayLabel, money, negativeMoney } from "../../dashboard/dashboardText";
 import PatientBreakdown from "./PatientBreakdown";
@@ -21,6 +29,9 @@ function MoneyCells({ row, showNeft }) {
       {showNeft ? <td className="bc-shift__num">{amount(row.neft)}</td> : null}
       <td className="bc-shift__num">{row.refunded ? negativeMoney(row.refunded) : "—"}</td>
       <td className="bc-shift__num shc-net">{money(row.net)}</td>
+      <td className="bc-shift__num">{amount(row.pay_later_received)}</td>
+      <td className="bc-shift__num">{amount(row.pay_later_credit)}</td>
+      <td className="bc-shift__num">{amount(row.due)}</td>
     </>
   );
 }
@@ -28,7 +39,11 @@ function MoneyCells({ row, showNeft }) {
 function Empty({ filtered, onClear }) {
   return (
     <div className="shc-empty">
-      <strong>{filtered ? "No patients match these filters" : "No payments in these dates"}</strong>
+      <strong>
+        {filtered
+          ? "No patients match these filters"
+          : "No payments or pay later bills in these dates"}
+      </strong>
       <span>
         {filtered
           ? "Try another name, receipt or method."
@@ -50,7 +65,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
   const showNeft = totals.neft > 0;
   const showDay = data.filters.from !== data.filters.to;
   const showStaff = data.sees_all;
-  const columns = 7 + Number(showNeft) + Number(showStaff);
+  const columns = 9 + Number(showNeft) + Number(showStaff);
 
   const toggle = (key) =>
     setOpenKeys((current) => {
@@ -92,6 +107,15 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
                 </th>
                 <th scope="col" className="bc-shift__num">
                   Net
+                </th>
+                <th scope="col" className="bc-shift__num" title={PAY_LATER_RECEIVED_HINT}>
+                  {PAY_LATER_RECEIVED_LABEL}
+                </th>
+                <th scope="col" className="bc-shift__num" title={PAY_LATER_CREDIT_HINT}>
+                  {PAY_LATER_CREDIT_LABEL}
+                </th>
+                <th scope="col" className="bc-shift__num" title={DUE_HINT}>
+                  {DUE_LABEL}
                 </th>
                 {showStaff ? <th scope="col">Taken by</th> : null}
               </tr>
@@ -136,7 +160,7 @@ export default function PatientCollections({ data, filters, onPage, onClear, bus
                         {row.has_pharmacy ? <span className="badge b-pu">Pharmacy</span> : null}
                       </td>
                       <MoneyCells row={row} showNeft={showNeft} />
-                      {showStaff ? <td>{row.taken_by.join(", ")}</td> : null}
+                      {showStaff ? <td>{row.taken_by.join(", ") || "—"}</td> : null}
                     </tr>
                     {open ? (
                       <tr className="shc-row--detail" id={detailId}>

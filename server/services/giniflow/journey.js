@@ -1697,7 +1697,7 @@ async function labPaidOnBill(db, visitId) {
     [visitId],
   );
   const live = rows.map(moneyFrom).filter((m) => m.credited === 0 || m.credited < m.payable);
-  return live.length > 0 && live.every((m) => m.balance === 0);
+  return live.length > 0 && live.every((m) => m.cleared);
 }
 
 export async function syncLabStepsFromLab(db, visitId) {
@@ -1821,7 +1821,7 @@ async function tickBillingFromPaidBills(db, visitId) {
   for (const row of rows) {
     const money = moneyFrom(row);
     const refunded = money.credited > 0 && money.credited >= money.payable;
-    if (money.balance === 0 && !refunded) await tickBillingIfConsultPaid(db, row.bill_id, visitId);
+    if (money.cleared && !refunded) await tickBillingIfConsultPaid(db, row.bill_id, visitId);
   }
 }
 

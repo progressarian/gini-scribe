@@ -215,26 +215,16 @@ test.describe.serial("P4-42 reception money on the bill", () => {
     expect(await takenOnBill(placed.billId)).toBe(0);
   });
 
-  test("4. a final bill whose test was then paid at reception says to cancel it", async () => {
+  test("4. a pay later bill leaves reception nothing to collect, and is paid once on the bill", async () => {
     setValve(undefined);
     const placed = await onTheBill("Final");
     const ready = await bills.setCategory(placed.billId, { category: ids.later }, desk, db);
-    const final = await bills.finaliseBill(
-      placed.billId,
-      { version: ready.version, pay_later: true },
-      desk,
-      db,
-    );
+    await bills.finaliseBill(placed.billId, { version: ready.version, pay_later: true }, desk, db);
     await clear(placed.order);
-    expect(await stateOf(placed.billId, placed.order)).toBe(ORDER_STATE.PAID_AT_RECEPTION);
-    const attempt = await failure(payOnBill(placed.billId, 250));
-    expect(attempt?.message).toBe(
-      paidOn(
-        `bill ${final.bill_no}`,
-        "250.00",
-        "cancel this bill and bill it again without this test",
-      ),
-    );
+    expect(await stateOf(placed.billId, placed.order)).toBeNull();
+    expect(await takenOnBill(placed.billId)).toBe(0);
+    await payOnBill(placed.billId, 250);
+    expect(await takenOnBill(placed.billId)).toBe(250);
     expect(await hospitalHolds(placed.order, [placed.billId])).toBe(250);
   });
 

@@ -1,5 +1,11 @@
-import { IndianRupee, Users } from "lucide-react";
-import { UPI_APP_UNKNOWN, upiAppText } from "../../../../../shared/billingVocab.js";
+import { Clock, CreditCard, HandCoins, IndianRupee, Users } from "lucide-react";
+import {
+  DUE_LABEL,
+  PAY_LATER_CREDIT_LABEL,
+  PAY_LATER_RECEIVED_LABEL,
+  UPI_APP_UNKNOWN,
+  upiAppText,
+} from "../../../../../shared/billingVocab.js";
 import { count, money } from "../../dashboard/dashboardText";
 import { SHIFT_MODE_LABEL } from "../lineText";
 import { MODE_ICON } from "./modeIcons";
@@ -57,6 +63,24 @@ export default function CollectionTotals({ total }) {
           ]}
         />
       ))}
+      <Tile
+        icon={HandCoins}
+        label={PAY_LATER_RECEIVED_LABEL}
+        value={money(total.pay_later_received)}
+        notes={["already in net collected"]}
+      />
+      <Tile
+        icon={CreditCard}
+        label={PAY_LATER_CREDIT_LABEL}
+        value={money(total.pay_later_credit)}
+        notes={["given as credit, still open"]}
+      />
+      <Tile
+        icon={Clock}
+        label={DUE_LABEL}
+        value={money(total.due)}
+        notes={["bills not finalised yet"]}
+      />
       <Tile
         icon={Users}
         label="Patients"

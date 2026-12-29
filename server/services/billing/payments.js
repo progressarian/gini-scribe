@@ -174,6 +174,7 @@ const PAYMENT_COLUMNS = `id, bill_id, direction, mode, amount, reference, upi_ap
   shift_id, received_by, received_at`;
 
 export const MONEY_COLUMNS = `b.patient_payable,
+         (b.status = 'final' AND b.pay_later AND b.edit_started_at IS NULL) AS on_credit,
          GREATEST(b.paid_amount,
                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.bill_id = b.id), 0))
            AS paid_in,
@@ -197,6 +198,8 @@ export function moneyFrom(row) {
   const paidOut = paise(row.paid_out);
   const held = paidIn - paidOut;
   const owed = Math.max(0, payable - credited);
+  const balance = Math.max(0, owed - held);
+  const onCredit = Boolean(row.on_credit);
   return {
     payable,
     paid_in: paidIn,
@@ -204,7 +207,9 @@ export function moneyFrom(row) {
     paid_out: paidOut,
     held,
     owed,
-    balance: Math.max(0, owed - held),
+    balance,
+    on_credit: onCredit,
+    cleared: !balance || onCredit,
     refundable: Math.max(0, held - owed),
   };
 }
@@ -222,7 +227,7 @@ async function keepPaidInStep(client, bill, ctx) {
   return rows[0];
 }
 
-async function tickBillingStep(client, bill) {
+export async function tickBillingStep(client, bill) {
   if (!bill.visit_id) return;
   const { tickBillingIfConsultPaid } = await import("../giniflow/journey.js");
   await tickBillingIfConsultPaid(client, bill.id, bill.visit_id);
@@ -426,13 +431,13 @@ async function settledLines(client, bill) {
       WHERE l.bill_id = $1 AND l.is_live ORDER BY l.line_no, l.created_at, l.id`,
     [bill.id],
   );
-  const taken = (await moneyOn(client, bill.id)).held;
+  const { held: taken, on_credit: onCredit } = await moneyOn(client, bill.id);
   let running = 0;
   return rows.map((row) => {
     const payable = paise(row.patient_payable);
     const room = Math.max(0, taken - running);
     running += payable;
-    return { ...row, settled: room >= payable };
+    return { ...row, settled: onCredit || room >= payable };
   });
 }
 
@@ -449,7 +454,7 @@ export async function orderShares(client, bill) {
 }
 
 export async function settleTestOrders(client, bill, ctx) {
-  if (!(await moneyOn(client, bill.id)).balance) {
+  if ((await moneyOn(client, bill.id)).cleared) {
     await orderBilledLabTests(client, bill, ctx);
     await orderBilledMachineTests(client, bill, ctx);
   }
@@ -465,7 +470,7 @@ export async function settleTestOrders(client, bill, ctx) {
 
 export async function settlePaidBill(client, billId, ctx) {
   const bill = await lockRow(client, SPEC, billId);
-  if ((await moneyOn(client, bill.id)).balance) return;
+  if (!(await moneyOn(client, bill.id)).cleared) return;
   await settleTestOrders(client, bill, ctx);
   await syncLabSteps(client, bill.visit_id);
 }

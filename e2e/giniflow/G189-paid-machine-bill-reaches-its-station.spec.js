@@ -205,10 +205,11 @@ test.describe.serial("G189 machine tests paid on a bill reach their station", ()
     expect(await ordersOf(visit)).toHaveLength(1);
   });
 
-  test("6. an unpaid bill raises nothing", async () => {
+  test("6. a pay later bill reaches the station like a paid one", async () => {
     const visit = await arrived("Unpaid");
     await finalBill(visit, [items.chest], { pay: false });
-    expect(await ordersOf(visit)).toHaveLength(0);
+    expect((await ordersOf(visit)).map((o) => o.payment_status)).toEqual(["paid"]);
+    expect(await onStation("xray", visit)).toBe(true);
   });
 
   test("7. a bill paid before check-in is sent when the patient arrives", async () => {
@@ -259,14 +260,13 @@ test.describe.serial("G189 machine tests paid on a bill reach their station", ()
   });
 
   test("11. bills from an earlier day are left alone", async () => {
-    const visit = await arrived("Old");
-    await finalBill(visit, [items.chest], { pay: false });
+    const visit = await booked("Old");
+    await finalBill(visit, [items.chest]);
     await query(
-      `UPDATE bills SET pay_later = FALSE, paid_amount = patient_payable
-                  WHERE visit_id = $1`,
+      `UPDATE giniflow_visits SET visit_date = visit_date - 1, current_status = 'checked_in'
+        WHERE id = $1`,
       [visit],
     );
-    await query(`UPDATE giniflow_visits SET visit_date = visit_date - 1 WHERE id = $1`, [visit]);
     await orderPaidLabTests(visit, desk, db);
     expect(await ordersOf(visit)).toHaveLength(0);
   });

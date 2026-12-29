@@ -17,6 +17,7 @@ import {
   auditFields,
   cleanDate,
   cleanName,
+  cleanMoney,
   hasField,
   INT_MAX,
   lockRow,
@@ -25,7 +26,8 @@ import {
 import { publishBillingRequest } from "../giniflow/realtimeBus.js";
 import { endVisitAfterRefund } from "./refundVisitExit.js";
 import { restoreDepositLegs } from "./payments.js";
-import { paise } from "../../../shared/labPayment.js";
+import { paise, rupeesFromPaise } from "../../../shared/labPayment.js";
+import { creditOf, optionalMoney, OWED_SQL } from "./payLaterCredit.js";
 import { urgentCancelReasonLabel } from "../../../shared/testCancelReasons.js";
 import { receptionHolds } from "./receptionOrders.js";
 import {
@@ -71,7 +73,8 @@ const COLUMNS = [
 const SPEC = {
   table: "billing_requests",
   noun: "request",
-  columns: COLUMNS.join(", "),
+  columns: `${COLUMNS.join(", ")},
+    ${optionalMoney("billing_requests", "approved_amount")} AS approved_amount`,
 };
 
 export const KINDS = {
@@ -81,6 +84,7 @@ export const KINDS = {
   deposit_refund: "deposit refund",
   test_cancel: "test cancellation",
   report_release: "report release",
+  credit_limit: "pay later limit",
 };
 
 export const SEPARATE_TAB_KINDS_SQL = "r.kind NOT IN ('test_cancel', 'report_release')";
@@ -214,6 +218,15 @@ const shape = (row) =>
             balance: paise(row.deposit_balance ?? 0),
           }
         : null,
+    credit_limit:
+      row.kind === "credit_limit"
+        ? {
+            asked: paise(row.amount),
+            approved: row.approved_amount === null ? null : paise(row.approved_amount),
+            standard: row.pay_later_limit === null ? null : paise(row.pay_later_limit),
+            owed: paise(row.pay_later_owed ?? 0),
+          }
+        : null,
     test_cancel:
       row.kind === "test_cancel"
         ? {
@@ -238,6 +251,7 @@ const shape = (row) =>
 
 const LIST_SQL = `
   SELECT ${COLUMNS.map((c) => `r.${c}`).join(", ")},
+         ${optionalMoney("r", "approved_amount")} AS approved_amount,
          p.name AS patient_name, p.file_no AS patient_file_no, ${patientAgeSql("p")} AS patient_age,
          p.sex AS patient_sex,
          i.code AS item_code, i.name AS item_name,
@@ -249,7 +263,9 @@ const LIST_SQL = `
          v.visit_date::text AS visit_date,
          (SELECT da.balance FROM deposit_accounts da WHERE da.patient_id = r.patient_id)
            AS deposit_balance,
-         (r.kind NOT IN ('refund', 'deposit_refund', 'test_cancel', 'report_release') AND r.status = 'approved'
+         CASE WHEN r.kind = 'credit_limit' THEN ${OWED_SQL("r.patient_id")} END AS pay_later_owed,
+         (SELECT ${optionalMoney("bs", "pay_later_limit")} FROM billing_settings bs) AS pay_later_limit,
+         (r.kind IN ('new_item', 'repeat_item') AND r.status = 'approved'
           AND l.id IS NULL)
            AS usable
     FROM billing_requests r
@@ -330,7 +346,7 @@ export async function refundPreviewOf(request, db) {
   }
 }
 
-export const SEARCH_KINDS = ["refund", "deposit_refund", "new_item", "repeat_item"];
+export const SEARCH_KINDS = ["refund", "deposit_refund", "new_item", "repeat_item", "credit_limit"];
 const SEARCH_LIMIT = 20;
 const SEARCH_LIMIT_MAX = 100;
 const SEARCH_TEXT_MAX = 100;
@@ -1056,6 +1072,30 @@ async function approveDepositRefund(client, before, input, note, ctx) {
   );
 }
 
+async function approveCreditLimit(client, before, input, note, ctx) {
+  if (before.requested_by && before.requested_by === ctx.actorId && ctx.role !== ROLES.ADMIN) {
+    throw httpError(
+      409,
+      "A higher limit needs a second person — someone other than the one who asked, or an admin, must approve it",
+    );
+  }
+  const amount = cleanMoney(input?.approved_amount ?? Number(before.amount), "The new limit");
+  const { standard } = await creditOf(client, before.patient_id);
+  if (paise(amount) <= (standard ?? 0)) {
+    throw httpError(
+      400,
+      `The new limit must be more than the usual ₹${rupeesFromPaise(standard ?? 0).toLocaleString("en-IN")} — reject the request instead`,
+    );
+  }
+  await client.query(
+    `UPDATE billing_requests
+        SET status = 'approved', decision_note = $2, approved_amount = $3,
+            decided_by = $4, decided_at = NOW(), updated_at = NOW(), updated_by = $4
+      WHERE id = $1`,
+    [before.id, note, amount, ctx.actorId],
+  );
+}
+
 const DECIDED = {
   approved: "approved",
   rejected: "rejected",
@@ -1113,8 +1153,9 @@ export async function approveRequest(id, input, ctx, db = pool) {
     refuseTestCancel(before);
     checkPending(before);
     let createdItemId = null;
-    if (before.kind === "deposit_refund") {
-      await approveDepositRefund(client, before, input, note, { ...ctx, actorId });
+    if (before.kind === "deposit_refund" || before.kind === "credit_limit") {
+      const answer = before.kind === "credit_limit" ? approveCreditLimit : approveDepositRefund;
+      await answer(client, before, input, note, { ...ctx, actorId });
       const listed = await client.query(`${LIST_SQL} WHERE r.id = $1`, [requestId]);
       const after = shape(listed.rows[0]);
       await audit(client, { id: requestId, action: "approve", before, after, ctx });

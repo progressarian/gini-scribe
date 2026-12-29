@@ -42,6 +42,7 @@ const text = (v) => (v === null || v === undefined ? "" : String(v));
 const gstinTyped = (value) => value.toUpperCase().replace(/[^0-9A-Z]/g, "");
 const TYPED = {
   max_codes_per_bill: digitsTyped,
+  pay_later_limit: moneyTyped,
   gstin: gstinTyped,
   state_code: digitsTyped,
   code: codeTyped,
@@ -137,6 +138,7 @@ function useSettingsForm(settings, pick) {
 const pickGeneral = (s) => ({
   discount_stacking: s.discount_stacking,
   allow_pay_later: s.allow_pay_later,
+  pay_later_limit: text(s.pay_later_limit),
   auto_add_consultation: s.auto_add_consultation,
   auto_add_lab_case_tests: s.auto_add_lab_case_tests,
   bill_at_check_in: s.bill_at_check_in,
@@ -186,6 +188,23 @@ function GeneralCard({ settings }) {
               placeholder="e.g. 2"
               value={form.max_codes_per_bill}
               onChange={set("max_codes_per_bill")}
+            />
+          )}
+        </Field>
+        <Field
+          label="Pay later limit per patient (₹)"
+          tip="The most credit one patient may use on hospital bills. Leave empty for no limit. An admin can approve more for one patient from Billing requests."
+          tipLabel="the pay later limit"
+        >
+          {(id) => (
+            <input
+              id={id}
+              className="jb-assign"
+              inputMode="decimal"
+              maxLength={12}
+              placeholder="No limit"
+              value={form.pay_later_limit}
+              onChange={set("pay_later_limit")}
             />
           )}
         </Field>

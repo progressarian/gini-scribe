@@ -1,7 +1,8 @@
 import pool from "../../config/db.js";
 import { writeAudit } from "./audit.js";
 import { httpError, inTransaction } from "./transaction.js";
-import { auditFields, cleanFlag, hasField, INT_MAX, readNumber } from "./common.js";
+import { auditFields, cleanFlag, cleanMoney, hasField, INT_MAX, readNumber } from "./common.js";
+import { optionalMoney } from "./payLaterCredit.js";
 import { STACKING_MODES } from "../../../shared/billingVocab.js";
 import {
   GSTIN_PATTERN as GSTIN_SHAPE,
@@ -79,9 +80,15 @@ function cleanChargeNumber(value, label, max) {
   return Math.round(n * 100) / 100;
 }
 
+function cleanPayLaterLimit(value) {
+  if (value === undefined || value === null || value === "") return null;
+  return cleanMoney(value, "The pay later limit");
+}
+
 const CLEANERS = {
   discount_stacking: cleanStacking,
   allow_pay_later: (v) => cleanFlag(v, "Allow pay later"),
+  pay_later_limit: cleanPayLaterLimit,
   max_codes_per_bill: cleanMaxCodes,
   gst_enabled: (v) => cleanFlag(v, "GST"),
   gstin: cleanGstin,
@@ -99,7 +106,7 @@ const CLEANERS = {
 const COLUMNS = `discount_stacking, allow_pay_later, max_codes_per_bill, gst_enabled, gstin,
                  state_code, legal_name, bill_footer, auto_add_consultation,
                  auto_add_lab_case_tests, bill_at_check_in, cancel_charge_type, cancel_charge_pct::float8,
-                 cancel_charge_amount::float8, updated_at, updated_by`;
+                 cancel_charge_amount::float8, ${optionalMoney("billing_settings", "pay_later_limit")}::float8 AS pay_later_limit, updated_at, updated_by`;
 
 export async function getSettings(db = pool) {
   const { rows } = await db.query(`SELECT ${COLUMNS} FROM billing_settings`);

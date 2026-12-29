@@ -1252,7 +1252,33 @@ a **"Bill"** button on each patient that opens this page for that patient.
   patient the printout, and the bill goes to the CGHS pending register. A "pay later" option
   appears **only** when the admin has allowed it, globally or for this category.
   A pay-later bill stays on a "Dues" list at the counter until it is fully
-  paid.
+  paid. Once it is final, the patient moves through the flow exactly as on a
+  fully paid bill: tests go to the lab and machines, the billing steps complete
+  and reports can be released. Only the money stays due.
+- **Pay later limit:** Settings → Billing settings holds one limit per patient; blank
+  means no limit. Everything still unpaid on the patient's final hospital bills counts
+  towards it (pharmacy credit has its own limit). A bill, or an edit that raises a pay-later
+  bill, is refused when it would take the patient over the limit. Paying a due is never
+  refused. The desk can ask for a higher limit for one patient; it is approved in Billing
+  requests by an admin or by someone other than the person who asked, and it stays until it
+  is removed there. The higher of the two limits applies.
+- **Pay later in the figures** (Collections tab, Billing dashboard and their Excel files):
+  - _Due_ (reception screens and the Collections Excel) is what is unpaid now on bills that are
+    not finalised yet: saved or part-paid drafts, plus any final bill with a balance that is
+    not pay later.
+  - _Pay later credit_ is what is still open now on pay-later bills dated in the chosen days.
+    It is credit given to the patient and is never called due. It is
+    never part of Net collected and drops to zero as the patient pays.
+  - _Pay later received_ is money taken after the bill was made final as pay later, on the
+    day it was taken. It is already inside Cash, Card, UPI and Net, so it is not added
+    again. Deposit money used on the bill is not counted here.
+- **Change staff account (admin only, `BILLING_REASSIGN`):** when a final bill was made under the
+  wrong staff login, an admin moves it to the right person with a reason. The admin ticks which
+  payments move with it; those taken under the old account are ticked already. Each payment goes
+  to the cash shift the new person had running at that time, or to no shift if there was none, and
+  closed shifts are worked out again. Amounts, bill number and receipts do not change, and
+  `billing_audit` keeps the old and new accounts. It is refused if that cash was already paid back
+  from the old drawer.
 - **Actions:** Save draft · Finalise & print · Print receipt · Cancel an unpaid
   bill (reason). Refunds and credit notes are on hold (Q14).
 - The bill and receipt are rendered as a PDF with the existing Puppeteer pipeline (`renderHtmlToPdf`), the same as prescriptions, using the prescription letterhead and logo. The bill shows bill codes and category

@@ -110,9 +110,7 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
         `Payment taken. Bill ${saved.bill_no} made final. ${fromPaise(30000)} left to pay later on bill ${saved.bill_no}.`,
       ),
     ).toBeVisible();
-    await expect(totalRow(page, "Amount Due (pay later)").getByRole("cell")).toHaveText(
-      fromPaise(30000),
-    );
+    await expect(totalRow(page, "Pay later credit").getByRole("cell")).toHaveText(fromPaise(30000));
 
     const dues = await duesOf(made.bill);
     expect(dues).toHaveLength(1);
@@ -196,9 +194,7 @@ test.describe.serial("P4C-71 split payment with pay later", () => {
       page.getByRole("button", { name: new RegExp(`^P4 Split ${tag}.*${fromPaise(30000)} due`) }),
     ).toBeVisible();
     await page.getByRole("button", { name: `Open bill ${ids.split.billNo}` }).click();
-    await expect(totalRow(page, "Amount Due (pay later)").getByRole("cell")).toHaveText(
-      fromPaise(30000),
-    );
+    await expect(totalRow(page, "Pay later credit").getByRole("cell")).toHaveText(fromPaise(30000));
     expect(await optionTexts(mode(page, 0))).not.toContain("Pay later");
 
     await chooseOption(mode(page, 0), "UPI");

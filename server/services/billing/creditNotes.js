@@ -16,6 +16,8 @@ import {
   releaseTestOrders,
   restoreDepositLegs,
 } from "./payments.js";
+import { paidOutOn, refundModeChoices } from "./refundMode.js";
+import { revertRefusal } from "./refundRevert.js";
 import { assertNotEditing } from "./editLock.js";
 import { syncMemberships } from "./membershipCards.js";
 import { httpError, inTransaction } from "./transaction.js";
@@ -707,11 +709,12 @@ async function shapeCreditNote(db, row) {
     [row.original_bill_id],
   );
   const { rows: requests } = await db.query(
-    `SELECT id, reason, requested_mode, approved_mode, mode_reason, decision_note
+    `SELECT id, kind, reason, requested_mode, approved_mode, mode_reason, decision_note
        FROM billing_requests WHERE credit_note_id = $1`,
     [row.id],
   );
   const plan = await refundPlan(row.id, db);
+  const paidOut = await paidOutOn(db, row.id);
   const request = requests[0] ?? null;
   return {
     id: row.id,
@@ -747,9 +750,20 @@ async function shapeCreditNote(db, row) {
       admin_note: request?.decision_note ?? null,
       due: plan.due,
       legs: plan.legs,
+      paid: paidOut.map(({ mode, amount, reference }) => ({
+        mode,
+        amount: paise(amount),
+        reference,
+      })),
+      mode_choices: request?.approved_mode ? refundModeChoices(plan.due, paidOut) : [],
     },
     lines: lines.map(shapeNoteLine),
     credit_kind: row.credit_kind,
+    can_revert: !revertRefusal({
+      creditKind: row.credit_kind,
+      requestKind: request?.kind,
+      paidModes: paidOut.map((payment) => payment.mode),
+    }),
     discount: discountOf(row),
     finalised_at: row.finalised_at,
     created_at: row.created_at,
@@ -762,13 +776,17 @@ export async function readCreditNote(creditNoteId, db = pool) {
   if (!rows.length) throw httpError(404, "That credit note no longer exists");
   if (rows[0].bill_type !== "credit_note")
     throw httpError(409, "That is a bill, not a credit note");
+  if (rows[0].status === "cancelled") {
+    throw httpError(409, `Credit note ${rows[0].bill_no} was reverted`);
+  }
   return shapeCreditNote(db, rows[0]);
 }
 
 export async function listCreditNotes(billId, db = pool) {
   const id = cleanUuid(billId, "bill");
   const { rows } = await db.query(
-    `SELECT ${BILL_COLUMNS} FROM bills WHERE original_bill_id = $1 ORDER BY created_at, id`,
+    `SELECT ${BILL_COLUMNS} FROM bills
+      WHERE original_bill_id = $1 AND status <> 'cancelled' ORDER BY created_at, id`,
     [id],
   );
   const notes = [];
@@ -782,7 +800,7 @@ const CREDIT_SUMMARY_SQL = `
          COALESCE(r.approved_mode, CASE WHEN c.credit_kind = 'discount' THEN '${AS_PAID}' END)
            AS approved_mode
     FROM bills c LEFT JOIN billing_requests r ON r.credit_note_id = c.id
-   WHERE c.original_bill_id = $1 AND c.bill_type = 'credit_note'
+   WHERE c.original_bill_id = $1 AND c.bill_type = 'credit_note' AND c.status <> 'cancelled'
    ORDER BY c.created_at, c.id`;
 
 const LATEST_REFUND_SQL = `

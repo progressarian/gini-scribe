@@ -6,6 +6,7 @@ import { useRequestSearch } from "../../queries/hooks/useBillingRequests";
 import useDeskRequestsLive from "../../queries/hooks/useDeskRequestsLive";
 import { toast } from "../../stores/uiStore";
 import DeskRequestDecisionDialog from "../../components/billing/DeskRequestDecisionDialog";
+import ExtraLimitDialog from "../../components/billing/ExtraLimitDialog";
 import DeskRequestItemDialog from "../../components/billing/DeskRequestItemDialog";
 import { STATUS_ALL, useRequestFilters } from "../../components/billing/RequestFilters";
 import RequestPanel from "../../components/billing/RequestPanel";
@@ -16,13 +17,15 @@ const when = (value) =>
   value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
 
 export const subjectOf = (request) =>
-  request.kind === "deposit_refund"
-    ? `deposit refund of ${fromPaise(request.deposit_refund?.amount ?? 0)}`
-    : request.kind === "refund"
-      ? `refund on bill ${request.bill_no ?? ""}`.trim()
-      : request.kind === "new_item"
-        ? (request.proposed_name ?? "a new item")
-        : (request.item?.name ?? "that item");
+  request.kind === "credit_limit"
+    ? `pay later limit of ${fromPaise(request.credit_limit?.asked ?? 0)}`
+    : request.kind === "deposit_refund"
+      ? `deposit refund of ${fromPaise(request.deposit_refund?.amount ?? 0)}`
+      : request.kind === "refund"
+        ? `refund on bill ${request.bill_no ?? ""}`.trim()
+        : request.kind === "new_item"
+          ? (request.proposed_name ?? "a new item")
+          : (request.item?.name ?? "that item");
 
 const billLabel = (billNo) => (billNo ? `bill ${billNo}` : "this visit's draft bill");
 
@@ -93,7 +96,24 @@ function DepositRefundWanted({ request }) {
   );
 }
 
+function CreditLimitWanted({ request }) {
+  const wanted = request.credit_limit;
+  return (
+    <>
+      <span className="bill-status dreq__tag dreq__tag--new">Pay later limit</span>
+      <div>
+        New limit <strong>{fromPaise(wanted.asked)}</strong>
+      </div>
+      <div className="dreq__muted">
+        Credit used {fromPaise(wanted.owed)} · usual limit{" "}
+        {wanted.standard === null ? "not set" : fromPaise(wanted.standard)}
+      </div>
+    </>
+  );
+}
+
 function Wanted({ request }) {
+  if (request.kind === "credit_limit") return <CreditLimitWanted request={request} />;
   if (request.kind === "deposit_refund") return <DepositRefundWanted request={request} />;
   if (request.kind === "refund") return <RefundWanted request={request} />;
   const newItem = request.kind === "new_item";
@@ -123,6 +143,17 @@ function Answer({ request }) {
       <>
         <span className="bill-status dreq__answer--no">Rejected</span>
         <div className="dreq__muted">{request.decision_note}</div>
+      </>
+    );
+  }
+  if (request.kind === "credit_limit") {
+    return (
+      <>
+        <span className="bill-status dreq__answer--yes">Limit approved</span>
+        <div className="dreq__muted">
+          Can owe up to {fromPaise(request.credit_limit.approved)} until it is removed
+        </div>
+        {request.decision_note ? <div className="dreq__muted">{request.decision_note}</div> : null}
       </>
     );
   }
@@ -199,6 +230,7 @@ const DESK_KINDS = [
   ["deposit_refund", "Deposit refund"],
   ["new_item", "New item"],
   ["repeat_item", "Bill again"],
+  ["credit_limit", "Pay later limit"],
 ];
 
 const COLUMNS = [
@@ -232,6 +264,19 @@ function Status({ request }) {
 }
 
 function Actions({ request, onAct }) {
+  if (request.kind === "credit_limit" && request.status === "approved") {
+    return (
+      <button
+        type="button"
+        className="flow-btn flow-btn-ghost flow-btn-mini dreq__reject"
+        aria-label={`Remove extra limit of ${request.patient?.name ?? "this patient"}`}
+        onClick={() => onAct(request, "remove-limit")}
+      >
+        <X size={14} aria-hidden="true" />
+        Remove extra limit
+      </button>
+    );
+  }
   if (request.status !== "pending") return null;
   const subject = subjectOf(request);
   const newItem = request.kind === "new_item";
@@ -243,7 +288,7 @@ function Actions({ request, onAct }) {
         aria-label={
           newItem
             ? `Create item for ${subject}`
-            : request.kind === "refund" || request.kind === "deposit_refund"
+            : ["refund", "deposit_refund", "credit_limit"].includes(request.kind)
               ? `Approve ${subject}`
               : `Approve billing ${subject} again`
         }
@@ -340,7 +385,15 @@ export default function DeskRequestsPage({ live = true, filters: shared }) {
           onDone={close}
         />
       ) : null}
-      {acting && acting.mode !== "create" ? (
+      {acting?.mode === "remove-limit" ? (
+        <ExtraLimitDialog
+          key={acting.request.id}
+          request={acting.request}
+          onClose={() => setActing(null)}
+          onDone={close}
+        />
+      ) : null}
+      {acting && ["approve", "reject"].includes(acting.mode) ? (
         <DeskRequestDecisionDialog
           key={`${acting.request.id}-${acting.mode}`}
           request={acting.request}

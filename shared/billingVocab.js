@@ -35,7 +35,26 @@ export const UPI_MODE = "upi";
 export const NEFT_MODE = "neft";
 export const NEFT_LABEL = "NEFT / Cheque";
 export const COLLECTIONS_PAGE_SIZE = 50;
-export const COLLECTION_KINDS = ["cash", "card", "upi", "neft", "refund", "pharmacy", "voided"];
+export const COLLECTION_KINDS = [
+  "cash",
+  "card",
+  "upi",
+  "neft",
+  "due",
+  "pay_later",
+  "refund",
+  "pharmacy",
+  "voided",
+];
+export const PAY_LATER_CREDIT_LABEL = "Pay later credit";
+export const PAY_LATER_RECEIVED_LABEL = "Pay later received";
+export const PAY_LATER_CREDIT_HINT =
+  "Credit still open now on bills finalised as pay later, by bill date. Not due and not counted as collected.";
+export const DUE_LABEL = "Due";
+export const DUE_HINT =
+  "Unpaid now on bills that are not finalised yet, by bill date. Pay later bills are not counted here.";
+export const PAY_LATER_RECEIVED_HINT =
+  "Money taken later on pay later bills. Already counted in cash, card, UPI and the total collected.";
 export const UPI_APP_LABEL = {
   bharatpe: "BharatPe (QR)",
   phonepe: "PhonePe",

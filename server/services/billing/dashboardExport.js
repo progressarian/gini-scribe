@@ -4,6 +4,7 @@ import {
   bucketLabel,
   dashboardFileName,
   misLayout,
+  PAY_LATER_COLUMNS,
   PENDING_PARTS,
   PERIOD_LABELS,
   rangeLabel,
@@ -46,6 +47,9 @@ function sheetColumns(data) {
       money("Collection", column.label, (row) => row.money[column.key] ?? 0),
     ),
     money("Collection", "Pending Payment", (row) => row.pending),
+    ...PAY_LATER_COLUMNS.map((column) =>
+      money("Collection", column.label, (row) => row[column.key]),
+    ),
     money("Collection", "Rev/Pt", (row) => row.rev_per_patient),
     ...data.columns.charges.map((column) =>
       money("Charges", column.label, (row) => row.charges[column.key] ?? 0),
@@ -189,7 +193,7 @@ function addHeadline(workbook, data) {
               : "";
         return [label, value(key, format, current), value(key, format, previous), change];
       }),
-      ["Dues still owed (as of now)", rupees(data.dues.outstanding), null, ""],
+      ["Unpaid on final bills (as of now)", rupees(data.dues.outstanding), null, ""],
     ],
     [null, MONEY_FORMAT, MONEY_FORMAT, null],
   );

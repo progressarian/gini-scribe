@@ -118,7 +118,8 @@ test.describe.serial("P4-15 take payments", () => {
       db,
     );
     expect(final.status).toBe("final");
-    expect((await orderRow(ids.labOrder)).payment_status).toBe("pending");
+    expect(final.totals.paid).toBe(0);
+    expect((await orderRow(ids.labOrder)).payment_status).toBe("paid");
 
     const shift = await shifts.openShift({ opening_cash: 500 }, desk, db);
     ids.shift = shift.id;

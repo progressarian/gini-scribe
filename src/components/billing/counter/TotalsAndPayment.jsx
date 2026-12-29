@@ -4,6 +4,7 @@ import {
   useBillPayments,
   useDeposit,
   useDeskSettings,
+  usePayLaterCredit,
   useRereadBill,
   useTakePayments,
 } from "../../../queries/hooks/useBilling";
@@ -18,6 +19,7 @@ import {
 } from "./lineText";
 import { balanceOf, finaliseBlockers, payLaterAllowed } from "./finaliseChecks";
 import { emptyPaymentRow } from "./counterForm";
+import PayLaterCredit, { overLimit } from "./PayLaterCredit";
 import PaymentsReceived from "./PaymentsReceived";
 import { announcePaid } from "./paidSignal";
 import { useMakeFinal } from "./useMakeFinal";
@@ -88,6 +90,8 @@ export default function TotalsAndPayment({
   const laterChosen = laterOffered && (payLater || hasLaterRow);
   const laterShort = hasLaterRow && allotted !== balance;
   const laterAmount = hasLaterRow ? deferred : laterChosen ? Math.max(0, balance - entered) : 0;
+  const { data: credit } = usePayLaterCredit(bill.patient_id, { enabled: laterChosen });
+  const laterBlocked = laterAmount > 0 && overLimit(credit, laterAmount);
   const leftAfter = laterChosen && !hasLaterRow ? 0 : Math.max(0, remaining);
   const finishes =
     bill.status === "draft" &&
@@ -120,6 +124,7 @@ export default function TotalsAndPayment({
       "Pay later isn't allowed on this bill — take the payment or remove the pay later row.",
     laterShortText,
     hasLaterRow && deferred <= 0 && "Enter the amount left to pay later.",
+    laterBlocked && "This is over the patient's pay later limit.",
     missingMode && "Choose how the patient paid — cash, card or UPI.",
     depositOver && `The deposit holds ${fromPaise(depositAvailable)} — lower the deposit payment.`,
   ].filter(Boolean);
@@ -276,10 +281,10 @@ export default function TotalsAndPayment({
                 "net-paid",
               )}
             {total(
-              bill.pay_later && balance > 0 ? "Amount Due (pay later)" : "Amount Due",
+              bill.pay_later && balance > 0 ? "Pay later credit" : "Amount Due",
               balance,
               "balance",
-              balance > 0 ? "due" : "clear",
+              balance > 0 && !bill.pay_later ? "due" : "clear",
             )}
           </tbody>
         </table>
@@ -481,6 +486,7 @@ export default function TotalsAndPayment({
                 (entered <= 0 && !finishes) ||
                 allotted > balance ||
                 laterShort ||
+                laterBlocked ||
                 (hasLaterRow && !laterOffered) ||
                 missingMode ||
                 depositOver ||
@@ -525,6 +531,8 @@ export default function TotalsAndPayment({
               <span>Pay later</span>
             </label>
           )}
+
+          {laterAmount > 0 && <PayLaterCredit bill={bill} credit={credit} amount={laterAmount} />}
         </div>
       )}
 

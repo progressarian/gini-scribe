@@ -443,7 +443,7 @@ async function adoptPaidFinalLine(client, visitId, itemId, labOrderId, ctx) {
     `SELECT l.id, l.source, b.id AS bill_id, b.bill_no, b.visit_id, b.status
        FROM bill_lines l JOIN bills b ON b.id = l.bill_id
       WHERE b.visit_id = $1 AND b.bill_type = 'invoice' AND b.status = 'final'
-        AND b.paid_amount >= b.patient_payable
+        AND (b.pay_later OR b.paid_amount >= b.patient_payable)
         AND l.service_item_id = $2 AND l.is_live AND l.lab_order_id IS NULL
         AND l.source IN ('lab_case', 'added')
         AND NOT EXISTS (SELECT 1 FROM bill_lines x WHERE x.credited_line_id = l.id)
@@ -601,7 +601,7 @@ const PENDING_ORDER_TESTS_SQL = `
      AND NOT ${SETTLED_AT_RECEPTION}
      AND EXISTS (SELECT 1 FROM bills b
                   WHERE b.visit_id = o.visit_id AND b.bill_type = 'invoice' AND b.status = 'final'
-                    AND b.paid_amount >= b.patient_payable)
+                    AND (b.pay_later OR b.paid_amount >= b.patient_payable))
    GROUP BY o.id
    ORDER BY o.id`;
 

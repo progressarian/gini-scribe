@@ -109,8 +109,9 @@ test.describe.serial("P4B-12 dues and bill views show credits and refunds", () =
     await gotoReady(page, `${RECEPTION}?tab=dues`, () =>
       page.getByRole("region", { name: "Dues" }),
     );
+    await page.getByRole("button", { name: "Pay later credit" }).click();
     const row = page
-      .getByRole("table", { name: "Due today" })
+      .getByRole("table", { name: "Pay later credit today" })
       .getByRole("row")
       .filter({ hasText: ids.later.bill_no });
     await expect(row).toContainText("₹500");

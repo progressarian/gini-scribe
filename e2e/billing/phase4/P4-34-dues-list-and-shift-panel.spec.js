@@ -98,6 +98,7 @@ test.describe.serial("P4-34 dues list", () => {
     await loginAs(page, "reception");
     await openCounter(page, () => tab(page, "Dues"));
     await tab(page, "Dues").click();
+    await page.getByRole("button", { name: "Pay later credit" }).click();
 
     const row = dues(page).getByRole("row").filter({ hasText: ids.due.bill_no });
     await expect(row).toBeVisible();
@@ -113,6 +114,7 @@ test.describe.serial("P4-34 dues list", () => {
     await loginAs(page, "reception");
     await openCounter(page, () => tab(page, "Dues"));
     await tab(page, "Dues").click();
+    await page.getByRole("button", { name: "Pay later credit" }).click();
     await dues(page)
       .getByRole("button", { name: `Take payment on bill ${ids.due.bill_no}` })
       .click();
@@ -134,6 +136,7 @@ test.describe.serial("P4-34 dues list", () => {
     expect(settled.totals.paid).toBe(settled.totals.payable);
 
     await tab(page, "Dues").click();
+    await page.getByRole("button", { name: "Pay later credit" }).click();
     await expect(dues(page).getByRole("row").filter({ hasText: ids.due.bill_no })).toHaveCount(0);
     await expect(dues(page).getByRole("row").filter({ hasText: second.due.bill_no })).toBeVisible();
   });
@@ -144,6 +147,7 @@ test.describe.serial("P4-34 dues list", () => {
     await loginAs(page, "reception");
     await openCounter(page, () => tab(page, "Dues"));
     await tab(page, "Dues").click();
+    await page.getByRole("button", { name: "Pay later credit" }).click();
     await expect(dues(page).getByTestId("dues-today-total")).toBeVisible();
     await expect(dues(page).getByRole("row").filter({ hasText: older.due.bill_no })).toHaveCount(0);
 

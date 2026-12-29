@@ -173,11 +173,14 @@ test.describe.serial("G186 lab tests paid on a consultation visit reach the lab"
     expect(await labStepsOf(visit)).toEqual({ lab_billing: "done", blood_sample: "pending" });
   });
 
-  test("4. an unpaid final bill does not open the lab", async () => {
+  test("4. a pay later bill opens the lab like a paid one", async () => {
     const { visit } = await booked("Unpaid");
     await checkIn(visit, CONSULT_PLAN);
     await finalBill(visit, [ids.hba1c], { pay: false });
-    expect(await ordersOf(visit)).toHaveLength(0);
+    const orders = await ordersOf(visit);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ payment_status: "paid", sample_status: "paid" });
+    expect(await labStepsOf(visit)).toEqual({ lab_billing: "done", blood_sample: "pending" });
   });
 
   test("5. a test cancelled on the floor is not ordered again", async () => {

@@ -1,3 +1,10 @@
+import {
+  PAY_LATER_CREDIT_HINT,
+  PAY_LATER_CREDIT_LABEL,
+  PAY_LATER_RECEIVED_HINT,
+  PAY_LATER_RECEIVED_LABEL,
+} from "./billingVocab.js";
+
 export const dashboardFileName = ({ period, from, to }) =>
   `billing-mis-${period}-wise-${from}-to-${to}.xlsx`;
 
@@ -8,6 +15,11 @@ export const MIS_EXTRA_COLUMNS = [
   { key: "round_off", label: "Round off" },
   { key: "claim", label: "To be claimed" },
   { key: "not_final_revenue", label: "Paid, not finalised" },
+];
+
+export const PAY_LATER_COLUMNS = [
+  { key: "pay_later_credit", label: PAY_LATER_CREDIT_LABEL, note: PAY_LATER_CREDIT_HINT },
+  { key: "pay_later_received", label: PAY_LATER_RECEIVED_LABEL, note: PAY_LATER_RECEIVED_HINT },
 ];
 
 export const DISCOUNT_PARTS = [

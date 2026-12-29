@@ -1,3 +1,11 @@
+import {
+  DUE_HINT,
+  DUE_LABEL,
+  PAY_LATER_CREDIT_HINT,
+  PAY_LATER_CREDIT_LABEL,
+  PAY_LATER_RECEIVED_HINT,
+  PAY_LATER_RECEIVED_LABEL,
+} from "../../../../../shared/billingVocab.js";
 import { count, money, negativeMoney } from "../../dashboard/dashboardText";
 
 export default function ReceptionistTable({ people, total, onPick }) {
@@ -12,6 +20,9 @@ export default function ReceptionistTable({ people, total, onPick }) {
       {showNeft ? <td className="bc-shift__num">{money(row.taken.neft)}</td> : null}
       <td className="bc-shift__num">{negativeMoney(row.refunded)}</td>
       <td className="bc-shift__num shc-net">{money(row.net)}</td>
+      <td className="bc-shift__num">{money(row.pay_later_received)}</td>
+      <td className="bc-shift__num">{money(row.pay_later_credit)}</td>
+      <td className="bc-shift__num">{money(row.due)}</td>
     </>
   );
   return (
@@ -46,6 +57,15 @@ export default function ReceptionistTable({ people, total, onPick }) {
               </th>
               <th scope="col" className="bc-shift__num">
                 Net
+              </th>
+              <th scope="col" className="bc-shift__num" title={PAY_LATER_RECEIVED_HINT}>
+                {PAY_LATER_RECEIVED_LABEL}
+              </th>
+              <th scope="col" className="bc-shift__num" title={PAY_LATER_CREDIT_HINT}>
+                {PAY_LATER_CREDIT_LABEL}
+              </th>
+              <th scope="col" className="bc-shift__num" title={DUE_HINT}>
+                {DUE_LABEL}
               </th>
             </tr>
           </thead>

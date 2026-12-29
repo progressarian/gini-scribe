@@ -916,6 +916,44 @@
   background: #fef6e6;
   border-color: #f6dfb4;
 }
+.gf .bc-paylist__mode .bc-chip {
+  margin-left: 6px;
+}
+.gf .bc-credit {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--bd2);
+  border-radius: 8px;
+  background: var(--white);
+}
+.gf .bc-credit--over {
+  border-color: #f6dfb4;
+  background: #fef6e6;
+}
+.gf .bc-credit__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  font-size: 12px;
+}
+.gf .bc-credit__facts dt {
+  color: var(--ink3);
+}
+.gf .bc-credit__facts dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.gf .bc-credit__text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
 @container (max-width: 380px) {
   .gf .bc-pay__fields {
     grid-template-columns: minmax(0, 1fr) auto;

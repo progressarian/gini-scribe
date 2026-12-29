@@ -122,7 +122,7 @@ test.describe.serial("P4-43 a test order that arrives after the bill is final", 
     expect(day.toBill.some((r) => r.visitId === visit)).toBe(false);
   });
 
-  test("2. tests on an unpaid final bill are linked but the lab stays closed", async () => {
+  test("2. tests on a pay later bill are linked and the lab opens", async () => {
     const { visit } = await extraVisit(ids, "Due");
     const bill = await finalBillWith(visit, [ids.hba1c], false);
     const order = await pricedOrder(visit, [{ name: ids.hba1cName, price: 250 }]);
@@ -138,8 +138,8 @@ test.describe.serial("P4-43 a test order that arrives after the bill is final", 
     );
     expect(line.lab_order_id).toBe(order);
     expect(await orderRow(order)).toMatchObject({
-      payment_status: "pending",
-      sample_status: "payment_pending",
+      payment_status: "paid",
+      sample_status: "paid",
     });
   });
 

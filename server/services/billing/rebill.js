@@ -30,7 +30,7 @@ async function billToCorrect(client, billId) {
     throw httpError(409, `Only a final visit bill can be corrected, and ${bill.bill_no} isn't one`);
   }
   const { rows: credited } = await client.query(
-    `SELECT bill_no FROM bills WHERE original_bill_id = $1 LIMIT 1`,
+    `SELECT bill_no FROM bills WHERE original_bill_id = $1 AND status <> 'cancelled' LIMIT 1`,
     [bill.id],
   );
   if (credited.length) {

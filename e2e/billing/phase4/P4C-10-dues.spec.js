@@ -300,10 +300,11 @@ test.describe.serial("P4C-10 dues", () => {
     );
     await page.getByRole("tab", { name: "Dues" }).click();
     const panel = page.getByRole("tabpanel");
-    const today = await dues.duesToday(db);
+    await panel.getByRole("button", { name: "Pay later credit" }).click();
+    const today = await dues.duesToday(db, { show: "pay_later" });
     const count = today.totals.bills;
     await expect(panel.getByTestId("dues-today-total")).toHaveText(
-      `${count === 1 ? "1 bill" : `${count} bills`} · ${fromPaise(today.totals.outstanding)} due today`,
+      `${count === 1 ? "1 bill" : `${count} bills`} · ${fromPaise(today.totals.outstanding)} on credit today`,
     );
     await expect(
       panel.getByRole("button", { name: `Take payment on bill ${made.A.bill_no}` }),
@@ -324,7 +325,7 @@ test.describe.serial("P4C-10 dues", () => {
     const strip = page.getByRole("region", { name: "Earlier dues" });
     await expect(strip.getByRole("listitem")).toHaveCount(1);
     await expect(strip.getByRole("listitem")).toContainText(
-      `Earlier dues: ${fromPaise(60000)} on bill ${made.B.bill_no} (5 days ago)`,
+      `Pay later credit: ${fromPaise(60000)} on bill ${made.B.bill_no} (5 days ago)`,
     );
     await expect(strip).not.toContainText(made.A.bill_no);
     await strip

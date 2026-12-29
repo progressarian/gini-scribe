@@ -148,7 +148,7 @@ async function billsWithLabTests(db, visitIds) {
   return rows.map((row) => ({
     id: row.id,
     visitId: row.visit_id,
-    state: moneyFrom(row).balance ? BILLED_TESTS.DUE : BILLED_TESTS.PAID,
+    state: moneyFrom(row).cleared ? BILLED_TESTS.PAID : BILLED_TESTS.DUE,
     due: rupeesFromPaise(moneyFrom(row).balance),
   }));
 }

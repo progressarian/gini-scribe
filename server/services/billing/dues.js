@@ -25,14 +25,18 @@ export const DUE_OUTSTANDING = `(GREATEST(b.patient_payable - m.credited, 0) - (
 
 export const DUE_BILLS = `b.status = 'final' AND b.bill_type = 'invoice' AND b.paid_amount < b.patient_payable`;
 
+export const PENDING_DUES = `b.bill_type = 'invoice' AND b.paid_amount < b.patient_payable
+  AND ((b.status = 'draft' AND (b.saved_at IS NOT NULL OR b.paid_amount > 0))
+       OR (b.status = 'final' AND NOT b.pay_later AND ${DUE_OUTSTANDING} > 0))`;
+
 export const DUE_DAYS = `((NOW() AT TIME ZONE 'Asia/Kolkata')::date - b.bill_date)`;
 
 export const DUES_EXPORT_MAX = 20000;
 export const DUES_SEARCH_MAX = 100;
 const CODE_MAX = 40;
 
-const DUE_SQL = `
-  SELECT b.id, b.bill_no, b.bill_date, b.bill_date::text AS bill_day, b.visit_id, b.pay_later,
+const dueSql = (which) => `
+  SELECT b.id, b.status, b.bill_no, b.bill_date, b.bill_date::text AS bill_day, b.visit_id, b.pay_later,
          b.scheme_code, b.scheme_label, COALESCE(cs.parent_code, b.scheme_code) AS category,
          b.created_at, p.id AS patient_id, p.name AS patient_name, p.file_no, p.phone,
          b.patient_payable, b.paid_amount, m.credited, m.refunded,
@@ -41,7 +45,14 @@ const DUE_SQL = `
     JOIN patients p ON p.id = b.patient_id
     LEFT JOIN patient_schemes cs ON cs.code = b.scheme_code
     ${DUE_MONEY}
-   WHERE ${DUE_BILLS}`;
+   WHERE ${which}`;
+
+const DUE_SQL = dueSql(DUE_BILLS);
+
+const DESK_LISTS = {
+  due: PENDING_DUES,
+  pay_later: `b.pay_later AND ${DUE_BILLS}`,
+};
 
 const SORT_SQL = {
   oldest: "bill_date, created_at, id",
@@ -146,6 +157,7 @@ export function shapeDue(row) {
   return {
     bill_id: row.id,
     bill_no: row.bill_no,
+    status: row.status,
     bill_date: row.bill_day,
     visit_id: row.visit_id,
     pay_later: row.pay_later,
@@ -236,17 +248,22 @@ export async function listDuesRegister(input = {}, db = pool) {
   };
 }
 
-export async function duesToday(db = pool) {
+export const DESK_DUES_MAX = 200;
+
+export async function duesToday(db = pool, { all = false, q, show } = {}) {
   const today = indiaToday();
-  const where = filterSql({ ...cleanDuesFilters({}), from: today, to: today });
+  const range = all ? {} : { from: today, to: today };
+  const where = filterSql({ ...cleanDuesFilters({ q }), ...range });
+  const limit = where.bind(DESK_DUES_MAX + 1);
   const { rows } = await db.query(
-    `WITH due AS (${DUE_SQL})
-     SELECT * FROM due WHERE ${where.sql} ORDER BY ${SORT_SQL.oldest}`,
+    `WITH due AS (${dueSql(DESK_LISTS[show] ?? DUE_BILLS)})
+     SELECT * FROM due WHERE ${where.sql} ORDER BY ${SORT_SQL.oldest} LIMIT ${limit}`,
     where.params,
   );
-  const shaped = rows.map(shapeDue);
+  const shaped = rows.slice(0, DESK_DUES_MAX).map(shapeDue);
   return {
     date: today,
+    more: rows.length > DESK_DUES_MAX,
     rows: shaped,
     totals: {
       bills: shaped.length,

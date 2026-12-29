@@ -26,6 +26,7 @@ import {
   billingEditVersionSchema,
   billingCategorySetSchema,
   billingConsultantSetSchema,
+  billingAccountMoveSchema,
   billingPaymentModeSchema,
   billingCodeAddSchema,
   billingConsultationSuggestionQuerySchema,
@@ -34,7 +35,10 @@ import {
   billingFinalDiscountSchema,
   billingManualDiscountSchema,
   billingDraftOpenSchema,
+  billingCreditLimitRequestSchema,
+  billingDeskDuesQuerySchema,
   billingDuesQuerySchema,
+  billingExtraLimitRemoveSchema,
   billingFinaliseSchema,
   billingItemSearchQuerySchema,
   billingPatientSearchQuerySchema,
@@ -63,6 +67,8 @@ import {
   billingPreviewSchema,
   billingReportScanSchema,
   billingReceiptQuerySchema,
+  billingRefundModeSchema,
+  billingRefundRevertSchema,
   billingRefundPreviewSchema,
   billingRefundBoardQuerySchema,
   billingRefundReceiptQuerySchema,
@@ -114,7 +120,14 @@ import {
   generateDepositReceiptPdf,
   generateDepositSlipPdf,
 } from "../services/billing/depositReceiptPdf.js";
+import {
+  askCreditLimit,
+  patientCredit,
+  removeExtraLimit,
+} from "../services/billing/creditLimitRequests.js";
 import { duesToday } from "../services/billing/dues.js";
+import { changeRefundMode } from "../services/billing/refundMode.js";
+import { listReverted, revertRefund } from "../services/billing/refundRevert.js";
 import { refundBoard } from "../services/billing/refundBoard.js";
 import * as shifts from "../services/billing/cashShifts.js";
 import { shiftHandover } from "../services/billing/staffDashboard.js";
@@ -141,6 +154,7 @@ import { searchDeskItems } from "../services/billing/serviceItems.js";
 import { billingChanged, counterPatients } from "../services/billing/counterPatients.js";
 import { patientBills, searchCounterPatients } from "../services/billing/patientLookup.js";
 import { consultantOptions } from "../services/billing/billConsultant.js";
+import { billAccount, moveBillAccount } from "../services/billing/billAccount.js";
 import { correctPaymentMode, paymentsWithRights } from "../services/billing/paymentCorrection.js";
 
 const router = Router();
@@ -151,6 +165,7 @@ const refundWithEdit = (req, res, next) =>
   req.body?.refund_lines?.length ? requireCapability(REFUND_CAPABILITY)(req, res, next) : next();
 const master = requireCapability(CAP.BILLING_MASTER);
 const editFinal = requireCapability(CAP.BILLING_EDIT_FINAL);
+const reassign = requireCapability(CAP.BILLING_REASSIGN);
 const membershipRegisterGate = requireCapability(CAP.BILLING_MEMBERSHIP_REGISTER);
 const membershipEdit = requireCapability(CAP.BILLING_MEMBERSHIP_EDIT);
 
@@ -746,6 +761,19 @@ router.get(
   }),
 );
 
+router.get(
+  `${BASE}/bills/:billId/account`,
+  reassign,
+  run("Bill account", 200, (req) => billAccount(req.params.billId, ctx(req))),
+);
+
+router.post(
+  `${BASE}/bills/:billId/account`,
+  reassign,
+  validate(billingAccountMoveSchema, BILLING_DESK_LABELS),
+  run("Move bill account", 200, (req) => moveBillAccount(req.params.billId, req.body, ctx(req))),
+);
+
 router.patch(
   `${BASE}/payments/:paymentId/mode`,
   desk,
@@ -875,6 +903,7 @@ router.get(
       newestFirst: true,
     }),
     credit_notes: await creditNotes.listCreditNotes(req.params.billId),
+    reverted: await listReverted(req.params.billId),
   })),
 );
 
@@ -958,7 +987,38 @@ router.get(
 router.get(
   `${BASE}/dues/today`,
   desk,
-  run("Dues today", 200, () => duesToday()),
+  validateQuery(billingDeskDuesQuerySchema, BILLING_DESK_LABELS),
+  run("Dues today", 200, (req) =>
+    duesToday(undefined, {
+      all: req.query.all === "yes",
+      q: req.query.q,
+      show: req.query.show,
+    }),
+  ),
+);
+
+router.get(
+  `${BASE}/patients/:patientId/pay-later`,
+  desk,
+  run("Pay later limit", 200, (req) => patientCredit(req.params.patientId)),
+);
+
+router.post(
+  `${BASE}/patients/:patientId/pay-later/request`,
+  desk,
+  validate(billingCreditLimitRequestSchema, BILLING_DESK_LABELS),
+  run("Pay later limit request", 201, (req) =>
+    askCreditLimit(req.params.patientId, req.body, ctx(req)),
+  ),
+);
+
+router.post(
+  `${BASE}/master/patients/:patientId/pay-later/remove-extra`,
+  master,
+  validate(billingExtraLimitRemoveSchema, BILLING_DESK_LABELS),
+  run("Remove extra pay later limit", 200, (req) =>
+    removeExtraLimit(req.params.patientId, req.body, ctx(req)),
+  ),
 );
 
 router.get(
@@ -1092,6 +1152,20 @@ router.post(
   master,
   validate(billingRequestApproveSchema, BILLING_DESK_LABELS),
   run("Approve request", 200, (req) => requests.approveRequest(req.params.id, req.body, ctx(req))),
+);
+
+router.patch(
+  `${BASE}/master/credit-notes/:id/refund-mode`,
+  master,
+  validate(billingRefundModeSchema, BILLING_DESK_LABELS),
+  run("Change refund method", 200, (req) => changeRefundMode(req.params.id, req.body, ctx(req))),
+);
+
+router.post(
+  `${BASE}/master/credit-notes/:id/revert`,
+  master,
+  validate(billingRefundRevertSchema, BILLING_DESK_LABELS),
+  run("Revert refund", 200, (req) => revertRefund(req.params.id, req.body, ctx(req))),
 );
 
 router.post(

@@ -15,7 +15,8 @@ export default function EarlierDues({ patientId, visitId, billId, onTakePayment 
         {earlier.map((due) => (
           <li key={due.bill_id} className="bc-earlier__row">
             <span>
-              Earlier dues: <strong>{fromPaise(due.outstanding)}</strong> on bill {due.bill_no} (
+              {due.pay_later ? "Pay later credit" : "Earlier dues"}:{" "}
+              <strong>{fromPaise(due.outstanding)}</strong> on bill {due.bill_no} (
               {agoText(due.days)})
             </span>
             <button

@@ -29,7 +29,10 @@ const routeFiles = fs
     return { file, base, declared, parsed };
   });
 
-const ADMIN_ONLY = ["/api/billing/claims/settlements/:id/undo"];
+const ADMIN_ONLY = [
+  "/api/billing/claims/settlements/:id/undo",
+  "/api/billing/bills/:billId/account",
+];
 
 const endpoints = routeFiles.flatMap(({ parsed }) =>
   parsed.map(({ method, route }) => ({
@@ -37,9 +40,9 @@ const endpoints = routeFiles.flatMap(({ parsed }) =>
     route,
     url: route.replace(/:(\w+)/g, (_, name) => DUMMY[name] ?? "1"),
     settings: route.startsWith("/api/billing/settings") || ADMIN_ONLY.includes(route),
-    desk: !/^\/api\/billing\/(master|import|claims|reports|settings|dues-register)(\/|$)/.test(
-      route,
-    ),
+    desk:
+      !ADMIN_ONLY.includes(route) &&
+      !/^\/api\/billing\/(master|import|claims|reports|settings|dues-register)(\/|$)/.test(route),
   })),
 );
 

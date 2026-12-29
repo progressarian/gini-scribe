@@ -7,7 +7,7 @@ import {
   useSaveDraft,
 } from "../../../queries/hooks/useBilling";
 import useAuthStore from "../../../stores/authStore";
-import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
+import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import BillEditBar from "./BillEditBar";
 import { errorOf, fromPaise } from "../format";
 import { claimBadgeText } from "./lineText";
@@ -16,6 +16,7 @@ import { useOnPaid } from "./paidSignal";
 import useEditFinalBill from "./useEditFinalBill";
 import { useMakeFinal } from "./useMakeFinal";
 import RefundDialog from "./RefundDialog";
+import BillAccountDialog from "./BillAccountDialog";
 import PdfViewer, { PdfButton } from "./PdfViewer";
 import TextArea from "../../ui/TextArea.jsx";
 
@@ -44,6 +45,7 @@ export default function BillActions({
   const [deleting, setDeleting] = useState(null);
   const [note, setNote] = useState(null);
   const [refunding, setRefunding] = useState(false);
+  const [moving, setMoving] = useState(false);
   const credited = (bill.credits?.notes?.length ?? 0) > 0;
   const refundWaiting = bill.credits?.request?.status === "pending";
   const cancelling = form.value.cancelReason !== null && bill.status === "final";
@@ -76,6 +78,12 @@ export default function BillActions({
     bill.status === "final" &&
     bill.bill_type === "invoice" &&
     !refundWaiting &&
+    !editing;
+
+  const mayMove =
+    hasCapability(role, CAPABILITIES.BILLING_REASSIGN) &&
+    bill.status === "final" &&
+    bill.bill_type === "invoice" &&
     !editing;
 
   const edit = () => {
@@ -272,6 +280,20 @@ export default function BillActions({
           </button>
         )}
 
+        {mayMove && (
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            onClick={() => {
+              setError(null);
+              setNote(null);
+              setMoving(true);
+            }}
+          >
+            Change staff account
+          </button>
+        )}
+
         {bill.status === "final" && bill.totals.paid === 0 && !credited && !editing && (
           <button
             type="button"
@@ -314,6 +336,18 @@ export default function BillActions({
           onSent={() => {
             setRefunding(false);
             setNote("Refund requested — waiting for admin.");
+            onRefunded?.();
+          }}
+        />
+      )}
+
+      {moving && (
+        <BillAccountDialog
+          billId={bill.id}
+          onClose={() => setMoving(false)}
+          onMoved={(done) => {
+            setMoving(false);
+            setNote(`Bill ${done.bill_no} is now under ${done.made_by.name}.`);
             onRefunded?.();
           }}
         />

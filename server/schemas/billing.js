@@ -341,6 +341,7 @@ export const billingSettingsUpdateSchema = atLeastOne(
     .strictObject({
       discount_stacking: z.enum(STACKING_MODES),
       allow_pay_later: flag,
+      pay_later_limit: z.union([money, z.null(), blank]),
       max_codes_per_bill: z.union([whole, z.null(), blank]),
       gst_enabled: flag,
       gstin: z.union([z.string().trim().max(15), z.null()]),
@@ -886,6 +887,8 @@ export const BILLING_FIELD_LABELS = {
   requires_referral_doc: "Needs the referral scanned",
   print_category_on_bill: "Print the category on the bill",
   allow_pay_later: "Pay later",
+  pay_later_limit: "Pay later limit",
+  approved_amount: "New limit",
   daily_cap: "Patients per day",
   scheme_code: "Category",
   min_age: "From age",
@@ -1197,6 +1200,13 @@ export const billingPaymentModeSchema = deskObject({
   reason: z.string().trim().min(1).max(300),
 });
 
+export const billingAccountMoveSchema = deskObject({
+  version: whole,
+  staff_id: id,
+  payment_ids: z.array(z.string().trim().min(1).max(60)).max(200),
+  reason,
+});
+
 export const billingConsultantSetSchema = deskObject({
   consultant_id: id,
 });
@@ -1406,6 +1416,12 @@ export const billingDuesQuerySchema = z.strictObject({
   limit: count.optional(),
 });
 
+export const billingDeskDuesQuerySchema = z.strictObject({
+  all: z.enum(YES_NO, { message: "must be yes or no" }).optional(),
+  show: z.enum(["due", "pay_later"], { message: "must be due or pay_later" }).optional(),
+  q: z.string().trim().max(100, "must be under 100 letters").optional(),
+});
+
 export const billingRefundBoardQuerySchema = z
   .strictObject({
     from: realDateText.optional(),
@@ -1524,6 +1540,16 @@ export const billingRepeatRequestSchema = z.strictObject(
   objectOnly("Send the request as an object"),
 );
 
+export const billingCreditLimitRequestSchema = z.strictObject(
+  { amount: paymentAmount, reason: requestReason, bill_id: optionalUuid.optional() },
+  objectOnly("Send the request as an object"),
+);
+
+export const billingExtraLimitRemoveSchema = z.strictObject(
+  { note: requestReason },
+  objectOnly("Send the request as an object"),
+);
+
 export const billingRequestListQuerySchema = z.strictObject({
   status: z
     .union([
@@ -1568,6 +1594,7 @@ export const billingRequestApproveSchema = z.strictObject(
     note: text(REQUEST_TEXT_MAX).optional(),
     approved_mode: refundMode.optional(),
     mode_reason: z.union([text(REQUEST_TEXT_MAX), z.null()]).optional(),
+    approved_amount: paymentAmount.optional(),
     item: z
       .strictObject({
         name: itemFields.name.optional(),
@@ -1673,6 +1700,25 @@ export const billingPayOutSchema = z.strictObject(
     ...NO_PRICE,
   },
   objectOnly("Send the pay-out as an object"),
+);
+
+export const billingRefundModeSchema = z.strictObject(
+  {
+    version: whole,
+    mode: refundMode,
+    reference: z.union([z.string().trim().max(60), z.null()]).optional(),
+    reason: z.string().trim().min(5, "say why the refund method is changing").max(300),
+  },
+  objectOnly("Send the refund method as an object"),
+);
+
+export const billingRefundRevertSchema = z.strictObject(
+  {
+    version: whole,
+    reason: z.string().trim().min(5, "say why this refund is being reverted").max(300),
+    money_held: z.boolean().optional(),
+  },
+  objectOnly("Send the revert as an object"),
 );
 
 export const billingRefundReceiptQuerySchema = z.strictObject({

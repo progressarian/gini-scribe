@@ -28,6 +28,7 @@ import { auditFields, wholeNumber } from "./common.js";
 import { syncMemberships } from "./membershipCards.js";
 import { addBilledConsult } from "./billedConsult.js";
 import { moneyOn, settleTestOrders, syncLabSteps } from "./payments.js";
+import { assertRaisedBillFits } from "./payLaterCredit.js";
 import { httpError, inTransaction } from "./transaction.js";
 
 const RESTORED_BILL_COLUMNS = [
@@ -202,6 +203,10 @@ async function closeSession(client, bill, ctx, revised) {
       WHERE id = $1 RETURNING ${BILL_COLUMNS}`,
     [bill.id, ctx?.actorId ?? null, revised ? 1 : 0],
   );
+  if (rows[0].pay_later) {
+    await resettleTestOrders(client, rows[0], ctx);
+    await syncLabSteps(client, rows[0].visit_id);
+  }
   return rows[0];
 }
 
@@ -341,6 +346,10 @@ async function saveChanges(client, bill, reason, ctx) {
   const after = await snapshotOf(client, bill.id);
   const changes = changesOf(before, after);
   if (nothingChanged(changes)) return show(client, await closeSession(client, bill, ctx, false));
+  if (bill.pay_later && changes.payable_after > changes.payable_before) {
+    const taken = await takenOn(client, bill.id);
+    await assertRaisedBillFits(client, bill.patient_id, Math.max(0, changes.payable_after - taken));
+  }
   if (changes.category) {
     assertCategoryPapers(await categoryRules(client, saved.bill.scheme_code), saved.bill);
     await rememberOnProfile(client, bill.patient_id, saved.bill.scheme_code, ctx, {

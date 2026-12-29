@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { COLLECTION_KINDS } from "../../../../../shared/billingVocab.js";
+import { COLLECTION_KINDS, DUE_LABEL } from "../../../../../shared/billingVocab.js";
 import useDebounced from "../../../../hooks/useDebounced";
 import DatePicker from "../../../DatePicker";
 import Dropdown from "../../../ui/Dropdown";
@@ -9,6 +9,8 @@ import { SHIFT_MODE_LABEL } from "../lineText";
 
 const KIND_LABEL = {
   ...SHIFT_MODE_LABEL,
+  due: DUE_LABEL,
+  pay_later: "Pay later",
   refund: "Refunds",
   pharmacy: "Pharmacy bills",
   voided: "Voided receipts",

@@ -93,7 +93,7 @@ export default function AddItems({ bill, onBill, form }) {
   const listed = items.length ? items : popular;
   const mine = (requests || []).filter(
     (request) =>
-      request.kind !== "deposit_refund" &&
+      !["deposit_refund", "credit_limit"].includes(request.kind) &&
       (!request.visit_id || request.visit_id === bill.visit_id),
   );
 

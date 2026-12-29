@@ -1,30 +1,90 @@
+import { useState } from "react";
+import useDebounced from "../../../hooks/useDebounced";
+import SearchBox from "../../ui/SearchBox";
 import LoadingRows from "../../giniflow/LoadingRows";
-import { useDuesToday } from "../../../queries/hooks/useBilling";
+import { useDeskDues } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise } from "../format";
 import { dueAgeText } from "./lineText";
+import "./shift/shift.css";
+
+const LISTS = [
+  { show: "due", label: "Due", none: "No unpaid bills are waiting to be finalised." },
+  { show: "pay_later", label: "Pay later credit", none: "No pay later credit is open." },
+];
+
+const SCOPES = [
+  { all: false, label: "Today" },
+  { all: true, label: "All days" },
+];
+
+function Pills({ label, options, isOn, onPick }) {
+  return (
+    <div className="shc-pills" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.label}
+          type="button"
+          className="shc-pill"
+          aria-pressed={isOn(option)}
+          onClick={() => onPick(option)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function DuesList({ onTakePayment }) {
-  const { data, isLoading, error } = useDuesToday();
+  const [list, setList] = useState(LISTS[0]);
+  const [all, setAll] = useState(false);
+  const [search, setSearch] = useState("");
+  const q = useDebounced(search, 300);
+  const { data, isLoading, error } = useDeskDues({ all, q, show: list.show });
+  const title = `${list.label} ${all ? "on all days" : "today"}`;
   const rows = data?.rows || [];
   const count = data?.totals.bills ?? 0;
 
   return (
     <section className="bc-card" aria-label="Dues">
-      <h3 className="bc-card__title">Due today</h3>
+      <h3 className="bc-card__title">{title}</h3>
+      <div className="shc-filters__row bc-stack">
+        <Pills
+          label="Which list"
+          options={LISTS}
+          isOn={(option) => option.show === list.show}
+          onPick={setList}
+        />
+        <Pills
+          label="Which days"
+          options={SCOPES}
+          isOn={(option) => option.all === all}
+          onPick={(option) => setAll(option.all)}
+        />
+        <SearchBox
+          alwaysOpen
+          value={search}
+          onChange={setSearch}
+          label="Search dues"
+          placeholder="Search by patient name, UHID, phone or bill"
+        />
+      </div>
       {data && (
         <p className="bc-head__meta" aria-live="polite" data-testid="dues-today-total">
-          {count === 1 ? "1 bill" : `${count} bills`} · {fromPaise(data.totals.outstanding)} due
-          today
+          {count === 1 ? "1 bill" : `${count} bills`} · {fromPaise(data.totals.outstanding)}{" "}
+          {list.show === "due" ? "due" : "on credit"}
+          {all ? "" : " today"}
+          {data.more ? " · showing the oldest, search to find others" : ""}
         </p>
       )}
       {isLoading && <LoadingRows label="Loading the dues…" type="list" rows={4} />}
       {error && <div className="bc-err">{errorOf(error, "The dues could not be read")}</div>}
       {!isLoading && !error && !rows.length && (
-        <div className="empty-note">Nothing is left to collect from today&apos;s bills.</div>
+        <div className="empty-note">{q.trim() ? "No bills match this search." : list.none}</div>
       )}
       {!!rows.length && (
         <div className="ltablewrap bc-stack">
-          <table className="ltable" aria-label="Due today">
+          <table className="ltable" aria-label={title}>
             <thead>
               <tr>
                 <th>Patient</th>
@@ -45,8 +105,10 @@ export default function DuesList({ onTakePayment }) {
                     <span className="bc-head__meta"> · {row.patient.file_no || "—"}</span>
                   </td>
                   <td data-label="Bill">
-                    {row.bill_no}
-                    {row.pay_later && <span className="bc-chip bc-chip--auto">Pay later</span>}
+                    {row.bill_no ?? "Not finalised"}
+                    {row.pay_later && row.status === "final" && (
+                      <span className="bc-chip bc-chip--auto">Pay later</span>
+                    )}
                   </td>
                   <td data-label="Date">{row.bill_date}</td>
                   <td data-label="Waiting">{dueAgeText(row.days)}</td>
@@ -62,7 +124,7 @@ export default function DuesList({ onTakePayment }) {
                     <button
                       type="button"
                       className="st-btn st-btn-grn"
-                      aria-label={`Take payment on bill ${row.bill_no}`}
+                      aria-label={`Take payment on bill ${row.bill_no ?? `of ${row.patient.name}`}`}
                       onClick={() => onTakePayment(row)}
                     >
                       Take payment

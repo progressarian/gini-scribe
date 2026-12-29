@@ -11,6 +11,7 @@ import { indiaToday } from "./categoryResolver.js";
 import { unsettledOf } from "../../../shared/billingDashboardText.js";
 import { bucketsOf, cleanDashboardFilters, previousRange } from "./dashboardPeriods.js";
 import { DUE_BILLS, DUE_MONEY, DUE_OUTSTANDING } from "./dues.js";
+import { PAY_LATER_DUES, PAY_LATER_RECEIVED } from "./payLaterCredit.js";
 import {
   chargeColumnsFor,
   GROUP_KEY,
@@ -130,6 +131,7 @@ async function moneyFacts(filters, db) {
               CASE WHEN m.mode = '${DEPOSIT_MODE}' AND m.direction = 'out' THEN m.amount ELSE 0 END
                 AS kept_as_deposit,
               m.direction,
+              ${PAY_LATER_RECEIVED} AS later,
               m.bill_id IS NULL AS deposit,
               m.mode <> '${DEPOSIT_MODE}' AND ${BILLED}
                 AND (b.bill_date < ${start} OR b.bill_date > ${end}) AS earlier,
@@ -141,6 +143,7 @@ async function moneyFacts(filters, db) {
             COALESCE(SUM(amount), 0) AS amount,
             COALESCE(-SUM(amount) FILTER (WHERE direction = 'out'), 0) AS paid_back,
             COALESCE(SUM(amount) FILTER (WHERE earlier), 0) AS earlier_dues,
+            COALESCE(SUM(amount) FILTER (WHERE later), 0) AS pay_later_received,
             COALESCE(SUM(amount) FILTER (WHERE deposit), 0) AS to_deposit,
             COALESCE(SUM(amount) FILTER (WHERE unbilled), 0) AS unbilled,
             COALESCE(SUM(from_deposit), 0) AS from_deposit,
@@ -150,6 +153,19 @@ async function moneyFacts(filters, db) {
     scope.params,
   );
   return rows;
+}
+
+async function payLaterCreditBy(filters, db) {
+  const scope = reportScope(filters, BILL_COLUMNS);
+  const { rows } = await db.query(
+    `SELECT ${bucketOf(filters.period, "b.bill_date")}::text AS bucket,
+            SUM(${DUE_OUTSTANDING}) AS due
+       FROM bills b ${SCHEME_JOIN} ${VISIT_JOIN} ${DUE_MONEY}
+      WHERE ${PAY_LATER_DUES} AND ${scope.sql}
+      GROUP BY 1`,
+    scope.params,
+  );
+  return new Map(rows.map((row) => [row.bucket, paise(row.due)]));
 }
 
 async function cashTakenOut(filters, db) {
@@ -255,6 +271,8 @@ function blankRow(bucket, charges) {
     collected: 0,
     paid_back: 0,
     pending: 0,
+    pay_later_credit: 0,
+    pay_later_received: 0,
     pending_parts: {
       earlier_dues: 0,
       to_deposit: 0,
@@ -310,6 +328,7 @@ function fill(row, { bills, lines, money, cashOut }) {
     if (part.col_rolled) {
       row.collected = paise(part.amount);
       row.paid_back = paise(part.paid_back);
+      row.pay_later_received = paise(part.pay_later_received);
       row.pending_parts = {
         earlier_dues: paise(part.earlier_dues),
         to_deposit: paise(part.to_deposit),
@@ -348,6 +367,8 @@ function addInto(total, row) {
     "collected",
     "paid_back",
     "pending",
+    "pay_later_credit",
+    "pay_later_received",
     "charges_total",
     "discount",
     "discount_consultation",
@@ -507,6 +528,7 @@ async function buildDashboard(filters, db) {
     duesFacts(filters, db),
   ]);
   const notFinal = await notFinalBills(filters, db);
+  const laterDue = await payLaterCreditBy(filters, db);
   const buckets = bucketsOf(filters);
   const discounts = await discountsFor(filters, buckets, db);
   const before = await totalsFor(ranged(filters, previous, "none"), charges, db);
@@ -522,6 +544,7 @@ async function buildDashboard(filters, db) {
       cashOut: cashBy ? (cashBy.get(bucket.bucket) ?? 0) : null,
     }),
   );
+  for (const row of rows) row.pay_later_credit = laterDue.get(row.bucket) ?? 0;
   const total = rows.reduce(
     (sum, row) => addInto(sum, row),
     blankRow({ bucket: null, start: filters.from, end: filters.to, partial: false }, charges),

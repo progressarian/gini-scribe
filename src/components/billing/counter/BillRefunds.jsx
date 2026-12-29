@@ -6,11 +6,14 @@ import {
   usePayOut,
 } from "../../../queries/hooks/useBilling";
 import { errorOf, fromPaise, moneyTyped } from "../format";
+import { when } from "../importText";
 import { payOutText, refundLegsText, refundModeText } from "./lineText";
 import { HEALTHRAY_MODE } from "../../../../shared/billingVocab.js";
 import useAuthStore from "../../../stores/authStore";
-import { REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
+import { CAPABILITIES, REFUND_CAPABILITY, hasCapability } from "../../../../shared/permissions";
 import RefundDialog from "./RefundDialog";
+import RefundModeForm from "./RefundModeForm";
+import RevertRefundDialog from "./RevertRefundDialog";
 import { PdfButton } from "./PdfViewer";
 import { discountText } from "./ManualDiscountFields";
 
@@ -190,10 +193,14 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
     hasCapability(role, REFUND_CAPABILITY) &&
     bill.bill_type === "invoice" &&
     bill.status === "final";
+  const isBillingAdmin = hasCapability(role, CAPABILITIES.BILLING_MASTER);
   const { data } = useBillRefunds(bill.id, { enabled: refundable });
   const [note, setNote] = useState(null);
   const [refunding, setRefunding] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [reverting, setReverting] = useState(null);
   const notes = data?.credit_notes || [];
+  const reverted = data?.reverted || [];
   const latest = data?.requests?.[0] ?? null;
   const known = bill.credits?.notes?.length ?? 0;
   const cancelled = bill.credits?.cancelled_not_refunded ?? [];
@@ -262,8 +269,47 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
                 Print refund receipt
               </PdfButton>
             )}
+            {isBillingAdmin && cn.refund.mode_choices.length > 0 && editing !== cn.id && (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                aria-label={`Edit refund method on ${cn.bill_no}`}
+                onClick={() => {
+                  setNote(null);
+                  setEditing(cn.id);
+                }}
+              >
+                Edit refund method
+              </button>
+            )}
+            {isBillingAdmin && cn.can_revert && editing !== cn.id && (
+              <button
+                type="button"
+                className="st-btn st-btn-g"
+                aria-label={`Revert refund ${cn.bill_no}`}
+                onClick={() => {
+                  setNote(null);
+                  setReverting(cn);
+                }}
+              >
+                Revert refund
+              </button>
+            )}
           </div>
-          {cn.refund.due > 0 && (
+          {isBillingAdmin && editing === cn.id && (
+            <RefundModeForm
+              note={cn}
+              bill={bill}
+              patientName={patientName}
+              onCancel={() => setEditing(null)}
+              onSaved={(message) => {
+                setEditing(null);
+                setNote(message);
+                onRefunded();
+              }}
+            />
+          )}
+          {cn.refund.due > 0 && editing !== cn.id && (
             <PayOut
               note={cn}
               bill={bill}
@@ -275,7 +321,31 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
           )}
         </div>
       ))}
+      {reverted.map((cn) => (
+        <div key={cn.id} className="bc-refund__note">
+          <div>
+            <strong>Reverted — credit note {cn.bill_no}</strong> · {cn.items.join(", ")} · was
+            credited {fromPaise(cn.credited)}, paid back {fromPaise(cn.paid_back)}
+          </div>
+          <div className="bc-head__meta">
+            {[cn.reverted_by, when(cn.reverted_at), cn.reason].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+      ))}
       {note && <div className="bc-note">{note}</div>}
+      {reverting && (
+        <RevertRefundDialog
+          note={reverting}
+          bill={bill}
+          patientName={patientName}
+          onClose={() => setReverting(null)}
+          onReverted={(message) => {
+            setReverting(null);
+            setNote(message);
+            onRefunded();
+          }}
+        />
+      )}
       {refunding && (
         <RefundDialog
           bill={bill}

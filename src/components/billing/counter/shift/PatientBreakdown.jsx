@@ -50,6 +50,9 @@ function Receipts({ receipts, name }) {
               </td>
               <td>
                 <ReceiptMethod receipt={receipt} />
+                {receipt.pay_later && receipt.mode !== "deposit" ? (
+                  <span className="badge b-pu">Pay later received</span>
+                ) : null}
               </td>
               <td className="shc-wrap">{receipt.reference ?? "—"}</td>
               <td>{receipt.taken_by ?? "Not recorded"}</td>
@@ -130,7 +133,7 @@ function Bill({ bill }) {
           {bill.due ? (
             <tr>
               <th scope="row" colSpan={4}>
-                Still due
+                {bill.pay_later ? "Pay later credit" : "Due"}
               </th>
               <td className="bc-shift__num">{money(bill.due)}</td>
             </tr>
@@ -144,7 +147,11 @@ function Bill({ bill }) {
 export default function PatientBreakdown({ row }) {
   return (
     <div className="shc-detail">
-      <Receipts receipts={row.receipts} name={row.name ?? "this patient"} />
+      {row.receipts.length ? (
+        <Receipts receipts={row.receipts} name={row.name ?? "this patient"} />
+      ) : (
+        <p className="shc-sub">Nothing collected yet.</p>
+      )}
       {row.bills.map((bill) => (
         <Bill key={bill.id} bill={bill} />
       ))}

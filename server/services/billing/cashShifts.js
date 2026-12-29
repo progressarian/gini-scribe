@@ -38,7 +38,7 @@ const IST_MOMENT = new Intl.DateTimeFormat("en-IN", {
 
 const istMoment = (value) => IST_MOMENT.format(value instanceof Date ? value : new Date(value));
 
-function cleanUuid(value, label) {
+export function cleanUuid(value, label) {
   const text = typeof value === "string" ? value.trim() : "";
   if (!UUID.test(text)) throw httpError(400, `Choose a valid ${label}`);
   return text.toLowerCase();
@@ -308,6 +308,11 @@ async function readShift(db, id) {
   const { rows } = await db.query(`${SHIFT_SQL} WHERE s.id = $1`, [id]);
   if (!rows.length) throw httpError(404, "That shift no longer exists");
   return shape(rows[0]);
+}
+
+export async function drawerHolds(client, shiftId, amount) {
+  await client.query(`SELECT id FROM cash_shifts WHERE id = $1 FOR UPDATE`, [shiftId]);
+  return paise(await drawerCash(client, shiftId)) >= amount;
 }
 
 export async function cashOutShiftId(client, userId, amount) {

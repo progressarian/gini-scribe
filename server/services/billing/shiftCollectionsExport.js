@@ -1,6 +1,16 @@
 import ExcelJS from "exceljs";
 import pool from "../../config/db.js";
-import { DEPOSIT_MODE, NEFT_LABEL, upiAppText } from "../../../shared/billingVocab.js";
+import {
+  DEPOSIT_MODE,
+  NEFT_LABEL,
+  DUE_HINT,
+  DUE_LABEL,
+  PAY_LATER_CREDIT_HINT,
+  PAY_LATER_CREDIT_LABEL,
+  PAY_LATER_RECEIVED_HINT,
+  PAY_LATER_RECEIVED_LABEL,
+  upiAppText,
+} from "../../../shared/billingVocab.js";
 import { modeText } from "./billPdf.js";
 import { indiaToday } from "./categoryResolver.js";
 import { addTable, MONEY_FORMAT } from "./dashboardExport.js";
@@ -14,12 +24,19 @@ const KIND_LABEL = {
   card: "Card",
   upi: "UPI",
   neft: NEFT_LABEL,
+  due: DUE_LABEL,
+  pay_later: "Pay later",
   refund: "Refunds",
   pharmacy: "Pharmacy bills",
   voided: "Voided receipts",
 };
 const MODE_COLUMNS = ["cash", "card", "upi", "neft"];
 const MODE_HEADERS = MODE_COLUMNS.map((mode) => KIND_LABEL[mode]);
+const PAY_LATER_HEADERS = [
+  `${PAY_LATER_RECEIVED_LABEL} (in Net)`,
+  `${PAY_LATER_CREDIT_LABEL} (not collected)`,
+  `${DUE_LABEL} (bill not finalised)`,
+];
 const NOT_RECORDED = "Not recorded";
 const NO_PATIENT = "Patient not recorded";
 const COUNTED_EARLIER = "Counted on an earlier day";
@@ -57,6 +74,9 @@ const moneyCells = (row) => [
   ...MODE_COLUMNS.map((mode) => rupees(row[mode])),
   rupees(-row.refunded),
   rupees(row.net),
+  rupees(row.pay_later_received),
+  rupees(row.pay_later_credit),
+  rupees(row.due),
   rupees(row.from_deposit),
 ];
 
@@ -116,6 +136,7 @@ function addPatients(workbook, { rows, totals }) {
       ...MODE_HEADERS.map((header) => money(header)),
       money("Refund"),
       money("Net"),
+      ...PAY_LATER_HEADERS.map((header) => money(header, 24)),
       money("From deposit (not new money)", 28),
       text("Taken by", 24),
     ],
@@ -193,6 +214,9 @@ function addPeople(workbook, people, total) {
     ...MODE_COLUMNS.map((mode) => rupees(row.taken[mode])),
     rupees(-row.refunded),
     rupees(row.net),
+    rupees(row.pay_later_received),
+    rupees(row.pay_later_credit),
+    rupees(row.due),
   ];
   addSheet(
     workbook,
@@ -203,6 +227,7 @@ function addPeople(workbook, people, total) {
       ...MODE_HEADERS.map((header) => money(header)),
       money("Refund"),
       money("Net"),
+      ...PAY_LATER_HEADERS.map((header) => money(header, 24)),
     ],
     [...people.map((person) => [person.name, ...cells(person)]), ["Total", ...cells(total)]],
     { totals: true },
@@ -228,6 +253,9 @@ function addAbout(workbook, data) {
     ["Search", filters.q || "None"],
     ["Patient rows", patients.total],
     ["Discount", DISCOUNT_NOTE],
+    [PAY_LATER_RECEIVED_LABEL, PAY_LATER_RECEIVED_HINT],
+    [PAY_LATER_CREDIT_LABEL, PAY_LATER_CREDIT_HINT],
+    [DUE_LABEL, DUE_HINT],
   ];
   for (const fact of facts) ws.addRow(fact).getCell(1).font = { bold: true };
   ws.getColumn(2).alignment = { wrapText: true, vertical: "top", horizontal: "left" };

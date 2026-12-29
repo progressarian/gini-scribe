@@ -27,7 +27,7 @@ const OPEN_RETRIES = 2;
 
 const lostConnection = (failures, error) => failures < OPEN_RETRIES && !error?.response;
 
-function useVisitMutation(mutationFn, options = {}) {
+function useVisitMutation(mutationFn, { refreshDues = false, ...options } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
@@ -45,6 +45,10 @@ function useVisitMutation(mutationFn, options = {}) {
       queryClient.invalidateQueries({ queryKey: billingKeys.visitTestsDue(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: billingKeys.visitOrdered(variables?.visitId) });
       queryClient.invalidateQueries({ queryKey: COUNTER_PATIENTS });
+      if (refreshDues) {
+        queryClient.invalidateQueries({ queryKey: DUES });
+        queryClient.invalidateQueries({ queryKey: billingKeys.currentShift() });
+      }
     },
   });
 }
@@ -445,6 +449,7 @@ export function useFinaliseBill() {
   return useVisitMutation(
     async ({ billId, visitId, ...body }) =>
       (await api.post(`${DESK}/bills/${billId}/finalise`, body)).data,
+    { refreshDues: true },
   );
 }
 
@@ -680,6 +685,24 @@ export function useCorrectPaymentMode() {
   });
 }
 
+export function useBillAccount(billId) {
+  return useQuery({
+    queryKey: billingKeys.billAccount(billId),
+    queryFn: () => read(`${DESK}/bills/${billId}/account`),
+    enabled: !!billId,
+    gcTime: 0,
+  });
+}
+
+export function useMoveBillAccount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ billId, ...body }) =>
+      (await api.post(`${DESK}/bills/${billId}/account`, body)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["billing"] }),
+  });
+}
+
 export function useDues(filters) {
   return useQuery({
     queryKey: billingKeys.dues(filters),
@@ -687,11 +710,53 @@ export function useDues(filters) {
   });
 }
 
-export function useDuesToday() {
+export function useDeskDues({ all = false, q = "", show } = {}) {
+  const search = q.trim().length >= 2 ? q.trim() : "";
+  const params = { show, ...(all ? { all: "yes" } : {}), ...(search ? { q: search } : {}) };
   return useQuery({
-    queryKey: [...DUES, "today"],
-    queryFn: () => read(`${DESK}/dues/today`),
+    queryKey: [...DUES, "today", params],
+    queryFn: () => read(`${DESK}/dues/today`, params),
+    placeholderData: (previous) => previous,
   });
+}
+
+const CREDIT_POLL_MS = 15 * 1000;
+
+export function usePayLaterCredit(patientId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...DUES, "credit", patientId],
+    queryFn: () => read(`${DESK}/patients/${patientId}/pay-later`),
+    enabled: enabled && !!patientId,
+    refetchInterval: (query) =>
+      query.state.data?.request?.status === "pending" ? CREDIT_POLL_MS : false,
+    refetchIntervalInBackground: false,
+  });
+}
+
+function useCreditMutation(mutationFn) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: DUES });
+      queryClient.invalidateQueries({ queryKey: ["billing", "requests"] });
+    },
+  });
+}
+
+export function useAskCreditLimit() {
+  return useCreditMutation(
+    async ({ patientId, ...body }) =>
+      (await api.post(`${DESK}/patients/${patientId}/pay-later/request`, body)).data,
+  );
+}
+
+export function useRemoveExtraLimit() {
+  return useCreditMutation(
+    async ({ patientId, note }) =>
+      (await api.post(`${DESK}/master/patients/${patientId}/pay-later/remove-extra`, { note }))
+        .data,
+  );
 }
 
 export function usePatientDues(patientId) {
@@ -849,6 +914,20 @@ export function usePayOut() {
   return useRefundMutation(
     async ({ creditNoteId, version, payments }) =>
       (await api.post(`${DESK}/credit-notes/${creditNoteId}/pay-out`, { version, payments })).data,
+  );
+}
+
+export function useChangeRefundMode() {
+  return useRefundMutation(
+    async ({ creditNoteId, billId: _billId, visitId: _visitId, ...body }) =>
+      (await api.patch(`${DESK}/master/credit-notes/${creditNoteId}/refund-mode`, body)).data,
+  );
+}
+
+export function useRevertRefund() {
+  return useRefundMutation(
+    async ({ creditNoteId, billId: _billId, visitId: _visitId, ...body }) =>
+      (await api.post(`${DESK}/master/credit-notes/${creditNoteId}/revert`, body)).data,
   );
 }
 
