@@ -48,22 +48,22 @@ export async function primeGhmWatermark(db = pool) {
   return watermark;
 }
 
-export async function tailGhm(db = pool) {
-  if (watermark === null) {
-    if (Date.now() - primedAt < RETRY_PRIME_MS) return;
-    if ((await primeGhmWatermark(db)) === null) return;
-  }
-  try {
-    const { rows } = await db.query(
-      `SELECT m.top, e.seq, e.kind, e.appointment_id, e.patient_id
+export const GHM_TAIL_SQL = `SELECT m.top, e.seq, e.kind, e.appointment_id, e.patient_id
          FROM (SELECT COALESCE(max(seq), 0) AS top FROM ghm_live_events) m
          LEFT JOIN LATERAL (
            SELECT seq, kind, appointment_id, patient_id FROM ghm_live_events
             WHERE seq > $1 ORDER BY seq LIMIT ${BATCH}
          ) e ON TRUE
-        ORDER BY e.seq`,
-      [watermark],
-    );
+        ORDER BY e.seq`;
+
+export async function ghmTailFrom(db = pool) {
+  if (watermark !== null) return watermark;
+  if (Date.now() - primedAt < RETRY_PRIME_MS) return null;
+  return primeGhmWatermark(db);
+}
+
+export async function applyGhmTail(db, rows) {
+  try {
     if (Number(rows[0]?.top ?? 0) < watermark) {
       watermark = 0;
       return;
@@ -79,6 +79,17 @@ export async function tailGhm(db = pool) {
         `DELETE FROM ghm_live_events WHERE at < NOW() - make_interval(days => ${KEEP_DAYS})`,
       );
     }
+  } catch (e) {
+    console.error("[ghm] live tailer:", e.message);
+  }
+}
+
+export async function tailGhm(db = pool) {
+  const from = await ghmTailFrom(db);
+  if (from === null) return;
+  try {
+    const { rows } = await db.query(GHM_TAIL_SQL, [from]);
+    await applyGhmTail(db, rows);
   } catch (e) {
     console.error("[ghm] live tailer:", e.message);
   }

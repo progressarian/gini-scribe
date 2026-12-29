@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { publish } from "./eventHub.js";
 import { publishEvents } from "./realtimeBus.js";
-import { primeGhmWatermark, tailGhm } from "../ghmLive.js";
+import { GHM_TAIL_SQL, applyGhmTail, ghmTailFrom, primeGhmWatermark, tailGhm } from "../ghmLive.js";
 
 const TICK_MS = Number(process.env.GINIFLOW_TAIL_MS || 1000);
 const BATCH = 200;
@@ -9,7 +9,7 @@ const BATCH = 200;
 const STREAMS = [
   {
     kind: "visit",
-    sql: `SELECT e.seq, e.visit_id, e.status, v.visit_date::text AS date
+    sql: `SELECT e.seq, e.visit_id, NULL::uuid AS order_id, e.status, v.visit_date::text AS date
             FROM giniflow_visit_events e
             JOIN giniflow_visits v ON v.id = e.visit_id
            WHERE e.seq > $1 ORDER BY e.seq LIMIT ${BATCH}`,
@@ -17,7 +17,7 @@ const STREAMS = [
   },
   {
     kind: "lab_order",
-    sql: `SELECT e.seq, e.status, o.id AS order_id, o.visit_id, v.visit_date::text AS date
+    sql: `SELECT e.seq, o.visit_id, o.id AS order_id, e.status, v.visit_date::text AS date
             FROM giniflow_lab_order_events e
             JOIN giniflow_lab_orders o ON o.id = e.lab_order_id
             JOIN giniflow_visits v ON v.id = o.visit_id
@@ -32,7 +32,8 @@ const STREAMS = [
   },
   {
     kind: "vitals",
-    sql: `SELECT g.seq, g.visit_id, v.visit_date::text AS date
+    sql: `SELECT g.seq, g.visit_id, NULL::uuid AS order_id, NULL::text AS status,
+                 v.visit_date::text AS date
             FROM giniflow_vitals g
             JOIN giniflow_visits v ON v.id = g.visit_id
            WHERE g.seq > $1 ORDER BY g.seq LIMIT ${BATCH}`,
@@ -40,16 +41,17 @@ const STREAMS = [
   },
   {
     kind: "triage",
-    sql: `SELECT e.seq, e.visit_id, e.action, v.visit_date::text AS date
+    sql: `SELECT e.seq, e.visit_id, NULL::uuid AS order_id, e.action AS status,
+                 v.visit_date::text AS date
             FROM giniflow_triage_events e
             JOIN giniflow_visits v ON v.id = e.visit_id
            WHERE e.seq > $1 ORDER BY e.seq LIMIT ${BATCH}`,
-    map: (r) => ({ kind: "triage", visitId: r.visit_id, status: r.action, date: r.date }),
+    map: (r) => ({ kind: "triage", visitId: r.visit_id, status: r.status, date: r.date }),
   },
   {
     kind: "lab_order",
     key: "cancellation",
-    sql: `SELECT c.seq, c.visit_id, c.order_id, c.visit_date::text AS date
+    sql: `SELECT c.seq, c.visit_id, c.order_id, NULL::text AS status, c.visit_date::text AS date
             FROM giniflow_test_cancellations c
            WHERE c.seq > $1 ORDER BY c.seq LIMIT ${BATCH}`,
     map: (r) => ({
@@ -63,7 +65,8 @@ const STREAMS = [
   {
     kind: "lab_order",
     key: "analyzer_result",
-    sql: `SELECT max(r.id) AS seq, r.lab_order_id AS order_id, max(lc.case_date)::text AS date
+    sql: `SELECT max(r.id) AS seq, NULL::uuid AS visit_id, r.lab_order_id AS order_id,
+                 NULL::text AS status, max(lc.case_date)::text AS date
             FROM lab_analyzer_results r
             LEFT JOIN lab_cases lc ON lc.patient_case_no = r.lab_case_no
            WHERE r.id > $1
@@ -80,6 +83,22 @@ const STREAMS = [
 ];
 
 const streamKey = (s) => s.key || s.kind;
+const GHM_KEY = "ghm";
+const bySeq = (a, b) => Number(a.seq) - Number(b.seq);
+
+const streamBranch = (stream, position) =>
+  `SELECT '${streamKey(stream)}'::text AS stream, s.seq::bigint AS seq, s.visit_id, s.order_id,
+          s.status, s.date, NULL::int AS appointment_id, NULL::int AS patient_id,
+          NULL::bigint AS top
+     FROM (${stream.sql.replace("$1", `$${position}`)}) s`;
+
+const ghmBranch = (position) =>
+  `SELECT '${GHM_KEY}'::text, g.seq::bigint, NULL::uuid, NULL::uuid, g.kind, NULL::text,
+          g.appointment_id, g.patient_id, g.top::bigint
+     FROM (${GHM_TAIL_SQL.replace("$1", `$${position}`)}) g`;
+
+const STREAMS_SQL = STREAMS.map((stream, i) => streamBranch(stream, i + 1)).join("\nUNION ALL\n");
+const STREAMS_AND_GHM_SQL = `${STREAMS_SQL}\nUNION ALL\n${ghmBranch(STREAMS.length + 1)}`;
 
 let timer = null;
 let running = false;
@@ -97,23 +116,55 @@ async function primeWatermarks(db) {
   for (const s of STREAMS) watermarks.set(streamKey(s), Number(rows[0][streamKey(s)]));
 }
 
-async function tick(db) {
-  if (running) return;
-  running = true;
+function publishStream(stream, rows) {
+  if (!rows.length) return;
+  const envelopes = rows.map(stream.map);
+  for (const ev of envelopes) publish(ev);
+  publishEvents(envelopes);
+  watermarks.set(streamKey(stream), Number(rows[rows.length - 1].seq));
+}
+
+async function tickTogether(db) {
+  const ghmFrom = await ghmTailFrom(db);
+  const from = STREAMS.map((stream) => watermarks.get(streamKey(stream)) ?? 0);
+  const { rows } =
+    ghmFrom === null
+      ? await db.query(STREAMS_SQL, from)
+      : await db.query(STREAMS_AND_GHM_SQL, [...from, ghmFrom]);
+  for (const stream of STREAMS) {
+    const key = streamKey(stream);
+    publishStream(stream, rows.filter((r) => r.stream === key).sort(bySeq));
+  }
+  if (ghmFrom === null) return;
+  await applyGhmTail(
+    db,
+    rows
+      .filter((r) => r.stream === GHM_KEY)
+      .sort(bySeq)
+      .map((r) => ({ ...r, kind: r.status })),
+  );
+}
+
+async function tickEach(db) {
   try {
     for (const stream of STREAMS) {
       const from = watermarks.get(streamKey(stream)) ?? 0;
       const { rows } = await db.query(stream.sql, [from]);
-      if (!rows.length) continue;
-      const envelopes = rows.map(stream.map);
-      for (const ev of envelopes) publish(ev);
-      publishEvents(envelopes);
-      watermarks.set(streamKey(stream), Number(rows[rows.length - 1].seq));
+      publishStream(stream, rows);
     }
   } catch (e) {
     console.error("[giniflow] event tailer:", e.message);
   } finally {
     await tailGhm(db);
+  }
+}
+
+async function tick(db) {
+  if (running) return;
+  running = true;
+  try {
+    await tickTogether(db).catch(() => tickEach(db));
+  } finally {
     running = false;
   }
 }
