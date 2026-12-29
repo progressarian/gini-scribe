@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { RotateCw, TriangleAlert } from "lucide-react";
 import "./PageErrorBoundary.css";
 import { isChunkLoadError } from "../lib/chunkErrors";
 
@@ -17,28 +18,42 @@ export default class PageErrorBoundary extends Component {
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div className="page-error">
-          <div className="page-error__card">
-            <div className="page-error__icon">⚠️</div>
-            <div className="page-error__title">This section encountered an error</div>
-            <div className="page-error__msg">{this.state.error?.message || "Unexpected error"}</div>
+    if (!this.state.hasError) return this.props.children;
+    const outdated = isChunkLoadError(this.state.error);
+    return (
+      <div className="page-error">
+        <section className="page-error__card" role="alert">
+          <span className="page-error__icon" aria-hidden="true">
+            {outdated ? <RotateCw size={22} /> : <TriangleAlert size={22} />}
+          </span>
+          <h2 className="page-error__title">
+            {outdated ? "This page needs a reload" : "Unable to show this page"}
+          </h2>
+          <p className="page-error__msg">
+            {outdated
+              ? "The app may have been updated since you opened it. Reload to continue."
+              : "Something went wrong on this page. Try again, or reload if it keeps happening. If the problem continues, contact an administrator."}
+          </p>
+          <div className="page-error__actions">
+            {!outdated && (
+              <button
+                type="button"
+                className="page-error__btn page-error__btn--primary"
+                onClick={() => this.setState({ hasError: false, error: null })}
+              >
+                Try again
+              </button>
+            )}
             <button
               type="button"
-              onClick={() =>
-                isChunkLoadError(this.state.error)
-                  ? window.location.reload()
-                  : this.setState({ hasError: false, error: null })
-              }
-              className="page-error__btn"
+              className={`page-error__btn${outdated ? " page-error__btn--primary" : ""}`}
+              onClick={() => window.location.reload()}
             >
-              Try Again
+              Reload page
             </button>
           </div>
-        </div>
-      );
-    }
-    return this.props.children;
+        </section>
+      </div>
+    );
   }
 }

@@ -10,8 +10,8 @@ import {
 import { isUuid } from "../../shared/crmReferralRules.js";
 import {
   BILLING_DESK_LABELS,
-  billingPatientSearchQuerySchema,
   patientHistoryPageSchema,
+  patientHistorySearchSchema,
 } from "../schemas/index.js";
 import { searchCounterPatients } from "../services/billing/patientLookup.js";
 import {
@@ -67,9 +67,13 @@ router.param("patientId", recordIdGuard);
 router.get(
   `${BASE}/search`,
   gate,
-  validateQuery(billingPatientSearchQuerySchema, BILLING_DESK_LABELS),
+  validateQuery(patientHistorySearchSchema, BILLING_DESK_LABELS),
   run("Patient history search", 200, (req) =>
-    searchCounterPatients(req.query.q, undefined, { byBillNumber: true }),
+    searchCounterPatients(req.query.q, undefined, {
+      byBillNumber: true,
+      byKind: true,
+      offset: req.query.offset,
+    }),
   ),
 );
 

@@ -19,10 +19,13 @@ export const approvedReportHref = (patientId, { orderId, caseNo }) =>
 
 export function usePatientHistorySearch(q) {
   const term = q.trim();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: qk.patientHistory.search(term),
-    queryFn: async ({ signal }) =>
-      (await api.get(`${BASE}/search`, { params: { q: term }, signal })).data,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) =>
+      (await api.get(`${BASE}/search`, { params: { q: term, offset: pageParam }, signal })).data,
+    getNextPageParam: (last, pages) =>
+      last.more ? pages.reduce((sum, page) => sum + page.patients.length, 0) : undefined,
     enabled: term.length >= HISTORY_SEARCH_MIN,
   });
 }

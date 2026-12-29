@@ -166,14 +166,87 @@ test.describe
       expect(res.status(), q).toBe(200);
       return (await res.json()).patients.map((patient) => patient.id);
     };
-    for (const q of [NAME, FILE_NO, REF, PHONE, bill.bill.bill_no])
+    for (const q of [FILE_NO, REF, PHONE, bill.bill.bill_no])
       expect(await found(q), q).toContain(made.patient);
     expect((await api.get(`${BASE}/search?q=ab`)).status()).toBe(400);
     await query(`UPDATE patients SET is_blocked = TRUE WHERE id = $1`, [made.patient]);
-    expect(await found(NAME)).not.toContain(made.patient);
+    expect(await found(FILE_NO)).not.toContain(made.patient);
     expect((await api.get(`${BASE}/${made.patient}`)).status()).toBe(404);
     await query(`UPDATE patients SET is_blocked = FALSE WHERE id = $1`, [made.patient]);
     await api.dispose();
+  });
+
+  test("1b. an exact ID comes first in any letter case, and more results load without repeats", async ({
+    page,
+  }) => {
+    const label = `F4More${tag}`.toUpperCase();
+    const exact = `${label}_1`;
+    await query(
+      `INSERT INTO patients (name, file_no)
+       SELECT 'P4 More' || lpad(n::text, 2, '0') || ' ' || $2, $1 || '_' || n
+         FROM generate_series(1, 25) n`,
+      [label, tag],
+    );
+    try {
+      const api = await apiAs("reception");
+      const search = async (q, offset = 0) =>
+        (await api.get(`${BASE}/search`, { params: { q, offset } })).json();
+      const only = await search(exact.toLowerCase());
+      expect(only.patients.map((patient) => patient.file_no)).toEqual([exact]);
+      const first = await search(label.toLowerCase());
+      const second = await search(label.toLowerCase(), first.patients.length);
+      expect([first.patients.length, first.more, second.patients.length, second.more]).toEqual([
+        20,
+        true,
+        5,
+        false,
+      ]);
+      expect(new Set([...first.patients, ...second.patients].map(({ id }) => id)).size).toBe(25);
+      await api.dispose();
+
+      await loginAs(page, "reception");
+      const box = () => page.getByLabel("Search patients");
+      await gotoReady(page, "/patient-history", box);
+      await box().fill(label);
+      await expect(page.locator(".lab-pt__open")).toHaveCount(20);
+      await page.getByRole("button", { name: "Load more" }).click();
+      await expect(page.locator(".lab-pt__open")).toHaveCount(25);
+      await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+    } finally {
+      await query(`DELETE FROM patients WHERE file_no LIKE $1`, [`${label}%`]);
+    }
+  });
+
+  test("1c. numbers search the phone, numbers with letters the file no, letters the name", async () => {
+    const letters = [...tag].map((c) => String.fromCharCode(103 + parseInt(c, 16))).join("");
+    const part = digits.slice(-7);
+    const { rows } = await query(
+      `INSERT INTO patients (name, file_no, phone)
+       VALUES ($1, $2, NULL), ($3, $4, $5), ($6, $7, NULL) RETURNING id`,
+      [
+        `Kind ${letters}`,
+        `K1-${tag}`,
+        `Other ${part}`,
+        `K2${letters}7`,
+        `98${part}1`,
+        `Third x${letters}7`,
+        `K3-${part}`,
+      ],
+    );
+    const [named, phoned, filed] = rows.map((row) => row.id);
+    const api = await apiAs("reception");
+    try {
+      const mine = async (q) =>
+        (await (await api.get(`${BASE}/search`, { params: { q } })).json()).patients
+          .map((patient) => patient.id)
+          .filter((id) => [named, phoned, filed].includes(id));
+      expect(await mine(part)).toEqual([phoned]);
+      expect(await mine(`${letters}7`)).toEqual([phoned]);
+      expect((await mine(letters)).sort((a, b) => a - b)).toEqual([named, filed]);
+    } finally {
+      await api.dispose();
+      await query(`DELETE FROM patients WHERE id = ANY($1::int[])`, [[named, phoned, filed]]);
+    }
   });
 
   test("2. only the reception desk roles can read it", async () => {
@@ -416,6 +489,28 @@ test.describe
     await shot(page, "tablet");
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/patient-history$/);
+  });
+
+  test("10b. clicking anywhere on a row opens that row's patient", async ({ page }) => {
+    await loginAs(page, "reception");
+    const box = () => page.getByLabel("Search patients");
+    const shared = `98${digits.slice(-7)}`;
+    const pair = [made.patient, other.bill.patient_id];
+    for (const [index, patientId] of pair.entries())
+      await query(`UPDATE patients SET alt_phone = ARRAY[$2] WHERE id = $1`, [
+        patientId,
+        `${shared}${index}`,
+      ]);
+    for (const patientId of pair) {
+      const { name } = await one(`SELECT name FROM patients WHERE id = $1`, [patientId]);
+      await gotoReady(page, "/patient-history", box);
+      await box().fill(shared);
+      const rows = page.getByRole("listitem").filter({ has: page.locator(".lab-pt__open") });
+      await expect(rows.nth(1)).toBeVisible();
+      const row = await rows.filter({ hasText: name }).boundingBox();
+      await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2);
+      await expect(page).toHaveURL(new RegExp(`/patient-history/${patientId}$`));
+    }
   });
 
   test("11. a patient with nothing saved gets a plain empty message", async ({ page }) => {

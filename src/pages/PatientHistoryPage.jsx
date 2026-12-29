@@ -45,7 +45,8 @@ function SearchFailed({ title, onRetry }) {
 }
 
 function SearchResults({ term, onOpen }) {
-  const { data, isLoading, isError, refetch } = usePatientHistorySearch(term);
+  const { data, isLoading, isError, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    usePatientHistorySearch(term);
   if (term.length < HISTORY_SEARCH_MIN)
     return (
       <LabEmpty icon={Search} title="Search for a patient">
@@ -54,8 +55,9 @@ function SearchResults({ term, onOpen }) {
       </LabEmpty>
     );
   if (isLoading) return <LoadingRows label="Searching patients" rows={4} />;
-  if (isError) return <SearchFailed title="Unable to search patients" onRetry={refetch} />;
-  if (!data.patients.length)
+  if (isError && !data) return <SearchFailed title="Unable to search patients" onRetry={refetch} />;
+  const patients = data.pages.flatMap((page) => page.patients);
+  if (!patients.length)
     return (
       <LabEmpty icon={SearchX} title={`No patient matches “${term}”`}>
         Check the spelling, or search by file no or phone instead.
@@ -66,10 +68,10 @@ function SearchResults({ term, onOpen }) {
       icon={Users}
       tone="all"
       title="Patients"
-      count={`${data.patients.length}${data.more ? "+" : ""}`}
+      count={`${patients.length}${hasNextPage ? "+" : ""}`}
     >
       <ul className="pt-list">
-        {data.patients.map((patient) => (
+        {patients.map((patient) => (
           <PatientRow
             key={patient.id}
             row={asRow(patient)}
@@ -83,8 +85,18 @@ function SearchResults({ term, onOpen }) {
           />
         ))}
       </ul>
-      {data.more && (
-        <p className="pt-history__more">More patients match. Type more to narrow the list.</p>
+      {hasNextPage && (
+        <div className="pt-history__more">
+          {isError && <p role="alert">Unable to load more patients. Please try again.</p>}
+          <button
+            type="button"
+            className="st-btn st-btn-g"
+            disabled={isFetchingNextPage}
+            onClick={() => fetchNextPage()}
+          >
+            {isFetchingNextPage ? "Loading…" : "Load more"}
+          </button>
+        </div>
       )}
     </LabSection>
   );
@@ -146,10 +158,12 @@ export default function PatientHistoryPage() {
           {patientId ? (
             <OnePatient patientId={patientId} onBack={() => navigate(PAGE_PATH)} />
           ) : (
-            <SearchResults
-              term={term}
-              onOpen={(row) => navigate(`${PAGE_PATH}/${row.patientId}`)}
-            />
+            <div className="lab-queue">
+              <SearchResults
+                term={term}
+                onOpen={(row) => navigate(`${PAGE_PATH}/${row.patientId}`)}
+              />
+            </div>
           )}
         </div>
       </div>

@@ -325,8 +325,10 @@
   padding: 0;
   list-style: none;
 }
-.gf .lab-queue .lab-pt {
+.gf .lab-pt {
   position: relative;
+}
+.gf .lab-queue .lab-pt {
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;

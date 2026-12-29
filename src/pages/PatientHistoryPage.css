@@ -3,7 +3,12 @@
 }
 
 .pt-history__more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   padding: 12px;
+  border-top: 1px solid var(--bd);
   font-size: 13px;
   color: var(--ink3);
 }
