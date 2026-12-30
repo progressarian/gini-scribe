@@ -3,5 +3,5 @@ dist/
 *.env
 .vite/
 
+.env.*
 !.env.example
-config.bat
