@@ -167,7 +167,9 @@ export function PatientRow({
   children,
 }) {
   return (
-    <li className={`pt-card lab-pt${dimmed ? " is-unreachable" : ""}${onOpen ? "" : " is-static"}`}>
+    <li
+      className={`pt-card lab-pt lab-pt--row${dimmed ? " is-unreachable" : ""}${onOpen ? "" : " is-static"}`}
+    >
       <span
         className="pc-av"
         style={{ background: avatarColour(row.patientId) }}

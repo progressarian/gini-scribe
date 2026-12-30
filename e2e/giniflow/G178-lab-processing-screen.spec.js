@@ -164,6 +164,25 @@ test.describe.serial("G178 the lab processing screen", () => {
     await shot(page, "pane-case");
   });
 
+  test("4b. on a small screen the tests run full width under the button", async ({ page }) => {
+    await open(page);
+    for (const width of [360, 600, 768, 900]) {
+      await page.setViewportSize({ width, height: 900 });
+      const row = rows(page).filter({ hasText: nameFor("sample_sent") });
+      const button = row.getByRole("button", { name: "Mark sample received" });
+      await button.scrollIntoViewIfNeeded();
+      const card = await row.boundingBox();
+      const action = await button.boundingBox();
+      const tests = await row.locator(".pc-tests").boundingBox();
+      expect(tests.y, `${width}px`).toBeGreaterThanOrEqual(action.y + action.height);
+      expect(tests.x + tests.width, `${width}px`).toBeGreaterThan(card.x + card.width - 20);
+      expect(action.x + action.width, `${width}px`).toBeLessThanOrEqual(card.x + card.width);
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await button.click({ trial: true });
+      await shot(page, `queue-${width}`);
+    }
+  });
+
   test("5. receiving a sample from its row moves it on without opening the pane", async ({
     page,
   }) => {
