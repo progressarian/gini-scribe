@@ -1,5 +1,6 @@
 import { patientAgeSql } from "../services/patientAgeSql.js";
 import { visitTypeName } from "../../shared/visitTypeName.js";
+import { shownVisitType } from "../services/ghmVisitType.js";
 import { atSide } from "../services/giniflow/consultScope.js";
 import { Router } from "express";
 import pool from "../config/db.js";
@@ -1163,6 +1164,8 @@ const STILL_DUE = (a, d, dayList) => (dayList ? DUE_ON_DAY(a, d) : `NOT ${MOVED_
 const NOT_ARRIVED = (a, d) =>
   `(NOT ${CANCELLED_ROW(a)} AND NOT COALESCE(${a}.appointment_date = ${d} AND LOWER(${a}.status) IN ('seen', 'completed', 'in_visit', 'checkedin', 'prepped', 'no_show'), FALSE))`;
 
+const visitDay = (a, d, dayList) => (dayList ? d : `${a}.appointment_date`);
+
 const SUMMARY_BUCKETS = {
   came: (a) => `${a}.show_no_show = 'Show'`,
   no_show: (a) => `${a}.show_no_show = 'No Show'`,
@@ -1182,9 +1185,9 @@ const SUMMARY_BUCKETS = {
   not_picked: (a, cs) => `${cs} = 'not_picked'`,
   unreachable: (a, cs) => `${cs} = ANY(${pgArray(UNREACHABLE_STATUSES)})`,
   rescheduled: (a, cs) => `${cs} = 'rescheduled'`,
-  new_patient: (a, cs, d) => `NOT ${SUMMARY_BUCKETS.follow_up(a, cs, d)}`,
-  follow_up: (a, cs, d) =>
-    `((${a}.visit_type IS NOT NULL AND LOWER(${a}.visit_type) NOT LIKE 'new%') OR COALESCE(${a}.appointment_date < ${d}, FALSE))`,
+  new_patient: (a, cs, d, dayList) =>
+    `appointment_is_new_type(${shownVisitType(a, visitDay(a, d, dayList))})`,
+  follow_up: (a, cs, d, dayList) => `NOT ${SUMMARY_BUCKETS.new_patient(a, cs, d, dayList)}`,
   home_collection: (a) => `${a}.home_collection`,
   coming_today: (a, cs, d) => confirmedOnDay(a, d),
   walk_in: (a, cs, d) => `(${CAME_ON_DAY(a, d)} AND NOT ${WAS_BOOKED(a, d)})`,
@@ -1296,6 +1299,7 @@ const NO_APPOINTMENT_ROW = {
   reporting_time_slot: null,
   booking_status: null,
   visit_type: null,
+  shown_visit_type: null,
   appointment_type: null,
   booking_source: null,
   booked_by_name: null,
@@ -1536,6 +1540,7 @@ router.get("/ghm-appointments", async (req, res) => {
               ${missedCte("(SELECT f FROM missed_range)", "(SELECT t FROM missed_range)")},
               ${pageFirst ? `${pageCte}, ${historyCte("paged")}` : historyCte()}
          SELECT ${baseCols},
+                ${shownVisitType("a", "m.missed_date")} AS shown_visit_type,
                 a.call_status AS call_status_any,
                 ${callStatusToday("a")} AS call_status,
                 FALSE AS via_preferred,
@@ -1648,6 +1653,7 @@ router.get("/ghm-appointments", async (req, res) => {
              SELECT * FROM (
                SELECT DISTINCT ON (COALESCE(a.file_no, a.id::text))
                       ${baseCols},
+                      ${shownVisitType("a", "a.appointment_date")} AS shown_visit_type,
                       a.updated_at, a.own_follow_up_date, a.biomarkers, a.doctor_id,
                       a.call_status AS call_status_any,
                       ${callStatusToday("a")} AS call_status,
@@ -1822,6 +1828,7 @@ router.get("/ghm-appointments", async (req, res) => {
       ),
       pool.query(
         `SELECT ${baseCols},
+                ${shownVisitType("a", visitDay("a", dayRef, dayList))} AS shown_visit_type,
                 a.call_status AS call_status_any,
                 ${callStatusToday("a")} AS call_status,
                 (${livePreferredOn("a", dayRef)} AND a.appointment_date <> ${dayRef}) AS via_preferred,

@@ -256,6 +256,13 @@ test.describe("GHM: a Calling pill combines with Booked", () => {
       await query(`UPDATE appointments SET visit_type = 'New Patient' WHERE patient_id = $1`, [
         fresh.id,
       ]);
+      await query(
+        `INSERT INTO appointments
+           (patient_id, file_no, patient_name, phone, doctor_name, appointment_date, status, visit_type)
+         VALUES ($1, $2, $3, $4, 'Dr E2E Banshali',
+                 (NOW() AT TIME ZONE 'Asia/Kolkata')::date - 40, 'completed', 'New Patient')`,
+        [patients[1].id, patients[1].file_no, patients[1].name, patients[1].phone],
+      );
       const r = await list("new_patient");
       const ids = r.data.map((row) => row.patient_id);
       expect(ids).toContain(fresh.id);

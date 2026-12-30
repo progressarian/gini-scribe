@@ -1,9 +1,4 @@
-import {
-  LIST_PREDICATES,
-  isNewVisitType,
-  isEarlierVisitDue,
-  cameOnDate,
-} from "../../shared/patientLists.js";
+import { LIST_PREDICATES, shownVisitType, cameOnDate } from "../../shared/patientLists.js";
 import { callLabel } from "../../shared/callStatuses.js";
 import { visitStatus } from "./visitStatus.js";
 import { isInvestigationVisit, doctorLabel } from "../../shared/labOnly.js";
@@ -125,9 +120,7 @@ const toSheetRow = (row, fallbackDate, lastSeen = {}, owners = {}, bookings = fa
       fmtSheetDate(lastSeen[row.patient_id]?.date),
       isInvestigationVisit(row) ? "" : fmtSheetDate(row.follow_up_date),
       fmtSheetDate(row.preferred_date),
-      !bookings && isEarlierVisitDue(row, fallbackDate) && isNewVisitType(row.visit_type)
-        ? "Follow-Up"
-        : row.visit_type || "",
+      bookings ? row.shown_visit_type || row.visit_type || "" : shownVisitType(row, fallbackDate),
       visitStatus(
         String(row.appointment_date || "").slice(0, 10) === String(fallbackDate).slice(0, 10)
           ? row.status

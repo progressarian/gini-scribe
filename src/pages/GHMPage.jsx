@@ -129,7 +129,7 @@ import { qk } from "../queries/keys";
 import { useGhmLive } from "../queries/hooks/useGhmLive";
 import { toast } from "../stores/uiStore";
 import { visitStatus } from "../lib/visitStatus.js";
-import { isEarlierVisitDue, isNewVisitType, isOnlineRow } from "../../shared/patientLists.js";
+import { isNewVisitType, isOnlineRow, shownVisitType } from "../../shared/patientLists.js";
 import { isInvestigationVisit, LAB_ONLY_DOCTOR, doctorLabel } from "../../shared/labOnly.js";
 import { ageFromDob } from "../../shared/patientIdentity.js";
 import { isSearchable, MIN_SEARCH_CHARS } from "../../shared/patientSearch.js";
@@ -4462,12 +4462,10 @@ export default function GHMPage() {
                             {/* Visit type */}
                             <td>
                               {(() => {
-                                const visitType =
-                                  view !== "lookup" &&
-                                  isEarlierVisitDue(row, isMissed ? row.missed_date : date) &&
-                                  isNewVisitType(row.visit_type)
-                                    ? "Follow-Up"
-                                    : row.visit_type;
+                                const visitType = shownVisitType(
+                                  row,
+                                  view === "lookup" ? "" : isMissed ? row.missed_date : date,
+                                );
                                 return (
                                   visitType && (
                                     <span

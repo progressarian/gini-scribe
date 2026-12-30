@@ -1,3 +1,5 @@
+import { FOLLOW_UP } from "./visitTypeName.js";
+
 // How the GHM day list splits into the four tabs of the WATI export workbook.
 //
 // Cancelled and Rescheduled are read from where the data actually lives, not
@@ -25,8 +27,14 @@ export const isEarlierVisitDue = (row, date) =>
   day(row.appointment_date) < day(date) &&
   ATTENDED.includes(String(row?.status || "").toLowerCase());
 
-export const isNewOnDate = (row, date) =>
-  isNewVisitType(row?.visit_type) && !isEarlierVisitDue(row, date);
+export const shownVisitType = (row, date) => {
+  if (row?.shown_visit_type) return row.shown_visit_type;
+  return isNewVisitType(row?.visit_type) && isEarlierVisitDue(row, date)
+    ? FOLLOW_UP
+    : row?.visit_type || "";
+};
+
+export const isNewOnDate = (row, date) => isNewVisitType(shownVisitType(row, date));
 
 export const cameOnDate = (row, date) =>
   !!date &&
