@@ -197,6 +197,8 @@ const noteTitle = (cn) =>
       ? "Credit note — cancelled after collection"
       : "Credit note";
 
+const revertLabel = (cn) => (cn.credit_kind === "discount" ? "Revert discount" : "Revert refund");
+
 const noteFacts = (cn) =>
   [
     ["Outcome", creditOutcomeText(cn, fromPaise)],
@@ -276,10 +278,10 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
           <button
             type="button"
             className="st-btn st-btn-g"
-            aria-label={`Revert refund ${cn.bill_no}`}
+            aria-label={`${revertLabel(cn)} ${cn.bill_no}`}
             onClick={start(setReverting, cn)}
           >
-            Revert refund
+            {revertLabel(cn)}
           </button>
         )}
       </div>
@@ -348,7 +350,8 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
     if (data && notes.length !== known) onRefunded();
   }, [notes.length, known]);
 
-  if (!refundable || (!latest && !notes.length && !cancelled.length)) return null;
+  if (!refundable || (!latest && !notes.length && !cancelled.length && !reverted.length))
+    return null;
 
   return (
     <section className="bc-card" aria-label="Refunds">
@@ -411,7 +414,10 @@ export default function BillRefunds({ bill, patientName, onRefunded }) {
       {reverted.map((cn) => (
         <div key={cn.id} className="bc-refund__note">
           <div>
-            <strong>Refund cancelled — credit note {cn.bill_no}</strong>
+            <strong>
+              {cn.credit_kind === "discount" ? "Discount" : "Refund"} cancelled — credit note{" "}
+              {cn.bill_no}
+            </strong>
           </div>
           <div>{revertedText(cn, fromPaise)}</div>
           <div className="bc-head__meta">

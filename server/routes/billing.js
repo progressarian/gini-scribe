@@ -135,7 +135,7 @@ import { changeRefundMode } from "../services/billing/refundMode.js";
 import { changeRefundPayer, refundPayers } from "../services/billing/refundPayer.js";
 import { depositHolders } from "../services/billing/depositHolders.js";
 import { creditHistory } from "../services/billing/creditHistory.js";
-import { listReverted, revertRefund } from "../services/billing/refundRevert.js";
+import { listReverted, revertCredit } from "../services/billing/refundRevert.js";
 import { refundBoard } from "../services/billing/refundBoard.js";
 import * as shifts from "../services/billing/cashShifts.js";
 import { shiftHandover } from "../services/billing/staffDashboard.js";
@@ -1235,7 +1235,7 @@ router.post(
   `${BASE}/master/credit-notes/:id/revert`,
   master,
   validate(billingRefundRevertSchema, BILLING_DESK_LABELS),
-  run("Revert refund", 200, (req) => revertRefund(req.params.id, req.body, ctx(req))),
+  run("Revert credit note", 200, (req) => revertCredit(req.params.id, req.body, ctx(req))),
 );
 
 router.post(

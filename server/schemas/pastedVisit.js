@@ -36,11 +36,18 @@ export const pastedVisitReadSchema = z.object({
     .max(30000, "is too long. Paste one prescription at a time"),
 });
 
-export const pastedVisitContextSchema = z.object({ patient_id: id, visit_date: isoDay });
+export const pastedVisitContextSchema = z.object({
+  patient_id: id,
+  visit_date: isoDay,
+  doctor_id: id.optional(),
+});
 
 export const pastedVisitSaveSchema = z.object({
   patient_id: id,
   doctor_id: id,
+  update_visit: z
+    .object({ appointment_id: id.nullable(), consultation_id: id.nullable() })
+    .nullish(),
   visit_date: pastDay,
   time_slot: orNull(20),
   visit_type: z.enum(["New Patient", "Follow-Up"]),

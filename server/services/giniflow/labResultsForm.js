@@ -22,7 +22,7 @@ export async function resultsForm(target, { withDrafts }, db = pool) {
     return { results, suggestions, patientValues, report };
   }
   const [{ draft, machine, typed }, printing, ordered] = await Promise.all([
-    unapprovedValues(target, db),
+    unapprovedValues(target, db, suggestions),
     printChoices(target, db),
     sortByMachine(suggestions, (group) => group.test, db),
   ]);

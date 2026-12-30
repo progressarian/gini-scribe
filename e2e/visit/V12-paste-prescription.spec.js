@@ -288,6 +288,162 @@ test.describe("V12 paste prescription", () => {
     expect(await one(`SELECT 1 FROM appointments WHERE patient_id = $1`, [patient.id])).toBeNull();
   });
 
+  test("7a. an existing visit is updated in place", async () => {
+    const api = await apiAs("admin");
+    const first = await (await api.post("/api/pasted-visits", { data: bodyFor() })).json();
+    const context = await (
+      await api.get(
+        `/api/pasted-visits/context?patient_id=${patient.id}&visit_date=${VISIT_DATE}&doctor_id=${CONSULTANTS.beant.id}`,
+      )
+    ).json();
+    expect(context.existing).toMatchObject({
+      id: first.appointment_id,
+      consultation_id: first.consultation_id,
+      written_in_scribe: false,
+    });
+    const target = {
+      appointment_id: first.appointment_id,
+      consultation_id: first.consultation_id,
+    };
+    const stale = await api.post("/api/pasted-visits", {
+      data: bodyFor({ update_visit: { ...target, appointment_id: first.appointment_id + 999 } }),
+    });
+    expect(stale.status()).toBe(409);
+
+    const changed = bodyFor({ update_visit: target, tests: [], advice: "Walk daily" });
+    changed.medications = [{ ...changed.medications[0], dose: "40 MG" }];
+    changed.vitals = { weight: 70 };
+    changed.labs = [
+      { test: "HbA1c", value: "8.4", unit: "%", date: VISIT_DATE },
+      { test: "HbA1c", value: "9.9", unit: "%", date: VISIT_DATE },
+    ];
+    const response = await api.post("/api/pasted-visits", { data: changed });
+    expect(response.status(), await response.text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ...target,
+      updated: true,
+      labs_corrected: 1,
+      labs_saved: 0,
+      medicines_stopped: 1,
+    });
+
+    const { rows: visits } = await query(
+      `SELECT healthray_advice, healthray_investigations AS tests, healthray_medications AS meds
+         FROM appointments WHERE patient_id = $1`,
+      [patient.id],
+    );
+    expect(visits).toHaveLength(1);
+    expect(visits[0].healthray_advice).toBe("Walk daily");
+    expect(visits[0].tests).toHaveLength(2);
+    expect(visits[0].meds).toHaveLength(1);
+    const { rows: vitals } = await query(
+      `SELECT weight, bp_sys FROM vitals WHERE patient_id = $1`,
+      [patient.id],
+    );
+    expect(vitals.map((v) => [Number(v.weight), Number(v.bp_sys)])).toEqual([[70, 128]]);
+    expect(await activeMedicines()).toEqual([{ name: "ATCHOL", dose: "40 MG" }]);
+    const lab = await one(
+      `SELECT result FROM lab_results
+        WHERE patient_id = $1 AND test_date = $2 AND canonical_name = 'HbA1c'`,
+      [patient.id, VISIT_DATE],
+    );
+    expect(Number(lab.result)).toBe(8.4);
+    const audit = await one(
+      `SELECT details FROM audit_log WHERE action = 'visit.paste_updated' AND entity_id = $1
+        ORDER BY id DESC LIMIT 1`,
+      [patient.id],
+    );
+    expect(audit.details.previous.appointment.healthray_medications).toHaveLength(2);
+    expect(Number(audit.details.previous.vitals.weight)).toBe(68.7);
+    expect(audit.details.previous.labs.map((l) => Number(l.result))).toEqual([8.3]);
+  });
+
+  test("7b. a booked visit keeps its doctor and lab reports, a Scribe visit is refused", async () => {
+    const api = await apiAs("admin");
+    const other = Object.values(CONSULTANTS).find((c) => c.id !== CONSULTANTS.beant.id);
+    const booked = await one(
+      `INSERT INTO appointments (patient_id, patient_name, file_no, doctor_name, doctor_id,
+                                 appointment_date, time_slot, status)
+       VALUES ($1, $2, $3, $4, $5, $6, '11:00 AM', 'scheduled') RETURNING id`,
+      [patient.id, patient.name, patient.file_no, other.name, other.id, VISIT_DATE],
+    );
+    await query(
+      `INSERT INTO lab_results (patient_id, test_date, test_name, canonical_name, result, source)
+       VALUES ($1, $2, 'HbA1c', 'HbA1c', 8.1, 'report_extract')`,
+      [patient.id, VISIT_DATE],
+    );
+    const data = bodyFor({ update_visit: { appointment_id: booked.id, consultation_id: null } });
+    const response = await api.post("/api/pasted-visits", { data });
+    expect(response.status(), await response.text()).toBe(200);
+    const saved = await response.json();
+    expect(saved.appointment_id).toBe(booked.id);
+    expect(
+      await one(
+        `SELECT doctor_id, time_slot, status, consultation_id FROM appointments WHERE id = $1`,
+        [booked.id],
+      ),
+    ).toEqual({
+      doctor_id: other.id,
+      time_slot: "11:00 AM",
+      status: "completed",
+      consultation_id: saved.consultation_id,
+    });
+    const report = await one(
+      `SELECT result FROM lab_results WHERE patient_id = $1 AND source = 'report_extract'`,
+      [patient.id],
+    );
+    expect(Number(report.result)).toBe(8.1);
+
+    await query(`UPDATE appointments SET notes_read_status = 'scribe' WHERE id = $1`, [booked.id]);
+    const refused = await api.post("/api/pasted-visits", {
+      data: bodyFor({
+        update_visit: { appointment_id: booked.id, consultation_id: saved.consultation_id },
+      }),
+    });
+    expect(refused.status()).toBe(409);
+    expect((await refused.json()).error).toContain("in Scribe");
+  });
+
+  test("7c. a visit with only a consultation is updated", async () => {
+    const api = await apiAs("admin");
+    const consultation = await one(
+      `INSERT INTO consultations (patient_id, visit_date, con_name, con_doctor_id, status, con_data)
+       VALUES ($1, $2, $3, $4, 'historical', '{"kept": true}') RETURNING id`,
+      [patient.id, VISIT_DATE, CONSULTANTS.beant.name, CONSULTANTS.beant.id],
+    );
+    const response = await api.post("/api/pasted-visits", {
+      data: bodyFor({ update_visit: { appointment_id: null, consultation_id: consultation.id } }),
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const saved = await response.json();
+    expect(saved.consultation_id).toBe(consultation.id);
+    expect(saved.appointment_id).toBeTruthy();
+    const after = await one(`SELECT con_data FROM consultations WHERE id = $1`, [consultation.id]);
+    expect(after.con_data.kept).toBe(true);
+    expect(after.con_data.medications_confirmed).toHaveLength(2);
+  });
+
+  test("7d. the page offers to update the existing visit", async ({ page }) => {
+    const api = await apiAs("admin");
+    expect((await api.post("/api/pasted-visits", { data: bodyFor() })).status()).toBe(200);
+    await loginAs(page, "admin");
+    await page.route("**/api/pasted-visits/read", (route) => route.fulfill({ json: readResult() }));
+    await page.goto("/admin/paste-prescription");
+    await page.getByLabel("Prescription text").fill(text);
+    await page.getByRole("button", { name: "Read prescription" }).click();
+    await expect(page.getByText(/Saving will update that visit/)).toBeVisible();
+    await page.getByRole("button", { name: "Remove result 4" }).click();
+    await page.getByLabel("Dose, medicine 1", { exact: true }).fill("40 MG");
+    await page.screenshot({ path: "e2e/.artifacts/paste-update.png", fullPage: true });
+    await page.getByRole("button", { name: "Update visit" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Update this visit?");
+    await page.screenshot({ path: "e2e/.artifacts/paste-update-confirm.png" });
+    await dialog.getByRole("button", { name: "Update visit" }).click();
+    await expect(page.getByRole("heading", { name: "Visit updated" })).toBeVisible();
+    expect((await activeMedicines())[0]).toEqual({ name: "ATCHOL", dose: "40 MG" });
+  });
+
   test("8. an admin pastes, corrects and saves from the page", async ({ page }) => {
     await loginAs(page, "admin");
     await page.route("**/api/pasted-visits/read", (route) => route.fulfill({ json: readResult() }));

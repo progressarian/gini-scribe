@@ -24,7 +24,7 @@ const ZEROED = [
 ];
 
 const REVERTED_SQL = `
-  SELECT n.id, n.bill_no, n.cancelled_at, n.cancel_reason, u.name AS reverted_by, a.before, a.after
+  SELECT n.id, n.bill_no, n.credit_kind, n.cancelled_at, n.cancel_reason, u.name AS reverted_by, a.before, a.after
     FROM bills n
     LEFT JOIN doctors u ON u.id = n.cancelled_by
     JOIN LATERAL (
@@ -35,12 +35,15 @@ const REVERTED_SQL = `
    WHERE n.original_bill_id = $1 AND n.bill_type = 'credit_note' AND n.status = 'cancelled'
    ORDER BY n.cancelled_at DESC, n.id`;
 
+const isDiscount = (note) => note.credit_kind === "discount";
+const kindOf = (note) => (isDiscount(note) ? "discount" : "refund");
+
 export function revertRefusal({ creditKind, requestKind, paidModes }) {
-  if (creditKind !== "refund" || requestKind !== "refund") {
-    return "Only a refund can be reverted, not a discount, consultant change or test cancellation";
+  if (creditKind !== "discount" && (creditKind !== "refund" || requestKind !== "refund")) {
+    return "Only a refund or a discount can be reverted, not a consultant change or test cancellation";
   }
   if (paidModes.some((mode) => !TAKE_MODES.includes(mode))) {
-    return "This refund went to the patient's deposit or through HealthRay, so it can't be reverted here";
+    return `This ${creditKind} went to the patient's deposit or through HealthRay, so it can't be reverted here`;
   }
   return null;
 }
@@ -52,7 +55,7 @@ function cleanRevert(input) {
   }
   const reason = typeof input?.reason === "string" ? input.reason.trim() : "";
   if (reason.length < REVERT_REASON_MIN) {
-    throw httpError(400, "Say why this refund is being reverted");
+    throw httpError(400, "Say why this is being reverted");
   }
   if (reason.length > REVERT_REASON_MAX) {
     throw httpError(400, `The reason is too long — keep it under ${REVERT_REASON_MAX} letters`);
@@ -80,6 +83,7 @@ async function lockBills(client, creditNoteId, billId) {
 }
 
 function assertRevertable({ note, bill, request, payments, wanted }) {
+  const kind = kindOf(note);
   if (note.status !== "final") {
     throw httpError(409, `Credit note ${note.bill_no} was already reverted`);
   }
@@ -95,18 +99,18 @@ function assertRevertable({ note, bill, request, payments, wanted }) {
   });
   if (refusal) throw httpError(409, refusal);
   if (bill.status !== "final") {
-    throw httpError(409, `Bill ${bill.bill_no} is not final, so its refund can't be reverted`);
+    throw httpError(409, `Bill ${bill.bill_no} is not final, so its ${kind} can't be reverted`);
   }
   if (bill.replaced_by_bill_id) {
     throw httpError(
       409,
-      `Bill ${bill.bill_no} was replaced by a corrected bill, so its refund can't be reverted`,
+      `Bill ${bill.bill_no} was replaced by a corrected bill, so its ${kind} can't be reverted`,
     );
   }
   if (bill.claim_status === "cleared") {
     throw httpError(
       409,
-      `The claim on bill ${bill.bill_no} has already been paid, so its refund can't be reverted`,
+      `The claim on bill ${bill.bill_no} has already been paid, so its ${kind} can't be reverted`,
     );
   }
   if (payments.length && !wanted.moneyHeld) {
@@ -137,11 +141,28 @@ async function removePayOuts(client, payments, wanted, ctx) {
   for (const shiftId of [...shiftIds].sort()) await refreshClosedDrawer(client, shiftId, ctx);
 }
 
-async function restoreLines(client, noteLines, ctx) {
+async function refuseLaterCredits(client, note, noteLines) {
+  const { rows } = await client.query(
+    `SELECT n.bill_no FROM bill_lines x JOIN bills n ON n.id = x.bill_id
+      WHERE x.credited_line_id = ANY($1::uuid[]) AND n.id <> $2 AND n.status = 'final'
+        AND n.credit_kind <> 'discount' AND n.created_at >= $3
+      ORDER BY n.created_at DESC, n.id LIMIT 1`,
+    [noteLines.map((line) => line.credited_line_id), note.id, note.created_at],
+  );
+  if (!rows.length) return;
+  throw httpError(
+    409,
+    `Credit note ${rows[0].bill_no} was made on the same items after this discount, so the discount can't be reverted while it stands`,
+    { code: "credited_later" },
+  );
+}
+
+async function restoreLines(client, note, noteLines, ctx) {
   const credited = noteLines.map((line) => line.credited_line_id);
   await client.query(`DELETE FROM bill_lines WHERE id = ANY($1::uuid[])`, [
     noteLines.map((line) => line.id),
   ]);
+  if (isDiscount(note)) return [];
   await client.query("SAVEPOINT refund_revert_lines");
   try {
     const { rows } = await client.query(
@@ -166,6 +187,7 @@ async function restoreLines(client, noteLines, ctx) {
 }
 
 async function withdrawRequest(client, request, wanted, ctx) {
+  if (!request) return;
   const { rows } = await client.query(
     `UPDATE billing_requests
         SET status = 'withdrawn', credit_note_id = NULL, approved_mode = NULL, mode_reason = NULL,
@@ -235,9 +257,9 @@ async function reopenBill(client, { bill, note, restored, wanted }, ctx) {
   });
 }
 
-export async function revertRefund(creditNoteId, input, ctx, db = pool) {
+export async function revertCredit(creditNoteId, input, ctx, db = pool) {
   const wanted = cleanRevert(input);
-  if (!ctx?.actorId) throw httpError(401, "Sign in again to revert a refund");
+  if (!ctx?.actorId) throw httpError(401, "Sign in again to revert this credit note");
   return inTransaction(async (client) => {
     const { credit_note_id: id, original_bill_id: billId } = await refundPlan(creditNoteId, client);
     await lockVisitsOfBills(client, [id, billId]);
@@ -248,13 +270,14 @@ export async function revertRefund(creditNoteId, input, ctx, db = pool) {
       [id],
     );
     assertRevertable({ note, bill, request, payments, wanted });
-    await assertNotEditing(client, bill.id, "reverting its refund");
+    await assertNotEditing(client, bill.id, `reverting its ${kindOf(note)}`);
     const { rows: noteLines } = await client.query(
       `SELECT * FROM bill_lines WHERE bill_id = $1 ORDER BY line_no, id`,
       [id],
     );
+    if (isDiscount(note)) await refuseLaterCredits(client, note, noteLines);
     await removePayOuts(client, payments, wanted, ctx);
-    const restored = await restoreLines(client, noteLines, ctx);
+    const restored = await restoreLines(client, note, noteLines, ctx);
     await withdrawRequest(client, request, wanted, ctx);
     await cancelNote(client, { note, noteLines, payments, wanted }, ctx);
     await reopenBill(client, { bill, note, restored, wanted }, ctx);
@@ -277,6 +300,7 @@ export async function listReverted(billId, db = pool) {
   return rows.map((row) => ({
     id: row.id,
     bill_no: row.bill_no,
+    credit_kind: row.credit_kind,
     reason: row.cancel_reason,
     reverted_at: row.cancelled_at,
     reverted_by: row.reverted_by ?? null,

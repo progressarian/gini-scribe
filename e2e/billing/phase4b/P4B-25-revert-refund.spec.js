@@ -24,7 +24,7 @@ const creditNotes = await import("../../../server/services/billing/creditNotes.j
 const payments = await import("../../../server/services/billing/payments.js");
 const shifts = await import("../../../server/services/billing/cashShifts.js");
 const { creditHistory } = await import("../../../server/services/billing/creditHistory.js");
-const { listReverted, revertRefund } =
+const { listReverted, revertCredit } =
   await import("../../../server/services/billing/refundRevert.js");
 
 const tag = newTag();
@@ -51,7 +51,7 @@ async function paidRefund(label, { mode = "cash", payBack = true } = {}) {
 }
 
 const revert = (note, body = {}) =>
-  revertRefund(note.id, { version: note.version, reason, money_held: true, ...body }, admin, db);
+  revertCredit(note.id, { version: note.version, reason, money_held: true, ...body }, admin, db);
 
 const openBill = (page, bill) =>
   gotoReady(

@@ -3,77 +3,46 @@ import pool from "../../config/db.js";
 import { getCanonical } from "../../utils/labCanonical.js";
 import { normalizeWhenToTake } from "../../schemas/index.js";
 import { isAbsentFinding, normalizeDiagnosisId } from "../healthray/db.js";
-import { notesHash } from "../healthray/notesRead.js";
+import { NOTE_LAB_SOURCES } from "../lab/labSources.js";
 import { enrichMedWithDays } from "../medication/daysOfWeek.js";
 import { canonicalMedKey, routeForForm } from "../medication/normalize.js";
 import { markMedicationVisitStatus } from "../medication/visitStatus.js";
 import { invalidatePatientSummaries } from "../summaryCache.js";
 import { visitContext } from "./context.js";
+import { updateVisit } from "./updateVisit.js";
+import { insertAppointment, insertConsultation } from "./visitRecord.js";
 
 const NUMBER_RE = /^-?\d+(\.\d+)?$/;
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 const dayText = (iso) => iso.split("-").reverse().join("/");
+const medicineNote = (visit) => `From the prescription dated ${dayText(visit.visit_date)}`;
+const REMOVED_REASON = "Removed when the pasted prescription was corrected";
 
-const conDataOf = (visit) => ({
-  diagnoses: visit.diagnoses.map((d) => ({ ...d, label: d.name })),
-  medications_confirmed: visit.medications,
-  investigations_to_order: testsOf(visit),
-  follow_up: { date: visit.follow_up_date, notes: visit.follow_up_with },
-  follow_up_with: visit.follow_up_with,
-});
+async function createVisit(db, { patient, doctor, visit }) {
+  const consultationId = await insertConsultation(db, { patient, doctor, visit });
+  const appointmentId = await insertAppointment(db, { patient, doctor, visit, consultationId });
+  return { consultationId, appointmentId };
+}
 
-const testsOf = (visit) => visit.tests.map((name) => ({ name, urgency: "next_visit" }));
-
-async function insertVisit(db, { patient, doctor, visit }) {
-  const consultation = await db.query(
-    `INSERT INTO consultations
-       (patient_id, visit_date, visit_type, con_name, con_doctor_id, status, con_transcript, con_data)
-     VALUES ($1, $2, 'OPD', $3, $4, 'historical', $5, $6::jsonb) RETURNING id`,
-    [patient.id, visit.visit_date, doctor.name, doctor.id, visit.note, conDataOf(visit)],
+async function updateVitals(db, ids, visit) {
+  const { rows } = await db.query(
+    `SELECT id, height, weight, bmi, bp_sys, bp_dia, pulse, waist, body_fat FROM vitals
+      WHERE patient_id = $1 AND (appointment_id = $2 OR consultation_id = $3)
+      ORDER BY recorded_at DESC NULLS LAST, id DESC LIMIT 1 FOR UPDATE`,
+    [ids.patientId, ids.appointmentId, ids.consultationId],
   );
-  const consultationId = consultation.rows[0].id;
-  const diagnoses = visit.diagnoses.map((d) => ({ id: normalizeDiagnosisId(d.name), ...d }));
-  const followUp =
-    visit.follow_up_date || visit.follow_up_with
-      ? { date: visit.follow_up_date, timing: null, notes: visit.follow_up_with }
-      : null;
-  const appointment = await db.query(
-    `INSERT INTO appointments
-       (patient_id, patient_name, file_no, phone, age, sex, patient_category, doctor_name, doctor_id,
-        appointment_date, time_slot, visit_type, status, consultation_id, healthray_clinical_notes,
-        healthray_diagnoses, healthray_medications, healthray_previous_medications,
-        healthray_investigations, healthray_follow_up, healthray_advice, follow_up_date,
-        follow_up_with, notes_read_status, notes_read_hash, notes_read_at, opd_backfilled_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'completed', $13, $14, $15::jsonb,
-             $16::jsonb, $17::jsonb, $18::jsonb, $19::jsonb, $20, $21, $22, 'read', $23, NOW(), NOW())
-     RETURNING id`,
-    [
-      patient.id,
-      patient.name,
-      patient.file_no,
-      patient.phone,
-      patient.age,
-      patient.sex,
-      patient.scheme_code,
-      doctor.name,
-      doctor.id,
-      visit.visit_date,
-      visit.time_slot,
-      visit.visit_type,
-      consultationId,
-      visit.note,
-      JSON.stringify(diagnoses),
-      JSON.stringify(visit.medications),
-      JSON.stringify(visit.previous_medications),
-      JSON.stringify(testsOf(visit)),
-      followUp && JSON.stringify(followUp),
-      visit.advice,
-      visit.follow_up_date,
-      visit.follow_up_with,
-      notesHash(visit.note),
-    ],
+  if (!rows.length) return null;
+  const v = visit.vitals;
+  await db.query(
+    `UPDATE vitals
+        SET height = COALESCE($2, height), weight = COALESCE($3, weight), bmi = COALESCE($4, bmi),
+            bp_sys = COALESCE($5, bp_sys), bp_dia = COALESCE($6, bp_dia),
+            pulse = COALESCE($7, pulse), waist = COALESCE($8, waist),
+            body_fat = COALESCE($9, body_fat)
+      WHERE id = $1`,
+    [rows[0].id, v.height, v.weight, v.bmi, v.bp_sys, v.bp_dia, v.pulse, v.waist, v.body_fat],
   );
-  return { consultationId, appointmentId: appointment.rows[0].id };
+  return rows[0];
 }
 
 async function insertVitals(db, ids, visit) {
@@ -125,6 +94,43 @@ async function insertDiagnoses(db, ids, visit, latest) {
   }
 }
 
+async function correctLabs(db, ids, visit) {
+  const seen = new Set();
+  const corrected = [];
+  for (const lab of visit.labs) {
+    const canonical = getCanonical(lab.test) || lab.test;
+    const key = `${canonical}|${lab.date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const numeric = NUMBER_RE.test(lab.value);
+    const { rows } = await db.query(
+      `WITH old AS (
+         SELECT id, test_name, test_date, result, result_text, unit FROM lab_results
+        WHERE patient_id = $1 AND canonical_name = $2 AND test_date = $3::date
+          AND source = ANY($7::text[])
+          AND (result IS DISTINCT FROM $4::numeric
+               OR ($4::numeric IS NULL AND result_text IS DISTINCT FROM $5::text)
+               OR unit IS DISTINCT FROM COALESCE($6::text, unit))
+        FOR UPDATE)
+       UPDATE lab_results l
+          SET result = $4::numeric, result_text = $5::text, unit = COALESCE($6::text, l.unit)
+         FROM old WHERE l.id = old.id
+       RETURNING old.*`,
+      [
+        ids.patientId,
+        canonical,
+        lab.date,
+        numeric ? Number(lab.value) : null,
+        numeric ? null : lab.value,
+        lab.unit || null,
+        NOTE_LAB_SOURCES,
+      ],
+    );
+    corrected.push(...rows);
+  }
+  return corrected;
+}
+
 async function insertLabs(db, ids, visit) {
   let saved = 0;
   for (const lab of visit.labs) {
@@ -153,6 +159,35 @@ async function insertLabs(db, ids, visit) {
     saved += rowCount;
   }
   return saved;
+}
+
+async function stopRemovedMedicines(db, ids, visit) {
+  if (!visit.medications.length) return 0;
+  const { rows } = await db.query(
+    `SELECT id, UPPER(COALESCE(pharmacy_match, name)) AS key FROM medications
+      WHERE patient_id = $1 AND appointment_id = $2 AND is_active = TRUE AND notes = $3
+        AND UPPER(COALESCE(pharmacy_match, name)) <> ALL ($4::text[])`,
+    [
+      ids.patientId,
+      ids.appointmentId,
+      medicineNote(visit),
+      visit.medications.map((m) => (canonicalMedKey(m.name) || m.name).toUpperCase()),
+    ],
+  );
+  if (!rows.length) return 0;
+  await db.query(
+    `DELETE FROM medications
+      WHERE patient_id = $1 AND is_active = FALSE
+        AND UPPER(COALESCE(pharmacy_match, name)) = ANY ($2::text[])`,
+    [ids.patientId, rows.map((r) => r.key)],
+  );
+  await db.query(
+    `UPDATE medications
+        SET is_active = FALSE, stopped_date = CURRENT_DATE, stop_reason = $2, updated_at = NOW()
+      WHERE id = ANY ($1::int[])`,
+    [rows.map((r) => r.id), REMOVED_REASON],
+  );
+  return rows.length;
 }
 
 async function insertMedicines(db, ids, visit) {
@@ -195,7 +230,7 @@ async function insertMedicines(db, ids, visit) {
         med.route || routeForForm(med.form) || "Oral",
         med.instructions || null,
         visit.visit_date,
-        `From the prescription dated ${dayText(visit.visit_date)}`,
+        medicineNote(visit),
       ],
     );
   }
@@ -215,32 +250,73 @@ async function writeVisit(db, visit, actorId) {
     .rows[0];
   if (!doctor) throw refuse(404, "Doctor not found. Choose the doctor again.");
 
-  const { existing, newer_date: newerDate } = await visitContext(patient.id, visit.visit_date, db);
-  if (existing) {
+  const { existing, newer_date: newerDate } = await visitContext(
+    patient.id,
+    visit.visit_date,
+    doctor.id,
+    db,
+  );
+  const target = visit.update_visit;
+  if (existing && !target) {
     throw refuse(
       409,
       `${patient.name} already has a visit on ${dayText(visit.visit_date)}${existing.doctor_name ? ` with ${existing.doctor_name}` : ""}. Nothing was saved.`,
     );
   }
+  if (
+    target &&
+    (!existing ||
+      existing.id !== target.appointment_id ||
+      existing.consultation_id !== target.consultation_id)
+  ) {
+    throw refuse(
+      409,
+      "The visit on this date has changed since you opened it. Nothing was saved. Read the prescription again.",
+    );
+  }
+  if (existing?.written_in_scribe) {
+    throw refuse(
+      409,
+      "The doctor wrote this visit's prescription in Scribe, so it can't be updated from a pasted one. Nothing was saved.",
+    );
+  }
 
-  const ids = { patientId: patient.id, ...(await insertVisit(db, { patient, doctor, visit })) };
-  await insertVitals(db, ids, visit);
+  const { previous, ...record } = existing
+    ? await updateVisit(db, { patient, doctor, visit, existing })
+    : await createVisit(db, { patient, doctor, visit });
+  const ids = { patientId: patient.id, ...record };
+  const vitalsUpdated = existing ? await updateVitals(db, ids, visit) : null;
+  if (!vitalsUpdated) await insertVitals(db, ids, visit);
   await insertDiagnoses(db, ids, visit, !newerDate);
+  const labsCorrected = existing ? await correctLabs(db, ids, visit) : [];
   const labsSaved = await insertLabs(db, ids, visit);
+  const medicinesStopped = existing && !newerDate ? await stopRemovedMedicines(db, ids, visit) : 0;
   if (!newerDate) await insertMedicines(db, ids, visit);
 
   const result = {
     patient_id: patient.id,
     appointment_id: ids.appointmentId,
     consultation_id: ids.consultationId,
+    updated: Boolean(existing),
     labs_saved: labsSaved,
-    labs_skipped: visit.labs.length - labsSaved,
+    labs_corrected: labsCorrected.length,
+    labs_skipped: visit.labs.length - labsSaved - labsCorrected.length,
     medicines_current: !newerDate,
+    medicines_stopped: medicinesStopped,
   };
   await db.query(
     `INSERT INTO audit_log (doctor_id, action, entity_type, entity_id, details)
-     VALUES ($1, 'visit.pasted', 'patient', $2, $3)`,
-    [actorId, patient.id, JSON.stringify({ ...result, visit_date: visit.visit_date })],
+     VALUES ($1, $2, 'patient', $3, $4)`,
+    [
+      actorId,
+      existing ? "visit.paste_updated" : "visit.pasted",
+      patient.id,
+      JSON.stringify({
+        ...result,
+        visit_date: visit.visit_date,
+        ...(existing && { previous: { ...previous, vitals: vitalsUpdated, labs: labsCorrected } }),
+      }),
+    ],
   );
   return result;
 }

@@ -1019,12 +1019,19 @@ router.post("/visit/:patientId/lab", async (req, res) => {
     // trend has one point per day per biomarker. Prefer rows that already
     // have a genie_id (patient-origin) so we update through the pull key.
     const existing = await pool.query(
-      `SELECT id, genie_id, ref_range, flag FROM lab_results
+      `SELECT id, genie_id, ref_range, flag, test_name,
+              (lab_order_id IS NOT NULL OR lab_case_no IS NOT NULL) AS from_lab
+         FROM lab_results
        WHERE patient_id = $1 AND canonical_name = $2 AND test_date::date = $3::date
-       ORDER BY (genie_id IS NOT NULL) DESC, created_at DESC NULLS LAST, id DESC
+       ORDER BY from_lab, (genie_id IS NOT NULL) DESC, created_at DESC NULLS LAST, id DESC
        LIMIT 1`,
       [pid, canonical, finalDate],
     );
+    if (existing.rows[0]?.from_lab) {
+      return res.status(409).json({
+        error: `The lab already reported ${existing.rows[0].test_name} for this date, so it was not replaced. Open that value to correct it`,
+      });
+    }
 
     let r;
     if (existing.rows[0]) {

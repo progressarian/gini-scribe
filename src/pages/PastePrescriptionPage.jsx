@@ -57,17 +57,23 @@ function SavedCard({ saved, onAnother }) {
     <section className="bc-card pv-saved" role="status">
       <CircleCheck size={22} aria-hidden="true" />
       <div>
-        <h2 className="bc-card__heading">Appointment created</h2>
+        <h2 className="bc-card__heading">
+          {saved.updated ? "Visit updated" : "Appointment created"}
+        </h2>
         <p>
           <strong>{saved.patient.name}</strong> ({saved.patient.file_no || "no patient ID"}),{" "}
           {fmtDate(saved.visit_date)} with {doctorLabel(saved.doctorName)}
         </p>
         <p className="bc-hint">
           {saved.labs_saved} test results added
+          {saved.labs_corrected ? `, ${saved.labs_corrected} corrected` : ""}
           {saved.labs_skipped ? `, ${saved.labs_skipped} already on file` : ""}.{" "}
           {saved.medicines_current
             ? "Current medicines updated."
             : "Medicines kept in this visit's history only."}
+          {saved.medicines_stopped
+            ? ` ${saved.medicines_stopped} no longer on the prescription stopped.`
+            : ""}
         </p>
         <div className="pv-saved__actions">
           <button type="button" className="st-btn pv-primary" onClick={onAnother}>

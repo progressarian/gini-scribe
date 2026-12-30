@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
+import { apiAs } from "../helpers/auth.mjs";
 import { getPool, one, query } from "../helpers/db.mjs";
 import { PATIENTS } from "../fixtures/data.mjs";
 import { TEST_DATABASE_URL, assertTestDatabase } from "../setup/guard.mjs";
@@ -176,5 +177,33 @@ test.describe.serial("LC17 one test on two orders the same day keeps both result
     expect((await orderReportData(lost, getPool())).fingerprint).toBe(lostReport);
     expect((await orderReportData(taker, getPool())).fingerprint).toBe(takerReport);
     expect(run("--apply")).toContain("nothing to restore");
+  });
+
+  test("7. a value added on the visit page does not replace the lab's value", async () => {
+    await save(orders.first, "RBC Count", 4.66, "CBC");
+    const { today } = await one(`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date::text AS today`);
+    const api = await apiAs("rahul");
+    const add = (test_name, result) =>
+      api.post(`/api/visit/${PATIENTS.senior.id}/lab`, {
+        data: { test_name, result, unit: "mg/dl", test_date: today },
+      });
+    try {
+      const refused = await add("RBC", 3.1);
+      expect(refused.status()).toBe(409);
+      expect((await refused.json()).error).toContain("The lab already reported");
+      expect(await valuesOf(orders.first)).toContainEqual(["RBC Count", 4.66]);
+      expect((await add("Ferritin", 5)).ok()).toBe(true);
+      expect((await add("Ferritin", 6)).ok()).toBe(true);
+      const { rows } = await query(
+        `SELECT result::float AS result FROM lab_results WHERE patient_id = $1 AND test_name = 'Ferritin'`,
+        [PATIENTS.senior.id],
+      );
+      expect(rows).toEqual([{ result: 6 }]);
+    } finally {
+      await query(`DELETE FROM lab_results WHERE patient_id = $1 AND test_name = 'Ferritin'`, [
+        PATIENTS.senior.id,
+      ]);
+      await api.dispose();
+    }
   });
 });

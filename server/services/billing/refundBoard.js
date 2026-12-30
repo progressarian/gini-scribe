@@ -89,6 +89,7 @@ const DISCOUNT_SQL = `
     ) po ON TRUE
     CROSS JOIN LATERAL (SELECT ${MONEY_COLUMNS} FROM bills b WHERE b.id = cn.original_bill_id) m
    WHERE cn.bill_type = 'credit_note' AND cn.credit_kind = 'discount'
+     AND cn.status <> 'cancelled'
      AND (cn.paid_amount < cn.patient_payable
           OR ${IST_DAY("COALESCE(po.paid_at, cn.created_at)")} BETWEEN $1::date AND $2::date)
      AND ($3::text IS NULL OR p.name ILIKE $3 OR p.file_no ILIKE $3 OR b.bill_no ILIKE $3

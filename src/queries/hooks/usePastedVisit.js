@@ -8,13 +8,17 @@ export function useReadPastedVisit() {
   });
 }
 
-export function usePastedVisitContext(patientId, visitDate) {
+export function usePastedVisitContext(patientId, visitDate, doctorId) {
   return useQuery({
-    queryKey: qk.pastedVisits.context(patientId, visitDate),
+    queryKey: qk.pastedVisits.context(patientId, visitDate, doctorId ?? null),
     queryFn: async () =>
       (
         await api.get("/api/pasted-visits/context", {
-          params: { patient_id: patientId, visit_date: visitDate },
+          params: {
+            patient_id: patientId,
+            visit_date: visitDate,
+            doctor_id: doctorId || undefined,
+          },
         })
       ).data,
     enabled: Boolean(patientId && visitDate),

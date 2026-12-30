@@ -1029,6 +1029,35 @@ test.describe.serial("G213 lab values stay in the lab until one Approve", () => 
     expect((await published(order.id)).map(([name]) => name)).not.toContain(PARAMS.extra.name);
   });
 
+  test("11c. machine values of tests that were not ordered stay off the form, the print and the approval", async () => {
+    const order = await paidOrder("Unordered");
+    await query(`DELETE FROM giniflow_lab_order_tests WHERE lab_order_id = $1 AND test_name = $2`, [
+      order.id,
+      MIXED,
+    ]);
+    await machineSends("cobas-c311", order.accession, { chol: 180, trig: 120, salt: 140 });
+    const { rows: stored } = await query(
+      `SELECT status FROM lab_analyzer_results WHERE lab_order_id = $1`,
+      [order.id],
+    );
+    expect(stored.map((row) => row.status)).toEqual(["pending", "pending", "pending"]);
+
+    const data = await form(order.id);
+    expect(data.lab.machine.map((result) => result.testName).sort()).toEqual(
+      [PARAMS.chol.name, PARAMS.trig.name].sort(),
+    );
+    expect(JSON.stringify(data.printing)).not.toContain(PARAMS.salt.name);
+
+    const done = await call(
+      "lab_admin",
+      "post",
+      `${resultsPath(order.id)}/approve`,
+      approveBody(data, [rowFor("chol", 180), rowFor("trig", 120), rowFor("sum", 300)]),
+    );
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(await published(order.id)).toEqual(named4({ chol: "180", trig: "120", sum: "300" }));
+  });
+
   test("12. Settings shows the machine order and saves a move", async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });

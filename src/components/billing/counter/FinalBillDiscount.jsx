@@ -183,12 +183,13 @@ export default function FinalBillDiscount({
         </button>
       ) : (
         <form className="bc-mdisc__form" onSubmit={review}>
-          <p className="bc-hint">
-            The bill is final, so this makes a discount credit note. A % sets the total discount as
-            a share of the full bill — what was already given is taken off. If the patient has
-            already paid, you choose how the difference goes back: in cash, by UPI, into their
-            deposit, or the way they paid.
-          </p>
+          <div>
+            <h4 className="bc-mdisc__title">Discount on this final bill</h4>
+            <p className="bc-hint">
+              Makes a discount credit note. A % is worked out on the full amount, less any discount
+              already given. If the patient has paid, you choose next how the money goes back.
+            </p>
+          </div>
           {form.items ? (
             <ul className="bc-disclist" aria-label="Discounts to give">
               {form.items.map((item) => (
@@ -337,8 +338,7 @@ export default function FinalBillDiscount({
                 </fieldset>
               )}
               <p className="bc-cc__warn">
-                A discount credit note will be made. It can't be undone; to reverse it, bill the
-                amount again.
+                A discount credit note will be made. Only a billing admin can revert it.
               </p>
             </div>
           )

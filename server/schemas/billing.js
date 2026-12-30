@@ -1789,7 +1789,7 @@ export const billingRefundPayerSchema = z.strictObject(
 export const billingRefundRevertSchema = z.strictObject(
   {
     version: whole,
-    reason: z.string().trim().min(5, "say why this refund is being reverted").max(300),
+    reason: z.string().trim().min(5, "say why this is being reverted").max(300),
     money_held: z.boolean().optional(),
   },
   objectOnly("Send the revert as an object"),

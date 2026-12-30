@@ -130,7 +130,17 @@ export const creditOutcomeText = ({ totals, refund }, money) =>
     .filter(Boolean)
     .join(" · ");
 
-export const revertedText = ({ items, credited, paid_back: paidBack, paid }, money) => {
+const revertedDiscountText = ({ items, credited, paid_back: paidBack }, money) =>
+  [
+    `The ${money(credited)} discount on ${items.join(", ")} was cancelled, so ${money(credited)} is on the bill again.`,
+    paidBack
+      ? `The ${money(paidBack)} paid back for it is counted as back with the hospital.`
+      : "No money had been paid back for it.",
+  ].join(" ");
+
+export const revertedText = (note, money) => {
+  if (note.credit_kind === "discount") return revertedDiscountText(note, money);
+  const { items, credited, paid_back: paidBack, paid } = note;
   const what = items.join(", ");
   const before = paidBack
     ? `${what} had been refunded: ${paid.map((leg) => paidBackText(leg, money)).join(", ") || `${money(paidBack)} paid back`}.`

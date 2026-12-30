@@ -80,6 +80,7 @@ function eventsOf(note, paid, names) {
       at: note.cancelled_at,
       by: note.cancelled_by,
       credit_note_no: note.bill_no,
+      credit_kind: note.credit_kind,
       items,
       reason: note.cancel_reason,
       amount,

@@ -35,7 +35,9 @@ router.get(
   "/pasted-visits/context",
   gate,
   validateQuery(pastedVisitContextSchema),
-  route("Visit check", (req) => visitContext(req.query.patient_id, req.query.visit_date)),
+  route("Visit check", (req) =>
+    visitContext(req.query.patient_id, req.query.visit_date, req.query.doctor_id),
+  ),
 );
 
 router.post(

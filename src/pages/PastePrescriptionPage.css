@@ -90,6 +90,9 @@
   border: 1px solid var(--amb-b);
   border-radius: 8px;
 }
+.gf.pv-page .pv-existing {
+  margin: 8px 0 0;
+}
 .gf.pv-page .pv-check ul {
   margin: 4px 0 0;
   padding-left: 18px;

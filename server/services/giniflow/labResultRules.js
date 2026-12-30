@@ -1,3 +1,4 @@
+import { formulaInputs } from "../../../shared/labFormula.js";
 import { getLabCanonical } from "../../utils/labCanonical.js";
 
 export const flattenName = (name) =>
@@ -73,6 +74,19 @@ export function resultsForTest(group, results) {
     [result.testName, result.canonicalName, result.panelName]
       .filter(Boolean)
       .some((name) => wanted.has(flattenName(name))),
+  );
+}
+
+export function orderedResults(groups, results) {
+  const tests = groups.filter((group) => !group.asFile);
+  if (!tests.length || !tests.every(isCatalogued)) return results;
+  const inputs = new Set(
+    tests.flatMap(({ params }) => params.flatMap((p) => formulaInputs(p.formula).map(String))),
+  );
+  return results.filter(
+    (result) =>
+      inputs.has(String(result.testId)) ||
+      tests.some((group) => resultsForTest(group, [result]).length),
   );
 }
 

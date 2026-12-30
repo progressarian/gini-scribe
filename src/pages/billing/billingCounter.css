@@ -366,6 +366,25 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bd);
+}
+.gf .bc-mdisc__title {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.gf .bc-mdisc__form .bc-hint {
+  margin: 0;
+  line-height: 1.45;
+}
+.gf .bc-main .bc-mdisc__form > .bc-field,
+.gf .bc-main .bc-mdisc > .bc-field {
+  flex: 0 0 auto;
+}
+.gf .bc-main .bc-mdisc__form > .bc-head__row {
+  margin-top: 0;
 }
 .gf .bc-loading {
   display: flex;
@@ -2155,6 +2174,9 @@ body > [role="dialog"][aria-modal="true"] .bc-err {
   margin-left: auto;
   font-size: 12.5px;
   color: var(--ink3);
+}
+.gf .bc-mdisc__bill + .bc-disc__none {
+  margin-top: 10px;
 }
 .gf .bc-disc .bc-chips {
   margin-top: 10px;

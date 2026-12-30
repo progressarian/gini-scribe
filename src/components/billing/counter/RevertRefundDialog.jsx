@@ -24,6 +24,8 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
   const [reason, setReason] = useState("");
   const [moneyHeld, setMoneyHeld] = useState(false);
   const [error, setError] = useState(null);
+  const isDiscount = note.credit_kind === "discount";
+  const kind = isDiscount ? "discount" : "refund";
   const busy = revert.isPending;
   const close = busy ? () => {} : onClose;
   const ref = useDialog(true, close);
@@ -44,9 +46,13 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
         reason: reason.trim(),
         money_held: moneyHeld,
       });
-      onReverted(`Refund ${note.bill_no} reverted. The items are back on ${bill.bill_no}.`);
+      onReverted(
+        isDiscount
+          ? `Discount ${note.bill_no} reverted. ${fromPaise(note.totals.payable)} is back on ${bill.bill_no}.`
+          : `Refund ${note.bill_no} reverted. The items are back on ${bill.bill_no}.`,
+      );
     } catch (e) {
-      setError(errorOf(e, "The refund could not be reverted"));
+      setError(errorOf(e, `The ${kind} could not be reverted`));
     }
   };
 
@@ -69,7 +75,7 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
             </span>
             <div>
               <h2 id="revert-refund-title" className="bc-revert__title">
-                Revert refund {note.bill_no}?
+                Revert {kind} {note.bill_no}?
               </h2>
               <p className="bc-revert__patient">{patientName || "—"}</p>
             </div>
@@ -89,19 +95,25 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
                 <dd>{paidBackText(note)}</dd>
               </div>
               <div className="bc-revert__total">
-                <dt>Credit to cancel</dt>
+                <dt>{isDiscount ? "Discount to cancel" : "Credit to cancel"}</dt>
                 <dd>{fromPaise(note.totals.payable)}</dd>
               </div>
             </dl>
             <section id="revert-refund-effects" className="bc-revert__effects">
               <h3>What happens</h3>
               <ul>
-                <li>The items go back on the bill and the credit note is cancelled.</li>
-                {paidBack > 0 && <li>Collection and cash drawer totals are corrected.</li>}
                 <li>
-                  A test cancelled at its station stays cancelled. Order it again there if it is
-                  needed.
+                  {isDiscount
+                    ? `The credit note is cancelled and ${fromPaise(note.totals.payable)} goes back on the bill. Anything not already paid is due from the patient again.`
+                    : "The items go back on the bill and the credit note is cancelled."}
                 </li>
+                {paidBack > 0 && <li>Collection and cash drawer totals are corrected.</li>}
+                {!isDiscount && (
+                  <li>
+                    A test cancelled at its station stays cancelled. Order it again there if it is
+                    needed.
+                  </li>
+                )}
               </ul>
               <p>This stays on record and can&apos;t be undone.</p>
             </section>
@@ -130,7 +142,7 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
                 className="bc-field__in"
                 rows={2}
                 maxLength={300}
-                placeholder="e.g. Refund created by mistake"
+                placeholder={`e.g. ${isDiscount ? "Discount given" : "Refund created"} by mistake`}
                 value={reason}
                 disabled={busy}
                 onChange={(e) => {
@@ -159,7 +171,7 @@ export default function RevertRefundDialog({ note, bill, patientName, onClose, o
             </button>
             <button type="submit" className="st-btn st-btn-red" disabled={!ready}>
               {busy && <LoaderCircle className="bc-revert__spin" size={15} aria-hidden="true" />}
-              {busy ? "Reverting…" : "Revert refund"}
+              {busy ? "Reverting…" : `Revert ${kind}`}
             </button>
           </footer>
         </form>

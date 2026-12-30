@@ -13,8 +13,11 @@ export function useVisitMutations(patientId, refreshData, appointmentId) {
         toast("Lab value added", "success");
         await refreshData();
         return { success: true };
-      } catch {
-        toast("Failed to add lab value", "error");
+      } catch (e) {
+        toast(
+          (e.response?.status === 409 && e.response.data?.error) || "Failed to add lab value",
+          "error",
+        );
         return { success: false };
       }
     },

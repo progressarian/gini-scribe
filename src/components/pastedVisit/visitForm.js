@@ -102,7 +102,10 @@ export function problemsOf(form) {
   return problems;
 }
 
-export const payloadOf = (form, result) => ({
+export const payloadOf = (form, result, existing) => ({
+  update_visit: existing
+    ? { appointment_id: existing.id, consultation_id: existing.consultation_id }
+    : null,
   patient_id: form.patient.id,
   doctor_id: form.doctor_id,
   visit_date: form.visit_date,

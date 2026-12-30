@@ -61,7 +61,13 @@ export const qk = {
     full: (id) => ["patient", "full", String(id)],
   },
   pastedVisits: {
-    context: (patientId, visitDate) => ["pasted-visits", "context", String(patientId), visitDate],
+    context: (patientId, visitDate, ...doctorId) => [
+      "pasted-visits",
+      "context",
+      String(patientId),
+      visitDate,
+      ...doctorId,
+    ],
   },
   patientHistory: {
     search: (term) => ["patient-history", "search", term],

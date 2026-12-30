@@ -93,10 +93,15 @@ export default function VisitHeader({ form, set, result, context, problems, onCl
         </p>
       ) : null}
       {existing ? (
-        <p className="bc-err" role="alert">
+        <p
+          className={existing.written_in_scribe ? "bc-err" : "pv-check pv-existing"}
+          role={existing.written_in_scribe ? "alert" : "status"}
+        >
           {form.patient.name} already has a visit on {fmtDate(form.visit_date)}
-          {existing.doctor_name ? ` with ${doctorLabel(existing.doctor_name)}` : ""}. A second visit
-          can't be added for the same day, so check the patient and date.
+          {existing.doctor_name ? ` with ${doctorLabel(existing.doctor_name)}` : ""}.{" "}
+          {existing.written_in_scribe
+            ? "The doctor wrote that prescription in Scribe, so it can't be updated from here."
+            : "Saving will update that visit. Check the patient and date first."}
         </p>
       ) : null}
       {newerDate ? (

@@ -29,13 +29,21 @@ export default function ReviewForm({ result, onSaved, onBack }) {
   const [confirming, setConfirming] = useState(false);
   const save = useSavePastedVisit();
   const { data: doctors = [] } = useDoctorChoices();
-  const { data: context } = usePastedVisitContext(form.patient?.id, form.visit_date);
+  const { data: context } = usePastedVisitContext(
+    form.patient?.id,
+    form.visit_date,
+    form.doctor_id,
+  );
+
+  const existing = context?.existing;
+  const saveLabel = existing ? "Update visit" : "Create appointment";
 
   const set = (changes) => setForm((prev) => ({ ...prev, ...changes }));
   const found = problemsOf(form);
   const problems = checked ? found : {};
-  const blocked = Object.keys(found).length > 0 || Boolean(context?.existing);
+  const blocked = Object.keys(found).length > 0 || Boolean(existing?.written_in_scribe);
   const doctorName = doctors.find((d) => d.id === form.doctor_id)?.name;
+  const visitDoctor = existing?.doctor_name || doctorName;
 
   const review = (e) => {
     e.preventDefault();
@@ -46,8 +54,13 @@ export default function ReviewForm({ result, onSaved, onBack }) {
 
   const confirm = async () => {
     try {
-      const saved = await save.mutateAsync(payloadOf(form, result));
-      onSaved({ ...saved, patient: form.patient, doctorName, visit_date: form.visit_date });
+      const saved = await save.mutateAsync(payloadOf(form, result, existing));
+      onSaved({
+        ...saved,
+        patient: form.patient,
+        doctorName: visitDoctor,
+        visit_date: form.visit_date,
+      });
     } catch {
       setConfirming(true);
     }
@@ -95,7 +108,9 @@ export default function ReviewForm({ result, onSaved, onBack }) {
             "Test results",
             "result",
             LAB_COLUMNS,
-            "Results already on file for the same test and date are kept as they are.",
+            existing
+              ? "Results that came from a prescription are corrected. Lab reports already on file are kept as they are."
+              : "Results already on file for the same test and date are kept as they are.",
           )}
           {rows(
             "previous_medications",
@@ -118,22 +133,22 @@ export default function ReviewForm({ result, onSaved, onBack }) {
           <div className="bc-card pv-save">
             {checked && blocked ? (
               <p className="bc-err" role="alert">
-                {context?.existing
-                  ? "This patient already has a visit on that date."
+                {existing?.written_in_scribe
+                  ? "This visit's prescription was written in Scribe and can't be updated here."
                   : "Fix the highlighted fields first."}
               </p>
             ) : null}
             <button type="submit" className="st-btn pv-primary">
-              Create appointment
+              {saveLabel}
             </button>
           </div>
         </div>
       </div>
       <ConfirmModal
         open={confirming}
-        title="Create this appointment?"
+        title={existing ? "Update this visit?" : "Create this appointment?"}
         variant="brand"
-        confirmLabel={save.isPending ? "Saving…" : "Create appointment"}
+        confirmLabel={save.isPending ? "Saving…" : saveLabel}
         busy={save.isPending}
         error={save.isError ? requestErrorOf(save.error, "The visit could not be saved") : null}
         onCancel={() => setConfirming(false)}
@@ -151,19 +166,38 @@ export default function ReviewForm({ result, onSaved, onBack }) {
               </>
             ) : null}
             <dt>Doctor</dt>
-            <dd>{doctorLabel(doctorName)}</dd>
+            <dd>
+              {doctorLabel(visitDoctor)}
+              {doctorLabel(visitDoctor) !== doctorLabel(doctorName) ? (
+                <span className="pv-differs">
+                  {" "}
+                  (you chose {doctorLabel(doctorName)}; the visit's doctor won't change)
+                </span>
+              ) : null}
+            </dd>
             <dt>Visit date</dt>
             <dd>{form.visit_date ? fmtDate(form.visit_date) : ""}</dd>
-            <dt>Adds</dt>
+            <dt>{existing ? "Prescription" : "Adds"}</dt>
             <dd>
               {form.diagnoses.length} diagnoses, {form.labs.length} test results,{" "}
               {form.medications.length} medicines, {form.tests.length} tests to order
             </dd>
+            {existing ? (
+              <>
+                <dt>Already in the visit</dt>
+                <dd>
+                  Replaced by what you filled in. Sections you left empty, the visit time and the
+                  visit type stay as they are.
+                </dd>
+              </>
+            ) : null}
             <dt>Current medicines</dt>
             <dd>
               {context?.newer_date
                 ? "Not changed. The patient has newer records."
-                : "These medicines are added or updated. Others on the list stay as they are."}
+                : existing
+                  ? "These medicines are added or updated. Any added by an earlier paste of this visit and no longer listed are stopped."
+                  : "These medicines are added or updated. Others on the list stay as they are."}
             </dd>
           </dl>
         }

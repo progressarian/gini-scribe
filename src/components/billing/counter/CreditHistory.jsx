@@ -18,9 +18,10 @@ function whatHappened(event) {
     return `${paidBackText(event, fromPaise)}${balance}`;
   }
   if (event.kind === "reverted") {
+    const what = event.credit_kind === "discount" ? "Discount cancelled" : "Refund cancelled";
     return event.paid_back
-      ? `Refund cancelled — ${fromPaise(event.paid_back)} back with the hospital`
-      : "Refund cancelled — no money had been paid back";
+      ? `${what} — ${fromPaise(event.paid_back)} back with the hospital`
+      : `${what} — no money had been paid back`;
   }
   return CREDIT_TITLE[event.credit_kind] ?? "Refund";
 }

@@ -2,7 +2,7 @@ import pool from "../../config/db.js";
 import { TYPED_BY_HAND_SQL, alarmNote, blockedReason } from "../labBridge/resultChecks.js";
 import { getDraft } from "./labDraftStore.js";
 import { getCaseResults, getResults, suggestedCaseRows, suggestedRows } from "./labResults.js";
-import { flattenName } from "./labResultRules.js";
+import { flattenName, orderedResults } from "./labResultRules.js";
 
 export const orderedGroups = ({ orderId, caseNo }, db = pool) =>
   caseNo ? suggestedCaseRows(caseNo, db) : suggestedRows(orderId, db);
@@ -49,7 +49,8 @@ const MACHINE_ROWS = `
     LEFT JOIN lab_analyzer_test_map m ON m.id = r.map_id
    WHERE r.status = 'pending'`;
 
-export async function machineResults({ orderId, caseNo }, db = pool) {
+export async function machineResults(target, db = pool, groups = null) {
+  const { orderId, caseNo } = target;
   const { rows } = await db.query(
     `${MACHINE_ROWS} AND ${
       caseNo
@@ -59,7 +60,8 @@ export async function machineResults({ orderId, caseNo }, db = pool) {
       ORDER BY r.lab_test_catalog_id, r.id DESC`,
     [caseNo || orderId],
   );
-  return rows.map((row) => ({
+  if (!rows.length) return [];
+  const results = rows.map((row) => ({
     id: Number(row.id),
     testId: String(row.lab_test_catalog_id),
     testName: row.test_name,
@@ -80,6 +82,7 @@ export async function machineResults({ orderId, caseNo }, db = pool) {
     blocked: blockedReason(row),
     alarm: alarmNote(row) && `${alarmNote(row)} — check the value before approving`,
   }));
+  return orderedResults(groups ?? (await orderedGroups(target, db)), results);
 }
 
 export const sameField = (a, b) =>
@@ -100,8 +103,11 @@ export const changesFrom = (entries, recorded) =>
     (entry) => !recorded.some((result) => sameField(entry, result) && sameValue(entry, result)),
   );
 
-export async function unapprovedValues(target, db = pool) {
-  const [draft, machine] = await Promise.all([getDraft(target, db), machineResults(target, db)]);
+export async function unapprovedValues(target, db = pool, groups = null) {
+  const [draft, machine] = await Promise.all([
+    getDraft(target, db),
+    machineResults(target, db, groups),
+  ]);
   const typed = (draft?.rows || []).filter(
     (row) => !machine.some((result) => sameField(row, result)),
   );
